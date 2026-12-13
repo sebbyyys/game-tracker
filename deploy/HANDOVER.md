@@ -6,7 +6,7 @@ This folder (`deploy/`) holds what goes on the LXC:
 
 | File | What it is |
 |---|---|
-| `docker-compose.yml` | Runs the `game-tracker:latest` image. Nothing in it needs editing. |
+| `docker-compose.yml` | Runs the published image. Nothing in it needs editing. |
 | `.env.template` | Your settings. Copy it to `.env` on the LXC and fill in the lines marked **Required**. |
 | `HANDOVER.md` | This guide. |
 
@@ -54,47 +54,30 @@ The app creates and upgrades its own tables on every start.
 
 ---
 
-## 3. Get the image onto the LXC
+## 3. Get the image
 
-Pick one.
+Every push to `main` is built by GitHub and published as `ghcr.io/sebbyyys/game-tracker:latest`, so nothing needs building on the LXC. Check **Actions → Image** on the repo for a green run first.
 
-### A. Build on the LXC (simplest; the LXC needs internet for the build)
+The repo is private, so the package is too. Log the LXC in to the registry once:
 
-From the project folder on this PC, copy the source over without the bulky local folders:
-
-```bash
-rsync -a --delete --exclude node_modules --exclude screenshots --exclude test-results --exclude data --exclude pgdata --exclude deploy ./ root@192.168.1.20:/opt/game-tracker/src/
-```
-
-On the LXC, build it (about a minute the first time):
+1. On GitHub: Settings → Developer settings → Personal access tokens → **Tokens (classic)** → generate one with only the **`read:packages`** scope.
+2. On the LXC:
 
 ```bash
-docker build -t game-tracker:latest --build-arg APP_VERSION=$(date +%Y.%m.%d) /opt/game-tracker/src
+docker login ghcr.io -u sebbyyys
 ```
 
-### B. Build here and copy the image
+Paste the token as the password. Docker stores it for later pulls.
 
-On this PC, from the project folder:
+Then pull the image:
 
 ```bash
-docker build -t game-tracker:latest --build-arg APP_VERSION=$(date +%Y.%m.%d) .
+docker pull ghcr.io/sebbyyys/game-tracker:latest
 ```
 
-```bash
-docker save game-tracker:latest | gzip > game-tracker-image.tar.gz
-```
+(To skip the login, open the package's page on GitHub → Package settings → Change visibility → Public. The image holds only the app, no data, but it's still your call.)
 
-```bash
-scp game-tracker-image.tar.gz root@192.168.1.20:/root/
-```
-
-On the LXC:
-
-```bash
-gunzip -c /root/game-tracker-image.tar.gz | docker load
-```
-
-The image is about 90 MB compressed. It's built for linux/amd64, which matches a normal mini PC.
+**No internet on the LXC, or you'd rather not use GitHub?** Build locally instead: `docker build -t ghcr.io/sebbyyys/game-tracker:latest .` in a checkout of the repo (or `docker save | gzip` here and `docker load` there), then set `pull_policy: never` under the service in the compose file.
 
 ---
 
@@ -119,7 +102,7 @@ cd /opt/game-tracker && mkdir -p data && chown -R 1000:1000 data && chmod 600 .e
 Make the password hash. It asks for the password twice and prints a line:
 
 ```bash
-docker run --rm -it game-tracker:latest node cli.js hash-password
+docker run --rm -it ghcr.io/sebbyyys/game-tracker:latest node cli.js hash-password
 ```
 
 Make an API token for Hermes:
@@ -242,11 +225,10 @@ It opens full screen with its own icon. Logging time is two taps from Now playin
 ## Updating later
 
 1. Download a backup first (Settings → Backup), or check that `data/backups` has today's file.
-2. Build the new image as in step 3: rsync the new source and run `docker build` (A), or load a new tarball (B).
-3. Restart on the new image. Database changes apply automatically on start:
+2. Pull the newest image and restart on it. Database changes apply automatically on start:
 
 ```bash
-cd /opt/game-tracker && docker compose up -d
+cd /opt/game-tracker && docker compose pull && docker compose up -d
 ```
 
 ```bash
@@ -254,6 +236,8 @@ docker image prune -f
 ```
 
 `docker compose logs app` should show `Database connected and migrations applied.`
+
+**Rolling back:** set `GT_IMAGE_TAG` in `.env` to an older version tag (listed on the package page, e.g. `2026.12.13-abc1234`), then `docker compose up -d`. Restore a backup too if the newer version had changed your data.
 
 ## Restoring
 

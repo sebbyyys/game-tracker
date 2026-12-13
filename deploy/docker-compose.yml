@@ -1,8 +1,10 @@
 # Game Tracker on the Proxmox LXC.
 #
-# Runs the prebuilt image `game-tracker:latest` against your existing Postgres (DATABASE_URL in .env).
-# The image is built once from the source folder, or loaded from a tarball: see HANDOVER.md, step 3.
+# Runs the image published by this repo's GitHub Action (ghcr.io/sebbyyys/game-tracker) against your
+# existing Postgres (DATABASE_URL in .env). Only this file and .env are needed in the stack folder.
+# Pin a version instead of latest with GT_IMAGE_TAG=2026.12.13-abc1234 in .env (to roll back). See HANDOVER.md, step 3.
 #
+#   docker compose pull && docker compose up -d    install or update
 #   docker compose up -d          start (or apply .env changes)
 #   docker compose logs -f app    follow the logs
 #   docker compose ps             health
@@ -10,7 +12,8 @@ name: game-tracker
 
 services:
   app:
-    image: game-tracker:latest
+    image: ghcr.io/sebbyyys/game-tracker:${GT_IMAGE_TAG:-latest}
+    pull_policy: always
     container_name: game-tracker
     restart: unless-stopped
     env_file: .env
