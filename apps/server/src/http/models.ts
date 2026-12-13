@@ -1,0 +1,322 @@
+import { z } from "@hono/zod-openapi";
+import {
+  ACHIEVEMENT_STATUSES,
+  ACHIEVEMENT_TYPES,
+  ART_KINDS,
+  ART_STATUSES,
+  GAME_TYPES,
+  LOOKUP_STATUSES,
+  ORIGINS,
+  PRIORITIES,
+  RECOMMEND,
+  STATUSES,
+  TARGETS,
+  UNSET_PRIORITY,
+} from "@gt/core";
+import { IsoDate, Minutes } from "./schemas.ts";
+
+/** OpenAPI output models mirroring packages/core/src/types.ts. */
+const nMin = Minutes.nullable();
+const nDate = IsoDate.nullable();
+const nStr = z.string().nullable();
+
+export const GameModel = z
+  .object({
+    id: z.number().int(),
+    title: z.string(),
+    releaseYear: z.number().int().nullable(),
+    type: z.enum(GAME_TYPES),
+    platform: nStr,
+    genre: nStr,
+    owned: z.boolean(),
+    playedBefore: z.boolean(),
+    priority: z.enum(PRIORITIES).nullable(),
+    hltbMainMin: nMin,
+    hltbExtraMin: nMin,
+    hltb100Min: nMin,
+    addedOn: nDate,
+    notes: nStr,
+    backloggdUrl: nStr,
+    hltbUrl: nStr,
+    status: z.enum(STATUSES),
+    origin: z.enum(ORIGINS),
+    steamAppId: z.number().int().nullable().openapi({ description: "Steam app the art came from (null: none)." }),
+    artStatus: z
+      .enum(ART_STATUSES)
+      .nullable()
+      .openapi({ description: "null: not looked up yet. pending: queued. found / not_found / skipped (marked not on Steam) / error." }),
+    artVersion: z.number().int().openapi({ description: "Changes whenever the cached art changes; append ?v= to art URLs." }),
+    artKinds: z
+      .array(z.enum(ART_KINDS))
+      .openapi({ description: "Art files available at GET /api/games/{id}/art/{kind}." }),
+    tags: z.array(z.string()).openapi({ description: "Your labels, in the order added.", example: ["co-op", "comfort"] }),
+  })
+  .openapi("Game");
+
+export const PlaySessionModel = z
+  .object({ id: z.number().int(), playthroughId: z.number().int(), playedOn: IsoDate, minutes: Minutes, note: nStr })
+  .openapi("PlaySession");
+
+export const PlaythroughModel = z
+  .object({
+    id: z.number().int(),
+    gameId: z.number().int(),
+    active: z.boolean(),
+    target: z.enum(TARGETS),
+    startedOn: nDate,
+    clockStartMin: Minutes,
+    playedMin: Minutes,
+    currentArea: nStr,
+    lastPlayedOn: nDate,
+    notes: nStr,
+    hltbMainMin: nMin,
+    hltbExtraMin: nMin,
+    hltb100Min: nMin,
+  })
+  .openapi("Playthrough");
+
+export const CompletionModel = z
+  .object({
+    id: z.number().int(),
+    gameId: z.number().int(),
+    playthroughId: z.number().int().nullable(),
+    completedOn: IsoDate,
+    playedMin: nMin,
+    score: z.number().int().min(1).max(10).nullable(),
+    hundredPercent: z.boolean().nullable(),
+    recommend: z.enum(RECOMMEND).nullable(),
+    notes: nStr,
+    hltbMainMin: nMin,
+  })
+  .openapi("Completion");
+
+export const AchievementModel = z
+  .object({
+    id: z.number().int(),
+    gameId: z.number().int(),
+    name: z.string(),
+    description: nStr,
+    type: z.enum(ACHIEVEMENT_TYPES),
+    status: z.enum(ACHIEVEMENT_STATUSES),
+    unlockedOn: nDate,
+    rarityPct: z.number().nullable(),
+    notes: nStr,
+  })
+  .openapi("Achievement");
+
+export const LookupItemModel = z
+  .object({
+    id: z.number().int(),
+    name: z.string(),
+    status: z.enum(LOOKUP_STATUSES),
+    hltbMainMin: nMin,
+    hltbExtraMin: nMin,
+    hltb100Min: nMin,
+    matchedAs: nStr,
+    matchPct: z.number().nullable(),
+    hltbUrl: nStr,
+    notes: nStr,
+    gameId: z.number().int().nullable(),
+  })
+  .openapi("LookupItem");
+
+export const GameDetailModel = z
+  .object({
+    game: GameModel,
+    playthroughs: z.array(PlaythroughModel.extend({ sessions: z.array(PlaySessionModel) })),
+    completions: z.array(CompletionModel),
+    achievements: z.array(AchievementModel),
+  })
+  .openapi("GameDetail");
+
+// ---------------------------------------------------------------------------------------------------------------
+// Lifecycle results
+
+export const StartResultModel = z
+  .object({ game: GameModel, playthrough: PlaythroughModel.nullable() })
+  .openapi("LifecycleResult");
+
+export const CompleteResultModel = z
+  .object({ game: GameModel, completion: CompletionModel, playthrough: PlaythroughModel.nullable() })
+  .openapi("CompleteResult");
+
+export const SessionResultModel = z
+  .object({ session: PlaySessionModel, playthrough: PlaythroughModel })
+  .openapi("SessionResult");
+
+// ---------------------------------------------------------------------------------------------------------------
+// View rows (packages/core/src/calc). Durations in minutes, ratios 0–1.
+
+const priorityKey = z.enum([...PRIORITIES, UNSET_PRIORITY]);
+const nNum = z.number().nullable();
+const nInt = z.number().int().nullable();
+
+export const BacklogRowModel = z
+  .object({
+    gameId: z.number().int(),
+    title: z.string(),
+    owned: z.boolean(),
+    wishlist: z.boolean().openapi({ description: "In the backlog but not owned" }),
+    priority: priorityKey,
+    hltbMainMin: nMin,
+    hltbExtraMin: nMin,
+    hltb100Min: nMin,
+    lengthBucket: nStr,
+    pickScore: nNum.openapi({ description: "Owned backlog games only: priority points + length bonus" }),
+    pickRank: nInt.openapi({ description: "Competition rank (1, 1, 3) among owned backlog games" }),
+    completionistRatio: nNum,
+    releaseAge: nInt,
+  })
+  .openapi("BacklogRow");
+
+export const PlayingRowModel = z
+  .object({
+    playthroughId: z.number().int(),
+    gameId: z.number().int(),
+    title: z.string(),
+    platform: nStr,
+    target: z.enum(TARGETS),
+    startedOn: nDate,
+    lastPlayedOn: nDate,
+    currentArea: nStr,
+    clockStartMin: Minutes,
+    playedMin: Minutes,
+    targetMin: nMin,
+    progress: nNum.openapi({ description: "played / target, 0–1" }),
+    hoursLeftMin: nMin.openapi({ description: "Minutes still to play to reach the target" }),
+    daysActive: nInt,
+    daysSincePlayed: nInt,
+    stale: z.boolean(),
+    paceMinPerWeek: nNum,
+    estFinish: nDate,
+  })
+  .openapi("PlayingRow");
+
+export const CompletedRowModel = z
+  .object({
+    completionId: z.number().int(),
+    gameId: z.number().int(),
+    title: z.string(),
+    platform: nStr,
+    completedOn: IsoDate,
+    year: z.number().int(),
+    playedMin: nMin,
+    hltbMainUsed: nMin,
+    paceVsHltb: nNum.openapi({ description: "played / HLTB main (1.0 = exactly HLTB)" }),
+    paceFlag: z.enum(["slow", "fast"]).nullable(),
+    score: nInt,
+    ratingLabel: nStr,
+    stars: nInt,
+    daysAgo: z.number().int(),
+    hundredPercent: z.boolean().nullable(),
+    recommend: z.enum(RECOMMEND).nullable(),
+    achievementsLabel: z.string(),
+  })
+  .openapi("CompletedRow");
+
+export const BacklogViewModel = z
+  .object({
+    today: IsoDate,
+    rows: z.array(z.object({ game: GameModel, row: BacklogRowModel })),
+  })
+  .openapi("BacklogView");
+
+export const PlayingViewModel = z
+  .object({
+    today: IsoDate,
+    rows: z.array(z.object({ game: GameModel, playthrough: PlaythroughModel, row: PlayingRowModel })),
+  })
+  .openapi("PlayingView");
+
+export const CompletedViewModel = z
+  .object({
+    today: IsoDate,
+    rows: z.array(
+      z.object({ game: GameModel, completion: CompletionModel.nullable(), row: CompletedRowModel.nullable() }),
+    ),
+  })
+  .openapi("CompletedView");
+
+// ---------------------------------------------------------------------------------------------------------------
+// Dashboard (computeDashboard)
+
+const breakdownRow = z.object({ label: z.string(), games: z.number().int(), minutes: Minutes, share: nNum });
+const aggregate = z.object({ games: z.number().int(), minutes: Minutes, avgScore: nNum });
+const gameMinutesFact = z.object({ gameId: z.number().int(), title: z.string(), minutes: Minutes }).nullable();
+const gameYearFact = z.object({ gameId: z.number().int(), title: z.string(), releaseYear: z.number().int() }).nullable();
+
+export const DashboardModel = z
+  .object({
+    today: IsoDate,
+    statsYear: z.number().int(),
+    tiles: z.object({
+      backlog: z.object({ value: z.number().int(), owned: z.number().int(), wishlist: z.number().int() }),
+      nowPlaying: z.object({ value: z.number().int(), hoursLeftMin: Minutes }),
+      completedAllTime: z.object({ value: z.number().int(), hundredPercent: z.number().int(), fromBacklog: z.number().int() }),
+      doneInStatsYear: z.object({ value: z.number().int(), goal: z.number().int(), pct: nNum }),
+      avgScore: z.object({ value: nNum, rated: z.number().int(), nineOrMore: z.number().int() }),
+      hoursLogged: z.object({ value: Minutes, avgPerFinishedMin: nNum }),
+      backlogMainMin: z.object({ value: Minutes, hltb100Min: Minutes }),
+      timeToClearYears: z.object({ value: nNum, hoursPerWeek: z.number() }),
+      avgBacklogMainMin: z.object({ value: nNum }),
+      quickWins: z.object({ value: z.number().int(), underHours: z.number() }),
+      daysSinceLastFinish: z.object({ value: nInt, gameId: nInt, title: nStr }),
+      onPaceFor: z.object({ value: z.number(), gamesPerMonth: z.number() }),
+    }),
+    goal: z.object({ done: z.number().int(), goal: z.number().int(), pct: nNum }),
+    nowPlaying: z.array(PlayingRowModel),
+    upNext: z.array(
+      z.object({
+        gameId: z.number().int(),
+        title: z.string(),
+        platform: nStr,
+        hltbMainMin: nMin,
+        bucket: nStr,
+        score: z.number(),
+        rank: z.number().int(),
+        weeksToFinish: nNum,
+      }),
+    ),
+    recentCompletions: z.array(
+      z.object({
+        completionId: z.number().int(),
+        gameId: z.number().int(),
+        title: z.string(),
+        platform: nStr,
+        completedOn: IsoDate,
+        score: nInt,
+        stars: nInt,
+        playedMin: nMin,
+      }),
+    ),
+    quickFacts: z.object({
+      longestUnplayed: gameMinutesFact,
+      shortestUnplayed: gameMinutesFact,
+      oldestUnplayed: gameYearFact,
+      newestUnplayed: gameYearFact,
+      mostRecentPerfect: z
+        .object({ completionId: z.number().int(), gameId: z.number().int(), title: z.string(), completedOn: IsoDate })
+        .nullable(),
+      replaysWaiting: z.number().int(),
+      wishlistCount: z.number().int(),
+      avgPaceVsHltb: nNum,
+      achievements: z.object({ unlocked: z.number().int(), total: z.number().int(), pct: nNum }),
+      completionsThisMonth: z.number().int(),
+    }),
+    completionsByMonth: z.object({
+      year: z.number().int(),
+      months: z.array(aggregate.extend({ month: z.number().int().min(1).max(12) })),
+      total: aggregate,
+    }),
+    backlogBreakdowns: z.object({
+      byLength: z.array(breakdownRow),
+      byPriority: z.array(breakdownRow.extend({ priority: priorityKey })),
+      byEra: z.array(breakdownRow),
+    }),
+    scoreDistribution: z.array(z.object({ score: z.number().int(), count: z.number().int(), share: nNum })),
+    completedByPlatform: z.object({
+      rows: z.array(z.object({ platform: z.string(), games: z.number().int(), minutes: Minutes, avgScore: nNum })),
+      noPlatformCount: z.number().int(),
+    }),
+  })
+  .openapi("Dashboard", { description: "Every dashboard number. Durations are minutes; ratios and shares are 0–1." });

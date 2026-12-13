@@ -1,0 +1,37 @@
+# Game Tracker on the Proxmox LXC.
+#
+# Runs the prebuilt image `game-tracker:latest` against your existing Postgres (DATABASE_URL in .env).
+# The image is built once from the source folder, or loaded from a tarball: see HANDOVER.md, step 3.
+#
+#   docker compose up -d          start (or apply .env changes)
+#   docker compose logs -f app    follow the logs
+#   docker compose ps             health
+name: game-tracker
+
+services:
+  app:
+    image: game-tracker:latest
+    container_name: game-tracker
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # Fixed inside the container; change HOST_PORT in .env to move the port on the LXC.
+      PORT: 8080
+      DATA_DIR: /data
+    ports:
+      - "${HOST_PORT:-8080}:8080"
+    volumes:
+      # Backups (data/backups) and the art cache (data/art). Must be owned by PUID:PGID (1000:1000).
+      - ./data:/data
+    user: "${PUID:-1000}:${PGID:-1000}"
+    healthcheck:
+      test: ["CMD", "node", "healthcheck.mjs"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"

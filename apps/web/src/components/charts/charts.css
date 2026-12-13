@@ -1,0 +1,9 @@
+/* Shared chart styles: tooltip, focus rings for hit targets. Tokens only. */
+.ctip { position: fixed; z-index: 70; pointer-events: none; background: var(--btn); color: var(--on-btn); font-size: 12.5px; line-height: 1.4; padding: 6px 9px; border-radius: 7px; max-width: 260px; box-shadow: var(--shadow); }
+.ctip b { font-weight: 600; }
+.chart .hit { fill: transparent; outline: none; }
+.chart .hit:hover { fill: var(--hover); }
+.chart .hit:focus-visible { fill: var(--hover); stroke: var(--focus); stroke-width: 2; }
+.gbar .seg:focus-visible, .gbar .ref:focus-visible { outline: 2px solid var(--focus); }
+.sm .row:hover > *, .sm .row:focus-within > * { background: var(--hover); }
+.sm .row > .lbl:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: var(--r-sm); }

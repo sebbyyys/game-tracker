@@ -1,0 +1,54 @@
+/* Tags: chips, editor, filter, manager. Neutral chips so tags never compete with status colours. */
+.tg-list { display: inline-flex; align-items: center; gap: 4px; min-width: 0; flex-wrap: nowrap; overflow: hidden; }
+.tg { display: inline-flex; align-items: center; gap: 2px; max-width: 160px; min-height: 20px; padding: 0 7px; border: 1px solid var(--line2); border-radius: 999px; background: var(--t-neutral); color: var(--text2); font-size: 12px; line-height: 1.3; white-space: nowrap; }
+.tg > span { overflow: hidden; text-overflow: ellipsis; }
+.tg.more { color: var(--text3); background: none; border-style: dashed; }
+.tg-none { color: var(--text3); }
+
+/* Editor in the drawer */
+.tg-edit { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 40px; padding: 5px 8px; border: 1px solid var(--line2); border-radius: var(--r-ctl); background: var(--page); cursor: text; }
+.tg-edit:focus-within { outline: 2px solid var(--focus); border-color: transparent; }
+.tg-edit.bad { border-color: var(--err); }
+.tg-chips { display: contents; list-style: none; margin: 0; padding: 0; }
+.tg-edit .tg { position: relative; min-height: 28px; padding: 0 3px 0 10px; font-size: 13px; color: var(--text); max-width: 100%; }
+.tg-x { position: relative; display: grid; place-items: center; width: 22px; height: 22px; border: 0; border-radius: 999px; background: none; color: var(--text3); padding: 0; }
+.tg-x::after { content: ""; position: absolute; inset: -9px -4px; }
+.tg-x:hover { background: var(--inset2); color: var(--text); }
+.tg-x:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.tg-x svg.i { width: 13px; height: 13px; }
+.tg-edit input { flex: 1 1 110px; min-width: 90px; height: 28px; border: 0; outline: 0; background: none; color: var(--text); font-size: 13.5px; padding: 0 2px; }
+.tg-edit input::placeholder { color: var(--text3); opacity: 1; }
+
+/* Filter control */
+.tg-filter { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.tg-menu-list { max-height: 300px; overflow: auto; }
+.menu .tg-add { display: flex; gap: 6px; padding: 2px 0 6px; }
+.menu .tg-add .inp { height: 30px; min-width: 0; }
+.menu .tg-note { padding: 6px 7px; color: var(--text3); font-size: 12.5px; }
+
+/* Settings manager */
+.tg-rows { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; }
+.tg-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 0; border-top: 1px solid var(--line); min-height: 48px; }
+.tg-row:first-child { border-top: 0; }
+.tg-row .tg { font-size: 13px; color: var(--text); }
+.tg-row .tg-n { color: var(--text3); font-size: 13px; }
+.tg-row .tg-grow { flex: 1 1 140px; display: flex; align-items: center; gap: 10px; min-width: 0; }
+.tg-row .tg-acts { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.tg-edit-row { flex: 1 1 100%; display: flex; flex-direction: column; gap: 6px; }
+.tg-edit-row form { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.tg-edit-row .inp { flex: 1 1 180px; max-width: 300px; }
+.tg-merge { font-size: 12.5px; color: var(--text2); margin: 0; }
+.tg-err { font-size: 12.5px; color: var(--err); margin: 0; }
+.tg-confirm { flex: 1 1 100%; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; }
+.tg-link { display: inline-flex; align-items: center; height: 30px; padding: 0 8px; color: var(--text2); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
+.tg-link:hover { color: var(--text); }
+@media (max-width: 760px) {
+  .tg-edit { min-height: 44px; }
+  .tg-edit input { height: 34px; font-size: 16px; }
+  .tg-row .btn, .tg-row .tg-link, .tg-edit-row .btn, .tg-confirm .btn { height: 40px; }
+  .tg-row .tg-acts { width: 100%; }
+  .menu .tg-add .inp, .menu .tg-add .btn { height: 40px; }
+  .menu .tg-add .inp { font-size: 16px; }
+  .menu .opt { min-height: 40px; }
+  .tg-menu-list .opt { min-height: 40px; }
+}

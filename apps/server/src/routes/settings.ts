@@ -1,0 +1,90 @@
+import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
+import type { Context } from "hono";
+import type { Settings } from "@gt/core";
+import { sourceOf, type AppEnv } from "../http/context.ts";
+import { apiError } from "../http/errors.ts";
+import { errorResponses, json, mutation } from "../http/schemas.ts";
+import { describeZodIssue, getSettings, saveSettings, SETTINGS_LABELS } from "../services/index.ts";
+
+const TAG = "Settings";
+
+const nonNeg = z.number().min(0);
+
+const fields = {
+  yearlyGoal: z.number().int().openapi({ description: "Games to complete per year (1–1000).", example: 40 }),
+  hoursPerWeek: z.number().openapi({ description: "Hours you expect to play per week (more than 0, at most 168).", example: 10 }),
+  statsYear: z.number().int().nullable().openapi({ description: "Year the stats pages show; null follows the current year.", example: null }),
+  quickWinUnderHours: nonNeg.openapi({ description: "Games shorter than this (hours) count as quick wins." }),
+  staleAfterDays: z.number().int().openapi({ description: "A playing game is stale after this many days without a session (1–3650)." }),
+  priorityPoints: z
+    .object({ High: nonNeg, Medium: nonNeg, Low: nonNeg, Unset: nonNeg })
+    .openapi({ description: "Pick-score points per backlog priority." }),
+  lengthBuckets: z
+    .array(z.object({ label: z.string(), fromHours: nonNeg, pickBonus: z.number() }))
+    .openapi({ description: "Length buckets (by HLTB main hours) and their pick-score bonus. Sorted by fromHours." }),
+  scoreBands: z
+    .array(z.object({ label: z.string(), fromScore: z.number().int() }))
+    .openapi({ description: "Labels for completion scores 1–10. Sorted by fromScore." }),
+  releaseEras: z.array(z.number().int()).openapi({ description: "Start years of each release era, ascending." }),
+  platforms: z.array(z.string()).openapi({ description: "Platform choices offered in the UI." }),
+};
+
+const SettingsModel = z
+  .object({
+    ...fields,
+    effectiveStatsYear: z.number().int().openapi({ description: "statsYear, or the current year when statsYear is null." }),
+  })
+  .openapi("Settings");
+
+const SettingsUpdate = z.object(fields).partial().openapi("SettingsUpdate", {
+  description: "Any subset of the settings; fields left out keep their current value. The merged result is validated as a whole.",
+});
+
+const withEffective = (s: Settings, today: string) => ({ ...s, effectiveStatsYear: s.statsYear ?? Number(today.slice(0, 4)) });
+
+/** Validation failures in the body use the friendly field names ("Yearly goal must be at least 1."). */
+const settingsHook = (
+  result: { success: true } | { success: false; error: { issues: readonly unknown[] } },
+  c: Context,
+) => {
+  if (result.success) return undefined;
+  const issues = result.error.issues as Parameters<typeof describeZodIssue>[0];
+  return c.json(apiError("validation", describeZodIssue(issues, SETTINGS_LABELS), issues), 400);
+};
+
+export function registerSettingsRoutes(app: OpenAPIHono<AppEnv>) {
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/api/settings",
+      tags: [TAG],
+      summary: "Read the settings",
+      description: "All settings, plus `effectiveStatsYear` (the year the stats use right now).",
+      responses: { 200: json(SettingsModel), 401: errorResponses[401] },
+    }),
+    async (c) => {
+      const { db, today } = c.get("deps");
+      return c.json(withEffective(await getSettings(db), today()), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "put",
+      path: "/api/settings",
+      tags: [TAG],
+      summary: "Change settings",
+      description:
+        'Send only the settings to change, e.g. `{"yearlyGoal": 50}`. They are merged over the current settings and checked as a whole; ' +
+        "a problem is reported as one plain sentence. Lists (eras, buckets, bands) are sorted automatically.",
+      request: { body: { required: true, content: { "application/json": { schema: SettingsUpdate } } } },
+      responses: { 200: json(mutation(SettingsModel)), 400: errorResponses[400], 401: errorResponses[401] },
+    }),
+    async (c) => {
+      const { db, today } = c.get("deps");
+      const r = await saveSettings(db, c.req.valid("json"), sourceOf(c.get("auth")));
+      return c.json({ result: withEffective(r.result, today()), activityId: r.activityId }, 200);
+    },
+    settingsHook,
+  );
+}

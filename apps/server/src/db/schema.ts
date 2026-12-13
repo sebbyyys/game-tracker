@@ -1,0 +1,245 @@
+import { sql } from "drizzle-orm";
+import {
+  boolean,
+  check,
+  date,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  real,
+  text,
+  timestamp,
+  uniqueIndex,
+} from "drizzle-orm/pg-core";
+
+/**
+ * Postgres schema. Durations are integer minutes; dates are `date` columns read as ISO strings.
+ * Enumerations are CHECK constraints (easier to evolve than pg enums).
+ */
+
+const isoDate = (name: string) => date(name, { mode: "string" });
+const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
+const updatedAt = () =>
+  timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow()
+    .$onUpdate(() => new Date());
+
+const inList = (col: string, values: readonly string[]) =>
+  sql.raw(`${col} IN (${values.map((v) => `'${v.replace(/'/g, "''")}'`).join(", ")})`);
+
+export const games = pgTable(
+  "games",
+  {
+    id: integer("id").primaryKey().generatedByDefaultAsIdentity(),
+    title: text("title").notNull(),
+    /** Normalised title for duplicate detection (see core/titleKey). */
+    titleKey: text("title_key").notNull(),
+    releaseYear: integer("release_year"),
+    type: text("type").notNull().default("Game"),
+    platform: text("platform"),
+    genre: text("genre"),
+    owned: boolean("owned").notNull().default(true),
+    playedBefore: boolean("played_before").notNull().default(false),
+    priority: text("priority"),
+    hltbMainMin: integer("hltb_main_min"),
+    hltbExtraMin: integer("hltb_extra_min"),
+    hltb100Min: integer("hltb_100_min"),
+    addedOn: isoDate("added_on"),
+    notes: text("notes"),
+    backloggdUrl: text("backloggd_url"),
+    hltbUrl: text("hltb_url"),
+    coverPath: text("cover_path"),
+    steamAppId: integer("steam_app_id"),
+    /**
+     * Art lookup state: null = never tried (the enricher picks it up), pending, found, not_found (no Steam match),
+     * skipped (marked "not on Steam"), error (see enrich_error).
+     */
+    artStatus: text("art_status"),
+    /** Bumped whenever the cached art files change; the UI appends it to image URLs for cache busting. */
+    artVersion: integer("art_version").notNull().default(0),
+    /** Which art files are cached for steam_app_id under DATA_DIR/art/steam/<appId>/ (hero, header, logo). */
+    artKinds: text("art_kinds").array().notNull().default(sql`'{}'::text[]`),
+    /** Your labels (see core/tags.ts); filtered with a GIN index. */
+    tags: text("tags").array().notNull().default(sql`'{}'::text[]`),
+    /** Marked "not on Steam": the enricher skips the art and only looks for a Backloggd link. */
+    notOnSteam: boolean("not_on_steam").notNull().default(false),
+    enrichedAt: timestamp("enriched_at", { withTimezone: true }),
+    enrichError: text("enrich_error"),
+    status: text("status").notNull().default("backlog"),
+    origin: text("origin").notNull().default("backlog"),
+    statusChangedAt: timestamp("status_changed_at", { withTimezone: true }).notNull().defaultNow(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("games_title_key_idx").on(t.titleKey),
+    index("games_status_idx").on(t.status),
+    check("games_type_chk", inList("type", ["Game", "DLC"])),
+    check("games_priority_chk", sql`priority IS NULL OR ${inList("priority", ["High", "Medium", "Low"])}`),
+    check("games_status_chk", inList("status", ["backlog", "playing", "completed"])),
+    check("games_origin_chk", inList("origin", ["backlog", "direct"])),
+    check("games_art_status_chk", sql`art_status IS NULL OR ${inList("art_status", ["pending", "found", "not_found", "skipped", "error"])}`),
+    index("games_art_status_idx").on(t.artStatus),
+    index("games_tags_idx").using("gin", t.tags),
+    check("games_hltb_chk", sql`coalesce(hltb_main_min,0) >= 0 AND coalesce(hltb_extra_min,0) >= 0 AND coalesce(hltb_100_min,0) >= 0`),
+  ],
+);
+
+export const playthroughs = pgTable(
+  "playthroughs",
+  {
+    id: integer("id").primaryKey().generatedByDefaultAsIdentity(),
+    gameId: integer("game_id")
+      .notNull()
+      .references(() => games.id, { onDelete: "cascade" }),
+    active: boolean("active").notNull().default(true),
+    target: text("target").notNull().default("Main"),
+    startedOn: isoDate("started_on"),
+    clockStartMin: integer("clock_start_min").notNull().default(0),
+    playedMin: integer("played_min").notNull().default(0),
+    currentArea: text("current_area"),
+    lastPlayedOn: isoDate("last_played_on"),
+    notes: text("notes"),
+    hltbMainMin: integer("hltb_main_min"),
+    hltbExtraMin: integer("hltb_extra_min"),
+    hltb100Min: integer("hltb_100_min"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("playthroughs_game_idx").on(t.gameId),
+    // At most one active playthrough per game.
+    uniqueIndex("playthroughs_one_active_idx").on(t.gameId).where(sql`active`),
+    check("playthroughs_target_chk", inList("target", ["Main", "Main+Extra", "100%"])),
+    check("playthroughs_minutes_chk", sql`clock_start_min >= 0 AND played_min >= 0`),
+  ],
+);
+
+export const playSessions = pgTable(
+  "play_sessions",
+  {
+    id: integer("id").primaryKey().generatedByDefaultAsIdentity(),
+    playthroughId: integer("playthrough_id")
+      .notNull()
+      .references(() => playthroughs.id, { onDelete: "cascade" }),
+    playedOn: isoDate("played_on").notNull(),
+    minutes: integer("minutes").notNull(),
+    note: text("note"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("play_sessions_pt_idx").on(t.playthroughId, t.playedOn)],
+);
+
+export const completions = pgTable(
+  "completions",
+  {
+    id: integer("id").primaryKey().generatedByDefaultAsIdentity(),
+    gameId: integer("game_id")
+      .notNull()
+      .references(() => games.id, { onDelete: "cascade" }),
+    playthroughId: integer("playthrough_id").references(() => playthroughs.id, { onDelete: "set null" }),
+    completedOn: isoDate("completed_on").notNull(),
+    playedMin: integer("played_min"),
+    score: integer("score"),
+    hundredPercent: boolean("hundred_percent"),
+    recommend: text("recommend"),
+    notes: text("notes"),
+    hltbMainMin: integer("hltb_main_min"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("completions_game_idx").on(t.gameId),
+    index("completions_date_idx").on(t.completedOn),
+    check("completions_score_chk", sql`score IS NULL OR score BETWEEN 1 AND 10`),
+    check("completions_recommend_chk", sql`recommend IS NULL OR ${inList("recommend", ["Yes", "No", "Maybe"])}`),
+  ],
+);
+
+export const achievements = pgTable(
+  "achievements",
+  {
+    id: integer("id").primaryKey().generatedByDefaultAsIdentity(),
+    gameId: integer("game_id")
+      .notNull()
+      .references(() => games.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    description: text("description"),
+    type: text("type").notNull().default("Base"),
+    status: text("status").notNull().default("Locked"),
+    unlockedOn: isoDate("unlocked_on"),
+    rarityPct: real("rarity_pct"),
+    notes: text("notes"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("achievements_game_idx").on(t.gameId),
+    check("achievements_type_chk", inList("type", ["Base", "DLC"])),
+    check("achievements_status_chk", inList("status", ["Unlocked", "Locked"])),
+    check("achievements_rarity_chk", sql`rarity_pct IS NULL OR rarity_pct BETWEEN 0 AND 100`),
+  ],
+);
+
+export const lookupItems = pgTable(
+  "lookup_items",
+  {
+    id: integer("id").primaryKey().generatedByDefaultAsIdentity(),
+    name: text("name").notNull(),
+    status: text("status").notNull().default("Pending"),
+    hltbMainMin: integer("hltb_main_min"),
+    hltbExtraMin: integer("hltb_extra_min"),
+    hltb100Min: integer("hltb_100_min"),
+    matchedAs: text("matched_as"),
+    matchPct: real("match_pct"),
+    /** HowLongToBeat page for the match (Hermes fills it); copied to the game on promote. */
+    hltbUrl: text("hltb_url"),
+    notes: text("notes"),
+    gameId: integer("game_id").references(() => games.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("lookup_status_idx").on(t.status),
+    check("lookup_status_chk", inList("status", ["Pending", "Filled", "Not Found", "Added", "Duplicate"])),
+  ],
+);
+
+/** Single-row settings document (id is always 1). Validated by core/settingsSchema. */
+export const settings = pgTable("settings", {
+  id: integer("id").primaryKey().default(1),
+  data: jsonb("data").notNull(),
+  updatedAt: updatedAt(),
+});
+
+/** Change log: powers undo toasts and the activity log. */
+export const activity = pgTable(
+  "activity",
+  {
+    id: integer("id").primaryKey().generatedByDefaultAsIdentity(),
+    at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+    action: text("action").notNull(),
+    summary: text("summary").notNull(),
+    /** Inverse operations needed to undo this change (see server/activity.ts). */
+    undo: jsonb("undo"),
+    undoneAt: timestamp("undone_at", { withTimezone: true }),
+    source: text("source").notNull().default("ui"),
+  },
+  (t) => [index("activity_at_idx").on(t.at)],
+);
+
+export const authSessions = pgTable("auth_sessions", {
+  id: text("id").primaryKey(),
+  createdAt: createdAt(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  userAgent: text("user_agent"),
+});
+
+/** Key/value app metadata, e.g. `examples_seeded`. */
+export const meta = pgTable("meta", {
+  key: text("key").primaryKey(),
+  value: jsonb("value").notNull(),
+});

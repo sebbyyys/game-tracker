@@ -1,0 +1,81 @@
+import { eq } from "drizzle-orm";
+import { DEFAULT_SETTINGS, settingsSchema, type Settings } from "@gt/core";
+import { record, toJsonRow, type ActivitySource, type Mutation, type UndoOp } from "../activity.ts";
+import type { Db, Tx } from "../db/client.ts";
+import * as schema from "../db/schema.ts";
+import { ValidationError, describeZodIssue } from "./errors.ts";
+
+const SETTINGS_ID = 1;
+
+export const SETTINGS_LABELS: Record<keyof Settings, string> = {
+  yearlyGoal: "Yearly goal",
+  hoursPerWeek: "Hours per week",
+  statsYear: "Stats year",
+  quickWinUnderHours: "Quick win threshold",
+  staleAfterDays: "Stale after (days)",
+  priorityPoints: "Priority points",
+  lengthBuckets: "Length buckets",
+  scoreBands: "Score bands",
+  releaseEras: "Release eras",
+  platforms: "Platforms",
+};
+
+/**
+ * Lenient read of a stored settings document: each top-level key that validates is kept,
+ * invalid or missing keys fall back to the defaults.
+ */
+export function coerceSettings(raw: unknown): Settings {
+  const merged: Record<string, unknown> = { ...DEFAULT_SETTINGS };
+  if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+    for (const key of Object.keys(DEFAULT_SETTINGS)) {
+      if (!(key in raw)) continue;
+      const candidate = { ...DEFAULT_SETTINGS, [key]: (raw as Record<string, unknown>)[key] };
+      if (settingsSchema.safeParse(candidate).success) merged[key] = candidate[key as keyof Settings];
+    }
+  }
+  return settingsSchema.parse(merged);
+}
+
+/** Strict validation of user input; throws ValidationError with a plain message. */
+export function validateSettings(input: unknown): Settings {
+  const r = settingsSchema.safeParse(input);
+  if (!r.success) throw new ValidationError(describeZodIssue(r.error.issues as never, SETTINGS_LABELS));
+  return r.data;
+}
+
+export async function getSettings(db: Db | Tx): Promise<Settings> {
+  const [row] = await db.select().from(schema.settings).where(eq(schema.settings.id, SETTINGS_ID));
+  return row ? coerceSettings(row.data) : coerceSettings(null);
+}
+
+/** Save settings. `input` may be partial; missing keys keep their current values. */
+export async function saveSettings(
+  db: Db,
+  input: Partial<Settings>,
+  source: ActivitySource,
+): Promise<Mutation<Settings>> {
+  if (!input || typeof input !== "object" || Array.isArray(input)) throw new ValidationError("Settings must be a group of fields.");
+  return db.transaction(async (tx) => {
+    const [row] = await tx.select().from(schema.settings).where(eq(schema.settings.id, SETTINGS_ID)).for("update");
+    const current = row ? coerceSettings(row.data) : coerceSettings(null);
+    const known = Object.fromEntries(Object.entries(input).filter(([k, v]) => k in DEFAULT_SETTINGS && v !== undefined));
+    const next = validateSettings({ ...current, ...known });
+    const undo: UndoOp[] = row
+      ? [{ op: "update", table: "settings", id: SETTINGS_ID, values: toJsonRow({ data: row.data }) }]
+      : [{ op: "delete", table: "settings", id: SETTINGS_ID }];
+    await tx
+      .insert(schema.settings)
+      .values({ id: SETTINGS_ID, data: next })
+      .onConflictDoUpdate({ target: schema.settings.id, set: { data: next } });
+    const changed = Object.keys(known)
+      .map((k) => (SETTINGS_LABELS[k as keyof Settings] ?? k).toLowerCase())
+      .join(", ");
+    const activityId = await record(tx, {
+      action: "settings.save",
+      summary: changed ? `Changed settings: ${changed}` : "Saved settings",
+      undo,
+      source,
+    });
+    return { result: next, activityId };
+  });
+}

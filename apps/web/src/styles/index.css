@@ -1,0 +1,18 @@
+@import "tailwindcss";
+@import "./design.css";
+@import "./components.css";
+
+/* Let Tailwind utilities use the design tokens (e.g. text-text2, bg-panel). */
+@theme inline {
+  --color-page: var(--page);
+  --color-panel: var(--panel);
+  --color-inset: var(--inset);
+  --color-text: var(--text);
+  --color-text2: var(--text2);
+  --color-text3: var(--text3);
+  --color-line: var(--line);
+  --color-warn: var(--warn);
+  --color-err: var(--err);
+  --font-ui: var(--ui);
+  --font-display: var(--display);
+}

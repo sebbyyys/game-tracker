@@ -1,0 +1,34 @@
+import { createHash, randomBytes } from "node:crypto";
+import { and, eq, gt, lt } from "drizzle-orm";
+import type { Db } from "../db/client.ts";
+import { authSessions } from "../db/schema.ts";
+
+/** Sessions are stored by the SHA-256 of their token, so a database leak doesn't hand out live cookies. */
+const digest = (token: string) => createHash("sha256").update(token).digest("base64url");
+
+export async function createSession(db: Db, days: number, userAgent: string | null): Promise<{ token: string; expiresAt: Date }> {
+  const token = randomBytes(32).toString("base64url");
+  const expiresAt = new Date(Date.now() + days * 86_400_000);
+  await db.insert(authSessions).values({ id: digest(token), expiresAt, userAgent: userAgent?.slice(0, 200) ?? null });
+  return { token, expiresAt };
+}
+
+/** Returns the session id when the token is valid; slides the expiry when less than half is left. */
+export async function validateSession(db: Db, token: string, days: number): Promise<string | null> {
+  const id = digest(token);
+  const now = new Date();
+  const [row] = await db.select().from(authSessions).where(and(eq(authSessions.id, id), gt(authSessions.expiresAt, now)));
+  if (!row) return null;
+  if (row.expiresAt.getTime() - now.getTime() < (days * 86_400_000) / 2) {
+    await db.update(authSessions).set({ expiresAt: new Date(now.getTime() + days * 86_400_000) }).where(eq(authSessions.id, id));
+  }
+  return id;
+}
+
+export async function deleteSession(db: Db, token: string): Promise<void> {
+  await db.delete(authSessions).where(eq(authSessions.id, digest(token)));
+}
+
+export async function purgeExpiredSessions(db: Db): Promise<void> {
+  await db.delete(authSessions).where(lt(authSessions.expiresAt, new Date()));
+}

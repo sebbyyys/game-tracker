@@ -1,0 +1,238 @@
+import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { editTags, normalizeTags, type Achievement, type Completion, type Game, type GameStatus, type Playthrough } from "@gt/core";
+import { changedValues, record, restoreOp, type ActivitySource, type Mutation, type UndoOp } from "../activity.ts";
+import type { Db, Tx } from "../db/client.ts";
+import * as schema from "../db/schema.ts";
+import {
+  bulkGamePatchValues,
+  gameInsertValues,
+  gamePatchValues,
+  toAchievement,
+  toCompletion,
+  toGame,
+  toPlaySession,
+  toPlaythrough,
+  type BulkGamePatch,
+  type GameInput,
+  type GamePatch,
+  type GameRow,
+  type PlaySession,
+} from "../db/mappers.ts";
+import { NotFoundError, ValidationError } from "./errors.ts";
+
+const { games, playthroughs, playSessions, completions, achievements } = schema;
+
+export interface PlaythroughDetail extends Playthrough {
+  /** Newest first. */
+  sessions: PlaySession[];
+}
+
+export interface GameDetail {
+  game: Game;
+  /** Active playthrough first, then newest first. */
+  playthroughs: PlaythroughDetail[];
+  /** Newest first. */
+  completions: Completion[];
+  achievements: Achievement[];
+}
+
+export interface GameFilter {
+  status?: GameStatus | GameStatus[];
+  ids?: number[];
+  includeDeleted?: boolean;
+}
+
+/** Load a non-deleted game row or throw NotFoundError. */
+export async function requireGameRow(tx: Tx | Db, id: number, forUpdate = false): Promise<GameRow> {
+  const q = tx
+    .select()
+    .from(games)
+    .where(and(eq(games.id, id), isNull(games.deletedAt)));
+  const [row] = forUpdate ? await q.for("update") : await q;
+  if (!row) throw new NotFoundError("That game doesn't exist (it may have been deleted).");
+  return row;
+}
+
+export async function listGames(db: Db, filter: GameFilter = {}): Promise<Game[]> {
+  const conds = [];
+  if (!filter.includeDeleted) conds.push(isNull(games.deletedAt));
+  if (filter.status !== undefined) {
+    const list = Array.isArray(filter.status) ? filter.status : [filter.status];
+    conds.push(inArray(games.status, list));
+  }
+  if (filter.ids !== undefined) {
+    if (filter.ids.length === 0) return [];
+    conds.push(inArray(games.id, filter.ids));
+  }
+  const rows = await db
+    .select()
+    .from(games)
+    .where(and(...conds))
+    .orderBy(asc(games.titleKey), asc(games.id));
+  return rows.map(toGame);
+}
+
+export async function getGame(db: Db | Tx, id: number): Promise<GameDetail> {
+  const g = await requireGameRow(db, id);
+  const pts = await db
+    .select()
+    .from(playthroughs)
+    .where(eq(playthroughs.gameId, id))
+    .orderBy(desc(playthroughs.active), sql`${playthroughs.startedOn} desc nulls last`, desc(playthroughs.id));
+  const sessions = pts.length
+    ? await db
+        .select()
+        .from(playSessions)
+        .where(
+          inArray(
+            playSessions.playthroughId,
+            pts.map((p) => p.id),
+          ),
+        )
+        .orderBy(desc(playSessions.playedOn), desc(playSessions.id))
+    : [];
+  const comps = await db
+    .select()
+    .from(completions)
+    .where(eq(completions.gameId, id))
+    .orderBy(desc(completions.completedOn), desc(completions.id));
+  const achs = await db.select().from(achievements).where(eq(achievements.gameId, id)).orderBy(asc(achievements.id));
+  return {
+    game: toGame(g),
+    playthroughs: pts.map((p) => ({
+      ...toPlaythrough(p),
+      sessions: sessions.filter((s) => s.playthroughId === p.id).map(toPlaySession),
+    })),
+    completions: comps.map(toCompletion),
+    achievements: achs.map(toAchievement),
+  };
+}
+
+/** Insert a game inside an existing transaction; returns the row and its undo ops. Used by createGame and promoteLookup. */
+export async function insertGame(tx: Tx, input: GameInput): Promise<{ row: GameRow; undo: UndoOp[] }> {
+  const values = gameInsertValues(input);
+  values.status ??= "backlog";
+  values.origin ??= "backlog";
+  const [row] = await tx.insert(games).values(values).returning();
+  const undo: UndoOp[] = [{ op: "delete", table: "games", id: row!.id }];
+  if (row!.status === "playing") {
+    // Keep the invariant "a playing game has an active playthrough".
+    const [pt] = await tx
+      .insert(playthroughs)
+      .values({ gameId: row!.id, startedOn: row!.addedOn })
+      .returning({ id: playthroughs.id });
+    undo.push({ op: "delete", table: "playthroughs", id: pt!.id });
+  }
+  return { row: row!, undo };
+}
+
+const CREATE_WORDS: Record<GameStatus, string> = {
+  backlog: "to the backlog",
+  playing: "as playing",
+  completed: "as completed",
+};
+
+export async function createGame(db: Db, input: GameInput, source: ActivitySource): Promise<Mutation<Game>> {
+  return db.transaction(async (tx) => {
+    const { row, undo } = await insertGame(tx, input);
+    const activityId = await record(tx, {
+      action: "game.create",
+      summary: `Added ${row.title} ${CREATE_WORDS[row.status as GameStatus]}`,
+      undo,
+      source,
+    });
+    return { result: toGame(row), activityId };
+  });
+}
+
+export async function updateGame(db: Db, id: number, patch: GamePatch, source: ActivitySource): Promise<Mutation<Game>> {
+  return db.transaction(async (tx) => {
+    const row = await requireGameRow(tx, id, true);
+    const changes: Partial<GameRow> = changedValues(row, gamePatchValues(patch));
+    // A corrected title deserves another art lookup if the last one found nothing.
+    if (changes.title !== undefined && (row.artStatus === "not_found" || row.artStatus === "error") && row.steamAppId == null) {
+      changes.artStatus = null;
+    }
+    let updated = row;
+    const undo: UndoOp[] = [];
+    if (Object.keys(changes).length > 0) {
+      undo.push(restoreOp("games", row, changes));
+      [updated] = (await tx.update(games).set(changes).where(eq(games.id, id)).returning()) as [GameRow];
+    }
+    const activityId = await record(tx, { action: "game.update", summary: `Edited ${updated.title}`, undo, source });
+    return { result: toGame(updated), activityId };
+  });
+}
+
+/** Soft delete. Children stay in the database but are excluded from every read. */
+export async function deleteGame(db: Db, id: number, source: ActivitySource): Promise<Mutation<Game>> {
+  return db.transaction(async (tx) => {
+    const row = await requireGameRow(tx, id, true);
+    await tx.update(games).set({ deletedAt: new Date() }).where(eq(games.id, id));
+    const activityId = await record(tx, {
+      action: "game.delete",
+      summary: `Deleted ${row.title}`,
+      undo: [{ op: "undelete", table: "games", id }],
+      source,
+    });
+    return { result: toGame(row), activityId };
+  });
+}
+
+/** Apply the same patch to several games; one activity for the whole edit. */
+export async function bulkUpdateGames(
+  db: Db,
+  ids: number[],
+  patch: BulkGamePatch,
+  source: ActivitySource,
+): Promise<Mutation<Game[]>> {
+  const unique = [...new Set(ids)];
+  if (unique.length === 0) throw new ValidationError("Select at least one game.");
+  const values = bulkGamePatchValues(patch);
+  const add = patch.addTags ?? [];
+  const remove = patch.removeTags ?? [];
+  const tagging = add.length > 0 || remove.length > 0;
+  if (Object.keys(values).length === 0 && !tagging) throw new ValidationError("Choose at least one field to change.");
+  if (tagging) tagsOrFail(() => normalizeTags(add));
+  return db.transaction(async (tx) => {
+    const rows = await tx
+      .select()
+      .from(games)
+      .where(and(inArray(games.id, unique), isNull(games.deletedAt)))
+      .for("update");
+    if (rows.length !== unique.length) throw new NotFoundError("Some of the selected games no longer exist.");
+    const undo: UndoOp[] = [];
+    const result: Game[] = [];
+    for (const row of rows.sort((a, b) => a.id - b.id)) {
+      const rowValues = tagging ? { ...values, tags: tagsOrFail(() => editTags(row.tags, add, remove)) } : values;
+      const changes = changedValues(row, rowValues);
+      if (Object.keys(changes).length === 0) {
+        result.push(toGame(row));
+        continue;
+      }
+      undo.push(restoreOp("games", row, changes));
+      const [u] = await tx.update(games).set(changes).where(eq(games.id, row.id)).returning();
+      result.push(toGame(u!));
+    }
+    const parts = Object.keys(values);
+    if (add.length) parts.push(`added tag${add.length === 1 ? "" : "s"} ${add.join(", ")}`);
+    if (remove.length) parts.push(`removed tag${remove.length === 1 ? "" : "s"} ${remove.join(", ")}`);
+    const fields = parts.join("; ");
+    const activityId = await record(tx, {
+      action: "game.bulkUpdate",
+      summary: `Changed ${fields} on ${unique.length} ${unique.length === 1 ? "game" : "games"}`,
+      undo,
+      source,
+    });
+    return { result, activityId };
+  });
+}
+
+/** core/editTags / normalizeTags with their message turned into a 400. */
+function tagsOrFail(f: () => string[]): string[] {
+  try {
+    return f();
+  } catch (e) {
+    throw new ValidationError((e as Error).message);
+  }
+}

@@ -1,0 +1,58 @@
+import { z } from "zod";
+import type { Settings } from "./types.ts";
+
+export const DEFAULT_SETTINGS: Settings = {
+  yearlyGoal: 40,
+  hoursPerWeek: 10,
+  statsYear: null,
+  quickWinUnderHours: 10,
+  staleAfterDays: 14,
+  priorityPoints: { High: 30, Medium: 20, Low: 10, Unset: 15 },
+  lengthBuckets: [
+    { label: "Short (under 10h)", fromHours: 0, pickBonus: 10 },
+    { label: "Medium (10 to 25h)", fromHours: 10, pickBonus: 6 },
+    { label: "Long (25 to 50h)", fromHours: 25, pickBonus: 3 },
+    { label: "Epic (50h+)", fromHours: 50, pickBonus: 0 },
+  ],
+  scoreBands: [
+    { label: "Skip it", fromScore: 1 },
+    { label: "Meh", fromScore: 4 },
+    { label: "Good", fromScore: 6 },
+    { label: "Great", fromScore: 8 },
+    { label: "Masterpiece", fromScore: 10 },
+  ],
+  releaseEras: [1980, 1990, 2000, 2010, 2020],
+  platforms: ["Linux", "Windows", "Xbox Series X", "PS2", "Xbox 360", "Emulator", "Mobile"],
+};
+
+const nonNeg = z.number().finite().min(0);
+
+export const settingsSchema = z
+  .object({
+    yearlyGoal: z.number().int().min(1).max(1000),
+    hoursPerWeek: z.number().finite().gt(0).max(168),
+    statsYear: z.number().int().min(1970).max(2100).nullable(),
+    quickWinUnderHours: nonNeg,
+    staleAfterDays: z.number().int().min(1).max(3650),
+    priorityPoints: z.object({ High: nonNeg, Medium: nonNeg, Low: nonNeg, Unset: nonNeg }),
+    lengthBuckets: z
+      .array(z.object({ label: z.string().trim().min(1), fromHours: nonNeg, pickBonus: z.number().finite() }))
+      .min(1),
+    scoreBands: z
+      .array(z.object({ label: z.string().trim().min(1), fromScore: z.number().int().min(1).max(10) }))
+      .min(1),
+    releaseEras: z.array(z.number().int().min(1950).max(2100)).min(1),
+    platforms: z.array(z.string().trim().min(1)),
+  })
+  .transform((s) => normalizeSettings(s));
+
+/** Sort the ordered lists so calculations can rely on ascending order. */
+export function normalizeSettings(s: Settings): Settings {
+  return {
+    ...s,
+    lengthBuckets: [...s.lengthBuckets].sort((a, b) => a.fromHours - b.fromHours),
+    scoreBands: [...s.scoreBands].sort((a, b) => a.fromScore - b.fromScore),
+    releaseEras: [...new Set(s.releaseEras)].sort((a, b) => a - b),
+    platforms: [...new Set(s.platforms)],
+  };
+}

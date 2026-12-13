@@ -1,0 +1,39 @@
+/** Tags are free-form labels on games ("co-op", "comfort", "100% later"). Stored as a plain list per game. */
+
+export const MAX_TAGS_PER_GAME = 20;
+export const MAX_TAG_LENGTH = 32;
+
+/** Trim and collapse spaces. Empty → null. */
+export function cleanTag(raw: string): string | null {
+  const t = raw.replace(/\s+/g, " ").trim();
+  return t === "" ? null : t;
+}
+
+/** Case-insensitive identity: "Co-op" and "co-op" are the same tag. */
+export const tagKey = (t: string): string => cleanTag(t)?.toLowerCase() ?? "";
+
+/**
+ * A game's tag list: cleaned, duplicates dropped case-insensitively (the first spelling wins), order kept.
+ * Throws a readable message for a tag that's too long or too many tags.
+ */
+export function normalizeTags(list: readonly string[]): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const raw of list) {
+    const t = cleanTag(raw);
+    if (t === null) continue;
+    if (t.length > MAX_TAG_LENGTH) throw new Error(`Tags can be at most ${MAX_TAG_LENGTH} characters ("${t.slice(0, 40)}…").`);
+    const k = t.toLowerCase();
+    if (seen.has(k)) continue;
+    seen.add(k);
+    out.push(t);
+  }
+  if (out.length > MAX_TAGS_PER_GAME) throw new Error(`A game can have at most ${MAX_TAGS_PER_GAME} tags.`);
+  return out;
+}
+
+/** Add and remove tags (case-insensitively) on a list. */
+export function editTags(current: readonly string[], add: readonly string[] = [], remove: readonly string[] = []): string[] {
+  const drop = new Set(remove.map(tagKey));
+  return normalizeTags([...current.filter((t) => !drop.has(tagKey(t))), ...add.filter((t) => !drop.has(tagKey(t)))]);
+}

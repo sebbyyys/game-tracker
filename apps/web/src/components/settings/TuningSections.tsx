@@ -1,0 +1,201 @@
+import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { Icon } from "../ui.tsx";
+import type { Settings } from "../../lib/types.ts";
+import { NumField, Section, SaveBar, num, useSettingsSave } from "./common.tsx";
+
+/** Each section edits a draft of its own slice of the settings and saves just that slice. */
+function useDraft<T>(source: T) {
+  const [draft, setDraft] = useState<T>(source);
+  const key = JSON.stringify(source);
+  useEffect(() => setDraft(source), [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const dirty = JSON.stringify(draft) !== key;
+  return { draft, setDraft, dirty, reset: () => setDraft(source) };
+}
+
+const bad = (what: string) => `Enter a number for ${what}.`;
+
+export function GoalsSection({ s }: { s: Settings }) {
+  const src = { yearlyGoal: String(s.yearlyGoal), hoursPerWeek: String(s.hoursPerWeek), follow: s.statsYear == null, statsYear: String(s.statsYear ?? new Date().getFullYear()), quick: String(s.quickWinUnderHours), stale: String(s.staleAfterDays) };
+  const { draft: d, setDraft, dirty, reset } = useDraft(src);
+  const { save, busy, error, setError } = useSettingsSave();
+  const set = (p: Partial<typeof src>) => setDraft({ ...d, ...p });
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    const vals = { yearlyGoal: num(d.yearlyGoal), hoursPerWeek: num(d.hoursPerWeek), quickWinUnderHours: num(d.quick), staleAfterDays: num(d.stale) };
+    const year = d.follow ? null : num(d.statsYear);
+    const names: Record<string, string> = { yearlyGoal: "the yearly goal", hoursPerWeek: "hours per week", quickWinUnderHours: "the quick-win threshold", staleAfterDays: "the stale limit" };
+    for (const [k, v] of Object.entries(vals)) if (Number.isNaN(v)) return setError(bad(names[k]!));
+    if (year !== null && Number.isNaN(year)) return setError(bad("the stats year"));
+    await save({ ...vals, statsYear: year }, "Saved goals and pace.");
+  };
+  return (
+    <Section id="goals" title="Goals and pace" help="The yearly goal and weekly hours drive the dashboard's pace and forecasts.">
+      <form onSubmit={(e) => void submit(e)} className="st-form">
+        <div className="form-grid st-grid3">
+          <NumField id="st-goal" label="Yearly goal (games)" value={d.yearlyGoal} onChange={(v) => set({ yearlyGoal: v })} />
+          <NumField id="st-hpw" label="Hours per week" value={d.hoursPerWeek} onChange={(v) => set({ hoursPerWeek: v })} hint="How much you expect to play." />
+          <div className="field">
+            <label htmlFor="st-year">Stats year</label>
+            <input id="st-year" className="inp num" inputMode="numeric" value={d.follow ? String(new Date().getFullYear()) : d.statsYear} disabled={d.follow} onChange={(e) => set({ statsYear: e.target.value })} />
+            <label className="check hint">
+              <input type="checkbox" checked={d.follow} onChange={(e) => set({ follow: e.target.checked })} />
+              Follow the current year
+            </label>
+          </div>
+          <NumField id="st-quick" label="Quick win under (hours)" value={d.quick} onChange={(v) => set({ quick: v })} hint="Backlog games shorter than this count as quick wins." />
+          <NumField id="st-stale" label="Stale after (days)" value={d.stale} onChange={(v) => set({ stale: v })} hint="Playing games untouched this long get flagged." />
+        </div>
+        <SaveBar dirty={dirty} busy={busy} error={error} onReset={() => { reset(); setError(null); }} />
+      </form>
+    </Section>
+  );
+}
+
+export function PickScoreSection({ s }: { s: Settings }) {
+  const src = { pp: { High: String(s.priorityPoints.High), Medium: String(s.priorityPoints.Medium), Low: String(s.priorityPoints.Low), Unset: String(s.priorityPoints.Unset) }, buckets: s.lengthBuckets.map((b) => ({ label: b.label, from: String(b.fromHours), bonus: String(b.pickBonus) })) };
+  const { draft: d, setDraft, dirty, reset } = useDraft(src);
+  const { save, busy, error, setError } = useSettingsSave();
+  const setB = (i: number, p: Partial<(typeof src.buckets)[number]>) => setDraft({ ...d, buckets: d.buckets.map((b, j) => (j === i ? { ...b, ...p } : b)) });
+  const sortB = () => setDraft({ ...d, buckets: [...d.buckets].sort((a, b) => num(a.from) - num(b.from) || 0) });
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    const pp = { High: num(d.pp.High), Medium: num(d.pp.Medium), Low: num(d.pp.Low), Unset: num(d.pp.Unset) };
+    if (Object.values(pp).some(Number.isNaN)) return setError(bad("every priority"));
+    const lengthBuckets = d.buckets.map((b) => ({ label: b.label, fromHours: num(b.from), pickBonus: num(b.bonus) }));
+    if (lengthBuckets.some((b) => Number.isNaN(b.fromHours) || Number.isNaN(b.pickBonus))) return setError(bad("each length bucket's hours and bonus"));
+    await save({ priorityPoints: pp, lengthBuckets }, "Saved pick score.");
+  };
+  return (
+    <Section id="pick" title="Pick score" help="Up next ranks backlog games by priority points plus a bonus for how long they are.">
+      <form onSubmit={(e) => void submit(e)} className="st-form">
+        <h3 className="st-sub">Priority points</h3>
+        <div className="form-grid st-grid4">
+          {(["High", "Medium", "Low", "Unset"] as const).map((k) => (
+            <NumField key={k} id={`st-pp-${k}`} label={k === "Unset" ? "Not set" : k} value={d.pp[k]} onChange={(v) => setDraft({ ...d, pp: { ...d.pp, [k]: v } })} />
+          ))}
+        </div>
+        <h3 className="st-sub">Length buckets</h3>
+        <div className="st-rows" role="group" aria-label="Length buckets">
+          <div className="st-row st-hd st-b">
+            <span>Label</span><span>From (hours)</span><span>Pick bonus</span><span />
+          </div>
+          {d.buckets.map((b, i) => (
+            <div className="st-row st-b" key={i}>
+              <input className="inp" aria-label={`Bucket ${i + 1} label`} value={b.label} onChange={(e) => setB(i, { label: e.target.value })} />
+              <input className="inp num" aria-label={`Bucket ${i + 1} from hours`} inputMode="decimal" value={b.from} onChange={(e) => setB(i, { from: e.target.value })} onBlur={sortB} />
+              <input className="inp num" aria-label={`Bucket ${i + 1} pick bonus`} inputMode="decimal" value={b.bonus} onChange={(e) => setB(i, { bonus: e.target.value })} />
+              <button type="button" className="ibtn2" aria-label={`Remove bucket ${b.label || i + 1}`} disabled={d.buckets.length <= 1} onClick={() => setDraft({ ...d, buckets: d.buckets.filter((_, j) => j !== i) })}>
+                <Icon icon={Trash2} />
+              </button>
+            </div>
+          ))}
+        </div>
+        <button type="button" className="btn st-add" onClick={() => setDraft({ ...d, buckets: [...d.buckets, { label: "", from: String((Number(d.buckets.at(-1)?.from) || 0) + 25), bonus: "0" }] })}>
+          <Icon icon={Plus} />Add bucket
+        </button>
+        <SaveBar dirty={dirty} busy={busy} error={error} onReset={() => { reset(); setError(null); }} />
+      </form>
+    </Section>
+  );
+}
+
+export function BandsSection({ s }: { s: Settings }) {
+  const src = { bands: s.scoreBands.map((b) => ({ label: b.label, from: String(b.fromScore) })), eras: s.releaseEras.map(String) };
+  const { draft: d, setDraft, dirty, reset } = useDraft(src);
+  const { save, busy, error, setError } = useSettingsSave();
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    const scoreBands = d.bands.map((b) => ({ label: b.label, fromScore: num(b.from) }));
+    const releaseEras = d.eras.map(num);
+    if (scoreBands.some((b) => Number.isNaN(b.fromScore))) return setError(bad("each score band's starting score"));
+    if (releaseEras.some(Number.isNaN)) return setError(bad("each era's start year"));
+    await save({ scoreBands, releaseEras }, "Saved score bands and eras.");
+  };
+  const sorted = useMemo(() => d.eras.length, [d.eras.length]);
+  return (
+    <Section id="bands" title="Score bands and release eras" help="Bands name your ratings on the Completed page. Eras group games by release year in charts.">
+      <form onSubmit={(e) => void submit(e)} className="st-form">
+        <div className="st-two">
+          <div>
+            <h3 className="st-sub">Score bands</h3>
+            <div className="st-rows" role="group" aria-label="Score bands">
+              <div className="st-row st-hd st-s"><span>Label</span><span>From score</span><span /></div>
+              {d.bands.map((b, i) => (
+                <div className="st-row st-s" key={i}>
+                  <input className="inp" aria-label={`Band ${i + 1} label`} value={b.label} onChange={(e) => setDraft({ ...d, bands: d.bands.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)) })} />
+                  <input className="inp num" aria-label={`Band ${i + 1} from score`} inputMode="numeric" value={b.from} onChange={(e) => setDraft({ ...d, bands: d.bands.map((x, j) => (j === i ? { ...x, from: e.target.value } : x)) })} onBlur={() => setDraft({ ...d, bands: [...d.bands].sort((a, b) => num(a.from) - num(b.from) || 0) })} />
+                  <button type="button" className="ibtn2" aria-label={`Remove band ${b.label || i + 1}`} disabled={d.bands.length <= 1} onClick={() => setDraft({ ...d, bands: d.bands.filter((_, j) => j !== i) })}>
+                    <Icon icon={Trash2} />
+                  </button>
+                </div>
+              ))}
+            </div>
+            <button type="button" className="btn st-add" onClick={() => setDraft({ ...d, bands: [...d.bands, { label: "", from: "1" }] })}>
+              <Icon icon={Plus} />Add band
+            </button>
+          </div>
+          <div>
+            <h3 className="st-sub">Release eras (start years)</h3>
+            <div className="st-rows" role="group" aria-label="Release eras">
+              {d.eras.map((y, i) => (
+                <div className="st-row st-e" key={i}>
+                  <input className="inp num" aria-label={`Era ${i + 1} start year`} inputMode="numeric" value={y} onChange={(e) => setDraft({ ...d, eras: d.eras.map((x, j) => (j === i ? e.target.value : x)) })} onBlur={() => setDraft({ ...d, eras: [...d.eras].sort((a, b) => num(a) - num(b) || 0) })} />
+                  <button type="button" className="ibtn2" aria-label={`Remove era ${y}`} disabled={sorted <= 1} onClick={() => setDraft({ ...d, eras: d.eras.filter((_, j) => j !== i) })}>
+                    <Icon icon={Trash2} />
+                  </button>
+                </div>
+              ))}
+            </div>
+            <button type="button" className="btn st-add" onClick={() => setDraft({ ...d, eras: [...d.eras, String((Number(d.eras.at(-1)) || 2010) + 10)] })}>
+              <Icon icon={Plus} />Add era
+            </button>
+          </div>
+        </div>
+        <SaveBar dirty={dirty} busy={busy} error={error} onReset={() => { reset(); setError(null); }} />
+      </form>
+    </Section>
+  );
+}
+
+export function PlatformsSection({ s }: { s: Settings }) {
+  const { draft: list, setDraft: setList, dirty, reset } = useDraft(s.platforms);
+  const { save, busy, error, setError } = useSettingsSave();
+  const [next, setNext] = useState("");
+  const move = (i: number, by: number) => {
+    const a = [...list];
+    const j = i + by;
+    if (j < 0 || j >= a.length) return;
+    [a[i], a[j]] = [a[j]!, a[i]!];
+    setList(a);
+  };
+  const add = () => {
+    const v = next.trim();
+    if (!v) return;
+    if (list.some((p) => p.toLowerCase() === v.toLowerCase())) return setError(`${v} is already in the list.`);
+    setError(null);
+    setList([...list, v]);
+    setNext("");
+  };
+  return (
+    <Section id="platforms" title="Platforms" help="The choices offered when you add a game or start playing one.">
+      <form onSubmit={(e) => { e.preventDefault(); void save({ platforms: list.map((p) => p.trim()) }, "Saved platforms."); }} className="st-form">
+        <ul className="st-rows st-plat" aria-label="Platforms">
+          {list.map((p, i) => (
+            <li className="st-row st-p" key={i}>
+              <input className="inp" aria-label={`Platform ${i + 1}`} value={p} onChange={(e) => setList(list.map((x, j) => (j === i ? e.target.value : x)))} />
+              <button type="button" className="ibtn2" aria-label={`Move ${p} up`} disabled={i === 0} onClick={() => move(i, -1)}><Icon icon={ArrowUp} /></button>
+              <button type="button" className="ibtn2" aria-label={`Move ${p} down`} disabled={i === list.length - 1} onClick={() => move(i, 1)}><Icon icon={ArrowDown} /></button>
+              <button type="button" className="ibtn2" aria-label={`Remove ${p}`} onClick={() => setList(list.filter((_, j) => j !== i))}><Icon icon={Trash2} /></button>
+            </li>
+          ))}
+        </ul>
+        <div className="st-addrow">
+          <input className="inp" aria-label="New platform" placeholder="Add a platform" value={next} onChange={(e) => setNext(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(); } }} />
+          <button type="button" className="btn" onClick={add}><Icon icon={Plus} />Add</button>
+        </div>
+        <SaveBar dirty={dirty} busy={busy} error={error} onReset={() => { reset(); setError(null); }} />
+      </form>
+    </Section>
+  );
+}

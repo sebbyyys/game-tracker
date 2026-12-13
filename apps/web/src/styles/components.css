@@ -1,0 +1,110 @@
+/*
+ * App-level additions to the direction D design system (design.css).
+ * Same tokens, same radius scale (--r-panel 12, --r-ctl 7, --r-sm 4). Keep additions here, not in design.css.
+ */
+
+/* Lucide icons render as <svg class="i">; match the mockup's icon sizing. */
+svg.i { width: 16px; height: 16px; flex: none; }
+
+/* Backlog/table rows: roomier than the mockup's 36px (user feedback: more space between rows). */
+.sheet.roomy th, .sheet.roomy td { height: 46px; }
+.sheet.roomy thead th { height: 40px; }
+.sheet tbody tr.clickable { cursor: pointer; }
+.sheet tbody tr.clickable:hover .ttl .t { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line3); }
+.ct tbody tr.clickable { cursor: pointer; }
+a.rowlink, button.rowlink { color: inherit; text-decoration: none; background: none; border: 0; padding: 0; font: inherit; text-align: left; cursor: pointer; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+a.rowlink:hover, button.rowlink:hover { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line3); }
+
+/* Toast stack (multiple undo toasts) */
+.toasts { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 65; display: flex; flex-direction: column; gap: 8px; align-items: center; pointer-events: none; }
+.toasts .toast { position: static; transform: none; opacity: 1; pointer-events: auto; animation: toast-in .16s cubic-bezier(.2, .7, .2, 1); }
+.toasts .toast.error { background: var(--panel); color: var(--text); border: 1px solid var(--err); }
+.toasts .toast.error svg.i { color: var(--err); }
+@keyframes toast-in { from { opacity: 0; transform: translateY(10px); } }
+@media (max-width: 760px) { .toasts { bottom: 76px; width: calc(100vw - 24px); } .toasts .toast { width: 100%; justify-content: space-between; } }
+
+/* Forms (dialogs, settings, drawer) */
+.field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.field > label, .field > .lbl { font-size: 12.5px; color: var(--text2); font-weight: 500; }
+.field .hint { font-size: 12px; color: var(--text3); min-height: 16px; }
+.field .hint.ok { color: var(--text2); }
+.field .hint.bad { color: var(--err); }
+.inp, .sel, .txa { width: 100%; height: 34px; padding: 0 10px; border: 1px solid var(--line2); border-radius: var(--r-ctl); background: var(--page); color: var(--text); font-size: 13.5px; }
+.txa { height: auto; min-height: 76px; padding: 8px 10px; resize: vertical; line-height: 1.45; }
+.inp:focus, .sel:focus, .txa:focus { outline: 2px solid var(--focus); outline-offset: 0; border-color: transparent; }
+.inp[aria-invalid="true"] { border-color: var(--err); }
+.inp::placeholder, .txa::placeholder { color: var(--text3); opacity: 1; }
+.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; }
+.form-grid .span2 { grid-column: 1 / -1; }
+.check { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; cursor: pointer; }
+.check input { width: 16px; height: 16px; accent-color: var(--btn); margin: 0; }
+.seg-ctl.lg button { height: 32px; padding: 0 12px; font-size: 13px; }
+
+/* Generic modal dialog (Start playing, Mark complete, Add game …) */
+dialog.mdlg { margin: auto; border: 1px solid var(--line2); border-radius: 12px; padding: 0; width: min(520px, calc(100vw - 24px)); background: var(--panel); box-shadow: var(--shadow); max-height: calc(100dvh - 48px); }
+dialog.mdlg[open] { display: flex; flex-direction: column; animation: dlg-in .16s cubic-bezier(.2, .7, .2, 1); }
+@keyframes dlg-in { from { opacity: 0; transform: translateY(8px) scale(.99); } }
+.mdlg .dh { display: flex; align-items: flex-start; gap: 12px; padding: 18px 20px 10px; }
+.mdlg .dh h2 { font-size: 22px; }
+.mdlg .dh p { color: var(--text2); font-size: 13px; margin-top: 3px; }
+.mdlg .dh .x { margin-left: auto; }
+.mdlg .db { padding: 6px 20px 8px; overflow: auto; }
+.mdlg .df { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 20px 16px; border-top: 1px solid var(--line); margin-top: 8px; }
+.mdlg .df .left { margin-right: auto; }
+.ibtn2 { width: 30px; height: 30px; display: grid; place-items: center; border: 0; border-radius: var(--r-ctl); background: none; color: var(--text2); }
+.ibtn2:hover { background: var(--inset); color: var(--text); }
+@media (max-width: 760px) {
+  dialog.mdlg { width: 100vw; max-width: 100vw; margin: auto 0 0; border-radius: 14px 14px 0 0; padding-bottom: env(safe-area-inset-bottom); }
+  .form-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Game drawer: slides in from the right (bottom sheet on phones) */
+.drawer-back { position: fixed; inset: 0; background: rgb(0 0 0 / .5); z-index: 40; animation: fade .16s; }
+.drawer { position: fixed; top: 0; right: 0; bottom: 0; z-index: 41; width: min(560px, 100vw); background: var(--panel); border-left: 1px solid var(--line2); box-shadow: var(--shadow); display: flex; flex-direction: column; animation: drawer-in .22s cubic-bezier(.2, .7, .2, 1); }
+@keyframes drawer-in { from { transform: translateX(24px); opacity: 0; } }
+@keyframes fade { from { opacity: 0; } }
+.drawer .dw-h { padding: 18px 20px 12px; border-bottom: 1px solid var(--line); display: flex; gap: 12px; align-items: flex-start; }
+.drawer .dw-b { flex: 1; overflow: auto; padding: 16px 20px 24px; }
+@media (max-width: 760px) {
+  .drawer { top: auto; height: 92dvh; width: 100vw; border-left: 0; border-top: 1px solid var(--line2); border-radius: 14px 14px 0 0; animation-name: sheet-in; }
+  @keyframes sheet-in { from { transform: translateY(32px); opacity: 0; } }
+}
+
+/* Status pill for lifecycle (dot + word, never colour alone) */
+.pill { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px; border-radius: 999px; background: var(--t, var(--t-neutral)); color: var(--text); font-size: 12.5px; font-weight: 500; white-space: nowrap; }
+.pill .dot { --c: var(--h, var(--text3)); }
+
+/* Login */
+.login { min-height: 100dvh; display: grid; place-items: center; padding: 24px; background: var(--page); }
+.login .pn { width: min(380px, 100%); padding: 26px 24px 22px; }
+.login h1 { font-size: 28px; margin: 14px 0 4px; }
+.login p { color: var(--text2); font-size: 13.5px; margin-bottom: 18px; }
+
+/* Empty / loading / error states */
+.state { padding: 40px 16px; text-align: center; color: var(--text2); }
+.state h3 { font: 640 18px/1.2 var(--display); font-stretch: 77%; color: var(--text); margin-bottom: 6px; }
+.state p { max-width: 52ch; margin: 0 auto 14px; }
+.skel { background: var(--inset); border-radius: var(--r-sm); animation: pulse 1.4s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .55; } }
+
+/* Simple data list for detail views */
+.kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); margin: 0; font-size: 13.5px; }
+.kv dt, .kv dd { margin: 0; padding: 7px 0; border-top: 1px solid var(--line); }
+.kv dt { color: var(--text2); padding-right: 20px; }
+.kv dd { min-width: 0; }
+
+/* AddTime: the open state lives on .chips (mockup used .np-row.open) */
+@media (max-width: 760px) {
+  .chips.open .addtime { display: none; }
+  .chips.open .chip-set { display: flex; }
+}
+
+/* DataTable: generic frozen-column edge (mockup used fixed .c2) and viewport fill */
+.sheet .fz-last { border-right: 1px solid var(--line); }
+.tw.scrolled .sheet .fz-last { border-right-color: var(--line3); box-shadow: 4px 0 8px -4px rgb(0 0 0 / .35); }
+.tpanel.fill { max-height: calc(100dvh - 150px); min-height: 320px; }
+@media (max-width: 760px) {
+  .tpanel.fill { max-height: calc(100dvh - 220px); }
+  .sheet .hide-sm, .sheet col.hide-sm { display: none; }
+}
+.sheet td.n, .sheet th.n { text-align: right; }

@@ -1,0 +1,349 @@
+/**
+ * Full JSON backup and restore. Ids are preserved; column names are drizzle's camelCase property names;
+ * timestamps are ISO strings, dates are yyyy-mm-dd.
+ */
+import { asc, eq, isNull } from "drizzle-orm";
+import type { PgTable } from "drizzle-orm/pg-core";
+import { z } from "zod";
+import {
+  ACHIEVEMENT_STATUSES,
+  ACHIEVEMENT_TYPES,
+  GAME_TYPES,
+  LOOKUP_STATUSES,
+  ORIGINS,
+  PRIORITIES,
+  RECOMMEND,
+  STATUSES,
+  TARGETS,
+  titleKey,
+  type Settings,
+} from "@gt/core";
+import { fromJsonRow, record, resetIdSequences, toJsonRow, type ActivitySource, type JsonRow, type Mutation } from "../activity.ts";
+import type { Db, Tx } from "../db/client.ts";
+import * as schema from "../db/schema.ts";
+import { ValidationError, describeZodIssue } from "../services/errors.ts";
+import { coerceSettings, getSettings } from "../services/settings.ts";
+
+export const BACKUP_FORMAT = "game-tracker-backup";
+export const BACKUP_VERSION = 1;
+
+export interface BackupFile {
+  format: typeof BACKUP_FORMAT;
+  version: typeof BACKUP_VERSION;
+  exportedAt: string;
+  settings: Settings;
+  games: JsonRow[];
+  playthroughs: JsonRow[];
+  playSessions: JsonRow[];
+  completions: JsonRow[];
+  achievements: JsonRow[];
+  lookupItems: JsonRow[];
+}
+
+export interface RestoreCounts {
+  games: number;
+  playthroughs: number;
+  playSessions: number;
+  completions: number;
+  achievements: number;
+  lookupItems: number;
+}
+
+const { games, playthroughs, playSessions, completions, achievements, lookupItems } = schema;
+
+// ---------------------------------------------------------------------------------------------------------------
+// Export
+
+/** Snapshot of all live data. Soft-deleted games (and their children) are left out. */
+export async function exportBackup(db: Db | Tx): Promise<BackupFile> {
+  const live = isNull(games.deletedAt);
+  const gameRows = await db.select().from(games).where(live).orderBy(asc(games.id));
+  const ptRows = await db
+    .select({ r: playthroughs })
+    .from(playthroughs)
+    .innerJoin(games, eq(games.id, playthroughs.gameId))
+    .where(live)
+    .orderBy(asc(playthroughs.id));
+  const sessionRows = await db
+    .select({ r: playSessions })
+    .from(playSessions)
+    .innerJoin(playthroughs, eq(playthroughs.id, playSessions.playthroughId))
+    .innerJoin(games, eq(games.id, playthroughs.gameId))
+    .where(live)
+    .orderBy(asc(playSessions.id));
+  const compRows = await db
+    .select({ r: completions })
+    .from(completions)
+    .innerJoin(games, eq(games.id, completions.gameId))
+    .where(live)
+    .orderBy(asc(completions.id));
+  const achRows = await db
+    .select({ r: achievements })
+    .from(achievements)
+    .innerJoin(games, eq(games.id, achievements.gameId))
+    .where(live)
+    .orderBy(asc(achievements.id));
+  const lookupRows = await db.select().from(lookupItems).orderBy(asc(lookupItems.id));
+  const liveIds = new Set(gameRows.map((g) => g.id));
+  return {
+    format: BACKUP_FORMAT,
+    version: BACKUP_VERSION,
+    exportedAt: new Date().toISOString(),
+    settings: await getSettings(db),
+    games: gameRows.map(toJsonRow),
+    playthroughs: ptRows.map((x) => toJsonRow(x.r)),
+    playSessions: sessionRows.map((x) => toJsonRow(x.r)),
+    completions: compRows.map((x) => toJsonRow(x.r)),
+    achievements: achRows.map((x) => toJsonRow(x.r)),
+    // A lookup item may point at a soft-deleted game, which isn't exported.
+    lookupItems: lookupRows.map((r) => toJsonRow({ ...r, gameId: r.gameId != null && liveIds.has(r.gameId) ? r.gameId : null })),
+  };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Validation
+
+const id = z.number().int().positive();
+const ts = z.iso.datetime({ offset: true });
+const optTs = ts.optional();
+const isoDate = z.iso.date();
+const text = z.string().nullable();
+const mins = z.number().int().min(0).nullable();
+const stamps = { createdAt: optTs, updatedAt: optTs };
+
+const gameRow = z.object({
+  id,
+  title: z.string().trim().min(1),
+  releaseYear: z.number().int().nullable(),
+  type: z.enum(GAME_TYPES),
+  platform: text,
+  genre: text,
+  owned: z.boolean(),
+  playedBefore: z.boolean(),
+  priority: z.enum(PRIORITIES).nullable(),
+  hltbMainMin: mins,
+  hltbExtraMin: mins,
+  hltb100Min: mins,
+  addedOn: isoDate.nullable(),
+  notes: text,
+  backloggdUrl: text,
+  hltbUrl: text,
+  coverPath: text.optional(),
+  steamAppId: z.number().int().nullable().optional(),
+  // Art status, kinds and version are not restored: art is a cache, so restored games are looked up again
+  // (from DATA_DIR/art when the files are still there).
+  notOnSteam: z.boolean().optional(),
+  tags: z.array(z.string().max(64)).max(50).optional(),
+  status: z.enum(STATUSES),
+  origin: z.enum(ORIGINS),
+  statusChangedAt: optTs,
+  ...stamps,
+});
+
+const playthroughRow = z.object({
+  id,
+  gameId: id,
+  active: z.boolean(),
+  target: z.enum(TARGETS),
+  startedOn: isoDate.nullable(),
+  clockStartMin: z.number().int().min(0),
+  playedMin: z.number().int().min(0),
+  currentArea: text,
+  lastPlayedOn: isoDate.nullable(),
+  notes: text,
+  hltbMainMin: mins,
+  hltbExtraMin: mins,
+  hltb100Min: mins,
+  ...stamps,
+});
+
+const sessionRow = z.object({
+  id,
+  playthroughId: id,
+  playedOn: isoDate,
+  minutes: z.number().int(),
+  note: text,
+  createdAt: optTs,
+});
+
+const completionRow = z.object({
+  id,
+  gameId: id,
+  playthroughId: id.nullable(),
+  completedOn: isoDate,
+  playedMin: mins,
+  score: z.number().int().min(1).max(10).nullable(),
+  hundredPercent: z.boolean().nullable(),
+  recommend: z.enum(RECOMMEND).nullable(),
+  notes: text,
+  hltbMainMin: mins,
+  ...stamps,
+});
+
+const achievementRow = z.object({
+  id,
+  gameId: id,
+  name: z.string().trim().min(1),
+  description: text,
+  type: z.enum(ACHIEVEMENT_TYPES),
+  status: z.enum(ACHIEVEMENT_STATUSES),
+  unlockedOn: isoDate.nullable(),
+  rarityPct: z.number().min(0).max(100).nullable(),
+  notes: text,
+  ...stamps,
+});
+
+const lookupRow = z.object({
+  id,
+  name: z.string().trim().min(1),
+  status: z.enum(LOOKUP_STATUSES),
+  hltbMainMin: mins,
+  hltbExtraMin: mins,
+  hltb100Min: mins,
+  matchedAs: text,
+  matchPct: z.number().min(0).max(100).nullable(),
+  hltbUrl: text.optional(),
+  notes: text,
+  gameId: id.nullable(),
+  ...stamps,
+});
+
+const backupSchema = z.object({
+  format: z.literal(BACKUP_FORMAT),
+  version: z.literal(BACKUP_VERSION),
+  exportedAt: ts,
+  settings: z.unknown(),
+  games: z.array(gameRow),
+  playthroughs: z.array(playthroughRow),
+  playSessions: z.array(sessionRow),
+  completions: z.array(completionRow),
+  achievements: z.array(achievementRow),
+  lookupItems: z.array(lookupRow),
+});
+type ParsedBackup = z.output<typeof backupSchema>;
+
+const SECTION_LABELS: Record<string, string> = {
+  exportedAt: "The export date",
+  games: "Games",
+  playthroughs: "Playthroughs",
+  playSessions: "Play sessions",
+  completions: "Completions",
+  achievements: "Achievements",
+  lookupItems: "Lookup items",
+};
+
+/** Validate an uploaded backup; throws ValidationError with a plain message. */
+export function parseBackup(json: unknown): ParsedBackup {
+  if (!json || typeof json !== "object" || Array.isArray(json)) {
+    throw new ValidationError("This file isn't a Game Tracker backup.");
+  }
+  const head = json as Record<string, unknown>;
+  if (head.format !== BACKUP_FORMAT) throw new ValidationError("This file isn't a Game Tracker backup.");
+  if (head.version !== BACKUP_VERSION) {
+    throw new ValidationError(
+      typeof head.version === "number" && head.version > BACKUP_VERSION
+        ? "This backup was made by a newer version of Game Tracker. Update the app, then try again."
+        : "This backup's version isn't supported.",
+    );
+  }
+  const r = backupSchema.safeParse(json);
+  if (!r.success) {
+    throw new ValidationError(`The backup file is damaged: ${describeZodIssue(r.error.issues as never, SECTION_LABELS)}`);
+  }
+  checkReferences(r.data);
+  return r.data;
+}
+
+function checkReferences(b: ParsedBackup) {
+  const ids = (rows: { id: number }[], label: string) => {
+    const set = new Set<number>();
+    for (const r of rows) {
+      if (set.has(r.id)) throw new ValidationError(`The backup file is damaged: ${label} id ${r.id} appears twice.`);
+      set.add(r.id);
+    }
+    return set;
+  };
+  const gameIds = ids(b.games, "game");
+  const ptIds = ids(b.playthroughs, "playthrough");
+  ids(b.playSessions, "play session");
+  ids(b.completions, "completion");
+  ids(b.achievements, "achievement");
+  ids(b.lookupItems, "lookup item");
+  const missing = (what: string, rowId: number, ref: string, refId: number) =>
+    new ValidationError(`The backup file is damaged: ${what} ${rowId} refers to ${ref} ${refId}, which isn't in the file.`);
+  const active = new Set<number>();
+  for (const p of b.playthroughs) {
+    if (!gameIds.has(p.gameId)) throw missing("playthrough", p.id, "game", p.gameId);
+    if (p.active) {
+      if (active.has(p.gameId)) {
+        throw new ValidationError(`The backup file is damaged: game ${p.gameId} has more than one current playthrough.`);
+      }
+      active.add(p.gameId);
+    }
+  }
+  for (const s of b.playSessions) if (!ptIds.has(s.playthroughId)) throw missing("play session", s.id, "playthrough", s.playthroughId);
+  for (const c of b.completions) {
+    if (!gameIds.has(c.gameId)) throw missing("completion", c.id, "game", c.gameId);
+    if (c.playthroughId != null && !ptIds.has(c.playthroughId)) throw missing("completion", c.id, "playthrough", c.playthroughId);
+  }
+  for (const a of b.achievements) if (!gameIds.has(a.gameId)) throw missing("achievement", a.id, "game", a.gameId);
+  for (const l of b.lookupItems) if (l.gameId != null && !gameIds.has(l.gameId)) throw missing("lookup item", l.id, "game", l.gameId);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Restore
+
+const CHUNK = 500;
+
+async function insertAll(tx: Tx, table: PgTable, rows: JsonRow[]) {
+  for (let i = 0; i < rows.length; i += CHUNK) {
+    const chunk = rows.slice(i, i + CHUNK).map((r) => fromJsonRow(table, r));
+    await tx.insert(table).values(chunk as never);
+  }
+}
+
+/** Replace all data with the backup's contents (auth sessions and app metadata are kept). */
+export async function restoreBackup(
+  db: Db,
+  json: unknown,
+  source: ActivitySource = "ui",
+): Promise<Mutation<RestoreCounts>> {
+  const b = parseBackup(json);
+  const settings = coerceSettings(b.settings);
+  return db.transaction(async (tx) => {
+    // Children first; FK cascades would handle most of it, but be explicit.
+    for (const t of [schema.playSessions, completions, achievements, lookupItems, playthroughs, games, schema.settings, schema.activity]) {
+      await tx.delete(t);
+    }
+    try {
+      await insertAll(tx, games, b.games.map((g) => ({ ...g, titleKey: titleKey(g.title), deletedAt: null })));
+      await insertAll(tx, playthroughs, b.playthroughs);
+      await insertAll(tx, playSessions, b.playSessions);
+      await insertAll(tx, completions, b.completions);
+      await insertAll(tx, achievements, b.achievements);
+      await insertAll(tx, lookupItems, b.lookupItems);
+    } catch (e) {
+      const detail = e instanceof Error ? e.message.split("\n")[0] : String(e);
+      throw new ValidationError(`The backup couldn't be restored because some of its data isn't valid (${detail}).`);
+    }
+    await tx.insert(schema.settings).values({ id: 1, data: settings });
+    await resetIdSequences(tx, [games, playthroughs, playSessions, completions, achievements, lookupItems, schema.activity]);
+    const activityId = await record(tx, {
+      action: "backup.restore",
+      summary: `Restored backup from ${b.exportedAt}`,
+      undo: null,
+      source,
+    });
+    return {
+      result: {
+        games: b.games.length,
+        playthroughs: b.playthroughs.length,
+        playSessions: b.playSessions.length,
+        completions: b.completions.length,
+        achievements: b.achievements.length,
+        lookupItems: b.lookupItems.length,
+      },
+      activityId,
+    };
+  });
+}

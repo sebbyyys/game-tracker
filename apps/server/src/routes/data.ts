@@ -1,0 +1,393 @@
+import { readdir, readFile, stat } from "node:fs/promises";
+import { basename, join } from "node:path";
+import { gunzipSync } from "node:zlib";
+import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
+import type { Context } from "hono";
+import { planSeedImport, type ImportPlan } from "@gt/core";
+import { exportBackup, restoreBackup } from "../backup/json.ts";
+import { BACKUP_FILE_RE } from "../backup/scheduler.ts";
+import { sourceOf, type AppEnv } from "../http/context.ts";
+import { apiError } from "../http/errors.ts";
+import { errorResponses, json, mutation } from "../http/schemas.ts";
+import { parseSheetExport, SheetImportError, type SheetExportFile, type SheetParseResult } from "../import/sheet.ts";
+import { applyImportPlan, type ImportMode } from "../import/write.ts";
+import { ValidationError } from "../services/index.ts";
+
+const TAG = "Data";
+
+// ---------------------------------------------------------------------------------------------------------------
+// Schemas
+
+const RestoreCountsModel = z
+  .object({
+    games: z.number().int(),
+    playthroughs: z.number().int(),
+    playSessions: z.number().int(),
+    completions: z.number().int(),
+    achievements: z.number().int(),
+    lookupItems: z.number().int(),
+  })
+  .openapi("RestoreCounts");
+
+const Rows = z.array(z.record(z.string(), z.unknown()));
+const BackupFileModel = z
+  .object({
+    format: z.literal("game-tracker-backup"),
+    version: z.literal(1),
+    exportedAt: z.string(),
+    settings: z.unknown().openapi({ description: "The settings object (see GET /api/settings)." }),
+    games: Rows,
+    playthroughs: Rows,
+    playSessions: Rows,
+    completions: Rows,
+    achievements: Rows,
+    lookupItems: Rows,
+  })
+  .openapi("BackupFile", { description: "Full export. Ids are kept; dates are yyyy-mm-dd, timestamps ISO strings." });
+
+const NearDuplicate = z.object({ a: z.string(), b: z.string() });
+
+const ImportPlanSummaryModel = z
+  .object({
+    dryRun: z.literal(true),
+    counts: z.object({
+      backlog: z.number().int(),
+      playing: z.number().int(),
+      completed: z.number().int(),
+      achievements: z.number().int(),
+      lookup: z.number().int(),
+    }),
+    hasSettings: z.boolean().openapi({ description: "The file carries settings (imported only with settings=true)." }),
+    warnings: z.array(z.string()),
+    nearDuplicates: z.array(NearDuplicate).openapi({ description: "Titles that look like the same game but are kept separate." }),
+  })
+  .openapi("ImportPlanSummary", { description: "What an import would do (dryRun=true); nothing is written." });
+
+const ImportResultModel = z
+  .object({
+    dryRun: z.literal(false),
+    mode: z.enum(["merge", "replace"]),
+    created: z.object({
+      games: z.number().int(),
+      playthroughs: z.number().int(),
+      completions: z.number().int(),
+      achievements: z.number().int(),
+      lookup: z.number().int(),
+    }),
+    updated: z.object({ games: z.number().int() }),
+    skipped: z.array(z.string()),
+    warnings: z.array(z.string()),
+    nearDuplicates: z.array(NearDuplicate),
+    counts: z
+      .object({ backlog: z.number().int(), playing: z.number().int(), completed: z.number().int() })
+      .openapi({ description: "Games per status in the library after the import." }),
+    settingsWritten: z.boolean(),
+  })
+  .openapi("ImportResult");
+
+const SheetNotes = {
+  tabs: z.array(z.string()).openapi({ description: "Tabs that were found and read." }),
+  ignoredColumns: z.record(z.string(), z.array(z.string())).openapi({ description: "Per tab: columns the importer doesn't use (computed or unknown)." }),
+  rowWarnings: z.array(z.string()).openapi({ description: "Skipped rows and unreadable values." }),
+};
+
+const SheetImportResponse = z.union([
+  ImportPlanSummaryModel.extend(SheetNotes).openapi("SheetImportPlanSummary"),
+  ImportResultModel.extend(SheetNotes).openapi("SheetImportResult"),
+]);
+
+const BackupFileInfo = z
+  .object({
+    name: z.string().openapi({ example: "game-tracker-2026-12-12.json.gz" }),
+    date: z.string().openapi({ example: "2026-12-12", format: "date" }),
+    size: z.number().int().openapi({ description: "Bytes" }),
+  })
+  .openapi("BackupFileInfo");
+
+const boolParam = (name: string, description: string) =>
+  z
+    .enum(["true", "false"])
+    .optional()
+    .openapi({ param: { name, in: "query" }, description: `${description} Default false.` });
+
+const modeParam = z
+  .enum(["merge", "replace"])
+  .default("merge")
+  .openapi({
+    param: { name: "mode", in: "query" },
+    description: "merge (default): add what's missing and fill empty fields, never overwrite. replace: delete all games and lookup items first.",
+  });
+
+const fileSchema = { type: "string", format: "binary" } as const;
+const JSON_OR_FILE = (description: string, field = "file") => ({
+  required: true,
+  description,
+  content: {
+    "application/json": { schema: { type: "object" as const, additionalProperties: true } },
+    "multipart/form-data": { schema: { type: "object" as const, properties: { [field]: fileSchema }, required: [field] } },
+  },
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// Upload helpers
+
+const isMultipart = (c: Context) => (c.req.header("content-type") ?? "").toLowerCase().startsWith("multipart/form-data");
+
+/** All uploaded files in the given multipart fields. */
+async function uploadedFiles(c: Context, fields: string[]): Promise<SheetExportFile[]> {
+  const body = await c.req.parseBody({ all: true });
+  const out: SheetExportFile[] = [];
+  for (const field of fields) {
+    const v = body[field];
+    for (const item of Array.isArray(v) ? v : v === undefined ? [] : [v]) {
+      if (typeof item === "string") continue;
+      out.push({ name: item.name || field, data: new Uint8Array(await item.arrayBuffer()) });
+    }
+  }
+  return out;
+}
+
+/** JSON body, or the JSON (optionally gzipped) file in multipart field `file`. */
+async function jsonUpload(c: Context): Promise<{ json: unknown; label: string }> {
+  if (!isMultipart(c)) return { json: await c.req.json(), label: "uploaded data" };
+  const [file] = await uploadedFiles(c, ["file"]);
+  if (!file) throw new ValidationError('Attach the file in a form field named "file".');
+  let bytes = file.data;
+  if (bytes[0] === 0x1f && bytes[1] === 0x8b) {
+    try {
+      bytes = new Uint8Array(gunzipSync(bytes));
+    } catch {
+      throw new ValidationError(`"${file.name}" looks gzipped but couldn't be unpacked.`);
+    }
+  }
+  try {
+    return { json: JSON.parse(new TextDecoder().decode(bytes)), label: file.name };
+  } catch {
+    throw new ValidationError(`"${file.name}" isn't a valid JSON file.`);
+  }
+}
+
+const planSummary = (plan: ImportPlan) => ({
+  dryRun: true as const,
+  counts: plan.counts,
+  hasSettings: plan.settings !== null,
+  warnings: plan.warnings,
+  nearDuplicates: plan.nearDuplicates,
+});
+
+const sheetNotes = (p: SheetParseResult) => ({
+  tabs: p.tabs,
+  ignoredColumns: Object.fromEntries(Object.entries(p.ignoredColumns).filter(([, cols]) => cols && cols.length > 0)) as Record<string, string[]>,
+  rowWarnings: p.rowWarnings,
+});
+
+const backupDir = (c: Context<AppEnv>) => join(c.get("deps").env.DATA_DIR, "backups");
+
+// ---------------------------------------------------------------------------------------------------------------
+
+export function registerDataRoutes(app: OpenAPIHono<AppEnv>) {
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/api/backup",
+      tags: [TAG],
+      summary: "Download a full backup",
+      description:
+        "Everything (games, playthroughs, sessions, completions, achievements, lookup items, settings) as one JSON file, " +
+        "served as a download named `game-tracker-backup-YYYY-MM-DD.json`. Restore it with POST /api/restore.",
+      responses: {
+        200: json(BackupFileModel, "Backup file (sent as a download)"),
+        401: errorResponses[401],
+      },
+    }),
+    async (c) => {
+      const { db, today } = c.get("deps");
+      const data = await exportBackup(db);
+      return c.json(data, 200, { "content-disposition": `attachment; filename="game-tracker-backup-${today()}.json"` });
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/api/restore",
+      tags: [TAG],
+      summary: "Restore a backup (replaces all data)",
+      description:
+        "Replaces all games, lookup items, settings and the activity log with the backup's contents. Send the backup as the JSON body, " +
+        "or upload it as multipart field `file` (`.json`, or a daily `.json.gz` backup). Returns how many rows of each kind were restored. " +
+        "A restore can't be undone, so download a backup first.",
+      request: { body: JSON_OR_FILE("A backup from GET /api/backup or a daily backup file.") },
+      responses: { 200: json(mutation(RestoreCountsModel)), 400: errorResponses[400], 401: errorResponses[401] },
+    }),
+    async (c) => {
+      const { json: data } = await jsonUpload(c);
+      return c.json(await restoreBackup(c.get("deps").db, data, sourceOf(c.get("auth"))), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/api/import/seed",
+      tags: [TAG],
+      summary: "Import a seed-data.json export",
+      description:
+        "Imports the spreadsheet export format (seed-data.json) sent as the JSON body or as multipart field `file`. " +
+        "With `dryRun=true` nothing is written; the response lists what would be imported, warnings and possible duplicates.",
+      request: {
+        query: z.object({
+          mode: modeParam,
+          settings: boolParam("settings", "Also import the settings stored in the file."),
+          dryRun: boolParam("dryRun", "Only report what would be imported."),
+        }),
+        body: JSON_OR_FILE("The seed-data.json content."),
+      },
+      responses: {
+        200: json(z.union([ImportPlanSummaryModel, ImportResultModel])),
+        400: errorResponses[400],
+        401: errorResponses[401],
+      },
+    }),
+    async (c) => {
+      const q = c.req.valid("query");
+      const { json: data, label } = await jsonUpload(c);
+      const plan = planSeedImport(data);
+      if (q.dryRun === "true") return c.json(planSummary(plan), 200);
+      const result = await applyImportPlan(c.get("deps").db, plan, {
+        mode: q.mode as ImportMode,
+        includeSettings: q.settings === "true",
+        source: sourceOf(c.get("auth")),
+        label,
+      });
+      return c.json({ dryRun: false as const, ...result }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/api/import/sheet",
+      tags: [TAG],
+      summary: "Import a Google Sheets export (.xlsx or .csv)",
+      description:
+        "Upload one `.xlsx` (all tabs) or one `.csv` per tab (named after the tab, e.g. `Game Tracker - Backlog.csv`) in multipart field `files`. " +
+        "Columns are matched by header name; unused columns are listed in `ignoredColumns`, unreadable cells in `rowWarnings`. " +
+        "With `dryRun=true` nothing is written.",
+      request: {
+        query: z.object({ mode: modeParam, dryRun: boolParam("dryRun", "Only report what would be imported.") }),
+        body: {
+          required: true,
+          content: {
+            "multipart/form-data": {
+              schema: { type: "object", properties: { files: { type: "array", items: fileSchema } }, required: ["files"] },
+            },
+          },
+        },
+      },
+      responses: { 200: json(SheetImportResponse), 400: errorResponses[400], 401: errorResponses[401] },
+    }),
+    async (c) => {
+      const q = c.req.valid("query");
+      if (!isMultipart(c)) return c.json(apiError("validation", 'Upload the spreadsheet as multipart/form-data in a field named "files".'), 400);
+      const files = await uploadedFiles(c, ["files", "file"]);
+      if (files.length === 0) return c.json(apiError("validation", 'Attach one .xlsx file or the .csv files in a form field named "files".'), 400);
+      let parsed: SheetParseResult;
+      try {
+        parsed = await parseSheetExport(files);
+      } catch (e) {
+        if (e instanceof SheetImportError) throw new ValidationError(e.message);
+        throw new ValidationError(`The spreadsheet couldn't be read: ${(e as Error).message}`);
+      }
+      const plan = planSeedImport(parsed.seed);
+      const notes = sheetNotes(parsed);
+      if (q.dryRun === "true") return c.json({ ...planSummary(plan), ...notes }, 200);
+      const result = await applyImportPlan(c.get("deps").db, plan, {
+        mode: q.mode as ImportMode,
+        source: sourceOf(c.get("auth")),
+        label: files.length === 1 ? files[0]!.name : `${files.length} CSV files`,
+      });
+      return c.json({ dryRun: false as const, ...result, ...notes }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/api/backups",
+      tags: [TAG],
+      summary: "List the daily backup files",
+      description: "Gzipped daily backups in the data folder (`DATA_DIR/backups`), newest first.",
+      responses: { 200: json(z.object({ items: z.array(BackupFileInfo) })), 401: errorResponses[401] },
+    }),
+    async (c) => {
+      const dir = backupDir(c);
+      let names: string[];
+      try {
+        names = await readdir(dir);
+      } catch {
+        return c.json({ items: [] }, 200);
+      }
+      const items = [];
+      for (const name of names.filter((n) => BACKUP_FILE_RE.test(n)).sort().reverse()) {
+        const s = await stat(join(dir, name)).catch(() => null);
+        if (s?.isFile()) items.push({ name, date: BACKUP_FILE_RE.exec(name)![1]!, size: s.size });
+      }
+      return c.json({ items }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/api/backups/run",
+      tags: [TAG],
+      summary: "Write today's backup file now",
+      description: "Writes (or overwrites) today's gzipped backup in the data folder and prunes old ones, like the nightly job.",
+      responses: { 200: json(z.object({ file: z.string().nullable() })), 401: errorResponses[401], 409: errorResponses[409] },
+    }),
+    async (c) => {
+      const { backupNow } = c.get("deps");
+      if (!backupNow) return c.json(apiError("conflict", "Backup files aren't set up on this server, so there's nothing to run."), 409);
+      const file = await backupNow();
+      return c.json({ file: file ? basename(file) : null }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/api/backups/{name}",
+      tags: [TAG],
+      summary: "Download a daily backup file",
+      description: "Downloads one file listed by GET /api/backups. Restore it by uploading it to POST /api/restore.",
+      request: {
+        params: z.object({
+          name: z.string().openapi({ param: { name: "name", in: "path" }, example: "game-tracker-2026-12-12.json.gz" }),
+        }),
+      },
+      responses: {
+        200: { description: "Gzipped backup", content: { "application/gzip": { schema: fileSchema } } },
+        400: errorResponses[400],
+        401: errorResponses[401],
+        404: errorResponses[404],
+      },
+    }),
+    async (c) => {
+      const { name } = c.req.valid("param");
+      if (!BACKUP_FILE_RE.test(name)) {
+        return c.json(apiError("validation", "That isn't a backup file name (expected game-tracker-YYYY-MM-DD.json.gz)."), 400);
+      }
+      let data: Buffer;
+      try {
+        data = await readFile(join(backupDir(c), name));
+      } catch {
+        return c.json(apiError("not_found", `There's no backup file named ${name}.`), 404);
+      }
+      return new Response(new Uint8Array(data), {
+        status: 200,
+        headers: { "content-type": "application/gzip", "content-disposition": `attachment; filename="${name}"` },
+      });
+    },
+  );
+}

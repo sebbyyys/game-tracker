@@ -1,0 +1,24 @@
+/* Completed page: filter strip, month chart panel, score cell, pace flag. */
+.cp-strip { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.cp-strip .seg-ctl { margin-left: 0; flex-wrap: wrap; }
+.cp-strip .seg-ctl button { height: 30px; padding: 0 12px; font-size: 13px; }
+.cp-strip .srch-inp { margin-left: auto; width: 240px; max-width: 100%; }
+.cp-chart { margin-bottom: 14px; }
+.cp-chart .chart { height: 150px; }
+.score-btn { display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; border-radius: var(--r-sm); padding: 3px 5px; margin: 0 -5px; color: inherit; font: inherit; cursor: pointer; }
+.score-btn:hover { background: var(--inset); }
+.score-btn b { font-weight: 600; min-width: 1.2ch; }
+.score-btn .stars { margin-left: 0; }
+.pace-flag { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; font-size: 12px; color: var(--text2); border: 1px solid var(--line2); border-radius: var(--r-sm); padding: 0 5px; line-height: 17px; }
+.pace-flag svg.i { width: 12px; height: 12px; }
+.pace-flag.slow { color: var(--warn); border-color: var(--warn); }
+.ago { color: var(--text3); font-size: 12px; margin-left: 6px; }
+.badge100 { display: inline-flex; align-items: center; height: 18px; padding: 0 5px; border: 1px solid var(--line3); border-radius: var(--r-sm); font-size: 11px; font-weight: 600; color: var(--text2); flex: none; }
+@media (max-width: 760px) {
+  .cp-strip .srch-inp { margin-left: 0; width: 100%; }
+}
+@media (max-width: 760px) { .cp-table .sheet { min-width: 0 !important; } }
+@media (max-width: 760px) { .cp-table .ago { display: none; } }
+
+.score-cell { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
+.score-cell .rating-l { color: var(--text2); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; }

@@ -1,0 +1,39 @@
+/* Pick for tonight dialog. Tokens only. */
+.pk-form { display: flex; flex-direction: column; gap: 14px; }
+.pk-presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.pk-opt { min-height: 44px; min-width: 64px; flex: 1 1 auto; padding: 0 14px; border: 1px solid var(--line2); border-radius: var(--r-ctl); background: var(--panel); color: var(--text); font-size: 14px; }
+.pk-opt:hover { background: var(--inset); }
+.pk-opt[aria-pressed="true"] { background: var(--btn); color: var(--on-btn); border-color: var(--btn); font-weight: 600; }
+.pk-opt:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.pk-modes .pk-opt { flex: 1 1 0; padding: 0 8px; }
+.pk-custom { margin-top: 6px; max-width: 220px; }
+.pk-custom .inp, .pk-sel { height: 44px; font-size: 14px; }
+.pk-results { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); min-height: 120px; }
+.pk-results .state { padding: 20px 8px; }
+.pk-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; transition: opacity .15s; }
+.pk-list[data-stale] { opacity: .55; }
+.pk-card { display: flex; gap: 14px; padding: 12px; border: 1px solid var(--line2); border-radius: var(--r-panel); background: var(--inset); }
+.pk-art { flex: none; }
+.pk-art .dwa-cap { width: 120px; box-shadow: none; }
+.pk-art .dwa-cap > span { font-size: 22px; }
+.pk-body { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 5px; }
+.pk-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.pk-kind { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--text); background: var(--t); border: 1px solid var(--h); padding: 1px 8px; border-radius: 999px; }
+.pk-fits { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; color: var(--text2); }
+.pk-fits svg.i { width: 14px; height: 14px; color: var(--h-done); }
+.pk-title { font-size: 18px; margin: 0; }
+.pk-title button { all: unset; cursor: pointer; border-radius: var(--r-sm); }
+.pk-title button:hover { text-decoration: underline; text-underline-offset: 3px; }
+.pk-title button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.pk-reasons { margin: 0; padding: 0; list-style: none; color: var(--text2); font-size: 13.5px; }
+.pk-reasons li + li { margin-top: 1px; }
+.pk-left { margin: 0; color: var(--text3); font-size: 12.5px; }
+.pk-act { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.pk-btn svg.i { width: 15px; height: 15px; }
+@media (max-width: 760px) {
+  .pk-card { flex-direction: column; gap: 10px; }
+  .pk-art .dwa-cap { width: 100%; max-width: 220px; }
+  .pk-act .btn { min-height: 44px; flex: 1 1 auto; }
+  .pk-opt { flex: 1 1 28%; }
+  .pk-modes .pk-opt { flex: 1 1 0; }
+}

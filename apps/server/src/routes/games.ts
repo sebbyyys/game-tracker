@@ -1,0 +1,450 @@
+import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
+import { GAME_TYPES, ORIGINS, PRIORITIES, RECOMMEND, STATUSES, TARGETS, tagKey } from "@gt/core";
+import { sourceOf, type AppEnv } from "../http/context.ts";
+import {
+  CompleteResultModel,
+  CompletionModel,
+  GameDetailModel,
+  GameModel,
+  PlaythroughModel,
+  SessionResultModel,
+  StartResultModel,
+} from "../http/models.ts";
+import { DurationInput, errorResponses, IdParam, IsoDate, json, mutation, NullableDurationInput } from "../http/schemas.ts";
+import {
+  addSession,
+  bulkUpdateGames,
+  createGame,
+  deleteCompletion,
+  deleteGame,
+  deletePlaythrough,
+  deleteSession,
+  getGame,
+  listGames,
+  loadTrackerData,
+  markComplete,
+  moveToBacklog,
+  startPlaying,
+  updateCompletion,
+  updateGame,
+  updatePlaythrough,
+  ValidationError,
+} from "../services/index.ts";
+
+// ---------------------------------------------------------------------------------------------------------------
+// Input schemas. Duration fields take minutes or a string like "23h 50m"; each also accepts its `…Min`
+// output name as an alias so a client can send back what it read.
+
+const nText = z.string().nullable();
+const alias = (of: string) => NullableDurationInput.optional().openapi({ description: `Alias of \`${of}\`.` });
+/** The short name wins over its `…Min` alias. */
+const either = <T>(a: T | undefined, b: T | undefined): T | undefined => (a !== undefined ? a : b);
+
+const HltbFields = {
+  hltbMain: NullableDurationInput.optional().openapi({ description: "HLTB main story (minutes or \"23h 50m\")" }),
+  hltbExtra: NullableDurationInput.optional().openapi({ description: "HLTB main + extra" }),
+  hltb100: NullableDurationInput.optional().openapi({ description: "HLTB completionist (100%)" }),
+  hltbMainMin: alias("hltbMain"),
+  hltbExtraMin: alias("hltbExtra"),
+  hltb100Min: alias("hltb100"),
+};
+type HltbBody = { [K in keyof typeof HltbFields]?: number | null };
+const hltb = (b: HltbBody) => ({
+  hltbMainMin: either(b.hltbMain, b.hltbMainMin),
+  hltbExtraMin: either(b.hltbExtra, b.hltbExtraMin),
+  hltb100Min: either(b.hltb100, b.hltb100Min),
+});
+
+const GamePatchBody = z
+  .object({
+    title: z.string().min(1).openapi({ example: "Hollow Knight" }),
+    releaseYear: z.number().int().min(1950).max(2100).nullable(),
+    type: z.enum(GAME_TYPES),
+    platform: nText,
+    genre: nText,
+    owned: z.boolean(),
+    playedBefore: z.boolean(),
+    priority: z.enum(PRIORITIES).nullable(),
+    addedOn: IsoDate.nullable(),
+    notes: nText,
+    backloggdUrl: nText,
+    hltbUrl: nText,
+    origin: z.enum(ORIGINS),
+    tags: z.array(z.string()).max(50).openapi({ description: "Replaces the game's tags. Up to 20, each up to 32 characters; duplicates (any case) are dropped." }),
+  })
+  .partial()
+  .extend(HltbFields)
+  .openapi("GamePatch", { description: "Any editable game field. Status changes go through start/complete/backlog." });
+
+const GameCreateBody = GamePatchBody.extend({
+  title: z.string().min(1).openapi({ example: "Hollow Knight" }),
+  status: z.enum(STATUSES).optional().openapi({ description: "Default backlog" }),
+}).openapi("GameCreate");
+
+const gameValues = <T extends z.infer<typeof GamePatchBody>>(b: T) => {
+  const { hltbMain: _a, hltbExtra: _b, hltb100: _c, ...rest } = b;
+  return { ...rest, ...hltb(b) };
+};
+
+const BulkBody = z
+  .object({
+    ids: z.array(z.number().int().positive()).min(1).max(500),
+    patch: z
+      .object({
+        priority: z.enum(PRIORITIES).nullable(),
+        platform: nText,
+        owned: z.boolean(),
+        type: z.enum(GAME_TYPES),
+        genre: nText,
+        addTags: z.array(z.string()).max(20).openapi({ description: "Tags to add to every selected game." }),
+        removeTags: z.array(z.string()).max(20).openapi({ description: "Tags to remove (any case)." }),
+      })
+      .partial(),
+  })
+  .openapi("BulkGameUpdate");
+
+const StartBody = z
+  .object({
+    target: z.enum(TARGETS),
+    platform: nText.optional(),
+    startedOn: IsoDate.optional().openapi({ description: "Default today" }),
+    clockStart: DurationInput.optional().openapi({ description: "Time already on the game's clock. Default 0." }),
+    clockStartMin: DurationInput.optional().openapi({ description: "Alias of `clockStart`." }),
+  })
+  .openapi("StartPlaying");
+
+const CompletionFields = {
+  completedOn: IsoDate,
+  played: NullableDurationInput,
+  playedMin: NullableDurationInput.openapi({ description: "Alias of `played`." }),
+  score: z.number().int().min(1).max(10).nullable(),
+  hundredPercent: z.boolean().nullable(),
+  recommend: z.enum(RECOMMEND).nullable(),
+  notes: nText,
+  hltbMain: NullableDurationInput.openapi({ description: "HLTB main override for this completion" }),
+  hltbMainMin: NullableDurationInput.openapi({ description: "Alias of `hltbMain`." }),
+};
+const CompleteBody = z.object(CompletionFields).partial().openapi("MarkComplete");
+const CompletionPatchBody = z.object(CompletionFields).partial().openapi("CompletionPatch");
+const completionValues = (b: z.infer<typeof CompletionPatchBody>) => {
+  const { played, playedMin, hltbMain, hltbMainMin, ...rest } = b;
+  return { ...rest, playedMin: either(played, playedMin), hltbMainMin: either(hltbMain, hltbMainMin) };
+};
+
+const PlaythroughPatchBody = z
+  .object({
+    target: z.enum(TARGETS),
+    startedOn: IsoDate.nullable(),
+    clockStart: DurationInput,
+    clockStartMin: DurationInput.openapi({ description: "Alias of `clockStart`." }),
+    played: DurationInput.openapi({ description: "Total time on the game's clock (includes clockStart)" }),
+    playedMin: DurationInput.openapi({ description: "Alias of `played`." }),
+    currentArea: nText,
+    lastPlayedOn: IsoDate.nullable(),
+    notes: nText,
+  })
+  .partial()
+  .extend(HltbFields)
+  .openapi("PlaythroughPatch");
+
+const SessionBody = z
+  .object({
+    duration: DurationInput.optional().openapi({ description: "How long you played (must be > 0)" }),
+    minutes: DurationInput.optional().openapi({ description: "Alias of `duration`." }),
+    playedOn: IsoDate.optional().openapi({ description: "Default today" }),
+    note: nText.optional(),
+  })
+  .openapi("AddSession");
+
+const ListQuery = z.object({
+  status: z.enum(STATUSES).optional(),
+  q: z.string().optional().openapi({ description: "Case-insensitive title substring" }),
+  missing: z
+    .enum(["hltbUrl", "backloggdUrl", "art"])
+    .optional()
+    .openapi({ description: "Only games without this: a HowLongToBeat link, a Backloggd link, or art (not found or failed). For Hermes: ?missing=hltbUrl." }),
+  tag: z.string().optional().openapi({ description: "Only games with this tag (any case)." }),
+});
+
+const body = <T extends z.ZodType>(schema: T) => ({
+  body: { content: { "application/json": { schema } }, required: true },
+});
+const { 400: e400, 401: e401, 404: e404, 409: e409 } = errorResponses;
+const errs = { 400: e400, 401: e401, 404: e404, 409: e409 };
+
+// ---------------------------------------------------------------------------------------------------------------
+
+export function registerGamesRoutes(app: OpenAPIHono<AppEnv>) {
+  // --- Games ------------------------------------------------------------------------------------------------
+
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/api/games",
+      tags: ["Games"],
+      summary: "List games",
+      description: "All games (deleted ones excluded), sorted by title. Filter by status, a title substring, or a missing link.",
+      request: { query: ListQuery },
+      responses: { 200: json(z.array(GameModel)), 400: e400, 401: e401 },
+    }),
+    async (c) => {
+      const { status, q, missing, tag } = c.req.valid("query");
+      let list = await listGames(c.get("deps").db, { status });
+      const needle = q?.trim().toLowerCase();
+      if (needle) list = list.filter((g) => g.title.toLowerCase().includes(needle));
+      if (tag?.trim()) list = list.filter((g) => g.tags.some((t) => tagKey(t) === tagKey(tag)));
+      if (missing === "art") list = list.filter((g) => g.artStatus === "not_found" || g.artStatus === "error");
+      else if (missing) list = list.filter((g) => !g[missing]);
+      return c.json(list, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/api/games",
+      tags: ["Games"],
+      summary: "Add a game",
+      description: "Creates a game (default status backlog). Creating it as playing also opens a playthrough.",
+      request: body(GameCreateBody),
+      responses: { 201: json(mutation(GameModel), "Created"), ...errs },
+    }),
+    async (c) => {
+      const b = c.req.valid("json");
+      const r = await createGame(c.get("deps").db, gameValues(b), sourceOf(c.get("auth")));
+      return c.json(r, 201);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/api/games/{id}",
+      tags: ["Games"],
+      summary: "Get one game with its history",
+      description: "The game plus its playthroughs (with sessions, active first), completions and achievements.",
+      request: { params: IdParam },
+      responses: { 200: json(GameDetailModel), ...errs },
+    }),
+    async (c) => c.json(await getGame(c.get("deps").db, c.req.valid("param").id), 200),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "patch",
+      path: "/api/games/{id}",
+      tags: ["Games"],
+      summary: "Edit a game",
+      description: "Partial update of any editable field; send null to clear a field. Durations accept \"23h 50m\".",
+      request: { params: IdParam, ...body(GamePatchBody) },
+      responses: { 200: json(mutation(GameModel)), ...errs },
+    }),
+    async (c) => {
+      const { db } = c.get("deps");
+      const r = await updateGame(db, c.req.valid("param").id, gameValues(c.req.valid("json")), sourceOf(c.get("auth")));
+      return c.json(r, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "delete",
+      path: "/api/games/{id}",
+      tags: ["Games"],
+      summary: "Delete a game",
+      description: "Soft delete: the game and its history disappear from every list. Undo via the activity log.",
+      request: { params: IdParam },
+      responses: { 200: json(mutation(GameModel)), ...errs },
+    }),
+    async (c) => c.json(await deleteGame(c.get("deps").db, c.req.valid("param").id, sourceOf(c.get("auth"))), 200),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/api/games/bulk",
+      tags: ["Games"],
+      summary: "Edit several games at once",
+      description: "Applies the same priority/platform/owned/type/genre change to up to 500 games (one undoable activity).",
+      request: body(BulkBody),
+      responses: { 200: json(mutation(z.array(GameModel))), ...errs },
+    }),
+    async (c) => {
+      const { ids, patch } = c.req.valid("json");
+      return c.json(await bulkUpdateGames(c.get("deps").db, ids, patch, sourceOf(c.get("auth"))), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/api/games/{id}/start",
+      tags: ["Games"],
+      summary: "Start playing a game",
+      description: "backlog → playing (or completed → playing as a replay). Opens a new active playthrough.",
+      request: { params: IdParam, ...body(StartBody) },
+      responses: { 200: json(mutation(StartResultModel)), ...errs },
+    }),
+    async (c) => {
+      const { db, today } = c.get("deps");
+      const b = c.req.valid("json");
+      const input = {
+        target: b.target,
+        platform: b.platform,
+        startedOn: b.startedOn,
+        clockStartMin: either(b.clockStart, b.clockStartMin),
+        today: today(),
+      };
+      return c.json(await startPlaying(db, c.req.valid("param").id, input, sourceOf(c.get("auth"))), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/api/games/{id}/complete",
+      tags: ["Games"],
+      summary: "Mark a game as completed",
+      description:
+        "playing → completed (closes the active playthrough) or backlog → completed. Time played defaults to the playthrough's total.",
+      request: { params: IdParam, body: { content: { "application/json": { schema: CompleteBody } } } },
+      responses: { 200: json(mutation(CompleteResultModel)), ...errs },
+    }),
+    async (c) => {
+      const { db, today } = c.get("deps");
+      const input = { ...completionValues(c.req.valid("json") ?? {}), today: today() };
+      return c.json(await markComplete(db, c.req.valid("param").id, input, sourceOf(c.get("auth"))), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/api/games/{id}/backlog",
+      tags: ["Games"],
+      summary: "Move a game back to the backlog",
+      description: "playing or completed → backlog. An active playthrough is closed and kept as history.",
+      request: { params: IdParam },
+      responses: { 200: json(mutation(StartResultModel)), ...errs },
+    }),
+    async (c) => c.json(await moveToBacklog(c.get("deps").db, c.req.valid("param").id, sourceOf(c.get("auth"))), 200),
+  );
+
+  // --- Playthroughs & sessions ------------------------------------------------------------------------------
+
+  app.openapi(
+    createRoute({
+      method: "patch",
+      path: "/api/playthroughs/{id}",
+      tags: ["Now playing"],
+      summary: "Edit a playthrough",
+      description: "Target, dates, clock, current area, notes and per-playthrough HLTB overrides (null falls back to the game's).",
+      request: { params: IdParam, ...body(PlaythroughPatchBody) },
+      responses: { 200: json(mutation(PlaythroughModel)), ...errs },
+    }),
+    async (c) => {
+      const { clockStart, clockStartMin, played, playedMin, hltbMain: _a, hltbExtra: _b, hltb100: _c, ...rest } =
+        c.req.valid("json");
+      const patch = {
+        ...rest,
+        ...hltb(c.req.valid("json")),
+        clockStartMin: either(clockStart, clockStartMin),
+        playedMin: either(played, playedMin),
+      };
+      return c.json(await updatePlaythrough(c.get("deps").db, c.req.valid("param").id, patch, sourceOf(c.get("auth"))), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "delete",
+      path: "/api/playthroughs/{id}",
+      tags: ["Now playing"],
+      summary: "Delete a finished playthrough",
+      description: "Deletes a closed playthrough and its sessions. The current playthrough can't be deleted (409).",
+      request: { params: IdParam },
+      responses: { 200: json(mutation(PlaythroughModel)), ...errs },
+    }),
+    async (c) => c.json(await deletePlaythrough(c.get("deps").db, c.req.valid("param").id, sourceOf(c.get("auth"))), 200),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/api/playthroughs/{id}/sessions",
+      tags: ["Now playing"],
+      summary: "Log play time (+ time)",
+      description: "Adds a session: the time is added to the playthrough's total and last played moves forward.",
+      request: { params: IdParam, ...body(SessionBody) },
+      responses: { 200: json(mutation(SessionResultModel)), ...errs },
+    }),
+    async (c) => {
+      const { db, today } = c.get("deps");
+      const b = c.req.valid("json");
+      const minutes = either(b.duration, b.minutes);
+      if (minutes === undefined) throw new ValidationError("duration is missing.");
+      const input = { minutes, playedOn: b.playedOn, note: b.note, today: today() };
+      return c.json(await addSession(db, c.req.valid("param").id, input, sourceOf(c.get("auth"))), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "delete",
+      path: "/api/sessions/{id}",
+      tags: ["Now playing"],
+      summary: "Delete a play session",
+      description: "Removes the session and takes its time off the playthrough. Returns the updated playthrough.",
+      request: { params: IdParam },
+      responses: { 200: json(mutation(PlaythroughModel)), ...errs },
+    }),
+    async (c) => c.json(await deleteSession(c.get("deps").db, c.req.valid("param").id, sourceOf(c.get("auth"))), 200),
+  );
+
+  // --- Completions ------------------------------------------------------------------------------------------
+
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/api/completions",
+      tags: ["Completed"],
+      summary: "List completions",
+      description: "Every completion record of a non-deleted game, newest first. Each carries its gameId.",
+      responses: { 200: json(z.array(CompletionModel)), 401: e401 },
+    }),
+    async (c) => {
+      const { completions } = await loadTrackerData(c.get("deps").db);
+      completions.sort((a, b) => b.completedOn.localeCompare(a.completedOn) || b.id - a.id);
+      return c.json(completions, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "patch",
+      path: "/api/completions/{id}",
+      tags: ["Completed"],
+      summary: "Edit a completion",
+      description: "Partial update of date, time played, score, 100%, recommend, notes or the HLTB main override.",
+      request: { params: IdParam, ...body(CompletionPatchBody) },
+      responses: { 200: json(mutation(CompletionModel)), ...errs },
+    }),
+    async (c) => {
+      const patch = completionValues(c.req.valid("json"));
+      return c.json(await updateCompletion(c.get("deps").db, c.req.valid("param").id, patch, sourceOf(c.get("auth"))), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "delete",
+      path: "/api/completions/{id}",
+      tags: ["Completed"],
+      summary: "Delete a completion",
+      description: "Deletes the completion record. The game's status is unchanged (use POST /api/games/{id}/backlog).",
+      request: { params: IdParam },
+      responses: { 200: json(mutation(CompletionModel)), ...errs },
+    }),
+    async (c) => c.json(await deleteCompletion(c.get("deps").db, c.req.valid("param").id, sourceOf(c.get("auth"))), 200),
+  );
+}

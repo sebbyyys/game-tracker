@@ -1,0 +1,14 @@
+node_modules/
+dist/
+data/
+.env
+*.log
+test-results/
+playwright-report/
+screenshots/
+.vite/
+pgdata/
+*.tar.gz
+coverage/
+# Local dev config with machine-specific paths
+.claude/

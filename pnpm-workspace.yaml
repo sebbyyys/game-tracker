@@ -1,0 +1,9 @@
+packages:
+  - packages/*
+  - apps/*
+minimumReleaseAgeExclude:
+  - hono@4.13.26
+  - lucide-react@1.91.0
+allowBuilds:
+  esbuild: true
+  vue-demi: false

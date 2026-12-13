@@ -1,0 +1,14 @@
+**/node_modules
+**/dist
+data
+pgdata
+screenshots
+test-results
+playwright-report
+design
+fixtures
+.env
+.env.*
+!.env.example
+.claude
+**/*.log

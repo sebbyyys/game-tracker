@@ -1,0 +1,362 @@
+{
+  "meta": {
+    "source": "Example rows copied verbatim from the Game Tracker (Google Sheets) export",
+    "exportedOn": "2026-12-12",
+    "units": "All *Min fields are durations in whole minutes. Dates are ISO yyyy-mm-dd."
+  },
+  "settings": {
+    "yearlyGoal": 40,
+    "hoursPerWeek": 10,
+    "statsYear": null,
+    "quickWinUnderHours": 10,
+    "staleAfterDays": 14,
+    "priorityPoints": {
+      "High": 30,
+      "Medium": 20,
+      "Low": 10,
+      "Unset": 15
+    },
+    "lengthBuckets": [
+      {
+        "label": "Short (under 10h)",
+        "fromHours": 0,
+        "pickBonus": 10
+      },
+      {
+        "label": "Medium (10 to 25h)",
+        "fromHours": 10,
+        "pickBonus": 6
+      },
+      {
+        "label": "Long (25 to 50h)",
+        "fromHours": 25,
+        "pickBonus": 3
+      },
+      {
+        "label": "Epic (50h+)",
+        "fromHours": 50,
+        "pickBonus": 0
+      }
+    ],
+    "scoreBands": [
+      {
+        "label": "Skip it",
+        "fromScore": 1
+      },
+      {
+        "label": "Meh",
+        "fromScore": 4
+      },
+      {
+        "label": "Good",
+        "fromScore": 6
+      },
+      {
+        "label": "Great",
+        "fromScore": 8
+      },
+      {
+        "label": "Masterpiece",
+        "fromScore": 10
+      }
+    ],
+    "releaseEras": [
+      1980,
+      1990,
+      2000,
+      2010,
+      2020
+    ],
+    "platforms": [
+      "Linux",
+      "Windows",
+      "Xbox Series X",
+      "PS2",
+      "Xbox 360",
+      "Emulator",
+      "Mobile"
+    ]
+  },
+  "backlog": [
+    {
+      "title": "Half-Life 2",
+      "releaseYear": 2004,
+      "playedBefore": false,
+      "owned": true,
+      "type": "Game",
+      "platform": "Linux",
+      "genre": null,
+      "hltbMainMin": 772,
+      "hltbExtraMin": 941,
+      "hltbCompletionistMin": 1198,
+      "priority": null,
+      "added": "2026-12-12",
+      "notes": null,
+      "finishedFlag": false,
+      "backloggdUrl": null,
+      "hltbUrl": null
+    },
+    {
+      "title": "Disco Elysium",
+      "releaseYear": 2019,
+      "playedBefore": false,
+      "owned": true,
+      "type": "Game",
+      "platform": "Linux",
+      "genre": null,
+      "hltbMainMin": 1424,
+      "hltbExtraMin": 1998,
+      "hltbCompletionistMin": 2906,
+      "priority": null,
+      "added": "2026-12-12",
+      "notes": null,
+      "finishedFlag": false,
+      "backloggdUrl": null,
+      "hltbUrl": null
+    },
+    {
+      "title": "Hades II",
+      "releaseYear": 2025,
+      "playedBefore": false,
+      "owned": false,
+      "type": "Game",
+      "platform": "Linux",
+      "genre": null,
+      "hltbMainMin": 1918,
+      "hltbExtraMin": 3236,
+      "hltbCompletionistMin": 6340,
+      "priority": null,
+      "added": "2026-12-12",
+      "notes": null,
+      "finishedFlag": false,
+      "backloggdUrl": null,
+      "hltbUrl": null
+    },
+    {
+      "title": "Enshrouded",
+      "releaseYear": 2026,
+      "playedBefore": true,
+      "owned": true,
+      "type": "Game",
+      "platform": "Linux",
+      "genre": null,
+      "hltbMainMin": 1800,
+      "hltbExtraMin": 4313,
+      "hltbCompletionistMin": 7115,
+      "priority": null,
+      "added": "2026-12-12",
+      "notes": null,
+      "finishedFlag": false,
+      "backloggdUrl": null,
+      "hltbUrl": null
+    },
+    {
+      "title": "Batman: Arkham Origins Blackgate",
+      "releaseYear": 2013,
+      "playedBefore": false,
+      "owned": true,
+      "type": "Game",
+      "platform": "Linux",
+      "genre": null,
+      "hltbMainMin": 445,
+      "hltbExtraMin": 623,
+      "hltbCompletionistMin": 865,
+      "priority": null,
+      "added": "2026-12-12",
+      "notes": null,
+      "finishedFlag": false,
+      "backloggdUrl": null,
+      "hltbUrl": null
+    },
+    {
+      "title": "Papers, Please",
+      "releaseYear": 2013,
+      "playedBefore": true,
+      "owned": true,
+      "type": "Game",
+      "platform": "Linux",
+      "genre": null,
+      "hltbMainMin": 301,
+      "hltbExtraMin": 490,
+      "hltbCompletionistMin": 972,
+      "priority": null,
+      "added": "2026-12-12",
+      "notes": null,
+      "finishedFlag": false,
+      "backloggdUrl": null,
+      "hltbUrl": null
+    }
+  ],
+  "nowPlaying": [
+    {
+      "title": "Enshrouded",
+      "platform": "Linux",
+      "target": "Main+Extra",
+      "started": "2026-10-16",
+      "hoursStartedAtMin": 0,
+      "hoursPlayedMin": 0,
+      "hltbMainMin": null,
+      "hltbExtraMin": null,
+      "hltbCompletionistMin": null,
+      "currentArea": null,
+      "lastPlayed": null,
+      "notes": null,
+      "backloggdUrl": "https://backloggd.com/games/enshrouded/",
+      "hltbUrl": null
+    },
+    {
+      "title": "Batman: Arkham Origins Blackgate",
+      "platform": "Linux",
+      "target": "100%",
+      "started": "2026-12-12",
+      "hoursStartedAtMin": 0,
+      "hoursPlayedMin": 0,
+      "hltbMainMin": null,
+      "hltbExtraMin": null,
+      "hltbCompletionistMin": null,
+      "currentArea": null,
+      "lastPlayed": null,
+      "notes": null,
+      "backloggdUrl": "https://backloggd.com/games/batman-arkham-origins-blackgate/",
+      "hltbUrl": null
+    }
+  ],
+  "completed": [
+    {
+      "title": "Celeste",
+      "platform": null,
+      "completedOn": "2026-10-02",
+      "hoursPlayedMin": 720,
+      "hltbMainMin": 499,
+      "hltbExtraMin": 887,
+      "hltbCompletionistMin": 2351,
+      "score": 10,
+      "hundredPercent": false,
+      "recommend": "Yes",
+      "notes": "B-sides done. C-sides are a different game.",
+      "backloggdUrl": null
+    },
+    {
+      "title": "Portal 2",
+      "platform": null,
+      "completedOn": "2026-08-21",
+      "hoursPlayedMin": 570,
+      "hltbMainMin": 515,
+      "hltbExtraMin": 826,
+      "hltbCompletionistMin": 1378,
+      "score": 10,
+      "hundredPercent": true,
+      "recommend": "Yes",
+      "notes": "Co-op with a friend. Still the best pacing in any puzzle game.",
+      "backloggdUrl": null
+    },
+    {
+      "title": "Papers, Please",
+      "platform": "Linux",
+      "completedOn": "2026-08-02",
+      "hoursPlayedMin": null,
+      "hltbMainMin": null,
+      "hltbExtraMin": null,
+      "hltbCompletionistMin": null,
+      "score": null,
+      "hundredPercent": null,
+      "recommend": null,
+      "notes": null,
+      "backloggdUrl": null
+    }
+  ],
+  "achievements": [
+    {
+      "game": "Celeste",
+      "name": "Strawberry",
+      "description": "Collect a strawberry",
+      "type": "Base",
+      "status": "Unlocked",
+      "unlockedOn": "2026-09-20",
+      "rarityPct": 78.4,
+      "notes": null
+    },
+    {
+      "game": "Celeste",
+      "name": "B-Side",
+      "description": "Complete a B-Side",
+      "type": "Base",
+      "status": "Unlocked",
+      "unlockedOn": "2026-09-26",
+      "rarityPct": 41.2,
+      "notes": null
+    },
+    {
+      "game": "Celeste",
+      "name": "Golden Strawberry",
+      "description": "Collect a golden strawberry",
+      "type": "Base",
+      "status": "Locked",
+      "unlockedOn": null,
+      "rarityPct": 1.9,
+      "notes": "One per chapter, no deaths. Not happening."
+    },
+    {
+      "game": "Celeste",
+      "name": "Farewell",
+      "description": "Complete the Farewell chapter",
+      "type": "DLC",
+      "status": "Locked",
+      "unlockedOn": null,
+      "rarityPct": 12.6,
+      "notes": null
+    },
+    {
+      "game": "Hades II",
+      "name": "First Blood",
+      "description": "Defeat the first boss",
+      "type": "Base",
+      "status": "Unlocked",
+      "unlockedOn": "2026-11-21",
+      "rarityPct": 88.1,
+      "notes": null
+    },
+    {
+      "game": "Hades II",
+      "name": "Surface Bound",
+      "description": "Reach the surface for the first time",
+      "type": "Base",
+      "status": "Locked",
+      "unlockedOn": null,
+      "rarityPct": 34.7,
+      "notes": null
+    },
+    {
+      "game": "Hades II",
+      "name": "Boon Collector",
+      "description": "Max out a single boon",
+      "type": "Base",
+      "status": "Unlocked",
+      "unlockedOn": "2026-12-01",
+      "rarityPct": 55.3,
+      "notes": null
+    }
+  ],
+  "lookup": [
+    {
+      "name": "Hollow Knight: Silksong",
+      "status": "Pending",
+      "hltbMainMin": null,
+      "hltbExtraMin": null,
+      "hltbCompletionistMin": null,
+      "matchedAs": null,
+      "matchPct": null,
+      "notes": "Example item. Delete it any time."
+    },
+    {
+      "name": "Celeste",
+      "status": "Duplicate",
+      "hltbMainMin": null,
+      "hltbExtraMin": null,
+      "hltbCompletionistMin": null,
+      "matchedAs": "Celeste",
+      "matchPct": null,
+      "notes": "Example item: already in your library."
+    }
+  ]
+}

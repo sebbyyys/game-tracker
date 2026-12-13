@@ -1,0 +1,38 @@
+/* Backlog page (direction D). Table/chip/status styles live in design.css. */
+.bl-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 14px; min-height: 34px; }
+.bl-head h1 { margin-right: 2px; }
+.bl-head > p { flex: 1 1 280px; min-width: 0; }
+.bl-head.selecting > p { flex: 0 0 auto; }
+.bl-search { position: relative; width: 210px; }
+.bl-search .inp { padding-left: 30px; height: 30px; }
+.bl-search svg.i { position: absolute; left: 9px; top: 50%; transform: translateY(-50%); color: var(--text3); pointer-events: none; width: 14px; height: 14px; }
+.bl-head .own-seg, .own-seg { margin-left: 0; }
+.own-seg button { height: 28px; }
+.bl-right { flex-wrap: wrap; justify-content: flex-end; }
+.bl-table .sheet .kebab { width: 28px; height: 28px; }
+.bl-table .sheet td:last-child { padding: 0 6px 0 0; text-align: right; }
+.prio-l { display: inline-flex; align-items: center; gap: 8px; }
+.menu .prio-l { gap: 9px; }
+.plat-free { display: flex; gap: 6px; border-top: 1px solid var(--line); margin-top: 6px; padding-top: 8px; }
+.plat-free .inp { height: 30px; min-width: 0; }
+.bl-search.span2 { width: auto; }
+.bl-table .sheet .mk svg.i { width: 12px; height: 12px; }
+.bl-table .sheet td.fz .ttl { min-width: 0; }
+@media (max-width: 760px) {
+  .bl-head .bl-desk { display: none; }
+  .bl-head > p { display: none; }
+  .bl-right { margin-left: auto; }
+  .bl-head { padding: 0 14px; }
+  .bl-table .sheet .mk { display: none; }
+  .bulk .menu { min-width: 180px; }
+}
+
+/* Phone filter sheet */
+.fs-group { border: 0; margin: 14px 0 0; padding: 0; }
+.fs-group legend { font-weight: 600; font-size: 13px; margin-bottom: 8px; padding: 0; }
+.fs-opts { display: flex; flex-wrap: wrap; gap: 6px; }
+.fs-opt { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 11px; border: 1px solid var(--line2); border-radius: 999px; font-size: 13px; cursor: pointer; }
+.fs-opt input { position: absolute; opacity: 0; pointer-events: none; }
+.fs-opt .ct2 { color: var(--text3); }
+.fs-opt.on { background: var(--t-backlog); border-color: color-mix(in srgb, var(--h-backlog) 55%, transparent); }
+.fs-opt:has(input:focus-visible) { outline: 2px solid var(--focus, var(--h-backlog)); outline-offset: 2px; }

@@ -1,0 +1,1008 @@
+<!doctype html>
+<html lang="en-GB" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Game Tracker: direction B, Tonight</title>
+<script>
+  (function () { var t = new URLSearchParams(location.search).get("theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; })();
+</script>
+<!--
+  DIRECTION B: "TONIGHT"
+  ======================
+  Token plan (reviewed against BRIEF.md and direction A, then revised: dropped a cobalt
+  "data" series so the accent lives only in Now playing; dropped Bricolage from section
+  headings; replaced a segmented stat strip with the ledger list; no card grid).
+
+  Palette, dark (warm olive-graphite, bone text, one cool accent)
+    Ground      #1B1D17  olive-graphite page
+    Ledger      #23261E  one raised surface (ledger, inputs, menus)
+    Bone        #ECE6D6  text           Muted  #B0AA98
+    Cobalt      #8CA6FF  accent text, focus, progress (hue 226)
+    Night       #1C2442  Now playing block (hue 227), the one bold surface
+    Semantic    done #A6C184 (sage-olive), stale #E99C78 (clay), in progress = cobalt
+  Palette, light (light warm grey with bone tones, not cream)
+    Ground      #E4E3DD  Ledger #EFEEE9   Ink #1C1E17   Muted #545648
+    Cobalt      #2645BF  (hue 228)        Dusk #D3DAF0 Now playing block
+    Semantic    done #46672A, stale #A3441E, in progress = cobalt
+
+  Type roles
+    Display  Bricolage Grotesque (variable, opsz 12–96): only at 26px+ (20px+ on phone). Page title,
+             Now playing heading, game titles and hours-left figures, the goal figure.
+             Optical sizing tightens it at large sizes; it gives the bold block its voice.
+    UI       Atkinson Hyperlegible Next (variable 200–800): body, tables, ledger. Very
+             distinct letterforms (Il1, 0O) and real tnum/pnum features, so tables use
+             tabular figures and big standalone figures use proportional ones.
+
+  Layout concept (desktop 1440)
+  ┌ Game Tracker  Dashboard Now playing Backlog Completed Achievements Lookup Settings  [Search  Ctrl K] (◐) ┐
+  │ Saturday 12 December                                                                                    │
+  │ 4 games on the go, 152h 45m left between them.                                                          │
+  │ ┏ Now playing  (the bold block) ━━━━━━━━━━━━━━━━━━━━━━━━━━━┓   ┌ Ledger (sticky) ─────────────┐       │
+  │ ┃ Yakuza Kiwami 3 & Dark Ties                      50h 48m ┃   │ 2026 goal        32 of 40     │       │
+  │ ┃ Target 100%   Linux   Last played —                 left ┃   │ ██████████████████████░░|░░   │       │
+  │ ┃ [════════════════════ 0%]        [+30m][+1h][+2h][Custom]┃   │ Now playing             4     │       │
+  │ ┃ ... one comfortable row per game                         ┃   │ 152h 45m left                 │       │
+  │ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛   │ ... label left, value right,  │       │
+  │ Up next: short ranked list (8)                                 │     caption under             │       │
+  │ Recently finished                 | Quick facts                └───────────────────────────────┘       │
+  │ Completions by month  [Chart | Table]                                                                   │
+  │ Backlog breakdown: by length | by priority | by release era                                             │
+  │ Scores 10 to 1                    | Finished by platform                                                │
+  Backlog: left filter sidebar (title, ownership, platform, priority, length, type) + 44px-row table.
+  Phone 390: top bar + scrolling section strip; Now playing rows with "+ Time" then a chip (two taps).
+  Final pass: removed the cobalt brand-mark square from the top bar, so the accent stays in Now playing.
+-->
+<style>
+/*
+  WCAG CONTRAST, every text/background pair used (computed with the WCAG 2 relative-luminance formula)
+  Text needs 4.5:1; chart marks, progress fills and control borders need 3:1.
+
+  DARK                                   ratio    | LIGHT                                  ratio
+  --text   #ECE6D6 on --bg    #1B1D17   13.65     | --text   #1C1E17 on --bg    #E4E3DD   13.09
+  --text   #ECE6D6 on --raise #23261E   12.33     | --text   #1C1E17 on --raise #EFEEE9   14.49
+  --text   #ECE6D6 on --hover #2C2F26   10.93     | --text   #1C1E17 on --hover #D9D8D0   11.77
+  --muted  #B0AA98 on --bg    #1B1D17    7.33     | --muted  #545648 on --bg    #E4E3DD    5.83
+  --muted  #B0AA98 on --raise #23261E    6.62     | --muted  #545648 on --raise #EFEEE9    6.45
+  --muted  #B0AA98 on --hover #2C2F26    5.87     | --muted  #545648 on --hover #D9D8D0    5.24
+  --muted  #B0AA98 on --sel   #262C3A    6.02     | --muted  #545648 on --sel   #D5D9E6    5.32
+  --text   #ECE6D6 on --sel   #262C3A   11.21     | --text   #1C1E17 on --sel   #D5D9E6   11.94
+  --accent #8CA6FF on --bg    #1B1D17    7.30     | --accent #2645BF on --bg    #E4E3DD    6.08
+  --accent #8CA6FF on --raise #23261E    6.59     | --accent #2645BF on --raise #EFEEE9    6.73
+  --accent #8CA6FF on --hover #2C2F26    5.85     | --accent #2645BF on --hover #D9D8D0    5.47
+  --accent #8CA6FF on --sel   #262C3A    5.99     | --accent #2645BF on --sel   #D5D9E6    5.55
+  --done   #A6C184 on --bg    #1B1D17    8.57     | --done   #46672A on --bg    #E4E3DD    5.05
+  --done   #A6C184 on --raise #23261E    7.74     | --done   #46672A on --raise #EFEEE9    5.59
+  --warn   #E99C78 on --bg    #1B1D17    7.69     | --warn   #A3441E on --bg    #E4E3DD    4.80
+  --warn   #E99C78 on --raise #23261E    6.94     | --warn   #A3441E on --raise #EFEEE9    5.31
+  --on-accent #14161A on --accent-fill #6F8EF7  5.94 | --on-accent #F6F5F1 on --accent-fill #2645BF 7.17
+  Now playing block
+  --np-text  #EEEADF on --np-bg  #1C2442 12.66    | --np-text  #161A26 on --np-bg  #D3DAF0 12.44
+  --np-text  #EEEADF on --np-row #222B4D 11.49    | --np-text  #161A26 on --np-row #C9D1EC 11.42
+  --np-muted #B4BCD6 on --np-bg  #1C2442  8.04    | --np-muted #434A63 on --np-bg  #D3DAF0  6.28
+  --np-muted #B4BCD6 on --np-row #222B4D  7.30    | --np-muted #434A63 on --np-row #C9D1EC  5.76
+  --np-warn  #F0A784 on --np-bg  #1C2442  7.65    | --np-warn  #963B17 on --np-bg  #D3DAF0  5.13
+  --np-warn  #F0A784 on --np-row #222B4D  6.95    | --np-warn  #963B17 on --np-row #C9D1EC  4.71
+  --np-accent #8CA6FF on --np-bg #1C2442  6.53    | --np-accent #2645BF on --np-bg #D3DAF0  5.61
+  --on-accent #14161A on --np-fill #8CA6FF 7.77   | --on-accent #F6F5F1 on --np-fill #2645BF 7.17
+  Marks and borders (3:1)
+  --np-fill  #8CA6FF on --np-bg   #1C2442  6.53   | --np-fill  #2645BF on --np-bg   #D3DAF0  5.61
+  --np-fill  #8CA6FF on --np-track #34406B 4.31   | --np-fill  #2645BF on --np-track #AEB9DE 4.02
+  --np-chip  #6F7DAD on --np-bg   #1C2442  3.78   | --np-chip  #5F6A93 on --np-bg   #D3DAF0  3.79
+  --line-strong #767B66 on --bg   #1B1D17  3.88   | --line-strong #7A7864 on --bg  #E4E3DD  3.48
+  --line-strong #767B66 on --raise #23261E 3.51   | --line-strong #7A7864 on --raise #EFEEE9 3.85
+  --data     #8F8D78 on --bg    #1B1D17  5.06     | --data     #7D7B66 on --bg    #E4E3DD  3.33
+  --data     #8F8D78 on --raise #23261E  4.57     | --data     #7D7B66 on --raise #EFEEE9  3.69
+  --data-hi  #ECE6D6 on --bg    #1B1D17 13.65     | --data-hi  #1C1E17 on --bg    #E4E3DD 13.09
+  --done (goal fill) on --line #34382D   6.05     | --done (goal fill) on --line #CAC8BE  3.87
+  Tooltip: --tip-text #1B1D17 on --tip-bg #ECE6D6 13.65 | #EFEEE9 on #1C1E17 14.49
+*/
+
+@font-face { font-family: "Bricolage Grotesque"; src: url("fonts/bricolage-grotesque-latin-opsz-normal.woff2") format("woff2"); font-weight: 200 800; font-display: swap; }
+@font-face { font-family: "Atkinson Hyperlegible Next"; src: url("fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2") format("woff2"); font-weight: 200 800; font-display: swap; }
+
+:root {
+  --f-ui: "Atkinson Hyperlegible Next", ui-sans-serif, sans-serif;
+  --f-display: "Bricolage Grotesque", "Atkinson Hyperlegible Next", ui-sans-serif, sans-serif;
+  --ease: cubic-bezier(.2, .7, .2, 1);
+  --nav-h: 56px;
+  --r: 6px;
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #1B1D17; --raise: #23261E; --hover: #2C2F26; --sel: #262C3A;
+  --line: #34382D; --line-strong: #767B66;
+  --text: #ECE6D6; --muted: #B0AA98;
+  --accent: #8CA6FF; --accent-fill: #6F8EF7; --on-accent: #14161A;
+  --done: #A6C184; --warn: #E99C78;
+  --data: #8F8D78; --data-hi: #ECE6D6;
+  --np-bg: #1C2442; --np-row: #222B4D; --np-line: #2E3860; --np-text: #EEEADF; --np-muted: #B4BCD6;
+  --np-accent: #8CA6FF; --np-fill: #8CA6FF; --np-track: #34406B; --np-chip: #6F7DAD; --np-chip-hover: #2A3459; --np-warn: #F0A784;
+  --tip-bg: #ECE6D6; --tip-text: #1B1D17;
+  --shadow: 0 6px 24px rgb(0 0 0 / .35);
+}
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #E4E3DD; --raise: #EFEEE9; --hover: #D9D8D0; --sel: #D5D9E6;
+  --line: #CAC8BE; --line-strong: #7A7864;
+  --text: #1C1E17; --muted: #545648;
+  --accent: #2645BF; --accent-fill: #2645BF; --on-accent: #F6F5F1;
+  --done: #46672A; --warn: #A3441E;
+  --data: #7D7B66; --data-hi: #1C1E17;
+  --np-bg: #D3DAF0; --np-row: #C9D1EC; --np-line: #B9C3E3; --np-text: #161A26; --np-muted: #434A63;
+  --np-accent: #2645BF; --np-fill: #2645BF; --np-track: #AEB9DE; --np-chip: #5F6A93; --np-chip-hover: #C2CBEA; --np-warn: #963B17;
+  --tip-bg: #1C1E17; --tip-text: #EFEEE9;
+  --shadow: 0 6px 20px rgb(40 38 28 / .14);
+}
+
+/* ── Base ─────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 400 15px/1.5 var(--f-ui); font-variant-numeric: tabular-nums; }
+h1, h2, h3, p, dl, dd { margin: 0; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+a { color: var(--accent); text-underline-offset: 3px; }
+svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+.np :focus-visible { outline-color: var(--np-accent); }
+.muted { color: var(--muted); }
+.none { color: var(--muted); }
+.fig { font-variant-numeric: proportional-nums; }
+.trunc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.skip { position: absolute; left: 12px; top: -48px; background: var(--raise); padding: 8px 12px; z-index: 100; }
+.skip:focus { top: 8px; }
+
+/* ── Top navigation ───────────────────────────────────── */
+.top { position: sticky; top: 0; z-index: 30; background: var(--bg); border-bottom: 1px solid var(--line); }
+.top-in { max-width: 1440px; margin: 0 auto; height: var(--nav-h); padding: 0 40px; display: flex; align-items: center; gap: 36px; }
+.brand { font-weight: 700; font-size: 16px; color: var(--text); text-decoration: none; letter-spacing: -.005em; white-space: nowrap; display: flex; align-items: center; gap: 10px; }
+.nav { display: flex; align-items: stretch; height: 100%; gap: 4px; }
+.nav a { display: flex; align-items: center; padding: 0 12px; color: var(--muted); text-decoration: none; font-size: 14.5px; font-weight: 500; position: relative; white-space: nowrap; border-radius: 0; }
+.nav a:hover { color: var(--text); }
+.nav a[aria-current="page"] { color: var(--text); font-weight: 650; }
+.nav a[aria-current="page"]::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: -1px; height: 3px; background: var(--accent); border-radius: 2px 2px 0 0; }
+.nav a:focus-visible { outline-offset: -6px; }
+.tools { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.search { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 8px 0 12px; min-width: 240px; background: var(--raise); border: 1px solid var(--line); border-radius: var(--r); color: var(--muted); font-size: 14px; }
+.search:hover { border-color: var(--line-strong); }
+.search span { flex: 1; text-align: left; }
+kbd { font: 600 12px/1 var(--f-ui); padding: 4px 6px; border: 1px solid var(--line); border-radius: 4px; color: var(--muted); background: var(--bg); }
+.iconbtn { width: 36px; height: 36px; display: grid; place-items: center; background: transparent; border: 1px solid var(--line); border-radius: var(--r); color: var(--text); }
+.iconbtn:hover { background: var(--hover); }
+
+/* ── Page frame ───────────────────────────────────────── */
+.wrap { max-width: 1440px; margin: 0 auto; padding: 36px 40px 96px; }
+.page-head { display: flex; align-items: flex-end; gap: 24px; margin-bottom: 28px; }
+.page-head h1 { font: 600 40px/1.05 var(--f-display); letter-spacing: -.015em; font-optical-sizing: auto; }
+.page-head p { color: var(--muted); margin-top: 8px; }
+.page-head .btn { margin-left: auto; }
+
+/* ── Dashboard grid ───────────────────────────────────── */
+.dash { display: grid; grid-template-columns: minmax(0, 1fr) 328px; grid-template-areas: "head led" "np led" "rest led"; column-gap: 48px; grid-template-rows: auto auto 1fr; }
+.dash > .page-head { grid-area: head; }
+.dash > .np { grid-area: np; }
+.dash > .rest { grid-area: rest; }
+.dash > .ledger { grid-area: led; }
+
+/* ── Now playing: the one bold block ──────────────────── */
+.np { background: var(--np-bg); color: var(--np-text); border-radius: 10px; padding: 26px 30px 10px; }
+.np-head { display: flex; align-items: baseline; gap: 16px; padding-bottom: 18px; }
+.np-head h2 { font: 600 30px/1.1 var(--f-display); letter-spacing: -.015em; }
+.np-head .sum { color: var(--np-muted); font-size: 14.5px; }
+.np-head a { margin-left: auto; color: var(--np-accent); font-size: 14.5px; }
+.np-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "title left" "meta left" "prog chips"; column-gap: 32px; row-gap: 6px; padding: 22px 0 24px; border-top: 1px solid var(--np-line); }
+.np-title { grid-area: title; font: 600 26px/1.15 var(--f-display); letter-spacing: -.01em; min-width: 0; }
+.np-meta { grid-area: meta; display: flex; flex-wrap: wrap; gap: 4px 22px; color: var(--np-text); font-size: 14.5px; }
+.np-meta .k { color: var(--np-muted); margin-right: 6px; }
+.np-meta .stale { color: var(--np-warn); }
+.np-left { grid-area: left; text-align: right; align-self: start; }
+.np-left b { display: block; font: 600 30px/1.05 var(--f-display); font-variant-numeric: proportional-nums; letter-spacing: -.01em; white-space: nowrap; }
+.np-left span { color: var(--np-muted); font-size: 14px; }
+.np-prog { grid-area: prog; display: flex; align-items: center; gap: 14px; margin-top: 12px; min-width: 0; }
+.track { flex: 1; height: 10px; background: var(--np-track); border-radius: 2px; overflow: hidden; }
+.track i { display: block; height: 100%; width: 0; background: var(--np-fill); border-radius: 0 4px 4px 0; transition: width .5s var(--ease); }
+.np-prog .pct { color: var(--np-muted); font-size: 14px; white-space: nowrap; min-width: 128px; }
+.np-prog .pct b { color: var(--np-text); font-weight: 650; }
+.chips { grid-area: chips; display: flex; gap: 8px; align-items: center; margin-top: 12px; justify-content: flex-end; }
+.chip { height: 36px; min-width: 52px; padding: 0 12px; border: 1px solid var(--np-chip); border-radius: var(--r); background: transparent; color: var(--np-text); font-weight: 650; font-size: 14px; white-space: nowrap; }
+.chip:hover { background: var(--np-chip-hover); }
+.chip.custom { font-weight: 500; color: var(--np-text); }
+.chip.primary { background: var(--np-fill); color: var(--on-accent); border-color: var(--np-fill); }
+.addtime { display: none; }
+.custom-form { display: flex; gap: 8px; align-items: center; }
+.custom-form input { width: 112px; height: 36px; padding: 0 10px; border: 1px solid var(--np-chip); border-radius: var(--r); background: var(--np-row); color: var(--np-text); }
+.custom-form input::placeholder { color: var(--np-muted); opacity: 1; }
+
+/* ── Ledger ───────────────────────────────────────────── */
+.ledger { position: sticky; top: calc(var(--nav-h) + 20px); align-self: start; background: var(--raise); border-radius: 10px; padding: 18px 22px 6px; max-height: calc(100vh - var(--nav-h) - 40px); overflow-y: auto; scrollbar-width: thin; }
+.goal { padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+.goal h2 { font-size: 14px; font-weight: 650; color: var(--muted); }
+.goal-fig { display: flex; align-items: baseline; gap: 10px; margin-top: 4px; }
+.goal-fig b { font: 600 46px/1 var(--f-display); letter-spacing: -.02em; font-variant-numeric: proportional-nums; }
+.goal-fig span { color: var(--muted); font-size: 15px; }
+.goalbar { position: relative; height: 16px; margin: 14px 0 0; background: var(--line); border-radius: 0 3px 3px 0; }
+.goalbar i { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--done); border-radius: 0 4px 4px 0; transition: width .6s var(--ease); }
+.goalbar .tick { position: absolute; top: -5px; bottom: -24px; width: 2px; background: var(--text); transform: translateX(-1px); }
+.goal-cap { position: relative; height: 22px; margin-top: 8px; font-size: 13.5px; }
+.goal-cap .to-go { color: var(--muted); }
+.goal-cap .exp { position: absolute; top: 0; white-space: nowrap; padding-right: 7px; color: var(--text); }
+.board h3 { font-size: 14px; font-weight: 650; color: var(--muted); margin: 14px 0 0; }
+.board dl > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "l v" "c c"; column-gap: 12px; padding: 6px 0 7px; border-bottom: 1px solid var(--line); }
+.board dl > div:last-child { border-bottom: 0; }
+.board dt { grid-area: l; font-size: 14.5px; }
+.board .v { grid-area: v; font-size: 18px; font-weight: 650; line-height: 1.2; text-align: right; white-space: nowrap; }
+.board .c { grid-area: c; font-size: 13px; line-height: 1.4; color: var(--muted); }
+
+/* ── Quiet sections ───────────────────────────────────── */
+.rest { display: grid; gap: 56px; margin-top: 52px; min-width: 0; }
+.sec-head { display: flex; align-items: baseline; gap: 14px; margin-bottom: 12px; flex-wrap: wrap; }
+.sec-head h2 { font-size: 18px; font-weight: 700; letter-spacing: -.005em; }
+.sec-head .aside { color: var(--muted); font-size: 14px; }
+.sec-head .end { margin-left: auto; font-size: 14px; }
+.pair { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: 48px; }
+.pair.even { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-size: 13px; font-weight: 650; color: var(--muted); padding: 8px 10px; border-bottom: 1px solid var(--line-strong); white-space: nowrap; }
+td { padding: 0 10px; height: 44px; border-bottom: 1px solid var(--line); font-size: 14.5px; }
+th:first-child, td:first-child { padding-left: 0; }
+th:last-child, td:last-child { padding-right: 0; }
+.n { text-align: right; white-space: nowrap; }
+.list td { white-space: nowrap; }
+.list td.wrap { white-space: normal; line-height: 1.3; padding-top: 6px; padding-bottom: 6px; }
+.list tbody tr:hover { background: var(--hover); }
+.t { font-weight: 600; }
+.rank { color: var(--muted); width: 44px; }
+.stars { display: inline-flex; gap: 1px; vertical-align: -2px; margin-left: 6px; }
+.stars svg { width: 12px; height: 12px; fill: var(--muted); }
+.stars svg.off { fill: none; stroke: var(--line-strong); stroke-width: 1.5; }
+tfoot td { font-weight: 650; border-bottom: 0; border-top: 1px solid var(--line-strong); }
+
+/* bars (horizontal) */
+.bd { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px; }
+.bd h3 { font-size: 14.5px; font-weight: 650; margin-bottom: 6px; }
+.hb { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; column-gap: 14px; align-items: baseline; }
+.hb .head { font-size: 12.5px; color: var(--muted); padding-bottom: 2px; }
+.hb .row { display: contents; }
+.hb .cell { padding-top: 9px; font-size: 14px; white-space: nowrap; }
+.hb .bar { grid-column: 1 / -1; height: 8px; margin: 6px 0 2px; position: relative; }
+.hb .bar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--data); border-radius: 0 4px 4px 0; }
+.hb .bar.hit:hover i { background: var(--data-hi); }
+
+.scores { display: grid; grid-template-columns: 28px minmax(0, 1fr) 28px 44px; column-gap: 12px; align-items: center; }
+.scores .lbl { font-size: 14px; color: var(--muted); text-align: right; height: 28px; line-height: 28px; }
+.scores .tr { height: 14px; position: relative; border-left: 1px solid var(--line-strong); }
+.scores .tr i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--data); border-radius: 0 4px 4px 0; }
+.scores .tr:hover i { background: var(--data-hi); }
+.scores .v1 { text-align: right; font-size: 14px; }
+.scores .v2 { text-align: right; font-size: 14px; color: var(--muted); }
+
+.facts { display: grid; grid-template-columns: 1fr; }
+.facts > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); align-items: baseline; }
+.facts dt { font-size: 13px; color: var(--muted); grid-column: 1 / -1; }
+.facts dd { font-size: 14.5px; font-weight: 600; min-width: 0; }
+.facts dd.x { font-weight: 400; color: var(--muted); font-size: 13.5px; text-align: right; white-space: nowrap; }
+
+.chart { position: relative; }
+.chart svg { display: block; width: 100%; overflow: visible; }
+.chart .grid-l { stroke: var(--line); stroke-width: 1; shape-rendering: crispEdges; }
+.chart .base { stroke: var(--line-strong); stroke-width: 1; shape-rendering: crispEdges; }
+.chart .axis-t { fill: var(--muted); font-size: 12.5px; font-family: var(--f-ui); font-variant-numeric: tabular-nums; }
+.chart .val { fill: var(--text); font-size: 13px; font-weight: 650; font-family: var(--f-ui); }
+.chart .m { fill: var(--data); }
+.chart .m.hi { fill: var(--data-hi); }
+.chart .hit { fill: transparent; cursor: default; }
+.chart .hit:hover + .m, .chart .hit:focus + .m { fill: var(--data-hi); }
+.chart .hit:focus { outline: none; }
+.chart .hit:focus-visible { stroke: var(--accent); stroke-width: 2; }
+.seg { display: inline-flex; border: 1px solid var(--line-strong); border-radius: var(--r); padding: 2px; gap: 2px; }
+.seg button { height: 28px; padding: 0 12px; border: 0; border-radius: 4px; background: transparent; color: var(--muted); font-size: 13.5px; font-weight: 600; }
+.seg button[aria-pressed="true"] { background: var(--hover); color: var(--text); }
+.note { margin-top: 10px; color: var(--muted); font-size: 13.5px; }
+
+/* ── Buttons ──────────────────────────────────────────── */
+.btn { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: var(--r); background: transparent; color: var(--text); font-weight: 600; font-size: 14px; white-space: nowrap; }
+.btn:hover { background: var(--hover); }
+.btn.primary { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--on-accent); }
+.btn.primary:hover { filter: brightness(1.06); }
+
+/* ── Backlog ──────────────────────────────────────────── */
+.bl { display: grid; grid-template-columns: 248px minmax(0, 1fr); gap: 36px; align-items: start; }
+.filters { position: sticky; top: calc(var(--nav-h) + 24px); display: grid; gap: 26px; }
+.filters summary { display: none; }
+.fgrid { display: grid; gap: 26px; }
+.fg h3, .fg legend { font-size: 14px; font-weight: 650; margin-bottom: 8px; padding: 0; }
+.fg fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.field { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; background: var(--raise); border: 1px solid var(--line-strong); border-radius: var(--r); color: var(--muted); }
+.field input { flex: 1; min-width: 0; border: 0; background: transparent; outline: none; color: var(--text); height: 100%; }
+.field input::placeholder { color: var(--muted); opacity: 1; }
+.field:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+.seg.full { display: flex; }
+.seg.full button { flex: 1; height: 32px; }
+.opt { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 8px; margin: 0 -8px; border-radius: 4px; font-size: 14.5px; cursor: pointer; }
+.opt:hover { background: var(--hover); }
+.opt input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent-fill); }
+.opt .ct { margin-left: auto; color: var(--muted); font-size: 13.5px; }
+.legend { font-size: 13.5px; color: var(--muted); display: grid; gap: 6px; }
+.legend span { display: flex; align-items: center; gap: 8px; }
+.clear { justify-self: start; background: none; border: 0; padding: 0; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; font-size: 14px; }
+
+.tbar { display: flex; align-items: center; gap: 16px; height: 40px; margin-bottom: 4px; }
+.tbar .shown { font-weight: 650; }
+.tbar .hint { color: var(--muted); font-size: 13.5px; margin-left: auto; }
+.bt { table-layout: fixed; }
+.bt thead th { position: sticky; top: var(--nav-h); z-index: 5; background: var(--bg); padding: 0; height: 40px; }
+.bt th .sort { display: flex; align-items: center; gap: 4px; width: 100%; height: 40px; padding: 0 10px; background: none; border: 0; color: inherit; font: inherit; justify-content: flex-start; }
+.bt th.n .sort { justify-content: flex-start; flex-direction: row-reverse; }
+.bt th:first-child { padding-left: 0; }
+.bt th .sort:hover { color: var(--text); }
+.bt th[aria-sort] .sort { color: var(--text); }
+.bt th .sort svg { width: 13px; height: 13px; opacity: 0; }
+.bt th[aria-sort] .sort svg { opacity: 1; }
+.bt th[aria-sort="descending"] .sort svg { transform: rotate(180deg); }
+.bt tbody tr { height: 44px; scroll-margin-top: calc(var(--nav-h) + 48px); scroll-margin-bottom: 96px; }
+.bt tbody tr:hover { background: var(--hover); }
+.bt tbody tr.sel { background: var(--sel); }
+.bt tbody tr.kb { outline: 2px solid var(--accent); outline-offset: -2px; }
+.bt td:first-child, .bt th:first-child { padding-left: 8px; }
+.bt td:last-child, .bt th:last-child .sort { padding-right: 10px; }
+.bt td { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cb { width: 16px; height: 16px; margin: 0; accent-color: var(--accent-fill); vertical-align: middle; }
+.ttl { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ttl .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.mk { display: inline-flex; align-items: center; color: var(--muted); flex: none; }
+.mk svg { width: 14px; height: 14px; }
+.mk.dlc { font-size: 12.5px; font-weight: 650; }
+.prio { background: none; border: 0; padding: 4px 6px; margin-left: -6px; border-radius: 4px; color: var(--text); font-size: 14.5px; display: inline-flex; align-items: center; gap: 4px; }
+.prio:hover { background: var(--raise); }
+.prio.unset { color: var(--muted); }
+.prio svg { width: 13px; height: 13px; color: var(--muted); }
+.yr .muted { margin-left: 6px; }
+.empty-row td { text-align: center; color: var(--muted); height: 96px; }
+
+.menu { position: fixed; z-index: 60; min-width: 160px; background: var(--raise); border: 1px solid var(--line-strong); border-radius: var(--r); padding: 4px; box-shadow: var(--shadow); display: none; }
+.menu.show { display: block; }
+.menu button { display: flex; width: 100%; align-items: center; gap: 8px; height: 34px; padding: 0 10px; border: 0; background: none; border-radius: 4px; font-size: 14px; text-align: left; }
+.menu button:hover, .menu button:focus-visible { background: var(--hover); outline: none; }
+.menu button[aria-checked="true"]::after { content: ""; margin-left: auto; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+
+.bulk { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 16px); opacity: 0; pointer-events: none; z-index: 40; display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 18px; background: var(--raise); border: 1px solid var(--line-strong); border-radius: 10px; box-shadow: var(--shadow); transition: opacity .16s, transform .16s var(--ease); white-space: nowrap; }
+.bulk.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+.bulk .count { font-weight: 700; margin-right: 10px; }
+
+/* ── Overlays ─────────────────────────────────────────── */
+.tip { position: fixed; z-index: 70; pointer-events: none; background: var(--tip-bg); color: var(--tip-text); font-size: 13px; line-height: 1.4; padding: 7px 10px; border-radius: 4px; opacity: 0; transition: opacity .12s; white-space: nowrap; }
+.tip b { font-weight: 700; }
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 12px); z-index: 65; display: flex; align-items: center; gap: 14px; padding: 10px 10px 10px 16px; background: var(--tip-bg); color: var(--tip-text); border-radius: 8px; font-size: 14.5px; opacity: 0; pointer-events: none; transition: opacity .16s, transform .16s var(--ease); }
+.toast.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+.toast button { background: none; border: 1px solid currentColor; color: inherit; border-radius: 4px; height: 30px; padding: 0 10px; font-weight: 650; font-size: 13.5px; }
+dialog.pal { border: 1px solid var(--line-strong); border-radius: 10px; padding: 0; width: min(560px, calc(100vw - 32px)); background: var(--raise); color: var(--text); box-shadow: var(--shadow); margin-top: 12vh; }
+dialog.pal::backdrop { background: rgb(10 11 8 / .55); }
+.pal .field { border: 0; border-bottom: 1px solid var(--line); border-radius: 0; height: 52px; background: transparent; }
+.pal .field:focus-within { outline: none; }
+.pal ul { list-style: none; margin: 0; padding: 6px; max-height: 340px; overflow: auto; }
+.pal li { display: flex; justify-content: space-between; gap: 12px; padding: 9px 10px; border-radius: 4px; font-size: 14.5px; }
+.pal li[aria-selected="true"] { background: var(--hover); }
+.pal li .muted { font-size: 13px; white-space: nowrap; }
+.placeholder { color: var(--muted); max-width: 52ch; }
+
+/* ── Medium widths ────────────────────────────────────── */
+@media (max-width: 1240px) {
+  .top-in { gap: 20px; }
+  .search { min-width: 0; }
+  .search span, .search kbd { display: none; }
+  .search { width: 36px; padding: 0; justify-content: center; }
+  .dash { grid-template-columns: minmax(0, 1fr) 296px; column-gap: 32px; }
+  .pair, .pair.even { grid-template-columns: minmax(0, 1fr); }
+  .bd { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ── Phone ────────────────────────────────────────────── */
+@media (max-width: 860px) {
+  .top { position: static; }
+  .top-in { height: auto; flex-wrap: wrap; padding: 0 16px; gap: 0; }
+  .brand { height: 52px; }
+  .tools { height: 52px; }
+  .nav { order: 3; width: calc(100% + 32px); margin: 0 -16px; padding: 0 8px; height: 44px; overflow-x: auto; scrollbar-width: none; border-top: 1px solid var(--line); }
+  .nav::-webkit-scrollbar { display: none; }
+  .nav a { padding: 0 10px; font-size: 14px; }
+  .nav a[aria-current="page"]::after { left: 10px; right: 10px; }
+  .wrap { padding: 22px 16px 120px; }
+  .page-head { margin-bottom: 18px; flex-wrap: wrap; }
+  .page-head h1 { font-size: 32px; }
+  .dash { grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "np" "led" "rest"; grid-template-rows: none; }
+  .ledger { position: static; max-height: none; margin-top: 24px; }
+  .np { padding: 18px 16px 4px; margin: 0 -4px; }
+  .np-head { flex-wrap: wrap; row-gap: 2px; padding-bottom: 12px; }
+  .np-head h2 { font-size: 26px; }
+  .np-head a { display: none; }
+  .np-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "title left" "meta left" "prog prog" "chips chips"; column-gap: 14px; padding: 16px 0 16px; }
+  .np-title { font-size: 20px; }
+  .np-left b { font-size: 22px; }
+  .np-left span { font-size: 13px; }
+  .np-meta { font-size: 13.5px; gap: 2px 14px; }
+  .np-meta .plat { display: none; }
+  .np-prog { margin-top: 6px; gap: 10px; }
+  .np-prog .pct { min-width: 0; font-size: 13px; }
+  .chips { justify-content: flex-start; flex-wrap: wrap; margin-top: 10px; }
+  .chips .chip:not(.addtime) { display: none; }
+  .np-row.open .chips .chip:not(.addtime) { display: inline-block; flex: 1; }
+  .np-row.open .addtime { display: none; }
+  .addtime { display: inline-flex; align-items: center; gap: 6px; }
+  .chip { height: 40px; }
+  .custom-form { flex: 1; flex-wrap: wrap; }
+  .custom-form input { flex: 1; height: 40px; }
+  .rest { margin-top: 44px; gap: 44px; }
+  .sec-head { row-gap: 2px; }
+  .sec-head .aside { order: 3; flex-basis: 100%; }
+  .page-head .btn { margin-left: 0; }
+  .bt col.c-rank { width: 40px !important; }
+  .bt col:first-child { width: 36px !important; }
+  .bt td:last-child, .bt th:last-child .sort { padding-right: 6px; }
+  .bt td:first-child, .bt th:first-child { padding-left: 4px; }
+  .hide-sm { display: none; }
+  .stars { display: none; }
+  .bl { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .filters { position: static; gap: 0; }
+  .filters details { border: 1px solid var(--line); border-radius: var(--r); background: var(--raise); }
+  .filters summary { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px; cursor: pointer; font-weight: 650; list-style: none; }
+  .filters summary::-webkit-details-marker { display: none; }
+  .filters summary .ct { margin-left: auto; color: var(--muted); font-weight: 400; font-size: 13.5px; }
+  .filters .fgrid { padding: 6px 14px 16px; }
+  .filters .fg.search-fg { margin-bottom: 12px; }
+  .filters .legend { display: none; }
+  .tbar .hint { display: none; }
+  .bt thead th { top: 0; }
+  .bulk { left: 12px; right: 12px; bottom: 12px; transform: translateY(16px); flex-wrap: wrap; white-space: normal; padding: 10px; }
+  .bulk.show { transform: none; }
+  .bulk .count { width: 100%; margin: 0 0 2px 4px; }
+  .bulk .btn { flex: 1; padding: 0 8px; justify-content: center; }
+  .bulk .long { display: none; }
+  .toast { bottom: 16px; width: calc(100vw - 24px); justify-content: space-between; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></symbol>
+  <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></symbol>
+  <symbol id="i-replay" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol>
+  <symbol id="i-filter" viewBox="0 0 24 24"><path d="M10 5H3"/><path d="M12 19H3"/><path d="M14 3v4"/><path d="M16 17v4"/><path d="M21 12h-9"/><path d="M21 19h-5"/><path d="M21 5h-7"/><path d="M8 10v4"/><path d="M8 12H3"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/></symbol>
+</svg>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="top-in">
+    <a class="brand" href="#dash">Game Tracker</a>
+    <nav class="nav" id="nav" aria-label="Sections"></nav>
+    <div class="tools">
+      <button class="search" id="searchBtn" aria-label="Search games" aria-keyshortcuts="Control+K Meta+K"><svg class="i"><use href="#i-search"/></svg><span>Search games</span><kbd id="kbd">Ctrl K</kbd></button>
+      <button class="iconbtn" id="theme" aria-label="Switch to light mode"><svg class="i"><use href="#i-sun"/></svg></button>
+    </div>
+  </div>
+</header>
+<main class="wrap" id="main" tabindex="-1"></main>
+<div class="menu" id="menu" role="menu"></div>
+<div class="tip" id="tip" role="tooltip"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<dialog class="pal" id="pal" aria-label="Search games">
+  <label class="field"><svg class="i"><use href="#i-search"/></svg><span class="sr">Search games</span><input id="palIn" placeholder="Search games" autocomplete="off"><kbd>Esc</kbd></label>
+  <ul id="palList" role="listbox" aria-label="Results"></ul>
+</dialog>
+
+<script src="mockup-data.js"></script>
+<script>
+const D = window.SEED;
+const TODAY = new Date(D.today + "T00:00:00Z");
+const GOAL = 40, HPW = 10;
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const nf = new Intl.NumberFormat("en-GB");
+const DASH = '<span class="none">—</span>';
+const fmtT = (m) => `${nf.format(Math.floor(m / 60))}h ${String(Math.round(m) % 60).padStart(2, "0")}m`;
+const fmt = (m) => m == null ? DASH : fmtT(m);
+const days = (iso) => Math.round((TODAY - new Date(iso + "T00:00:00Z")) / 864e5);
+const dateFmt = (iso) => new Date(iso + "T00:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const icon = (id, cls = "i") => `<svg class="${cls}" aria-hidden="true"><use href="#i-${id}"/></svg>`;
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+const SECTIONS = [["dash", "Dashboard"], ["playing", "Now playing"], ["backlog", "Backlog"], ["completed", "Completed"], ["achievements", "Achievements"], ["lookup", "Lookup"], ["settings", "Settings"]];
+let view = location.hash.slice(1) || "dash";
+
+/* ── Numbers (same computations as direction A) ── */
+const back = D.backlog, owned = back.filter((g) => g.owned);
+const backMin = back.reduce((a, g) => a + (g.hltbMainMin || 0), 0);
+const back100 = back.reduce((a, g) => a + (g.hltbCompletionistMin || 0), 0);
+const done = D.completed.filter((c) => c.completedOn.startsWith("2026"));
+const scored = D.completed.filter((c) => c.score != null);
+const avgScore = scored.reduce((a, c) => a + c.score, 0) / scored.length;
+const compMin = D.completed.reduce((a, c) => a + (c.hoursPlayedMin || 0), 0);
+const withHours = D.completed.filter((c) => c.hoursPlayedMin != null);
+const doy = 346, diy = 365;
+const onPace = done.length / doy * diy;
+const perMonth = done.length / (doy / diy * 12);
+const expectedNow = GOAL * doy / diy;
+const last = D.completed[0];
+const quick = owned.filter((g) => g.hltbMainMin < 600).length;
+const NP = D.nowPlaying.map((n) => ({ ...n }));
+const leftMin = () => NP.reduce((a, n) => a + (n.left || 0), 0);
+
+function nav() {
+  $("#nav").innerHTML = SECTIONS.map(([id, label]) => `<a href="#${id}" ${view === id ? 'aria-current="page"' : ""}>${label}</a>`).join("");
+  const cur = $("#nav [aria-current]"); if (cur && innerWidth <= 860) cur.scrollIntoView({ inline: "center", block: "nearest" });
+}
+
+/* ── Dashboard ─────────────────────────────────── */
+function lastPlayed(n) {
+  if (n.last) { const d = days(n.last); return `<span><span class="k">Last played</span>${d === 0 ? "today" : d === 1 ? "yesterday" : d + " days ago"}</span>`; }
+  if (n.started) {
+    const d = days(n.started);
+    return d > 14
+      ? `<span class="stale"><span class="k">Last played</span>never, started ${dateFmt(n.started)}</span>`
+      : `<span><span class="k">Last played</span>not yet, started ${d === 0 ? "today" : dateFmt(n.started)}</span>`;
+  }
+  return `<span><span class="k">Last played</span>—</span>`;
+}
+
+function npRow(n, i) {
+  const p = n.targetMin ? Math.min(1, n.played / n.targetMin) : 0;
+  return `<article class="np-row" data-i="${i}" aria-label="${esc(n.title)}">
+    <h3 class="np-title">${esc(n.title)}</h3>
+    <div class="np-meta"><span><span class="k">Target</span>${esc(n.target)}</span><span class="plat"><span class="k">Platform</span>${esc(n.platform ?? "—")}</span>${lastPlayed(n)}</div>
+    <div class="np-left"><b>${fmtT(n.left)}</b><span>left</span></div>
+    <div class="np-prog">
+      <div class="track" role="progressbar" aria-label="Progress on ${esc(n.title)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(p * 100)}"><i data-w="${p * 100}"></i></div>
+      <span class="pct"><b>${Math.round(p * 100)}%</b> of ${fmtT(n.targetMin)}</span>
+    </div>
+    <div class="chips" role="group" aria-label="Add time to ${esc(n.title)}">
+      <button class="chip addtime" aria-expanded="false">${icon("plus")}Time</button>
+      <button class="chip" data-add="30">+30m</button><button class="chip" data-add="60">+1h</button><button class="chip" data-add="120">+2h</button><button class="chip custom" data-custom>Custom</button>
+    </div>
+  </article>`;
+}
+
+function stars(s) {
+  if (s == null) return "";
+  const n = Math.round(s / 2);
+  return `<span class="stars" role="img" aria-label="${n} of 5 stars">${Array.from({ length: 5 }, (_, i) => `<svg class="${i < n ? "" : "off"}" viewBox="0 0 24 24"><use href="#i-star"/></svg>`).join("")}</span>`;
+}
+
+function hb(title, rows, total) {
+  const max = Math.max(...rows.map((r) => r.n), 1);
+  return `<div><h3>${title}</h3><div class="hb">
+    <span class="head">Group</span><span class="head n">Games</span><span class="head n">Hours</span><span class="head n">Share</span>
+    ${rows.map((r) => `<div class="row"><span class="cell">${r.label}</span><span class="cell n">${r.n}</span><span class="cell n ${r.min ? "" : "muted"}">${fmtT(r.min)}</span><span class="cell n muted">${Math.round(r.n / total * 100)}%</span>
+      <span class="bar ${r.n ? "hit" : ""}" ${r.n ? `data-tip="<b>${esc(r.label)}</b><br>${r.n} games, ${fmtT(r.min)}"` : ""}>${r.n ? `<i style="width:${r.n / max * 100}%"></i>` : ""}</span></div>`).join("")}
+  </div></div>`;
+}
+
+function dashboard() {
+  const upNext = owned.filter((g) => g.rank != null).sort((a, b) => b.score - a.score || (a.hltbMainMin ?? 1e9) - (b.hltbMainMin ?? 1e9) || a.title.localeCompare(b.title)).slice(0, 8);
+  const rankCount = {}; upNext.forEach((g) => (rankCount[g.rank] = (rankCount[g.rank] || 0) + 1));
+  const prioRows = [{ label: "High", n: 0, min: 0 }, { label: "Medium", n: 0, min: 0 }, { label: "Low", n: 0, min: 0 }, { label: "Not set", n: back.length, min: backMin }];
+  const maxScore = Math.max(...D.scores.map((s) => s.n));
+  const dateLong = TODAY.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+  const row = (l, v, c) => `<div><dt>${l}</dt><dd class="v">${v}</dd><dd class="c">${c}</dd></div>`;
+
+  return `<div class="dash">
+  <header class="page-head"><div><h1>${dateLong}</h1><p id="npSum">${NP.length} games on the go, ${fmtT(leftMin())} left between them.</p></div></header>
+
+  <section class="np" aria-labelledby="np-h">
+    <div class="np-head"><h2 id="np-h">Now playing</h2><span class="sum">Log tonight's session with one tap</span><a href="#playing">Open Now playing</a></div>
+    <div id="npRows">${NP.map(npRow).join("")}</div>
+  </section>
+
+  <aside class="ledger" aria-label="Summary">
+    <section class="goal" aria-labelledby="goal-h">
+      <h2 id="goal-h">2026 goal</h2>
+      <div class="goal-fig"><b>${done.length}</b><span>of ${GOAL} finished</span></div>
+      <div class="goalbar" role="img" aria-label="${done.length} of ${GOAL} finished. ${Math.round(expectedNow)} expected by today."><i data-w="${done.length / GOAL * 100}"></i><span class="tick" style="left:${expectedNow / GOAL * 100}%"></span></div>
+      <div class="goal-cap"><span class="to-go">${GOAL - done.length} to go</span><span class="exp" style="right:${100 - expectedNow / GOAL * 100}%">Expected by today: ${Math.round(expectedNow)}</span></div>
+    </section>
+    <div class="board">
+      <h3>Playing and finished</h3>
+      <dl>
+        ${row("Now playing", NP.length, `<span id="ledLeft">${fmtT(leftMin())}</span> left`)}
+        ${row("Done in 2026", done.length, `goal ${GOAL}, ${Math.round(done.length / GOAL * 100)}%`)}
+        ${row("On pace for", Math.round(onPace), `${perMonth.toFixed(1)} a month`)}
+        ${row("Days since last finish", days(last.completedOn), `<span class="trunc" style="display:block">${esc(last.title)}</span>`)}
+        ${row("Completed all time", D.completed.length, "1 at 100%, 4 from backlog")}
+        ${row("Average score", avgScore.toFixed(1), `${scored.length} rated, 5 at 9+`)}
+        ${row("Hours logged", fmtT(compMin), `${fmtT(compMin / withHours.length)} per finished game`)}
+      </dl>
+      <h3>Backlog</h3>
+      <dl>
+        ${row("Backlog", back.length, `${owned.length} owned, ${back.length - owned.length} wishlist`)}
+        ${row("Backlog hours", fmtT(backMin), `${fmtT(back100)} for 100%`)}
+        ${row("Time to clear", `${(backMin / 60 / HPW / 52).toFixed(1)} yrs`, `at ${HPW} hrs a week`)}
+        ${row("Average backlog game", fmtT(backMin / back.length), "main story")}
+        ${row("Quick wins", quick, "owned, under 10h")}
+      </dl>
+    </div>
+  </aside>
+
+  <div class="rest">
+    <section aria-labelledby="up-h">
+      <div class="sec-head"><h2 id="up-h">Up next</h2><span class="aside">Owned games by pick score. Weeks at ${HPW} hrs a week.</span><a class="end" href="#backlog">Open backlog</a></div>
+      <table class="list">
+        <thead><tr><th class="n">Rank</th><th>Game</th><th class="n">Main</th><th class="hide-sm">Length</th><th class="n hide-sm">Score</th><th class="n">Weeks</th></tr></thead>
+        <tbody>${upNext.map((g) => `<tr><td class="n rank">${rankCount[g.rank] > 1 ? "=" : ""}${g.rank}</td><td class="wrap"><span class="t">${esc(g.title)}</span></td><td class="n">${fmt(g.hltbMainMin)}</td><td class="hide-sm">${g.bucket}</td><td class="n hide-sm">${g.score}</td><td class="n">${(g.hltbMainMin / 60 / HPW).toFixed(1)}</td></tr>`).join("")}</tbody>
+      </table>
+    </section>
+
+    <div class="pair">
+      <section aria-labelledby="rf-h">
+        <div class="sec-head"><h2 id="rf-h">Recently finished</h2><a class="end" href="#completed">All ${D.completed.length}</a></div>
+        <table class="list">
+          <thead><tr><th>Game</th><th class="n">Date</th><th>Score</th><th class="n">Hours</th><th class="hide-sm">Platform</th></tr></thead>
+          <tbody>${D.completed.slice(0, 10).map((c) => `<tr><td style="max-width:0;width:44%"><span class="t trunc" style="display:block">${esc(c.title)}</span></td><td class="n muted" style="white-space:nowrap">${dateFmt(c.completedOn)}</td><td style="white-space:nowrap">${c.score != null ? `${c.score}${stars(c.score)}` : DASH}</td><td class="n" style="white-space:nowrap">${fmt(c.hoursPlayedMin)}</td><td class="hide-sm">${c.platform ? esc(c.platform) : DASH}</td></tr>`).join("")}</tbody>
+        </table>
+      </section>
+      <section aria-labelledby="qf-h">
+        <div class="sec-head"><h2 id="qf-h">Quick facts</h2></div>
+        <dl class="facts">
+          ${fact("Longest unplayed", "Black Desert", fmtT(5584))}
+          ${fact("Shortest unplayed", "Metal Gear Solid V: Ground Zeroes", fmtT(113))}
+          ${fact("Oldest unplayed", "Half-Life", "1998")}
+          ${fact("Newest unplayed", "007 First Light", "2026")}
+          ${fact("Latest 10 out of 10", "Grand Theft Auto VI", dateFmt("2026-11-25"))}
+          ${fact("Replays waiting", "36 games", "played before")}
+          ${fact("Wishlist", "14 games", "not owned yet")}
+          ${fact("Average pace vs HowLongToBeat", "129%", "6 games")}
+          ${fact("Achievements", "4 of 7", "57%")}
+          ${fact("Finished this month", "2 games", "December")}
+        </dl>
+      </section>
+    </div>
+
+    <section aria-labelledby="mo-h">
+      <div class="sec-head"><h2 id="mo-h">Completions by month</h2><span class="aside">Games finished in 2026</span>
+        <div class="seg end" role="group" aria-label="Show as"><button aria-pressed="true" data-mv="chart">Chart</button><button aria-pressed="false" data-mv="table">Table</button></div></div>
+      <div class="chart" id="months"></div>
+      <div id="monthsTable" hidden>${monthTable()}</div>
+    </section>
+
+    <section aria-labelledby="bd-h">
+      <div class="sec-head"><h2 id="bd-h">Backlog breakdown</h2><span class="aside">${back.length} games, main-story hours</span></div>
+      <div class="bd">
+        ${hb("By length", D.byLength.map((r) => ({ label: r.label.split(" (")[0], n: r.games, min: r.min })), back.length)}
+        ${hb("By priority", prioRows, back.length)}
+        ${hb("By release era", D.byEra.map((r) => ({ label: r.label, n: r.games, min: r.min })), back.length)}
+      </div>
+    </section>
+
+    <div class="pair even">
+      <section aria-labelledby="sc-h">
+        <div class="sec-head"><h2 id="sc-h">Scores</h2><span class="aside">${scored.length} rated, from 10 down to 1</span></div>
+        <div class="scores">${D.scores.map((s) => `<span class="lbl">${s.s}</span><span class="tr" ${s.n ? `data-tip="<b>Score ${s.s}</b><br>${s.n} ${s.n === 1 ? "game" : "games"}"` : ""}>${s.n ? `<i style="width:${s.n / maxScore * 100}%"></i>` : ""}</span><span class="v1 ${s.n ? "" : "muted"}">${s.n}</span><span class="v2">${Math.round(s.n / scored.length * 100)}%</span>`).join("")}</div>
+      </section>
+      <section aria-labelledby="pl-h">
+        <div class="sec-head"><h2 id="pl-h">Finished by platform</h2></div>
+        <table class="list">
+          <thead><tr><th>Platform</th><th class="n">Games</th><th class="n">Hours</th><th class="n">Avg score</th></tr></thead>
+          <tbody>${D.platforms.map((p) => `<tr><td>${esc(p.p)}</td><td class="n">${p.games}</td><td class="n">${fmt(p.min)}</td><td class="n">${p.avg != null ? p.avg.toFixed(1) : DASH}</td></tr>`).join("")}</tbody>
+        </table>
+        <p class="note">${D.noPlatform} finished games have no platform set.</p>
+      </section>
+    </div>
+  </div>
+</div>`;
+}
+
+function fact(dt, dd, x) { return `<div><dt>${dt}</dt><dd class="trunc">${esc(dd)}</dd><dd class="x">${x}</dd></div>`; }
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+function monthTable() {
+  const tg = D.months.reduce((a, m) => a + m.games, 0), tm = D.months.reduce((a, m) => a + m.min, 0);
+  return `<table class="list"><thead><tr><th>Month</th><th class="n">Games</th><th class="n">Hours</th><th class="n">Avg score</th></tr></thead>
+    <tbody>${D.months.map((m, i) => `<tr><td>${MONTHS[i]}</td><td class="n ${m.games ? "" : "muted"}">${m.games}</td><td class="n">${m.min ? fmtT(m.min) : DASH}</td><td class="n">${m.avg != null ? m.avg.toFixed(1) : DASH}</td></tr>`).join("")}</tbody>
+    <tfoot><tr><td>Total</td><td class="n">${tg}</td><td class="n">${fmtT(tm)}</td><td class="n">${avgScore.toFixed(1)}</td></tr></tfoot></table>`;
+}
+
+function monthChart() {
+  const el = $("#months"); if (!el || el.offsetParent === null) return;
+  const W = Math.max(300, Math.round(el.clientWidth)), H = 210, padL = 28, padB = 26, padT = 18;
+  const max = Math.max(...D.months.map((m) => m.games));
+  const top = Math.ceil(max / 2) * 2;
+  const bw = (W - padL) / 12, barW = Math.min(24, bw * .5);
+  const y = (v) => H - padB - (v / top) * (H - padB - padT);
+  const ticks = [0, top / 2, top];
+  const peak = D.months.reduce((a, m, i) => (m.games > D.months[a].games ? i : a), 0);
+  let s = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Games finished per month in 2026. Peak in ${MONTHS[peak]} with ${max}.">`;
+  for (const t of ticks) s += `<line class="${t === 0 ? "base" : "grid-l"}" x1="${padL}" x2="${W}" y1="${y(t) + .5}" y2="${y(t) + .5}"/><text class="axis-t" x="${padL - 10}" y="${y(t) + 4}" text-anchor="end">${t}</text>`;
+  D.months.forEach((m, i) => {
+    const cx = padL + bw * i + bw / 2, h = H - padB - y(m.games), x = cx - barW / 2, r = Math.min(4, h);
+    const tip = `<b>${MONTHS[i]} 2026</b><br>${m.games} ${m.games === 1 ? "game" : "games"}${m.min ? ", " + fmtT(m.min) : ""}<br>${m.avg != null ? "Average score " + m.avg.toFixed(1) : "No scores"}`;
+    s += `<rect class="hit" tabindex="0" aria-label="${MONTHS[i]}: ${m.games} games" x="${padL + bw * i}" y="${padT}" width="${bw}" height="${H - padB - padT}" data-tip="${esc(tip)}"/>`;
+    if (m.games) {
+      s += `<path class="m ${i === 11 ? "hi" : ""}" d="M${x},${y(0)} v${-(h - r)} q0,${-r} ${r},${-r} h${barW - 2 * r} q${r},0 ${r},${r} v${h - r} z"/>`;
+      if (i === peak || i === 11) s += `<text class="val" x="${cx}" y="${y(m.games) - 7}" text-anchor="middle">${m.games}</text>`;
+    } else s += `<g></g>`;
+    s += `<text class="axis-t" x="${cx}" y="${H - 6}" text-anchor="middle">${W < 560 ? MONTHS[i][0] : MONTHS[i]}</text>`;
+  });
+  el.innerHTML = s + "</svg>";
+}
+
+function wireDash() {
+  const rows = $("#npRows"); if (!rows) return;
+  rows.addEventListener("click", (e) => {
+    const row = e.target.closest(".np-row"); if (!row) return;
+    const i = +row.dataset.i;
+    if (e.target.closest(".addtime")) { row.classList.add("open"); row.querySelector(".addtime").setAttribute("aria-expanded", "true"); row.querySelector("[data-add]").focus(); return; }
+    const add = e.target.closest("[data-add]");
+    if (add) return logTime(i, +add.dataset.add);
+    if (e.target.closest("[data-custom]")) return customForm(row, i);
+    if (e.target.closest("[data-cancel]")) return refreshRow(i);
+  });
+  rows.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const row = e.target.closest(".np-row"), v = e.target.querySelector("input").value.trim();
+    const m = parseDur(v);
+    if (m) logTime(+row.dataset.i, m); else e.target.querySelector("input").setAttribute("aria-invalid", "true");
+  });
+  $$("[data-mv]").forEach((b) => b.addEventListener("click", () => {
+    $$("[data-mv]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    const tbl = b.dataset.mv === "table";
+    $("#months").hidden = tbl; $("#monthsTable").hidden = !tbl;
+    if (!tbl) monthChart();
+  }));
+}
+function parseDur(v) {
+  const h = /(\d+(?:\.\d+)?)\s*h/i.exec(v), m = /(\d+)\s*m/i.exec(v);
+  if (h || m) return Math.round((h ? parseFloat(h[1]) * 60 : 0) + (m ? +m[1] : 0));
+  return /^\d+$/.test(v) ? +v : 0;
+}
+function customForm(row, i) {
+  const c = row.querySelector(".chips");
+  c.innerHTML = `<form class="custom-form"><label class="sr" for="cf${i}">Time played</label><input id="cf${i}" placeholder="e.g. 1h 15m" inputmode="text" autocomplete="off"><button class="chip primary">Add</button><button type="button" class="chip custom" data-cancel>Cancel</button></form>`;
+  c.querySelector("input").focus();
+}
+function refreshRow(i, focusAdd) {
+  const old = $(`.np-row[data-i="${i}"]`); const tmp = document.createElement("div"); tmp.innerHTML = npRow(NP[i], i);
+  const nu = tmp.firstElementChild; old.replaceWith(nu);
+  const p = nu.querySelector(".track i"); p.style.transition = "none"; p.style.width = (old.querySelector(".track i")?.style.width || "0%");
+  requestAnimationFrame(() => { p.style.transition = ""; p.style.width = p.dataset.w + "%"; });
+  if (focusAdd) nu.querySelector(innerWidth <= 860 ? ".addtime" : "[data-add]").focus();
+  $("#npSum").textContent = `${NP.length} games on the go, ${fmtT(leftMin())} left between them.`;
+  $("#ledLeft").textContent = fmtT(leftMin());
+}
+let undo = null, toastTimer;
+function logTime(i, m) {
+  const n = NP[i], prev = { played: n.played, left: n.left, last: n.last };
+  n.played += m; n.left = Math.max(0, n.targetMin - n.played); n.last = D.today;
+  refreshRow(i, true);
+  undo = () => { Object.assign(n, prev); refreshRow(i); hideToast(); };
+  showToast(`Added ${fmtT(m)} to ${n.title}.`, true);
+}
+function showToast(msg, withUndo) {
+  const t = $("#toast");
+  t.innerHTML = `<span>${esc(msg)}</span>${withUndo ? '<button id="undo">Undo</button>' : ""}`;
+  t.classList.add("show");
+  if (withUndo) $("#undo").onclick = () => undo && undo();
+  clearTimeout(toastTimer); toastTimer = setTimeout(hideToast, 5000);
+}
+function hideToast() { $("#toast").classList.remove("show"); }
+
+/* ── Backlog ───────────────────────────────────── */
+const F = { q: "", own: "all", platform: "any", prio: "any", len: new Set(), type: new Set() };
+let sort = { key: "rank", dir: 1 };
+const PRIOS = ["High", "Medium", "Low"];
+const COLS = [
+  ["rank", "Pick", "n c-rank", "60px", (g) => g.rank], ["title", "Title", "", "", (g) => g.title.toLowerCase()],
+  ["year", "Released", "n hide-sm", "104px", (g) => g.releaseYear], ["platform", "Platform", "hide-sm", "88px", (g) => g.platform],
+  ["prio", "Priority", "hide-sm", "100px", (g) => g.priority ? 3 - PRIOS.indexOf(g.priority) : -1],
+  ["main", "Main", "n", "88px", (g) => g.hltbMainMin], ["full", "100%", "n hide-sm", "96px", (g) => g.hltbCompletionistMin],
+  ["ratio", "100% ÷ main", "n hide-sm", "108px", (g) => g.hltbMainMin && g.hltbCompletionistMin ? g.hltbCompletionistMin / g.hltbMainMin : null],
+  ["len", "Length", "hide-sm", "80px", (g) => ({ Short: 1, Medium: 2, Long: 3, Epic: 4 })[g.bucket]], ["score", "Score", "n hide-sm", "68px", (g) => g.score],
+];
+const ROWS = back.map((g, i) => ({ ...g, id: i, sel: false }));
+
+function count(fn) { return ROWS.filter(fn).length; }
+function optList(name, type, items) {
+  return items.map(([v, label, n]) => `<label class="opt"><input type="${type}" name="${name}" value="${v}" ${type === "radio" ? (F[name] === v ? "checked" : "") : (F[name].has(v) ? "checked" : "")}>${label}${n != null ? `<span class="ct">${n}</span>` : ""}</label>`).join("");
+}
+function backlogView() {
+  const plats = [...new Set(ROWS.map((g) => g.platform).filter(Boolean))];
+  return `<header class="page-head"><div><h1>Backlog</h1><p>${back.length} games you haven't started. Click a priority to change it, or select rows to edit several at once.</p></div>
+    <button class="btn primary">${icon("plus")}Add game</button></header>
+  <div class="bl">
+    <aside class="filters" aria-label="Filters">
+      <div class="fg search-fg"><label class="sr" for="fq">Filter by title</label><div class="field">${icon("search")}<input id="fq" placeholder="Filter by title" value="${esc(F.q)}" autocomplete="off"></div></div>
+      <details id="fdet"><summary>${icon("filter")}Filters<span class="ct" id="factive"></span></summary>
+      <div class="fgrid">
+        <div class="fg"><h3 id="own-h">Ownership</h3><div class="seg full" role="group" aria-labelledby="own-h">${[["all", "All"], ["owned", "Owned"], ["wish", "Wishlist"]].map(([v, l]) => `<button data-own="${v}" aria-pressed="${F.own === v}">${l}</button>`).join("")}</div></div>
+        <div class="fg"><fieldset><legend>Platform</legend>${optList("platform", "radio", [["any", "Any", null], ...plats.map((p) => [p, esc(p), count((g) => g.platform === p)])])}</fieldset></div>
+        <div class="fg"><fieldset><legend>Priority</legend>${optList("prio", "radio", [["any", "Any", null], ...PRIOS.map((p) => [p, p, count((g) => g.priority === p)]), ["none", "Not set", count((g) => !g.priority)]])}</fieldset></div>
+        <div class="fg"><fieldset><legend>Length</legend>${optList("len", "checkbox", [["Short", "Short, under 10h"], ["Medium", "Medium, 10 to 25h"], ["Long", "Long, 25 to 50h"], ["Epic", "Epic, 50h and up"]].map(([v, l]) => [v, l, count((g) => g.bucket === v)]))}</fieldset></div>
+        <div class="fg"><fieldset><legend>Type</legend>${optList("type", "checkbox", [["Game", "Game", count((g) => g.type === "Game")], ["DLC", "DLC", count((g) => g.type === "DLC")], ["replay", "Played before", count((g) => g.playedBefore)]])}</fieldset></div>
+        <div class="fg legend"><span>${icon("bookmark")}On your wishlist</span><span>${icon("replay")}Played before</span></div>
+        <button class="clear" id="fclear">Clear filters</button>
+      </div></details>
+    </aside>
+    <section aria-label="Backlog games">
+      <div class="tbar"><span class="shown" id="shown" aria-live="polite"></span><span class="hint">↑ ↓ or j k to move, space to select</span></div>
+      <table class="bt" id="bt" tabindex="0" aria-label="Backlog, ${back.length} games">
+        <colgroup><col style="width:44px">${COLS.map((c) => `<col class="${c[2].includes("hide-sm") ? "hide-sm" : ""} ${c[2].includes("c-rank") ? "c-rank" : ""}" style="${c[3] ? "width:" + c[3] : ""}">`).join("")}</colgroup>
+        <thead><tr><th><input type="checkbox" class="cb" id="selAll" aria-label="Select all shown"></th>${COLS.map(([k, l, cls]) => `<th class="${cls}" data-k="${k}" ${sort.key === k ? `aria-sort="${sort.dir > 0 ? "ascending" : "descending"}"` : ""}><button class="sort">${l}${icon("up")}</button></th>`).join("")}</tr></thead>
+        <tbody id="btb"></tbody>
+      </table>
+    </section>
+  </div>
+  <div class="bulk" id="bulk" role="region" aria-label="Edit selected games"><span class="count" id="selcount">0 selected</span>
+    <button class="btn" data-bulk="prio"><span><span class="long">Set </span>priority</span>${icon("down")}</button><button class="btn" data-bulk="platform"><span><span class="long">Set </span>platform</span>${icon("down")}</button><button class="btn" data-bulk="owned">Owned${icon("down")}</button><button class="btn" data-bulk="clear">Clear</button></div>`;
+}
+
+function filtered() {
+  const q = F.q.trim().toLowerCase();
+  const col = COLS.find((c) => c[0] === sort.key);
+  return ROWS.filter((g) =>
+    (!q || g.title.toLowerCase().includes(q)) &&
+    (F.own === "all" || (F.own === "owned" ? g.owned : !g.owned)) &&
+    (F.platform === "any" || g.platform === F.platform) &&
+    (F.prio === "any" || (F.prio === "none" ? !g.priority : g.priority === F.prio)) &&
+    (!F.len.size || F.len.has(g.bucket)) &&
+    (!F.type.size || (F.type.has("Game") && g.type === "Game") || (F.type.has("DLC") && g.type === "DLC") || (F.type.has("replay") && g.playedBefore))
+  ).sort((a, b) => {
+    const va = col[4](a), vb = col[4](b);
+    if (va == null && vb == null) return (a.hltbMainMin ?? 1e9) - (b.hltbMainMin ?? 1e9);
+    if (va == null) return 1; if (vb == null) return -1;
+    return (va < vb ? -1 : va > vb ? 1 : 0) * sort.dir || (a.hltbMainMin ?? 1e9) - (b.hltbMainMin ?? 1e9) || a.title.localeCompare(b.title);
+  });
+}
+function btRow(g) {
+  const marks = [g.type === "DLC" ? `<span class="mk dlc" title="DLC">DLC</span>` : "", !g.owned ? `<span class="mk" title="On your wishlist" role="img" aria-label="Wishlist">${icon("bookmark")}</span>` : "", g.playedBefore ? `<span class="mk" title="Played before" role="img" aria-label="Played before">${icon("replay")}</span>` : ""].join("");
+  return `<tr data-id="${g.id}" class="${g.sel ? "sel" : ""}">
+    <td><input type="checkbox" class="cb" ${g.sel ? "checked" : ""} aria-label="Select ${esc(g.title)}"></td>
+    <td class="n ${g.rank ? "" : ""}">${g.rank ?? DASH}</td>
+    <td><span class="ttl"><span class="t" title="${esc(g.title)}">${esc(g.title)}</span>${marks}</span></td>
+    <td class="n hide-sm yr">${g.releaseYear ?? DASH}<span class="muted">${g.age != null ? g.age + "y" : ""}</span></td>
+    <td class="hide-sm">${g.platform ? esc(g.platform) : DASH}</td>
+    <td class="hide-sm"><button class="prio ${g.priority ? "" : "unset"}" aria-haspopup="menu" aria-label="Priority for ${esc(g.title)}: ${g.priority ?? "not set"}">${g.priority ?? "Not set"}${icon("down")}</button></td>
+    <td class="n">${fmt(g.hltbMainMin)}</td>
+    <td class="n hide-sm">${fmt(g.hltbCompletionistMin)}</td>
+    <td class="n hide-sm muted">${g.hltbMainMin && g.hltbCompletionistMin ? (g.hltbCompletionistMin / g.hltbMainMin).toFixed(1) + "x" : DASH}</td>
+    <td class="hide-sm">${g.bucket ?? DASH}</td>
+    <td class="n hide-sm">${g.score ?? DASH}</td></tr>`;
+}
+let kIdx = -1;
+function drawRows() {
+  const rows = filtered();
+  $("#btb").innerHTML = rows.length ? rows.map(btRow).join("") : `<tr class="empty-row"><td colspan="11">No games match these filters.</td></tr>`;
+  $("#shown").textContent = `${rows.length} of ${ROWS.length} shown`;
+  const active = (F.q ? 1 : 0) + (F.own !== "all") + (F.platform !== "any") + (F.prio !== "any") + F.len.size + F.type.size;
+  $("#factive").textContent = active ? `${active} active` : "None active";
+  kIdx = -1; updateSel();
+}
+function updateSel() {
+  const n = ROWS.filter((g) => g.sel).length;
+  $("#bulk").classList.toggle("show", n > 0);
+  $("#selcount").textContent = `${n} selected`;
+  const shown = $$("#btb tr[data-id]");
+  const all = $("#selAll"); all.checked = shown.length > 0 && shown.every((r) => ROWS[r.dataset.id].sel); all.indeterminate = !all.checked && shown.some((r) => ROWS[r.dataset.id].sel);
+}
+function wireBacklog() {
+  const bt = $("#bt"); if (!bt) return;
+  const det = $("#fdet"); if (innerWidth > 860) det.open = true;
+  drawRows();
+  $("#fq").addEventListener("input", (e) => { F.q = e.target.value; drawRows(); });
+  $(".filters").addEventListener("change", (e) => {
+    const t = e.target; if (!t.name) return;
+    if (t.type === "radio") F[t.name] = t.value; else F[t.name][t.checked ? "add" : "delete"](t.value);
+    drawRows();
+  });
+  $$("[data-own]").forEach((b) => b.addEventListener("click", () => { F.own = b.dataset.own; $$("[data-own]").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); drawRows(); }));
+  $("#fclear").addEventListener("click", () => { F.q = ""; F.own = "all"; F.platform = "any"; F.prio = "any"; F.len.clear(); F.type.clear(); const o = det.open; render(); $("#fdet").open = o; });
+  bt.querySelector("thead").addEventListener("click", (e) => {
+    const th = e.target.closest("th[data-k]"); if (!th) return;
+    const k = th.dataset.k; sort = { key: k, dir: sort.key === k ? -sort.dir : 1 };
+    $$("th[data-k]", bt).forEach((x) => (x.dataset.k === k ? x.setAttribute("aria-sort", sort.dir > 0 ? "ascending" : "descending") : x.removeAttribute("aria-sort")));
+    drawRows();
+  });
+  $("#selAll").addEventListener("change", (e) => { $$("#btb tr[data-id]").forEach((r) => (ROWS[r.dataset.id].sel = e.target.checked)); $$("#btb tr[data-id]").forEach((r) => { r.classList.toggle("sel", e.target.checked); r.querySelector(".cb").checked = e.target.checked; }); updateSel(); });
+  $("#btb").addEventListener("change", (e) => { const tr = e.target.closest("tr"); ROWS[tr.dataset.id].sel = e.target.checked; tr.classList.toggle("sel", e.target.checked); updateSel(); });
+  $("#btb").addEventListener("click", (e) => { const b = e.target.closest(".prio"); if (b) openMenu(b, PRIOS.concat("Not set"), ROWS[b.closest("tr").dataset.id].priority ?? "Not set", (v) => { ROWS[b.closest("tr").dataset.id].priority = v === "Not set" ? null : v; drawRows(); }); });
+  bt.addEventListener("keydown", (e) => {
+    if (e.target.closest("thead") || e.target.closest(".prio")) return;
+    const rows = $$("#btb tr[data-id]"); if (!rows.length) return;
+    if (["ArrowDown", "j"].includes(e.key)) kIdx = Math.min(rows.length - 1, kIdx + 1);
+    else if (["ArrowUp", "k"].includes(e.key)) kIdx = Math.max(0, kIdx - 1);
+    else if (e.key === " " && kIdx >= 0) { const g = ROWS[rows[kIdx].dataset.id]; g.sel = !g.sel; rows[kIdx].classList.toggle("sel", g.sel); rows[kIdx].querySelector(".cb").checked = g.sel; updateSel(); e.preventDefault(); return; }
+    else return;
+    e.preventDefault();
+    rows.forEach((r) => r.classList.remove("kb")); rows[kIdx].classList.add("kb"); rows[kIdx].scrollIntoView({ block: "nearest" });
+  });
+  $("#bulk").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-bulk]"); if (!b) return;
+    const sel = ROWS.filter((g) => g.sel), k = b.dataset.bulk;
+    if (k === "clear") { ROWS.forEach((g) => (g.sel = false)); drawRows(); return; }
+    if (k === "prio") openMenu(b, PRIOS.concat("Not set"), null, (v) => { sel.forEach((g) => (g.priority = v === "Not set" ? null : v)); drawRows(); showToast(`Priority set to ${v.toLowerCase()} on ${sel.length} games.`); });
+    if (k === "platform") openMenu(b, ["Linux", "Xbox Series X"], null, (v) => { sel.forEach((g) => (g.platform = v)); drawRows(); showToast(`Platform set to ${v} on ${sel.length} games.`); });
+    if (k === "owned") openMenu(b, ["Owned", "Wishlist"], null, (v) => { sel.forEach((g) => (g.owned = v === "Owned")); drawRows(); showToast(`${sel.length} games marked as ${v.toLowerCase()}.`); });
+  });
+}
+let menuCb = null, menuFrom = null;
+function openMenu(anchor, items, current, cb) {
+  const m = $("#menu"); menuCb = cb; menuFrom = anchor;
+  m.innerHTML = items.map((v) => `<button role="menuitemradio" aria-checked="${v === current}" data-v="${v}">${v}</button>`).join("");
+  m.classList.add("show");
+  const r = anchor.getBoundingClientRect(), mh = m.offsetHeight, mw = m.offsetWidth;
+  m.style.left = Math.max(8, Math.min(innerWidth - mw - 8, r.left)) + "px";
+  m.style.top = (r.bottom + mh + 8 > innerHeight ? r.top - mh - 6 : r.bottom + 6) + "px";
+  (m.querySelector('[aria-checked="true"]') || m.querySelector("button")).focus();
+}
+function closeMenu(refocus) { const m = $("#menu"); if (!m.classList.contains("show")) return; m.classList.remove("show"); if (refocus && menuFrom?.isConnected) menuFrom.focus(); }
+$("#menu").addEventListener("click", (e) => { const b = e.target.closest("[data-v]"); if (!b) return; const cb = menuCb; closeMenu(false); cb(b.dataset.v); });
+$("#menu").addEventListener("keydown", (e) => {
+  const bs = $$("#menu button"), i = bs.indexOf(document.activeElement);
+  if (e.key === "ArrowDown") { e.preventDefault(); bs[(i + 1) % bs.length].focus(); }
+  if (e.key === "ArrowUp") { e.preventDefault(); bs[(i - 1 + bs.length) % bs.length].focus(); }
+  if (e.key === "Escape") closeMenu(true);
+});
+document.addEventListener("pointerdown", (e) => { if (!e.target.closest("#menu") && !e.target.closest(".prio") && !e.target.closest("[data-bulk]")) closeMenu(false); });
+
+function placeholder(title) {
+  return `<header class="page-head"><div><h1>${title}</h1><p class="placeholder">Not part of this mockup. The Dashboard and Backlog show the direction.</p></div></header>`;
+}
+
+/* ── Render ────────────────────────────────────── */
+function render() {
+  nav();
+  const main = $("#main");
+  if (view === "dash") main.innerHTML = dashboard();
+  else if (view === "backlog") main.innerHTML = backlogView();
+  else main.innerHTML = placeholder(SECTIONS.find((s) => s[0] === view)?.[1] ?? "Dashboard");
+  monthChart();
+  wireDash();
+  wireBacklog();
+  const fills = $$(".goalbar i, .track i");
+  if (reduce) fills.forEach((b) => (b.style.width = b.dataset.w + "%"));
+  else requestAnimationFrame(() => requestAnimationFrame(() => fills.forEach((b) => (b.style.width = b.dataset.w + "%"))));
+}
+
+/* tooltips */
+const tip = $("#tip");
+function showTip(t, x, y) { tip.innerHTML = t.dataset.tip; tip.style.opacity = 1; const r = tip.getBoundingClientRect(); tip.style.left = Math.max(8, Math.min(innerWidth - r.width - 8, x + 12)) + "px"; tip.style.top = Math.max(8, y - r.height - 12) + "px"; }
+document.addEventListener("pointermove", (e) => { const t = e.target.closest?.("[data-tip]"); if (!t) { tip.style.opacity = 0; return; } showTip(t, e.clientX, e.clientY); });
+document.addEventListener("focusin", (e) => { const t = e.target.closest?.("[data-tip]"); if (!t) { tip.style.opacity = 0; return; } const r = t.getBoundingClientRect(); showTip(t, r.left + r.width / 2, r.top + 20); });
+
+/* theme */
+function syncThemeBtn() { const dark = document.documentElement.dataset.theme === "dark"; $("#theme").innerHTML = icon(dark ? "sun" : "moon"); $("#theme").setAttribute("aria-label", dark ? "Switch to light mode" : "Switch to dark mode"); }
+$("#theme").addEventListener("click", () => { const h = document.documentElement; h.dataset.theme = h.dataset.theme === "dark" ? "light" : "dark"; syncThemeBtn(); });
+
+/* search palette */
+const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
+if (isMac) $("#kbd").textContent = "⌘K";
+const ALL = [...NP.map((n) => [n.title, "Now playing"]), ...back.map((g) => [g.title, g.owned ? "Backlog" : "Wishlist"]), ...D.completed.map((c) => [c.title, "Completed"])];
+let palIdx = 0;
+function palDraw() {
+  const q = $("#palIn").value.trim().toLowerCase();
+  const res = ALL.filter(([t]) => !q || t.toLowerCase().includes(q)).slice(0, 8);
+  palIdx = Math.min(palIdx, Math.max(0, res.length - 1));
+  $("#palList").innerHTML = res.length ? res.map(([t, w], i) => `<li role="option" aria-selected="${i === palIdx}"><span class="trunc">${esc(t)}</span><span class="muted">${w}</span></li>`).join("") : `<li class="muted">No games found</li>`;
+}
+function openPal() { const d = $("#pal"); if (d.open) return; $("#palIn").value = ""; palIdx = 0; palDraw(); d.showModal(); $("#palIn").focus(); }
+$("#searchBtn").addEventListener("click", openPal);
+$("#palIn").addEventListener("input", () => { palIdx = 0; palDraw(); });
+$("#palIn").addEventListener("keydown", (e) => { const n = $$("#palList [role=option]").length; if (e.key === "ArrowDown") { palIdx = Math.min(n - 1, palIdx + 1); palDraw(); e.preventDefault(); } if (e.key === "ArrowUp") { palIdx = Math.max(0, palIdx - 1); palDraw(); e.preventDefault(); } if (e.key === "Enter") $("#pal").close(); });
+$("#pal").addEventListener("click", (e) => { if (e.target === $("#pal")) $("#pal").close(); });
+document.addEventListener("keydown", (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); openPal(); } });
+
+addEventListener("hashchange", () => { view = location.hash.slice(1) || "dash"; render(); scrollTo(0, 0); });
+let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(monthChart, 120); });
+syncThemeBtn();
+render();
+</script>
+</body>
+</html>

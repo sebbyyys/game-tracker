@@ -1,0 +1,10 @@
+.lk-stack { display: flex; flex-direction: column; gap: 16px; }
+.lk-add { display: flex; flex-direction: column; gap: 10px; }
+.lk-add-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 12.5px; }
+.lk-bar { display: flex; margin-bottom: 10px; overflow-x: auto; }
+.lk-seg { margin-left: 0; flex: none; }
+.lk-seg button { white-space: nowrap; }
+.lk-acts { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+.lk-note { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border: 1px solid var(--line2); border-radius: var(--r-ctl); background: var(--panel); font-size: 13.5px; }
+.lk-note > span { margin-right: auto; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

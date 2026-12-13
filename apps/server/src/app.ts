@@ -1,0 +1,99 @@
+import { OpenAPIHono } from "@hono/zod-openapi";
+import { Hono } from "hono";
+import { secureHeaders } from "hono/secure-headers";
+import { bodyLimit } from "hono/body-limit";
+import { requireAuth } from "./auth/middleware.ts";
+import type { AppDeps, AppEnv } from "./http/context.ts";
+import { onError, validationHook, apiError } from "./http/errors.ts";
+import { registerAchievementsRoutes } from "./routes/achievements.ts";
+import { registerActivityRoutes } from "./routes/activity.ts";
+import { registerAuthRoutes } from "./routes/auth.ts";
+import { registerDataRoutes } from "./routes/data.ts";
+import { registerDocsRoutes } from "./routes/docs.ts";
+import { registerEnrichRoutes } from "./routes/enrich.ts";
+import { registerGamesRoutes } from "./routes/games.ts";
+import { registerLookupRoutes } from "./routes/lookup.ts";
+import { registerSettingsRoutes } from "./routes/settings.ts";
+import { registerStatsRoutes } from "./routes/stats.ts";
+import { registerTagRoutes } from "./routes/tags.ts";
+import { registerInsightRoutes } from "./routes/insights.ts";
+import { registerSteamRoutes } from "./routes/steam.ts";
+
+/**
+ * Builds the HTTP app. Everything lives under BASE_PATH ("" for a subdomain, "/games" for a subpath).
+ * Static UI serving is attached in main.ts so tests can run the API alone.
+ */
+export function createApp(deps: AppDeps) {
+  const api = new OpenAPIHono<AppEnv>({ defaultHook: validationHook as never });
+  api.onError(onError);
+  api.use("*", async (c, next) => {
+    c.set("deps", deps);
+    await next();
+  });
+  api.use(
+    "*",
+    secureHeaders({
+      contentSecurityPolicy: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'"],
+        styleSrc: ["'self'", "'unsafe-inline'"],
+        imgSrc: ["'self'", "data:", "blob:"],
+        fontSrc: ["'self'"],
+        connectSrc: ["'self'"],
+        objectSrc: ["'none'"],
+        frameAncestors: ["'none'"],
+        baseUri: ["'self'"],
+        formAction: ["'self'"],
+      },
+      crossOriginEmbedderPolicy: false,
+      referrerPolicy: "same-origin",
+    }),
+  );
+
+  api.get("/healthz", async (c) => {
+    try {
+      await deps.ping();
+      return c.json({ status: "ok", version: deps.version, today: deps.today() });
+    } catch (e) {
+      return c.json({ status: "error", message: `Database unreachable: ${(e as Error).message}` }, 503);
+    }
+  });
+
+  api.use("/api/*", bodyLimit({ maxSize: 25 * 1024 * 1024, onError: (c) => c.json(apiError("too_large", "That upload is larger than 25 MB."), 413) }));
+  api.use("/api/*", requireAuth);
+  api.use("/api/*", async (c, next) => {
+    await next();
+    if (!c.res.headers.has("cache-control")) c.res.headers.set("cache-control", "no-store");
+  });
+  // Any successful change may have added games (create, import, promote, restore): let the art lookup check now.
+  api.use("/api/*", async (c, next) => {
+    await next();
+    if (c.req.method !== "GET" && c.res.status < 400) deps.enricher?.kick();
+  });
+
+  registerAuthRoutes(api);
+  registerGamesRoutes(api);
+  registerTagRoutes(api);
+  registerStatsRoutes(api);
+  registerInsightRoutes(api);
+  registerAchievementsRoutes(api);
+  registerLookupRoutes(api);
+  registerSettingsRoutes(api);
+  registerActivityRoutes(api);
+  registerDataRoutes(api);
+  registerSteamRoutes(api);
+  registerEnrichRoutes(api);
+  registerDocsRoutes(api);
+
+  api.notFound((c) =>
+    c.req.path.includes("/api/")
+      ? c.json(apiError("not_found", `There's no API route for ${c.req.method} ${c.req.path}.`), 404)
+      : c.text("Not found", 404),
+  );
+
+  if (!deps.env.BASE_PATH) return api;
+  const root = new Hono();
+  root.route(deps.env.BASE_PATH, api);
+  root.get("/healthz", (c) => c.redirect(`${deps.env.BASE_PATH}/healthz`));
+  return root;
+}

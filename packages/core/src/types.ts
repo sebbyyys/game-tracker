@@ -1,0 +1,171 @@
+/**
+ * Domain types shared by server, web and the calculation module.
+ * Every duration is an integer number of minutes (`*Min`). Every date is an ISO `yyyy-mm-dd` string.
+ * Missing values are `null`, never `undefined`, so JSON round-trips are lossless.
+ */
+
+export const GAME_TYPES = ["Game", "DLC"] as const;
+export type GameType = (typeof GAME_TYPES)[number];
+
+export const PRIORITIES = ["High", "Medium", "Low"] as const;
+export type Priority = (typeof PRIORITIES)[number];
+/** Key used in settings.priorityPoints for a game with no priority. */
+export const UNSET_PRIORITY = "Unset" as const;
+export type PriorityKey = Priority | typeof UNSET_PRIORITY;
+
+export const STATUSES = ["backlog", "playing", "completed"] as const;
+export type GameStatus = (typeof STATUSES)[number];
+
+/** Whether the game entered the tracker via the backlog or straight into completed (drives "came from backlog"). */
+export const ORIGINS = ["backlog", "direct"] as const;
+export type GameOrigin = (typeof ORIGINS)[number];
+
+export const TARGETS = ["Main", "Main+Extra", "100%"] as const;
+export type Target = (typeof TARGETS)[number];
+
+export const RECOMMEND = ["Yes", "No", "Maybe"] as const;
+export type Recommend = (typeof RECOMMEND)[number];
+
+export const ACHIEVEMENT_TYPES = ["Base", "DLC"] as const;
+export type AchievementType = (typeof ACHIEVEMENT_TYPES)[number];
+
+export const ACHIEVEMENT_STATUSES = ["Unlocked", "Locked"] as const;
+export type AchievementStatus = (typeof ACHIEVEMENT_STATUSES)[number];
+
+export const LOOKUP_STATUSES = ["Pending", "Filled", "Not Found", "Added", "Duplicate"] as const;
+/** Art lookup state (see the server's enricher). */
+export const ART_STATUSES = ["pending", "found", "not_found", "skipped", "error"] as const;
+export type ArtStatus = (typeof ART_STATUSES)[number];
+/** Cached art files: Steam library hero (banner), store header (460×215) and logo. */
+export const ART_KINDS = ["hero", "header", "logo"] as const;
+export type ArtKind = (typeof ART_KINDS)[number];
+export type LookupStatus = (typeof LOOKUP_STATUSES)[number];
+
+export type ISODate = string;
+
+export interface Game {
+  id: number;
+  title: string;
+  releaseYear: number | null;
+  type: GameType;
+  platform: string | null;
+  genre: string | null;
+  owned: boolean;
+  playedBefore: boolean;
+  priority: Priority | null;
+  hltbMainMin: number | null;
+  hltbExtraMin: number | null;
+  hltb100Min: number | null;
+  addedOn: ISODate | null;
+  notes: string | null;
+  backloggdUrl: string | null;
+  hltbUrl: string | null;
+  status: GameStatus;
+  origin: GameOrigin;
+  /** Steam app the art came from (set by the enricher, or by hand). */
+  steamAppId: number | null;
+  /** null = not looked up yet. */
+  artStatus: ArtStatus | null;
+  /** Changes whenever the cached art changes (append to image URLs). */
+  artVersion: number;
+  artKinds: ArtKind[];
+  /** Your labels, in the order you added them. */
+  tags: string[];
+}
+
+export interface Playthrough {
+  id: number;
+  gameId: number;
+  /** Exactly one active playthrough per playing game. Closed ones are kept as history. */
+  active: boolean;
+  target: Target;
+  startedOn: ISODate | null;
+  /** Minutes already on the game's clock when tracking started. */
+  clockStartMin: number;
+  /** Total minutes on the game's clock (includes clockStartMin). */
+  playedMin: number;
+  currentArea: string | null;
+  lastPlayedOn: ISODate | null;
+  notes: string | null;
+  /** Optional per-playthrough HLTB overrides; fall back to the game's values when null. */
+  hltbMainMin: number | null;
+  hltbExtraMin: number | null;
+  hltb100Min: number | null;
+}
+
+export interface Completion {
+  id: number;
+  gameId: number;
+  playthroughId: number | null;
+  completedOn: ISODate;
+  playedMin: number | null;
+  score: number | null; // 1..10
+  hundredPercent: boolean | null;
+  recommend: Recommend | null;
+  notes: string | null;
+  /** Optional override; falls back to the game's HLTB main. */
+  hltbMainMin: number | null;
+}
+
+export interface Achievement {
+  id: number;
+  gameId: number;
+  name: string;
+  description: string | null;
+  type: AchievementType;
+  status: AchievementStatus;
+  unlockedOn: ISODate | null;
+  rarityPct: number | null;
+  notes: string | null;
+}
+
+export interface LookupItem {
+  id: number;
+  name: string;
+  status: LookupStatus;
+  hltbMainMin: number | null;
+  hltbExtraMin: number | null;
+  hltb100Min: number | null;
+  matchedAs: string | null;
+  matchPct: number | null;
+  /** HowLongToBeat page for the match; copied to the game when promoted. */
+  hltbUrl: string | null;
+  notes: string | null;
+  gameId: number | null;
+}
+
+export interface LengthBucket {
+  label: string;
+  fromHours: number;
+  pickBonus: number;
+}
+
+export interface ScoreBand {
+  label: string;
+  fromScore: number;
+}
+
+export interface Settings {
+  yearlyGoal: number;
+  hoursPerWeek: number;
+  /** null = follow the current year. */
+  statsYear: number | null;
+  quickWinUnderHours: number;
+  staleAfterDays: number;
+  priorityPoints: Record<PriorityKey, number>;
+  /** Sorted ascending by fromHours. */
+  lengthBuckets: LengthBucket[];
+  /** Sorted ascending by fromScore. */
+  scoreBands: ScoreBand[];
+  /** Start years of each era, ascending, e.g. [1980, 1990, ...]. */
+  releaseEras: number[];
+  platforms: string[];
+}
+
+/** Everything the calculation module needs, as plain data. */
+export interface TrackerData {
+  games: Game[];
+  playthroughs: Playthrough[];
+  completions: Completion[];
+  achievements: Achievement[];
+}

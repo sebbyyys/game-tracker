@@ -1,0 +1,38 @@
+import type { Db } from "../db/client.ts";
+import type { Enricher } from "../enrich/enricher.ts";
+import type { Env } from "../env.ts";
+import type { SteamImporter } from "../import/steam.ts";
+
+/** Everything a request handler needs. Built once in main.ts (or per test). */
+export interface AppDeps {
+  db: Db;
+  env: Env;
+  /** Connectivity check for /healthz. */
+  ping: () => Promise<void>;
+  /** Today's date (yyyy-mm-dd) in the configured time zone. Injected so tests can freeze it. */
+  today: () => string;
+  /** Write a backup file now (Settings → "Back up now"); returns the file name or null. */
+  backupNow?: () => Promise<string | null>;
+  /** Background art + link lookup; absent when ENRICH=off (and in most tests). */
+  enricher?: Enricher;
+  /** Steam import; absent unless STEAM_API_KEY and STEAM_ID are set. */
+  steam?: SteamImporter;
+  /** App version, shown in /healthz and the UI footer. */
+  version: string;
+}
+
+export interface AuthInfo {
+  /** How this request was authenticated. */
+  via: "none" | "session" | "token";
+  sessionId?: string;
+}
+
+export type AppEnv = {
+  Variables: {
+    deps: AppDeps;
+    auth: AuthInfo;
+  };
+};
+
+/** Activity-log source for a request: "api" for bearer-token clients (Hermes), "ui" otherwise. */
+export const sourceOf = (auth: AuthInfo): string => (auth.via === "token" ? "api" : "ui");

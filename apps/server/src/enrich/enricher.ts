@@ -1,0 +1,353 @@
+/**
+ * Background art + link lookup. One game at a time, driven by the database, most recently touched first
+ * (a game you just added, re-fetched or renamed doesn't wait behind a big import):
+ * a game whose art_status is NULL (never looked up) or 'pending' (interrupted) is next in line.
+ * New, imported, promoted and restored games start NULL, so they are picked up without any wiring;
+ * the app calls kick() after each change so it happens within seconds rather than at the next poll.
+ *
+ * Art is a cache of Steam images under DATA_DIR/art/steam/<appId>/, keyed by Steam app (not game id),
+ * so restores and re-imports that reuse ids can never show another game's picture.
+ */
+import { mkdir, readdir, rename, rm, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { ART_KINDS, type ArtKind } from "@gt/core";
+import type { Db } from "../db/client.ts";
+import { games } from "../db/schema.ts";
+import {
+  downloadSteamArt,
+  findBackloggdUrl,
+  findSteamApp,
+  HttpClient,
+  RateLimitedError,
+  type ArtImage,
+  type FetchLike,
+} from "./sources.ts";
+
+export interface EnricherOptions {
+  db: Db;
+  /** DATA_DIR; art goes in <dataDir>/art. */
+  dataDir: string;
+  fetch?: FetchLike;
+  /** Per-host request gaps (tests pass zeros). */
+  gaps?: Record<string, number>;
+  log?: (msg: string) => void;
+  /** Idle poll interval (ms) in case a kick is missed. */
+  pollMs?: number;
+  /** Pause after a rate limit or network failure (ms). */
+  backoffMs?: number;
+}
+
+export interface EnrichCounts {
+  /** Not looked up yet (or queued). */
+  queued: number;
+  found: number;
+  notFound: number;
+  skipped: number;
+  error: number;
+  /** Games without a Backloggd / HLTB link. */
+  missingBackloggd: number;
+  missingHltb: number;
+}
+
+const EXT_TYPES: Record<string, string> = { jpg: "image/jpeg", png: "image/png", webp: "image/webp" };
+
+/** A failure worth retrying later rather than recording against the game (offline, timeout, 5xx, 429). */
+function isTransient(e: unknown): boolean {
+  if (e instanceof RateLimitedError) return true;
+  if (e instanceof TypeError) return true; // fetch: DNS, refused, reset, offline
+  const name = (e as { name?: string })?.name;
+  if (name === "TimeoutError" || name === "AbortError") return true;
+  return /answered 5\d\d/.test((e as Error)?.message ?? "");
+}
+
+export class Enricher {
+  private db: Db;
+  private http: HttpClient;
+  private artRoot: string;
+  private log: (msg: string) => void;
+  private pollMs: number;
+  private backoffMs: number;
+  private wake: (() => void) | null = null;
+  private stopped = true;
+  private loopDone: Promise<void> | null = null;
+  private pausedUntil = 0;
+  /** The game being looked up right now (for the UI's "looking up…" state). */
+  current: number | null = null;
+  lastError: string | null = null;
+
+  constructor(o: EnricherOptions) {
+    this.db = o.db;
+    this.http = new HttpClient(o.fetch, o.gaps);
+    this.artRoot = path.join(o.dataDir, "art", "steam");
+    this.log = o.log ?? (() => {});
+    this.pollMs = o.pollMs ?? 60_000;
+    this.backoffMs = o.backoffMs ?? 5 * 60_000;
+  }
+
+  // --- lifecycle -------------------------------------------------------------------------------------------
+
+  start(): void {
+    if (!this.stopped) return;
+    this.stopped = false;
+    this.loopDone = this.loop();
+  }
+
+  async stop(): Promise<void> {
+    this.stopped = true;
+    this.wake?.();
+    await this.loopDone;
+  }
+
+  /** Something changed: look for work now instead of at the next poll. */
+  kick(): void {
+    if (Date.now() >= this.pausedUntil) this.wake?.();
+  }
+
+  private async loop(): Promise<void> {
+    while (!this.stopped) {
+      let worked = false;
+      if (Date.now() >= this.pausedUntil) {
+        try {
+          worked = await this.step();
+        } catch (e) {
+          this.log(`art lookup: ${(e as Error).message}`);
+        }
+      }
+      if (!worked && !this.stopped) {
+        const wait = Math.max(0, this.pausedUntil - Date.now()) || this.pollMs;
+        await new Promise<void>((resolve) => {
+          const t = setTimeout(resolve, wait);
+          this.wake = () => {
+            clearTimeout(t);
+            resolve();
+          };
+        });
+        this.wake = null;
+      }
+    }
+  }
+
+  /** Process the queue until it's empty (tests, CLI). Returns how many games were looked up. */
+  async drain(): Promise<number> {
+    let n = 0;
+    while (await this.step()) n++;
+    return n;
+  }
+
+  // --- one game --------------------------------------------------------------------------------------------
+
+  /** Look up the next queued game. False when the queue is empty or lookups are paused. */
+  async step(): Promise<boolean> {
+    const [row] = await this.db
+      .update(games)
+      .set({ artStatus: "pending" })
+      .where(
+        eq(
+          games.id,
+          sql`(select id from ${games} where ${games.deletedAt} is null and (${games.artStatus} is null or ${games.artStatus} = 'pending') order by ${games.updatedAt} desc, id limit 1)`,
+        ),
+      )
+      .returning();
+    if (!row) return false;
+    this.current = row.id;
+    try {
+      await this.enrichOne(row);
+      this.lastError = null;
+    } catch (e) {
+      const msg = (e as Error).message || String(e);
+      if (isTransient(e)) {
+        // Leave it pending and pause the whole queue: retrying the next game would fail the same way.
+        this.pausedUntil = Date.now() + this.backoffMs;
+        this.lastError = `Couldn't reach ${msg.includes("backloggd") ? "Backloggd" : "Steam"}; trying again in ${Math.round(this.backoffMs / 60_000)} min.`;
+        this.log(`art lookup paused: ${msg}`);
+        await this.db.update(games).set({ enrichError: this.lastError }).where(eq(games.id, row.id));
+        return false;
+      }
+      this.log(`art lookup failed for game ${row.id}: ${msg}`);
+      await this.db
+        .update(games)
+        .set({ artStatus: "error", enrichError: msg.slice(0, 300), enrichedAt: new Date() })
+        .where(and(eq(games.id, row.id), eq(games.artStatus, "pending")));
+    } finally {
+      this.current = null;
+    }
+    return true;
+  }
+
+  private async enrichOne(row: typeof games.$inferSelect): Promise<void> {
+    // Steam art
+    let appId = row.notOnSteam ? null : row.steamAppId;
+    if (!row.notOnSteam && appId == null) appId = (await findSteamApp(this.http, row.title, row.releaseYear))?.appId ?? null;
+    let kinds: ArtKind[] = [];
+    if (appId != null) kinds = await this.ensureArt(appId);
+
+    // Backloggd link, only when the game has none (never overwrite one you entered)
+    let backloggd: string | null = null;
+    let note: string | null = null;
+    if (!row.backloggdUrl) {
+      try {
+        backloggd = await findBackloggdUrl(this.http, row.title, row.releaseYear);
+      } catch (e) {
+        if (e instanceof RateLimitedError) throw e;
+        note = `Backloggd lookup failed: ${(e as Error).message}`;
+      }
+    }
+
+    const status = row.notOnSteam ? "skipped" : appId != null ? "found" : "not_found";
+    // Guarded on 'pending': if you pressed "Fetch again" or "Not on Steam" meanwhile, that wins and this result is dropped.
+    await this.db
+      .update(games)
+      .set({
+        artStatus: status,
+        steamAppId: row.notOnSteam ? row.steamAppId : appId,
+        artKinds: kinds,
+        artVersion: sql`${games.artVersion} + 1`,
+        enrichedAt: new Date(),
+        enrichError: note,
+        backloggdUrl: backloggd ? sql`coalesce(${games.backloggdUrl}, ${backloggd})` : undefined,
+      })
+      .where(and(eq(games.id, row.id), eq(games.artStatus, "pending")));
+  }
+
+  /** The cached art for an app, downloading whatever isn't on disk yet. */
+  private async ensureArt(appId: number): Promise<ArtKind[]> {
+    const dir = path.join(this.artRoot, String(appId));
+    const have = await this.cachedKinds(appId);
+    const kinds: ArtKind[] = [];
+    for (const kind of ART_KINDS) {
+      if (have.has(kind)) {
+        kinds.push(kind);
+        continue;
+      }
+      const img = await downloadSteamArt(this.http, appId, kind);
+      if (!img) continue;
+      await writeAtomic(dir, kind, img);
+      kinds.push(kind);
+    }
+    return kinds;
+  }
+
+  private cachedKinds(appId: number): Promise<Map<ArtKind, string>> {
+    return cachedArt(this.artRoot, appId);
+  }
+
+  // --- requests from the UI / API ----------------------------------------------------------------------------
+
+  /**
+   * Queue one game again. steamAppId: undefined keeps the current match, a number pins that Steam app,
+   * null searches by title again. Cached files for the old app are dropped so they're downloaded fresh.
+   */
+  async refetch(gameId: number, opts: { steamAppId?: number | null; notOnSteam?: boolean } = {}): Promise<void> {
+    const [row] = await this.db.select().from(games).where(and(eq(games.id, gameId), isNull(games.deletedAt)));
+    if (!row) return;
+    if (row.steamAppId != null && !opts.notOnSteam) await rm(path.join(this.artRoot, String(row.steamAppId)), { recursive: true, force: true });
+    await this.db
+      .update(games)
+      .set({
+        artStatus: null,
+        enrichError: null,
+        notOnSteam: opts.notOnSteam ?? false,
+        steamAppId: opts.notOnSteam ? null : opts.steamAppId === undefined ? row.steamAppId : opts.steamAppId,
+        artKinds: opts.notOnSteam ? [] : row.artKinds,
+      })
+      .where(eq(games.id, gameId));
+    this.pausedUntil = 0;
+    this.kick();
+  }
+
+  /** Queue every game without art (not found, failed) again. Returns how many. */
+  async queueMissing(): Promise<number> {
+    const rows = await this.db
+      .update(games)
+      .set({ artStatus: null, enrichError: null })
+      .where(and(isNull(games.deletedAt), inArray(games.artStatus, ["not_found", "error"])))
+      .returning({ id: games.id });
+    this.pausedUntil = 0;
+    this.kick();
+    return rows.length;
+  }
+
+  counts(): Promise<EnrichCounts> {
+    return enrichCounts(this.db);
+  }
+
+  get paused(): boolean {
+    return Date.now() < this.pausedUntil;
+  }
+
+  /**
+   * Delete cached art no game (deleted ones included, for undo) points at. Skipped while games are queued:
+   * after an import or restore they will likely match the same apps again, so the files are worth keeping.
+   */
+  async pruneCache(): Promise<number> {
+    if ((await enrichCounts(this.db)).queued > 0) return 0;
+    let dirs: string[];
+    try {
+      dirs = await readdir(this.artRoot);
+    } catch {
+      return 0;
+    }
+    const used = new Set(
+      (await this.db.select({ id: games.steamAppId }).from(games).where(isNotNull(games.steamAppId))).map((r) => String(r.id)),
+    );
+    let n = 0;
+    for (const d of dirs) {
+      if (!used.has(d)) {
+        await rm(path.join(this.artRoot, d), { recursive: true, force: true });
+        n++;
+      }
+    }
+    return n;
+  }
+}
+
+export async function enrichCounts(db: Db): Promise<EnrichCounts> {
+  const [r] = await db
+    .select({
+      queued: sql<number>`count(*) filter (where ${games.artStatus} is null or ${games.artStatus} = 'pending')`,
+      found: sql<number>`count(*) filter (where ${games.artStatus} = 'found')`,
+      notFound: sql<number>`count(*) filter (where ${games.artStatus} = 'not_found')`,
+      skipped: sql<number>`count(*) filter (where ${games.artStatus} = 'skipped')`,
+      error: sql<number>`count(*) filter (where ${games.artStatus} = 'error')`,
+      missingBackloggd: sql<number>`count(*) filter (where ${games.backloggdUrl} is null)`,
+      missingHltb: sql<number>`count(*) filter (where ${games.hltbUrl} is null)`,
+    })
+    .from(games)
+    .where(isNull(games.deletedAt));
+  return Object.fromEntries(Object.entries(r!).map(([k, v]) => [k, Number(v)])) as unknown as EnrichCounts;
+}
+
+/** Cached art files for a Steam app, by kind. */
+async function cachedArt(artRoot: string, appId: number): Promise<Map<ArtKind, string>> {
+  const out = new Map<ArtKind, string>();
+  let files: string[] = [];
+  try {
+    files = await readdir(path.join(artRoot, String(appId)));
+  } catch {
+    return out;
+  }
+  for (const f of files) {
+    const m = /^(hero|header|logo)\.(jpg|png|webp)$/.exec(f);
+    if (m) out.set(m[1] as ArtKind, f);
+  }
+  return out;
+}
+
+/** Path and content type of a cached image, or null. Works with ENRICH=off too (serves what's cached). */
+export async function artFile(dataDir: string, appId: number, kind: ArtKind): Promise<{ file: string; type: string } | null> {
+  const root = path.join(dataDir, "art", "steam");
+  const f = (await cachedArt(root, appId)).get(kind);
+  if (!f) return null;
+  return { file: path.join(root, String(appId), f), type: EXT_TYPES[f.split(".").pop()!]! };
+}
+
+async function writeAtomic(dir: string, kind: ArtKind, img: ArtImage): Promise<void> {
+  await mkdir(dir, { recursive: true });
+  // Drop a cached copy with another extension so there's only ever one file per kind.
+  for (const ext of Object.keys(EXT_TYPES)) if (ext !== img.ext) await rm(path.join(dir, `${kind}.${ext}`), { force: true });
+  const final = path.join(dir, `${kind}.${img.ext}`);
+  const tmp = `${final}.${process.pid}.tmp`;
+  await writeFile(tmp, img.bytes);
+  await rename(tmp, final);
+}

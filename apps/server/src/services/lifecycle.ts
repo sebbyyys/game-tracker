@@ -1,0 +1,400 @@
+/**
+ * Game lifecycle: backlog → playing → completed (and back), sessions, playthroughs and completions.
+ */
+import { and, desc, eq, isNull } from "drizzle-orm";
+import { formatDuration, TARGETS, type Completion, type Game, type Playthrough, type Recommend, type Target } from "@gt/core";
+import {
+  changedValues,
+  record,
+  restoreOp,
+  rowKey,
+  toJsonRow,
+  type ActivitySource,
+  type Mutation,
+  type UndoOp,
+} from "../activity.ts";
+import type { Db, Tx } from "../db/client.ts";
+import * as schema from "../db/schema.ts";
+import {
+  completionPatchValues,
+  playthroughPatchValues,
+  toCompletion,
+  toGame,
+  toPlaySession,
+  toPlaythrough,
+  v,
+  type CompletionPatch,
+  type CompletionRow,
+  type GameRow,
+  type PlaySession,
+  type PlaythroughPatch,
+  type PlaythroughRow,
+} from "../db/mappers.ts";
+import { ConflictError, NotFoundError, ValidationError } from "./errors.ts";
+import { requireGameRow } from "./games.ts";
+
+const { games, playthroughs, playSessions, completions } = schema;
+
+async function activePlaythrough(tx: Tx, gameId: number): Promise<PlaythroughRow | undefined> {
+  const [pt] = await tx
+    .select()
+    .from(playthroughs)
+    .where(and(eq(playthroughs.gameId, gameId), eq(playthroughs.active, true)))
+    .for("update");
+  return pt;
+}
+
+/** Load a playthrough whose game is not deleted. */
+async function requirePlaythrough(tx: Tx, id: number): Promise<{ pt: PlaythroughRow; game: GameRow }> {
+  const [r] = await tx
+    .select({ pt: playthroughs, game: games })
+    .from(playthroughs)
+    .innerJoin(games, eq(games.id, playthroughs.gameId))
+    .where(and(eq(playthroughs.id, id), isNull(games.deletedAt)))
+    .for("update");
+  if (!r) throw new NotFoundError("That playthrough doesn't exist.");
+  return r;
+}
+
+async function setGame(tx: Tx, row: GameRow, values: Partial<typeof games.$inferInsert>, undo: UndoOp[]) {
+  const changes = changedValues(row, values);
+  if (changes.status !== undefined) changes.statusChangedAt = new Date();
+  if (Object.keys(changes).length === 0) return row;
+  undo.push(restoreOp("games", row, changes));
+  const [u] = await tx.update(games).set(changes).where(eq(games.id, row.id)).returning();
+  return u!;
+}
+
+async function setPlaythrough(
+  tx: Tx,
+  row: PlaythroughRow,
+  values: Partial<typeof playthroughs.$inferInsert>,
+  undo: UndoOp[],
+) {
+  const changes = changedValues(row, values);
+  if (Object.keys(changes).length === 0) return row;
+  undo.push(restoreOp("playthroughs", row, changes));
+  const [u] = await tx.update(playthroughs).set(changes).where(eq(playthroughs.id, row.id)).returning();
+  return u!;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+
+export interface StartPlayingInput {
+  target: Target;
+  platform?: string | null;
+  /** Defaults to `today`. */
+  startedOn?: string;
+  /** Minutes already on the game's clock. Default 0. */
+  clockStartMin?: number;
+  today: string;
+}
+
+export interface LifecycleResult {
+  game: Game;
+  playthrough: Playthrough | null;
+}
+
+/** backlog → playing, or completed → playing as a replay (sets playedBefore). */
+export async function startPlaying(
+  db: Db,
+  gameId: number,
+  input: StartPlayingInput,
+  source: ActivitySource,
+): Promise<Mutation<LifecycleResult>> {
+  const target = v.oneOf(TARGETS)(input.target, "Target") as Target;
+  const startedOn = v.date(input.startedOn ?? input.today, "Started on") as string;
+  const clockStartMin = v.minutes(input.clockStartMin ?? 0, "Clock at start") as number;
+  const platform = input.platform === undefined ? undefined : v.optText(input.platform, "Platform");
+  return db.transaction(async (tx) => {
+    const row = await requireGameRow(tx, gameId, true);
+    if (row.status === "playing") throw new ConflictError("This game is already being played.");
+    const replay = row.status === "completed";
+    const undo: UndoOp[] = [];
+    const values: Partial<typeof games.$inferInsert> = { status: "playing" };
+    if (platform !== undefined) values.platform = platform;
+    if (replay) values.playedBefore = true;
+    const game = await setGame(tx, row, values, undo);
+    // A stray active playthrough (inconsistent data) would violate the unique index; close it first.
+    const stray = await activePlaythrough(tx, gameId);
+    if (stray) await setPlaythrough(tx, stray, { active: false }, undo);
+    const [pt] = await tx
+      .insert(playthroughs)
+      .values({ gameId, active: true, target, startedOn, clockStartMin, playedMin: clockStartMin })
+      .returning();
+    undo.push({ op: "delete", table: "playthroughs", id: pt!.id });
+    const activityId = await record(tx, {
+      action: "game.startPlaying",
+      summary: replay ? `Started a replay of ${game.title}` : `Started playing ${game.title}`,
+      undo,
+      source,
+    });
+    return { result: { game: toGame(game), playthrough: toPlaythrough(pt!) }, activityId };
+  });
+}
+
+export interface AddSessionInput {
+  minutes: number;
+  /** Defaults to `today`. */
+  playedOn?: string;
+  note?: string | null;
+  today: string;
+}
+
+export interface SessionResult {
+  session: PlaySession;
+  playthrough: Playthrough;
+}
+
+export async function addSession(
+  db: Db,
+  playthroughId: number,
+  input: AddSessionInput,
+  source: ActivitySource,
+): Promise<Mutation<SessionResult>> {
+  const minutes = v.minutes(input.minutes, "Time played") as number;
+  if (minutes <= 0) throw new ValidationError("A session must be longer than 0 minutes.");
+  const playedOn = v.date(input.playedOn ?? input.today, "Played on") as string;
+  const note = v.optText(input.note, "Note");
+  return db.transaction(async (tx) => {
+    const { pt, game } = await requirePlaythrough(tx, playthroughId);
+    const [s] = await tx.insert(playSessions).values({ playthroughId, playedOn, minutes, note }).returning();
+    const undo: UndoOp[] = [{ op: "delete", table: "playSessions", id: s!.id }];
+    const lastPlayedOn = pt.lastPlayedOn && pt.lastPlayedOn > playedOn ? pt.lastPlayedOn : playedOn;
+    const updated = await setPlaythrough(tx, pt, { playedMin: pt.playedMin + minutes, lastPlayedOn }, undo);
+    const activityId = await record(tx, {
+      action: "session.add",
+      summary: `Added ${formatDuration(minutes)} to ${game.title}`,
+      undo,
+      source,
+    });
+    return { result: { session: toPlaySession(s!), playthrough: toPlaythrough(updated) }, activityId };
+  });
+}
+
+/** Remove a session and take its minutes off the playthrough. */
+export async function deleteSession(db: Db, sessionId: number, source: ActivitySource): Promise<Mutation<Playthrough>> {
+  return db.transaction(async (tx) => {
+    const [s] = await tx.select().from(playSessions).where(eq(playSessions.id, sessionId)).for("update");
+    if (!s) throw new NotFoundError("That session doesn't exist.");
+    const { pt, game } = await requirePlaythrough(tx, s.playthroughId);
+    await tx.delete(playSessions).where(eq(playSessions.id, sessionId));
+    const undo: UndoOp[] = [{ op: "insert", table: "playSessions", row: toJsonRow(s) }];
+    const [latest] = await tx
+      .select({ playedOn: playSessions.playedOn })
+      .from(playSessions)
+      .where(eq(playSessions.playthroughId, pt.id))
+      .orderBy(desc(playSessions.playedOn))
+      .limit(1);
+    const lastPlayedOn = pt.lastPlayedOn === s.playedOn && latest ? latest.playedOn : pt.lastPlayedOn;
+    const updated = await setPlaythrough(
+      tx,
+      pt,
+      { playedMin: Math.max(0, pt.playedMin - s.minutes), lastPlayedOn },
+      undo,
+    );
+    const activityId = await record(tx, {
+      action: "session.delete",
+      summary: `Removed a ${formatDuration(s.minutes)} session from ${game.title}`,
+      undo,
+      source,
+    });
+    return { result: toPlaythrough(updated), activityId };
+  });
+}
+
+export async function updatePlaythrough(
+  db: Db,
+  id: number,
+  patch: PlaythroughPatch,
+  source: ActivitySource,
+): Promise<Mutation<Playthrough>> {
+  const values = playthroughPatchValues(patch);
+  return db.transaction(async (tx) => {
+    const { pt, game } = await requirePlaythrough(tx, id);
+    const undo: UndoOp[] = [];
+    const updated = await setPlaythrough(tx, pt, values, undo);
+    if (updated.playedMin < updated.clockStartMin) {
+      throw new ValidationError("Time played can't be less than the clock at the start.");
+    }
+    const activityId = await record(tx, {
+      action: "playthrough.update",
+      summary: `Edited the playthrough of ${game.title}`,
+      undo,
+      source,
+    });
+    return { result: toPlaythrough(updated), activityId };
+  });
+}
+
+/** Delete a finished playthrough and its sessions. The current (active) playthrough can't be deleted. */
+export async function deletePlaythrough(db: Db, id: number, source: ActivitySource): Promise<Mutation<Playthrough>> {
+  return db.transaction(async (tx) => {
+    const { pt, game } = await requirePlaythrough(tx, id);
+    if (pt.active) {
+      throw new ConflictError("This is the current playthrough. Move the game to the backlog before deleting it.");
+    }
+    const linked = await tx.select().from(completions).where(eq(completions.playthroughId, id));
+    const sessions = await tx.select().from(playSessions).where(eq(playSessions.playthroughId, id));
+    // Inverse ops in the order the effects happen; undo applies them in reverse
+    // (re-insert playthrough, then its sessions, then relink completions).
+    const undo: UndoOp[] = [
+      ...linked.map((c): UndoOp => ({ op: "update", table: "completions", id: c.id, values: { playthroughId: id } })),
+      ...sessions.map((s): UndoOp => ({ op: "insert", table: "playSessions", row: toJsonRow(s) })),
+      { op: "insert", table: "playthroughs", row: toJsonRow(pt) },
+    ];
+    await tx.delete(playthroughs).where(eq(playthroughs.id, id));
+    const activityId = await record(tx, {
+      action: "playthrough.delete",
+      summary: `Deleted a playthrough of ${game.title}`,
+      undo,
+      source,
+    });
+    return { result: toPlaythrough(pt), activityId };
+  });
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+
+export interface MarkCompleteInput {
+  /** Defaults to `today`. */
+  completedOn?: string;
+  /** Defaults to the active playthrough's playedMin (null when finished without tracking). */
+  playedMin?: number | null;
+  score?: number | null;
+  hundredPercent?: boolean | null;
+  recommend?: Recommend | null;
+  notes?: string | null;
+  hltbMainMin?: number | null;
+  today: string;
+}
+
+export interface CompleteResult {
+  game: Game;
+  completion: Completion;
+  playthrough: Playthrough | null;
+}
+
+/** playing → completed (closes the active playthrough), or backlog → completed ("finished without tracking"). */
+export async function markComplete(
+  db: Db,
+  gameId: number,
+  input: MarkCompleteInput,
+  source: ActivitySource,
+): Promise<Mutation<CompleteResult>> {
+  const values = completionPatchValues({
+    completedOn: input.completedOn ?? input.today,
+    playedMin: input.playedMin,
+    score: input.score,
+    hundredPercent: input.hundredPercent,
+    recommend: input.recommend,
+    notes: input.notes,
+    hltbMainMin: input.hltbMainMin,
+  });
+  return db.transaction(async (tx) => {
+    const row = await requireGameRow(tx, gameId, true);
+    if (row.status === "completed") throw new ConflictError("This game is already completed.");
+    const undo: UndoOp[] = [];
+    let pt = await activePlaythrough(tx, gameId);
+    if (pt) pt = await setPlaythrough(tx, pt, { active: false }, undo);
+    const [c] = await tx
+      .insert(completions)
+      .values({
+        ...values,
+        completedOn: values.completedOn!,
+        gameId,
+        playthroughId: pt?.id ?? null,
+        playedMin: input.playedMin === undefined ? (pt?.playedMin ?? null) : (values.playedMin ?? null),
+      })
+      .returning();
+    undo.push({ op: "delete", table: "completions", id: c!.id });
+    const game = await setGame(tx, row, { status: "completed" }, undo);
+    const activityId = await record(tx, {
+      action: "game.complete",
+      summary: `Completed ${game.title}`,
+      undo,
+      source,
+    });
+    return {
+      result: { game: toGame(game), completion: toCompletion(c!), playthrough: pt ? toPlaythrough(pt) : null },
+      activityId,
+    };
+  });
+}
+
+/** playing → backlog (the playthrough is closed and kept as history), or completed → backlog on request. */
+export async function moveToBacklog(db: Db, gameId: number, source: ActivitySource): Promise<Mutation<LifecycleResult>> {
+  return db.transaction(async (tx) => {
+    const row = await requireGameRow(tx, gameId, true);
+    if (row.status === "backlog") throw new ConflictError("This game is already in the backlog.");
+    const undo: UndoOp[] = [];
+    let pt = await activePlaythrough(tx, gameId);
+    if (pt) pt = await setPlaythrough(tx, pt, { active: false }, undo);
+    const game = await setGame(tx, row, { status: "backlog" }, undo);
+    const activityId = await record(tx, {
+      action: "game.toBacklog",
+      summary: `Moved ${game.title} back to the backlog`,
+      undo,
+      source,
+    });
+    return { result: { game: toGame(game), playthrough: pt ? toPlaythrough(pt) : null }, activityId };
+  });
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Completions
+
+async function requireCompletion(tx: Tx, id: number): Promise<{ c: CompletionRow; game: GameRow }> {
+  const [r] = await tx
+    .select({ c: completions, game: games })
+    .from(completions)
+    .innerJoin(games, eq(games.id, completions.gameId))
+    .where(and(eq(completions.id, id), isNull(games.deletedAt)))
+    .for("update");
+  if (!r) throw new NotFoundError("That completion doesn't exist.");
+  return r;
+}
+
+export async function updateCompletion(
+  db: Db,
+  id: number,
+  patch: CompletionPatch,
+  source: ActivitySource,
+): Promise<Mutation<Completion>> {
+  const values = completionPatchValues(patch);
+  return db.transaction(async (tx) => {
+    const { c, game } = await requireCompletion(tx, id);
+    const changes = changedValues(c, values);
+    const undo: UndoOp[] = [];
+    let updated = c;
+    if (Object.keys(changes).length > 0) {
+      undo.push(restoreOp("completions", c, changes));
+      [updated] = (await tx.update(completions).set(changes).where(eq(completions.id, id)).returning()) as [
+        CompletionRow,
+      ];
+    }
+    const activityId = await record(tx, {
+      action: "completion.update",
+      summary: `Edited the completion of ${game.title}`,
+      undo,
+      source,
+    });
+    return { result: toCompletion(updated), activityId };
+  });
+}
+
+/** Delete a completion record. The game's status is left as is (use moveToBacklog to change it). */
+export async function deleteCompletion(db: Db, id: number, source: ActivitySource): Promise<Mutation<Completion>> {
+  return db.transaction(async (tx) => {
+    const { c, game } = await requireCompletion(tx, id);
+    await tx.delete(completions).where(eq(completions.id, id));
+    const activityId = await record(tx, {
+      action: "completion.delete",
+      summary: `Deleted a completion of ${game.title}`,
+      undo: [{ op: "insert", table: "completions", row: toJsonRow(c) }],
+      source,
+      parents: c.playthroughId != null ? [rowKey("playthroughs", c.playthroughId)] : [],
+    });
+    return { result: toCompletion(c), activityId };
+  });
+}

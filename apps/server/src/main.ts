@@ -1,0 +1,121 @@
+import { existsSync, readFileSync } from "node:fs";
+import { mkdir } from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { serve } from "@hono/node-server";
+import { serveStatic } from "@hono/node-server/serve-static";
+import { Hono } from "hono";
+import { todayIn } from "@gt/core";
+import { createApp } from "./app.ts";
+import { purgeExpiredSessions } from "./auth/sessions.ts";
+import { startBackupScheduler } from "./backup/scheduler.ts";
+import { connect } from "./db/client.ts";
+import { Enricher } from "./enrich/enricher.ts";
+import { SteamImporter } from "./import/steam.ts";
+import { loadEnv } from "./env.ts";
+import { seedExamplesIfEmpty } from "./import/examples.ts";
+
+const VERSION = process.env.APP_VERSION ?? "dev";
+
+/** Locate the built web UI: STATIC_DIR, next to the bundle (dist/public), or the dev build in apps/web/dist. */
+function findStaticDir(configured?: string): string | null {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const candidates = [configured, join(here, "public"), resolve(here, "../../web/dist")].filter(Boolean) as string[];
+  return candidates.find((d) => existsSync(join(d, "index.html"))) ?? null;
+}
+
+async function main() {
+  const env = loadEnv();
+  const log = (msg: string) => console.log(`[game-tracker] ${msg}`);
+
+  const handle = await connect(env.DATABASE_URL);
+  log("Database connected and migrations applied.");
+  if (await seedExamplesIfEmpty(handle.db)) log("First start: added a few example games. Import your data from Settings.");
+  await purgeExpiredSessions(handle.db);
+
+  const backupDir = join(env.DATA_DIR, "backups");
+  await mkdir(backupDir, { recursive: true }).catch((e) => log(`Can't create ${backupDir}: ${(e as Error).message}`));
+  const scheduler = startBackupScheduler({ db: handle.db, dir: backupDir, keep: env.BACKUP_KEEP, timeZone: env.TZ, at: env.BACKUP_TIME });
+
+  let enricher: Enricher | undefined;
+  if (env.ENRICH) {
+    enricher = new Enricher({ db: handle.db, dataDir: env.DATA_DIR, log });
+    const pruned = await enricher.pruneCache().catch(() => 0);
+    if (pruned) log(`Removed cached art for ${pruned} Steam app${pruned === 1 ? "" : "s"} no game uses.`);
+    enricher.start();
+    log("Art and link lookup is on (Steam, Backloggd). Set ENRICH=off to keep the server offline.");
+  } else {
+    log("Art and link lookup is off (ENRICH=off).");
+  }
+
+  const steam =
+    env.STEAM_API_KEY && env.STEAM_ID ? new SteamImporter(handle.db, { apiKey: env.STEAM_API_KEY, steamId: env.STEAM_ID, timeZone: env.TZ }) : undefined;
+  if (steam) log("Steam import is available (Settings → Import).");
+
+  const today = () => todayIn(env.TZ);
+  const api = createApp({ db: handle.db, env, ping: handle.ping, today, version: VERSION, enricher, steam, backupNow: () => scheduler.backupNow() });
+
+  const app = new Hono();
+  app.route("/", api as Hono);
+
+  const staticDir = findStaticDir(env.STATIC_DIR);
+  if (staticDir) {
+    const base = env.BASE_PATH;
+    // index.html gets the base path injected so the SPA works on a subpath; it is never cached.
+    const indexHtml = readFileSync(join(staticDir, "index.html"), "utf8").replace(
+      "<head>",
+      // No inline script: the CSP is script-src 'self'. The SPA reads the base path from this meta tag.
+      `<head><base href="${base}/"><meta name="gt-base" content="${base.replace(/"/g, "&quot;")}">`,
+    );
+    const sendIndex = (c: { html: (h: string) => Response; header: (k: string, v: string) => void }) => {
+      c.header("cache-control", "no-cache");
+      return c.html(indexHtml);
+    };
+    // The service worker carries the release version (a new release drops old caches) and is never cached itself.
+    const swPath = join(staticDir, "sw.js");
+    if (existsSync(swPath)) {
+      const sw = readFileSync(swPath, "utf8").replace("__GT_VERSION__", `${VERSION}-${Date.now().toString(36)}`);
+      app.get(`${base}/sw.js`, (c) => {
+        c.header("cache-control", "no-cache");
+        c.header("content-type", "text/javascript; charset=utf-8");
+        return c.body(sw);
+      });
+    }
+    app.use(
+      `${base}/assets/*`,
+      serveStatic({
+        root: staticDir,
+        rewriteRequestPath: (p) => p.slice(base.length),
+        onFound: (_p, c) => c.header("cache-control", "public, max-age=31536000, immutable"),
+      }),
+    );
+    app.use(`${base}/*`, serveStatic({ root: staticDir, rewriteRequestPath: (p) => p.slice(base.length) || "/" }));
+    // SPA fallback for client-side routes (anything that isn't /api or a file).
+    app.get(`${base}/*`, (c) => (c.req.path.startsWith(`${base}/api/`) ? c.notFound() : sendIndex(c as never)));
+    if (base) app.get("/", (c) => c.redirect(`${base}/`));
+  } else {
+    log("No web UI build found; serving the API only.");
+  }
+
+  const server = serve({ fetch: app.fetch, port: env.PORT, hostname: env.HOST }, (info) =>
+    log(`Listening on http://${info.address}:${info.port}${env.BASE_PATH || ""} (auth: ${env.AUTH_MODE}, TZ ${env.TZ})`),
+  );
+
+  const shutdown = async (signal: string) => {
+    log(`${signal} received, shutting down.`);
+    scheduler.stop();
+    void enricher?.stop(); // don't wait for an in-flight download
+    server.close();
+    await handle.close().catch(() => {});
+    process.exit(0);
+  };
+  process.on("SIGTERM", () => void shutdown("SIGTERM"));
+  process.on("SIGINT", () => void shutdown("SIGINT"));
+}
+
+main().catch((e) => {
+  const err = e as Error & { cause?: unknown };
+  console.error(`[game-tracker] ${err.message}`);
+  if (err.cause) console.error(`[game-tracker] Cause: ${(err.cause as Error).message ?? String(err.cause)}`);
+  process.exit(1);
+});

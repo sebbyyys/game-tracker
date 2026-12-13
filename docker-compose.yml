@@ -1,0 +1,46 @@
+# Game Tracker
+#   docker compose up -d                       → app only, using your existing Postgres (DATABASE_URL in .env)
+#   docker compose --profile bundled-db up -d  → app + a Postgres 18 container (testing, or if you don't run Postgres)
+services:
+  app:
+    image: game-tracker:latest
+    build:
+      context: .
+      args:
+        APP_VERSION: ${APP_VERSION:-local}
+    container_name: game-tracker
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      PORT: ${PORT:-8080}
+      DATA_DIR: /data
+    ports:
+      - "${HOST_PORT:-8080}:${PORT:-8080}"
+    volumes:
+      - ./data:/data
+    # Runs as UID 1000 inside the container; make ./data writable for it (see README).
+    user: "${PUID:-1000}:${PGID:-1000}"
+    healthcheck:
+      test: ["CMD", "node", "healthcheck.mjs"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+
+  db:
+    profiles: ["bundled-db"]
+    image: postgres:18-alpine
+    container_name: game-tracker-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: game_tracker
+      POSTGRES_PASSWORD: ${BUNDLED_DB_PASSWORD:-change-me}
+      POSTGRES_DB: game_tracker
+    volumes:
+      # Kept apart from ./data (the app's folder, owned by UID 1000); Postgres owns this one.
+      - ./pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U game_tracker -d game_tracker"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
