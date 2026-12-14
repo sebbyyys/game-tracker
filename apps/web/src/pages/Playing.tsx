@@ -22,7 +22,8 @@ export function PlayingPage() {
   }, [rows?.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const left = rows?.reduce((s, r) => s + (r.row.hoursLeftMin ?? 0), 0) ?? 0;
-  const sub = !rows ? " " : rows.length === 0 ? "Nothing on the go." : `${rows.length} ${rows.length === 1 ? "game" : "games"}, ${formatDuration(left)} left between them`;
+  // While loading, an invisible line of the usual length keeps the header wrapping as it will once loaded.
+  const sub = !rows ? <span aria-hidden="true" style={{ visibility: "hidden" }}>{`${Math.max(hint, 1)} games, 00h 00m left between them`}</span> : rows.length === 0 ? "Nothing on the go." : `${rows.length} ${rows.length === 1 ? "game" : "games"}, ${formatDuration(left)} left between them`;
 
   if (q.isError)
     return (
@@ -35,10 +36,10 @@ export function PlayingPage() {
   return (
     <>
       <PageHead title="Now playing" sub={sub}>
-        {rows && rows.length > 1 ? (
+        {(rows ? rows.length > 1 : hint > 1) ? (
           <label className="play-sort">
             <span>Sort</span>
-            <select className="sel sm" value={sort} onChange={(e) => setSort(e.target.value as PlaySort)}>
+            <select className="sel sm" disabled={!rows} value={sort} onChange={(e) => setSort(e.target.value as PlaySort)}>
               {SORTS.map((s) => (
                 <option key={s.value} value={s.value}>
                   {s.label}
