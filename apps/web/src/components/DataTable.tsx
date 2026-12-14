@@ -1,9 +1,12 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { ArrowDown, ArrowUp, Filter, X } from "lucide-react";
-import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ChangeEvent, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { Filter, X } from "lucide-react";
+import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { preloadGameDrawer } from "./GameDrawer.tsx";
 import { Menu } from "./Menu.tsx";
 import { Icon } from "./ui.tsx";
+import { Gallery, type GalleryConfig } from "./views/Gallery.tsx";
+import { SortControl } from "./views/SortControl.tsx";
+import type { SortState, ViewMode } from "./views/types.ts";
 import { usePhone } from "../lib/use-media.ts";
 import "../styles/table.css";
 
@@ -12,6 +15,10 @@ import "../styles/table.css";
  * sticky header, frozen leading columns, click-to-sort, funnel filters per column with removable chips,
  * multi-select with Space/x, ↑/↓/j/k keyboard movement, Enter or click opens a row, Esc clears,
  * and a status line (row count, selection, sums).
+ *
+ * With a `gallery` config and `view="gallery"` the same rows, search, facet filters, sort and selection render as a grid of art cards
+ * (see views/Gallery.tsx) with a sort control; the table headers and that control edit one sort state. The page owns `view`
+ * (use `useViewPref` and `ViewSwitcher` from components/views).
  *
  * Rows are memoized: a row re-renders only when its own data, selection or keyboard state changes, so pass stable `columns`
  * (useMemo) and let the table read the latest `getId` / `onOpen` / `rowClassName` itself. With a `card` renderer the phone
@@ -24,6 +31,8 @@ export interface Column<T> {
   cell: (row: T) => ReactNode;
   /** Value used for sorting; null/undefined sort last. Omit to make the column unsortable. */
   sort?: (row: T) => number | string | null | undefined;
+  /** Name in the sort control (gallery and phone) when the header is too terse, e.g. "100%" becomes "100% hours". */
+  sortLabel?: string;
   /** Facet filter: each row's value(s); the menu lists distinct values with counts. */
   filter?: {
     value: (row: T) => string | string[];
@@ -41,10 +50,7 @@ export interface Column<T> {
   className?: string;
 }
 
-export interface SortState {
-  id: string;
-  desc: boolean;
-}
+export type { SortState, ViewMode };
 
 export interface TableContext<T> {
   rows: T[];
@@ -166,6 +172,9 @@ export function DataTable<T>({
   skeletonRows = 24,
   skeletonArt,
   virtual,
+  view = "table",
+  gallery,
+  barEnd,
 }: {
   rows: T[];
   columns: Column<T>[];
@@ -202,9 +211,16 @@ export function DataTable<T>({
    * above 50 rows; the browser's find-in-page can't see rows that are not mounted.
    */
   virtual?: { row: number; head: number };
+  /** Which layout to show. Only "gallery" with a `gallery` config changes anything. Default "table". */
+  view?: ViewMode;
+  /** What a card shows in the gallery view. Memoize it (useMemo) so cards are not all re-rendered. */
+  gallery?: GalleryConfig<T>;
+  /** Extra controls at the end of the bar above the gallery or the phone list (e.g. the view switch on a phone). */
+  barEnd?: ReactNode;
 }) {
   const phone = usePhone();
-  const cards = phone && card != null;
+  const galleryOn = view === "gallery" && gallery != null;
+  const cards = phone && card != null && !galleryOn;
   const [sort, setSort] = useState<SortState | undefined>(initialSort);
   const [filters, setFilters] = useState<Record<string, string[]>>({});
   const [selectedIds, setSelectedIds] = useState<Set<number | string>>(() => new Set());
@@ -251,7 +267,7 @@ export function DataTable<T>({
   }, [rows, columns, filters, rowSort, search]);
   const visibleRef = useRef(visible);
   visibleRef.current = visible;
-  const windowed = virtual != null && !loading && !(phone && card != null) && visible.length > 50;
+  const windowed = virtual != null && !loading && !galleryOn && !(phone && card != null) && visible.length > 50;
   const virt = useVirtualizer({
     count: windowed ? visible.length : 0,
     getScrollElement: () => wrapRef.current,
@@ -409,73 +425,73 @@ export function DataTable<T>({
 
   const rowKey = (r: T) => latest.current.getId(r);
   const statusEl = loading ? <div className="status" /> : status ? <div className="status">{status(ctx)}</div> : null;
-  const panelCls = `tpanel${fill && !cards ? " fill" : ""}${cards ? " cards" : ""}${loading ? " loading" : ""}`;
+  const panelCls = `tpanel${fill && !cards && !(galleryOn && phone) ? " fill" : ""}${cards || (galleryOn && phone) ? " cards" : ""}${loading ? " loading" : ""}`;
   const warm = onOpen != null;
   const rowCls = (r: T) => `${onOpen ? "clickable " : ""}${rowClassName?.(r) ?? ""}`.trim();
 
-  if (cards) {
-    const sortable = columns.filter((c) => c.sort);
+  const sortOptions = columns.filter((c) => c.sort).map((c) => ({ id: c.id, label: c.sortLabel ?? c.header, defaultDesc: c.align === "right" }));
+  const bar = (
+    <div className="cl-bar gl-bar">
+      {selectable ? (
+        <label className="cr-chk">
+          <input
+            type="checkbox"
+            className="cb"
+            aria-label="Select all shown rows"
+            checked={allVisibleSelected}
+            ref={(el) => {
+              if (el) el.indeterminate = someSelected;
+            }}
+            onChange={toggleAll}
+          />
+        </label>
+      ) : null}
+      <SortControl options={sortOptions} sort={sort} onChange={setSort} />
+      {barEnd}
+    </div>
+  );
+
+  if (galleryOn || cards) {
     return (
       <>
         {toolbar ? toolbar(ctx) : null}
         <div className={panelCls}>
-          <div className="cl-bar">
-            {selectable ? (
-              <label className="cr-chk">
-                <input
-                  type="checkbox"
-                  className="cb"
-                  aria-label="Select all shown rows"
-                  checked={allVisibleSelected}
-                  ref={(el) => {
-                    if (el) el.indeterminate = someSelected;
-                  }}
-                  onChange={toggleAll}
-                />
-              </label>
-            ) : null}
-            <label className="cl-sort">
-              <span>Sort by</span>
-              <select
-                aria-label="Sort by"
-                value={sort?.id ?? ""}
-                onChange={(e: ChangeEvent<HTMLSelectElement>) => {
-                  const c = sortable.find((x) => x.id === e.target.value);
-                  setSort(c ? { id: c.id, desc: c.align === "right" } : undefined);
-                }}
-              >
-                <option value="">Default order</option>
-                {sortable.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.header}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {sort ? (
-              <button type="button" className="ibtn2 cl-dir" aria-label={sort.desc ? "Sorted descending, switch to ascending" : "Sorted ascending, switch to descending"} onClick={() => setSort({ ...sort, desc: !sort.desc })}>
-                <Icon icon={sort.desc ? ArrowDown : ArrowUp} />
-              </button>
-            ) : null}
-          </div>
-          <ul className="cl" aria-label={label}>
-            {loading
-              ? Array.from({ length: Math.min(skeletonRows, 12) }, (_, i) => (
-                  <li className="cr skr" key={i} aria-hidden="true">
-                    <span className="skel sk-art" />
-                    <span className="sk-lines">
-                      <span className="skel" style={{ width: `${60 - (i % 3) * 10}%` }} />
-                      <span className="skel" style={{ width: "40%" }} />
-                    </span>
-                  </li>
-                ))
-              : visible.length === 0
-                ? <li className="cl-empty">{empty ?? "Nothing matches these filters."}</li>
-                : visible.map((r) => {
-                    const id = rowKey(r);
-                    return <CardRow<T> key={id} r={r} id={id} isSel={selectedIds.has(id)} selectable={selectable} card={card} className={rowCls(r)} onToggle={onToggle} onRowClick={onRowClick} open={open} warm={warm} />;
-                  })}
-          </ul>
+          {bar}
+          {galleryOn ? (
+            <Gallery<T>
+              {...gallery}
+              items={visible}
+              getId={getId}
+              label={label}
+              onOpen={onOpen}
+              selectable={selectable}
+              selectedIds={selectedIds}
+              onToggle={onToggle}
+              loading={loading}
+              skeletonCount={Math.min(skeletonRows, 24)}
+              empty={empty}
+              scroll={fill && !phone ? "self" : "page"}
+            />
+          ) : (
+            <ul className="cl" aria-label={label}>
+              {loading
+                ? Array.from({ length: Math.min(skeletonRows, 12) }, (_, i) => (
+                    <li className="cr skr" key={i} aria-hidden="true">
+                      <span className="skel sk-art" />
+                      <span className="sk-lines">
+                        <span className="skel" style={{ width: `${60 - (i % 3) * 10}%` }} />
+                        <span className="skel" style={{ width: "40%" }} />
+                      </span>
+                    </li>
+                  ))
+                : visible.length === 0
+                  ? <li className="cl-empty">{empty ?? "Nothing matches these filters."}</li>
+                  : visible.map((r) => {
+                      const id = rowKey(r);
+                      return <CardRow<T> key={id} r={r} id={id} isSel={selectedIds.has(id)} selectable={selectable} card={card!} className={rowCls(r)} onToggle={onToggle} onRowClick={onRowClick} open={open} warm={warm} />;
+                    })}
+            </ul>
+          )}
           {statusEl}
         </div>
         {after ? after(ctx) : null}

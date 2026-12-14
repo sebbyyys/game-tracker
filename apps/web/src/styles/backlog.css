@@ -12,6 +12,9 @@
 .own-seg { margin-left: 0; }
 .own-seg button { height: 30px; }
 .own-seg .sc { display: inline-block; min-width: 3ch; margin-left: 6px; text-align: left; color: var(--text3); font-weight: 400; }
+/* Wishlist has its own colour: a dot always, a tinted pressed state. */
+.own-seg button[data-k="wishlist"]::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--h-wish); vertical-align: 0; }
+.own-seg button[data-k="wishlist"][aria-pressed="true"] { background: var(--t-wish); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--h-wish) 55%, transparent); }
 .dens { margin-left: 0; }
 .dens button { display: grid; place-items: center; width: 34px; height: 30px; padding: 0; }
 .dens svg.i { width: 15px; height: 15px; }
@@ -97,3 +100,6 @@
 .fs-opt .ct2 { color: var(--text3); }
 .fs-opt.on { background: var(--t-backlog); border-color: color-mix(in srgb, var(--h-backlog) 55%, transparent); }
 .fs-opt:has(input:focus-visible) { outline: 2px solid var(--focus, var(--h-backlog)); outline-offset: 2px; }
+
+/* The filter bar is crowded below wide screens: the view switch drops its words and keeps its icons. */
+@container main (max-width: 1320px) { .bl-bar .vsw-l { display: none; } .bl-bar .vsw button { width: 34px; padding: 0; justify-content: center; } }

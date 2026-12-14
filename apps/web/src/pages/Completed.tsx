@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowDown, ArrowUp, LayoutGrid, Rows3 } from "lucide-react";
+import { ArrowDown, ArrowUp } from "lucide-react";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { formatDuration, formatNumber, formatRatio } from "@gt/core";
 import { MonthBars, type MonthBar } from "../components/charts/index.ts";
@@ -9,26 +9,18 @@ import { TagChips } from "../components/tags/TagChips.tsx";
 import { TagFilter } from "../components/tags/TagFilter.tsx";
 import { hasAnyTag, tagOptions } from "../components/tags/helpers.ts";
 import { DataTable, type Column } from "../components/DataTable.tsx";
+import { useViewPref, ViewSwitcher, type GalleryConfig } from "../components/views/index.ts";
 import { EmptyState, ErrorState, GameArt, Icon, PageHead, Panel, Stars } from "../components/ui.tsx";
 import { useCompleted, useCounts, useSettings } from "../lib/queries.ts";
 import type { CompletedView } from "../lib/types.ts";
+import { usePhone } from "../lib/use-media.ts";
 import { useOpenGame } from "../router.tsx";
 import "../styles/completed.css";
 
 type Item = CompletedView["rows"][number];
-type View = "table" | "grid";
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-const VIEW_KEY = "gt.completed.view";
 const getItemId = (r: Item) => r.completion?.id ?? `g${r.game.id}`;
 const NO_ROWS: Item[] = [];
-
-function readView(): View {
-  try {
-    return localStorage.getItem(VIEW_KEY) === "grid" ? "grid" : "table";
-  } catch {
-    return "table";
-  }
-}
 
 /** A column is worth showing only when some row has a value for it. */
 const anyRow = (rows: Item[], f: (r: Item) => unknown) => rows.some((r) => f(r) != null && f(r) !== "" && f(r) !== "-");
@@ -38,18 +30,11 @@ export function CompletedPage() {
   const settings = useSettings();
   const counts = useCounts();
   const openGame = useOpenGame();
+  const phone = usePhone();
   const [yearSel, setYearSel] = useState<number | "all" | null>(null);
   const [search, setSearch] = useState("");
   const [tagSel, setTagSel] = useState<string[]>([]);
-  const [view, setViewState] = useState<View>(readView);
-  const setView = (v: View) => {
-    setViewState(v);
-    try {
-      localStorage.setItem(VIEW_KEY, v);
-    } catch {
-      /* the choice just lasts for this visit */
-    }
-  };
+  const [view, setView, shownView] = useViewPref("completed");
 
   const loaded = q.data?.rows;
   const rows = loaded ?? NO_ROWS;
@@ -60,7 +45,6 @@ export function CompletedPage() {
   const inYear = useMemo(() => rows.filter((r) => year === "all" || r.row?.year === year), [rows, year]);
   const needle = search.trim().toLowerCase();
   const shown = useMemo(() => inYear.filter((r) => hasAnyTag(r.game, tagSel) && (!needle || r.game.title.toLowerCase().includes(needle))), [inYear, needle, tagSel]);
-  const sorted = useGridOrder(shown, view === "grid");
   const tagOpts = useMemo(() => tagOptions(rows.map((r) => r.game)), [rows]);
   // Optional columns only appear once some game has a value for them.
   const anyTags = tagOpts.length > 0;
@@ -95,7 +79,7 @@ export function CompletedPage() {
         id: "title",
         header: "Title",
         frozen: true,
-        sort: (r) => r.game.title,
+        sort: (r) => r.game.title.toLowerCase(),
         cell: (r) => (
           <span className="ttl">
             <GameArt game={r.game} w={64} />
@@ -173,6 +157,26 @@ export function CompletedPage() {
     () => (needle || tagSel.length ? (r: Item) => hasAnyTag(r.game, tagSel) && r.game.title.toLowerCase().includes(needle) : undefined),
     [needle, tagSel],
   );
+  /** Gallery card: art, title, completion date and score. */
+  const gallery = useMemo<GalleryConfig<Item>>(
+    () => ({
+      art: (r) => r.game,
+      title: (r) => r.game.title,
+      badges: (r) => (r.row?.hundredPercent ? <span className="badge100" title="Finished at 100%">100%</span> : null),
+      facts: (r) => (
+        <>
+          <span>{r.row ? shortDate(r.row.completedOn, today) : "No completion record"}</span>
+          {r.row?.score != null ? (
+            <span className="cg-s">
+              <b>{r.row.score}</b>
+              <Stars value={r.row.stars} />
+            </span>
+          ) : null}
+        </>
+      ),
+    }),
+    [today],
+  );
   /** Phone card row: art, title, the date and score, and where it was played. */
   const card = useCallback(
     (r: Item, open: (row: Item) => void) => (
@@ -240,14 +244,7 @@ export function CompletedPage() {
       <input className="inp srch-inp" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search titles" aria-label="Search completed titles" />
       <TagFilter options={tagOpts} selected={tagSel} onChange={setTagSel} />
       {chips}
-      <div className="seg-ctl dens" role="group" aria-label="View">
-        <button type="button" aria-pressed={view === "table"} aria-label="Table view" title="Table view" onClick={() => setView("table")}>
-          <Icon icon={Rows3} />
-        </button>
-        <button type="button" aria-pressed={view === "grid"} aria-label="Grid view" title="Grid view" onClick={() => setView("grid")}>
-          <Icon icon={LayoutGrid} />
-        </button>
-      </div>
+      {phone ? null : <ViewSwitcher value={view} onChange={setView} className="cp-view" />}
     </div>
   );
 
@@ -257,12 +254,6 @@ export function CompletedPage() {
       <Panel title="Finished per month" hue="done" actions={yearSeg} className="cp-chart">
         <MonthBars bars={bars} ariaLabel={`Games finished per month in ${chartYear}`} />
       </Panel>
-      {view === "grid" && !loading ? (
-        <>
-          {bar(null)}
-          <CompletedGrid items={sorted} today={today} onOpen={onOpenRow} />
-        </>
-      ) : (
       <div className="cp-table">
         <DataTable
           rows={inYear}
@@ -276,6 +267,9 @@ export function CompletedPage() {
           initialSort={{ id: "date", desc: true }}
           onOpen={onOpenRow}
           card={card}
+          view={shownView}
+          gallery={gallery}
+          barEnd={phone ? <ViewSwitcher value={view} onChange={setView} /> : null}
           loading={loading}
           skeletonRows={Math.min(counts.data?.completed ?? 12, 40)}
           skeletonArt={64}
@@ -300,41 +294,6 @@ export function CompletedPage() {
           }}
         />
       </div>
-      )}
     </>
-  );
-}
-
-/** Newest first, only computed while the grid is showing. */
-function useGridOrder(items: Item[], on: boolean): Item[] {
-  return useMemo(() => (on ? [...items].sort((a, b) => (b.row?.completedOn ?? "").localeCompare(a.row?.completedOn ?? "")) : items), [items, on]);
-}
-
-/** Grid view: one art card per finished game, newest first. */
-function CompletedGrid({ items, today, onOpen }: { items: Item[]; today: string; onOpen: (r: Item) => void }) {
-  if (items.length === 0) return <p className="cg-empty">No games match these filters.</p>;
-  return (
-    <ul className="cg" aria-label="Completed games">
-      {items.map((r) => (
-        <li key={getItemId(r)}>
-          <button type="button" className="cg-card" onClick={() => onOpen(r)}>
-            <GameArt game={r.game} variant="card" style={{ width: "100%" }} />
-            <span className="cg-t">
-              <span className="t">{r.game.title}</span>
-              {r.row?.hundredPercent ? <span className="badge100">100%</span> : null}
-            </span>
-            <span className="cg-m">
-              <span>{r.row ? shortDate(r.row.completedOn, today) : "No completion record"}</span>
-              {r.row?.score != null ? (
-                <span className="cg-s">
-                  <b>{r.row.score}</b>
-                  <Stars value={r.row.stars} />
-                </span>
-              ) : null}
-            </span>
-          </button>
-        </li>
-      ))}
-    </ul>
   );
 }

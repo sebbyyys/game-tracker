@@ -1,10 +1,11 @@
-import { AlignJustify, Bookmark, Plus, RotateCcw, Search, SlidersHorizontal, StretchHorizontal } from "lucide-react";
+import { AlignJustify, Plus, RotateCcw, Search, SlidersHorizontal, StretchHorizontal } from "lucide-react";
 import { useCallback, useDeferredValue, useEffect, useMemo, useState, type CSSProperties } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { usePhone } from "../lib/use-media.ts";
 import { formatDuration, formatRatio } from "@gt/core";
 import { Dialog } from "../components/Dialog.tsx";
 import { DataTable, type Column, type TableContext } from "../components/DataTable.tsx";
+import { useViewPref, ViewSwitcher, WishlistChip, type GalleryConfig, type ViewMode } from "../components/views/index.ts";
 import { StartPlayingDialog } from "../components/actions/StartPlayingDialog.tsx";
 import { AddGameDialog } from "../components/backlog/AddGameDialog.tsx";
 import { BulkBar } from "../components/backlog/BulkBar.tsx";
@@ -12,7 +13,7 @@ import { KebabTrigger, PriorityTrigger, RowMenus, type OpenRowPop, type Row, typ
 import { TagChips } from "../components/tags/TagChips.tsx";
 import { TagFilter, TagFilterGroup } from "../components/tags/TagFilter.tsx";
 import { hasAnyTag, tagOptions } from "../components/tags/helpers.ts";
-import { bucketColor, shortBucket } from "../components/backlog/shared.tsx";
+import { PriorityLabel, bucketColor, shortBucket } from "../components/backlog/shared.tsx";
 import { EmptyState, ErrorState, GameArt, Icon, Kbd } from "../components/ui.tsx";
 import { useBacklog, useCounts, useSettings } from "../lib/queries.ts";
 import type { ViewGame } from "../lib/types.ts";
@@ -63,6 +64,7 @@ export function BacklogPage() {
   const [adding, setAdding] = useState(false);
   const [starting, setStarting] = useState<ViewGame | null>(null);
   const [sheet, setSheet] = useState(false);
+  const [view, setView, shownView] = useViewPref("backlog");
   const [density, setDensityState] = useState<Density>(readDensity);
   const setDensity = (d: Density) => {
     setDensityState(d);
@@ -154,6 +156,7 @@ export function BacklogPage() {
               frozen: true,
               width: 60,
               sort: (r: Row) => r.row.pickRank,
+              sortLabel: "Pick rank",
               cell: (r: Row) =>
                 r.row.pickRank == null ? (
                   dash
@@ -179,11 +182,7 @@ export function BacklogPage() {
               {r.game.title}
             </span>
             {r.game.type === "DLC" ? <span className="mk tag">DLC</span> : null}
-            {r.row.wishlist ? (
-              <span className="mk" title="On the wishlist, not owned" role="img" aria-label="Wishlist">
-                <Icon icon={Bookmark} />
-              </span>
-            ) : null}
+            {r.row.wishlist ? <WishlistChip /> : null}
             {r.game.playedBefore ? (
               <span className="mk" title="Played before, this would be a replay" role="img" aria-label="Played before">
                 <Icon icon={RotateCcw} />
@@ -195,6 +194,7 @@ export function BacklogPage() {
       {
         id: "year",
         header: "Released",
+        sortLabel: "Release year",
         align: "right",
         width: 100,
         hideOnPhone: true,
@@ -225,11 +225,12 @@ export function BacklogPage() {
         filter: { value: (r) => r.game.priority ?? "Not set", order: PRI_ORDER },
         cell: (r) => <PriorityTrigger game={r.game} onOpen={openPop} />,
       },
-      { id: "main", header: "Main", align: "right", width: 80, sort: (r) => r.game.hltbMainMin, cell: (r) => fmt(r.game.hltbMainMin) },
-      { id: "full", header: "100%", align: "right", width: 84, sort: (r) => r.game.hltb100Min, cell: (r) => fmt(r.game.hltb100Min) },
+      { id: "main", header: "Main", sortLabel: "Main story hours", align: "right", width: 80, sort: (r) => r.game.hltbMainMin, cell: (r) => fmt(r.game.hltbMainMin) },
+      { id: "full", header: "100%", sortLabel: "100% hours", align: "right", width: 84, sort: (r) => r.game.hltb100Min, cell: (r) => fmt(r.game.hltb100Min) },
       {
         id: "ratio",
         header: "100% ÷ main",
+        sortLabel: "100% to main ratio",
         align: "right",
         width: 108,
         sort: (r) => r.row.completionistRatio,
@@ -238,6 +239,7 @@ export function BacklogPage() {
       {
         id: "length",
         header: "Length",
+        sortLabel: "Length bucket",
         width: 96,
         sort: (r) => (r.row.lengthBucket ? (buckets?.indexOf(r.row.lengthBucket) ?? 0) : null),
         filter: { value: (r) => r.row.lengthBucket ?? "Unknown", order: buckets, label: (v) => shortBucket(v) },
@@ -253,6 +255,31 @@ export function BacklogPage() {
   );
 
   const onOpenRow = useCallback((r: Row) => openGame(r.game.id), [openGame]);
+  /** Gallery card: length bucket stripe, then main story hours and priority. */
+  const gallery = useMemo<GalleryConfig<Row>>(
+    () => ({
+      art: (r) => r.game,
+      title: (r) => r.game.title,
+      badges: (r) => (
+        <>
+          {r.game.type === "DLC" ? <span className="mk tag">DLC</span> : null}
+          {r.row.wishlist ? <WishlistChip /> : null}
+        </>
+      ),
+      accent: (r) => bucketColor(settings.data, r.row.lengthBucket),
+      accentLabel: (r) => (r.row.lengthBucket ? `Length: ${r.row.lengthBucket}` : undefined),
+      facts: (r) => (
+        <>
+          <span>{r.game.hltbMainMin != null ? `${formatDuration(r.game.hltbMainMin)} main` : "No length yet"}</span>
+          <PriorityLabel priority={r.game.priority} />
+        </>
+      ),
+      actions: (r) => <KebabTrigger game={r.game} onOpen={openPop} />,
+      className: (r) => (r.row.wishlist ? "wish" : undefined),
+    }),
+    [settings.data, openPop],
+  );
+  const rowClassName = useCallback((r: Row) => (r.row.wishlist ? "wish" : undefined), []);
   /** Phone card row: art, title, the key facts and the actions. */
   const card = useCallback(
     (r: Row, open: (row: Row) => void) => (
@@ -268,6 +295,7 @@ export function BacklogPage() {
           {r.game.hltbMainMin != null ? <span>{formatDuration(r.game.hltbMainMin)}</span> : null}
           {r.game.platform ? <span>{r.game.platform}</span> : null}
           {r.game.type === "DLC" ? <span className="mk tag">DLC</span> : null}
+          {r.row.wishlist ? <WishlistChip /> : null}
         </div>
       </>
     ),
@@ -295,6 +323,10 @@ export function BacklogPage() {
           onOpen={onOpenRow}
           search={search}
           card={card}
+          view={shownView}
+          gallery={gallery}
+          rowClassName={rowClassName}
+          barEnd={phone ? <ViewSwitcher value={view} onChange={setView} /> : null}
           loading={loading}
           skeletonRows={Math.min(counts.data?.backlog ?? 24, 24)}
           skeletonArt={art}
@@ -334,6 +366,8 @@ export function BacklogPage() {
               setTagSel={setTagSel}
               density={density}
               setDensity={setDensity}
+              view={view}
+              setView={setView}
               onAdd={() => setAdding(true)}
               onSheet={() => setSheet(true)}
               loading={loading}
@@ -373,7 +407,7 @@ function OwnSeg({ own, setOwn, counts, className = "" }: { own: Own; setOwn: (o:
   return (
     <div className={`seg-ctl lg own-seg ${className}`} role="group" aria-label="Show owned or wishlist games">
       {opts.map(([k, l]) => (
-        <button key={k} type="button" aria-pressed={own === k} onClick={() => setOwn(k)}>
+        <button key={k} type="button" data-k={k} aria-pressed={own === k} onClick={() => setOwn(k)}>
           {l}
           {counts ? <span className="sc">{counts[k] ?? ""}</span> : null}
         </button>
@@ -410,6 +444,8 @@ function Toolbar({
   setTagSel,
   density,
   setDensity,
+  view,
+  setView,
   onAdd,
   onSheet,
   loading,
@@ -427,6 +463,8 @@ function Toolbar({
   setTagSel: (v: string[]) => void;
   density: Density;
   setDensity: (d: Density) => void;
+  view: ViewMode;
+  setView: (v: ViewMode) => void;
   onAdd: () => void;
   onSheet: () => void;
   loading: boolean;
@@ -470,7 +508,8 @@ function Toolbar({
             <span className="bl-count" aria-live="polite">
               {loading ? "" : ctx.rows.length === total ? `${total} games` : `${ctx.rows.length} of ${total}`}
             </span>
-            <DensityToggle density={density} setDensity={setDensity} />
+            {view === "table" ? <DensityToggle density={density} setDensity={setDensity} /> : null}
+            <ViewSwitcher value={view} onChange={setView} />
             <button type="button" className="btn primary" onClick={onAdd}>
               <Icon icon={Plus} />
               Add game
