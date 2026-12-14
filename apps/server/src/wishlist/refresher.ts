@@ -7,8 +7,8 @@ import type { Db } from "../db/client.ts";
 import { games, gamePrices } from "../db/schema.ts";
 import { getSettings } from "../services/settings.ts";
 import { TransientError } from "./http.ts";
-import type { PriceQuote, PriceSources } from "./prices.ts";
-import { savePriceCheck, wishlistIds, type PriceRow } from "./service.ts";
+import type { PriceQuote, PriceSources, StoreEntry } from "./prices.ts";
+import { hasPricePoints, ingestHistory, savePriceCheck, wishlistIds, type PriceRow } from "./service.ts";
 
 export interface RefresherOptions {
   db: Db;
@@ -172,6 +172,28 @@ export class PriceRefresher {
       const steam = await this.sources.steamQuote(g.steamAppId, prices.region, prices.excludedStores);
       if (steam) quote = { ...steam, lowestMinor: quote?.lowestMinor ?? null };
     }
-    return savePriceCheck(this.db, id, quote);
+    // Key-shop prices (GG.deals) by Steam app id. A failure here never fails the check.
+    let extra: { entries: StoreEntry[]; currency: string | null } = { entries: [], currency: null };
+    if (this.sources.hasKeyshops && g.steamAppId != null) {
+      try {
+        const gg = await this.sources.ggDealsQuote(g.steamAppId, prices.region);
+        if (gg) extra = { entries: gg.entries.filter((e) => !prices.excludedStores.some((x) => x.trim().toLowerCase() === e.store.toLowerCase())), currency: gg.currency };
+        // Official-store offers only fill in when no other source listed any.
+        if (quote?.stores.some((e) => e.kind === "retail")) extra.entries = extra.entries.filter((e) => e.kind !== "retail");
+      } catch (e) {
+        this.log(`key shop prices unavailable for game ${id}: ${(e as Error).message}`);
+      }
+    }
+    const needHistory = this.sources.hasItad && !(await hasPricePoints(this.db, id));
+    const row = await savePriceCheck(this.db, id, quote, extra);
+    // The first successful check also loads ITAD's price history, once per game.
+    if (needHistory) {
+      try {
+        await ingestHistory(this.db, id, await this.sources.itadHistory({ title: g.title, steamAppId: g.steamAppId, region: prices.region, excludedStores: prices.excludedStores }));
+      } catch (e) {
+        this.log(`price history unavailable for game ${id}: ${(e as Error).message}`);
+      }
+    }
+    return row;
   }
 }

@@ -1,11 +1,22 @@
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError, type Mutation } from "../../lib/api.ts";
-import { queryClient } from "../../lib/queries.ts";
+import { queryClient, useSettings } from "../../lib/queries.ts";
 import type { Game } from "../../lib/types.ts";
 import { toast } from "../../lib/undo.ts";
 import { formatMinor } from "./price.ts";
 import type { ArtKind } from "../../lib/art.ts";
+
+/** One store's latest offer (GET /api/wishlist price.stores). Key shops never count toward the best price. */
+export interface StoreOffer {
+  store: string;
+  kind: "retail" | "keyshop";
+  priceMinor: number;
+  regularMinor: number | null;
+  cutPct: number | null;
+  url: string | null;
+  source: "itad" | "ggdeals" | "steam";
+}
 
 /** GET /api/wishlist: a backlog game with owned = false, plus its price. */
 export interface WishlistPrice {
@@ -21,6 +32,7 @@ export interface WishlistPrice {
   overrideMinor: number | null;
   overrideNote: string | null;
   effectiveMinor: number | null;
+  stores: StoreOffer[];
 }
 
 export interface WishlistItem {
@@ -65,7 +77,22 @@ export const useWishlist = () => useQuery(wishlistOptions());
 export interface WishlistStatus {
   search: boolean;
   prices: "itad" | "steam" | "off";
+  /** GG.deals key-shop prices are set up (GGDEALS_API_KEY). */
+  keyshops: boolean;
 }
+
+/** GET /api/games/{id}/price-history */
+export interface PriceHistoryData {
+  currency: string;
+  series: { store: string; kind: "retail" | "keyshop"; points: { at: string; priceMinor: number }[] }[];
+}
+/** Under "data", so a price check (which invalidates the wishlist) refreshes the graph too. */
+export const usePriceHistory = (id: number, days = 365) =>
+  useQuery({ queryKey: ["data", "price-history", id, days], queryFn: () => api<PriceHistoryData>(`/api/games/${id}/price-history`, { query: { days } }), staleTime: 60_000 });
+
+/** The stores shown side by side (settings.prices.shownStores; up to 3). */
+const NO_STORES: string[] = [];
+export const useShownStores = (): string[] => useSettings().data?.prices.shownStores ?? NO_STORES;
 export const useWishlistStatus = () => useQuery({ queryKey: ["wishlist-status"], queryFn: () => api<WishlistStatus>("/api/wishlist/status"), staleTime: 5 * 60_000, retry: false });
 /** One wishlist game, for the drawer. Undefined while loading and for games that aren't on the wishlist. */
 export const useWishlistItem = (id: number) => useQuery({ ...wishlistOptions(), select: (items) => items.find((i) => i.id === id) });

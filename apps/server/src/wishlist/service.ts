@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import { titleKey, type ArtKind, type ArtStatus } from "@gt/core";
 import { record, toJsonRow, type ActivitySource, type Mutation, type UndoOp } from "../activity.ts";
 import type { Db } from "../db/client.ts";
@@ -7,8 +7,9 @@ import * as schema from "../db/schema.ts";
 import { insertGame, requireGameRow } from "../services/games.ts";
 import { ConflictError, ValidationError } from "../services/errors.ts";
 import { isDlcType, mapPlatform, type IgdbGame } from "./igdb.ts";
+import type { HistoryPoint, PriceQuote, StoreEntry } from "./prices.ts";
 
-const { games, gamePrices } = schema;
+const { games, gamePrices, pricePoints } = schema;
 
 export type PriceRow = typeof gamePrices.$inferSelect;
 
@@ -26,7 +27,14 @@ export interface PriceView {
   overrideNote: string | null;
   /** overrideMinor ?? currentMinor */
   effectiveMinor: number | null;
+  /** Every store's latest offer, cheapest first. */
+  stores: StoreEntry[];
 }
+
+const parseStores = (v: unknown): StoreEntry[] =>
+  Array.isArray(v)
+    ? v.filter((e): e is StoreEntry => !!e && typeof e.store === "string" && Number.isInteger(e.priceMinor) && (e.kind === "retail" || e.kind === "keyshop"))
+    : [];
 
 export const toPriceView = (r: PriceRow | null | undefined): PriceView => ({
   currentMinor: r?.currentMinor ?? null,
@@ -41,6 +49,7 @@ export const toPriceView = (r: PriceRow | null | undefined): PriceView => ({
   overrideMinor: r?.overrideMinor ?? null,
   overrideNote: r?.overrideNote ?? null,
   effectiveMinor: r?.overrideMinor ?? r?.currentMinor ?? null,
+  stores: parseStores(r?.stores),
 });
 
 const isWishlist = and(isNull(games.deletedAt), eq(games.status, "backlog"), eq(games.owned, false));
@@ -196,25 +205,106 @@ export async function setPriceOverride(
   });
 }
 
-/** Save a checked price, keeping any manual override. */
-export async function savePriceCheck(db: Db, gameId: number, q: import("./prices.ts").PriceQuote | null): Promise<PriceRow> {
-  const set = q
-    ? {
-        currency: q.currency,
-        currentMinor: q.currentMinor,
-        regularMinor: q.regularMinor,
-        lowestMinor: q.lowestMinor,
-        cutPct: q.cutPct,
-        store: q.store,
-        url: q.url,
-        source: q.source,
-      }
-    : { currentMinor: null, regularMinor: null, cutPct: null, store: null, url: null, source: null };
-  const now = new Date();
+/**
+ * Save a checked price, keeping any manual override. `extra` is key-shop (or other) offers to list next to the quote's
+ * stores; they're dropped when their currency differs from the quote's. Also records one price point per store per day.
+ */
+export async function savePriceCheck(
+  db: Db,
+  gameId: number,
+  q: PriceQuote | null,
+  extra: { entries: StoreEntry[]; currency: string | null } = { entries: [], currency: null },
+  now: Date = new Date(),
+): Promise<PriceRow> {
+  const currency = q?.currency ?? extra.currency ?? undefined;
+  const extras = extra.currency && currency && extra.currency !== currency ? [] : extra.entries;
+  const stores = [...(q?.stores ?? []), ...extras];
+  const set = {
+    ...(q
+      ? {
+          currency: q.currency,
+          currentMinor: q.currentMinor,
+          regularMinor: q.regularMinor,
+          lowestMinor: q.lowestMinor,
+          cutPct: q.cutPct,
+          store: q.store,
+          url: q.url,
+          source: q.source,
+        }
+      : { currentMinor: null, regularMinor: null, cutPct: null, store: null, url: null, source: null, ...(currency ? { currency } : {}) }),
+    stores,
+  };
   const [row] = await db
     .insert(gamePrices)
     .values({ gameId, ...set, checkedAt: now, updatedAt: now })
     .onConflictDoUpdate({ target: gamePrices.gameId, set: { ...set, checkedAt: now, updatedAt: now } })
     .returning();
+  await recordPricePoints(db, gameId, row!.currency, stores, now);
   return row!;
+}
+
+const startOfDay = (d: Date) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+
+/** One point per store per (UTC) day: a second check on the same day updates that day's point. */
+export async function recordPricePoints(db: Db, gameId: number, currency: string, entries: StoreEntry[], now: Date): Promise<void> {
+  const day = startOfDay(now);
+  for (const e of entries) {
+    const [today] = await db
+      .select({ id: pricePoints.id })
+      .from(pricePoints)
+      .where(and(eq(pricePoints.gameId, gameId), eq(pricePoints.store, e.store), gte(pricePoints.observedAt, day)))
+      .limit(1);
+    const values = { kind: e.kind, source: e.source, currency, priceMinor: e.priceMinor, regularMinor: e.regularMinor, cutPct: e.cutPct, observedAt: now };
+    if (today) await db.update(pricePoints).set(values).where(eq(pricePoints.id, today.id));
+    else await db.insert(pricePoints).values({ gameId, store: e.store, ...values }).onConflictDoNothing();
+  }
+}
+
+export async function hasPricePoints(db: Db, gameId: number): Promise<boolean> {
+  const [r] = await db.select({ id: pricePoints.id }).from(pricePoints).where(eq(pricePoints.gameId, gameId)).limit(1);
+  return !!r;
+}
+
+/** Store ITAD's price history as price points (source itad): the last change per store per day. Existing points are left alone. */
+export async function ingestHistory(db: Db, gameId: number, points: HistoryPoint[]): Promise<number> {
+  const byDay = new Map<string, HistoryPoint>();
+  for (const p of [...points].sort((a, b) => a.at.getTime() - b.at.getTime())) byDay.set(`${p.store}|${p.at.toISOString().slice(0, 10)}`, p);
+  const rows = [...byDay.values()].map((p) => ({
+    gameId,
+    store: p.store,
+    kind: "retail" as const,
+    source: "itad" as const,
+    currency: p.currency,
+    priceMinor: p.priceMinor,
+    regularMinor: p.regularMinor,
+    cutPct: p.cutPct,
+    observedAt: p.at,
+  }));
+  if (rows.length === 0) return 0;
+  await db.insert(pricePoints).values(rows).onConflictDoNothing();
+  return rows.length;
+}
+
+export interface PriceHistory {
+  currency: string;
+  series: { store: string; kind: "retail" | "keyshop"; points: { at: string; priceMinor: number }[] }[];
+}
+
+/** Price points for a game over the last `days`, one series per store, in the currency of its current price. */
+export async function getPriceHistory(db: Db, gameId: number, days: number, now: Date = new Date()): Promise<PriceHistory> {
+  const price = await getPriceRow(db, gameId);
+  const rows = await db
+    .select()
+    .from(pricePoints)
+    .where(and(eq(pricePoints.gameId, gameId), gte(pricePoints.observedAt, new Date(now.getTime() - days * 86_400_000))))
+    .orderBy(asc(pricePoints.observedAt));
+  const currency = price?.currency ?? rows[0]?.currency ?? "GBP";
+  const by = new Map<string, PriceHistory["series"][number]>();
+  for (const r of rows) {
+    if (r.currency !== currency) continue;
+    let s = by.get(r.store);
+    if (!s) by.set(r.store, (s = { store: r.store, kind: r.kind as "retail" | "keyshop", points: [] }));
+    s.points.push({ at: r.observedAt.toISOString(), priceMinor: r.priceMinor });
+  }
+  return { currency, series: [...by.values()].sort((a, b) => a.store.localeCompare(b.store)) };
 }

@@ -1,9 +1,34 @@
 /**
  * Price sources. IsThereAnyDeal (needs ITAD_API_KEY): every store's current price for the region, the lowest one
- * after excluding the stores you ignore. Steam's own store (no key) is the fallback when a Steam app is known.
+ * after excluding the stores you ignore, plus one-time price history. GG.deals (needs GGDEALS_API_KEY): the lowest
+ * official-store and key-shop prices by Steam app id. Steam's own store (no key) is the fallback when a Steam app is known.
  * Amounts are minor units (pence); the currency comes from the API.
  */
 import { Outbound, type FetchLike } from "./http.ts";
+
+export const KEYSHOPS_STORE = "GG.deals key shops";
+export const GG_RETAIL_STORE = "GG.deals official stores";
+
+/** One store's latest offer; saved in game_prices.stores. */
+export interface StoreEntry {
+  store: string;
+  kind: "retail" | "keyshop";
+  priceMinor: number;
+  regularMinor: number | null;
+  cutPct: number | null;
+  url: string | null;
+  source: "itad" | "ggdeals" | "steam";
+}
+
+/** A past price from ITAD's history, ready to store as a price point. */
+export interface HistoryPoint {
+  store: string;
+  priceMinor: number;
+  regularMinor: number | null;
+  cutPct: number | null;
+  currency: string;
+  at: Date;
+}
 
 export interface PriceQuote {
   currency: string;
@@ -14,6 +39,8 @@ export interface PriceQuote {
   store: string | null;
   url: string | null;
   source: "steam" | "itad";
+  /** Every store's offer (after excluded stores). */
+  stores: StoreEntry[];
 }
 
 interface Money {
@@ -48,21 +75,60 @@ export function chooseDeal(deals: ItadDeal[], excludedStores: string[]): ItadDea
   return best;
 }
 
+/** Every store's offer, the lowest per store, excluded stores left out. */
+export function dealsToStores(deals: ItadDeal[], excludedStores: string[]): StoreEntry[] {
+  const out = new Set(excludedStores.map(norm));
+  const byName = new Map<string, StoreEntry>();
+  for (const d of deals) {
+    if (out.has(norm(d.shop.name)) || !Number.isInteger(d.price?.amountInt)) continue;
+    const prev = byName.get(d.shop.name);
+    if (prev && prev.priceMinor <= d.price.amountInt) continue;
+    byName.set(d.shop.name, {
+      store: d.shop.name,
+      kind: "retail",
+      priceMinor: d.price.amountInt,
+      regularMinor: d.regular?.amountInt ?? d.price.amountInt,
+      cutPct: d.cut ?? 0,
+      url: d.url ?? null,
+      source: "itad",
+    });
+  }
+  return [...byName.values()].sort((a, b) => a.priceMinor - b.priceMinor);
+}
+
 const ITAD = "https://api.isthereanydeal.com";
+const GGDEALS = "https://api.gg.deals";
+
+export interface PriceSourceOptions {
+  itadKey?: string | null;
+  ggDealsKey?: string | null;
+  fetch?: FetchLike;
+  gaps?: Record<string, number>;
+  now?: () => number;
+}
+
+const minor = (v: unknown): number | null => {
+  const n = typeof v === "string" ? Number(v) : typeof v === "number" ? v : NaN;
+  return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) : null;
+};
 
 export class PriceSources {
   private http: Outbound;
   private shopCache = new Map<string, { at: number; names: string[] }>();
   private idCache = new Map<string, string | null>();
   private seen = new Set<string>();
-  private opts: { itadKey?: string | null; fetch?: FetchLike; gaps?: Record<string, number>; now?: () => number };
-  constructor(opts: { itadKey?: string | null; fetch?: FetchLike; gaps?: Record<string, number>; now?: () => number } = {}) {
+  private opts: PriceSourceOptions;
+  constructor(opts: PriceSourceOptions = {}) {
     this.opts = opts;
     this.http = new Outbound(opts.fetch, opts.gaps);
   }
 
   get hasItad(): boolean {
     return !!this.opts.itadKey;
+  }
+
+  get hasKeyshops(): boolean {
+    return !!this.opts.ggDealsKey;
   }
 
   private now = () => (this.opts.now ?? Date.now)();
@@ -99,6 +165,7 @@ export class PriceSources {
     const deals = game?.deals ?? [];
     for (const d of deals) this.seen.add(d.shop.name);
     const best = chooseDeal(deals, opts.excludedStores);
+    const stores = dealsToStores(deals, opts.excludedStores);
     const low = game?.historyLow?.all;
     if (!best) {
       // Known game, but no store sells it now (or all are excluded): keep the historical low only.
@@ -111,6 +178,7 @@ export class PriceSources {
         store: null,
         url: null,
         source: "itad",
+        stores,
       };
     }
     return {
@@ -122,7 +190,61 @@ export class PriceSources {
       store: best.shop.name,
       url: best.url ?? null,
       source: "itad",
+      stores,
     };
+  }
+
+  /** ITAD's price changes for a game over the last year (one per change), minus excluded stores. Empty when the game isn't known. */
+  async itadHistory(opts: { title: string; steamAppId: number | null; region: string; excludedStores: string[]; days?: number }): Promise<HistoryPoint[]> {
+    const id = await this.itadId(opts.title, opts.steamAppId);
+    if (!id) return [];
+    const since = new Date(this.now() - (opts.days ?? 365) * 86_400_000).toISOString();
+    const q = new URLSearchParams({ key: this.opts.itadKey!, id, country: opts.region, since });
+    const res = await this.http.request(`${ITAD}/games/history/v2?${q}`, { headers: { accept: "application/json" } });
+    if (!res.ok) throw new Error(`IsThereAnyDeal answered ${res.status}.`);
+    const list = (await res.json()) as { timestamp?: string; shop?: { name?: string }; deal?: { price?: Money; regular?: Money; cut?: number } | null }[];
+    const out = new Set(opts.excludedStores.map(norm));
+    const points: HistoryPoint[] = [];
+    for (const h of Array.isArray(list) ? list : []) {
+      const name = h.shop?.name;
+      const at = h.timestamp ? new Date(h.timestamp) : null;
+      if (!name || !at || Number.isNaN(at.getTime()) || out.has(norm(name)) || !h.deal || !Number.isInteger(h.deal.price?.amountInt)) continue;
+      points.push({
+        store: name,
+        priceMinor: h.deal.price!.amountInt,
+        regularMinor: Number.isInteger(h.deal.regular?.amountInt) ? h.deal.regular!.amountInt : null,
+        cutPct: typeof h.deal.cut === "number" ? Math.round(h.deal.cut) : null,
+        currency: h.deal.price!.currency,
+        at,
+      });
+    }
+    return points;
+  }
+
+  /**
+   * GG.deals' lowest current official-store and key-shop price for a Steam app, in the region's currency.
+   * The key goes in the query string, so errors here never include the URL. Null when GG.deals doesn't know the app.
+   */
+  async ggDealsQuote(appId: number, region: string): Promise<{ currency: string | null; entries: StoreEntry[] } | null> {
+    if (!this.opts.ggDealsKey) return null;
+    const q = new URLSearchParams({ key: this.opts.ggDealsKey, ids: String(appId), region: region.toLowerCase() });
+    const res = await this.http.request(`${GGDEALS}/v1/prices/by-steam-app-id/?${q}`, { headers: { accept: "application/json" } });
+    if (!res.ok) throw new Error(`GG.deals answered ${res.status}.`);
+    const body = (await res.json()) as {
+      success?: boolean;
+      data?: Record<string, { url?: string; prices?: { currentRetail?: string | number | null; currentKeyshops?: string | number | null; currency?: string } | null } | null>;
+    };
+    if (body.success === false) throw new Error("GG.deals refused the request.");
+    const game = body.data?.[String(appId)];
+    const p = game?.prices;
+    if (!p) return null;
+    const url = typeof game?.url === "string" ? game.url : null;
+    const entries: StoreEntry[] = [];
+    const retail = minor(p.currentRetail);
+    const keys = minor(p.currentKeyshops);
+    if (retail != null) entries.push({ store: GG_RETAIL_STORE, kind: "retail", priceMinor: retail, regularMinor: null, cutPct: null, url, source: "ggdeals" });
+    if (keys != null) entries.push({ store: KEYSHOPS_STORE, kind: "keyshop", priceMinor: keys, regularMinor: null, cutPct: null, url, source: "ggdeals" });
+    return { currency: typeof p.currency === "string" && p.currency ? p.currency.toUpperCase() : null, entries };
   }
 
   /** Steam's store price for the region (null when the app has no price, e.g. free or unreleased). */
@@ -144,12 +266,16 @@ export class PriceSources {
       store: "Steam",
       url: `https://store.steampowered.com/app/${appId}`,
       source: "steam",
+      stores: [
+        { store: "Steam", kind: "retail", priceMinor: po.final, regularMinor: po.initial, cutPct: po.discount_percent, url: `https://store.steampowered.com/app/${appId}`, source: "steam" },
+      ],
     };
   }
 
   /** Store names for the exclude picker: ITAD's shop list for the region plus every store seen in a price check. Empty without a key. */
   async stores(region: string): Promise<string[]> {
-    if (!this.opts.itadKey) return [];
+    const keyshops = this.opts.ggDealsKey ? [KEYSHOPS_STORE] : [];
+    if (!this.opts.itadKey) return keyshops;
     const hit = this.shopCache.get(region);
     let names = hit && this.now() - hit.at < 24 * 3600_000 ? hit.names : null;
     if (!names) {
@@ -164,6 +290,6 @@ export class PriceSources {
         // fall through to what we've seen
       }
     }
-    return [...new Set([...(names ?? []), ...this.seen])].sort((a, b) => a.localeCompare(b));
+    return [...new Set([...(names ?? []), ...this.seen, ...keyshops])].sort((a, b) => a.localeCompare(b));
   }
 }

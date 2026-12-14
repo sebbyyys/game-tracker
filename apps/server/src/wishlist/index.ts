@@ -21,6 +21,7 @@ export interface WishlistOptions {
   enabled: boolean;
   igdbKeys?: IgdbKeys | null;
   itadKey?: string | null;
+  ggDealsKey?: string | null;
   fetch?: FetchLike;
   gaps?: Record<string, number>;
   log?: (msg: string) => void;
@@ -28,7 +29,7 @@ export interface WishlistOptions {
 }
 
 export function createWishlist(o: WishlistOptions): Wishlist {
-  const prices = new PriceSources({ itadKey: o.enabled ? o.itadKey : null, fetch: o.fetch, gaps: o.gaps });
+  const prices = new PriceSources({ itadKey: o.enabled ? o.itadKey : null, ggDealsKey: o.enabled ? o.ggDealsKey : null, fetch: o.fetch, gaps: o.gaps });
   return {
     enabled: o.enabled,
     igdb: o.enabled && o.igdbKeys ? new IgdbClient(o.igdbKeys, { fetch: o.fetch, gaps: o.gaps }) : null,
@@ -38,11 +39,11 @@ export function createWishlist(o: WishlistOptions): Wishlist {
   };
 }
 
-/** The IGDB / ITAD keys from the parsed env (set by IGDB_CLIENT_ID, IGDB_CLIENT_SECRET, ITAD_API_KEY). */
-export function keysFromEnv(env: object): { igdbKeys: IgdbKeys | null; itadKey: string | null } {
+/** The IGDB / ITAD keys from the parsed env (set by IGDB_CLIENT_ID, IGDB_CLIENT_SECRET, ITAD_API_KEY, GGDEALS_API_KEY). */
+export function keysFromEnv(env: object): { igdbKeys: IgdbKeys | null; itadKey: string | null; ggDealsKey: string | null } {
   const e = env as Record<string, unknown>;
   const s = (k: string) => (typeof e[k] === "string" && (e[k] as string).trim() ? (e[k] as string).trim() : null);
   const id = s("IGDB_CLIENT_ID");
   const secret = s("IGDB_CLIENT_SECRET");
-  return { igdbKeys: id && secret ? { clientId: id, clientSecret: secret } : null, itadKey: s("ITAD_API_KEY") };
+  return { igdbKeys: id && secret ? { clientId: id, clientSecret: secret } : null, itadKey: s("ITAD_API_KEY"), ggDealsKey: s("GGDEALS_API_KEY") };
 }

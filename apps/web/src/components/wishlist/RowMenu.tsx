@@ -1,4 +1,4 @@
-import { BadgeCheck, ExternalLink, Eraser, Pencil, RefreshCw, Trash2, Info } from "lucide-react";
+import { BadgeCheck, ExternalLink, Eraser, LineChart, Pencil, RefreshCw, Trash2, Info } from "lucide-react";
 import { actions, useRunAction } from "../../lib/actions.ts";
 import { api, type Mutation } from "../../lib/api.ts";
 import type { Game } from "../../lib/types.ts";
@@ -30,6 +30,7 @@ export function RowMenu({
   onEditPrice,
   onCheck,
   onDetails,
+  onHistory,
 }: {
   pop: RowPop | null;
   open: boolean;
@@ -37,6 +38,7 @@ export function RowMenu({
   onEditPrice: (item: WishlistItem) => void;
   onCheck: (item: WishlistItem) => void;
   onDetails: (id: number) => void;
+  onHistory: (item: WishlistItem) => void;
 }) {
   const { run } = useRunAction();
   if (!pop) return null;
@@ -56,6 +58,9 @@ export function RowMenu({
           <Icon icon={Eraser} /> Clear override
         </MenuOpt>
       ) : null}
+      <MenuOpt onSelect={act(() => onHistory(item))}>
+        <Icon icon={LineChart} /> Price history
+      </MenuOpt>
       <MenuOpt onSelect={act(() => onCheck(item))}>
         <Icon icon={RefreshCw} /> Check price now
       </MenuOpt>

@@ -5,10 +5,12 @@ import { formatDuration } from "@gt/core";
 import { DataTable, type Column, type TableContext } from "../components/DataTable.tsx";
 import { useViewPref, ViewSwitcher, type GalleryConfig } from "../components/views/index.ts";
 import { AddSearch } from "../components/wishlist/AddSearch.tsx";
-import { CheckedCell, CutChip, LowestCell, PriceCell, StoreCell } from "../components/wishlist/cells.tsx";
+import { CheckedCell, CutChip, LowestCell, OfferCell, PriceCell, ShownOffers, StoreCell } from "../components/wishlist/cells.tsx";
 import { EditPriceDialog } from "../components/wishlist/EditPriceDialog.tsx";
 import { formatTotals, sumByCurrency } from "../components/wishlist/price.ts";
-import { useCheckAll, useCheckPrice, useWishlist, type WishlistItem } from "../components/wishlist/queries.ts";
+import { PriceHistoryDialog } from "../components/wishlist/PriceHistory.tsx";
+import { findOffer } from "../components/wishlist/history.ts";
+import { useCheckAll, useCheckPrice, useShownStores, useWishlist, type WishlistItem } from "../components/wishlist/queries.ts";
 import { Kebab, RowMenu, type RowPop } from "../components/wishlist/RowMenu.tsx";
 import { EmptyState, ErrorState, GameArt, Icon } from "../components/ui.tsx";
 import { usePhone } from "../lib/use-media.ts";
@@ -22,6 +24,8 @@ const fmtLen = (m: number | null) => (m == null ? dash : formatDuration(m));
 const niceDate = (d: string | null) => (d ? new Date(`${d}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : null);
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
+const CROWDED_OUT = new Set(["platform", "main", "added"]);
+
 export function WishlistPage() {
   const wl = useWishlist();
   const openGame = useOpenGame();
@@ -34,8 +38,11 @@ export function WishlistPage() {
   const [pop, setPop] = useState<RowPop | null>(null);
   const [popOpen, setPopOpen] = useState(false);
   const [editing, setEditing] = useState<number | null>(null);
+  const [history, setHistory] = useState<number | null>(null);
+  const shown = useShownStores();
   const items = useMemo(() => wl.data ?? [], [wl.data]);
   const editingItem = editing != null ? items.find((i) => i.id === editing) : undefined;
+  const historyItem = history != null ? items.find((i) => i.id === history) : undefined;
 
   // `?add=1` (command palette, "Add to wishlist") focuses the search, then tidies the URL.
   const addParam = (useSearch({ strict: false }) as RootSearch).add;
@@ -47,16 +54,20 @@ export function WishlistPage() {
   }, [addParam, navigate]);
 
   const openMenu = useCallback((item: WishlistItem, anchor: HTMLElement) => {
+    // The "..." button can sit past the table's right edge when store columns are shown. Bring it into view first and
+    // open the menu a frame later: the shared Menu closes on any scroll, and the scroll event lands after this click.
+    anchor.scrollIntoView({ block: "nearest", inline: "nearest" });
     setPop({ item, anchor });
-    setPopOpen(true);
+    requestAnimationFrame(() => requestAnimationFrame(() => setPopOpen(true)));
   }, []);
   const closeMenu = useCallback(() => setPopOpen(false), []);
   const onOpenRow = useCallback((r: WishlistItem) => openGame(r.id), [openGame]);
   const editPrice = useCallback((i: WishlistItem) => setEditing(i.id), []);
+  const showHistory = useCallback((i: WishlistItem) => setHistory(i.id), []);
 
   const art = 64;
-  const columns: Column<WishlistItem>[] = useMemo(
-    () => [
+  const columns: Column<WishlistItem>[] = useMemo(() => {
+    const all: Column<WishlistItem>[] = [
       {
         id: "title",
         header: "Title",
@@ -74,24 +85,42 @@ export function WishlistPage() {
       { id: "year", header: "Released", sortLabel: "Release year", align: "right", width: 72, hideOnPhone: true, sort: (r) => r.year, cell: (r) => r.year ?? dash },
       { id: "platform", header: "Platform", width: 96, hideOnPhone: true, sort: (r) => r.platform ?? "", filter: { value: (r) => r.platform ?? "—" }, cell: (r) => r.platform ?? dash },
       { id: "price", header: "Price", align: "right", width: 168, sort: (r) => r.price.effectiveMinor, cell: (r) => <PriceCell item={r} /> },
+      ...shown.map(
+        (name, i): Column<WishlistItem> => ({
+          id: `shown-${i}`,
+          header: name,
+          sortLabel: `${name} price`,
+          align: "right",
+          width: 124,
+          hideOnPhone: true,
+          sort: (r) => findOffer(r.price.stores, name)?.priceMinor ?? null,
+          cell: (r) => <OfferCell item={r} store={name} />,
+        }),
+      ),
       { id: "cut", header: "Discount", align: "right", width: 76, sort: (r) => (r.price.overrideMinor != null ? null : r.price.cutPct), cell: (r) => <CutChip item={r} /> },
       { id: "lowest", header: "Lowest ever", align: "right", width: 92, hideOnPhone: true, sort: (r) => r.price.lowestMinor, cell: (r) => <LowestCell item={r} /> },
-      {
-        id: "store",
-        header: "Store",
-        width: 104,
-        hideOnPhone: true,
-        sort: (r) => r.price.store ?? "",
-        filter: { value: (r) => r.price.store ?? "—" },
-        cell: (r) => <StoreCell item={r} />,
-      },
+      ...(shown.length
+        ? []
+        : [
+            {
+              id: "store",
+              header: "Store",
+              width: 104,
+              hideOnPhone: true,
+              sort: (r: WishlistItem) => r.price.store ?? "",
+              filter: { value: (r: WishlistItem) => r.price.store ?? "—" },
+              cell: (r: WishlistItem) => <StoreCell item={r} />,
+            } satisfies Column<WishlistItem>,
+          ]),
       { id: "checked", header: "Last checked", sortLabel: "Last checked", width: 112, hideOnPhone: true, sort: (r) => r.price.checkedAt, cell: (r) => <CheckedCell item={r} /> },
       { id: "main", header: "Main", sortLabel: "Main story length", align: "right", width: 72, hideOnPhone: true, sort: (r) => r.hltbMainMin, cell: (r) => fmtLen(r.hltbMainMin) },
       { id: "added", header: "Added", sortLabel: "Date added", align: "right", width: 100, hideOnPhone: true, sort: (r) => r.addedOn, cell: (r) => niceDate(r.addedOn) ?? dash },
       { id: "actions", header: "", width: 48, cell: (r) => <Kebab item={r} onOpen={openMenu} /> },
-    ],
-    [openMenu],
-  );
+      // With store columns the table would outgrow a laptop screen and push the "..." button out of sight, so the
+      // columns that matter least for prices (all in the drawer) step aside.
+    ];
+    return shown.length ? all.filter((c) => !CROWDED_OUT.has(c.id)) : all;
+  }, [openMenu, shown]);
 
   const gallery = useMemo<GalleryConfig<WishlistItem>>(
     () => ({
@@ -101,11 +130,12 @@ export function WishlistPage() {
         <>
           <PriceCell item={r} />
           <CutChip item={r} />
+          <ShownOffers item={r} stores={shown} />
         </>
       ),
       actions: (r) => <Kebab item={r} onOpen={openMenu} />,
     }),
-    [openMenu],
+    [openMenu, shown],
   );
 
   /** Phone card row: art, title, the price and the actions. */
@@ -120,12 +150,13 @@ export function WishlistPage() {
         <div className="bc-facts wl-facts">
           <PriceCell item={r} />
           <CutChip item={r} />
-          {r.price.store ? <span>{r.price.store}</span> : null}
+          {r.price.store && !shown.length ? <span>{r.price.store}</span> : null}
+          <ShownOffers item={r} stores={shown} />
           {r.hltbMainMin != null ? <span>{formatDuration(r.hltbMainMin)} main</span> : null}
         </div>
       </>
     ),
-    [openMenu],
+    [openMenu, shown],
   );
 
   if (wl.isError && !wl.data) return <ErrorState error={wl.error} retry={() => void wl.refetch()} />;
@@ -142,7 +173,7 @@ export function WishlistPage() {
           density="comfortable"
           virtual={{ row: 48, head: 40 }}
           fill
-          minWidth={phone ? 900 : 1000}
+          minWidth={phone ? 900 : (shown.length ? 732 : 1000) + shown.length * 124}
           initialSort={{ id: "title", desc: false }}
           onOpen={onOpenRow}
           card={card}
@@ -170,8 +201,9 @@ export function WishlistPage() {
           status={(ctx) => <Status ctx={ctx} total={items.length} />}
         />
       </div>
-      <RowMenu pop={pop} open={popOpen} onClose={closeMenu} onEditPrice={editPrice} onCheck={(i) => void check(i)} onDetails={openGame} />
+      <RowMenu pop={pop} open={popOpen} onClose={closeMenu} onEditPrice={editPrice} onCheck={(i) => void check(i)} onDetails={openGame} onHistory={showHistory} />
       {editingItem ? <EditPriceDialog key={editingItem.id} item={editingItem} onClose={() => setEditing(null)} /> : null}
+      {historyItem ? <PriceHistoryDialog key={historyItem.id} item={historyItem} onClose={() => setHistory(null)} /> : null}
       <span className="vh" aria-live="polite">
         {checkingOne.size ? "Checking a price" : ""}
       </span>

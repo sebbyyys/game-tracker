@@ -1,5 +1,6 @@
 import { ExternalLink } from "lucide-react";
 import { Icon } from "../ui.tsx";
+import { findOffer } from "./history.ts";
 import { formatMinor, relativeTime, safeStoreUrl } from "./price.ts";
 import type { WishlistItem } from "./queries.ts";
 
@@ -62,3 +63,38 @@ export function CheckedCell({ item }: { item: Pick<WishlistItem, "price"> }) {
 
 export const LowestCell = ({ item }: { item: Pick<WishlistItem, "price"> }) =>
   item.price.lowestMinor == null ? dash : <>{formatMinor(item.price.lowestMinor, item.price.currency)}</>;
+
+/** One shown store's price and cut on a row, or a dash when that store has no offer for the game. */
+export function OfferCell({ item, store }: { item: Pick<WishlistItem, "price" | "title">; store: string }) {
+  const o = findOffer(item.price.stores, store);
+  if (!o) return <span className="dash" title={`${store} has no offer for ${item.title}`}>—</span>;
+  const href = safeStoreUrl(o.url);
+  const inner = (
+    <>
+      <b className="wl-price">{formatMinor(o.priceMinor, item.price.currency)}</b>
+      {o.cutPct ? <span className="wl-cut" title={`${o.cutPct}% off the regular price`}>-{o.cutPct}%</span> : null}
+    </>
+  );
+  return href ? (
+    <a className="wl-offer" href={href} target="_blank" rel="noopener noreferrer" title={`Open ${item.title} at ${o.store} in a new tab`}>
+      {inner}
+    </a>
+  ) : (
+    <span className="wl-offer">{inner}</span>
+  );
+}
+
+/** Shown stores as "Store price" pairs, for the gallery and phone cards. Stores without an offer are left out. */
+export function ShownOffers({ item, stores }: { item: Pick<WishlistItem, "price">; stores: string[] }) {
+  const have = stores.map((s) => findOffer(item.price.stores, s)).filter((o): o is NonNullable<typeof o> => !!o);
+  if (!have.length) return null;
+  return (
+    <>
+      {have.map((o) => (
+        <span key={o.store} className="wl-shownoffer">
+          {o.store} <b>{formatMinor(o.priceMinor, item.price.currency)}</b>
+        </span>
+      ))}
+    </>
+  );
+}

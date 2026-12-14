@@ -78,7 +78,7 @@ test("nav reaches the wishlist and lists every wishlist game", async ({ page }) 
   // A wishlist game's drawer carries its price.
   await page.goto(`wishlist?game=${items[0]!.id}`);
   const drawer = page.getByRole("dialog", { name: items[0]!.title });
-  await expect(drawer.getByRole("heading", { name: "Price" })).toBeVisible();
+  await expect(drawer.getByRole("heading", { name: "Price", exact: true })).toBeVisible();
   await expect(drawer.getByRole("button", { name: "Edit price" })).toBeVisible();
   expect(errors).toEqual([]);
 });

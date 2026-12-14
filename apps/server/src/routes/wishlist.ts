@@ -15,6 +15,7 @@ import {
   addToWishlist,
   DuplicateGameError,
   findInTracker,
+  getPriceHistory,
   getPriceRow,
   listWishlist,
   setPriceOverride,
@@ -43,6 +44,18 @@ const SearchResultModel = z
   })
   .openapi("WishlistSearchResult");
 
+const StoreEntryModel = z
+  .object({
+    store: z.string(),
+    kind: z.enum(["retail", "keyshop"]),
+    priceMinor: z.number().int(),
+    regularMinor: z.number().int().nullable(),
+    cutPct: z.number().int().nullable(),
+    url: z.string().nullable(),
+    source: z.enum(["itad", "ggdeals", "steam"]),
+  })
+  .openapi("StoreOffer");
+
 export const PriceModel = z
   .object({
     currentMinor: z.number().int().nullable().openapi({ description: "Lowest current price found, in minor units (pence)." }),
@@ -57,6 +70,7 @@ export const PriceModel = z
     overrideMinor: z.number().int().nullable().openapi({ description: "A price you set by hand. It always wins." }),
     overrideNote: z.string().nullable(),
     effectiveMinor: z.number().int().nullable().openapi({ description: "overrideMinor ?? currentMinor. Show this one." }),
+    stores: z.array(StoreEntryModel).openapi({ description: "Every store's latest offer, cheapest first. Key shops (GG.deals) are listed with kind keyshop but never count toward currentMinor." }),
   })
   .openapi("GamePrice");
 
@@ -117,12 +131,12 @@ export function registerWishlistRoutes(app: OpenAPIHono<AppEnv>) {
       tags: [TAG],
       summary: "Which wishlist sources are set up",
       description: "Worked out from the server's configuration only: no outside calls, and no keys in the answer. search: IGDB search is available. prices: where prices come from (itad, steam, or off when ENRICH=off).",
-      responses: { 200: json(z.object({ search: z.boolean(), prices: z.enum(["itad", "steam", "off"]) })), 401: e401 },
+      responses: { 200: json(z.object({ search: z.boolean(), prices: z.enum(["itad", "steam", "off"]), keyshops: z.boolean().openapi({ description: "GG.deals key-shop prices are set up (GGDEALS_API_KEY)." }) })), 401: e401 },
     }),
     (c) => {
       const wl = c.get("deps").wishlist;
       const on = !!wl?.enabled;
-      return c.json({ search: on && !!wl?.igdb, prices: !on ? ("off" as const) : wl!.prices.hasItad ? ("itad" as const) : ("steam" as const) }, 200);
+      return c.json({ search: on && !!wl?.igdb, prices: !on ? ("off" as const) : wl!.prices.hasItad ? ("itad" as const) : ("steam" as const), keyshops: on && !!wl?.prices.hasKeyshops }, 200);
     },
   );
 
@@ -314,14 +328,44 @@ export function registerWishlistRoutes(app: OpenAPIHono<AppEnv>) {
       method: "get",
       path: "/api/prices/stores",
       tags: [TAG],
-      summary: "Store names for the exclude list",
-      description: "Stores IsThereAnyDeal knows for your region, as it spells them. Empty without an ITAD key. Put names in settings.prices.excludedStores.",
+      summary: "Store names for the exclude and shown lists",
+      description:
+        "Stores IsThereAnyDeal knows for your region, as it spells them, plus \"GG.deals key shops\" when GGDEALS_API_KEY is set. Put names in settings.prices.excludedStores or settings.prices.shownStores.",
       responses: { 200: json(z.object({ stores: z.array(z.string()) })), 401: e401 },
     }),
     async (c) => {
       const deps = c.get("deps");
       const { prices } = await getSettings(deps.db);
       return c.json({ stores: (await deps.wishlist?.prices.stores(prices.region)) ?? [] }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/api/games/{id}/price-history",
+      tags: [TAG],
+      summary: "A game's price history per store",
+      description:
+        "One series per store from the saved price points (one per store per day, plus IsThereAnyDeal's past year loaded on the first check). Points are in the order they were seen; draw them as steps. Empty series: nothing recorded yet.",
+      request: { params: IdParam, query: z.object({ days: z.coerce.number().int().min(1).max(3650).default(365).openapi({ param: { name: "days", in: "query" }, example: 365 }) }) },
+      responses: {
+        200: json(
+          z.object({
+            currency: z.string(),
+            series: z.array(z.object({ store: z.string(), kind: z.enum(["retail", "keyshop"]), points: z.array(z.object({ at: z.string(), priceMinor: z.number().int() })) })),
+          }),
+        ),
+        400: e400,
+        401: e401,
+        404: e404,
+      },
+    }),
+    async (c) => {
+      const deps = c.get("deps");
+      const { id } = c.req.valid("param");
+      await requireGameRow(deps.db, id);
+      return c.json(await getPriceHistory(deps.db, id, c.req.valid("query").days), 200);
     },
   );
 }

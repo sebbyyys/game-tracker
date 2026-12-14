@@ -72,6 +72,59 @@
 .wl-st-src { display: flex; flex-direction: column; }
 .wl-on { color: var(--text); font-weight: 560; }
 
+/* Shown-store prices on rows, cards and the drawer */
+.wl-offer { display: inline-flex; align-items: baseline; justify-content: flex-end; gap: var(--s-2); white-space: nowrap; color: var(--text); text-decoration: none; }
+a.wl-offer:hover .wl-price { text-decoration: underline; text-underline-offset: 3px; }
+.wl-shownoffer { white-space: nowrap; }
+.wl-shownoffer b { font-weight: 600; color: var(--text); }
+.wl-pb-stores { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: var(--s-2); margin: 0; padding: 0; list-style: none; }
+.wl-pb-stores li { display: flex; flex-direction: column; gap: 2px; padding: var(--s-2) var(--s-3); border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--inset); min-width: 0; }
+.wl-pb-stores li > span:first-child { color: var(--text3); font-size: var(--fs-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wl-pb-stores .wl-offer { justify-content: flex-start; }
+.wl-attr { margin: 0; color: var(--text3); font-size: var(--fs-xs); line-height: 1.45; }
+.wl-attr a { color: var(--text2); text-underline-offset: 3px; }
+.wl-pb-hist { display: flex; flex-direction: column; gap: var(--s-2); border-top: 1px solid var(--line); padding-top: var(--s-3); }
+.wl-pb-hist h4 { margin: 0; font-size: var(--fs-ui); font-weight: 600; }
+.wl-st-list label.off { color: var(--text3); cursor: not-allowed; }
+
+/* ── Price history graph. Series colours are the validated three-hue set from the design tokens (--len-1..3); key shops are dashed. ── */
+.wl-hist { display: flex; flex-direction: column; gap: var(--s-2); min-width: 0; }
+.wl-hist-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); flex-wrap: wrap; }
+.wl-legend { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-4); margin: 0; padding: 0; list-style: none; font-size: var(--fs-sm); color: var(--text2); }
+.wl-legend li { display: inline-flex; align-items: center; gap: var(--s-2); }
+.wl-legend-one { font-size: var(--fs-sm); color: var(--text2); }
+.wl-seg { display: inline-flex; border: 1px solid var(--line2); border-radius: var(--r-ctl); padding: 2px; gap: 2px; }
+.wl-seg button { height: 26px; padding: 0 var(--s-3); border: 0; border-radius: 6px; background: none; color: var(--text2); font: inherit; font-size: var(--fs-sm); cursor: pointer; }
+.wl-seg button:hover { background: var(--hover); color: var(--text); }
+.wl-seg button[aria-pressed="true"] { background: var(--inset2); color: var(--text); font-weight: 560; }
+.wl-hist-empty { margin: 0; color: var(--text2); font-size: var(--fs-sm); line-height: 1.5; text-wrap: pretty; }
+.wl-chart { position: relative; width: 100%; min-width: 0; }
+.wl-chart svg { display: block; overflow: visible; touch-action: pan-y; border-radius: var(--r-sm); }
+.wl-chart svg:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.wl-grid line { stroke: var(--line); stroke-width: 1; shape-rendering: crispEdges; }
+.wl-grid line.base { stroke: var(--line3); }
+.wl-grid text { fill: var(--text3); font: 400 11.5px var(--ui); }
+.wl-line { --c: var(--len-1); stroke: var(--c); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; fill: none; }
+.wl-line.s2 { --c: var(--len-2); }
+.wl-line.s3 { --c: var(--len-3); }
+.wl-dot { --c: var(--len-1); fill: var(--c); stroke: var(--panel); stroke-width: 2; }
+.wl-dot.s2 { --c: var(--len-2); }
+.wl-dot.s3 { --c: var(--len-3); }
+.wl-cross { stroke: var(--line3); stroke-width: 1; stroke-dasharray: 3 3; }
+.wl-sw { flex: none; }
+.wl-tip { position: absolute; top: 4px; transform: translateX(-50%); z-index: 2; pointer-events: none; min-width: 150px; max-width: 240px; padding: 8px 10px; background: var(--pop); border: 1px solid var(--line2); border-radius: var(--r-ctl); box-shadow: var(--shadow-pop); font-size: var(--fs-sm); line-height: 1.4; }
+.wl-tip-d { color: var(--text3); font-size: var(--fs-xs); margin-bottom: 4px; }
+.wl-tip-r { display: flex; align-items: center; gap: var(--s-2); }
+.wl-tip-r b { font-weight: 600; color: var(--text); }
+.wl-tip-r span { color: var(--text2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.wl-hist-tbl { max-height: 260px; overflow: auto; border: 1px solid var(--line); border-radius: var(--r-ctl); }
+.wl-hist-tbl:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.wl-hist-tbl table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
+.wl-hist-tbl th, .wl-hist-tbl td { padding: 6px var(--s-3); text-align: right; white-space: nowrap; border-bottom: 1px solid var(--line); }
+.wl-hist-tbl thead th { position: sticky; top: 0; background: var(--panel); color: var(--text2); font-weight: 560; }
+.wl-hist-tbl th:first-child { text-align: left; font-weight: 400; color: var(--text2); }
+.wl-hist-tbl tbody tr:last-child > * { border-bottom: 0; }
+
 /* ── Phone ── */
 @media (max-width: 760px) {
   .wl-add { width: 100%; flex-basis: 100%; }

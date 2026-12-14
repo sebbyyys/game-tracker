@@ -172,9 +172,9 @@ describe("price choice", () => {
 describe("wishlist API", () => {
   it("status comes from config, makes no outside calls, and counts include the wishlist", async () => {
     for (const [o, want] of [
-      [{}, { search: true, prices: "itad" }],
-      [{ igdb: false, itad: false }, { search: false, prices: "steam" }],
-      [{ enabled: false }, { search: false, prices: "off" }],
+      [{}, { search: true, prices: "itad", keyshops: false }],
+      [{ igdb: false, itad: false }, { search: false, prices: "steam", keyshops: false }],
+      [{ enabled: false }, { search: false, prices: "off", keyshops: false }],
     ] as const) {
       const { api, db, mock } = await setup(o);
       const res = await api("/api/wishlist/status");
@@ -343,6 +343,7 @@ describe("backup", () => {
       .set({ trackAchievements: true, achievementsSyncedAt: new Date("2026-12-01T10:00:00Z") })
       .where(eq(schema.games.id, result.id));
     await db.insert(schema.achievements).values({ gameId: result.id, name: "First", steamApiName: "ACH_1" });
+    await db.delete(schema.pricePoints); // the price check above recorded its own points
     await db.insert(schema.pricePoints).values({
       gameId: result.id,
       store: "Steam",

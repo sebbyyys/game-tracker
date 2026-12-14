@@ -1,16 +1,18 @@
 import { ExternalLink, Pencil, RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { Icon, Skel } from "../ui.tsx";
-import { CheckedCell, CutChip, PriceCell } from "./cells.tsx";
+import { CheckedCell, CutChip, OfferCell, PriceCell } from "./cells.tsx";
 import { EditPriceDialog } from "./EditPriceDialog.tsx";
 import { formatMinor, safeStoreUrl } from "./price.ts";
-import { useCheckPrice, useWishlistItem } from "./queries.ts";
+import { PriceHistory } from "./PriceHistory.tsx";
+import { useCheckPrice, useShownStores, useWishlistItem } from "./queries.ts";
 
 /** The drawer's price section for a game you don't own yet. It reads the cached wishlist, so it adds no request of its own. */
 export function PriceBlock({ gameId }: { gameId: number }) {
   const q = useWishlistItem(gameId);
   const { check, busy } = useCheckPrice();
   const [editing, setEditing] = useState(false);
+  const shown = useShownStores();
   if (q.isPending) return <Skel h={64} r={8} />;
   const item = q.data;
   if (!item) return null;
@@ -52,6 +54,29 @@ export function PriceBlock({ gameId }: { gameId: number }) {
           </dd>
         </div>
       </dl>
+      {shown.length ? (
+        <ul className="wl-pb-stores" aria-label="Prices at your shown stores">
+          {shown.map((n) => (
+            <li key={n}>
+              <span>{n}</span>
+              <OfferCell item={item} store={n} />
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {p.stores.some((o) => o.kind === "keyshop") ? (
+        <p className="wl-attr">
+          Key shop prices from{" "}
+          <a href="https://gg.deals" target="_blank" rel="noopener noreferrer">
+            GG.deals
+          </a>
+          . Key shops sell activation keys, so check the seller before you buy.
+        </p>
+      ) : null}
+      <div className="wl-pb-hist">
+        <h4>Price history</h4>
+        <PriceHistory item={item} />
+      </div>
       <div className="wl-pb-acts">
         <button type="button" className="btn" onClick={() => setEditing(true)}>
           <Icon icon={Pencil} />

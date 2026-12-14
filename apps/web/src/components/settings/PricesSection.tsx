@@ -2,6 +2,7 @@ import { Plus, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { Settings } from "../../lib/types.ts";
 import { Icon } from "../ui.tsx";
+import { MAX_SHOWN } from "../wishlist/history.ts";
 import { isRegion } from "../wishlist/price.ts";
 import { useStores, useWishlistStatus } from "../wishlist/queries.ts";
 import "../../styles/wishlist.css";
@@ -11,18 +12,21 @@ const norm = (s: string) => s.trim().toLowerCase();
 
 /** Where wishlist prices are looked for: the region, the stores to leave out, and which outside sources the server can use. */
 export function PricesSection({ s }: { s: Settings }) {
-  const saved = { region: s.prices.region, excluded: s.prices.excludedStores };
+  const saved = { region: s.prices.region, excluded: s.prices.excludedStores, shown: s.prices.shownStores };
   const [region, setRegion] = useState(saved.region);
   const [excluded, setExcluded] = useState<string[]>(saved.excluded);
+  const [shownStores, setShownStores] = useState<string[]>(saved.shown);
   const [filter, setFilter] = useState("");
+  const [shownTyped, setShownTyped] = useState("");
   const [typed, setTyped] = useState("");
   const key = JSON.stringify(saved);
   useEffect(() => {
     setRegion(saved.region);
     setExcluded(saved.excluded);
+    setShownStores(saved.shown);
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
-  const draftKey = JSON.stringify({ region: region.trim().toUpperCase(), excluded });
-  const dirty = draftKey !== JSON.stringify({ region: saved.region.trim().toUpperCase(), excluded: saved.excluded });
+  const draftKey = JSON.stringify({ region: region.trim().toUpperCase(), excluded, shown: shownStores });
+  const dirty = draftKey !== JSON.stringify({ region: saved.region.trim().toUpperCase(), excluded: saved.excluded, shown: saved.shown });
 
   const { save } = useSettingsSlice("prices", {
     label: "Prices",
@@ -30,8 +34,9 @@ export function PricesSection({ s }: { s: Settings }) {
     reset: () => {
       setRegion(saved.region);
       setExcluded(saved.excluded);
+      setShownStores(saved.shown);
     },
-    patch: () => (isRegion(region) ? { prices: { region: region.trim().toUpperCase(), excludedStores: excluded, shownStores: s.prices.shownStores } } : "Region must be a two-letter country code, like GB."),
+    patch: () => (isRegion(region) ? { prices: { region: region.trim().toUpperCase(), excludedStores: excluded, shownStores } } : "Region must be a two-letter country code, like GB."),
   });
 
   const stores = useStores(saved.region);
@@ -46,6 +51,14 @@ export function PricesSection({ s }: { s: Settings }) {
     if (v) toggle(v, true);
     setTyped("");
   };
+  const toggleShown = (name: string, on: boolean) =>
+    setShownStores((cur) => (on ? (cur.some((x) => norm(x) === norm(name)) || cur.length >= MAX_SHOWN ? cur : [...cur, name]) : cur.filter((x) => norm(x) !== norm(name))));
+  const addShownTyped = () => {
+    const v = shownTyped.trim();
+    if (v) toggleShown(v, true);
+    setShownTyped("");
+  };
+  const full = shownStores.length >= MAX_SHOWN;
   const shown = list.filter((n) => norm(n).includes(norm(filter)));
   const regionBad = !isRegion(region);
 
@@ -59,6 +72,11 @@ export function PricesSection({ s }: { s: Settings }) {
   const itad = status.data ? status.data.prices === "itad" : hasList;
   const priceSrc = status.isPending ? "Checking…" : status.isError ? "Not known" : status.data.prices === "off" ? "Off (ENRICH=off)" : itad ? "IsThereAnyDeal, with Steam as a fallback" : "Steam only";
   const priceHelp = itad ? "Prices come from IsThereAnyDeal for your region, with Steam when it has nothing." : "Add ITAD_API_KEY (a free IsThereAnyDeal key) to the server's .env to compare stores. Until then prices come from Steam.";
+
+  const keyshops = status.isPending ? "Checking…" : status.isError ? "Not known" : status.data.prices === "off" ? "Off (ENRICH=off)" : status.data.keyshops ? "GG.deals" : "Off";
+  const keyshopsHelp = status.data?.keyshops
+    ? "Lowest key shop prices (CDKeys, Kinguin and similar) come from GG.deals by Steam app id. They're shown next to store prices and never count as the best price."
+    : "Add GGDEALS_API_KEY (a free key from gg.deals/api, for personal use) to the server's .env to see key shop prices.";
 
   return (
     <Section id="prices" title="Prices" help="Where wishlist prices are looked up. Your browser only talks to this app; the server makes the requests and sends only game titles.">
@@ -87,6 +105,64 @@ export function PricesSection({ s }: { s: Settings }) {
             </span>
           </div>
         </div>
+
+        <h3 className="st-sub">Stores to show side by side</h3>
+        <p className="hint" id="st-shown-h">
+          Pick up to {MAX_SHOWN}. The wishlist then shows each one's price next to the best price, and the price history graph draws a line for each.
+        </p>
+        {shownStores.length ? (
+          <ul className="wl-st-chips" aria-label="Shown stores">
+            {shownStores.map((n) => (
+              <li key={n} className="wl-st-chip">
+                {n}
+                <button type="button" aria-label={`Stop showing ${n}`} onClick={() => toggleShown(n, false)}>
+                  <Icon icon={X} size={13} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="muted">No stores chosen. The wishlist shows the best price only.</p>
+        )}
+        {hasList ? (
+          <div className="wl-st-list" role="group" aria-label="Stores to show" aria-describedby="st-shown-h">
+            {list.map((n) => {
+              const on = shownStores.some((x) => norm(x) === norm(n));
+              return (
+                <label key={n} className={!on && full ? "off" : undefined}>
+                  <input type="checkbox" checked={on} disabled={!on && full} onChange={(e) => toggleShown(n, e.target.checked)} />
+                  {n}
+                </label>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="st-addrow">
+            <input
+              className="inp"
+              aria-label="Store name to show"
+              placeholder="Store name"
+              value={shownTyped}
+              disabled={full}
+              onChange={(e) => setShownTyped(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  addShownTyped();
+                }
+              }}
+            />
+            <button type="button" className="btn" disabled={!shownTyped.trim() || full} onClick={addShownTyped}>
+              <Icon icon={Plus} />
+              Show
+            </button>
+          </div>
+        )}
+        {status.data && !status.data.keyshops && status.data.prices !== "off" ? (
+          <p className="hint">
+            Key shops (CDKeys, Kinguin and similar) are off. Add GGDEALS_API_KEY, a free key from gg.deals/api, to the server's .env to list their prices as "GG.deals key shops".
+          </p>
+        ) : null}
 
         <h3 className="st-sub">Stores to leave out</h3>
         {excluded.length ? (
@@ -151,6 +227,9 @@ export function PricesSection({ s }: { s: Settings }) {
         </SRow>
         <SRow title="Prices" help={priceHelp}>
           <span className={itad ? "wl-on" : "muted"}>{priceSrc}</span>
+        </SRow>
+        <SRow title="Key shop prices" help={keyshopsHelp}>
+          <span className={keyshops === "GG.deals" ? "wl-on" : "muted"}>{keyshops}</span>
         </SRow>
       </div>
     </Section>
