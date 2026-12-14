@@ -14,6 +14,7 @@ import {
   prefetchWrapped,
 } from "./lib/prefetch.ts";
 import { queryClient } from "./lib/queries.ts";
+import { prefetchWishlist } from "./components/wishlist/queries.ts";
 // The landing page ships in the main bundle; every other page is its own chunk (hover a nav link to prefetch it).
 import { DashboardPage } from "./pages/Dashboard.tsx";
 
@@ -21,7 +22,7 @@ import { DashboardPage } from "./pages/Dashboard.tsx";
 export interface RootSearch {
   /** Opens the game drawer over any page. */
   game?: number;
-  /** Opens the Add game dialog on the Backlog (used by the command palette). */
+  /** Opens the Add game dialog on the Backlog, or focuses the search on the Wishlist (used by the command palette). */
   add?: 1;
   /** Opens the Pick for tonight dialog (command palette). */
   pick?: 1;
@@ -48,6 +49,7 @@ const routeTree = rootRoute.addChildren([
   createRoute({ getParentRoute: () => rootRoute, path: "/", loader: () => prefetchDashboard(queryClient), component: DashboardPage }),
   createRoute({ getParentRoute: () => rootRoute, path: "/playing", loader: () => prefetchPlaying(queryClient), component: lazyRouteComponent(() => import("./pages/Playing.tsx"), "PlayingPage") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/backlog", loader: () => prefetchBacklog(queryClient), component: lazyRouteComponent(() => import("./pages/Backlog.tsx"), "BacklogPage") }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/wishlist", loader: () => prefetchWishlist(queryClient), component: lazyRouteComponent(() => import("./pages/Wishlist.tsx"), "WishlistPage") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/completed", loader: () => prefetchCompleted(queryClient), component: lazyRouteComponent(() => import("./pages/Completed.tsx"), "CompletedPage") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/achievements", loader: () => prefetchAchievements(queryClient), component: lazyRouteComponent(() => import("./pages/Achievements.tsx"), "AchievementsPage") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/lookup", loader: () => prefetchLookup(queryClient), component: lazyRouteComponent(() => import("./pages/Lookup.tsx"), "LookupPage") }),

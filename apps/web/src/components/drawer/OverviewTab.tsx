@@ -4,6 +4,7 @@ import { STATUS_HUE } from "../../lib/nav.ts";
 import { useSettings } from "../../lib/queries.ts";
 import { LengthLabel, PriorityLabel, backloggdUrl, hltbUrl } from "../backlog/shared.tsx";
 import { Icon, Stars, Warn } from "../ui.tsx";
+import { PriceBlock } from "../wishlist/PriceBlock.tsx";
 import { Fact, Key, niceDate, type DrawerData } from "./shared.tsx";
 
 const dash = <span className="dash">—</span>;
@@ -100,6 +101,15 @@ export function OverviewTab({ d }: { d: DrawerData }) {
           </dl>
         </>
       )}
+
+      {status === "backlog" && !game.owned ? (
+        <section aria-labelledby="dw-price">
+          <h3 id="dw-price" className="dw-h3">
+            Price
+          </h3>
+          <PriceBlock gameId={game.id} />
+        </section>
+      ) : null}
 
       <section aria-labelledby="dw-hltb">
         <h3 id="dw-hltb" className="dw-h3">

@@ -1,18 +1,19 @@
-import { Gamepad2, LayoutGrid, Library, CircleCheck, Trophy, ScanSearch, Settings, type LucideIcon } from "lucide-react";
+import { Bookmark, Gamepad2, LayoutGrid, Library, CircleCheck, Trophy, ScanSearch, Settings, type LucideIcon } from "lucide-react";
 
-/** The 7 sections, in the brief's order. `hue` names the lifecycle colour token (--h-*, --t-*). */
+/** The sections, in the brief's order. `hue` names the lifecycle colour token (--h-*, --t-*). */
 export interface Section {
-  to: "/" | "/playing" | "/backlog" | "/completed" | "/achievements" | "/lookup" | "/settings";
+  to: "/" | "/playing" | "/backlog" | "/wishlist" | "/completed" | "/achievements" | "/lookup" | "/settings";
   label: string;
   short: string;
   icon: LucideIcon;
-  hue: "neutral" | "play" | "backlog" | "done" | "goal" | "lookup";
+  hue: "neutral" | "play" | "backlog" | "wish" | "done" | "goal" | "lookup";
 }
 
 export const SECTIONS: Section[] = [
   { to: "/", label: "Dashboard", short: "Dashboard", icon: LayoutGrid, hue: "neutral" },
   { to: "/playing", label: "Now playing", short: "Playing", icon: Gamepad2, hue: "play" },
   { to: "/backlog", label: "Backlog", short: "Backlog", icon: Library, hue: "backlog" },
+  { to: "/wishlist", label: "Wishlist", short: "Wishlist", icon: Bookmark, hue: "wish" },
   { to: "/completed", label: "Completed", short: "Completed", icon: CircleCheck, hue: "done" },
   { to: "/achievements", label: "Achievements", short: "Achievements", icon: Trophy, hue: "goal" },
   { to: "/lookup", label: "Lookup", short: "Lookup", icon: ScanSearch, hue: "lookup" },

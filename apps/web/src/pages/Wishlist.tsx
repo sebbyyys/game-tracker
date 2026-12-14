@@ -1,0 +1,259 @@
+import { Bookmark, Plus, RefreshCw } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate, useSearch } from "@tanstack/react-router";
+import { formatDuration } from "@gt/core";
+import { DataTable, type Column, type TableContext } from "../components/DataTable.tsx";
+import { useViewPref, ViewSwitcher, type GalleryConfig } from "../components/views/index.ts";
+import { AddSearch } from "../components/wishlist/AddSearch.tsx";
+import { CheckedCell, CutChip, LowestCell, PriceCell, StoreCell } from "../components/wishlist/cells.tsx";
+import { EditPriceDialog } from "../components/wishlist/EditPriceDialog.tsx";
+import { formatTotals, sumByCurrency } from "../components/wishlist/price.ts";
+import { useCheckAll, useCheckPrice, useWishlist, type WishlistItem } from "../components/wishlist/queries.ts";
+import { Kebab, RowMenu, type RowPop } from "../components/wishlist/RowMenu.tsx";
+import { EmptyState, ErrorState, GameArt, Icon } from "../components/ui.tsx";
+import { usePhone } from "../lib/use-media.ts";
+import { useOpenGame, type RootSearch } from "../router.tsx";
+import "../styles/backlog.css";
+import "../styles/wishlist.css";
+
+const dash = <span className="dash">—</span>;
+const getRowId = (r: WishlistItem) => r.id;
+const fmtLen = (m: number | null) => (m == null ? dash : formatDuration(m));
+const niceDate = (d: string | null) => (d ? new Date(`${d}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : null);
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+export function WishlistPage() {
+  const wl = useWishlist();
+  const openGame = useOpenGame();
+  const navigate = useNavigate();
+  const phone = usePhone();
+  const [view, setView, shownView] = useViewPref("wishlist");
+  const { check, busy: checkingOne } = useCheckPrice();
+  const all = useCheckAll();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [pop, setPop] = useState<RowPop | null>(null);
+  const [popOpen, setPopOpen] = useState(false);
+  const [editing, setEditing] = useState<number | null>(null);
+  const items = useMemo(() => wl.data ?? [], [wl.data]);
+  const editingItem = editing != null ? items.find((i) => i.id === editing) : undefined;
+
+  // `?add=1` (command palette, "Add to wishlist") focuses the search, then tidies the URL.
+  const addParam = (useSearch({ strict: false }) as RootSearch).add;
+  useEffect(() => {
+    if (addParam === 1) {
+      inputRef.current?.focus();
+      void navigate({ to: ".", replace: true, search: (prev: Record<string, unknown>) => ({ ...prev, add: undefined }) } as never);
+    }
+  }, [addParam, navigate]);
+
+  const openMenu = useCallback((item: WishlistItem, anchor: HTMLElement) => {
+    setPop({ item, anchor });
+    setPopOpen(true);
+  }, []);
+  const closeMenu = useCallback(() => setPopOpen(false), []);
+  const onOpenRow = useCallback((r: WishlistItem) => openGame(r.id), [openGame]);
+  const editPrice = useCallback((i: WishlistItem) => setEditing(i.id), []);
+
+  const art = 64;
+  const columns: Column<WishlistItem>[] = useMemo(
+    () => [
+      {
+        id: "title",
+        header: "Title",
+        frozen: true,
+        sort: (r) => r.title.toLowerCase(),
+        cell: (r) => (
+          <div className="ttl">
+            <GameArt game={r} w={art} />
+            <span className="t" title={r.title}>
+              {r.title}
+            </span>
+          </div>
+        ),
+      },
+      { id: "year", header: "Released", sortLabel: "Release year", align: "right", width: 72, hideOnPhone: true, sort: (r) => r.year, cell: (r) => r.year ?? dash },
+      { id: "platform", header: "Platform", width: 96, hideOnPhone: true, sort: (r) => r.platform ?? "", filter: { value: (r) => r.platform ?? "—" }, cell: (r) => r.platform ?? dash },
+      { id: "price", header: "Price", align: "right", width: 168, sort: (r) => r.price.effectiveMinor, cell: (r) => <PriceCell item={r} /> },
+      { id: "cut", header: "Discount", align: "right", width: 76, sort: (r) => (r.price.overrideMinor != null ? null : r.price.cutPct), cell: (r) => <CutChip item={r} /> },
+      { id: "lowest", header: "Lowest ever", align: "right", width: 92, hideOnPhone: true, sort: (r) => r.price.lowestMinor, cell: (r) => <LowestCell item={r} /> },
+      {
+        id: "store",
+        header: "Store",
+        width: 104,
+        hideOnPhone: true,
+        sort: (r) => r.price.store ?? "",
+        filter: { value: (r) => r.price.store ?? "—" },
+        cell: (r) => <StoreCell item={r} />,
+      },
+      { id: "checked", header: "Last checked", sortLabel: "Last checked", width: 112, hideOnPhone: true, sort: (r) => r.price.checkedAt, cell: (r) => <CheckedCell item={r} /> },
+      { id: "main", header: "Main", sortLabel: "Main story length", align: "right", width: 72, hideOnPhone: true, sort: (r) => r.hltbMainMin, cell: (r) => fmtLen(r.hltbMainMin) },
+      { id: "added", header: "Added", sortLabel: "Date added", align: "right", width: 100, hideOnPhone: true, sort: (r) => r.addedOn, cell: (r) => niceDate(r.addedOn) ?? dash },
+      { id: "actions", header: "", width: 48, cell: (r) => <Kebab item={r} onOpen={openMenu} /> },
+    ],
+    [openMenu],
+  );
+
+  const gallery = useMemo<GalleryConfig<WishlistItem>>(
+    () => ({
+      art: (r) => r,
+      title: (r) => r.title,
+      facts: (r) => (
+        <>
+          <PriceCell item={r} />
+          <CutChip item={r} />
+        </>
+      ),
+      actions: (r) => <Kebab item={r} onOpen={openMenu} />,
+    }),
+    [openMenu],
+  );
+
+  /** Phone card row: art, title, the price and the actions. */
+  const card = useCallback(
+    (r: WishlistItem, open: (row: WishlistItem) => void) => (
+      <>
+        <GameArt game={r} w={64} />
+        <button type="button" className="bc-t" onClick={() => open(r)}>
+          {r.title}
+        </button>
+        <Kebab item={r} onOpen={openMenu} />
+        <div className="bc-facts wl-facts">
+          <PriceCell item={r} />
+          <CutChip item={r} />
+          {r.price.store ? <span>{r.price.store}</span> : null}
+          {r.hltbMainMin != null ? <span>{formatDuration(r.hltbMainMin)} main</span> : null}
+        </div>
+      </>
+    ),
+    [openMenu],
+  );
+
+  if (wl.isError && !wl.data) return <ErrorState error={wl.error} retry={() => void wl.refetch()} />;
+  const loading = wl.isLoading;
+
+  return (
+    <>
+      <div className="bl-table wl-page">
+        <DataTable<WishlistItem>
+          rows={items}
+          columns={columns}
+          getId={getRowId}
+          label="Wishlist table"
+          density="comfortable"
+          virtual={{ row: 48, head: 40 }}
+          fill
+          minWidth={phone ? 900 : 1000}
+          initialSort={{ id: "title", desc: false }}
+          onOpen={onOpenRow}
+          card={card}
+          view={shownView}
+          gallery={gallery}
+          barEnd={phone ? <ViewSwitcher value={view} onChange={setView} /> : null}
+          loading={loading}
+          skeletonRows={14}
+          skeletonArt={art}
+          empty={
+            <EmptyState
+              icon={Bookmark}
+              title="Your wishlist is empty"
+              action={
+                <button type="button" className="btn primary" onClick={() => inputRef.current?.focus()}>
+                  <Icon icon={Plus} />
+                  Search for a game
+                </button>
+              }
+            >
+              Add games you want but don't own yet. The server checks their prices on IsThereAnyDeal or Steam, and you can set your own price by hand. Games you buy move to your backlog.
+            </EmptyState>
+          }
+          toolbar={(ctx) => <Toolbar ctx={ctx} phone={phone} total={items.length} loading={loading} inputRef={inputRef} view={view} setView={setView} all={all} />}
+          status={(ctx) => <Status ctx={ctx} total={items.length} />}
+        />
+      </div>
+      <RowMenu pop={pop} open={popOpen} onClose={closeMenu} onEditPrice={editPrice} onCheck={(i) => void check(i)} onDetails={openGame} />
+      {editingItem ? <EditPriceDialog key={editingItem.id} item={editingItem} onClose={() => setEditing(null)} /> : null}
+      <span className="vh" aria-live="polite">
+        {checkingOne.size ? "Checking a price" : ""}
+      </span>
+    </>
+  );
+}
+
+function Toolbar({
+  ctx,
+  phone,
+  total,
+  loading,
+  inputRef,
+  view,
+  setView,
+  all,
+}: {
+  ctx: TableContext<WishlistItem>;
+  phone: boolean;
+  total: number;
+  loading: boolean;
+  inputRef: React.RefObject<HTMLInputElement | null>;
+  view: ReturnType<typeof useViewPref>[0];
+  setView: (v: ReturnType<typeof useViewPref>[0]) => void;
+  all: ReturnType<typeof useCheckAll>;
+}) {
+  const totals = sumByCurrency(ctx.rows);
+  const unpriced = ctx.rows.length - totals.reduce((n, t) => n + t.count, 0);
+  const count = ctx.rows.length === total ? plural(total, "game", "games") : `${ctx.rows.length} of ${total} games`;
+  const summary = loading
+    ? ""
+    : total === 0
+      ? ""
+      : `${count}${totals.length ? `, ${formatTotals(totals)} at today's prices` : ""}${unpriced > 0 && totals.length ? ` (${unpriced} not priced yet)` : unpriced > 0 ? ", none priced yet" : ""}`;
+  const checkBtn = (
+    <button type="button" className="btn" disabled={all.checking > 0 || total === 0} onClick={() => void all.start()} title="Check every price now">
+      <Icon icon={RefreshCw} className={all.checking ? "spin" : undefined} />
+      {all.checking ? `Checking ${all.checking}…` : "Check prices"}
+    </button>
+  );
+  return (
+    <div className="bl-bar wl-bar">
+      <h1>Wishlist</h1>
+      <AddSearch inputRef={inputRef} />
+      {phone ? null : (
+        <div className="bl-end">
+          <span className="wl-sum" aria-live="polite">
+            {summary}
+          </span>
+          <ViewSwitcher value={view} onChange={setView} />
+          {checkBtn}
+        </div>
+      )}
+      {phone ? (
+        <div className="wl-pbar">
+          <span className="wl-sum" aria-live="polite">
+            {summary}
+          </span>
+          {checkBtn}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function Status({ ctx, total }: { ctx: TableContext<WishlistItem>; total: number }) {
+  const n = ctx.rows.length;
+  const onSale = ctx.rows.filter((r) => r.price.overrideMinor == null && (r.price.cutPct ?? 0) > 0).length;
+  const mine = ctx.rows.filter((r) => r.price.overrideMinor != null).length;
+  return (
+    <>
+      <span>
+        <b>{n === total ? n : `${n} of ${total}`}</b> games
+      </span>
+      <span>
+        <b>{onSale}</b> on sale
+      </span>
+      {mine ? (
+        <span>
+          <b>{mine}</b> with your own price
+        </span>
+      ) : null}
+    </>
+  );
+}

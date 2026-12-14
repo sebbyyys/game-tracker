@@ -4,6 +4,7 @@ import { useEffect, useState, type CSSProperties } from "react";
 import { useGameDrawer } from "../router.tsx";
 import { SECTIONS, hueVars, type Section } from "../lib/nav.ts";
 import { useCounts } from "../lib/queries.ts";
+import { useWishlistCount } from "./wishlist/queries.ts";
 import { setRail, toggleTheme, useRail, useTheme } from "../lib/theme.ts";
 import { CommandPalette, prefetchPaletteGames } from "./CommandPalette.tsx";
 import { GameDrawer } from "./GameDrawer.tsx";
@@ -20,7 +21,9 @@ export const isTyping = (e: KeyboardEvent) => {
 /** Sidebar numbers from the tiny /api/counts endpoint. */
 function useNavCounts(): Partial<Record<Section["to"], number>> {
   const c = useCounts().data;
-  return { "/playing": c?.playing, "/backlog": c?.backlog, "/completed": c?.completed, "/lookup": c?.lookupPending || undefined };
+  // /api/counts has no wishlist number, so this counts the wishlist list itself.
+  const wishlist = useWishlistCount();
+  return { "/playing": c?.playing, "/backlog": c?.backlog, "/wishlist": wishlist, "/completed": c?.completed, "/lookup": c?.lookupPending || undefined };
 }
 
 export function Shell() {

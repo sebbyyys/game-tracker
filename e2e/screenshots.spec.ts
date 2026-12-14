@@ -10,6 +10,7 @@ const SECTIONS = [
   ["dashboard", ""],
   ["playing", "playing"],
   ["backlog", "backlog"],
+  ["wishlist", "wishlist"],
   ["completed", "completed"],
   ["achievements", "achievements"],
   ["lookup", "lookup"],
