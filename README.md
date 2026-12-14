@@ -193,19 +193,19 @@ Backloggd has no export or public API, and its rules for automated clients forbi
 ## 5. API (for Hermes and scripts)
 
 - **Docs:** interactive reference at **`/api/docs`**, and the spec at `/api/openapi.json` (OpenAPI 3.1). Both are served locally.
-- **Auth:** set `API_TOKEN` in `.env` (generate one with `openssl rand -hex 32`) and send `Authorization: Bearer <token>`. The browser uses its session cookie instead.
+- **Auth:** set `API_TOKEN` in `.env` (generate one with `openssl rand -hex 32`) and send `Authorization: Bearer <token>`. The browser uses its session cookie instead. Every other `/api/*` endpoint, including `/api/counts` and `/api/games/index`, needs the cookie or the token.
 - **Units:** durations are returned in minutes (`…Min` fields). Requests accept minutes or strings such as `"23h 50m"`. Dates are `YYYY-MM-DD`. "Today" is computed in `TZ`.
 - **Errors:** `{ "error": { "code", "message", "details"? } }`. 400 is a validation error: `message` is a readable sentence and `details` names each bad input. The other codes are 401, 404 and 409.
 - **Undo:** every write returns `{ "result": …, "activityId": … }`. `POST /api/activity/{activityId}/undo` reverses it.
 
 | Area | Endpoints |
 |---|---|
-| Games | `GET/POST /api/games`, `GET/PATCH/DELETE /api/games/{id}`, `POST /api/games/bulk` |
+| Games | `GET/POST /api/games`, `GET/PATCH/DELETE /api/games/{id}`, `POST /api/games/bulk`, `GET /api/games/index` (slim list of every game for search and pickers: `id`, `title`, `status`, `hltbMainMin`, `steamAppId`, `artStatus`, `artVersion`, `artKinds`) |
 | Lifecycle | `POST /api/games/{id}/start` (`target`, `platform`, `startedOn`, `clockStart`), `POST /api/games/{id}/complete`, `POST /api/games/{id}/backlog` |
 | Play time | `POST /api/playthroughs/{id}/sessions` (`duration`, `playedOn`, `note`), `PATCH/DELETE /api/playthroughs/{id}`, `DELETE /api/sessions/{id}` |
 | Completions | `GET /api/completions`, `PATCH/DELETE /api/completions/{id}` |
 | Tables | `GET /api/views/backlog`, `/api/views/playing`, `/api/views/completed` (rows with every computed column) |
-| Stats | `GET /api/stats` (every dashboard number) |
+| Stats | `GET /api/stats` (every dashboard number), `GET /api/counts` (`{backlog, playing, completed, lookupPending}`: games per status and pending lookup items, the sidebar numbers) |
 | Achievements | `GET/POST /api/achievements`, `PATCH/DELETE /api/achievements/{id}`, `GET /api/achievements/summary` |
 | Lookup | `GET /api/lookup?status=Pending`, `POST /api/lookup`, `POST /api/lookup/{id}/fill`, `POST /api/lookup/{id}/promote`, `PATCH/DELETE /api/lookup/{id}` |
 | Art and links | `GET /api/games/{id}/art/{hero\|header\|logo}`, `POST /api/games/{id}/enrich`, `GET /api/enrich`, `POST /api/enrich/missing`, `GET /api/games?missing=hltbUrl\|backloggdUrl\|art` |
@@ -299,7 +299,22 @@ pnpm --filter @gt/web exec vite
 
 The Vite dev server (port 5173) proxies `/api` to the API on 8080. `pnpm build` produces the production bundle in `apps/server/dist` (UI included). The Docker image is built from it.
 
+`pnpm test` runs `vitest run`. The browser tests in `e2e/` use Playwright against a running app (set `E2E_PASSWORD` if it uses `AUTH_MODE=password`):
+
+```bash
+E2E_BASE_URL=http://127.0.0.1:5173 pnpm exec playwright test
+```
+
+The screenshot matrix is skipped unless you set `SCREENSHOTS=1`:
+
+```bash
+SCREENSHOTS=1 E2E_BASE_URL=http://127.0.0.1:5173 pnpm exec playwright test screenshots
+```
+
 Layout:
 - `packages/core`: durations and every calculation (pure and tested).
 - `apps/server`: Hono API, Drizzle and Postgres, importers and backups.
 - `apps/web`: the React UI.
+
+### Compression and caching
+`pnpm build` writes a brotli (`.br`) and gzip (`.gz`) copy next to every text asset, and the server sends those to clients that accept them. API responses and other text of 1 KB or more are compressed on the fly with brotli or gzip, whichever the client prefers. Responses that are already encoded are left alone, so a reverse proxy doesn't need its own compression for this app. It can stay on without double-compressing. The service worker (`sw.js`) precaches the app's files from `precache-manifest.json`, so repeat visits load from the device.
