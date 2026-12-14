@@ -15,7 +15,7 @@ import { hasAnyTag, tagOptions } from "../components/tags/helpers.ts";
 import { bucketColor, shortBucket } from "../components/backlog/shared.tsx";
 import { EmptyState, ErrorState, GameArt, Icon, Kbd } from "../components/ui.tsx";
 import { useBacklog, useCounts, useSettings } from "../lib/queries.ts";
-import type { Game, ViewGame } from "../lib/types.ts";
+import type { ViewGame } from "../lib/types.ts";
 import { useOpenGame, type RootSearch } from "../router.tsx";
 import "../styles/backlog.css";
 
@@ -350,7 +350,7 @@ export function BacklogPage() {
       </div>
       <RowMenus pop={pop} open={popOpen} onClose={closePop} onStart={startGame} onEdit={openGame} />
       {adding ? <AddGameDialog onClose={() => setAdding(false)} /> : null}
-      {starting ? <StartPlayingDialog game={starting as Game} onClose={() => setStarting(null)} /> : null}
+      {starting ? <StartPlayingDialog game={starting} onClose={() => setStarting(null)} /> : null}
     </>
   );
 }

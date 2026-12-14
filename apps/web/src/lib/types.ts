@@ -20,11 +20,6 @@ export type { Achievement, Completion, CompletedRow, Dashboard, Game, LookupItem
  * Those come from `useGame(id)` (`/api/games/{id}`) when a drawer opens.
  */
 export type ViewGame = Omit<Game, "genre" | "notes" | "backloggdUrl" | "hltbUrl" | "hltbExtraMin" | "origin" | "addedOn">;
-/**
- * TRANSITION: until the table and dialog components take `ViewGame` instead of `Game`, the view rows below are typed `Game`
- * so their props still compile. The slimmed fields (see ViewGame) are absent at runtime: never read them from a view row.
- */
-export type ViewRowGame = Game;
 /** Backlog row without what `game` already says (title, priority and the HLTB times). */
 export type BacklogRow = Omit<CoreBacklogRow, "title" | "priority" | "hltbMainMin" | "hltbExtraMin" | "hltb100Min">;
 
@@ -101,15 +96,15 @@ export interface GameDetail {
 
 export interface BacklogView {
   today: string;
-  rows: { game: ViewRowGame; row: BacklogRow }[];
+  rows: { game: ViewGame; row: BacklogRow }[];
 }
 export interface PlayingView {
   today: string;
-  rows: { game: ViewRowGame; playthrough: Playthrough; row: PlayingRow }[];
+  rows: { game: ViewGame; playthrough: Playthrough; row: PlayingRow }[];
 }
 export interface CompletedView {
   today: string;
-  rows: { game: ViewRowGame; completion: Completion | null; row: CompletedRow | null }[];
+  rows: { game: ViewGame; completion: Completion | null; row: CompletedRow | null }[];
 }
 
 /** GET /api/counts: the sidebar numbers. */
