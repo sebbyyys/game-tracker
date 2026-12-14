@@ -1,6 +1,6 @@
 /** Read-only views built on the calculation module: play sessions, pick for tonight, wrapped. */
 import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
-import { computeWrapped, parseDuration, pickForTonight, wrappedYears, yearOf } from "@gt/core";
+import { casePool, computeWrapped, parseDuration, pickForTonight, wrappedYears, yearOf } from "@gt/core";
 import type { AppEnv } from "../http/context.ts";
 import { errorResponses, IsoDate, json } from "../http/schemas.ts";
 import { getSettings, listSessions, loadTrackerData } from "../services/index.ts";
@@ -30,6 +30,19 @@ const PickModel = z
     score: z.number(),
   })
   .openapi("PickSuggestion");
+
+const CaseEntryModel = z
+  .object({
+    gameId: z.number().int(),
+    title: z.string(),
+    weight: z.number().openapi({ description: "Odds weight: the pick score, at least 1." }),
+    bucket: z.string().nullable().openapi({ description: "Length bucket label; null when the length is unknown." }),
+    owned: z.boolean(),
+    hltbMainMin: z.number().int().nullable(),
+  })
+  .openapi("CaseEntry");
+
+const CasePoolModel = z.object({ totalWeight: z.number(), games: z.array(CaseEntryModel) }).openapi("CasePool");
 
 const WCompletion = z.object({
   gameId: z.number().int(),
@@ -134,6 +147,33 @@ export function registerInsightRoutes(app: OpenAPIHono<AppEnv>) {
       const { db, today } = c.get("deps");
       const [data, settings] = await Promise.all([loadTrackerData(db), getSettings(db)]);
       return c.json(pickForTonight(data, settings, today(), { ...q, minutes: q.minutes ?? null }), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/api/pick/pool",
+      tags: ["Stats"],
+      summary: "Games a pick case can open to",
+      description:
+        "Owned backlog games (plus the wishlist with `wishlist=1`), each with an odds weight (its pick score, at least 1). " +
+        "`minutes` keeps only games whose main story fits; `tag` keeps one tag.",
+      request: {
+        query: z.object({
+          minutes: z.coerce.number().int().min(1).max(100_000).optional(),
+          tag: z.string().max(64).optional(),
+          wishlist: z.enum(["0", "1", "true", "false"]).optional(),
+        }),
+      },
+      responses: { 200: json(CasePoolModel), 400: e400, 401: e401 },
+    }),
+    async (c) => {
+      const q = c.req.valid("query");
+      const { db, today } = c.get("deps");
+      const [data, settings] = await Promise.all([loadTrackerData(db), getSettings(db)]);
+      const games = casePool(data, settings, today(), { minutes: q.minutes ?? null, tag: q.tag, includeWishlist: q.wishlist === "1" || q.wishlist === "true" });
+      return c.json({ totalWeight: games.reduce((n, g) => n + g.weight, 0), games }, 200);
     },
   );
 

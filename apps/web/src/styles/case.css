@@ -1,0 +1,52 @@
+/* "Open a case" view in the Pick dialog: a reel of game cards that slows to a stop under a marker. Tokens only. */
+.cs { --cw: 200px; --cgap: 10px; display: flex; flex-direction: column; gap: var(--s-4); padding-bottom: var(--s-5); }
+.cs-opts .check { min-height: var(--s-7); }
+.cs-sum { margin: 0; color: var(--text2); font-size: var(--fs-body); }
+.cs-sum strong { color: var(--text); font-weight: 600; }
+
+.cs-stage { position: relative; }
+.cs-view { position: relative; overflow: hidden; padding: var(--s-6) 0; margin: 0 calc(-1 * var(--s-1)); border: 1px solid var(--line2); border-radius: var(--r-panel); background: var(--inset); }
+.cs-view::before, .cs-view::after { content: ""; position: absolute; z-index: 1; top: 0; bottom: 0; width: 12%; pointer-events: none; }
+.cs-view::before { left: 0; background: linear-gradient(to right, var(--inset), transparent); }
+.cs-view::after { right: 0; background: linear-gradient(to left, var(--inset), transparent); }
+.cs-stage[data-phase="preparing"] .cs-view, .cs-stage[data-phase="spinning"] .cs-view { cursor: pointer; }
+.cs-track { display: flex; gap: var(--cgap); width: max-content; backface-visibility: hidden; }
+.cs-card { position: relative; flex: none; width: var(--cw); display: flex; flex-direction: column; gap: var(--s-1); contain: layout paint; }
+.cs-card .gart { width: 100%; border-radius: var(--r-ctl); }
+.cs-stripe { display: block; height: 4px; border-radius: var(--r-pill); background: var(--rc); }
+.cs-name { font-size: var(--fs-2xs); color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* The marker: a line through the centre with a notch at each end. */
+.cs-marker { position: absolute; z-index: 2; left: 50%; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--text); border-radius: var(--r-pill); pointer-events: none; box-shadow: 0 0 0 1px color-mix(in srgb, var(--page) 70%, transparent); }
+.cs-marker::before, .cs-marker::after { content: ""; position: absolute; left: 50%; margin-left: -6px; border: 6px solid transparent; }
+.cs-marker::before { top: 0; border-top-color: var(--text); }
+.cs-marker::after { bottom: 0; border-bottom-color: var(--text); }
+
+/* The reveal: everything else steps back, the winner lifts in the colour of its length. */
+.cs-stage[data-phase="done"] .cs-card:not(.is-win) { opacity: .4; transition: opacity var(--dur-slow) var(--ease-out); }
+.cs-card.is-win { scale: 1.1; z-index: 1; contain: none; transition: scale var(--dur-slow) var(--spring-snappy); }
+.cs-card.is-win .gart { box-shadow: 0 0 0 2px var(--rc), 0 10px 32px color-mix(in srgb, var(--rc) 55%, transparent); }
+.cs-stage[data-phase="done"] .cs-marker { opacity: .55; transition: opacity var(--dur-slow) var(--ease-out); }
+
+.cs-act { display: flex; }
+.cs-main { min-width: 160px; }
+.cs-result { --rc: var(--text3); display: flex; flex-direction: column; gap: var(--s-2); padding: var(--s-4); border: 1px solid color-mix(in srgb, var(--rc) 55%, var(--line2)); border-radius: var(--r-panel); background: color-mix(in srgb, var(--rc) 9%, var(--inset)); box-shadow: 0 0 28px color-mix(in srgb, var(--rc) 22%, transparent); animation: cs-in var(--dur-expressive) var(--ease-out) both; }
+.cs-rtop { display: flex; align-items: center; gap: var(--s-3); flex-wrap: wrap; }
+.cs-rtitle { margin: 0; font: 640 var(--fs-h2)/var(--lh-tight) var(--display); font-stretch: 77%; letter-spacing: .01em; }
+.cs-wish { font-size: var(--fs-sm); font-weight: 600; color: var(--h-backlog); background: var(--t-backlog); padding: 1px var(--s-2); border-radius: var(--r-pill); }
+.cs-rmeta { margin: 0; color: var(--text); font-size: var(--fs-body); }
+.cs-dot { display: inline-block; width: 8px; height: 8px; margin-right: var(--s-2); border-radius: 50%; background: var(--rc); }
+.cs-ract { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-top: var(--s-2); }
+@keyframes cs-in { from { opacity: 0; translate: 0 8px; } to { opacity: 1; translate: 0 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .cs-card.is-win { scale: 1; }
+  .cs-result { animation: cs-fade var(--dur-base) linear both; }
+  @keyframes cs-fade { from { opacity: 0; } to { opacity: 1; } }
+}
+@media (max-width: 760px) {
+  .cs { --cw: 112px; --cgap: 6px; }
+  .cs-view { padding: var(--s-5) 0; }
+  .cs-ract .btn, .cs-main { min-height: var(--hit); flex: 1 1 auto; }
+  .cs-opts .check { min-height: var(--hit); }
+}

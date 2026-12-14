@@ -10,6 +10,7 @@ import type { DialogGame } from "../actions/shared.tsx";
 import { StartPlayingDialog } from "../actions/StartPlayingDialog.tsx";
 import { Dialog } from "../Dialog.tsx";
 import { DurationField } from "../DurationField.tsx";
+import { CaseView } from "./CaseView.tsx";
 import { GameArt } from "../GameArt.tsx";
 import { preloadGameDrawer } from "../GameDrawer.tsx";
 import { EmptyState, Icon, Skeleton } from "../ui.tsx";
@@ -51,6 +52,7 @@ export function PickDialog({ onClose, onOpenGame }: { onClose: () => void; onOpe
   const [seed, setSeed] = useState(0);
   const [starting, setStarting] = useState<DialogGame | null>(null);
   const [spins, setSpins] = useState(0);
+  const [view, setView] = useState<"ideas" | "case">("ideas");
   const tags = useTags();
   const indexQ = useGameIndex();
   const index = useMemo(() => new Map((indexQ.data ?? []).map((g) => [g.id, g])), [indexQ.data]);
@@ -63,7 +65,7 @@ export function PickDialog({ onClose, onOpenGame }: { onClose: () => void; onOpe
   }, [minutes, mode]);
   useEffect(() => setSeed(0), [minutes, mode, tag]);
 
-  const pick = usePick({ minutes: minutes ?? undefined, mode, tag: tag || undefined, seed, count: 3 });
+  const pick = usePick({ minutes: minutes ?? undefined, mode, tag: tag || undefined, seed, count: 3 }, view === "ideas");
   const tagList = tags.data ?? [];
   const list = pick.data;
 
@@ -74,10 +76,11 @@ export function PickDialog({ onClose, onOpenGame }: { onClose: () => void; onOpe
         onClose={onClose}
         title="Pick for tonight"
         sub="A few ideas from what you're playing and your owned backlog."
-        width={600}
+        width={view === "case" ? 880 : 600}
         onSubmit={() => undefined}
         footer={
           <>
+            {view === "ideas" ? (
             <button
               type="button"
               className="btn"
@@ -90,6 +93,7 @@ export function PickDialog({ onClose, onOpenGame }: { onClose: () => void; onOpe
               <Icon icon={Dices} style={{ rotate: `${spins * 180}deg`, transition: "rotate var(--dur-slow) var(--ease-out)" }} />
               Show others
             </button>
+            ) : null}
             <button type="button" className="btn primary" onClick={onClose}>
               Done
             </button>
@@ -97,6 +101,10 @@ export function PickDialog({ onClose, onOpenGame }: { onClose: () => void; onOpe
         }
       >
         <div className="pk-form">
+          <div className="seg-ctl lg pk-view" role="group" aria-label="How to pick">
+            <button type="button" aria-pressed={view === "ideas"} onClick={() => setView("ideas")}>Suggestions</button>
+            <button type="button" aria-pressed={view === "case"} onClick={() => setView("case")}>Open a case</button>
+          </div>
           <div className="field">
             <span className="lbl" id="pk-time">How much time do you have?</span>
             <div className="pk-presets" role="group" aria-labelledby="pk-time">
@@ -113,6 +121,7 @@ export function PickDialog({ onClose, onOpenGame }: { onClose: () => void; onOpe
               ))}
             </div>
           </div>
+          {view === "ideas" ? (
           <div className="field">
             <span className="lbl" id="pk-mode">What do you feel like?</span>
             <div className="pk-presets pk-modes" role="group" aria-labelledby="pk-mode">
@@ -123,6 +132,7 @@ export function PickDialog({ onClose, onOpenGame }: { onClose: () => void; onOpe
               ))}
             </div>
           </div>
+          ) : null}
           <div className="pk-more">
             <DurationField label="Or type a length" field={custom} placeholder="e.g. 1h 30m" />
             {tagList.length > 0 ? (
@@ -139,6 +149,11 @@ export function PickDialog({ onClose, onOpenGame }: { onClose: () => void; onOpe
           </div>
         </div>
 
+        {view === "case" ? (
+          <div className="pk-results">
+            <CaseView minutes={minutes} tag={tag} onOpenGame={onOpenGame} onClose={onClose} />
+          </div>
+        ) : (
         <div className="pk-results" aria-live="polite" aria-busy={pick.isFetching}>
           {pick.isPending ? (
             <Skeleton rows={3} height={112} />
@@ -157,6 +172,7 @@ export function PickDialog({ onClose, onOpenGame }: { onClose: () => void; onOpe
             </ul>
           )}
         </div>
+        )}
         <div className="pk-fade" aria-hidden="true" />
       </Dialog>
       {starting ? <StartPlayingDialog game={starting} onClose={() => setStarting(null)} onDone={onClose} /> : null}

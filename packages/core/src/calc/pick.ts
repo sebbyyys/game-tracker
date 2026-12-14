@@ -7,7 +7,7 @@ import { formatDuration } from "../durations.ts";
 import { tagKey } from "../tags.ts";
 import type { Game, Settings, TrackerData } from "../types.ts";
 
-import { lengthBucket, rankPicks } from "./backlog.ts";
+import { isBacklog, lengthBucket, rankPicks } from "./backlog.ts";
 import { playingRow } from "./playing.ts";
 
 export type PickMode = "any" | "continue" | "new";
@@ -119,4 +119,54 @@ export function pickForTonight(data: TrackerData, settings: Settings, today: str
   const keyed = out.map((s) => ({ s, k: s.score + (seed === 0 ? 0 : NOISE * noise(seed, s.gameId)) }));
   keyed.sort((a, b) => b.k - a.k || a.s.title.localeCompare(b.s.title));
   return keyed.slice(0, Math.max(1, opts.count ?? 3)).map((x) => x.s);
+}
+
+export interface CasePoolOptions {
+  /** Time you have tonight, in minutes. When set, only games with a known main-story length that fits stay in. */
+  minutes?: number | null;
+  /** Only games with this tag. */
+  tag?: string | null;
+  /** Also include unowned backlog games (the wishlist). */
+  includeWishlist?: boolean;
+}
+
+export interface CaseEntry {
+  gameId: number;
+  title: string;
+  /** Odds weight: the pick score, never below 1, so every game in the case can come up but higher scores more often. */
+  weight: number;
+  /** Length bucket label (e.g. "Short (under 10h)"), null when the length is unknown. */
+  bucket: string | null;
+  owned: boolean;
+  hltbMainMin: number | null;
+}
+
+/** The pick score as if the game were owned (what `pickScore` gives owned backlog games), so a wishlist game can sit in the case. */
+export function casePickScore(game: Game, settings: Settings): number {
+  const points = settings.priorityPoints[game.priority ?? "Unset"] ?? 0;
+  return points + (lengthBucket(game.hltbMainMin, settings)?.pickBonus ?? 0);
+}
+
+/**
+ * The games a "case" can open to: owned backlog games (plus the wishlist when asked), narrowed by the time and tag filters.
+ * Sorted by weight (highest first), then title. Pure; the random draw itself happens in the browser.
+ */
+export function casePool(data: TrackerData, settings: Settings, _today: string, opts: CasePoolOptions = {}): CaseEntry[] {
+  const minutes = opts.minutes != null && opts.minutes > 0 ? opts.minutes : null;
+  const wantTag = opts.tag?.trim() ? tagKey(opts.tag) : null;
+  const out: CaseEntry[] = [];
+  for (const g of data.games) {
+    if (!isBacklog(g) || (!g.owned && !opts.includeWishlist)) continue;
+    if (wantTag !== null && !g.tags.some((t) => tagKey(t) === wantTag)) continue;
+    if (minutes !== null && (g.hltbMainMin === null || g.hltbMainMin > minutes)) continue;
+    out.push({
+      gameId: g.id,
+      title: g.title,
+      weight: Math.max(casePickScore(g, settings), 1),
+      bucket: lengthBucket(g.hltbMainMin, settings)?.label ?? null,
+      owned: g.owned,
+      hltbMainMin: g.hltbMainMin,
+    });
+  }
+  return out.sort((a, b) => b.weight - a.weight || a.title.localeCompare(b.title));
 }
