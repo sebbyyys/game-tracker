@@ -23,9 +23,13 @@ COPY apps ./apps
 RUN pnpm --filter @gt/web build && pnpm --filter @gt/server build
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     pnpm --filter @gt/server deploy --prod --legacy /out
+# The runtime image is Alpine (musl), so fail the build if any native addon sneaks in (they were built for glibc).
+# Third-party source maps are dead weight; the app's own maps (main.js.map, cli.js.map) live in dist and are kept.
+RUN ! find /out/node_modules \( -name '*.node' -o -name '*.so' -o -name '*.so.*' \) | grep . \
+    && find /out/node_modules -name '*.map' -type f -delete
 
 # 3. Runtime
-FROM node:${NODE_VERSION}-bookworm-slim AS runtime
+FROM node:${NODE_VERSION}-alpine AS runtime
 ARG APP_VERSION=dev
 ENV NODE_ENV=production \
     APP_VERSION=${APP_VERSION} \
