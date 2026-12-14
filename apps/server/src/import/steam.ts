@@ -52,6 +52,8 @@ export interface SteamPreview {
   owned: number;
   /** Owned on Steam, not in the tracker. */
   add: (OwnedGame & { playedBefore: boolean })[];
+  /** Owned on Steam and already in the tracker (for browsing; not importable). */
+  tracked: (OwnedGame & { gameId: number })[];
   /** In the tracker without a Steam app; matched by title. */
   link: { gameId: number; title: string; appId: number; steamName: string }[];
   /** Tracked games (playing, completed, or with Steam play time) whose Steam achievements differ from the tracker's. */
@@ -223,7 +225,7 @@ export class SteamImporter {
       const matchOf = (o: OwnedGame): Game | undefined =>
         byApp.get(o.appId) ?? tracked.find((g) => g.steamAppId == null && rankTitle(g.title, o.name) === "exact") ?? tracked.find((g) => g.steamAppId == null && rankTitle(g.title, o.name) === "edition");
 
-      const preview: SteamPreview = { steamId, owned: owned.length, add: [], link: [], achievements: [], skipped: [] };
+      const preview: SteamPreview = { steamId, owned: owned.length, add: [], tracked: [], link: [], achievements: [], skipped: [] };
       const forAchievements: { game: Game; appId: number }[] = [];
       const linked = new Set<number>();
       for (const o of owned.sort((a, b) => a.name.localeCompare(b.name))) {
@@ -232,6 +234,7 @@ export class SteamImporter {
           preview.add.push({ ...o, playedBefore: o.playtimeMin >= 30 });
           continue;
         }
+        preview.tracked.push({ ...o, gameId: g.id });
         if (g.steamAppId == null && !linked.has(g.id)) {
           preview.link.push({ gameId: g.id, title: g.title, appId: o.appId, steamName: o.name });
           linked.add(g.id);

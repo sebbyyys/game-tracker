@@ -13,6 +13,7 @@ const PreviewModel = z
     steamId: z.string(),
     owned: z.number().int(),
     add: z.array(Owned.extend({ playedBefore: z.boolean() })),
+    tracked: z.array(Owned.extend({ gameId: z.number().int() })),
     link: z.array(z.object({ gameId: z.number().int(), title: z.string(), appId: z.number().int(), steamName: z.string() })),
     achievements: z.array(
       z.object({

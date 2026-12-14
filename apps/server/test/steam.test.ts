@@ -83,6 +83,7 @@ describe("Steam import", () => {
     const p = job.result!;
     expect(p.owned).toBe(4);
     expect(p.add.map((g) => [g.name, g.playedBefore])).toEqual([["Celeste", false], ["Portal 2", false]]);
+    expect(p.tracked.map((g) => [g.name, g.gameId === hades.id || g.gameId === hk.id])).toEqual([["Hades II", true], ["Hollow Knight", true]]);
     expect(p.link.map((l) => [l.title, l.appId])).toEqual([["Hades II", 1145350], ["Hollow Knight", 367520]]);
     expect(p.achievements).toHaveLength(1);
     expect(p.achievements[0]).toMatchObject({ title: "Hades II", tracked: 1 });

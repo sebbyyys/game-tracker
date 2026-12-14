@@ -1,14 +1,15 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type CSSProperties } from "react";
-import { SteamReview, achCounts, initialReview, summaryText, toApplyBody, type ReviewState } from "../steam/SteamReview.tsx";
+import { SteamReview, achCounts, extras, initialReview, toApplyBody, type ReviewState } from "../steam/SteamReview.tsx";
 import { api, ApiError, type Mutation } from "../../lib/api.ts";
-import { useSettings, useSteamConfigured } from "../../lib/queries.ts";
+import { undoActivity, useSettings, useSteamConfigured } from "../../lib/queries.ts";
 import { toast } from "../../lib/undo.ts";
 import type { SteamApplyBody, SteamJob, SteamPreview } from "../../lib/types.ts";
 import "../../styles/steam.css";
 import { Section, SRow } from "./common.tsx";
 
 interface Applied { added: number; linked: number; achievementsAdded: number; achievementsUpdated: number }
+type Done = Applied & { activityId: number; undone: boolean }
 const EXPIRED = "That preview expired, run it again.";
 
 /** Settings → Steam import: preview what would change, review it, then apply as one undoable change. */
@@ -23,7 +24,7 @@ export function SteamSection() {
   const [review, setReview] = useState<{ id: string; state: ReviewState } | null>(null);
   const [applying, setApplying] = useState(false);
   const [applyErr, setApplyErr] = useState<string | null>(null);
-  const [done, setDone] = useState<Applied | null>(null);
+  const [done, setDone] = useState<Done | null>(null);
 
   const job = useQuery({
     queryKey: ["steam-job", jobId],
@@ -63,7 +64,7 @@ export function SteamSection() {
       const m = await api<Mutation<Applied>>("/api/import/steam/apply", { method: "POST", json: body });
       await qc.invalidateQueries({ queryKey: ["data"] });
       const r = m.result;
-      setDone(r);
+      setDone({ ...r, activityId: m.activityId, undone: false });
       setJobId(null);
       setReview(null);
       toast(`Imported from Steam: ${r.added} added, ${r.linked} linked, ${r.achievementsAdded + r.achievementsUpdated} achievements.`, { activityId: m.activityId });
@@ -71,6 +72,17 @@ export function SteamSection() {
       setApplyErr(e instanceof ApiError && e.status === 404 ? EXPIRED : (e as Error).message);
     } finally {
       setApplying(false);
+    }
+  };
+
+  const undoImport = async () => {
+    if (!done) return;
+    try {
+      await undoActivity(done.activityId);
+      await qc.invalidateQueries({ queryKey: ["data"] });
+      setDone({ ...done, undone: true });
+    } catch (e) {
+      setApplyErr((e as Error).message);
     }
   };
 
@@ -110,8 +122,13 @@ export function SteamSection() {
       ) : null}
       {done ? (
         <div className="sv-done" role="status">
-          <h3 className="st-sub">Imported from Steam</h3>
-          <p>Added {done.added} {done.added === 1 ? "game" : "games"}, linked {done.linked}, marked {done.achievementsUpdated} achievements as unlocked and added {done.achievementsAdded}. You can undo this from the toast or the activity log.</p>
+          <h3 className="st-sub">{done.undone ? "Import undone" : "Imported from Steam"}</h3>
+          {done.undone ? <p>Nothing from that import is left in your tracker. Check your library again to start over.</p> : (
+            <>
+              <p>Added {done.added} {done.added === 1 ? "game" : "games"} to your backlog, linked {done.linked}, marked {done.achievementsUpdated} achievements as unlocked and added {done.achievementsAdded}.</p>
+              <button type="button" className="btn" onClick={() => void undoImport()}>Undo import</button>
+            </>
+          )}
         </div>
       ) : null}
       {preview && state ? (
@@ -119,9 +136,12 @@ export function SteamSection() {
           <p className="sv-owned">You own <b>{preview.owned}</b> games on Steam. Review what would change.</p>
           <SteamReview p={preview} s={state} platforms={platforms} set={(next) => setReview({ id: jobId!, state: next })} />
           <div className="sv-apply">
-            <span className="sv-sum" aria-live="polite">{summaryText(preview, state)}</span>
+            <span className="sv-sum" aria-live="polite">
+              <b>{state.add.size} selected</b>
+              {extras(preview, state) ? <span className="muted">{extras(preview, state)}</span> : null}
+            </span>
             {applyErr ? <span className="st-err" role="alert">{applyErr}</span> : null}
-            <button type="button" className="btn primary" disabled={applying || nothing} onClick={() => void apply()}>{applying ? "Applying…" : "Apply"}</button>
+            <button type="button" className="btn primary" disabled={applying || nothing} onClick={() => void apply()}>{applying ? "Applying…" : state.add.size > 0 ? `Add ${state.add.size} ${state.add.size === 1 ? "game" : "games"}` : "Apply"}</button>
           </div>
         </>
       ) : null}

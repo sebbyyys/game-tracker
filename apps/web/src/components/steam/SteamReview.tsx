@@ -1,8 +1,8 @@
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
-import { formatDuration } from "@gt/core";
 import { GameArt, type ArtGame } from "../GameArt.tsx";
 import { Icon } from "../ui.tsx";
+import { SteamPicker } from "./SteamPicker.tsx";
 import { useGameIndex } from "../../lib/queries.ts";
 import type { SteamApplyBody, SteamPreview } from "../../lib/types.ts";
 
@@ -55,16 +55,27 @@ export const summaryText = (p: SteamPreview, s: ReviewState) => {
   return parts.length ? parts.join(", ").replace(/^./, (c) => c.toUpperCase()) : "Nothing selected";
 };
 
-function Group({ id, title, count, total, help, onAll, onNone, children }: { id: string; title: string; count: number; total: number; help: string; onAll: () => void; onNone: () => void; children: ReactNode }) {
+/** What else Apply does besides adding games, for the action bar. */
+export const extras = (p: SteamPreview, s: ReviewState) => {
+  const parts: string[] = [];
+  if (s.link.size) parts.push(`link ${s.link.size}`);
+  const a = achCounts(p, s);
+  if (a.total) parts.push(`sync ${plural(a.total, "achievement")}`);
+  return parts.length ? `Also ${parts.join(" and ")}` : "";
+};
+
+function Group({ id, title, count, total, help, onAll, onNone, children }: { id: string; title: string; count: number; total: number; help: string; onAll?: () => void; onNone?: () => void; children: ReactNode }) {
   return (
     <section className="sv-group" aria-labelledby={`${id}-t`}>
       <div className="sv-ghead">
         <h3 id={`${id}-t`} className="st-sub">{title}</h3>
         <span className="sv-count">{count} of {total} selected</span>
-        <span className="sv-all">
-          <button type="button" className="btn ghost" onClick={onAll}>Select all</button>
-          <button type="button" className="btn ghost" onClick={onNone}>Select none</button>
-        </span>
+        {onAll && onNone ? (
+          <span className="sv-all">
+            <button type="button" className="btn ghost" onClick={onAll}>Select all</button>
+            <button type="button" className="btn ghost" onClick={onNone}>Select none</button>
+          </span>
+        ) : null}
       </div>
       <p className="muted sv-help">{help}</p>
       {children}
@@ -78,60 +89,11 @@ const toggle = <T,>(set: Set<T>, v: T) => {
   else n.add(v);
   return n;
 };
-const PAGE = 100;
 
 function AddGroup({ p, s, set, platforms }: { p: SteamPreview; s: ReviewState; set: (s: ReviewState) => void; platforms: string[] }) {
-  const [q, setQ] = useState("");
-  const [played, setPlayed] = useState(false);
-  const [shown, setShown] = useState(PAGE);
-  const rows = useMemo(() => {
-    const t = q.trim().toLowerCase();
-    return p.add.filter((g) => (!played || g.playtimeMin >= 60) && (!t || g.name.toLowerCase().includes(t)));
-  }, [p.add, q, played]);
-  const visible = rows.slice(0, shown);
-  const selectRows = (on: boolean) => {
-    const n = new Set(s.add);
-    for (const g of rows) on ? n.add(g.appId) : n.delete(g.appId);
-    set({ ...s, add: n });
-  };
   return (
-    <Group id="sv-add" title="Add to backlog" count={s.add.size} total={p.add.length} help="Games you own on Steam that you don't track yet. None are ticked, so pick the ones you want." onAll={() => selectRows(true)} onNone={() => selectRows(false)}>
-      {p.add.length === 0 ? (
-        <p className="muted">Everything you own on Steam is already in your tracker.</p>
-      ) : (
-        <>
-          <div className="sv-tools">
-            <div className="field sv-search">
-              <label htmlFor="sv-q">Search these games</label>
-              <input id="sv-q" type="search" className="inp" value={q} onChange={(e) => { setQ(e.target.value); setShown(PAGE); }} placeholder="Game name" />
-            </div>
-            <div className="field">
-              <label htmlFor="sv-plat">Platform for added games</label>
-              <select id="sv-plat" className="sel" value={s.platform} onChange={(e) => set({ ...s, platform: e.target.value })}>
-                <option value="">No platform</option>
-                {platforms.map((pl) => <option key={pl} value={pl}>{pl}</option>)}
-              </select>
-            </div>
-            <button type="button" className="chip" aria-pressed={played} onClick={() => { setPlayed(!played); setShown(PAGE); }}>Played 1h or more</button>
-          </div>
-          <p className="muted sv-help">Select all and none apply to the {rows.length} games shown by the search and filter.</p>
-          {rows.length === 0 ? <p className="muted">No games match.</p> : (
-            <ul className="sv-list">
-              {visible.map((g) => (
-                <li key={g.appId}>
-                  <label className="sv-item">
-                    <input type="checkbox" checked={s.add.has(g.appId)} onChange={() => set({ ...s, add: toggle(s.add, g.appId) })} />
-                    <GameArt game={{ id: -g.appId, title: g.name }} w={46} />
-                    <span className="sv-name">{g.name}</span>
-                    <span className="sv-meta">{g.playtimeMin > 0 ? formatDuration(g.playtimeMin) : "Not played"}</span>
-                  </label>
-                </li>
-              ))}
-            </ul>
-          )}
-          {rows.length > shown ? <button type="button" className="btn" onClick={() => setShown(shown + PAGE)}>Show {Math.min(PAGE, rows.length - shown)} more</button> : null}
-        </>
-      )}
+    <Group id="sv-add" title="Add to backlog" count={s.add.size} total={p.add.length} help="Games you own on Steam that you don't track yet. None are ticked, so pick the ones you want. They are added as owned games in your backlog.">
+      <SteamPicker p={p} selected={s.add} onSelect={(add) => set({ ...s, add })} platform={s.platform} onPlatform={(platform) => set({ ...s, platform })} platforms={platforms} />
     </Group>
   );
 }

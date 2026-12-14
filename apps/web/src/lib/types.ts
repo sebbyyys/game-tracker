@@ -53,6 +53,7 @@ export interface SteamPreview {
   steamId: string;
   owned: number;
   add: { appId: number; name: string; playtimeMin: number; lastPlayedOn: string | null; playedBefore: boolean }[];
+  tracked: { gameId: number; appId: number; name: string; playtimeMin: number; lastPlayedOn: string | null }[];
   link: { gameId: number; title: string; appId: number; steamName: string }[];
   achievements: {
     gameId: number;
