@@ -1,7 +1,7 @@
 import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
 import { backlogRow, completedRow, computeDashboard, playingRow, rankPicks, type Game } from "@gt/core";
 import type { AppEnv } from "../http/context.ts";
-import { BacklogViewModel, CompletedViewModel, DashboardModel, PlayingViewModel } from "../http/models.ts";
+import { viewGame, BacklogViewModel, CompletedViewModel, DashboardModel, PlayingViewModel } from "../http/models.ts";
 import { errorResponses, IsoDate, json } from "../http/schemas.ts";
 import { getSettings, listGames, loadTrackerData } from "../services/index.ts";
 
@@ -44,7 +44,11 @@ export function registerStatsRoutes(app: OpenAPIHono<AppEnv>) {
       const pos = (g: Game) => order.get(g.id) ?? Number.MAX_SAFE_INTEGER;
       const rows = [...games]
         .sort((a, b) => pos(a) - pos(b))
-        .map((game) => ({ game, row: backlogRow(game, settings, day, byId) }));
+        .map((game) => {
+          // Title, times and priority are already on `game`; the row keeps only what the table computes.
+          const { title: _t, priority: _p, hltbMainMin: _m, hltbExtraMin: _e, hltb100Min: _h, ...row } = backlogRow(game, settings, day, byId);
+          return { game: viewGame(game), row };
+        });
       return c.json({ today: day, rows }, 200);
     },
   );
@@ -67,7 +71,7 @@ export function registerStatsRoutes(app: OpenAPIHono<AppEnv>) {
         .flatMap((playthrough) => {
           const game = gameById.get(playthrough.gameId);
           return playthrough.active && game?.status === "playing"
-            ? [{ game, playthrough, row: playingRow(playthrough, game, settings, day) }]
+            ? [{ game: viewGame(game), playthrough, row: playingRow(playthrough, game, settings, day) }]
             : [];
         })
         .sort(
@@ -101,12 +105,12 @@ export function registerStatsRoutes(app: OpenAPIHono<AppEnv>) {
           .sort((a, b) => b.completedOn.localeCompare(a.completedOn) || b.id - a.id)
           .map((completion) => {
             const game = gameById.get(completion.gameId)!;
-            return { game, completion, row: completedRow(completion, game, settings, day, data.achievements) };
+            return { game: viewGame(game), completion, row: completedRow(completion, game, settings, day, data.achievements) };
           }),
         ...data.games
           .filter((g) => g.status === "completed" && !withRecord.has(g.id))
           .sort((a, b) => a.title.localeCompare(b.title))
-          .map((game) => ({ game, completion: null, row: null })),
+          .map((game) => ({ game: viewGame(game), completion: null, row: null })),
       ];
       return c.json({ today: day, rows }, 200);
     },

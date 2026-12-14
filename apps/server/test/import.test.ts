@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { eq, sql } from "drizzle-orm";
-import { planSeedImport } from "@gt/core";
+import { planSeedImport } from "@gt/core/server";
 import { schema, type Db, type DbHandle } from "../src/db/client.ts";
 import { applyImportPlan } from "../src/import/write.ts";
 import { seedExamplesIfEmpty } from "../src/import/examples.ts";

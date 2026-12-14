@@ -24,7 +24,7 @@ import {
   TARGETS,
   parseDuration,
   type SeedFile,
-} from "@gt/core";
+} from "@gt/core/server";
 
 export type SheetTab = "Backlog" | "Now Playing" | "Completed" | "Achievements" | "Lookup";
 export const SHEET_TABS: readonly SheetTab[] = ["Backlog", "Now Playing", "Completed", "Achievements", "Lookup"];

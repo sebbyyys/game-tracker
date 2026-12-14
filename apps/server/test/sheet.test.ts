@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import writeXlsxFile from "write-excel-file/node";
-import { planSeedImport } from "@gt/core";
+import { planSeedImport } from "@gt/core/server";
 import {
   normalizeHeader,
   parseSheetExport,

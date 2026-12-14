@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { DEFAULT_SETTINGS, planSeedImport } from "@gt/core";
+import { DEFAULT_SETTINGS, planSeedImport } from "@gt/core/server";
 import type { Db } from "../db/client.ts";
 import { meta, settings } from "../db/schema.ts";
 import examples from "./examples-data.json" with { type: "json" };

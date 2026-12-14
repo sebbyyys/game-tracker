@@ -72,6 +72,23 @@ export async function listGames(db: Db, filter: GameFilter = {}): Promise<Game[]
   return rows.map(toGame);
 }
 
+export interface Counts {
+  backlog: number;
+  playing: number;
+  completed: number;
+  lookupPending: number;
+}
+
+/** The sidebar numbers: games per status (deleted ones excluded) and lookup items still waiting for times. */
+export async function getCounts(db: Db): Promise<Counts> {
+  const [byStatus, pending] = await Promise.all([
+    db.select({ status: games.status, n: sql<number>`count(*)::int` }).from(games).where(isNull(games.deletedAt)).groupBy(games.status),
+    db.select({ n: sql<number>`count(*)::int` }).from(schema.lookupItems).where(eq(schema.lookupItems.status, "Pending")),
+  ]);
+  const n = (s: string) => byStatus.find((r) => r.status === s)?.n ?? 0;
+  return { backlog: n("backlog"), playing: n("playing"), completed: n("completed"), lookupPending: pending[0]?.n ?? 0 };
+}
+
 export async function getGame(db: Db | Tx, id: number): Promise<GameDetail> {
   const g = await requireGameRow(db, id);
   const pts = await db

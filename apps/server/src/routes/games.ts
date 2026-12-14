@@ -4,7 +4,9 @@ import { sourceOf, type AppEnv } from "../http/context.ts";
 import {
   CompleteResultModel,
   CompletionModel,
+  CountsModel,
   GameDetailModel,
+  GameIndexItemModel,
   GameModel,
   PlaythroughModel,
   SessionResultModel,
@@ -19,6 +21,7 @@ import {
   deleteGame,
   deletePlaythrough,
   deleteSession,
+  getCounts,
   getGame,
   listGames,
   loadTrackerData,
@@ -197,6 +200,46 @@ export function registerGamesRoutes(app: OpenAPIHono<AppEnv>) {
       else if (missing) list = list.filter((g) => !g[missing]);
       return c.json(list, 200);
     },
+  );
+
+  // Registered before /api/games/{id} so "index" is never read as an id.
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/api/games/index",
+      tags: ["Games"],
+      summary: "Game index",
+      description: "Every game reduced to id, title, status, HLTB main time and art fields (about a fifth of the size of GET /api/games). For search lists and pickers.",
+      responses: { 200: json(z.array(GameIndexItemModel)), 401: e401 },
+    }),
+    async (c) => {
+      const list = await listGames(c.get("deps").db);
+      return c.json(
+        list.map((g) => ({
+          id: g.id,
+          title: g.title,
+          status: g.status,
+          hltbMainMin: g.hltbMainMin,
+          steamAppId: g.steamAppId,
+          artStatus: g.artStatus,
+          artVersion: g.artVersion,
+          artKinds: g.artKinds,
+        })),
+        200,
+      );
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/api/counts",
+      tags: ["Stats"],
+      summary: "Sidebar counts",
+      description: "Games per status (backlog, playing, completed) and pending lookup items: four COUNT queries, no calculations.",
+      responses: { 200: json(CountsModel), 401: e401 },
+    }),
+    async (c) => c.json(await getCounts(c.get("deps").db), 200),
   );
 
   app.openapi(

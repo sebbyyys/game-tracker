@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
-import { DEFAULT_SETTINGS } from "@gt/core";
+import { DEFAULT_SETTINGS } from "@gt/core/server";
 import { schema, type Db, type DbHandle } from "../src/db/client.ts";
 import { listActivity } from "../src/activity.ts";
 import {

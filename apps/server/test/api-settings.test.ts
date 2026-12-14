@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { DEFAULT_SETTINGS } from "@gt/core";
+import { DEFAULT_SETTINGS } from "@gt/core/server";
 import { testApp } from "./app-helpers.ts";
 
 type T = Awaited<ReturnType<typeof testApp>>;

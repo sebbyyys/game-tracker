@@ -9,7 +9,7 @@ import {
   type PlannedGame,
   type PlannedLookup,
   type PlannedPlaythrough,
-} from "@gt/core";
+} from "@gt/core/server";
 import type { Db, Tx } from "../db/client.ts";
 import {
   achievements,

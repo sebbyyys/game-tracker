@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { planSeedImport } from "@gt/core";
+import { planSeedImport } from "@gt/core/server";
 import { applyImportPlan } from "../src/import/write.ts";
 import { testApp } from "./app-helpers.ts";
 

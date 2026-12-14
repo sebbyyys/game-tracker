@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { DEFAULT_SETTINGS, settingsSchema, type Settings } from "@gt/core";
+import { DEFAULT_SETTINGS, settingsSchema, type Settings } from "@gt/core/server";
 import { record, toJsonRow, type ActivitySource, type Mutation, type UndoOp } from "../activity.ts";
 import type { Db, Tx } from "../db/client.ts";
 import * as schema from "../db/schema.ts";

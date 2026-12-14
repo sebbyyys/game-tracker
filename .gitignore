@@ -12,3 +12,4 @@ pgdata/
 coverage/
 # Local dev config with machine-specific paths
 .claude/
+.work/

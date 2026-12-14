@@ -3,7 +3,7 @@ import { basename, join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
 import type { Context } from "hono";
-import { planSeedImport, type ImportPlan } from "@gt/core";
+import { planSeedImport, type ImportPlan } from "@gt/core/server";
 import { exportBackup, restoreBackup } from "../backup/json.ts";
 import { BACKUP_FILE_RE } from "../backup/scheduler.ts";
 import { sourceOf, type AppEnv } from "../http/context.ts";

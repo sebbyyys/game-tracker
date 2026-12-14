@@ -4,6 +4,7 @@ import { secureHeaders } from "hono/secure-headers";
 import { bodyLimit } from "hono/body-limit";
 import { requireAuth } from "./auth/middleware.ts";
 import type { AppDeps, AppEnv } from "./http/context.ts";
+import { compression } from "./http/compress.ts";
 import { onError, validationHook, apiError } from "./http/errors.ts";
 import { registerAchievementsRoutes } from "./routes/achievements.ts";
 import { registerActivityRoutes } from "./routes/activity.ts";
@@ -49,6 +50,9 @@ export function createApp(deps: AppDeps) {
       referrerPolicy: "same-origin",
     }),
   );
+
+  // Brotli/gzip for JSON and other text over ~1 KB. (The UI's static files are precompressed; see main.ts.)
+  api.use("*", compression());
 
   api.get("/healthz", async (c) => {
     try {

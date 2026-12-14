@@ -6,9 +6,11 @@ import type {
   AuthStatus,
   BacklogView,
   CompletedView,
+  Counts,
   Dashboard,
   EnrichStatus,
   Game,
+  GameIndexItem,
   GameDetail,
   LookupItem,
   Achievement,
@@ -27,13 +29,15 @@ export const queryClient = new QueryClient({
   },
 });
 
-/** Query keys: every mutation invalidates ["data"], so all derived numbers recalculate. */
+/** Query keys. Unless a mutation says which parts it touches (see lib/actions.ts), it invalidates all of ["data"]. */
 export const keys = {
   auth: ["auth"] as const,
   stats: (year?: number) => ["data", "stats", year ?? "default"] as const,
   backlog: ["data", "views", "backlog"] as const,
   playing: ["data", "views", "playing"] as const,
   completed: ["data", "views", "completed"] as const,
+  counts: ["data", "counts"] as const,
+  gameIndex: ["data", "gameIndex"] as const,
   games: (q?: string) => ["data", "games", q ?? ""] as const,
   game: (id: number) => ["data", "game", id] as const,
   achievements: (gameId?: number) => ["data", "achievements", gameId ?? "all"] as const,
@@ -52,12 +56,40 @@ export const keys = {
   backups: ["data", "backups"] as const,
 };
 
-export const useAuthStatus = () => useQuery({ queryKey: keys.auth, queryFn: () => api<AuthStatus>("/api/auth/status"), staleTime: 60_000 });
-export const useStats = (year?: number) => useQuery({ queryKey: keys.stats(year), queryFn: () => api<Dashboard>("/api/stats", { query: { year } }) });
-export const useBacklog = () => useQuery({ queryKey: keys.backlog, queryFn: () => api<BacklogView>("/api/views/backlog") });
-export const usePlaying = () => useQuery({ queryKey: keys.playing, queryFn: () => api<PlayingView>("/api/views/playing") });
-export const useCompleted = () => useQuery({ queryKey: keys.completed, queryFn: () => api<CompletedView>("/api/views/completed") });
-export const useGames = (q?: string) => useQuery({ queryKey: keys.games(q), queryFn: () => api<Game[]>("/api/games", { query: { q } }) });
+/** Query option builders, shared by the hooks and by prefetching (route loaders, hover), so both use the same key and fetcher. */
+export const queryOptions = {
+  auth: () => ({ queryKey: keys.auth, queryFn: () => api<AuthStatus>("/api/auth/status"), staleTime: 60_000 }),
+  stats: (year?: number) => ({ queryKey: keys.stats(year), queryFn: () => api<Dashboard>("/api/stats", { query: { year } }) }),
+  counts: () => ({ queryKey: keys.counts, queryFn: () => api<Counts>("/api/counts") }),
+  backlog: () => ({ queryKey: keys.backlog, queryFn: () => api<BacklogView>("/api/views/backlog") }),
+  playing: () => ({ queryKey: keys.playing, queryFn: () => api<PlayingView>("/api/views/playing") }),
+  completed: () => ({ queryKey: keys.completed, queryFn: () => api<CompletedView>("/api/views/completed") }),
+  games: (q?: string) => ({ queryKey: keys.games(q), queryFn: () => api<Game[]>("/api/games", { query: { q } }) }),
+  /** Titles rarely change, and a mutation that renames or adds a game invalidates it, so it can stay fresh for minutes. */
+  gameIndex: () => ({ queryKey: keys.gameIndex, queryFn: () => api<GameIndexItem[]>("/api/games/index"), staleTime: 5 * 60_000 }),
+  settings: () => ({ queryKey: keys.settings, queryFn: () => api<SettingsWithEffective>("/api/settings") }),
+  lookup: (status?: string) => ({ queryKey: keys.lookup(status), queryFn: () => api<LookupItem[]>("/api/lookup", { query: { status } }) }),
+  achievements: (gameId?: number) => ({ queryKey: keys.achievements(gameId), queryFn: () => api<Achievement[]>("/api/achievements", { query: { gameId } }) }),
+  achievementSummary: () => ({ queryKey: keys.achievementSummary, queryFn: () => api<AchievementSummaryRow[]>("/api/achievements/summary") }),
+  sessions: (f: { from?: string; to?: string; gameId?: number } = {}) => ({ queryKey: keys.sessions(f), queryFn: () => api<SessionItem[]>("/api/sessions", { query: f }) }),
+  wrappedYears: () => ({ queryKey: keys.wrappedYears, queryFn: () => api<{ years: number[]; current: number }>("/api/wrapped") }),
+};
+
+export const useAuthStatus = () => useQuery(queryOptions.auth());
+export const useStats = (year?: number) => useQuery(queryOptions.stats(year));
+/** The sidebar numbers (`/api/counts`): `{ backlog, playing, completed, lookupPending }`. Tiny, so it is fine on every page. */
+export const useCounts = () => useQuery(queryOptions.counts());
+export const useBacklog = () => useQuery(queryOptions.backlog());
+export const usePlaying = () => useQuery(queryOptions.playing());
+export const useCompleted = () => useQuery(queryOptions.completed());
+export const useGames = (q?: string) => useQuery(queryOptions.games(q));
+/**
+ * Every game as `{ id, title, status, hltbMainMin, steamAppId, artStatus, artVersion, artKinds }` (about a fifth of `useGames`).
+ * For search lists and pickers. Pass `enabled: false` until it is needed (a closed palette).
+ */
+export const useGameIndex = ({ enabled = true }: { enabled?: boolean } = {}) => useQuery({ ...queryOptions.gameIndex(), enabled });
+/** Warm the game index (hover or focus on the search button) so the first Ctrl+K opens with data. */
+export const prefetchGameIndex = (qc: QueryClient = queryClient) => qc.prefetchQuery(queryOptions.gameIndex());
 /** `pollArt`: while the game's art is still being looked up, refetch every 3 seconds. */
 export const useGame = (id: number | null, pollArt = false) =>
   useQuery({
@@ -77,13 +109,10 @@ export const useEnrich = () =>
     staleTime: 30_000,
     refetchInterval: (q) => (q.state.data?.enabled && (q.state.data.queued > 0 || q.state.data.paused) ? 5000 : false),
   });
-export const useAchievements = (gameId?: number) =>
-  useQuery({ queryKey: keys.achievements(gameId), queryFn: () => api<Achievement[]>("/api/achievements", { query: { gameId } }) });
-export const useAchievementSummary = () =>
-  useQuery({ queryKey: keys.achievementSummary, queryFn: () => api<AchievementSummaryRow[]>("/api/achievements/summary") });
-export const useLookup = (status?: string) =>
-  useQuery({ queryKey: keys.lookup(status), queryFn: () => api<LookupItem[]>("/api/lookup", { query: { status } }) });
-export const useSettings = () => useQuery({ queryKey: keys.settings, queryFn: () => api<SettingsWithEffective>("/api/settings") });
+export const useAchievements = (gameId?: number) => useQuery(queryOptions.achievements(gameId));
+export const useAchievementSummary = () => useQuery(queryOptions.achievementSummary());
+export const useLookup = (status?: string) => useQuery(queryOptions.lookup(status));
+export const useSettings = () => useQuery(queryOptions.settings());
 export const useActivity = () =>
   useQuery({ queryKey: keys.activity, queryFn: () => api<{ items: ActivityItem[]; nextBefore: number | null }>("/api/activity", { query: { limit: 50 } }) });
 
@@ -97,8 +126,7 @@ export const useActivityFiltered = (f: ActivityFilter) =>
 /** All tags with how many games use each, most used first. */
 export const useTags = () => useQuery({ queryKey: keys.tags, queryFn: () => api<TagCount[]>("/api/tags"), staleTime: 60_000 });
 /** Logged play sessions, newest first. Dates are inclusive yyyy-mm-dd. */
-export const useSessions = (f: { from?: string; to?: string; gameId?: number } = {}) =>
-  useQuery({ queryKey: keys.sessions(f), queryFn: () => api<SessionItem[]>("/api/sessions", { query: f }) });
+export const useSessions = (f: { from?: string; to?: string; gameId?: number } = {}) => useQuery(queryOptions.sessions(f));
 
 export interface PickQuery {
   /** Minutes available tonight. */
@@ -111,7 +139,7 @@ export interface PickQuery {
 }
 export const usePick = (o: PickQuery, enabled = true) =>
   useQuery({ queryKey: keys.pick(o), queryFn: () => api<PickSuggestion[]>("/api/pick", { query: { ...o } }), enabled, placeholderData: (prev) => prev });
-export const useWrappedYears = () => useQuery({ queryKey: keys.wrappedYears, queryFn: () => api<{ years: number[]; current: number }>("/api/wrapped") });
+export const useWrappedYears = () => useQuery(queryOptions.wrappedYears());
 export const useWrapped = (year: number) => useQuery({ queryKey: keys.wrapped(year), queryFn: () => api<Wrapped>(`/api/wrapped/${year}`) });
 export const useSteamConfigured = () =>
   useQuery({ queryKey: keys.steam, queryFn: () => api<{ configured: boolean }>("/api/import/steam"), staleTime: 5 * 60_000 });

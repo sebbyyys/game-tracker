@@ -2,13 +2,26 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 import { formatDuration, type Recommend, type Target } from "@gt/core";
 import { api, type Mutation } from "./api.ts";
+import { canPatchOptimistically, invalidateData, optimisticAddSession, optimisticUpdateGame, SKIP, type Optimistic, type Skip } from "./optimistic.ts";
 import { keys } from "./queries.ts";
 import type { Completion, EnrichBody, Game, GameDetail, Playthrough } from "./types.ts";
 import { toast, type ToastAction } from "./undo.ts";
 
+/** What a write knows about itself, attached to its request promise (see `tag`): which parts of the cache it can't touch, and how to show it early. */
+interface ActionMeta {
+  skip?: Skip;
+  optimistic?: Optimistic;
+}
+const metaOf = new WeakMap<Promise<unknown>, ActionMeta>();
+const tag = <P extends Promise<unknown>>(p: P, m: ActionMeta): P => (metaOf.set(p, m), p);
+
 /**
- * Every write goes through `run`: it calls the API, refreshes all data, and shows a toast
+ * Every write goes through `run`: it calls the API, refreshes the data it touched, and shows a toast
  * with Undo (the server records the change in the activity log). Errors become an error toast.
+ *
+ * Calls built with `actions.*` carry hints: a narrower refresh (a time log doesn't refetch the backlog) and, for
+ * "add time" and priority/owned edits, an optimistic update that shows at once, rolls back on error and settles with a
+ * background refetch (the toast then doesn't wait for it). Any other `fn` refreshes everything as before.
  */
 export function useRunAction() {
   const qc = useQueryClient();
@@ -20,12 +33,22 @@ export function useRunAction() {
       action?: (r: T) => ToastAction | undefined,
     ): Promise<T | undefined> => {
       setBusy(true);
+      let rollback: (() => void) | undefined;
+      let skip: Skip | undefined;
       try {
-        const m = await fn();
-        await qc.invalidateQueries({ queryKey: ["data"] });
+        const request = fn();
+        request.catch(() => {}); // handled below; keeps a fast failure from looking unhandled while the patch is applied
+        const meta = metaOf.get(request);
+        skip = meta?.skip;
+        if (meta?.optimistic) rollback = await meta.optimistic(qc);
+        const m = await request;
+        if (rollback) void invalidateData(qc, skip); // settle in the background, the screen is already right
+        else await invalidateData(qc, skip);
         toast(typeof message === "function" ? message(m.result) : message, { activityId: m.activityId, action: action?.(m.result) });
         return m.result;
       } catch (e) {
+        rollback?.();
+        if (rollback) void invalidateData(qc, skip);
         toast((e as Error).message, { tone: "error" });
         return undefined;
       } finally {
@@ -40,20 +63,32 @@ export function useRunAction() {
 /** API calls for the lifecycle and common edits (durations in minutes). */
 export const actions = {
   addSession: (playthroughId: number, minutes: number, playedOn?: string) =>
-    api<Mutation<{ playthrough: Playthrough }>>(`/api/playthroughs/${playthroughId}/sessions`, { method: "POST", json: { duration: minutes, playedOn } }),
+    tag(api<Mutation<{ playthrough: Playthrough }>>(`/api/playthroughs/${playthroughId}/sessions`, { method: "POST", json: { duration: minutes, playedOn } }), {
+      skip: SKIP.session,
+      // Only a log for today can be shown early; a backdated one moves "last played" differently.
+      optimistic: playedOn === undefined ? optimisticAddSession(playthroughId, minutes) : undefined,
+    }),
   start: (gameId: number, body: { target: Target; platform?: string | null; startedOn?: string; clockStart?: number }) =>
-    api<Mutation<{ game: Game; playthrough: Playthrough }>>(`/api/games/${gameId}/start`, { method: "POST", json: body }),
+    tag(api<Mutation<{ game: Game; playthrough: Playthrough }>>(`/api/games/${gameId}/start`, { method: "POST", json: body }), { skip: SKIP.lifecycle }),
   complete: (
     gameId: number,
     body: { completedOn?: string; played?: number; score?: number | null; hundredPercent?: boolean; recommend?: Recommend | null; notes?: string | null },
-  ) => api<Mutation<{ game: Game; completion: Completion }>>(`/api/games/${gameId}/complete`, { method: "POST", json: body }),
-  toBacklog: (gameId: number) => api<Mutation<{ game: Game }>>(`/api/games/${gameId}/backlog`, { method: "POST" }),
-  updateGame: (gameId: number, patch: Record<string, unknown>) => api<Mutation<Game>>(`/api/games/${gameId}`, { method: "PATCH", json: patch }),
-  deleteGame: (gameId: number) => api<Mutation<Game>>(`/api/games/${gameId}`, { method: "DELETE" }),
-  createGame: (body: Record<string, unknown>) => api<Mutation<Game>>("/api/games", { method: "POST", json: body }),
-  bulkUpdate: (ids: number[], patch: Record<string, unknown>) => api<Mutation<Game[]>>("/api/games/bulk", { method: "POST", json: { ids, patch } }),
-  updatePlaythrough: (id: number, patch: Record<string, unknown>) => api<Mutation<Playthrough>>(`/api/playthroughs/${id}`, { method: "PATCH", json: patch }),
-  updateCompletion: (id: number, patch: Record<string, unknown>) => api<Mutation<Completion>>(`/api/completions/${id}`, { method: "PATCH", json: patch }),
+  ) => tag(api<Mutation<{ game: Game; completion: Completion }>>(`/api/games/${gameId}/complete`, { method: "POST", json: body }), { skip: SKIP.lifecycle }),
+  toBacklog: (gameId: number) => tag(api<Mutation<{ game: Game }>>(`/api/games/${gameId}/backlog`, { method: "POST" }), { skip: SKIP.lifecycle }),
+  updateGame: (gameId: number, patch: Record<string, unknown>) =>
+    tag(api<Mutation<Game>>(`/api/games/${gameId}`, { method: "PATCH", json: patch }), {
+      // A change of status can't come through here, so counts stay; priority and owned show at once.
+      skip: SKIP.game,
+      optimistic: canPatchOptimistically(patch) ? optimisticUpdateGame(gameId, patch as { priority?: Game["priority"]; owned?: boolean }) : undefined,
+    }),
+  deleteGame: (gameId: number) => tag(api<Mutation<Game>>(`/api/games/${gameId}`, { method: "DELETE" }), { skip: SKIP.lifecycle }),
+  createGame: (body: Record<string, unknown>) => tag(api<Mutation<Game>>("/api/games", { method: "POST", json: body }), { skip: SKIP.lifecycle }),
+  bulkUpdate: (ids: number[], patch: Record<string, unknown>) =>
+    tag(api<Mutation<Game[]>>("/api/games/bulk", { method: "POST", json: { ids, patch } }), { skip: SKIP.game }),
+  updatePlaythrough: (id: number, patch: Record<string, unknown>) =>
+    tag(api<Mutation<Playthrough>>(`/api/playthroughs/${id}`, { method: "PATCH", json: patch }), { skip: SKIP.playthrough }),
+  updateCompletion: (id: number, patch: Record<string, unknown>) =>
+    tag(api<Mutation<Completion>>(`/api/completions/${id}`, { method: "PATCH", json: patch }), { skip: SKIP.completion }),
 };
 
 /** "+1h" → toast text: "Added 1h 00m to Hades." */
@@ -72,7 +107,7 @@ export function useEnrichAction() {
       try {
         const g = await api<Game>(`/api/games/${gameId}/enrich`, { method: "POST", json: body });
         qc.setQueryData<GameDetail>(keys.game(gameId), (old) => (old ? { ...old, game: g } : old));
-        await qc.invalidateQueries({ queryKey: ["data"] });
+        await invalidateData(qc);
         if (message) toast(message);
         return true;
       } catch (e) {

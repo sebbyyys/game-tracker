@@ -1,6 +1,6 @@
 import type {
   Achievement,
-  BacklogRow,
+  BacklogRow as CoreBacklogRow,
   Completion,
   CompletedRow,
   Dashboard,
@@ -13,7 +13,20 @@ import type {
   Wrapped,
 } from "@gt/core";
 
-export type { Achievement, BacklogRow, Completion, CompletedRow, Dashboard, Game, LookupItem, PickSuggestion, Playthrough, PlayingRow, Settings, Wrapped };
+export type { Achievement, Completion, CompletedRow, Dashboard, Game, LookupItem, PickSuggestion, Playthrough, PlayingRow, Settings, Wrapped };
+
+/**
+ * A game as the table views (`/api/views/*`) carry it: no genre, notes, links, HLTB main + extra, origin or added date.
+ * Those come from `useGame(id)` (`/api/games/{id}`) when a drawer opens.
+ */
+export type ViewGame = Omit<Game, "genre" | "notes" | "backloggdUrl" | "hltbUrl" | "hltbExtraMin" | "origin" | "addedOn">;
+/**
+ * TRANSITION: until the table and dialog components take `ViewGame` instead of `Game`, the view rows below are typed `Game`
+ * so their props still compile. The slimmed fields (see ViewGame) are absent at runtime: never read them from a view row.
+ */
+export type ViewRowGame = Game;
+/** Backlog row without what `game` already says (title, priority and the HLTB times). */
+export type BacklogRow = Omit<CoreBacklogRow, "title" | "priority" | "hltbMainMin" | "hltbExtraMin" | "hltb100Min">;
 
 /** GET /api/sessions: one logged "+ time", with its game. */
 export interface SessionItem {
@@ -88,15 +101,35 @@ export interface GameDetail {
 
 export interface BacklogView {
   today: string;
-  rows: { game: Game; row: BacklogRow }[];
+  rows: { game: ViewRowGame; row: BacklogRow }[];
 }
 export interface PlayingView {
   today: string;
-  rows: { game: Game; playthrough: Playthrough; row: PlayingRow }[];
+  rows: { game: ViewRowGame; playthrough: Playthrough; row: PlayingRow }[];
 }
 export interface CompletedView {
   today: string;
-  rows: { game: Game; completion: Completion | null; row: CompletedRow | null }[];
+  rows: { game: ViewRowGame; completion: Completion | null; row: CompletedRow | null }[];
+}
+
+/** GET /api/counts: the sidebar numbers. */
+export interface Counts {
+  backlog: number;
+  playing: number;
+  completed: number;
+  lookupPending: number;
+}
+
+/** GET /api/games/index: search lists and pickers. */
+export interface GameIndexItem {
+  id: number;
+  title: string;
+  status: Game["status"];
+  hltbMainMin: number | null;
+  steamAppId: number | null;
+  artStatus: Game["artStatus"];
+  artVersion: number;
+  artKinds: Game["artKinds"];
 }
 
 export interface AchievementSummaryRow {

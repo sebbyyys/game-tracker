@@ -3,19 +3,44 @@
  * - Caches the app shell only (the page and its hashed assets). API data is never cached here,
  *   so numbers are always live; offline, the app opens and says it can't reach the server.
  * - Scope is the folder this file is served from, so it works on a subdomain or under BASE_PATH.
+ * - The build lists every hashed JS/CSS/font file in precache-manifest.json; install downloads the ones not
+ *   cached yet, so after the first visit every page (and the offline shell) opens without the network.
  * - The server replaces the version below on each release; a new version drops the old caches.
  */
 const VERSION = "__GT_VERSION__";
 const SHELL = `gt-shell-${VERSION}`;
-const ASSETS = `gt-assets-${VERSION}`;
+// Hashed files never change, so this cache outlives releases; each install drops entries the new build no longer lists.
+const ASSETS = "gt-assets";
 const BASE = new URL("./", self.location.href).pathname; // e.g. "/" or "/games/"
 const PRECACHE = ["./", "./favicon.svg", "./boot.js", "./manifest.webmanifest", "./icon-192.png"];
+
+/** Downloads the build's hashed files into ASSETS. Best effort: a failure only means they are fetched on first use. */
+async function precacheAssets() {
+  try {
+    const res = await fetch("./precache-manifest.json", { cache: "reload" });
+    if (!res.ok) return;
+    const files = (await res.json()).filter((f) => typeof f === "string" && f.startsWith("assets/"));
+    const cache = await caches.open(ASSETS);
+    const wanted = new Set(files.map((f) => new URL(f, self.location.href).href));
+    await Promise.allSettled(
+      [...wanted].map(async (url) => {
+        if (await cache.match(url)) return;
+        const r = await fetch(url);
+        if (r.ok) await cache.put(url, r);
+      }),
+    );
+    for (const req of await cache.keys()) if (!wanted.has(req.url)) await cache.delete(req);
+  } catch {
+    /* offline or server restarting: skip */
+  }
+}
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
       .open(SHELL)
       .then((c) => c.addAll(PRECACHE))
+      .then(precacheAssets)
       .then(() => self.skipWaiting()),
   );
 });

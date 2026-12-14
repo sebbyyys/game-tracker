@@ -53,6 +53,39 @@ export const GameModel = z
   })
   .openapi("Game");
 
+/** What the UI tables read. Views are UI-only; the full Game (notes, links, genre...) comes from /api/games and /api/games/{id}. */
+export const VIEW_GAME_OMIT = { genre: true, notes: true, backloggdUrl: true, hltbUrl: true, hltbExtraMin: true, origin: true, addedOn: true } as const;
+export const ViewGameModel = GameModel.omit(VIEW_GAME_OMIT).openapi("ViewGame", {
+  description: "A game as the table views carry it: the Game fields minus genre, notes, links, HLTB main + extra, origin and added date.",
+});
+/** Drop the fields a table view never shows (the web app asks /api/games/{id} for the rest). */
+export function viewGame<G extends object>(g: G) {
+  const { genre: _a, notes: _b, backloggdUrl: _c, hltbUrl: _d, hltbExtraMin: _e, origin: _f, addedOn: _g, ...rest } = g as G & Record<string, unknown>;
+  return rest as Omit<G, keyof typeof VIEW_GAME_OMIT>;
+}
+
+export const GameIndexItemModel = z
+  .object({
+    id: z.number().int(),
+    title: z.string(),
+    status: z.enum(STATUSES),
+    hltbMainMin: nMin,
+    steamAppId: z.number().int().nullable(),
+    artStatus: z.enum(ART_STATUSES).nullable(),
+    artVersion: z.number().int(),
+    artKinds: z.array(z.enum(ART_KINDS)),
+  })
+  .openapi("GameIndexItem", { description: "A game reduced to what search lists and pickers need." });
+
+export const CountsModel = z
+  .object({
+    backlog: z.number().int(),
+    playing: z.number().int(),
+    completed: z.number().int(),
+    lookupPending: z.number().int().openapi({ description: "Lookup items with status Pending (waiting for HowLongToBeat times)." }),
+  })
+  .openapi("Counts", { description: "The numbers shown beside the sidebar sections." });
+
 export const PlaySessionModel = z
   .object({ id: z.number().int(), playthroughId: z.number().int(), playedOn: IsoDate, minutes: Minutes, note: nStr })
   .openapi("PlaySession");
@@ -154,13 +187,8 @@ const nInt = z.number().int().nullable();
 export const BacklogRowModel = z
   .object({
     gameId: z.number().int(),
-    title: z.string(),
     owned: z.boolean(),
     wishlist: z.boolean().openapi({ description: "In the backlog but not owned" }),
-    priority: priorityKey,
-    hltbMainMin: nMin,
-    hltbExtraMin: nMin,
-    hltb100Min: nMin,
     lengthBucket: nStr,
     pickScore: nNum.openapi({ description: "Owned backlog games only: priority points + length bonus" }),
     pickRank: nInt.openapi({ description: "Competition rank (1, 1, 3) among owned backlog games" }),
@@ -217,14 +245,14 @@ export const CompletedRowModel = z
 export const BacklogViewModel = z
   .object({
     today: IsoDate,
-    rows: z.array(z.object({ game: GameModel, row: BacklogRowModel })),
+    rows: z.array(z.object({ game: ViewGameModel, row: BacklogRowModel })),
   })
   .openapi("BacklogView");
 
 export const PlayingViewModel = z
   .object({
     today: IsoDate,
-    rows: z.array(z.object({ game: GameModel, playthrough: PlaythroughModel, row: PlayingRowModel })),
+    rows: z.array(z.object({ game: ViewGameModel, playthrough: PlaythroughModel, row: PlayingRowModel })),
   })
   .openapi("PlayingView");
 
@@ -232,7 +260,7 @@ export const CompletedViewModel = z
   .object({
     today: IsoDate,
     rows: z.array(
-      z.object({ game: GameModel, completion: CompletionModel.nullable(), row: CompletedRowModel.nullable() }),
+      z.object({ game: ViewGameModel, completion: CompletionModel.nullable(), row: CompletedRowModel.nullable() }),
     ),
   })
   .openapi("CompletedView");

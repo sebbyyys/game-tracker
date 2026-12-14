@@ -1,16 +1,21 @@
-import { createRootRoute, createRoute, createRouter, useNavigate, useSearch } from "@tanstack/react-router";
-import { useCallback } from "react";
+import { createRootRoute, createRoute, createRouter, lazyRouteComponent, useNavigate, useSearch } from "@tanstack/react-router";
+import { useCallback, useMemo } from "react";
 import { Shell } from "./components/Shell.tsx";
 import { BASE } from "./lib/api.ts";
+import {
+  prefetchAchievements,
+  prefetchBacklog,
+  prefetchCompleted,
+  prefetchDashboard,
+  prefetchLookup,
+  prefetchPlaying,
+  prefetchSettings,
+  prefetchShell,
+  prefetchWrapped,
+} from "./lib/prefetch.ts";
+import { queryClient } from "./lib/queries.ts";
+// The landing page ships in the main bundle; every other page is its own chunk (hover a nav link to prefetch it).
 import { DashboardPage } from "./pages/Dashboard.tsx";
-import { PlayingPage } from "./pages/Playing.tsx";
-import { BacklogPage } from "./pages/Backlog.tsx";
-import { CompletedPage } from "./pages/Completed.tsx";
-import { AchievementsPage } from "./pages/Achievements.tsx";
-import { LookupPage } from "./pages/Lookup.tsx";
-import { SettingsPage } from "./pages/Settings.tsx";
-import { WrappedPage } from "./pages/Wrapped.tsx";
-import { ActivityPage } from "./pages/Activity.tsx";
 
 /** `?game=<id>` opens the game drawer over whichever section is showing, so any game anywhere is one click from its details. */
 export interface RootSearch {
@@ -24,8 +29,10 @@ export interface RootSearch {
   tag?: string;
 }
 
+// Loaders only start the requests (nothing is awaited): the page renders at once and its hooks share the same queries.
 const rootRoute = createRootRoute({
   component: Shell,
+  loader: () => prefetchShell(queryClient),
   validateSearch: (s: Record<string, unknown>): RootSearch => {
     const out: RootSearch = {};
     const n = Number(s.game);
@@ -38,26 +45,26 @@ const rootRoute = createRootRoute({
 });
 
 const routeTree = rootRoute.addChildren([
-  createRoute({ getParentRoute: () => rootRoute, path: "/", component: DashboardPage }),
-  createRoute({ getParentRoute: () => rootRoute, path: "/playing", component: PlayingPage }),
-  createRoute({ getParentRoute: () => rootRoute, path: "/backlog", component: BacklogPage }),
-  createRoute({ getParentRoute: () => rootRoute, path: "/completed", component: CompletedPage }),
-  createRoute({ getParentRoute: () => rootRoute, path: "/achievements", component: AchievementsPage }),
-  createRoute({ getParentRoute: () => rootRoute, path: "/lookup", component: LookupPage }),
-  createRoute({ getParentRoute: () => rootRoute, path: "/settings", component: SettingsPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/", loader: () => prefetchDashboard(queryClient), component: DashboardPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/playing", loader: () => prefetchPlaying(queryClient), component: lazyRouteComponent(() => import("./pages/Playing.tsx"), "PlayingPage") }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/backlog", loader: () => prefetchBacklog(queryClient), component: lazyRouteComponent(() => import("./pages/Backlog.tsx"), "BacklogPage") }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/completed", loader: () => prefetchCompleted(queryClient), component: lazyRouteComponent(() => import("./pages/Completed.tsx"), "CompletedPage") }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/achievements", loader: () => prefetchAchievements(queryClient), component: lazyRouteComponent(() => import("./pages/Achievements.tsx"), "AchievementsPage") }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/lookup", loader: () => prefetchLookup(queryClient), component: lazyRouteComponent(() => import("./pages/Lookup.tsx"), "LookupPage") }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/settings", loader: () => prefetchSettings(queryClient), component: lazyRouteComponent(() => import("./pages/Settings.tsx"), "SettingsPage") }),
   createRoute({
     getParentRoute: () => rootRoute,
-    path: "/wrapped",
-    component: WrappedPage,
+    path: "/wrapped", loader: () => prefetchWrapped(queryClient),
+    component: lazyRouteComponent(() => import("./pages/Wrapped.tsx"), "WrappedPage"),
     validateSearch: (s: Record<string, unknown>): { year?: number } => {
       const y = Number(s.year);
       return Number.isInteger(y) && y >= 1970 && y <= 2100 ? { year: y } : {};
     },
   }),
-  createRoute({ getParentRoute: () => rootRoute, path: "/activity", component: ActivityPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/activity", component: lazyRouteComponent(() => import("./pages/Activity.tsx"), "ActivityPage") }),
 ]);
 
-export const router = createRouter({ routeTree, basepath: BASE || "/", defaultPreload: "intent", scrollRestoration: true });
+export const router = createRouter({ routeTree, basepath: BASE || "/", defaultPreload: "intent", scrollRestoration: true, defaultViewTransition: true });
 
 declare module "@tanstack/react-router" {
   interface Register {
@@ -65,15 +72,16 @@ declare module "@tanstack/react-router" {
   }
 }
 
-/** Open/close the game drawer from anywhere. */
-export function useGameDrawer() {
+/** Open a game's drawer from anywhere. The function is stable, so rows and columns that use it don't re-render when the URL changes. */
+export function useOpenGame() {
   const navigate = useNavigate();
-  const search = useSearch({ strict: false }) as RootSearch;
-  const open = useCallback(
-    (id: number) => void navigate({ to: ".", search: (prev: Record<string, unknown>) => ({ ...prev, game: id }) } as never),
-    [navigate],
-  );
-  const close = useCallback(
+  return useCallback((id: number) => void navigate({ to: ".", search: (prev: Record<string, unknown>) => ({ ...prev, game: id }) } as never), [navigate]);
+}
+
+/** Close the game drawer. Stable. */
+export function useCloseGame() {
+  const navigate = useNavigate();
+  return useCallback(
     () =>
       void navigate({
         to: ".",
@@ -84,5 +92,20 @@ export function useGameDrawer() {
       } as never),
     [navigate],
   );
-  return { gameId: search.game ?? null, open, close };
+}
+
+/** The open game's id (`?game=`) or null. Only re-renders when the id changes, not on other search changes. */
+export function useDrawerGameId(): number | null {
+  return useSearch({ strict: false, select: (s: Record<string, unknown>) => (s as RootSearch).game ?? null } as never) as number | null;
+}
+
+/**
+ * Open/close the game drawer from anywhere. The returned object is memoized: it only changes when the open game does,
+ * so it is safe in dependency arrays and memoized rows. Prefer `useOpenGame()` where only `open` is needed.
+ */
+export function useGameDrawer() {
+  const gameId = useDrawerGameId();
+  const open = useOpenGame();
+  const close = useCloseGame();
+  return useMemo(() => ({ gameId, open, close }), [gameId, open, close]);
 }

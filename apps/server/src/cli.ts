@@ -10,7 +10,7 @@ import { readFile } from "node:fs/promises";
 import { basename, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
-import { planSeedImport, SeedParseError, type ImportPlan } from "@gt/core";
+import { planSeedImport, SeedParseError, type ImportPlan } from "@gt/core/server";
 import { hashPassword } from "./auth/password.ts";
 import { connect } from "./db/client.ts";
 import { parseSheetExport, SheetImportError, type SheetParseResult } from "./import/sheet.ts";

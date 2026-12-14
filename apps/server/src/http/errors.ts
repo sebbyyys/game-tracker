@@ -1,7 +1,7 @@
 import type { Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { describeZodIssue, isServiceError } from "../services/errors.ts";
-import { SeedParseError } from "@gt/core";
+import { SeedParseError } from "@gt/core/server";
 
 /**
  * One error shape for every API response:
