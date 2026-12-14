@@ -6,6 +6,7 @@ data/
 test-results/
 playwright-report/
 screenshots/
+!docs/screenshots/
 .vite/
 pgdata/
 *.tar.gz

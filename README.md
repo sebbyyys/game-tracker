@@ -4,9 +4,39 @@ A self-hosted, single-user tracker for your backlog, the games you're playing, w
 
 - **Sections:** Dashboard, Now playing, Backlog, Completed, Achievements, Lookup (the HowLongToBeat queue) and Settings.
 - **Durations** are stored as whole minutes and shown as `23h 50m`. Every duration field and API field accepts `23h 50m`, `23h`, `50m`, `23:50`, `23.5` or a number of minutes.
-- **Wishlist:** games you want but don't own (backlog with owned off). Search IGDB or add by title; prices come from IsThereAnyDeal with Steam as a fallback. Settings → Prices sets the region and the stores to leave out. A price you type in by hand always wins. Prices refresh daily at 04:00, and **Pick for tonight** can include the wishlist.
+- **Add game:** search IGDB from the Add game dialog and pick a result. Each result shows the cover, year, platforms, rating and the HowLongToBeat-style lengths, and picking one fills the form. You can still enter details by hand. Needs the IGDB keys (see the configuration table).
+- **Wishlist:** games you want but don't own (backlog with owned off). Search IGDB or add by title. Prices come from IsThereAnyDeal and Steam, and from GG.deals if you set a key, which adds key shops such as CDKeys and Kinguin. Each game shows the cheapest price and a price history graph. In Settings → Prices, set your region, pick up to 3 stores to show and leave out stores you don't want. A price you type in by hand always wins. Prices refresh daily at 04:00, and **Pick for tonight** can include the wishlist.
+- **Achievements:** with a Steam key, achievements sync by themselves for games you are playing or have finished. In a game's Achievements tab, choose Automatic, Always or Never for that game, or press **Sync now**. Backlog games are not synced yet (see [`docs/FUTURE.md`](docs/FUTURE.md)).
+- **Art:** banners and covers come from Steam first, then SteamGridDB, then IGDB for games the other two miss.
 - **Undo instead of confirmations:** every change lands in the activity log and can be undone from its toast, from the **Activity log** page (filter, search, download as CSV), or with `POST /api/activity/{id}/undo`.
 - **Extras:** tags (edit in a game's Details, bulk add/remove, filter, rename or merge in Settings → Tags), **Pick for tonight** (Dashboard or Ctrl/⌘K: say how much time you have, get three suggestions with reasons), play-session history on the Dashboard, a yearly **Wrapped** page, Steam library and achievement import, and an installable app (PWA) for your phone's home screen.
+
+## Screenshots
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/dashboard.png" alt="Dashboard with the games you are playing, the yearly goal and finished stats"><br>Dashboard</td>
+<td width="50%"><img src="docs/screenshots/backlog.png" alt="Backlog table with art, platform, lengths and a length bucket"><br>Backlog</td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/wishlist.png" alt="Wishlist with prices, discounts and the store for each game"><br>Wishlist with prices</td>
+<td><img src="docs/screenshots/add-game.png" alt="Add game dialog showing IGDB search results with cover art, ratings and lengths"><br>Add game: search with art, details and lengths</td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/drawer.png" alt="Game drawer with progress, lengths and links"><br>Game drawer</td>
+<td><img src="docs/screenshots/pick.png" alt="Pick for tonight dialog with three suggestions and reasons"><br>Pick for tonight</td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/achievements.png" alt="Achievements page grouped by game"><br>Achievements</td>
+<td><img src="docs/screenshots/dashboard-light.png" alt="Dashboard in the light theme"><br>Light theme</td>
+</tr>
+</table>
+
+On a phone it switches to a bottom bar:
+
+<img src="docs/screenshots/phone.png" alt="Dashboard on a phone" width="260">
+
+The screenshots are generated from a running instance with `README_SHOTS=1 E2E_BASE_URL=http://127.0.0.1:5173 pnpm exec playwright test e2e/readme-shots.spec.ts`.
 
 ---
 
@@ -270,10 +300,10 @@ The active playthrough ids come from `GET /api/views/playing`.
 | `BASE_PATH` | (empty) | Set only when serving under a subpath, e.g. `/games` |
 | `BACKUP_TIME` / `BACKUP_KEEP` | `03:30` / `14` | Daily backup time and how many to keep |
 | `ENRICH` | `on` | `on`: look up Steam art and Backloggd links for new games (server side). `off`: no outside requests at all |
-| `STEAMGRIDDB_API_KEY` | | Optional. Art from SteamGridDB for games Steam can't match. Free key: steamgriddb.com profile → Preferences → API |
-| `IGDB_CLIENT_ID` / `IGDB_CLIENT_SECRET` | | Optional. IGDB data for the wishlist. Create a free app in the Twitch developer console |
-| `ITAD_API_KEY` | | Optional. IsThereAnyDeal prices for the wishlist. Free key from isthereanydeal.com (account → Apps) |
-| `GGDEALS_API_KEY` | | Optional. GG.deals prices (key shops such as CDKeys and Kinguin, plus retail). Free key from gg.deals (account → API) |
+| `STEAMGRIDDB_API_KEY` | | Optional. Art from SteamGridDB for games Steam can't match. Get a free key at steamgriddb.com: sign in, then Preferences → API |
+| `IGDB_CLIENT_ID` / `IGDB_CLIENT_SECRET` | | Optional. Turns on the Add game search, wishlist search and the IGDB art fallback. Free: create an application at dev.twitch.tv/console (set OAuth redirect to `http://localhost`, category "Application Integration"), then copy the Client ID and generate a Client Secret |
+| `ITAD_API_KEY` | | Optional. IsThereAnyDeal prices for the wishlist. Free: register an app at isthereanydeal.com/apps/my/ and copy its API key |
+| `GGDEALS_API_KEY` | | Optional. GG.deals prices, including key shops such as CDKeys and Kinguin. Free: sign in at gg.deals and create a key at gg.deals/api/ |
 | `STEAM_API_KEY` / `STEAM_ID` | | Turn on Settings → Steam (library and achievement import). See *Import your data* |
 | `PUID` / `PGID` | `1000` | Container user; must own the data folder (`./data`, or `/mnt/data/stacks/game-tracker/data` with `deploy/`) |
 
