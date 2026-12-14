@@ -1,6 +1,7 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ArrowDown, ArrowUp, Filter, X } from "lucide-react";
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ChangeEvent, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { preloadGameDrawer } from "./GameDrawer.tsx";
 import { Menu } from "./Menu.tsx";
 import { Icon } from "./ui.tsx";
 import { usePhone } from "../lib/use-media.ts";
@@ -95,11 +96,13 @@ interface RowProps<T> {
   className: string;
   onToggle: (id: number | string) => void;
   onRowClick: (row: T, e: MouseEvent<HTMLElement>) => void;
+  /** Rows that open something start loading it on hover or focus. */
+  warm: boolean;
 }
 
-const Row = memo(function Row<T>({ r, id, isSel, isActive, ri, selectable, metas, className, onToggle, onRowClick }: RowProps<T>) {
+const Row = memo(function Row<T>({ r, id, isSel, isActive, ri, selectable, metas, className, onToggle, onRowClick, warm }: RowProps<T>) {
   return (
-    <tr data-id={id} aria-rowindex={ri} className={`${isSel ? "sel " : ""}${isActive ? "kb " : ""}${className}`} aria-selected={selectable ? isSel : undefined} onClick={(e) => onRowClick(r, e)}>
+    <tr data-id={id} aria-rowindex={ri} className={`${isSel ? "sel " : ""}${isActive ? "kb " : ""}${className}`} aria-selected={selectable ? isSel : undefined} onClick={(e) => onRowClick(r, e)} onPointerEnter={warm ? preloadGameDrawer : undefined} onFocus={warm ? preloadGameDrawer : undefined}>
       {selectable ? (
         <td className="fz c0" style={C0_STYLE}>
           <input type="checkbox" className="cb" checked={isSel} onChange={() => onToggle(id)} aria-label="Select row" />
@@ -124,11 +127,12 @@ interface CardProps<T> {
   onToggle: (id: number | string) => void;
   onRowClick: (row: T, e: MouseEvent<HTMLElement>) => void;
   open: (row: T) => void;
+  warm: boolean;
 }
 
-const CardRow = memo(function CardRow<T>({ r, id, isSel, selectable, card, className, onToggle, onRowClick, open }: CardProps<T>) {
+const CardRow = memo(function CardRow<T>({ r, id, isSel, selectable, card, className, onToggle, onRowClick, open, warm }: CardProps<T>) {
   return (
-    <li className={`cr${isSel ? " sel" : ""}${selectable ? " selectable" : ""} ${className}`} data-id={id} onClick={(e) => onRowClick(r, e)}>
+    <li className={`cr${isSel ? " sel" : ""}${selectable ? " selectable" : ""} ${className}`} data-id={id} onClick={(e) => onRowClick(r, e)} onPointerEnter={warm ? preloadGameDrawer : undefined} onFocus={warm ? preloadGameDrawer : undefined}>
       {selectable ? (
         <label className="cr-chk">
           <input type="checkbox" className="cb" checked={isSel} onChange={() => onToggle(id)} aria-label="Select row" />
@@ -214,6 +218,8 @@ export function DataTable<T>({
   const latest = useRef({ getId, onOpen, rowClassName });
   latest.current = { getId, onOpen, rowClassName };
 
+  // The header reflects a sort click at once; reordering the rows follows without blocking that paint.
+  const rowSort = useDeferredValue(sort);
   const visible = useMemo(() => {
     let out = search ? rows.filter(search) : rows;
     for (const [id, vals] of Object.entries(filters)) {
@@ -224,8 +230,8 @@ export function DataTable<T>({
         return Array.isArray(v) ? v.some((x) => vals.includes(x)) : vals.includes(v);
       });
     }
-    if (sort) {
-      const col = columns.find((c) => c.id === sort.id);
+    if (rowSort) {
+      const col = columns.find((c) => c.id === rowSort.id);
       if (col?.sort) {
         const get = col.sort;
         const keyed = out.map((r) => [r, get(r)] as const);
@@ -236,13 +242,13 @@ export function DataTable<T>({
           if (x == null) return 1;
           if (y == null) return -1;
           const cmp = typeof x === "number" && typeof y === "number" ? x - y : collator.compare(String(x), String(y));
-          return sort.desc ? -cmp : cmp;
+          return rowSort.desc ? -cmp : cmp;
         });
         out = keyed.map((k) => k[0]);
       }
     }
     return out;
-  }, [rows, columns, filters, sort, search]);
+  }, [rows, columns, filters, rowSort, search]);
   const visibleRef = useRef(visible);
   visibleRef.current = visible;
   const windowed = virtual != null && !loading && !(phone && card != null) && visible.length > 50;
@@ -404,6 +410,7 @@ export function DataTable<T>({
   const rowKey = (r: T) => latest.current.getId(r);
   const statusEl = loading ? <div className="status" /> : status ? <div className="status">{status(ctx)}</div> : null;
   const panelCls = `tpanel${fill && !cards ? " fill" : ""}${cards ? " cards" : ""}${loading ? " loading" : ""}`;
+  const warm = onOpen != null;
   const rowCls = (r: T) => `${onOpen ? "clickable " : ""}${rowClassName?.(r) ?? ""}`.trim();
 
   if (cards) {
@@ -466,7 +473,7 @@ export function DataTable<T>({
                 ? <li className="cl-empty">{empty ?? "Nothing matches these filters."}</li>
                 : visible.map((r) => {
                     const id = rowKey(r);
-                    return <CardRow<T> key={id} r={r} id={id} isSel={selectedIds.has(id)} selectable={selectable} card={card} className={rowCls(r)} onToggle={onToggle} onRowClick={onRowClick} open={open} />;
+                    return <CardRow<T> key={id} r={r} id={id} isSel={selectedIds.has(id)} selectable={selectable} card={card} className={rowCls(r)} onToggle={onToggle} onRowClick={onRowClick} open={open} warm={warm} />;
                   })}
           </ul>
           {statusEl}
@@ -581,7 +588,7 @@ export function DataTable<T>({
                   for (let i = from; i < to; i++) {
                     const r = visible[i]!;
                     const id = rowKey(r);
-                    out.push(<Row<T> key={id} r={r} id={id} ri={windowed ? i + 2 : undefined} isSel={selectedIds.has(id)} isActive={i === active} selectable={selectable} metas={metas} className={rowCls(r)} onToggle={onToggle} onRowClick={onRowClick} />);
+                    out.push(<Row<T> key={id} r={r} id={id} ri={windowed ? i + 2 : undefined} isSel={selectedIds.has(id)} isActive={i === active} selectable={selectable} metas={metas} className={rowCls(r)} onToggle={onToggle} onRowClick={onRowClick} warm={warm} />);
                   }
                   if (bottom > 0) out.push(<tr className="vs" key="vs-bottom" aria-hidden="true"><td colSpan={span} style={{ height: bottom }} /></tr>);
                   return out;
