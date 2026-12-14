@@ -1,7 +1,10 @@
-import { ExternalLink, MoreHorizontal, Search } from "lucide-react";
+import { ExternalLink, MoreHorizontal, Search, Sparkles } from "lucide-react";
 import { useMemo, useState, type CSSProperties } from "react";
 import { formatDuration, LOOKUP_STATUSES } from "@gt/core";
 import { AddTitles } from "../components/lookup/AddTitles.tsx";
+import { Cover } from "../components/gamepicker/index.ts";
+import { FindMatchesDialog } from "../components/lookup/FindMatchesDialog.tsx";
+import { usePicks } from "../components/lookup/picks.ts";
 import { LookupDialog } from "../components/lookup/LookupDialog.tsx";
 import { Menu, MenuOpt } from "../components/Menu.tsx";
 import { Button, EmptyState, ErrorState, Icon, PageHead, Panel, Skeleton } from "../components/ui.tsx";
@@ -30,6 +33,7 @@ function StatusChip({ status, className = "" }: { status: string; className?: st
   );
 }
 const mins = (m: number | null) => (m == null ? <span className="dash">—</span> : formatDuration(m));
+const TIME_LABELS = { main: "Main story", extra: "Main + extras", full: "Completionist" } as const;
 
 
 export function LookupPage() {
@@ -38,6 +42,8 @@ export function LookupPage() {
   const { run } = useRunAction();
   const [filter, setFilter] = useState<Filter | null>(null);
   const [dlg, setDlg] = useState<{ item: LookupItem; mode: "fill" | "edit" } | null>(null);
+  const [finding, setFinding] = useState<LookupItem | null>(null);
+  const { picks, remember } = usePicks();
   const [menu, setMenu] = useState<{ item: LookupItem; anchor: HTMLElement } | null>(null);
 
   const items = q.data ?? [];
@@ -69,7 +75,7 @@ export function LookupPage() {
   );
 
   const emptyText: Record<Filter, [string, string]> = {
-    Pending: ["Nothing waiting for times", "Add titles above and Hermes will look up how long they take."],
+    Pending: ["Nothing waiting for times", "Add titles above, then find a match for each one to fill in how long it takes."],
     Filled: ["Nothing filled in yet", "Once Hermes has filled a title, you can add it to the backlog here."],
     "Not Found": ["No titles were missing", "Titles HowLongToBeat couldn't match show up here so you can fix the name."],
     Added: ["Nothing added to the backlog yet", "Filled titles you add to the backlog are listed here."],
@@ -79,7 +85,7 @@ export function LookupPage() {
 
   return (
     <>
-      <PageHead title="Lookup" sub="Add titles here. Hermes fills in HowLongToBeat times, then you add them to the backlog." />
+      <PageHead title="Lookup" sub="Add titles here, find the matching game to fill in how long it takes, then add it to the backlog." />
       <div className="lk-stack">
         <AddTitles />
         {q.isError ? (
@@ -96,68 +102,91 @@ export function LookupPage() {
             {shown.length === 0 ? (
               <EmptyState row title={emptyText[active][0]}>{emptyText[active][1]}</EmptyState>
             ) : (
-              <table className="table pad lk-table" aria-label="Lookup items">
-                <thead>
-                  <tr>
-                    <th>Name</th>
-                    <th className="lk-hide">Status</th>
-                    <th className="n lk-hide">Main</th>
-                    <th className="n lk-hide">Extra</th>
-                    <th className="n lk-hide">100%</th>
-                    <th><span className="sr-only">Actions</span></th>
+              <table className="lk-table" role="table" aria-label="Lookup items">
+                <thead role="rowgroup" className="sr-only">
+                  <tr role="row">
+                    <th role="columnheader">Name</th>
+                    <th role="columnheader">Status</th>
+                    <th role="columnheader">Main</th>
+                    <th role="columnheader">Extra</th>
+                    <th role="columnheader">100%</th>
+                    <th role="columnheader">Actions</th>
                   </tr>
                 </thead>
-                <tbody>
-                  {shown.map((i) => (
-                    <tr key={i.id} className="lk-row" style={STATUS_HUE[i.status]} data-status={i.status}>
-                      <td className="lk-name">
-                        <span className="t">{i.name}</span>
-                        <span className="lk-sub">
-                          <StatusChip status={i.status} className="lk-st-m" />
+                <tbody role="rowgroup">
+                  {shown.map((i) => {
+                    const pick = picks[String(i.id)];
+                    const findable = i.status === "Pending" || i.status === "Not Found";
+                    return (
+                      <tr key={i.id} role="row" className="lk-row" style={STATUS_HUE[i.status]} data-status={i.status}>
+                        <td role="cell" className="lk-art">
+                          <Cover title={pick?.title ?? i.matchedAs ?? i.name} coverImageId={pick?.coverImageId ?? null} steamAppId={pick?.steamAppId ?? null} size="lg" />
+                        </td>
+                        <td role="cell" className="lk-name">
+                          <span className="lk-nm">
+                            <span className="t">{i.name}</span>
+                            <StatusChip status={i.status} />
+                          </span>
                           {i.matchedAs ? (
-                            <span title={i.matchedAs}>
+                            <span className="lk-sub" title={i.matchedAs}>
                               Matched as {i.matchedAs}
-                              {i.matchPct != null ? ` (${Math.round(i.matchPct)}%)` : ""}
+                              {pick?.year != null ? ` (${pick.year})` : ""}
+                              {i.matchPct != null ? `, ${Math.round(i.matchPct)}% match` : ""}
                             </span>
                           ) : null}
-                          {i.notes ? <span title={i.notes}>{i.notes}</span> : null}
-                        </span>
-                      </td>
-                      <td className="lk-hide"><StatusChip status={i.status} /></td>
-                      <td className="n lk-hide lk-time">{mins(i.hltbMainMin)}</td>
-                      <td className="n lk-hide lk-time">{mins(i.hltbExtraMin)}</td>
-                      <td className="n lk-hide lk-time">{mins(i.hltb100Min)}</td>
-                      <td className="lk-actcell">
-                        <div className="lk-acts">
-                          {i.gameId != null ? (
-                            <Button variant="ghost" className="hide-sm" icon={ExternalLink} onClick={() => drawer.open(i.gameId!)}>
-                              Open game
-                            </Button>
+                          {pick && (pick.platforms.length > 0 || pick.genres.length > 0) ? (
+                            <span className="gp-tags">
+                              {pick.platforms.slice(0, 3).map((p) => (
+                                <span key={p} className="gp-chip">{p}</span>
+                              ))}
+                              {pick.genres.slice(0, 2).map((g) => (
+                                <span key={g} className="gp-chip genre">{g}</span>
+                              ))}
+                            </span>
                           ) : null}
-                          {i.status === "Pending" || i.status === "Not Found" ? (
-                            <Button onClick={() => setDlg({ item: i, mode: "fill" })}>Fill</Button>
-                          ) : null}
-                          {i.status === "Filled" ? (
-                            <Button variant="primary" onClick={() => void promote(i)}>
-                              Add to backlog
-                            </Button>
-                          ) : null}
-                          <button type="button" className="ibtn2" aria-label={`More actions for ${i.name}`} aria-haspopup="menu" onClick={(e) => setMenu({ item: i, anchor: e.currentTarget })}>
-                            <Icon icon={MoreHorizontal} />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
+                          {pick?.summary ? <span className="gp-sum" style={{ WebkitLineClamp: 2 }}>{pick.summary}</span> : null}
+                          {i.notes ? <span className="lk-sub" title={i.notes}>{i.notes}</span> : null}
+                        </td>
+                        <td role="cell" className="lk-time" data-label={TIME_LABELS.main}>{mins(i.hltbMainMin)}</td>
+                        <td role="cell" className="lk-time" data-label={TIME_LABELS.extra}>{mins(i.hltbExtraMin)}</td>
+                        <td role="cell" className="lk-time" data-label={TIME_LABELS.full}>{mins(i.hltb100Min)}</td>
+                        <td role="cell" className="lk-actcell">
+                          <div className="lk-acts">
+                            {i.gameId != null ? (
+                              <Button variant="ghost" className="hide-sm" icon={ExternalLink} onClick={() => drawer.open(i.gameId!)}>
+                                Open game
+                              </Button>
+                            ) : null}
+                            {findable ? (
+                              <Button variant="primary" icon={Sparkles} onClick={() => setFinding(i)}>
+                                Find matches
+                              </Button>
+                            ) : null}
+                            {findable ? <Button onClick={() => setDlg({ item: i, mode: "fill" })}>Fill</Button> : null}
+                            {i.status === "Filled" ? (
+                              <Button variant="primary" onClick={() => void promote(i)}>
+                                Add to backlog
+                              </Button>
+                            ) : null}
+                            <button type="button" className="ibtn2" aria-label={`More actions for ${i.name}`} aria-haspopup="menu" onClick={(e) => setMenu({ item: i, anchor: e.currentTarget })}>
+                              <Icon icon={MoreHorizontal} />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             )}
           </Panel>
         )}
       </div>
+      <FindMatchesDialog item={finding} onClose={() => setFinding(null)} onFilled={remember} />
       <LookupDialog item={dlg?.item ?? null} mode={dlg?.mode ?? "fill"} onClose={() => setDlg(null)} />
       <Menu anchor={menu?.anchor ?? null} open={menu !== null} onClose={() => setMenu(null)} label="Lookup actions" align="end">
         {menu?.item.gameId != null ? <MenuOpt onSelect={() => { const id = menu.item.gameId!; setMenu(null); drawer.open(id); }}>Open game</MenuOpt> : null}
+        {menu && menu.item.status !== "Added" && menu.item.status !== "Duplicate" ? <MenuOpt onSelect={() => { const item = menu.item; setMenu(null); setFinding(item); }}>Find matches</MenuOpt> : null}
         <MenuOpt onSelect={() => { const item = menu!.item; setMenu(null); setDlg({ item, mode: "edit" }); }}>Edit</MenuOpt>
         {menu && (menu.item.status === "Filled" || menu.item.status === "Pending") ? (
           <MenuOpt onSelect={() => { const item = menu.item; setMenu(null); setDlg({ item, mode: "fill" }); }}>Fill in times</MenuOpt>

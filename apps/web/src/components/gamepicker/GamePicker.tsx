@@ -1,0 +1,162 @@
+import { RefreshCw, Search, SearchX, ServerOff } from "lucide-react";
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { EmptyState, Icon, Skel } from "../ui.tsx";
+import { CandidateOption } from "./CandidateCard.tsx";
+import { MIN_QUERY, useGameSearch } from "./queries.ts";
+import type { Candidate } from "./types.ts";
+import "../../styles/gamepicker.css";
+
+/**
+ * Search box plus rich result cards (picture, title, year, platforms, genres, rating, summary, lengths).
+ * Type to search (debounced), Down / Up move through the cards, Enter or a click picks one.
+ * What happens on a pick is up to the caller. `onManual` adds an "Enter details by hand" way out.
+ */
+export function GamePicker({
+  initialQuery = "",
+  onPick,
+  onManual,
+  autoFocus = true,
+  label = "Search for a game",
+  placeholder = "Search by title, like Hollow Knight",
+}: {
+  initialQuery?: string;
+  onPick: (c: Candidate, source: "igdb" | "steam") => void;
+  onManual?: () => void;
+  autoFocus?: boolean;
+  label?: string;
+  placeholder?: string;
+}) {
+  const uid = useId();
+  const listId = `${uid}-list`;
+  const [q, setQ] = useState(initialQuery);
+  const [act, setAct] = useState(0);
+  const s = useGameSearch(q);
+  const listRef = useRef<HTMLUListElement>(null);
+  const results = useMemo(() => (s.ready ? (s.query.data?.results ?? []) : []), [s.ready, s.query.data]);
+  const source = s.query.data?.source;
+  const active = results.length === 0 ? -1 : Math.min(act, results.length - 1);
+  useEffect(() => setAct(0), [results]);
+  useEffect(() => {
+    if (active >= 0) listRef.current?.querySelector(`[id="${uid}-o${active}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [active, uid]);
+
+  const key = (e: KeyboardEvent) => {
+    if (results.length === 0) return;
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setAct((active + 1) % results.length);
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setAct((active - 1 + results.length) % results.length);
+    } else if (e.key === "Home" && e.ctrlKey) {
+      e.preventDefault();
+      setAct(0);
+    } else if (e.key === "End" && e.ctrlKey) {
+      e.preventDefault();
+      setAct(results.length - 1);
+    } else if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+      e.preventDefault();
+      const c = results[active];
+      if (c && source) onPick(c, source);
+    }
+  };
+  // Enter on a field inside a dialog form would submit it; with no result to pick it does nothing.
+  const enterGuard = (e: KeyboardEvent) => {
+    if (e.key === "Enter") e.preventDefault();
+  };
+
+  const manual = onManual ? (
+    <button type="button" className="btn" onClick={onManual}>
+      Enter details by hand
+    </button>
+  ) : undefined;
+
+  let body;
+  if (s.short) {
+    body = <p className="gp-hint">Type at least {MIN_QUERY} letters. Results show the cover, details and how long the game takes.</p>;
+  } else if (s.loading) {
+    body = (
+      <div className="gp-list" aria-busy="true" aria-label="Searching">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="gp-card skel">
+            <Skel w={64} h={86} r={8} />
+            <div className="gp-body">
+              <Skel w="55%" h={16} />
+              <Skel w="35%" h={12} />
+              <Skel w="90%" h={12} />
+              <Skel w="70%" h={12} />
+            </div>
+          </div>
+        ))}
+      </div>
+    );
+  } else if (s.unavailable) {
+    body = (
+      <EmptyState icon={ServerOff} title="Game search isn't available" action={manual}>
+        {s.unavailable.message}
+      </EmptyState>
+    );
+  } else if (s.failure) {
+    body = (
+      <EmptyState
+        icon={SearchX}
+        title="The search didn't work"
+        action={
+          <span className="gp-acts">
+            <button type="button" className="btn" onClick={() => void s.query.refetch()}>
+              <Icon icon={RefreshCw} size={14} /> Try again
+            </button>
+            {manual}
+          </span>
+        }
+      >
+        {s.failure.message}
+      </EmptyState>
+    );
+  } else if (results.length === 0) {
+    body = (
+      <EmptyState icon={SearchX} title={`No matches for "${s.term}"`} action={manual}>
+        Try fewer words or another spelling, or enter the details yourself.
+      </EmptyState>
+    );
+  } else {
+    body = (
+      <>
+        <ul ref={listRef} id={listId} role="listbox" aria-label="Matches" className="gp-list">
+          {results.map((c, i) => (
+            <CandidateOption key={`${c.igdbId ?? "s"}-${c.steamAppId ?? i}-${i}`} c={c} id={`${uid}-o${i}`} active={i === active} onHover={() => setAct(i)} onPick={() => source && onPick(c, source)} />
+          ))}
+        </ul>
+        {source === "steam" ? <p className="gp-note">Showing Steam results only, so there are no lengths or details. Add IGDB keys on the server to get them.</p> : null}
+      </>
+    );
+  }
+
+  return (
+    <div className="gp">
+      <div className="gp-search">
+        <Icon icon={Search} size={15} />
+        <input
+          className="inp"
+          type="search"
+          role="combobox"
+          aria-label={label}
+          aria-expanded={results.length > 0}
+          aria-controls={results.length > 0 ? listId : undefined}
+          aria-activedescendant={active >= 0 ? `${uid}-o${active}` : undefined}
+          aria-autocomplete="list"
+          autoComplete="off"
+          spellCheck={false}
+          autoFocus={autoFocus}
+          value={q}
+          placeholder={placeholder}
+          onChange={(e) => setQ(e.target.value)}
+          onKeyDown={(e) => (results.length ? key(e) : enterGuard(e))}
+        />
+      </div>
+      <div className="gp-out" aria-live="polite">
+        {body}
+      </div>
+    </div>
+  );
+}

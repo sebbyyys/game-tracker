@@ -12,6 +12,7 @@ import { registerAuthRoutes } from "./routes/auth.ts";
 import { registerDataRoutes } from "./routes/data.ts";
 import { registerDocsRoutes } from "./routes/docs.ts";
 import { registerEnrichRoutes } from "./routes/enrich.ts";
+import { registerGameInfoRoutes } from "./routes/gameinfo.ts";
 import { registerGamesRoutes } from "./routes/games.ts";
 import { registerLookupRoutes } from "./routes/lookup.ts";
 import { registerSettingsRoutes } from "./routes/settings.ts";
@@ -89,6 +90,7 @@ export function createApp(deps: AppDeps) {
   registerSteamRoutes(api);
   registerEnrichRoutes(api);
   registerWishlistRoutes(api);
+  registerGameInfoRoutes(api);
   registerDocsRoutes(api);
 
   api.notFound((c) =>

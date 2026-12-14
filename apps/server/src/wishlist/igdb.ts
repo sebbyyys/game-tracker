@@ -70,10 +70,14 @@ export class IgdbClient {
     return this.token.value;
   }
 
-  private async query(body: string): Promise<RawGame[]> {
+  private query(body: string): Promise<RawGame[]> {
+    return this.post<RawGame>("games", body);
+  }
+
+  private async post<T>(endpoint: string, body: string): Promise<T[]> {
     for (let attempt = 0; ; attempt++) {
       const token = await this.accessToken(attempt > 0);
-      const res = await this.http.request("https://api.igdb.com/v4/games", {
+      const res = await this.http.request(`https://api.igdb.com/v4/${endpoint}`, {
         method: "POST",
         headers: { "Client-ID": this.keys.clientId, Authorization: `Bearer ${token}`, Accept: "application/json", "Content-Type": "text/plain" },
         body,
@@ -84,7 +88,7 @@ export class IgdbClient {
       }
       if (res.status === 401) throw new AuthError("IGDB rejected the access token. Check IGDB_CLIENT_ID and IGDB_CLIENT_SECRET.");
       if (!res.ok) throw new Error(`IGDB answered ${res.status}.`);
-      return (await res.json()) as RawGame[];
+      return (await res.json()) as T[];
     }
   }
 
@@ -95,10 +99,86 @@ export class IgdbClient {
     return rows.map(toIgdbGame);
   }
 
+  /** Like search, with the extra fields the add-game picker shows: rating, Steam app id, summary. */
+  async searchRich(q: string, limit = 8): Promise<IgdbRichGame[]> {
+    const rows = await this.query(
+      `search ${apicalypseString(q)}; fields ${RICH_FIELDS}; where game_type = ${WANTED_TYPES} & version_parent = null; limit ${Math.min(Math.max(limit, 1), 20)};`,
+    );
+    return rows.map(toRichGame);
+  }
+
+  /** IGDB's community time-to-beat figures (hastily = main, normally = main + extra, completely = 100%), in minutes, by IGDB game id. */
+  async timeToBeat(igdbIds: number[]): Promise<Map<number, IgdbTimes>> {
+    const ids = [...new Set(igdbIds.map((n) => Math.trunc(n)).filter((n) => n > 0))].slice(0, 50);
+    const out = new Map<number, IgdbTimes>();
+    if (ids.length === 0) return out;
+    const rows = await this.post<{ game_id?: number; hastily?: number; normally?: number; completely?: number }>(
+      "game_time_to_beats",
+      `fields game_id,hastily,normally,completely,count; where game_id = (${ids.join(",")}); limit ${ids.length};`,
+    );
+    const min = (sec: number | undefined) => (typeof sec === "number" && sec > 0 ? Math.max(1, Math.round(sec / 60)) : null);
+    for (const r of rows) {
+      if (typeof r.game_id !== "number") continue;
+      const t = { mainMin: min(r.hastily), extraMin: min(r.normally), fullMin: min(r.completely) };
+      if (t.mainMin != null || t.extraMin != null || t.fullMin != null) out.set(r.game_id, t);
+    }
+    return out;
+  }
+
+  /** IGDB artwork image ids for a game (wide key art). Fetch pictures through the server's image cache, never from the browser. */
+  async artworks(igdbId: number): Promise<string[]> {
+    return this.imageIds("artworks", igdbId);
+  }
+
+  async screenshots(igdbId: number): Promise<string[]> {
+    return this.imageIds("screenshots", igdbId);
+  }
+
+  private async imageIds(endpoint: "artworks" | "screenshots", igdbId: number): Promise<string[]> {
+    const rows = await this.post<{ image_id?: string }>(endpoint, `fields image_id; where game = ${Math.trunc(igdbId)}; limit 20;`);
+    return rows.map((r) => r.image_id).filter((x): x is string => !!x);
+  }
+
   async byId(id: number): Promise<IgdbGame | null> {
     const rows = await this.query(`fields ${FIELDS}; where id = ${Math.trunc(id)}; limit 1;`);
     return rows[0] ? toIgdbGame(rows[0]) : null;
   }
+}
+
+/** One game as the add-game picker shows it. */
+export interface IgdbRichGame extends IgdbGame {
+  /** IGDB total_rating (0 to 100), rounded. */
+  rating: number | null;
+  steamAppId: number | null;
+}
+
+export interface IgdbTimes {
+  mainMin: number | null;
+  extraMin: number | null;
+  fullMin: number | null;
+}
+
+const RICH_FIELDS = `${FIELDS},total_rating,external_games.category,external_games.external_game_source,external_games.uid`;
+
+interface RawRichGame extends RawGame {
+  total_rating?: number;
+  external_games?: { category?: number; external_game_source?: number | { id?: number }; uid?: string }[];
+}
+
+/** IGDB's external source id for Steam. */
+const STEAM_SOURCE = 1;
+
+export function toRichGame(r: RawGame): IgdbRichGame {
+  const raw = r as RawRichGame;
+  const steam = (raw.external_games ?? []).find((e) => {
+    const src = typeof e.external_game_source === "object" ? e.external_game_source?.id : e.external_game_source;
+    return (e.category === STEAM_SOURCE || src === STEAM_SOURCE) && /^\d+$/.test(e.uid ?? "");
+  });
+  return {
+    ...toIgdbGame(r),
+    rating: typeof raw.total_rating === "number" ? Math.round(raw.total_rating) : null,
+    steamAppId: steam ? Number(steam.uid) : null,
+  };
 }
 
 export function toIgdbGame(r: RawGame): IgdbGame {

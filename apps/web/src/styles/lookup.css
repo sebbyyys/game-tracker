@@ -8,32 +8,34 @@
 .lk-bar::-webkit-scrollbar { display: none; }
 .lk-seg { margin-left: 0; flex: none; }
 .lk-seg button { white-space: nowrap; }
-.lk-table { table-layout: auto; }
-.lk-table th, .lk-table td { padding-left: var(--s-3); padding-right: var(--s-3); }
-.lk-table th:first-child, .lk-table td:first-child { padding-left: var(--pad-panel); }
-.lk-table th:last-child, .lk-table td:last-child { padding-right: var(--pad-panel); }
-.lk-table td { height: 56px; }
-.lk-table tr.lk-row td:first-child { box-shadow: inset 2px 0 0 var(--c, var(--line2)); }
-.lk-name { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; max-width: 360px; }
-.lk-name .t { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lk-sub { display: flex; align-items: center; gap: var(--s-3); min-width: 0; color: var(--text3); font-size: var(--fs-xs); }
-.lk-sub > span:not(.lk-st) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.lk-time { color: var(--text2); white-space: nowrap; }
+/* The queue is a table for assistive tech and a grid of cards for the eye: art, name and details, three lengths, actions. */
+.lk-table { display: block; width: 100%; }
+.lk-table tbody { display: flex; flex-direction: column; gap: var(--s-3); padding: var(--s-4) var(--pad-panel); }
+.lk-table tr.lk-row { position: relative; display: grid; grid-template-columns: 96px repeat(3, minmax(0, 1fr)) 250px; grid-template-areas: "art name name name acts" "art t1 t2 t3 acts"; gap: var(--s-2) var(--s-4); align-items: start; padding: var(--s-4); border: 1px solid var(--line); border-radius: var(--r-panel); background: var(--panel); box-shadow: inset 3px 0 0 var(--c, var(--line2)); transition: border-color var(--dur-fast) linear; }
+.lk-table tr.lk-row:hover { border-color: var(--line3); }
+.lk-table td { display: block; padding: 0; border: 0; height: auto; min-width: 0; }
+.lk-art { grid-area: art; }
+.lk-name { grid-area: name; display: flex; flex-direction: column; gap: var(--s-2); }
+.lk-nm { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-2) var(--s-3); min-width: 0; }
+.lk-nm .t { font-size: var(--fs-h3); font-weight: 600; overflow-wrap: anywhere; }
+.lk-sub { color: var(--text3); font-size: var(--fs-xs); overflow-wrap: anywhere; }
+.lk-time { color: var(--text2); white-space: nowrap; display: inline-flex !important; flex-direction: column; gap: 2px; font-size: var(--fs-body); font-weight: 600; }
+.lk-time::before { content: attr(data-label); color: var(--text3); font-size: var(--fs-xs); font-weight: 400; }
+.lk-table td:nth-child(3) { grid-area: t1; }
+.lk-table td:nth-child(4) { grid-area: t2; }
+.lk-table td:nth-child(5) { grid-area: t3; }
 .lk-st { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 var(--s-2); border-radius: var(--r-sm); background: var(--t); color: var(--h); font-size: var(--fs-xs); font-weight: 600; white-space: nowrap; }
 .lk-st .dot { width: 6px; height: 6px; --c: var(--h); }
 .lk-st .dot.ring { box-shadow: inset 0 0 0 1.5px var(--h); }
-.lk-st-m { display: none; }
-.lk-actcell { width: 1%; white-space: nowrap; }
-.lk-acts { display: flex; align-items: center; justify-content: flex-end; gap: var(--s-2); }
+.lk-actcell { grid-area: acts; align-self: start; }
+.lk-acts { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: var(--s-2); }
 .lk-queue .state.row { padding: var(--s-4) var(--pad-panel); }
-@media (max-width: 900px) { .lk-table .lk-time, .lk-table th.lk-time { display: none; } .lk-table th.n.lk-hide, .lk-table td.n.lk-hide { display: none; } }
 @media (max-width: 760px) {
-  .lk-hide { display: none; }
-  .lk-st-m { display: inline-flex; }
-  .lk-sub { flex-wrap: wrap; gap: var(--s-1) var(--s-2); }
-  .lk-table td { height: auto; padding-top: var(--s-3); padding-bottom: var(--s-3); }
-  .lk-name { max-width: none; }
+  .lk-table tbody { padding: var(--s-3); }
+  .lk-table tr.lk-row { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-areas: "art name name" "t1 t2 t3" "acts acts acts"; gap: var(--s-3); padding: var(--s-3); }
+  .lk-table .gp-cover.lg { width: 72px; }
   .lk-seg button { height: var(--hit); }
   .lk-add-foot .btn { height: var(--hit); }
+  .lk-acts { justify-content: flex-start; }
   .lk-acts .btn { height: var(--hit); }
 }
