@@ -1,7 +1,5 @@
 /* Dashboard: Now playing band (playing.css) first, then the goal beside two stat panels, sessions, and the tables. Tokens only. */
 .home { display: grid; gap: var(--gap); min-width: 0; --bk-1: color-mix(in srgb, var(--h-backlog) 38%, transparent); --bk-2: color-mix(in srgb, var(--h-backlog) 58%, transparent); --bk-3: color-mix(in srgb, var(--h-backlog) 80%, transparent); --bk-4: var(--h-backlog); }
-/* Yellow is score and goal. The light theme's orange tokens read as burnt orange, so the dashboard uses a true yellow for marks and a dark gold for text. */
-[data-theme="light"] .home { --score: #E7A50A; --h-goal: #D79B00; --goal-ink: #8A5F00; }
 .home .page-head { margin-bottom: calc(var(--s-5) - var(--gap)); }
 .home .page-head + * { margin-top: 0; }
 

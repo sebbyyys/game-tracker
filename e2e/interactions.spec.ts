@@ -126,6 +126,7 @@ test.describe("phone", () => {
 });
 
 test("art: pin a Steam app by store link, mark not on Steam, look it up again", async ({ page }) => {
+  test.setTimeout(240_000); // the new game waits its turn in the art-lookup queue, which may hold other work
   await signIn(page);
   const status = await (await page.request.get("api/enrich")).json();
   test.skip(!status.enabled, "Art lookup is off on this instance (ENRICH=off)");
@@ -136,7 +137,7 @@ test("art: pin a Steam app by store link, mark not on Steam, look it up again", 
   const id = (await created.json()).result.id as number;
   const game = async () => (await (await page.request.get(`api/games/${id}`)).json()).game;
   try {
-    await expect.poll(async () => (await game()).artStatus, { timeout: 30_000 }).toBe("not_found");
+    await expect.poll(async () => (await game()).artStatus, { timeout: 120_000 }).toBe("not_found");
     await page.goto(`backlog?game=${id}`);
     const drawer = page.getByRole("dialog", { name: title });
     await drawer.getByRole("tab", { name: "Details" }).click();

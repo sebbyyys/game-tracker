@@ -26,7 +26,6 @@
 .lk-actcell { width: 1%; white-space: nowrap; }
 .lk-acts { display: flex; align-items: center; justify-content: flex-end; gap: var(--s-2); }
 .lk-queue .state.row { padding: var(--s-4) var(--pad-panel); }
-.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 @media (max-width: 900px) { .lk-table .lk-time, .lk-table th.lk-time { display: none; } .lk-table th.n.lk-hide, .lk-table td.n.lk-hide { display: none; } }
 @media (max-width: 760px) {
   .lk-hide { display: none; }

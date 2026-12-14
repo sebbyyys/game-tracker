@@ -4,13 +4,13 @@ import { formatDuration } from "@gt/core";
 import type { PlayingRow } from "@gt/core";
 import { actions, useRunAction } from "../../lib/actions.ts";
 import { lastPlayedText, shortDate } from "../../lib/dates.ts";
-import type { Game, Playthrough, ViewGame } from "../../lib/types.ts";
+import type { Playthrough, ViewGame } from "../../lib/types.ts";
 import { useGameDrawer } from "../../router.tsx";
 import { AddTime } from "../actions/AddTime.tsx";
 import { MarkCompleteDialog } from "../actions/MarkCompleteDialog.tsx";
 import { Menu, MenuOpt } from "../Menu.tsx";
 import { BigDuration, GameArt, Icon, Skel } from "../ui.tsx";
-import { EditPlaythroughDialog } from "./EditPlaythroughDialog.tsx";
+import { EditPlaythroughDialog } from "../actions/EditPlaythroughDialog.tsx";
 import { useTween } from "./motion.tsx";
 
 export interface PlayingItem {
@@ -202,7 +202,7 @@ export function PlayRow({ item, today, variant, enter = false }: { item: Playing
         </Menu>
       </div>
       {/* The dialogs read only id and title from the game, which a view row has. */}
-      {completing ? <MarkCompleteDialog game={item.game as Game} playthrough={item.playthrough} today={today} onClose={() => setCompleting(false)} /> : null}
+      {completing ? <MarkCompleteDialog game={item.game} playthrough={item.playthrough} today={today} onClose={() => setCompleting(false)} /> : null}
       {editing ? <EditPlaythroughDialog game={item.game} playthrough={item.playthrough} today={today} onClose={() => setEditing(false)} /> : null}
     </article>
   );

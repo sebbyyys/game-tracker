@@ -1,6 +1,5 @@
 /* Wrapped: the showpiece. One idea per block, huge condensed numerals in the lifecycle hue, flat tinted slides, revealed once on scroll. Tokens only. */
 .wr { max-width: 1200px; margin: 0 auto; display: grid; gap: var(--gap); }
-.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* Hero: the year */
 .wr-hero { display: grid; gap: var(--s-3); padding: var(--s-2) 0 var(--s-4); min-height: clamp(260px, 36vw, 360px); align-content: start; }

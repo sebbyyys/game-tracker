@@ -214,7 +214,11 @@ export function CountUp({ to, ms = 500, format = (n: number) => Math.round(n).to
     }
     const el = host.current;
     let raf = 0;
+    let timer: number | undefined;
+    let io: IntersectionObserver | undefined;
     const run = () => {
+      clearTimeout(timer);
+      io?.disconnect();
       done.current = true;
       const t0 = performance.now();
       const tick = (t: number) => {
@@ -228,15 +232,25 @@ export function CountUp({ to, ms = 500, format = (n: number) => Math.round(n).to
       run();
       return () => cancelAnimationFrame(raf);
     }
-    const io = new IntersectionObserver((e) => {
-      if (e.some((x) => x.isIntersecting)) {
-        io.disconnect();
-        run();
-      }
+    const r = el.getBoundingClientRect();
+    if (r.bottom > 0 && r.right > 0 && r.top < window.innerHeight && r.left < window.innerWidth) {
+      run();
+      return () => cancelAnimationFrame(raf);
+    }
+    // Fallback: if the element never scrolls into view (or the observer is late), show the final value.
+    timer = window.setTimeout(() => {
+      io?.disconnect();
+      cancelAnimationFrame(raf);
+      done.current = true;
+      setV(to);
+    }, 1200);
+    io = new IntersectionObserver((e) => {
+      if (e.some((x) => x.isIntersecting)) run();
     });
     io.observe(el);
     return () => {
-      io.disconnect();
+      clearTimeout(timer);
+      io?.disconnect();
       cancelAnimationFrame(raf);
     };
   }, [to, ms]);

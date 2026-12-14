@@ -24,5 +24,3 @@
   .dw-ghost .drawer { animation-name: dw-out-y; }
 }
 
-/* Compatibility for pages that still render the old capsule (Wrapped): a GameArt box and the placeholder shimmer. */
-.dwa-shim { aspect-ratio: 460 / 215; border-radius: var(--r-ctl); background: var(--inset); }
