@@ -113,6 +113,22 @@ export function registerWishlistRoutes(app: OpenAPIHono<AppEnv>) {
   app.openapi(
     createRoute({
       method: "get",
+      path: "/api/wishlist/status",
+      tags: [TAG],
+      summary: "Which wishlist sources are set up",
+      description: "Worked out from the server's configuration only: no outside calls, and no keys in the answer. search: IGDB search is available. prices: where prices come from (itad, steam, or off when ENRICH=off).",
+      responses: { 200: json(z.object({ search: z.boolean(), prices: z.enum(["itad", "steam", "off"]) })), 401: e401 },
+    }),
+    (c) => {
+      const wl = c.get("deps").wishlist;
+      const on = !!wl?.enabled;
+      return c.json({ search: on && !!wl?.igdb, prices: !on ? ("off" as const) : wl!.prices.hasItad ? ("itad" as const) : ("steam" as const) }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "get",
       path: "/api/wishlist/search",
       tags: [TAG],
       summary: "Search IGDB",

@@ -52,6 +52,8 @@
 .gl-act .ibtn2:hover { background: rgb(0 0 0 / .75); color: #fff; }
 .gl-card:hover .gl-act, .gl-card:focus-within .gl-act, .gl-act:has([aria-expanded="true"]) { opacity: 1; }
 @media (hover: none) { .gl-chk, .gl-act { opacity: 1; } }
+/* 28 px to look at, 44 px to hit: the pseudo-element grows the target on touch screens only. */
+@media (pointer: coarse) { .gl-act .ibtn2::after { content: ""; position: absolute; inset: -8px; } }
 
 .gl-card.skc { pointer-events: none; display: flex; flex-direction: column; }
 .gl-skart { display: block; width: 100%; aspect-ratio: 460 / 215; border-radius: 0; }

@@ -114,6 +114,7 @@ export interface Counts {
   playing: number;
   completed: number;
   lookupPending: number;
+  wishlist: number;
 }
 
 /** GET /api/games/index: search lists and pickers. */

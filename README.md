@@ -4,6 +4,7 @@ A self-hosted, single-user tracker for your backlog, the games you're playing, w
 
 - **Sections:** Dashboard, Now playing, Backlog, Completed, Achievements, Lookup (the HowLongToBeat queue) and Settings.
 - **Durations** are stored as whole minutes and shown as `23h 50m`. Every duration field and API field accepts `23h 50m`, `23h`, `50m`, `23:50`, `23.5` or a number of minutes.
+- **Wishlist:** games you want but don't own (backlog with owned off). Search IGDB or add by title; prices come from IsThereAnyDeal with Steam as a fallback. Settings → Prices sets the region and the stores to leave out. A price you type in by hand always wins. Prices refresh daily at 04:00, and **Pick for tonight** can include the wishlist.
 - **Undo instead of confirmations:** every change lands in the activity log and can be undone from its toast, from the **Activity log** page (filter, search, download as CSV), or with `POST /api/activity/{id}/undo`.
 - **Extras:** tags (edit in a game's Details, bulk add/remove, filter, rename or merge in Settings → Tags), **Pick for tonight** (Dashboard or Ctrl/⌘K: say how much time you have, get three suggestions with reasons), play-session history on the Dashboard, a yearly **Wrapped** page, Steam library and achievement import, and an installable app (PWA) for your phone's home screen.
 
@@ -205,7 +206,7 @@ Backloggd has no export or public API, and its rules for automated clients forbi
 | Play time | `POST /api/playthroughs/{id}/sessions` (`duration`, `playedOn`, `note`), `PATCH/DELETE /api/playthroughs/{id}`, `DELETE /api/sessions/{id}` |
 | Completions | `GET /api/completions`, `PATCH/DELETE /api/completions/{id}` |
 | Tables | `GET /api/views/backlog`, `/api/views/playing`, `/api/views/completed` (rows with every computed column) |
-| Stats | `GET /api/stats` (every dashboard number), `GET /api/counts` (`{backlog, playing, completed, lookupPending}`: games per status and pending lookup items, the sidebar numbers) |
+| Stats | `GET /api/stats` (every dashboard number), `GET /api/counts` (`{backlog, playing, completed, lookupPending, wishlist}`: games per status, pending lookup items and wishlist games, the sidebar numbers) |
 | Achievements | `GET/POST /api/achievements`, `PATCH/DELETE /api/achievements/{id}`, `GET /api/achievements/summary` |
 | Lookup | `GET /api/lookup?status=Pending`, `POST /api/lookup`, `POST /api/lookup/{id}/fill`, `POST /api/lookup/{id}/promote`, `PATCH/DELETE /api/lookup/{id}` |
 | Art and links | `GET /api/games/{id}/art/{hero\|header\|logo}`, `POST /api/games/{id}/enrich`, `GET /api/enrich`, `POST /api/enrich/missing`, `GET /api/games?missing=hltbUrl\|backloggdUrl\|art` |
@@ -213,6 +214,7 @@ Backloggd has no export or public API, and its rules for automated clients forbi
 | Activity | `GET /api/activity` (`q`, `area`, `source`, `from`, `to`), `GET /api/activity/export.csv` (same filters), `POST /api/activity/{id}/undo` |
 | Tags | `GET /api/tags`, `POST /api/tags/rename` (`from`, `to`; merges into an existing tag), `POST /api/tags/remove`, `GET /api/games?tag=…`; set with `tags` on a game or `addTags`/`removeTags` in bulk |
 | Insights | `GET /api/sessions` (`from`, `to`, `gameId`), `GET /api/pick` (`minutes`, `mode=any\|continue\|new`, `tag`, `seed`), `GET /api/wrapped`, `GET /api/wrapped/{year}` |
+| Wishlist | `GET /api/wishlist`, `GET /api/wishlist/search` (`q`, IGDB), `POST /api/wishlist` (`igdbId`, or `title` with `year`/`platform`), `GET /api/wishlist/status` (`{search, prices}`: which sources are set up, no outside calls), `PATCH /api/games/{id}/price` (`overrideMinor`, `overrideNote`), `POST /api/games/{id}/price/refresh`, `POST /api/wishlist/prices/refresh`, `GET /api/prices/stores`, `GET /api/igdb/cover/{imageId}`, `GET /api/pick/pool` |
 | Steam import | `GET /api/import/steam`, `POST /api/import/steam/preview`, `GET /api/import/steam/preview/{id}`, `POST /api/import/steam/apply` |
 | Data | `GET /api/backup`, `POST /api/restore`, `POST /api/import/seed`, `POST /api/import/sheet`, `GET /api/backups`, `POST /api/backups/run`, `GET /api/backups/{name}` |
 | Health | `GET /healthz` (no auth) |
@@ -232,7 +234,7 @@ Backloggd has no export or public API, and its rules for automated clients forbi
 
 ### Art and links
 With `ENRICH=on` (the default) the server looks up every new game in the background, one at a time:
-- **Steam:** the store search finds the app by exact title (accents, ™ and "II"/"2" don't matter; "Deluxe Edition" and the like are accepted). A subtitle Steam adds ("Destroy All Humans! 2 - Reprobed") is accepted when it is the only candidate and the title has three or more words or a number; "Devil May Cry 3: Dante's Awakening" finds "Devil May Cry 3 Special Edition". When an original and a remake share a name, the game's release year picks one. An add-on ("GTA IV: The Lost and Damned", or any game set to DLC) with no Steam page of its own uses the art of its base game in your library. The banner (library hero), the 460×215 header and the logo are cached in `data/art/steam/<appId>/` and served by the app, so your browser never contacts Steam.
+- **Steam:** the store search finds the app by exact title (accents, ™ and "II"/"2" don't matter; "Deluxe Edition" and the like are accepted). A subtitle Steam adds ("Destroy All Humans! 2 - Reprobed") is accepted when it is the only candidate, or when one candidate is the stem that the others extend (e.g. "Destroy All Humans! 2 - Reprobed" over its DLC), and the title has three or more words or a number; "Devil May Cry 3: Dante's Awakening" finds "Devil May Cry 3 Special Edition". When an original and a remake share a name, the game's release year picks one. An add-on ("GTA IV: The Lost and Damned", or any game set to DLC) with no Steam page of its own uses the art of its base game in your library. The banner (library hero), the 460×215 header and the logo are cached in `data/art/steam/<appId>/` and served by the app, so your browser never contacts Steam.
 - **SteamGridDB (optional):** with `STEAMGRIDDB_API_KEY` set, games Steam can't match (or marked **Not on Steam**) are searched there with the same title rules. The banner, a landscape header and the logo are cached in `data/art/sgdb/`. A refused key is logged once and the source stays off until restart.
 - **Backloggd:** the game's page, found the same way. Only an empty link is filled; a link you entered is never replaced.
 - **HowLongToBeat:** not fetched by the server, because the site blocks automated clients. Hermes supplies those links via the Lookup queue (above). To backfill games you already have, Hermes can list them with `GET /api/games?missing=hltbUrl` and set each with `PATCH /api/games/{id}` `{"hltbUrl":"https://howlongtobeat.com/game/…"}`.

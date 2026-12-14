@@ -236,7 +236,7 @@ export function registerGamesRoutes(app: OpenAPIHono<AppEnv>) {
       path: "/api/counts",
       tags: ["Stats"],
       summary: "Sidebar counts",
-      description: "Games per status (backlog, playing, completed) and pending lookup items: four COUNT queries, no calculations.",
+      description: "Games per status (backlog, playing, completed) and pending lookup items: a few COUNT queries, no calculations.",
       responses: { 200: json(CountsModel), 401: e401 },
     }),
     async (c) => c.json(await getCounts(c.get("deps").db), 200),

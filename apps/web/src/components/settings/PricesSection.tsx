@@ -1,11 +1,9 @@
-import { useQuery } from "@tanstack/react-query";
 import { Plus, X } from "lucide-react";
 import { useEffect, useState } from "react";
-import { ApiError } from "../../lib/api.ts";
 import type { Settings } from "../../lib/types.ts";
 import { Icon } from "../ui.tsx";
 import { isRegion } from "../wishlist/price.ts";
-import { searchOptions, useStores } from "../wishlist/queries.ts";
+import { useStores, useWishlistStatus } from "../wishlist/queries.ts";
 import "../../styles/wishlist.css";
 import { Section, SRow, useSettingsSlice } from "./common.tsx";
 
@@ -39,9 +37,8 @@ export function PricesSection({ s }: { s: Settings }) {
   const stores = useStores(saved.region);
   const list = stores.data ?? [];
   const hasList = list.length > 0;
-  // Probe once whether IGDB search is set up: a 503 means no keys (or lookups off). It sends a two-letter term, nothing else.
-  const probe = useQuery({ ...searchOptions("zz"), staleTime: 5 * 60_000 });
-  const probeErr = probe.error instanceof ApiError ? probe.error : null;
+  // What the server has set up, from its configuration (no outside call).
+  const status = useWishlistStatus();
 
   const toggle = (name: string, on: boolean) => setExcluded((cur) => (on ? (cur.some((x) => norm(x) === norm(name)) ? cur : [...cur, name]) : cur.filter((x) => norm(x) !== norm(name))));
   const addTyped = () => {
@@ -52,10 +49,16 @@ export function PricesSection({ s }: { s: Settings }) {
   const shown = list.filter((n) => norm(n).includes(norm(filter)));
   const regionBad = !isRegion(region);
 
-  const search = probe.isPending ? "Checking…" : probe.isSuccess ? "On" : probeErr?.status === 503 ? "Off" : "On, but IGDB didn't answer just now";
-  const searchHelp = probeErr?.status === 503 ? (/ENRICH/i.test(probeErr.message) ? "Outside lookups are turned off (ENRICH=off), so the wishlist can't search IGDB. You can still add games by title." : "Add IGDB_CLIENT_ID and IGDB_CLIENT_SECRET (free Twitch app keys) to the server's .env to search IGDB from the wishlist. Adding by title works without them.") : "Searching for games to add uses IGDB, through the server.";
-  const priceSrc = stores.isPending ? "Checking…" : stores.isError ? "Not known" : hasList ? "IsThereAnyDeal, with Steam as a fallback" : "Steam only";
-  const priceHelp = hasList ? "Prices come from IsThereAnyDeal for your region, with Steam when it has nothing." : "Add ITAD_API_KEY (a free IsThereAnyDeal key) to the server's .env to compare stores. Until then prices come from Steam.";
+  const search = status.isPending ? "Checking…" : status.isError ? "Not known" : status.data.search ? "On" : "Off";
+  const searchHelp =
+    status.data && !status.data.search
+      ? status.data.prices === "off"
+        ? "Outside lookups are turned off (ENRICH=off), so the wishlist can't search IGDB. You can still add games by title."
+        : "Add IGDB_CLIENT_ID and IGDB_CLIENT_SECRET (free Twitch app keys) to the server's .env to search IGDB from the wishlist. Adding by title works without them."
+      : "Searching for games to add uses IGDB, through the server.";
+  const itad = status.data ? status.data.prices === "itad" : hasList;
+  const priceSrc = status.isPending ? "Checking…" : status.isError ? "Not known" : status.data.prices === "off" ? "Off (ENRICH=off)" : itad ? "IsThereAnyDeal, with Steam as a fallback" : "Steam only";
+  const priceHelp = itad ? "Prices come from IsThereAnyDeal for your region, with Steam when it has nothing." : "Add ITAD_API_KEY (a free IsThereAnyDeal key) to the server's .env to compare stores. Until then prices come from Steam.";
 
   return (
     <Section id="prices" title="Prices" help="Where wishlist prices are looked up. Your browser only talks to this app; the server makes the requests and sends only game titles.">
@@ -147,7 +150,7 @@ export function PricesSection({ s }: { s: Settings }) {
           <span className={search === "On" ? "wl-on" : "muted"}>{search}</span>
         </SRow>
         <SRow title="Prices" help={priceHelp}>
-          <span className={hasList ? "wl-on" : "muted"}>{priceSrc}</span>
+          <span className={itad ? "wl-on" : "muted"}>{priceSrc}</span>
         </SRow>
       </div>
     </Section>

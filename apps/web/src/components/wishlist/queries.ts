@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, ApiError, BASE, type Mutation } from "../../lib/api.ts";
+import { api, ApiError, type Mutation } from "../../lib/api.ts";
 import { queryClient } from "../../lib/queries.ts";
 import type { Game } from "../../lib/types.ts";
 import { toast } from "../../lib/undo.ts";
@@ -61,8 +61,12 @@ export const wishlistOptions = () => ({
 export const prefetchWishlist = (qc: QueryClient = queryClient) => void qc.prefetchQuery(wishlistOptions());
 
 export const useWishlist = () => useQuery(wishlistOptions());
-/** The sidebar badge. The server's /api/counts has no wishlist number yet, so this counts the list itself (small). */
-export const useWishlistCount = () => useQuery({ ...wishlistOptions(), select: (items) => items.length }).data;
+/** Which wishlist sources the server has set up (from its config; no outside calls). */
+export interface WishlistStatus {
+  search: boolean;
+  prices: "itad" | "steam" | "off";
+}
+export const useWishlistStatus = () => useQuery({ queryKey: ["wishlist-status"], queryFn: () => api<WishlistStatus>("/api/wishlist/status"), staleTime: 5 * 60_000, retry: false });
 /** One wishlist game, for the drawer. Undefined while loading and for games that aren't on the wishlist. */
 export const useWishlistItem = (id: number) => useQuery({ ...wishlistOptions(), select: (items) => items.find((i) => i.id === id) });
 
@@ -95,23 +99,14 @@ export class DuplicateGameError extends Error {
 
 export type WishlistAddBody = { igdbId: number } | { title: string; year?: number | null; platform?: string | null };
 
-/** POST /api/wishlist. Uses fetch directly because the 409 carries `error.details.gameId`, which the shared client drops. */
+/** POST /api/wishlist. A 409 carries `error.details.gameId`, which becomes a DuplicateGameError. */
 export async function wishlistAdd(body: WishlistAddBody): Promise<Mutation<Game>> {
-  let res: Response;
   try {
-    res = await fetch(new URL(`${BASE}/api/wishlist`, window.location.origin), {
-      method: "POST",
-      headers: { "x-gt-client": "web", accept: "application/json", "content-type": "application/json" },
-      body: JSON.stringify(body),
-      credentials: "same-origin",
-    });
-  } catch {
-    throw new ApiError("Can't reach the server. Check that the container is running and you're on the same network.", 0, "network");
+    return await api<Mutation<Game>>("/api/wishlist", { method: "POST", json: body });
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 409 && typeof e.details?.gameId === "number") throw new DuplicateGameError(e.message, e.details.gameId);
+    throw e;
   }
-  const data = (await res.json().catch(() => null)) as (Mutation<Game> & { error?: { message?: string; code?: string; details?: { gameId?: number } } }) | null;
-  if (res.status === 409 && typeof data?.error?.details?.gameId === "number") throw new DuplicateGameError(data.error.message ?? "That game is already in your tracker.", data.error.details.gameId);
-  if (!res.ok) throw new ApiError(data?.error?.message ?? `The server answered ${res.status}.`, res.status, data?.error?.code ?? "http");
-  return data as Mutation<Game>;
 }
 
 export const setOverride = (id: number, overrideMinor: number | null, overrideNote?: string | null) =>

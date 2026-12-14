@@ -87,7 +87,8 @@ describe("misc", () => {
   it("words times relative to now", () => {
     const now = Date.parse("2026-12-14T12:00:00Z");
     expect(relativeTime("2026-12-14T11:59:40Z", now)).toBe("just now");
-    expect(relativeTime("2026-12-14T09:00:00Z", now)).toBe("3 hours ago");
+    expect(relativeTime("2026-12-14T09:00:00Z", now)).toBe("3 hr ago");
+    expect(relativeTime("2026-12-14T11:58:00Z", now)).toBe("2 min ago");
     expect(relativeTime("2026-12-13T12:00:00Z", now)).toBe("yesterday");
     expect(relativeTime(null, now)).toBe("");
   });

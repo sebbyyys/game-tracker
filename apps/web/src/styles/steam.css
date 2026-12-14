@@ -63,9 +63,9 @@
 @media (max-width: 760px) {
   .sv-all { margin-left: 0; width: 100%; }
   .sv-all .btn { flex: 1; }
-  .sv-tools .field { width: 100%; min-width: 0; }
-  .sv-tools .field + .field { width: calc(50% - var(--s-2)); }
-  .sv-tools .field:last-child { width: 100%; }
+  /* Search and platform take a full row; Sort by and Minimum play time share one, half each. */
+  .sv-tools .field { flex: 1 1 100%; min-width: 0; }
+  .sv-tools .field:nth-child(2), .sv-tools .field:nth-child(3) { flex: 1 1 0; }
   .sv-chips .chip { height: var(--hit); padding: 0 var(--s-3); }
   .sv-selbar { align-items: stretch; }
   .sv-selbar .sv-all .btn { flex: 1; padding: 0 var(--s-2); }

@@ -11,11 +11,14 @@ export const BASE =
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
-  constructor(message: string, status: number, code: string) {
+  /** `error.details` from the server (for example `{ gameId }` on a 409). */
+  readonly details?: Record<string, unknown>;
+  constructor(message: string, status: number, code: string, details?: Record<string, unknown>) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.code = code;
+    this.details = details;
   }
 }
 
@@ -57,8 +60,8 @@ export async function api<T>(path: string, opts: RequestOptions = {}): Promise<T
   const type = res.headers.get("content-type") ?? "";
   const data = type.includes("application/json") ? await res.json().catch(() => null) : null;
   if (!res.ok) {
-    const err = (data as { error?: { message?: string; code?: string } } | null)?.error;
-    throw new ApiError(err?.message ?? `The server answered ${res.status}.`, res.status, err?.code ?? "http");
+    const err = (data as { error?: { message?: string; code?: string; details?: Record<string, unknown> } } | null)?.error;
+    throw new ApiError(err?.message ?? `The server answered ${res.status}.`, res.status, err?.code ?? "http", err?.details);
   }
   return data as T;
 }

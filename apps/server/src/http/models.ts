@@ -83,6 +83,7 @@ export const CountsModel = z
     playing: z.number().int(),
     completed: z.number().int(),
     lookupPending: z.number().int().openapi({ description: "Lookup items with status Pending (waiting for HowLongToBeat times)." }),
+    wishlist: z.number().int().openapi({ description: "Live backlog games with owned = false (the wishlist)." }),
   })
   .openapi("Counts", { description: "The numbers shown beside the sidebar sections." });
 

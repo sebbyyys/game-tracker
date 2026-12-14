@@ -169,6 +169,25 @@ describe("price choice", () => {
 });
 
 describe("wishlist API", () => {
+  it("status comes from config, makes no outside calls, and counts include the wishlist", async () => {
+    for (const [o, want] of [
+      [{}, { search: true, prices: "itad" }],
+      [{ igdb: false, itad: false }, { search: false, prices: "steam" }],
+      [{ enabled: false }, { search: false, prices: "off" }],
+    ] as const) {
+      const { api, db, mock } = await setup(o);
+      const res = await api("/api/wishlist/status");
+      expect(res.status).toBe(200);
+      const text = JSON.stringify(await res.json());
+      expect(JSON.parse(text)).toEqual(want);
+      expect(text).not.toMatch(/secret|itad-key/);
+      expect(mock.calls).toEqual([]);
+      await createGame(db, { title: "Wish A", status: "backlog", owned: false } as never, "ui");
+      await createGame(db, { title: "Own B", status: "backlog" }, "ui");
+      expect(((await (await api("/api/counts")).json()) as { wishlist: number; backlog: number }).wishlist).toBe(1);
+    }
+  });
+
   it("search maps results and flags games already in the tracker", async () => {
     const { api, db, mock } = await setup();
     await createGame(db, { title: "Hollow Knight", status: "completed" }, "ui");

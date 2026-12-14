@@ -81,6 +81,7 @@ describe("sidebar counts, game index and slim views", () => {
       playing: stats.tiles.nowPlaying.value,
       completed: stats.tiles.completedAllTime.value,
       lookupPending: (await (await t.api("/api/lookup?status=Pending")).json() as J[]).length,
+      wishlist: (await (await t.api("/api/wishlist")).json() as J).items.length,
     });
     expect(c.backlog).toBe(111);
   });

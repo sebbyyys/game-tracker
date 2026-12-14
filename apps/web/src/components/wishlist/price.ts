@@ -107,7 +107,7 @@ export function safeStoreUrl(url: string | null | undefined): string | null {
 export const isRegion = (s: string): boolean => /^[A-Za-z]{2}$/.test(s.trim());
 
 const rtf = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
-/** "2 hours ago", "yesterday". Falls back to the date past a month. */
+/** "2 min ago", "3 hr ago", "yesterday". Falls back to the date past a month. */
 export function relativeTime(iso: string | null | undefined, now: number = Date.now()): string {
   if (!iso) return "";
   const t = Date.parse(iso);
@@ -115,8 +115,8 @@ export function relativeTime(iso: string | null | undefined, now: number = Date.
   const sec = Math.round((t - now) / 1000);
   const abs = Math.abs(sec);
   if (abs < 60) return "just now";
-  if (abs < 3600) return rtf.format(Math.round(sec / 60), "minute");
-  if (abs < 86_400) return rtf.format(Math.round(sec / 3600), "hour");
+  if (abs < 3600) return `${Math.round(abs / 60)} min ${sec < 0 ? "ago" : "from now"}`;
+  if (abs < 86_400) return `${Math.round(abs / 3600)} hr ${sec < 0 ? "ago" : "from now"}`;
   if (abs < 30 * 86_400) return rtf.format(Math.round(sec / 86_400), "day");
   return new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 }
