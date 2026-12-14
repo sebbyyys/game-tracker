@@ -27,6 +27,12 @@ const fields = {
     .openapi({ description: "Labels for completion scores 1–10. Sorted by fromScore." }),
   releaseEras: z.array(z.number().int()).openapi({ description: "Start years of each release era, ascending." }),
   platforms: z.array(z.string()).openapi({ description: "Platform choices offered in the UI." }),
+  prices: z
+    .object({
+      excludedStores: z.array(z.string()).openapi({ description: "Store names (see GET /api/prices/stores) ignored when picking the lowest price." }),
+      region: z.string().openapi({ description: "Two-letter country code for prices.", example: "GB" }),
+    })
+    .openapi({ description: "Wishlist price tracking." }),
 };
 
 const SettingsModel = z

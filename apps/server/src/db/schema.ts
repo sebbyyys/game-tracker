@@ -52,6 +52,8 @@ export const games = pgTable(
     hltbUrl: text("hltb_url"),
     coverPath: text("cover_path"),
     steamAppId: integer("steam_app_id"),
+    /** IGDB game id (set for games added through the wishlist search). */
+    igdbId: integer("igdb_id"),
     /**
      * Art lookup state: null = never tried (the enricher picks it up), pending, found, not_found (no Steam match),
      * skipped (marked "not on Steam"), error (see enrich_error).
@@ -77,6 +79,7 @@ export const games = pgTable(
   (t) => [
     index("games_title_key_idx").on(t.titleKey),
     index("games_status_idx").on(t.status),
+    index("games_igdb_id_idx").on(t.igdbId),
     check("games_type_chk", inList("type", ["Game", "DLC"])),
     check("games_priority_chk", sql`priority IS NULL OR ${inList("priority", ["High", "Medium", "Low"])}`),
     check("games_status_chk", inList("status", ["backlog", "playing", "completed"])),
@@ -87,6 +90,28 @@ export const games = pgTable(
     check("games_hltb_chk", sql`coalesce(hltb_main_min,0) >= 0 AND coalesce(hltb_extra_min,0) >= 0 AND coalesce(hltb_100_min,0) >= 0`),
   ],
 );
+
+/** Latest price check for a wishlist game (one row per game). Amounts are minor units (pence). */
+export const gamePrices = pgTable("game_prices", {
+  gameId: integer("game_id")
+    .primaryKey()
+    .references(() => games.id, { onDelete: "cascade" }),
+  currency: text("currency").notNull().default("GBP"),
+  currentMinor: integer("current_minor"),
+  regularMinor: integer("regular_minor"),
+  /** Historical low. */
+  lowestMinor: integer("lowest_minor"),
+  cutPct: integer("cut_pct"),
+  store: text("store"),
+  url: text("url"),
+  /** 'steam' | 'itad' */
+  source: text("source"),
+  checkedAt: timestamp("checked_at", { withTimezone: true }),
+  /** A price you set by hand; always wins over current_minor. */
+  overrideMinor: integer("override_minor"),
+  overrideNote: text("override_note"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
 
 export const playthroughs = pgTable(
   "playthroughs",

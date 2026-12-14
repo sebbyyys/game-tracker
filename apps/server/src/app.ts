@@ -19,6 +19,7 @@ import { registerStatsRoutes } from "./routes/stats.ts";
 import { registerTagRoutes } from "./routes/tags.ts";
 import { registerInsightRoutes } from "./routes/insights.ts";
 import { registerSteamRoutes } from "./routes/steam.ts";
+import { registerWishlistRoutes } from "./routes/wishlist.ts";
 
 /**
  * Builds the HTTP app. Everything lives under BASE_PATH ("" for a subdomain, "/games" for a subpath).
@@ -87,6 +88,7 @@ export function createApp(deps: AppDeps) {
   registerDataRoutes(api);
   registerSteamRoutes(api);
   registerEnrichRoutes(api);
+  registerWishlistRoutes(api);
   registerDocsRoutes(api);
 
   api.notFound((c) =>

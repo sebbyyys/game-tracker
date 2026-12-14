@@ -14,6 +14,8 @@ import { connect } from "./db/client.ts";
 import { Enricher } from "./enrich/enricher.ts";
 import { SteamImporter } from "./import/steam.ts";
 import { loadEnv } from "./env.ts";
+import { startPriceScheduler } from "./backup/price-scheduler.ts";
+import { createWishlist, keysFromEnv } from "./wishlist/index.ts";
 import { seedExamplesIfEmpty } from "./import/examples.ts";
 
 const VERSION = process.env.APP_VERSION ?? "dev";
@@ -53,8 +55,15 @@ async function main() {
     env.STEAM_API_KEY && env.STEAM_ID ? new SteamImporter(handle.db, { apiKey: env.STEAM_API_KEY, steamId: env.STEAM_ID, timeZone: env.TZ }) : undefined;
   if (steam) log("Steam import is available (Settings → Import).");
 
+  const wishlist = createWishlist({ db: handle.db, dataDir: env.DATA_DIR, enabled: env.ENRICH, log, ...keysFromEnv(env) });
+  const priceScheduler = env.ENRICH ? startPriceScheduler({ db: handle.db, refresher: wishlist.refresher, timeZone: env.TZ, log }) : null;
+  if (env.ENRICH) {
+    wishlist.refresher.start();
+    log(`Wishlist: IGDB search ${wishlist.igdb ? "on" : "off (no IGDB keys)"}, prices from ${wishlist.prices.hasItad ? "IsThereAnyDeal" : "Steam only (no ITAD key)"}.`);
+  }
+
   const today = () => todayIn(env.TZ);
-  const api = createApp({ db: handle.db, env, ping: handle.ping, today, version: VERSION, enricher, steam, backupNow: () => scheduler.backupNow() });
+  const api = createApp({ db: handle.db, env, ping: handle.ping, today, version: VERSION, enricher, steam, wishlist, backupNow: () => scheduler.backupNow() });
 
   const app = new Hono();
   app.use("*", compression()); // the injected index.html and sw.js; API responses are already handled inside `api`
@@ -74,6 +83,8 @@ async function main() {
   const shutdown = async (signal: string) => {
     log(`${signal} received, shutting down.`);
     scheduler.stop();
+    priceScheduler?.stop();
+    void wishlist.refresher.stop();
     void enricher?.stop(); // don't wait for an in-flight download
     server.close();
     await handle.close().catch(() => {});

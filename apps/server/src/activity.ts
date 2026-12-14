@@ -20,6 +20,7 @@ export const UNDO_TABLES = {
   achievements: schema.achievements,
   lookupItems: schema.lookupItems,
   settings: schema.settings,
+  gamePrices: schema.gamePrices,
 } as const;
 export type UndoTable = keyof typeof UNDO_TABLES;
 
@@ -83,7 +84,7 @@ const isBarrier = (action: string) => action === "backup.restore" || action.star
 export const rowKey = (table: UndoTable, id: number): string => `${table}:${id}`;
 
 function opKey(op: UndoOp): string {
-  if (op.op === "insert") return rowKey(op.table, Number(op.row.id));
+  if (op.op === "insert") return rowKey(op.table, Number(op.table === "gamePrices" ? op.row.gameId : op.row.id));
   return rowKey(op.table, op.id);
 }
 
@@ -152,6 +153,8 @@ const tableOf = (name: UndoTable): IdTable => {
   if (!t) throw new Error(`Unknown table ${String(name)}`);
   return t as unknown as IdTable;
 };
+/** game_prices is keyed by game_id (one row per game); undo ops address it by that id. */
+const idColumn = (name: UndoTable, t: IdTable): PgColumn => (name === "gamePrices" ? schema.gamePrices.gameId : t.id);
 
 /**
  * After inserting rows with explicit ids into identity columns, move the sequence past the highest id.
@@ -172,15 +175,16 @@ export async function resetIdSequences(tx: Tx | Db, tables: PgTable[]): Promise<
 
 async function applyOp(tx: Tx, op: UndoOp): Promise<void> {
   const t = tableOf(op.table);
+  const idCol = idColumn(op.table, t);
   switch (op.op) {
     case "update":
       await tx
         .update(t)
         .set(fromJsonRow(t, op.values) as never)
-        .where(eq(t.id, op.id));
+        .where(eq(idCol, op.id));
       return;
     case "delete":
-      await tx.delete(t).where(eq(t.id, op.id));
+      await tx.delete(t).where(eq(idCol, op.id));
       return;
     case "insert":
       await tx.insert(t).values(fromJsonRow(t, op.row) as never);

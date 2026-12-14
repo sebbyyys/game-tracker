@@ -26,6 +26,11 @@ const envSchema = z
     /** Steam import (Settings → Import): a Steam Web API key and your SteamID64, vanity name or profile link. */
     STEAM_API_KEY: z.string().trim().optional(),
     STEAM_ID: z.string().trim().optional(),
+    /** Optional art/wishlist sources; empty means the feature is off. */
+    STEAMGRIDDB_API_KEY: z.string().trim().optional(),
+    IGDB_CLIENT_ID: z.string().trim().optional(),
+    IGDB_CLIENT_SECRET: z.string().trim().optional(),
+    ITAD_API_KEY: z.string().trim().optional(),
     TRUST_PROXY: bool,
     COOKIE_SECURE: z.enum(["auto", "true", "false"]).default("auto"),
     BASE_PATH: z

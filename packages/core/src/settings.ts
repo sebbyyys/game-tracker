@@ -23,6 +23,7 @@ export const DEFAULT_SETTINGS: Settings = {
   ],
   releaseEras: [1980, 1990, 2000, 2010, 2020],
   platforms: ["Linux", "Windows", "Xbox Series X", "PS2", "Xbox 360", "Emulator", "Mobile"],
+  prices: { excludedStores: [], region: "GB" },
 };
 
 const nonNeg = z.number().finite().min(0);
@@ -43,6 +44,17 @@ export const settingsSchema = z
       .min(1),
     releaseEras: z.array(z.number().int().min(1950).max(2100)).min(1),
     platforms: z.array(z.string().trim().min(1)),
+    prices: z
+      .object({
+        excludedStores: z.array(z.string().trim().min(1).max(100)).max(200).default([]),
+        region: z
+          .string()
+          .trim()
+          .regex(/^[A-Za-z]{2}$/, "Region must be a two-letter country code, e.g. GB.")
+          .transform((v) => v.toUpperCase())
+          .default("GB"),
+      })
+      .default({ excludedStores: [], region: "GB" }),
   })
   .transform((s) => normalizeSettings(s));
 
@@ -54,5 +66,6 @@ export function normalizeSettings(s: Settings): Settings {
     scoreBands: [...s.scoreBands].sort((a, b) => a.fromScore - b.fromScore),
     releaseEras: [...new Set(s.releaseEras)].sort((a, b) => a - b),
     platforms: [...new Set(s.platforms)],
+    prices: { ...s.prices, excludedStores: [...new Set(s.prices.excludedStores)] },
   };
 }

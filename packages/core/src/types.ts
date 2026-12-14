@@ -160,6 +160,15 @@ export interface Settings {
   /** Start years of each era, ascending, e.g. [1980, 1990, ...]. */
   releaseEras: number[];
   platforms: string[];
+  /** Wishlist price tracking. */
+  prices: PriceSettings;
+}
+
+export interface PriceSettings {
+  /** Store names (as IsThereAnyDeal spells them) ignored when picking the lowest price. */
+  excludedStores: string[];
+  /** Two-letter country code used for prices, e.g. "GB". */
+  region: string;
 }
 
 /** Everything the calculation module needs, as plain data. */

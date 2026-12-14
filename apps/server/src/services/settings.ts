@@ -18,6 +18,7 @@ export const SETTINGS_LABELS: Record<keyof Settings, string> = {
   scoreBands: "Score bands",
   releaseEras: "Release eras",
   platforms: "Platforms",
+  prices: "Price tracking",
 };
 
 /**

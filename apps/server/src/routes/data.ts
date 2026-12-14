@@ -26,6 +26,7 @@ const RestoreCountsModel = z
     completions: z.number().int(),
     achievements: z.number().int(),
     lookupItems: z.number().int(),
+    gamePrices: z.number().int(),
   })
   .openapi("RestoreCounts");
 
@@ -42,6 +43,7 @@ const BackupFileModel = z
     completions: Rows,
     achievements: Rows,
     lookupItems: Rows,
+    gamePrices: Rows.optional().openapi({ description: "Wishlist prices (absent in older backups)." }),
   })
   .openapi("BackupFile", { description: "Full export. Ids are kept; dates are yyyy-mm-dd, timestamps ISO strings." });
 
