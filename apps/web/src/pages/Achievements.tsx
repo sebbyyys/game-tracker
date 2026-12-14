@@ -2,6 +2,8 @@ import { Plus, Search, Trophy } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { formatPercent, isRare } from "@gt/core";
 import { AchievementDialog, today } from "../components/achievements/AchievementDialog.tsx";
+import { RecentlyUnlocked } from "../components/achievements/RecentlyUnlocked.tsx";
+import { SyncLine } from "../components/achievements/sync.tsx";
 import { AchievementList, type AchGroup } from "../components/achievements/AchievementList.tsx";
 import { Menu, MenuOpt } from "../components/Menu.tsx";
 import { Button, EmptyState, ErrorState, PageHead, Panel, Skeleton } from "../components/ui.tsx";
@@ -89,6 +91,7 @@ export function AchievementsPage() {
       <PageHead title="Achievements" sub={sub}>
         {addBtn}
       </PageHead>
+      <SyncLine />
       {list.isError ? (
         <ErrorState error={list.error} retry={() => void list.refetch()} />
       ) : list.isLoading ? (
@@ -101,6 +104,7 @@ export function AchievementsPage() {
         </Panel>
       ) : (
         <>
+          <RecentlyUnlocked items={all} title={title} onOpenGame={openGame} />
           <div className="ach-bar-row" role="search">
             <div className="seg-ctl lg ach-seg" role="group" aria-label="Show achievements">
               {SHOWS.map(([k, label]) => (

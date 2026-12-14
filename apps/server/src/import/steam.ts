@@ -17,7 +17,7 @@ import type { Db } from "../db/client.ts";
 import { toGame } from "../db/mappers.ts";
 import { achievements, games } from "../db/schema.ts";
 import { rankTitle } from "../enrich/match.ts";
-import { HttpClient, type FetchLike } from "../enrich/sources.ts";
+import { HttpClient, RateLimitedError, type FetchLike } from "../enrich/sources.ts";
 import { insertGame } from "../services/games.ts";
 import { ConflictError, NotFoundError, ValidationError } from "../services/errors.ts";
 
@@ -87,7 +87,16 @@ export interface SteamApply {
 // ---------------------------------------------------------------------------------------------------------------
 // Steam Web API
 
-class SteamApi {
+/** One achievement of a game's full Steam list, with this player's state. */
+export interface FullAchievement {
+  apiName: string;
+  name: string;
+  description: string | null;
+  unlockedOn: string | null;
+  rarityPct: number | null;
+}
+
+export class SteamApi {
   private http: HttpClient;
   private key: string;
   constructor(cfg: SteamConfig) {
@@ -97,7 +106,14 @@ class SteamApi {
 
   private async get<T>(path: string, params: Record<string, string>): Promise<T> {
     const q = new URLSearchParams({ ...params, key: this.key, format: "json" });
-    const res = await this.http.get(`${API}${path}?${q}`, "application/json");
+    let res: Response;
+    try {
+      res = await this.http.get(`${API}${path}?${q}`, "application/json");
+    } catch (e) {
+      if (e instanceof RateLimitedError) throw new SteamUnavailableError("Steam is busy right now. Try again later.");
+      throw e;
+    }
+    if (res.status === 429 || res.status >= 500) throw new SteamUnavailableError(`Steam answered ${res.status}. Try again later.`);
     if (res.status === 401 || res.status === 403) throw new SteamError("Steam rejected the API key. Check STEAM_API_KEY in the server's .env.");
     if (res.status === 400 && path.includes("GetPlayerAchievements")) return (await res.json().catch(() => ({}))) as T; // "no stats" comes back as 400
     if (!res.ok) throw new SteamError(`Steam answered ${res.status}. Try again later.`);
@@ -133,6 +149,44 @@ class SteamApi {
       }));
   }
 
+  /**
+   * The game's full achievement list (locked ones too) with this player's unlock dates and global rarity.
+   * Null when the game has no achievements or the player's stats are hidden.
+   */
+  async fullList(steamId: string, appId: number, tz: string): Promise<FullAchievement[] | null> {
+    const schema = await this.get<{ game?: { availableGameStats?: { achievements?: { name: string; displayName?: string; description?: string }[] } } }>(
+      "/ISteamUserStats/GetSchemaForGame/v2/",
+      { appid: String(appId), l: "english" },
+    );
+    const defs = schema.game?.availableGameStats?.achievements;
+    if (!defs || defs.length === 0) return null;
+    const mine = await this.get<{ playerstats?: { success?: boolean; achievements?: { apiname: string; achieved: number; unlocktime: number }[] } }>(
+      "/ISteamUserStats/GetPlayerAchievements/v1/",
+      { steamid: steamId, appid: String(appId) },
+    );
+    if (!mine.playerstats?.success || !mine.playerstats.achievements) return null;
+    const state = new Map(mine.playerstats.achievements.map((a) => [a.apiname, a]));
+    const pct = await this.get<{ achievementpercentages?: { achievements?: { name: string; percent: number | string }[] } }>(
+      "/ISteamUserStats/GetGlobalAchievementPercentagesForApp/v2/",
+      { gameid: String(appId) },
+    ).catch((e) => {
+      if (e instanceof SteamUnavailableError) throw e;
+      return {} as { achievementpercentages?: undefined };
+    });
+    const rarity = new Map((pct.achievementpercentages?.achievements ?? []).map((p) => [p.name, Math.round(Number(p.percent) * 10) / 10]));
+    return defs.map((d) => {
+      const st = state.get(d.name);
+      const r = rarity.get(d.name);
+      return {
+        apiName: d.name,
+        name: (d.displayName ?? d.name).trim(),
+        description: d.description?.trim() || null,
+        unlockedOn: st?.achieved === 1 && st.unlocktime > 0 ? todayIn(tz, new Date(st.unlocktime * 1000)) : null,
+        rarityPct: r !== undefined && Number.isFinite(r) ? Math.min(100, Math.max(0, r)) : null,
+      };
+    });
+  }
+
   /** Unlocked achievements with names and global rarity; null when the game has no stats or they're hidden. */
   async unlocked(steamId: string, appId: number, tz: string): Promise<SteamAchievement[] | null> {
     const r = await this.get<{ playerstats?: { success?: boolean; achievements?: { apiname: string; achieved: number; unlocktime: number; name?: string; description?: string }[] } }>(
@@ -158,6 +212,8 @@ class SteamApi {
 }
 
 export class SteamError extends Error {}
+/** Steam is rate limiting or failing (429, 5xx): stop what you're doing and try again later. */
+export class SteamUnavailableError extends SteamError {}
 
 // ---------------------------------------------------------------------------------------------------------------
 // Preview jobs (in memory: single user, short-lived)

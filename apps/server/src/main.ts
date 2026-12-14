@@ -12,6 +12,7 @@ import { purgeExpiredSessions } from "./auth/sessions.ts";
 import { startBackupScheduler } from "./backup/scheduler.ts";
 import { connect } from "./db/client.ts";
 import { Enricher } from "./enrich/enricher.ts";
+import { AchievementSync, registerSync } from "./achievements/steam-sync.ts";
 import { SteamImporter } from "./import/steam.ts";
 import { loadEnv } from "./env.ts";
 import { startPriceScheduler } from "./backup/price-scheduler.ts";
@@ -55,6 +56,14 @@ async function main() {
     env.STEAM_API_KEY && env.STEAM_ID ? new SteamImporter(handle.db, { apiKey: env.STEAM_API_KEY, steamId: env.STEAM_ID, timeZone: env.TZ }) : undefined;
   if (steam) log("Steam import is available (Settings → Import).");
 
+  let achievementSync: AchievementSync | undefined;
+  if (steam && env.ENRICH) {
+    achievementSync = new AchievementSync(handle.db, { apiKey: env.STEAM_API_KEY!, steamId: env.STEAM_ID!, timeZone: env.TZ }, { enabled: true, log });
+    registerSync(handle.db, achievementSync);
+    achievementSync.start();
+    log("Steam achievements sync automatically for playing and completed games (every 6 hours).");
+  }
+
   const wishlist = createWishlist({ db: handle.db, dataDir: env.DATA_DIR, enabled: env.ENRICH, log, ...keysFromEnv(env) });
   const priceScheduler = env.ENRICH ? startPriceScheduler({ db: handle.db, refresher: wishlist.refresher, timeZone: env.TZ, log }) : null;
   if (env.ENRICH) {
@@ -84,6 +93,7 @@ async function main() {
     log(`${signal} received, shutting down.`);
     scheduler.stop();
     priceScheduler?.stop();
+    achievementSync?.stop();
     void wishlist.refresher.stop();
     void enricher?.stop(); // don't wait for an in-flight download
     server.close();

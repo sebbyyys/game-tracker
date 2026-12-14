@@ -1,0 +1,284 @@
+/**
+ * Automatic Steam achievement sync.
+ *
+ * Games with a Steam app id are tracked when their status is playing or completed (`track_achievements` null),
+ * or when the per-game switch is on (true). Never for games switched off (false). For each tracked game the full
+ * Steam list is added (locked ones included) and unlocks are kept up to date, every few hours.
+ *
+ * Rules: rows match first by Steam's api name, then by exact name (older hand-entered rows adopt the api name);
+ * a manually unlocked row is never locked again; nothing is deleted; each game's change is one undoable activity.
+ * Steam being busy (429/5xx) or rejecting the key ends the run; the next run retries.
+ */
+import { and, eq, isNull, or, inArray, sql } from "drizzle-orm";
+import { todayIn } from "@gt/core";
+import { record, restoreOp, type ActivitySource, type Mutation, type UndoOp } from "../activity.ts";
+import type { Db } from "../db/client.ts";
+import { achievements, games } from "../db/schema.ts";
+import type { FetchLike } from "../enrich/sources.ts";
+import { SteamApi, SteamError, SteamUnavailableError, type FullAchievement } from "../import/steam.ts";
+import { ConflictError, NotFoundError } from "../services/errors.ts";
+
+export const SYNC_INTERVAL_MS = 6 * 3600_000;
+const FIRST_RUN_DELAY_MS = 2 * 60_000;
+
+export interface SyncConfig {
+  apiKey: string;
+  steamId: string;
+  timeZone: string;
+  fetch?: FetchLike;
+  gaps?: Record<string, number>;
+}
+
+export interface GameSyncResult {
+  gameId: number;
+  title: string;
+  /** Rows added to the game's list. */
+  added: number;
+  /** Rows newly marked unlocked. */
+  unlocked: number;
+  /** Older rows that adopted Steam's name for them, or got rarity or description filled in. */
+  updated: number;
+  total: number;
+  unlockedTotal: number;
+  /** Set when Steam has no readable achievements for this game. */
+  skipped: string | null;
+}
+
+export interface RunResult {
+  at: string;
+  games: number;
+  added: number;
+  unlocked: number;
+  skipped: number;
+  /** Why the run stopped early, if it did. */
+  stoppedBecause: string | null;
+}
+
+export interface SyncStatus {
+  configured: boolean;
+  /** False when ENRICH=off: no calls to Steam are made. */
+  enabled: boolean;
+  running: boolean;
+  lastRunAt: string | null;
+  lastRun: RunResult | null;
+  nextRunAt: string | null;
+  tracked: number;
+}
+
+/** The tracking rule: games with a Steam app that are switched on, or automatic and playing or completed. */
+export const trackedWhere = () =>
+  and(
+    isNull(games.deletedAt),
+    sql`${games.steamAppId} is not null`,
+    or(eq(games.trackAchievements, true), and(isNull(games.trackAchievements), inArray(games.status, ["playing", "completed"]))),
+  );
+
+export async function countTracked(db: Db): Promise<number> {
+  const [r] = await db.select({ n: sql<number>`count(*)::int` }).from(games).where(trackedWhere());
+  return r?.n ?? 0;
+}
+
+const norm = (s: string) => s.trim().toLowerCase();
+
+export class AchievementSync {
+  private api: SteamApi;
+  private steamId: string | null = null;
+  private running = false;
+  private lastRun: RunResult | null = null;
+  private nextRunAt: Date | null = null;
+  private timers: { first?: NodeJS.Timeout; every?: NodeJS.Timeout } = {};
+
+  private db: Db;
+  private cfg: SyncConfig;
+  private opts: { enabled?: boolean; now?: () => Date; log?: (m: string) => void; minAgeMs?: number };
+
+  constructor(db: Db, cfg: SyncConfig, opts: { enabled?: boolean; now?: () => Date; log?: (m: string) => void; minAgeMs?: number } = {}) {
+    this.db = db;
+    this.cfg = cfg;
+    this.opts = opts;
+    this.api = new SteamApi({ ...cfg, gaps: cfg.gaps ?? { "api.steampowered.com": 1000 } });
+  }
+
+  private now() {
+    return (this.opts.now ?? (() => new Date()))();
+  }
+
+  private async steamIdOf(): Promise<string> {
+    this.steamId ??= await this.api.resolveSteamId(this.cfg.steamId);
+    return this.steamId;
+  }
+
+  async status(): Promise<SyncStatus> {
+    const [last] = await this.db.select({ at: sql<Date | null>`max(${games.achievementsSyncedAt})` }).from(games);
+    const at = last?.at ? new Date(last.at) : null;
+    return {
+      configured: true,
+      enabled: this.opts.enabled ?? true,
+      running: this.running,
+      lastRunAt: this.lastRun?.at ?? at?.toISOString() ?? null,
+      lastRun: this.lastRun,
+      nextRunAt: this.nextRunAt?.toISOString() ?? null,
+      tracked: await countTracked(this.db),
+    };
+  }
+
+  // --- one game ----------------------------------------------------------------------------------------------
+
+  /** Sync one game now, whatever its tracking setting. Null activityId when nothing changed. */
+  async syncGame(gameId: number, source: ActivitySource = "system"): Promise<{ result: GameSyncResult; activityId: number | null }> {
+    const [game] = await this.db.select().from(games).where(and(eq(games.id, gameId), isNull(games.deletedAt)));
+    if (!game) throw new NotFoundError("That game doesn't exist.");
+    if (game.steamAppId == null) throw new ConflictError("This game isn't linked to a Steam app yet, so there's nothing to sync.");
+    const list = await this.api.fullList(await this.steamIdOf(), game.steamAppId, this.cfg.timeZone);
+    return this.apply(gameId, list, source);
+  }
+
+  private async apply(gameId: number, list: FullAchievement[] | null, source: ActivitySource): Promise<{ result: GameSyncResult; activityId: number | null }> {
+    const syncedAt = this.now();
+    return this.db.transaction(async (tx) => {
+      const [game] = await tx.select().from(games).where(eq(games.id, gameId)).for("update");
+      if (!game) throw new NotFoundError("That game doesn't exist.");
+      const base = { gameId, title: game.title, added: 0, unlocked: 0, updated: 0 };
+      if (list === null) {
+        await tx.update(games).set({ achievementsSyncedAt: syncedAt }).where(eq(games.id, gameId));
+        const n = await tx.select({ id: achievements.id, status: achievements.status }).from(achievements).where(eq(achievements.gameId, gameId));
+        return { result: { ...base, total: n.length, unlockedTotal: n.filter((r) => r.status === "Unlocked").length, skipped: "Steam has no achievements for this game, or they're hidden." }, activityId: null };
+      }
+      const rows = await tx.select().from(achievements).where(eq(achievements.gameId, gameId));
+      const byApi = new Map(rows.filter((r) => r.steamApiName).map((r) => [r.steamApiName!, r]));
+      const byName = new Map<string, (typeof rows)[number]>();
+      for (const r of rows) if (!r.steamApiName && !byName.has(norm(r.name))) byName.set(norm(r.name), r);
+      const undo: UndoOp[] = [];
+      const fresh: (typeof achievements.$inferInsert)[] = [];
+      let added = 0;
+      let unlocked = 0;
+      let updated = 0;
+      let unlockedTotal = rows.filter((r) => r.status === "Unlocked").length;
+
+      for (const s of list) {
+        let row = byApi.get(s.apiName);
+        if (!row) {
+          const m = byName.get(norm(s.name));
+          if (m) {
+            byName.delete(norm(s.name));
+            row = m;
+          }
+        }
+        if (!row) {
+          fresh.push({
+            gameId,
+            name: s.name,
+            description: s.description,
+            type: "Base",
+            status: s.unlockedOn ? "Unlocked" : "Locked",
+            unlockedOn: s.unlockedOn,
+            rarityPct: s.rarityPct,
+            steamApiName: s.apiName,
+          });
+          added++;
+          if (s.unlockedOn) unlocked++;
+          continue;
+        }
+        const changes: Partial<typeof achievements.$inferInsert> = {};
+        if (row.steamApiName !== s.apiName) changes.steamApiName = s.apiName;
+        if (s.unlockedOn && row.status !== "Unlocked") {
+          changes.status = "Unlocked";
+          changes.unlockedOn = s.unlockedOn;
+        } else if (s.unlockedOn && row.status === "Unlocked" && !row.unlockedOn) changes.unlockedOn = s.unlockedOn;
+        if (s.rarityPct != null && row.rarityPct !== s.rarityPct) changes.rarityPct = s.rarityPct;
+        if (!row.description && s.description) changes.description = s.description;
+        if (Object.keys(changes).length === 0) continue;
+        undo.push(restoreOp("achievements", row, changes));
+        await tx.update(achievements).set(changes).where(eq(achievements.id, row.id));
+        if (changes.status === "Unlocked") {
+          unlocked++;
+          unlockedTotal++;
+        } else if (changes.steamApiName || changes.rarityPct !== undefined || changes.description) updated++;
+      }
+      if (fresh.length) {
+        const ids = await tx.insert(achievements).values(fresh).returning({ id: achievements.id });
+        for (const r of ids) undo.push({ op: "delete", table: "achievements", id: r.id });
+        unlockedTotal += fresh.filter((f) => f.status === "Unlocked").length;
+      }
+      await tx.update(games).set({ achievementsSyncedAt: syncedAt }).where(eq(games.id, gameId));
+      const result: GameSyncResult = { ...base, added, unlocked, updated, total: rows.length + fresh.length, unlockedTotal, skipped: null };
+      if (undo.length === 0) return { result, activityId: null };
+      const parts = [added && `${added} added`, unlocked && `${unlocked} unlocked`, updated && `${updated} updated`].filter(Boolean).join(", ");
+      const activityId = await record(tx, { action: "steam.achievements", summary: `Steam achievements for ${game.title}: ${parts}`, undo, source, parents: [`games:${gameId}`] });
+      return { result, activityId };
+    });
+  }
+
+  // --- a run over every tracked game -------------------------------------------------------------------------
+
+  async run(): Promise<RunResult> {
+    const out: RunResult = { at: this.now().toISOString(), games: 0, added: 0, unlocked: 0, skipped: 0, stoppedBecause: null };
+    if (this.running) return { ...out, stoppedBecause: "A sync is already running." };
+    if (this.opts.enabled === false) return { ...out, stoppedBecause: "Steam sync is off (ENRICH=off)." };
+    this.running = true;
+    try {
+      const cutoff = new Date(this.now().getTime() - (this.opts.minAgeMs ?? SYNC_INTERVAL_MS));
+      const due = await this.db
+        .select({ id: games.id, title: games.title, appId: games.steamAppId, at: games.achievementsSyncedAt })
+        .from(games)
+        .where(trackedWhere())
+        .orderBy(sql`${games.achievementsSyncedAt} asc nulls first`, games.id);
+      const steamId = await this.steamIdOf();
+      for (const g of due) {
+        if (g.at && g.at > cutoff) continue;
+        try {
+          const list = await this.api.fullList(steamId, g.appId!, this.cfg.timeZone);
+          const { result } = await this.apply(g.id, list, "system");
+          out.games++;
+          out.added += result.added;
+          out.unlocked += result.unlocked;
+          if (result.skipped) out.skipped++;
+        } catch (e) {
+          if (e instanceof SteamError) {
+            out.stoppedBecause = e instanceof SteamUnavailableError ? "Steam is busy; the rest will sync on the next run." : e.message;
+            break;
+          }
+          this.opts.log?.(`Achievement sync failed for ${g.title}: ${(e as Error).message}`);
+        }
+      }
+    } catch (e) {
+      out.stoppedBecause = e instanceof SteamError ? e.message : `Sync failed: ${(e as Error).message}`;
+    } finally {
+      this.running = false;
+      this.lastRun = out;
+    }
+    if (out.games || out.stoppedBecause) {
+      this.opts.log?.(`Achievement sync: ${out.games} game${out.games === 1 ? "" : "s"}, ${out.added} added, ${out.unlocked} unlocked${out.stoppedBecause ? `. Stopped: ${out.stoppedBecause}` : ""}`);
+    }
+    return out;
+  }
+
+  /** Run ~2 minutes after start, then every 6 hours. Never throws out of a timer. */
+  start() {
+    const tick = () => {
+      this.nextRunAt = new Date(Date.now() + SYNC_INTERVAL_MS);
+      void this.run().catch((e) => this.opts.log?.(`Achievement sync failed: ${(e as Error).message}`));
+    };
+    this.nextRunAt = new Date(Date.now() + FIRST_RUN_DELAY_MS);
+    this.timers.first = setTimeout(() => {
+      tick();
+      this.timers.every = setInterval(tick, SYNC_INTERVAL_MS);
+      this.timers.every.unref();
+    }, FIRST_RUN_DELAY_MS);
+    this.timers.first.unref();
+  }
+
+  stop() {
+    clearTimeout(this.timers.first);
+    clearInterval(this.timers.every);
+    this.nextRunAt = null;
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// One sync per database, shared by main.ts (which starts it) and the routes.
+
+const registry = new WeakMap<Db, AchievementSync>();
+export const registerSync = (db: Db, sync: AchievementSync) => void registry.set(db, sync);
+export const syncFor = (db: Db) => registry.get(db);
+export type { Mutation };

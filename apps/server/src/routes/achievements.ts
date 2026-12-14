@@ -4,12 +4,56 @@ import { ACHIEVEMENT_STATUSES, ACHIEVEMENT_TYPES, achievementSummary, isRare, ty
 import type { Db } from "../db/client.ts";
 import * as schema from "../db/schema.ts";
 import { toAchievement } from "../db/mappers.ts";
-import { sourceOf, type AppEnv } from "../http/context.ts";
+import { AchievementSync, countTracked, registerSync, syncFor, type SyncStatus } from "../achievements/steam-sync.ts";
+import { sourceOf, type AppDeps, type AppEnv } from "../http/context.ts";
+import { apiError } from "../http/errors.ts";
 import { AchievementModel } from "../http/models.ts";
 import { errorResponses, IdParam, IsoDate, json, mutation } from "../http/schemas.ts";
+import { SteamError } from "../import/steam.ts";
 import { createAchievement, deleteAchievement, listAchievements, updateAchievement } from "../services/index.ts";
 
 const TAG = "Achievements";
+
+const SyncResultModel = z
+  .object({
+    gameId: z.number().int(),
+    title: z.string(),
+    added: z.number().int().openapi({ description: "Achievements added to the game's list." }),
+    unlocked: z.number().int().openapi({ description: "Achievements newly marked unlocked." }),
+    updated: z.number().int().openapi({ description: "Existing achievements that got Steam's id, rarity or description." }),
+    total: z.number().int(),
+    unlockedTotal: z.number().int(),
+    skipped: z.string().nullable().openapi({ description: "Why nothing was synced, e.g. Steam has no readable achievements for the game." }),
+  })
+  .openapi("AchievementSyncResult");
+
+const SyncStatusModel = z
+  .object({
+    configured: z.boolean().openapi({ description: "STEAM_API_KEY and STEAM_ID are set." }),
+    enabled: z.boolean().openapi({ description: "False when ENRICH=off." }),
+    running: z.boolean(),
+    lastRunAt: z.string().nullable(),
+    lastRun: z
+      .object({ at: z.string(), games: z.number().int(), added: z.number().int(), unlocked: z.number().int(), skipped: z.number().int(), stoppedBecause: z.string().nullable() })
+      .nullable(),
+    nextRunAt: z.string().nullable(),
+    tracked: z.number().int().openapi({ description: "Games that get synced: playing or completed with a Steam app, plus ones switched on." }),
+  })
+  .openapi("AchievementSyncStatus");
+
+const OFF = "Steam achievement sync isn't set up. Add STEAM_API_KEY and STEAM_ID to the server's .env and restart.";
+const ENRICH_OFF = "Steam achievement sync is off because ENRICH=off keeps the server from contacting Steam.";
+
+/** The sync main.ts started, or one built from the environment (tests, no scheduler). Null when Steam isn't configured. */
+function syncOf(deps: AppDeps): AchievementSync | null {
+  const found = syncFor(deps.db);
+  if (found) return found;
+  const { STEAM_API_KEY, STEAM_ID, TZ, ENRICH } = deps.env;
+  if (!STEAM_API_KEY || !STEAM_ID) return null;
+  const sync = new AchievementSync(deps.db, { apiKey: STEAM_API_KEY, steamId: STEAM_ID, timeZone: TZ }, { enabled: ENRICH });
+  registerSync(deps.db, sync);
+  return sync;
+}
 
 const fields = {
   description: z.string().nullable().optional(),
@@ -143,6 +187,58 @@ export function registerAchievementsRoutes(app: OpenAPIHono<AppEnv>) {
       const { id } = c.req.valid("param");
       const r = await deleteAchievement(c.get("deps").db, id, sourceOf(c.get("auth")));
       return c.json(r, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/api/games/{id}/achievements/sync",
+      tags: [TAG],
+      summary: "Sync a game's achievements from Steam now",
+      description:
+        "Adds the game's full Steam achievement list (locked ones too) and marks the ones unlocked on Steam, whatever the game's tracking setting. " +
+        "Manually unlocked ones stay unlocked; nothing is deleted. `activityId` is null when nothing changed. 409 when the game has no Steam app, 503 when Steam isn't set up or is busy.",
+      request: { params: IdParam },
+      responses: {
+        200: json(z.object({ result: SyncResultModel, activityId: z.number().int().nullable() })),
+        401: errorResponses[401],
+        404: errorResponses[404],
+        409: errorResponses[409],
+        503: { description: "Steam isn't set up, is switched off, or is busy.", content: { "application/json": { schema: z.object({ error: z.object({ code: z.string(), message: z.string() }) }) } } },
+      },
+    }),
+    async (c) => {
+      const deps = c.get("deps");
+      const { id } = c.req.valid("param");
+      const sync = syncOf(deps);
+      if (!sync) return c.json(apiError("unavailable", OFF), 503);
+      if (!deps.env.ENRICH) return c.json(apiError("unavailable", ENRICH_OFF), 503);
+      try {
+        return c.json(await sync.syncGame(id, sourceOf(c.get("auth"))), 200);
+      } catch (e) {
+        if (e instanceof SteamError) return c.json(apiError("unavailable", e.message), 503);
+        throw e;
+      }
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/api/achievements/sync/status",
+      tags: [TAG],
+      summary: "Steam achievement sync status",
+      description: "Whether sync is set up, when it last ran and runs next, and how many games it covers.",
+      responses: { 200: json(SyncStatusModel), 401: errorResponses[401] },
+    }),
+    async (c) => {
+      const deps = c.get("deps");
+      const sync = syncOf(deps);
+      const status: SyncStatus = sync
+        ? { ...(await sync.status()), enabled: deps.env.ENRICH }
+        : { configured: false, enabled: deps.env.ENRICH, running: false, lastRunAt: null, lastRun: null, nextRunAt: null, tracked: await countTracked(deps.db) };
+      return c.json(status, 200);
     },
   );
 }

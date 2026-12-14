@@ -1,10 +1,11 @@
-import { Check, Lock, Gem } from "lucide-react";
+import { Check, Lock, Gem, RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { ACHIEVEMENT_TYPES, type AchievementType } from "@gt/core";
 import { api, type Mutation } from "../../lib/api.ts";
-import { useRunAction } from "../../lib/actions.ts";
+import { actions, useRunAction } from "../../lib/actions.ts";
+import { ago, useSyncGame } from "../achievements/sync.tsx";
 import type { Achievement } from "../../lib/types.ts";
-import { EmptyState, Icon } from "../ui.tsx";
+import { Button, EmptyState, Icon } from "../ui.tsx";
 import { niceDate, type DrawerData } from "./shared.tsx";
 
 /** The API doesn't expose the rarity threshold; the server counts under 5% as rare. */
@@ -20,6 +21,21 @@ export function AchievementsTab({ d }: { d: DrawerData }) {
   const rarityNum = rarity.trim() === "" ? null : Number(rarity);
   const rarityBad = rarityNum !== null && (Number.isNaN(rarityNum) || rarityNum < 0 || rarityNum > 100);
 
+  const g = d.game;
+  const { sync, busy: syncing } = useSyncGame();
+  const mode = g.trackAchievements === true ? "always" : g.trackAchievements === false ? "never" : "auto";
+  const setMode = (m: "auto" | "always" | "never") => {
+    if (m === mode) return;
+    const v = m === "auto" ? null : m === "always";
+    void run(() => actions.updateGame(g.id, { trackAchievements: v }), `Achievements for ${g.title}: ${m === "auto" ? "automatic" : m === "always" ? "always tracked" : "not tracked"}.`);
+  };
+  const automaticOn = g.status === "playing" || g.status === "completed";
+  const modeNote =
+    mode === "always" ? "Synced from Steam every few hours, whatever the status."
+    : mode === "never" ? "Never synced from Steam. You can still edit achievements by hand."
+    : automaticOn ? "Synced from Steam every few hours while the game is playing or completed."
+    : "Synced from Steam once the game is playing or completed.";
+
   const toggle = (a: Achievement) => {
     const on = a.status === "Locked";
     void run(
@@ -30,6 +46,27 @@ export function AchievementsTab({ d }: { d: DrawerData }) {
 
   return (
     <div className="dw-sec">
+      <section className="ach-track" aria-label="Steam sync">
+        <div className="ach-track-head">
+          <h3 className="dw-h3" id="ach-track-h">Track achievements</h3>
+          <div className="seg-ctl" role="group" aria-labelledby="ach-track-h">
+            {([["auto", "Automatic"], ["always", "Always"], ["never", "Never"]] as const).map(([k, label]) => (
+              <button key={k} type="button" aria-pressed={mode === k} disabled={busy} onClick={() => setMode(k)}>
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="ach-track-row">
+          <p className="dw-note">
+            {g.steamAppId == null ? "This game isn't linked to a Steam app, so there's nothing to sync." : modeNote}{" "}
+            {g.steamAppId != null ? `Last synced ${ago(g.achievementsSyncedAt)}.` : ""}
+          </p>
+          <Button icon={RefreshCw} disabled={syncing || g.steamAppId == null} onClick={() => void sync(g.id)}>
+            {syncing ? "Syncing" : "Sync now"}
+          </Button>
+        </div>
+      </section>
       {list.length ? (
         <>
           <p className="dw-note">
