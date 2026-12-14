@@ -1,8 +1,11 @@
-# Game Tracker on the Proxmox LXC.
+# Game Tracker on the home server.
 #
-# Runs the image published by this repo's GitHub Action (ghcr.io/sebbyyys/game-tracker) against your
-# existing Postgres (DATABASE_URL in .env). Only this file and .env are needed in the stack folder.
+# Stack folder: /mnt/data/stacks/game-tracker/ (this file and .env live there).
+# Runs the image published by this repo's GitHub Action (ghcr.io/sebbyyys/game-tracker) on the external
+# Docker network "proxy". The reverse proxy reaches it as http://game-tracker:8080 and the app reaches the
+# existing Postgres container "postgres" on the same network (DATABASE_URL in .env). No Postgres service here.
 # Pin a version instead of latest with GT_IMAGE_TAG=2026.12.13-abc1234 in .env (to roll back). See HANDOVER.md, step 3.
+# To use a locally built image: GT_IMAGE=game-tracker GT_PULL_POLICY=never in .env.
 #
 #   docker compose pull && docker compose up -d    install or update
 #   docker compose up -d          start (or apply .env changes)
@@ -12,20 +15,23 @@ name: game-tracker
 
 services:
   app:
-    image: ghcr.io/sebbyyys/game-tracker:${GT_IMAGE_TAG:-latest}
-    pull_policy: always
+    image: ${GT_IMAGE:-ghcr.io/sebbyyys/game-tracker}:${GT_IMAGE_TAG:-latest}
+    pull_policy: ${GT_PULL_POLICY:-always}
     container_name: game-tracker
     restart: unless-stopped
     env_file: .env
     environment:
-      # Fixed inside the container; change HOST_PORT in .env to move the port on the LXC.
+      # Fixed inside the container; the proxy connects to this port over the proxy network.
       PORT: 8080
       DATA_DIR: /data
-    ports:
-      - "${HOST_PORT:-8080}:8080"
+    networks:
+      - proxy
+    # Only for direct LAN access without the proxy (also set HOST_PORT in .env):
+    # ports:
+    #   - "${HOST_PORT:-8080}:8080"
     volumes:
-      # Backups (data/backups) and the art cache (data/art). Must be owned by PUID:PGID (1000:1000).
-      - ./data:/data
+      # Backups (data/backups) and the art cache (data/art).
+      - game-tracker-data:/data
     user: "${PUID:-1000}:${PGID:-1000}"
     healthcheck:
       test: ["CMD", "node", "healthcheck.mjs"]
@@ -38,3 +44,17 @@ services:
       options:
         max-size: 10m
         max-file: "3"
+
+networks:
+  proxy:
+    external: true
+
+volumes:
+  # Named volume bind-mounted to a host folder. The folder must exist and be owned by PUID:PGID
+  # (1000:1000) before the first start: mkdir -p <folder> && chown -R 1000:1000 <folder>
+  game-tracker-data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: "${GT_DATA_DIR:-/mnt/data/stacks/game-tracker/data}"

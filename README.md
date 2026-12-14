@@ -30,15 +30,17 @@ CREATE ROLE game_tracker LOGIN PASSWORD 'choose-a-password';
 CREATE DATABASE game_tracker OWNER game_tracker;
 ```
 
-If Postgres runs in another LXC, allow the tracker's IP in `pg_hba.conf`, e.g. `host game_tracker game_tracker 192.168.1.20/32 scram-sha-256`.
+On the server the app reaches the `postgres` container over the `proxy` network, so no IP allow-list is usually needed (the official postgres image already accepts password logins from other containers). Only if Postgres runs outside Docker (e.g. in another LXC), allow the tracker's IP in `pg_hba.conf`, e.g. `host game_tracker game_tracker 192.168.1.20/32 scram-sha-256`.
 
 The app creates and upgrades its tables automatically on every start (migrations run before it listens).
 
 ### Configure and start
-Copy this folder to the LXC (e.g. `/opt/game-tracker`), then:
+**On the home server**, use the files in `deploy/` instead: the stack lives in `/mnt/data/stacks/game-tracker/`, joins the external `proxy` Docker network and uses the existing `postgres` container. See `deploy/HANDOVER.md`. The steps below are the local build-and-test path with the root `docker-compose.yml`.
+
+Copy this folder somewhere on the host, then:
 
 ```bash
-cd /opt/game-tracker
+cd game-tracker
 cp .env.example .env
 ```
 
@@ -66,6 +68,8 @@ docker compose ps
 curl -fsS http://localhost:8080/healthz
 ```
 
+(With the `deploy/` setup no port is published; use `docker exec game-tracker node healthcheck.mjs` or the public `/healthz` URL.)
+
 `/healthz` returns `{"status":"ok"}` only when the database answers; Docker's HEALTHCHECK uses the same check. If Postgres is still starting (e.g. after a host reboot), the app waits up to a minute for it instead of exiting.
 
 On first start with an empty database the app adds 2–3 example games per section, so you can see how everything works. Import your real data when you are ready (section 4); a **Replace** import removes the examples.
@@ -84,17 +88,17 @@ It prints a line like `APP_PASSWORD_HASH=scrypt$32768$8$1$…`. Put it in `.env`
 `AUTH_MODE=none` turns sign-in off. Only use it on a network you trust.
 
 ### Reverse proxy (subdomain)
-Point a subdomain (e.g. `games.home.lan`) at `http://<lxc-ip>:8080` and set `TRUST_PROXY=true`, so the app trusts `X-Forwarded-Proto/For`. The session cookie is then marked Secure over HTTPS, and rate limits see the real client IP. No other proxy settings are needed: no websockets, and uploads (restores and imports) are up to 25 MB. If your proxy limits body size, allow that.
+Point a subdomain (e.g. `games.home.lan`) at `http://game-tracker:8080` (the container name on the `proxy` network; see `deploy/HANDOVER.md`) and set `TRUST_PROXY=true`, so the app trusts `X-Forwarded-Proto/For`. The session cookie is then marked Secure over HTTPS, and rate limits see the real client IP. No other proxy settings are needed: no websockets, and uploads (restores and imports) are up to 25 MB. If your proxy limits body size, allow that.
 
 Caddy:
 
 ```caddyfile
 games.home.lan {
-	reverse_proxy 192.168.1.20:8080
+	reverse_proxy game-tracker:8080
 }
 ```
 
-Nginx Proxy Manager: create a proxy host to `192.168.1.20:8080` with SSL on, and add `client_max_body_size 25m;` in the Advanced tab.
+Nginx Proxy Manager: create a proxy host to `game-tracker:8080` with SSL on, and add `client_max_body_size 25m;` in the Advanced tab.
 
 To serve the app on a subpath instead (e.g. `home.lan/games`), set `BASE_PATH=/games` and proxy that path **without** stripping it.
 
@@ -103,7 +107,7 @@ To serve the app on a subpath instead (e.g. `home.lan/games`), set `BASE_PATH=/g
 ## 2. Update
 
 ```bash
-cd /opt/game-tracker
+cd /mnt/data/stacks/game-tracker
 ```
 
 Download a backup first (Settings → Backup), or copy the newest file from `data/backups/`. Then replace the app files with the new version, keeping `.env` and `data/`, and rebuild:
@@ -249,8 +253,8 @@ The active playthrough ids come from `GET /api/views/playing`.
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `DATABASE_URL` | (required) | `postgres://user:pass@host:5432/db` |
-| `PORT` / `HOST_PORT` | `8080` | Port inside the container and on the host |
+| `DATABASE_URL` | (required) | `postgres://user:pass@host:5432/db`; with `deploy/`: `postgres://game_tracker:<password>@postgres:5432/game_tracker` |
+| `PORT` / `HOST_PORT` | `8080` | Port inside the container and on the host (`HOST_PORT` only if you publish a port; `deploy/` doesn't) |
 | `TZ` | `Europe/London` | Time zone for "today", stats and the backup time |
 | `DATA_DIR` | `/data` | Data folder in the container; backups go to `$DATA_DIR/backups` |
 | `AUTH_MODE` | `password` | `password` or `none` |
@@ -263,7 +267,7 @@ The active playthrough ids come from `GET /api/views/playing`.
 | `BACKUP_TIME` / `BACKUP_KEEP` | `03:30` / `14` | Daily backup time and how many to keep |
 | `ENRICH` | `on` | `on`: look up Steam art and Backloggd links for new games (server side). `off`: no outside requests at all |
 | `STEAM_API_KEY` / `STEAM_ID` | | Turn on Settings → Steam (library and achievement import). See *Import your data* |
-| `PUID` / `PGID` | `1000` | Container user; must own `./data` |
+| `PUID` / `PGID` | `1000` | Container user; must own the data folder (`./data`, or `/mnt/data/stacks/game-tracker/data` with `deploy/`) |
 
 ---
 

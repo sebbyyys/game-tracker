@@ -1,16 +1,16 @@
 # Game Tracker: hand-over
 
-How to run the tracker on your Proxmox LXC against your existing Postgres, behind your reverse proxy on a subdomain. Every command is in order, and a checklist at the end confirms it all works.
+How to run the tracker on your Proxmox LXC against your existing Postgres container, behind your reverse proxy on a subdomain. The app joins the external Docker network `proxy`, the same one the proxy and Postgres are on. Every command is in order, and a checklist at the end confirms it all works.
 
 This folder (`deploy/`) holds what goes on the LXC:
 
 | File | What it is |
 |---|---|
-| `docker-compose.yml` | Runs the published image. Nothing in it needs editing. |
+| `docker-compose.yml` | Runs the published image on the `proxy` network. Nothing in it needs editing. |
 | `.env.template` | Your settings. Copy it to `.env` on the LXC and fill in the lines marked **Required**. |
 | `HANDOVER.md` | This guide. |
 
-The examples use `/opt/game-tracker` on the LXC, `192.168.1.20` for the LXC, `192.168.1.10` for Postgres and `games.example.lan` for the subdomain. Swap in your own.
+The examples use `/mnt/data/stacks/game-tracker` on the LXC, `192.168.1.20` for the LXC and `games.example.lan` for the subdomain. Swap in your own.
 
 The tracker doesn't use Redis. Sessions and rate limits live in Postgres.
 
@@ -34,7 +34,13 @@ docker compose version
 
 ## 2. Create the database
 
-On your Postgres server, in `psql` as an admin, run the following. Choose your own password; a hex one (`openssl rand -hex 16`) avoids URL-escaping.
+Use the existing `postgres` container. Open `psql` in it as an admin (use your admin user's name):
+
+```bash
+docker exec -it postgres psql -U <admin user>
+```
+
+Then run the following. Choose your own password; a hex one (`openssl rand -hex 16`) avoids URL-escaping.
 
 ```sql
 CREATE ROLE game_tracker LOGIN PASSWORD 'your-db-password';
@@ -44,11 +50,9 @@ CREATE ROLE game_tracker LOGIN PASSWORD 'your-db-password';
 CREATE DATABASE game_tracker OWNER game_tracker;
 ```
 
-If Postgres is in another LXC or VM, allow the tracker's IP in `pg_hba.conf`, then reload Postgres:
+Only create the `game_tracker` role and database. Don't touch other roles or databases on that server.
 
-```
-host  game_tracker  game_tracker  192.168.1.20/32  scram-sha-256
-```
+Postgres must be on the `proxy` network (check with `docker network inspect proxy`). The app reaches it as `postgres:5432`, so `pg_hba.conf` needs no change.
 
 The app creates and upgrades its own tables on every start.
 
@@ -77,7 +81,7 @@ docker pull ghcr.io/sebbyyys/game-tracker:latest
 
 (To skip the login, open the package's page on GitHub → Package settings → Change visibility → Public. The image holds only the app, no data, but it's still your call.)
 
-**No internet on the LXC, or you'd rather not use GitHub?** Build locally instead: `docker build -t ghcr.io/sebbyyys/game-tracker:latest .` in a checkout of the repo (or `docker save | gzip` here and `docker load` there), then set `pull_policy: never` under the service in the compose file.
+**No internet on the LXC, or you'd rather not use GitHub?** Build locally instead: `docker build -t ghcr.io/sebbyyys/game-tracker:latest .` in a checkout of the repo (or `docker save | gzip` here and `docker load` there), then add `GT_IMAGE=game-tracker` and `GT_PULL_POLICY=never` to `.env` so compose uses that image without pulling. (Tag it with `docker tag` if you named it differently, and keep `GT_IMAGE_TAG` in step.)
 
 ---
 
@@ -86,17 +90,17 @@ docker pull ghcr.io/sebbyyys/game-tracker:latest
 Copy this folder's `docker-compose.yml` and the settings template (as `.env`) to the LXC:
 
 ```bash
-scp deploy/docker-compose.yml root@192.168.1.20:/opt/game-tracker/
+scp deploy/docker-compose.yml root@192.168.1.20:/mnt/data/stacks/game-tracker/
 ```
 
 ```bash
-scp deploy/.env.template root@192.168.1.20:/opt/game-tracker/.env
+scp deploy/.env.template root@192.168.1.20:/mnt/data/stacks/game-tracker/.env
 ```
 
-On the LXC, create the data folder, owned by the container's user:
+On the LXC, create the data folder, owned by the container's user. It must exist before the first start, because the compose file bind-mounts it:
 
 ```bash
-cd /opt/game-tracker && mkdir -p data && chown -R 1000:1000 data && chmod 600 .env
+mkdir -p /mnt/data/stacks/game-tracker/data && chown -R 1000:1000 /mnt/data/stacks/game-tracker/data && chmod 600 /mnt/data/stacks/game-tracker/.env
 ```
 
 Make the password hash. It asks for the password twice and prints a line:
@@ -114,10 +118,10 @@ openssl rand -hex 32
 Edit the settings:
 
 ```bash
-nano /opt/game-tracker/.env
+nano /mnt/data/stacks/game-tracker/.env
 ```
 
-- **`DATABASE_URL`**: `postgres://game_tracker:your-db-password@192.168.1.10:5432/game_tracker`
+- **`DATABASE_URL`**: `postgres://game_tracker:your-db-password@postgres:5432/game_tracker` (`postgres` is the container's name on the `proxy` network)
 - **`APP_PASSWORD_HASH`**: the printed hash, **in single quotes** (`APP_PASSWORD_HASH='scrypt$…'`).
 - **`API_TOKEN`**: the token from `openssl`.
 - **`TRUST_PROXY=true`** is already set, which is right behind your reverse proxy.
@@ -128,7 +132,7 @@ nano /opt/game-tracker/.env
 ## 5. Start
 
 ```bash
-cd /opt/game-tracker && docker compose up -d
+cd /mnt/data/stacks/game-tracker && docker compose up -d
 ```
 
 ```bash
@@ -137,11 +141,19 @@ docker compose logs app
 
 You should see `Database connected and migrations applied.` and `Listening on http://0.0.0.0:8080`. If a setting is wrong, the log says which one and how to fix it. Fix it in `.env`, then run `docker compose up -d` again.
 
+No port is published on the LXC, so check health from Docker:
+
 ```bash
-curl -fsS http://localhost:8080/healthz
+docker compose ps
 ```
 
-That returns `{"status":"ok",…}` once the database answers. After a minute, `docker compose ps` shows the container as `healthy`.
+After a minute the container shows as `healthy`. You can also run the check by hand; it exits 0 once the database answers:
+
+```bash
+docker exec game-tracker node healthcheck.mjs
+```
+
+Or, once the proxy is set up, open `https://games.example.lan/healthz`; it returns `{"status":"ok",…}`.
 
 On first start the tracker adds a few example games so you can look around. The import in step 7 replaces them.
 
@@ -149,17 +161,17 @@ On first start the tracker adds a few example games so you can look around. The 
 
 ## 6. Reverse proxy
 
-Point the subdomain at `http://192.168.1.20:8080`. There are no websockets. Imports and restores upload up to 25 MB, so allow that body size.
+Forward the subdomain to `http://game-tracker:8080`. Your reverse proxy container must be on the `proxy` network, which it already is. There are no websockets. Imports and restores upload up to 25 MB, so allow that body size.
 
 Caddy:
 
 ```caddyfile
 games.example.lan {
-	reverse_proxy 192.168.1.20:8080
+	reverse_proxy game-tracker:8080
 }
 ```
 
-In Nginx Proxy Manager, add a proxy host to `192.168.1.20` port `8080` with SSL on. Under Advanced, add:
+In Nginx Proxy Manager, add a proxy host to `game-tracker` port `8080` (scheme `http`) with SSL on. Under Advanced, add:
 
 ```
 client_max_body_size 25m;
@@ -213,7 +225,7 @@ It opens full screen with its own icon. Logging time is two taps from Now playin
 - [ ] Add 30m to a game in Now playing: the toast appears, **Undo** reverts it.
 - [ ] A game's banner art shows when you open it (give the art lookup a few minutes after the import).
 - [ ] Settings → Backup → **Download backup** gives a `.json` file.
-- [ ] Settings → **Back up now**, then `ls /opt/game-tracker/data/backups` shows today's `.json.gz`.
+- [ ] Settings → **Back up now**, then `ls /mnt/data/stacks/game-tracker/data/backups` shows today's `.json.gz`.
 - [ ] Tomorrow after 03:30 there's a new file in `data/backups` without you doing anything.
 - [ ] The Hermes `curl` above returns JSON; without the token it returns 401.
 - [ ] `https://games.example.lan/api/docs` loads.
@@ -228,7 +240,7 @@ It opens full screen with its own icon. Logging time is two taps from Now playin
 2. Pull the newest image and restart on it. Database changes apply automatically on start:
 
 ```bash
-cd /opt/game-tracker && docker compose pull && docker compose up -d
+cd /mnt/data/stacks/game-tracker && docker compose pull && docker compose up -d
 ```
 
 ```bash
@@ -248,9 +260,10 @@ Settings → Backup → **Restore from file** with any `.json` or `.json.gz` bac
 | You see | Do this |
 |---|---|
 | `Configuration problem:` in the logs | The next lines name the setting. Fix `.env`, then `docker compose up -d`. |
-| `Database not reachable yet…` repeating | Check `DATABASE_URL`, the Postgres host and port, and `pg_hba.conf` for the LXC's IP. |
+| `Database not reachable yet…` repeating | The host in `DATABASE_URL` must be `postgres`, and that container must be on the `proxy` network. Check with `docker network inspect proxy`. |
 | `password authentication failed` | The password in `DATABASE_URL` doesn't match the role. Percent-encode symbols, or use a hex password. |
-| `EACCES` on `/data` | `chown -R 1000:1000 /opt/game-tracker/data` |
+| `EACCES` on `/data` | `chown -R 1000:1000 /mnt/data/stacks/game-tracker/data` |
+| `network proxy declared as external, but could not be found` | The `proxy` network is missing on this host. Check `docker network ls`; the proxy and Postgres stacks normally create it. |
 | Signed out straight after signing in | You're on plain `http://` with `COOKIE_SECURE=true`. Leave it on `auto`, or use the HTTPS address. |
 | Imports fail with "too large" through the proxy | Raise the proxy's body limit to 25 MB. |
 | No art appears | Settings → Art and links shows whether lookups are paused or failing. `ENRICH=off` turns them off. |
