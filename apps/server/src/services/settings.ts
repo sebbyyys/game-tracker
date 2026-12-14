@@ -49,10 +49,12 @@ export async function getSettings(db: Db | Tx): Promise<Settings> {
   return row ? coerceSettings(row.data) : coerceSettings(null);
 }
 
+export type SettingsInput = Partial<Omit<Settings, "prices">> & { prices?: Partial<Settings["prices"]> };
+
 /** Save settings. `input` may be partial; missing keys keep their current values. */
 export async function saveSettings(
   db: Db,
-  input: Partial<Settings>,
+  input: SettingsInput,
   source: ActivitySource,
 ): Promise<Mutation<Settings>> {
   if (!input || typeof input !== "object" || Array.isArray(input)) throw new ValidationError("Settings must be a group of fields.");
@@ -60,6 +62,8 @@ export async function saveSettings(
     const [row] = await tx.select().from(schema.settings).where(eq(schema.settings.id, SETTINGS_ID)).for("update");
     const current = row ? coerceSettings(row.data) : coerceSettings(null);
     const known = Object.fromEntries(Object.entries(input).filter(([k, v]) => k in DEFAULT_SETTINGS && v !== undefined));
+    // Price settings are merged field by field so a client that doesn't know every field doesn't reset the rest.
+    if (known.prices && typeof known.prices === "object") known.prices = { ...current.prices, ...(known.prices as object) };
     const next = validateSettings({ ...current, ...known });
     const undo: UndoOp[] = row
       ? [{ op: "update", table: "settings", id: SETTINGS_ID, values: toJsonRow({ data: row.data }) }]

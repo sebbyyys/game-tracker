@@ -16,7 +16,7 @@ const S = DEFAULT_SETTINGS;
 const TODAY = "2026-12-12";
 
 const game = (over: Partial<Game> & Pick<Game, "id" | "title">): Game => ({
-  releaseYear: null, type: "Game", platform: null, genre: null, steamAppId: null, artStatus: null, artVersion: 0, artKinds: [], tags: [],
+  releaseYear: null, type: "Game", platform: null, genre: null, steamAppId: null, artStatus: null, artVersion: 0, artKinds: [], tags: [], trackAchievements: null, achievementsSyncedAt: null,
   owned: true, playedBefore: false, priority: null, hltbMainMin: null, hltbExtraMin: null, hltb100Min: null, addedOn: null, notes: null,
   backloggdUrl: null, hltbUrl: null, status: "backlog", origin: "backlog", ...over,
 });
@@ -95,9 +95,9 @@ describe("wrapped", () => {
       comp({ id: 3, gameId: 3, completedOn: "2025-07-01", score: 10 }),
     ],
     achievements: [
-      { id: 1, gameId: 1, name: "Rare", description: null, type: "Base", status: "Unlocked", unlockedOn: "2026-03-09", rarityPct: 1.2, notes: null },
-      { id: 2, gameId: 1, name: "Common", description: null, type: "Base", status: "Unlocked", unlockedOn: "2026-03-01", rarityPct: 50, notes: null },
-      { id: 3, gameId: 2, name: "Locked", description: null, type: "Base", status: "Locked", unlockedOn: null, rarityPct: 0.1, notes: null },
+      { id: 1, gameId: 1, name: "Rare", description: null, type: "Base", status: "Unlocked", unlockedOn: "2026-03-09", rarityPct: 1.2, notes: null, steamApiName: null },
+      { id: 2, gameId: 1, name: "Common", description: null, type: "Base", status: "Unlocked", unlockedOn: "2026-03-01", rarityPct: 50, notes: null, steamApiName: null },
+      { id: 3, gameId: 2, name: "Locked", description: null, type: "Base", status: "Locked", unlockedOn: null, rarityPct: 0.1, notes: null, steamApiName: null },
     ],
   };
   const sessions = [

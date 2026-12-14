@@ -73,6 +73,7 @@ const GamePatchBody = z
     backloggdUrl: nText,
     hltbUrl: nText,
     origin: z.enum(ORIGINS),
+    trackAchievements: z.boolean().nullable().openapi({ description: "Steam achievement tracking: null = automatic (playing or completed), true = always, false = never." }),
     tags: z.array(z.string()).max(50).openapi({ description: "Replaces the game's tags. Up to 20, each up to 32 characters; duplicates (any case) are dropped." }),
   })
   .partial()
@@ -82,6 +83,8 @@ const GamePatchBody = z
 const GameCreateBody = GamePatchBody.extend({
   title: z.string().min(1).openapi({ example: "Hollow Knight" }),
   status: z.enum(STATUSES).optional().openapi({ description: "Default backlog" }),
+  igdbId: z.number().int().positive().nullable().optional().openapi({ description: "IGDB game id (only when creating)." }),
+  steamAppId: z.number().int().positive().nullable().optional().openapi({ description: "Steam app id (only when creating)." }),
 }).openapi("GameCreate");
 
 const gameValues = <T extends z.infer<typeof GamePatchBody>>(b: T) => {

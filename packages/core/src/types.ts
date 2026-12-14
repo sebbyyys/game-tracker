@@ -71,6 +71,10 @@ export interface Game {
   artKinds: ArtKind[];
   /** Your labels, in the order you added them. */
   tags: string[];
+  /** Steam achievement tracking: null = automatic (playing or completed), true = always, false = never. */
+  trackAchievements: boolean | null;
+  /** When achievements were last synced from Steam (ISO timestamp). */
+  achievementsSyncedAt: string | null;
 }
 
 export interface Playthrough {
@@ -117,6 +121,8 @@ export interface Achievement {
   unlockedOn: ISODate | null;
   rarityPct: number | null;
   notes: string | null;
+  /** Steam's achievement API name, used to match Steam achievements (null for hand-added ones). */
+  steamApiName: string | null;
 }
 
 export interface LookupItem {
@@ -169,6 +175,8 @@ export interface PriceSettings {
   excludedStores: string[];
   /** Two-letter country code used for prices, e.g. "GB". */
   region: string;
+  /** Up to 3 store names shown side by side. */
+  shownStores: string[];
 }
 
 /** Everything the calculation module needs, as plain data. */

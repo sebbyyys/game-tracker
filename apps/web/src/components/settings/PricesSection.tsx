@@ -31,7 +31,7 @@ export function PricesSection({ s }: { s: Settings }) {
       setRegion(saved.region);
       setExcluded(saved.excluded);
     },
-    patch: () => (isRegion(region) ? { prices: { region: region.trim().toUpperCase(), excludedStores: excluded } } : "Region must be a two-letter country code, like GB."),
+    patch: () => (isRegion(region) ? { prices: { region: region.trim().toUpperCase(), excludedStores: excluded, shownStores: s.prices.shownStores } } : "Region must be a two-letter country code, like GB."),
   });
 
   const stores = useStores(saved.region);

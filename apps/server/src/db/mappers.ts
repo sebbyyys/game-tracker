@@ -79,6 +79,8 @@ export const toGame = (r: GameRow): Game => ({
   artVersion: r.artVersion,
   artKinds: r.artKinds as ArtKind[],
   tags: r.tags,
+  trackAchievements: r.trackAchievements,
+  achievementsSyncedAt: r.achievementsSyncedAt ? r.achievementsSyncedAt.toISOString() : null,
 });
 
 export const toPlaythrough = (r: PlaythroughRow): Playthrough => ({
@@ -128,6 +130,7 @@ export const toAchievement = (r: AchievementRow): Achievement => ({
   unlockedOn: r.unlockedOn,
   rarityPct: r.rarityPct,
   notes: r.notes,
+  steamApiName: r.steamApiName,
 });
 
 export const toLookupItem = (r: LookupRow): LookupItem => ({
@@ -263,8 +266,12 @@ const GAME_FIELDS: FieldSpec = {
   tags: ["Tags", v.tags],
   status: ["Status", v.oneOf(STATUSES)],
   origin: ["Origin", v.oneOf(ORIGINS)],
+  trackAchievements: ["Track achievements", v.optBool],
+  igdbId: ["IGDB id", v.optInt(1, 2_147_483_647)],
+  steamAppId: ["Steam app id", v.optInt(1, 2_147_483_647)],
 };
-const { status: _s, ...GAME_PATCH_FIELDS } = GAME_FIELDS;
+/** Status changes go through the lifecycle services; the external ids can only be set when a game is created. */
+const { status: _s, igdbId: _i, steamAppId: _a, ...GAME_PATCH_FIELDS } = GAME_FIELDS;
 
 const PLAYTHROUGH_FIELDS: FieldSpec = {
   target: ["Target", v.oneOf(TARGETS)],
@@ -314,9 +321,9 @@ const LOOKUP_FIELDS: FieldSpec = {
 // ---------------------------------------------------------------------------------------------------------------
 // Input types and → insert/update values
 
-export type GameInput = { title: string } & Partial<Omit<Game, "id" | "title">>;
+export type GameInput = { title: string } & Partial<Omit<Game, "id" | "title" | "achievementsSyncedAt">> & { igdbId?: number | null };
 /** Status changes go through the lifecycle services, not plain updates. */
-export type GamePatch = Partial<Omit<Game, "id" | "status">>;
+export type GamePatch = Partial<Omit<Game, "id" | "status" | "steamAppId" | "achievementsSyncedAt">>;
 export type BulkGamePatch = Partial<Pick<Game, "priority" | "platform" | "owned" | "type" | "genre">> & {
   /** Tags to add to / remove from every selected game (case-insensitive). */
   addTags?: string[];

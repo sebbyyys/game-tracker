@@ -29,6 +29,13 @@
       "when": 1797269659565,
       "tag": "0003_wishlist_prices",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797288129564,
+      "tag": "0004_achievements_prices",
+      "breakpoints": true
     }
   ]
 }

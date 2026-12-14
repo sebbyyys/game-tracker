@@ -31,6 +31,7 @@ const envSchema = z
     IGDB_CLIENT_ID: z.string().trim().optional(),
     IGDB_CLIENT_SECRET: z.string().trim().optional(),
     ITAD_API_KEY: z.string().trim().optional(),
+    GGDEALS_API_KEY: z.string().trim().optional(),
     TRUST_PROXY: bool,
     COOKIE_SECURE: z.enum(["auto", "true", "false"]).default("auto"),
     BASE_PATH: z

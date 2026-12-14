@@ -31,6 +31,7 @@ const fields = {
     .object({
       excludedStores: z.array(z.string()).openapi({ description: "Store names (see GET /api/prices/stores) ignored when picking the lowest price." }),
       region: z.string().openapi({ description: "Two-letter country code for prices.", example: "GB" }),
+      shownStores: z.array(z.string()).max(3).optional().openapi({ description: "Up to 3 store names shown side by side on the wishlist. Left out: keeps the current value." }),
     })
     .openapi({ description: "Wishlist price tracking." }),
 };

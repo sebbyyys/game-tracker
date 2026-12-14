@@ -50,6 +50,11 @@ export const GameModel = z
       .array(z.enum(ART_KINDS))
       .openapi({ description: "Art files available at GET /api/games/{id}/art/{kind}." }),
     tags: z.array(z.string()).openapi({ description: "Your labels, in the order added.", example: ["co-op", "comfort"] }),
+    trackAchievements: z
+      .boolean()
+      .nullable()
+      .openapi({ description: "Steam achievement tracking: null = automatic (while playing or completed), true = always, false = never." }),
+    achievementsSyncedAt: z.iso.datetime({ offset: true }).nullable().openapi({ description: "When achievements were last synced from Steam." }),
   })
   .openapi("Game");
 
@@ -135,6 +140,7 @@ export const AchievementModel = z
     unlockedOn: nDate,
     rarityPct: z.number().nullable(),
     notes: nStr,
+    steamApiName: nStr.openapi({ description: "Steam's achievement name; null for ones added by hand. Read-only." }),
   })
   .openapi("Achievement");
 

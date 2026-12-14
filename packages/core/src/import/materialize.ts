@@ -10,7 +10,7 @@ export function materializePlan(plan: ImportPlan): TrackerData {
   let achId = 0;
   for (const p of plan.games) {
     const id = ++gameId;
-    data.games.push({ id, ...p.game, steamAppId: null, artStatus: null, artVersion: 0, artKinds: [], tags: [] });
+    data.games.push({ id, ...p.game, steamAppId: null, artStatus: null, artVersion: 0, artKinds: [], tags: [], trackAchievements: null, achievementsSyncedAt: null });
     let playthroughId: number | null = null;
     if (p.playthrough) {
       playthroughId = ++ptId;
@@ -19,7 +19,7 @@ export function materializePlan(plan: ImportPlan): TrackerData {
     for (const c of p.completions) {
       data.completions.push({ id: ++compId, gameId: id, playthroughId: p.playthrough?.active ? null : playthroughId, ...c });
     }
-    for (const a of p.achievements) data.achievements.push({ id: ++achId, gameId: id, ...a });
+    for (const a of p.achievements) data.achievements.push({ id: ++achId, gameId: id, steamApiName: null, ...a });
   }
   return data;
 }

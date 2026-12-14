@@ -24,6 +24,8 @@ function game(over: Partial<Game> & Pick<Game, "id" | "title">): Game {
     artVersion: 0,
     artKinds: [],
     tags: [],
+    trackAchievements: null,
+    achievementsSyncedAt: null,
     owned: true,
     playedBefore: false,
     priority: null,
@@ -79,6 +81,7 @@ function ach(over: Partial<Achievement> & Pick<Achievement, "id" | "gameId">): A
     unlockedOn: null,
     rarityPct: null,
     notes: null,
+    steamApiName: null,
     ...over,
   };
 }

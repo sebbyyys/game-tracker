@@ -148,10 +148,10 @@ export const seedFileSchema = z.object({
 export type SeedFile = z.input<typeof seedFileSchema>;
 
 /** Art fields are filled by the server after import, never by a seed file. */
-export type PlannedGameFields = Omit<Game, "id" | "steamAppId" | "artStatus" | "artVersion" | "artKinds" | "tags">;
+export type PlannedGameFields = Omit<Game, "id" | "steamAppId" | "artStatus" | "artVersion" | "artKinds" | "tags" | "trackAchievements" | "achievementsSyncedAt">;
 export type PlannedPlaythrough = Omit<Playthrough, "id" | "gameId">;
 export type PlannedCompletion = Omit<Completion, "id" | "gameId" | "playthroughId">;
-export type PlannedAchievement = Omit<Achievement, "id" | "gameId">;
+export type PlannedAchievement = Omit<Achievement, "id" | "gameId" | "steamApiName">;
 export type PlannedLookup = Omit<LookupItem, "id" | "gameId" | "hltbUrl">;
 
 export interface PlannedGame {

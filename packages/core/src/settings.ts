@@ -23,7 +23,7 @@ export const DEFAULT_SETTINGS: Settings = {
   ],
   releaseEras: [1980, 1990, 2000, 2010, 2020],
   platforms: ["Linux", "Windows", "Xbox Series X", "PS2", "Xbox 360", "Emulator", "Mobile"],
-  prices: { excludedStores: [], region: "GB" },
+  prices: { excludedStores: [], region: "GB", shownStores: [] },
 };
 
 const nonNeg = z.number().finite().min(0);
@@ -53,8 +53,9 @@ export const settingsSchema = z
           .regex(/^[A-Za-z]{2}$/, "Region must be a two-letter country code, e.g. GB.")
           .transform((v) => v.toUpperCase())
           .default("GB"),
+        shownStores: z.array(z.string().trim().min(1).max(100)).max(3).default([]),
       })
-      .default({ excludedStores: [], region: "GB" }),
+      .default({ excludedStores: [], region: "GB", shownStores: [] }),
   })
   .transform((s) => normalizeSettings(s));
 

@@ -272,6 +272,7 @@ The active playthrough ids come from `GET /api/views/playing`.
 | `STEAMGRIDDB_API_KEY` | | Optional. Art from SteamGridDB for games Steam can't match. Free key: steamgriddb.com profile → Preferences → API |
 | `IGDB_CLIENT_ID` / `IGDB_CLIENT_SECRET` | | Optional. IGDB data for the wishlist. Create a free app in the Twitch developer console |
 | `ITAD_API_KEY` | | Optional. IsThereAnyDeal prices for the wishlist. Free key from isthereanydeal.com (account → Apps) |
+| `GGDEALS_API_KEY` | | Optional. GG.deals prices (key shops such as CDKeys and Kinguin, plus retail). Free key from gg.deals (account → API) |
 | `STEAM_API_KEY` / `STEAM_ID` | | Turn on Settings → Steam (library and achievement import). See *Import your data* |
 | `PUID` / `PGID` | `1000` | Container user; must own the data folder (`./data`, or `/mnt/data/stacks/game-tracker/data` with `deploy/`) |
 

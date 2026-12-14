@@ -67,6 +67,10 @@ export const games = pgTable(
     tags: text("tags").array().notNull().default(sql`'{}'::text[]`),
     /** Marked "not on Steam": the enricher skips the art and only looks for a Backloggd link. */
     notOnSteam: boolean("not_on_steam").notNull().default(false),
+    /** Steam achievements tracking: null = automatic (playing or completed), true = always, false = never. */
+    trackAchievements: boolean("track_achievements"),
+    /** Last Steam achievement sync. */
+    achievementsSyncedAt: timestamp("achievements_synced_at", { withTimezone: true }),
     enrichedAt: timestamp("enriched_at", { withTimezone: true }),
     enrichError: text("enrich_error"),
     status: text("status").notNull().default("backlog"),
@@ -110,8 +114,36 @@ export const gamePrices = pgTable("game_prices", {
   /** A price you set by hand; always wins over current_minor. */
   overrideMinor: integer("override_minor"),
   overrideNote: text("override_note"),
+  /** Latest per-store prices: [{ store, kind: "retail"|"keyshop", priceMinor, regularMinor, cutPct, url, source }]. */
+  stores: jsonb("stores"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** Price history: one row per store per check. Amounts are minor units. */
+export const pricePoints = pgTable(
+  "price_points",
+  {
+    id: integer("id").primaryKey().generatedByDefaultAsIdentity(),
+    gameId: integer("game_id")
+      .notNull()
+      .references(() => games.id, { onDelete: "cascade" }),
+    store: text("store").notNull(),
+    kind: text("kind").notNull().default("retail"),
+    /** 'itad' | 'ggdeals' | 'steam' */
+    source: text("source").notNull(),
+    currency: text("currency").notNull(),
+    priceMinor: integer("price_minor").notNull(),
+    regularMinor: integer("regular_minor"),
+    cutPct: integer("cut_pct"),
+    observedAt: timestamp("observed_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    uniqueIndex("price_points_game_store_at_idx").on(t.gameId, t.store, t.observedAt),
+    index("price_points_game_at_idx").on(t.gameId, t.observedAt),
+    check("price_points_kind_chk", inList("kind", ["retail", "keyshop"])),
+    check("price_points_source_chk", inList("source", ["itad", "ggdeals", "steam"])),
+  ],
+);
 
 export const playthroughs = pgTable(
   "playthroughs",
@@ -198,11 +230,14 @@ export const achievements = pgTable(
     unlockedOn: isoDate("unlocked_on"),
     rarityPct: real("rarity_pct"),
     notes: text("notes"),
+    /** Steam's achievement API name; matches Steam achievements reliably. */
+    steamApiName: text("steam_api_name"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (t) => [
     index("achievements_game_idx").on(t.gameId),
+    index("achievements_game_steam_idx").on(t.gameId, t.steamApiName),
     check("achievements_type_chk", inList("type", ["Base", "DLC"])),
     check("achievements_status_chk", inList("status", ["Unlocked", "Locked"])),
     check("achievements_rarity_chk", sql`rarity_pct IS NULL OR rarity_pct BETWEEN 0 AND 100`),

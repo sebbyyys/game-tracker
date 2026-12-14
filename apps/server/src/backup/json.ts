@@ -40,6 +40,8 @@ export interface BackupFile {
   lookupItems: JsonRow[];
   /** Wishlist prices (added in v1.1; older backups don't have them). */
   gamePrices: JsonRow[];
+  /** Price history (added in v1.2; older backups don't have it). */
+  pricePoints: JsonRow[];
 }
 
 export interface RestoreCounts {
@@ -50,9 +52,10 @@ export interface RestoreCounts {
   achievements: number;
   lookupItems: number;
   gamePrices: number;
+  pricePoints: number;
 }
 
-const { games, playthroughs, playSessions, completions, achievements, lookupItems, gamePrices } = schema;
+const { games, playthroughs, playSessions, completions, achievements, lookupItems, gamePrices, pricePoints } = schema;
 
 // ---------------------------------------------------------------------------------------------------------------
 // Export
@@ -93,6 +96,12 @@ export async function exportBackup(db: Db | Tx): Promise<BackupFile> {
     .innerJoin(games, eq(games.id, gamePrices.gameId))
     .where(live)
     .orderBy(asc(gamePrices.gameId));
+  const pointRows = await db
+    .select({ r: pricePoints })
+    .from(pricePoints)
+    .innerJoin(games, eq(games.id, pricePoints.gameId))
+    .where(live)
+    .orderBy(asc(pricePoints.id));
   const liveIds = new Set(gameRows.map((g) => g.id));
   return {
     format: BACKUP_FORMAT,
@@ -105,6 +114,7 @@ export async function exportBackup(db: Db | Tx): Promise<BackupFile> {
     completions: compRows.map((x) => toJsonRow(x.r)),
     achievements: achRows.map((x) => toJsonRow(x.r)),
     gamePrices: priceRows.map((x) => toJsonRow(x.r)),
+    pricePoints: pointRows.map((x) => toJsonRow(x.r)),
     // A lookup item may point at a soft-deleted game, which isn't exported.
     lookupItems: lookupRows.map((r) => toJsonRow({ ...r, gameId: r.gameId != null && liveIds.has(r.gameId) ? r.gameId : null })),
   };
@@ -144,6 +154,8 @@ const gameRow = z.object({
   // Art status, kinds and version are not restored: art is a cache, so restored games are looked up again
   // (from DATA_DIR/art when the files are still there).
   notOnSteam: z.boolean().optional(),
+  trackAchievements: z.boolean().nullable().optional(),
+  achievementsSyncedAt: ts.nullable().optional(),
   tags: z.array(z.string().max(64)).max(50).optional(),
   status: z.enum(STATUSES),
   origin: z.enum(ORIGINS),
@@ -201,6 +213,7 @@ const achievementRow = z.object({
   unlockedOn: isoDate.nullable(),
   rarityPct: z.number().min(0).max(100).nullable(),
   notes: text,
+  steamApiName: text.optional(),
   ...stamps,
 });
 
@@ -228,11 +241,25 @@ const priceRow = z.object({
   cutPct: z.number().int().nullable().optional(),
   store: text.optional(),
   url: text.optional(),
-  source: z.enum(["steam", "itad"]).nullable().optional(),
+  source: z.enum(["steam", "itad", "ggdeals"]).nullable().optional(),
+  stores: z.array(z.record(z.string(), z.unknown())).nullable().optional(),
   checkedAt: ts.nullable().optional(),
   overrideMinor: z.number().int().min(0).nullable().optional(),
   overrideNote: text.optional(),
   updatedAt: optTs,
+});
+
+const pointRow = z.object({
+  id,
+  gameId: id,
+  store: z.string().min(1),
+  kind: z.enum(["retail", "keyshop"]),
+  source: z.enum(["itad", "ggdeals", "steam"]),
+  currency: z.string().min(1),
+  priceMinor: z.number().int().min(0),
+  regularMinor: z.number().int().min(0).nullable().optional(),
+  cutPct: z.number().int().nullable().optional(),
+  observedAt: ts,
 });
 
 const backupSchema = z.object({
@@ -247,6 +274,7 @@ const backupSchema = z.object({
   achievements: z.array(achievementRow),
   lookupItems: z.array(lookupRow),
   gamePrices: z.array(priceRow).default([]),
+  pricePoints: z.array(pointRow).default([]),
 });
 type ParsedBackup = z.output<typeof backupSchema>;
 
@@ -259,6 +287,7 @@ const SECTION_LABELS: Record<string, string> = {
   achievements: "Achievements",
   lookupItems: "Lookup items",
   gamePrices: "Prices",
+  pricePoints: "Price history",
 };
 
 /** Validate an uploaded backup; throws ValidationError with a plain message. */
@@ -322,6 +351,10 @@ function checkReferences(b: ParsedBackup) {
     if (priced.has(p.gameId)) throw new ValidationError(`The backup file is damaged: game ${p.gameId} has two prices.`);
     priced.add(p.gameId);
   }
+  ids(b.pricePoints, "price point");
+  for (const p of b.pricePoints) {
+    if (!gameIds.has(p.gameId)) throw new ValidationError(`The backup file is damaged: a price point refers to game ${p.gameId}, which isn't in the file.`);
+  }
   for (const l of b.lookupItems) if (l.gameId != null && !gameIds.has(l.gameId)) throw missing("lookup item", l.id, "game", l.gameId);
 }
 
@@ -347,7 +380,7 @@ export async function restoreBackup(
   const settings = coerceSettings(b.settings);
   return db.transaction(async (tx) => {
     // Children first; FK cascades would handle most of it, but be explicit.
-    for (const t of [gamePrices, schema.playSessions, completions, achievements, lookupItems, playthroughs, games, schema.settings, schema.activity]) {
+    for (const t of [pricePoints, gamePrices, schema.playSessions, completions, achievements, lookupItems, playthroughs, games, schema.settings, schema.activity]) {
       await tx.delete(t);
     }
     try {
@@ -358,12 +391,13 @@ export async function restoreBackup(
       await insertAll(tx, achievements, b.achievements);
       await insertAll(tx, lookupItems, b.lookupItems);
       await insertAll(tx, gamePrices, b.gamePrices);
+      await insertAll(tx, pricePoints, b.pricePoints);
     } catch (e) {
       const detail = e instanceof Error ? e.message.split("\n")[0] : String(e);
       throw new ValidationError(`The backup couldn't be restored because some of its data isn't valid (${detail}).`);
     }
     await tx.insert(schema.settings).values({ id: 1, data: settings });
-    await resetIdSequences(tx, [games, playthroughs, playSessions, completions, achievements, lookupItems, schema.activity]);
+    await resetIdSequences(tx, [games, playthroughs, playSessions, completions, achievements, lookupItems, pricePoints, schema.activity]);
     const activityId = await record(tx, {
       action: "backup.restore",
       summary: `Restored backup from ${b.exportedAt}`,
@@ -379,6 +413,7 @@ export async function restoreBackup(
         achievements: b.achievements.length,
         lookupItems: b.lookupItems.length,
         gamePrices: b.gamePrices.length,
+        pricePoints: b.pricePoints.length,
       },
       activityId,
     };

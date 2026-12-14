@@ -3,10 +3,11 @@ import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { settingsSchema } from "@gt/core/server";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { createApp } from "../src/app.ts";
 import { exportBackup, restoreBackup } from "../src/backup/json.ts";
 import { connectPglite, migrationsFolder, type DbHandle } from "../src/db/client.ts";
+import * as schema from "../src/db/schema.ts";
 import { loadEnv } from "../src/env.ts";
 import { createGame } from "../src/services/index.ts";
 import { coerceSettings } from "../src/services/settings.ts";
@@ -131,7 +132,7 @@ describe("migration and settings", () => {
     await cp(src, join(tmp, "drizzle"), { recursive: true });
     const journalPath = join(tmp, "drizzle/meta/_journal.json");
     const journal = JSON.parse(await readFile(journalPath, "utf8"));
-    journal.entries = journal.entries.filter((e: { tag: string }) => !e.tag.startsWith("0003"));
+    journal.entries = journal.entries.filter((e: { tag: string }) => !/^000[34]/.test(e.tag));
     await writeFile(journalPath, JSON.stringify(journal));
     const dataDir = join(tmp, "pg");
     process.env.MIGRATIONS_DIR = join(tmp, "drizzle");
@@ -152,10 +153,10 @@ describe("migration and settings", () => {
 
   it("settings without prices still parse and default", () => {
     const old = coerceSettings({ yearlyGoal: 12 });
-    expect(old.prices).toEqual({ excludedStores: [], region: "GB" });
+    expect(old.prices).toEqual({ excludedStores: [], region: "GB", shownStores: [] });
     const { prices: _p, ...rest } = old;
-    expect(settingsSchema.parse(rest).prices).toEqual({ excludedStores: [], region: "GB" });
-    expect(settingsSchema.parse({ ...rest, prices: { excludedStores: ["GOG"], region: "us" } }).prices).toEqual({ excludedStores: ["GOG"], region: "US" });
+    expect(settingsSchema.parse(rest).prices).toEqual({ excludedStores: [], region: "GB", shownStores: [] });
+    expect(settingsSchema.parse({ ...rest, prices: { excludedStores: ["GOG"], region: "us" } }).prices).toEqual({ excludedStores: ["GOG"], region: "US", shownStores: [] });
   });
 });
 
@@ -335,25 +336,57 @@ describe("backup", () => {
     const { result } = await (await api("/api/wishlist", { method: "POST", json: { igdbId: 2001 } })).json();
     await wishlist.refresher.drain();
     await api(`/api/games/${result.id}/price`, { method: "PATCH", json: { overrideMinor: 700, overrideNote: "Sale" } });
+    const stores = [{ store: "Steam", kind: "retail", priceMinor: 700, regularMinor: 1400, cutPct: 50, url: null, source: "steam" }];
+    await db.update(schema.gamePrices).set({ stores }).where(eq(schema.gamePrices.gameId, result.id));
+    await db
+      .update(schema.games)
+      .set({ trackAchievements: true, achievementsSyncedAt: new Date("2026-12-01T10:00:00Z") })
+      .where(eq(schema.games.id, result.id));
+    await db.insert(schema.achievements).values({ gameId: result.id, name: "First", steamApiName: "ACH_1" });
+    await db.insert(schema.pricePoints).values({
+      gameId: result.id,
+      store: "Steam",
+      source: "steam",
+      currency: "GBP",
+      priceMinor: 700,
+      regularMinor: 1400,
+      cutPct: 50,
+      observedAt: new Date("2026-12-02T04:00:00Z"),
+    });
     const backup = JSON.parse(JSON.stringify(await exportBackup(db)));
     expect(backup.games[0].igdbId).toBe(2001);
     expect(backup.gamePrices).toHaveLength(1);
+    expect(backup.pricePoints).toHaveLength(1);
 
     const target = await testDb();
     handles.push(target);
     const restored = await restoreBackup(target.db, backup, "ui");
-    expect(restored.result).toMatchObject({ games: 1, gamePrices: 1 });
+    expect(restored.result).toMatchObject({ games: 1, gamePrices: 1, pricePoints: 1, achievements: 1 });
     const again = await exportBackup(target.db);
     expect(again.gamePrices).toEqual(backup.gamePrices);
+    expect(again.gamePrices[0]!.stores).toEqual(stores);
+    expect(again.pricePoints).toEqual(backup.pricePoints);
+    expect(again.achievements[0]!.steamApiName).toBe("ACH_1");
+    expect(again.games[0]!.trackAchievements).toBe(true);
+    expect(again.games[0]!.achievementsSyncedAt).toBe("2026-12-01T10:00:00.000Z");
     expect(again.games[0]!.igdbId).toBe(2001);
 
     const old = JSON.parse(JSON.stringify(backup));
     delete old.gamePrices;
-    for (const g of old.games) delete g.igdbId;
+    delete old.pricePoints;
+    for (const g of old.games) {
+      delete g.igdbId;
+      delete g.trackAchievements;
+      delete g.achievementsSyncedAt;
+    }
+    for (const a of old.achievements) delete a.steamApiName;
     const third = await testDb();
     handles.push(third);
     const r2 = await restoreBackup(third.db, old, "ui");
-    expect(r2.result).toMatchObject({ games: 1, gamePrices: 0 });
+    expect(r2.result).toMatchObject({ games: 1, gamePrices: 0, pricePoints: 0 });
+    const oldBack = await exportBackup(third.db);
+    expect(oldBack.games[0]!.trackAchievements).toBeNull();
+    expect(oldBack.achievements[0]!.steamApiName).toBeNull();
     expect((await exportBackup(third.db)).games[0]!.igdbId).toBeNull();
   });
 });

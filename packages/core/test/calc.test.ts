@@ -41,6 +41,8 @@ function game(over: Partial<Game> = {}): Game {
     artVersion: 0,
     artKinds: [],
     tags: [],
+    trackAchievements: null,
+    achievementsSyncedAt: null,
     owned: true,
     playedBefore: false,
     priority: null,
@@ -103,6 +105,7 @@ function ach(over: Partial<Achievement> = {}): Achievement {
     unlockedOn: null,
     rarityPct: null,
     notes: null,
+    steamApiName: null,
     ...over,
   };
 }
