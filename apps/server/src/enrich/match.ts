@@ -5,6 +5,11 @@
  *  - exact: the normalised titles are equal ("God of War Ragnarök" = "God of War Ragnarok",
  *    "Space Marine II" = "Space Marine 2", ™/®, punctuation and case ignored);
  *  - edition: equal apart from edition words on either side ("… – Deluxe Edition", "… Remastered", "GOTY");
+ *  - subtitle (only when no exact/edition match): the candidate is the title plus ": …" or " - …" and extra words
+ *    ("Destroy All Humans! 2" = "Destroy All Humans! 2 - Reprobed"). Needs a title of 3+ words or one with a digit, an
+ *    extra part that doesn't start with a number (a sequel), and exactly one such candidate (or one for the game's year);
+ *  - base edition: for "X: Y" the candidate is X plus edition words ("Devil May Cry 3: Dante's Awakening" =
+ *    "Devil May Cry 3 Special Edition"), with the same guard on X;
  *  - nothing else. A near miss gives no match rather than the wrong game's art.
  * Ties at the best rank go to the candidate whose release year equals the game's (±1 when none is exact),
  * then to the source's own order (its relevance ranking).
@@ -63,7 +68,8 @@ export function normalizeTitle(s: string): string {
     .split(" ")
     .filter(Boolean)
     .map((w) => ROMAN[w] ?? w)
-    .join(" ");
+    .join(" ")
+    .replace(/^the (?=\S)/, ""); // "The Amazing Spider-Man 2" = "Amazing Spider-Man 2"
 }
 
 /**
@@ -101,6 +107,26 @@ export function rankTitle(wanted: string, candidate: string): MatchRank | null {
   return extra.every((w) => EDITION_WORDS.has(w)) ? "edition" : null;
 }
 
+/** "Deadpool" or "Hollow Knight" are too short to trust with a subtitle; "Destroy All Humans! 2" or 3+ words are fine. */
+function longEnough(normalized: string): boolean {
+  return normalized.split(" ").length >= 3 || /\d/.test(normalized);
+}
+
+/** Candidate is the wanted title plus a ": …" / " - …" subtitle whose first word isn't a number. */
+export function isSubtitleOf(wanted: string, candidate: string): boolean {
+  const a = normalizeTitle(wanted);
+  if (!a || !longEnough(a)) return false;
+  const m = /^(.+?)\s*(?::|\s[-\u2013\u2014]\s)\s*(\S.*)$/.exec(candidate.trim());
+  if (!m || normalizeTitle(m[1]!) !== a) return false;
+  return !/^\d/.test(normalizeTitle(m[2]!));
+}
+
+/** "Devil May Cry 3: Dante's Awakening" → "Devil May Cry 3"; null without a colon or dash subtitle. */
+export function titleBeforeSubtitle(title: string): string | null {
+  const m = /^(.+?)\s*(?::|\s[-\u2013\u2014]\s)\s*\S/.exec(title.trim());
+  return m && normalizeTitle(m[1]!) ? m[1]!.trim() : null;
+}
+
 export interface Candidate<T> {
   item: T;
   title: string;
@@ -111,10 +137,35 @@ export interface Candidate<T> {
 /**
  * Best candidate for `title`, or null. Candidates stay in source order. `year` is the game's release year, if known.
  */
-export function pickBest<T>(title: string, year: number | null, candidates: Candidate<T>[]): Candidate<T> | null {
+export function pickBest<T>(title: string, year: number | null, candidates: Candidate<T>[], opts: { baseEdition?: boolean } = {}): Candidate<T> | null {
   for (const rank of ["exact", "edition"] as const) {
     const atRank = candidates.filter((c) => rankTitle(title, c.title) === rank);
     if (atRank.length > 0) return byYearOrFirst(atRank, year);
+  }
+  // Subtitle: only when unambiguous (one candidate, or one for the game's release year).
+  const sub = candidates.filter((c) => isSubtitleOf(title, c.title));
+  if (sub.length === 1) return sub[0]!;
+  // Steam lists the add-ons of the match as further subtitles ("… - Reprobed", "… - Reprobed: Skin Pack", "… - Reprobed
+  // Demo"): when one subtitle candidate is the stem of all the others, it is the game itself.
+  if (sub.length > 1) {
+    const sorted = [...sub].sort((x, y) => normalizeTitle(x.title).length - normalizeTitle(y.title).length);
+    const stem = normalizeTitle(sorted[0]!.title);
+    if (sorted.slice(1).every((c) => normalizeTitle(c.title).startsWith(`${stem} `))) return sorted[0]!;
+  }
+  if (sub.length > 1 && year != null) {
+    const same = sub.filter((c) => c.year === year);
+    if (same.length === 1) return same[0]!;
+  }
+  if (sub.length > 0) return null;
+  // Base edition: "X: Y" with no match → a candidate that is X plus edition words only.
+  const base = opts.baseEdition === false ? null : titleBeforeSubtitle(title);
+  if (base && longEnough(normalizeTitle(base))) {
+    const ed = candidates.filter((c) => rankTitle(base, c.title) === "edition");
+    if (ed.length === 1) return ed[0]!;
+    if (ed.length > 1 && year != null) {
+      const same = ed.filter((c) => c.year === year);
+      if (same.length === 1) return same[0]!;
+    }
   }
   return null;
 }
@@ -136,4 +187,33 @@ function byYearOrFirst<T>(list: Candidate<T>[], year: number | null): Candidate<
 export function yearFromSteamDate(date: string | undefined | null): number | null {
   const m = date ? /\b(19|20)\d{2}\b/.exec(date) : null;
   return m ? Number(m[0]) : null;
+}
+
+/** "GTA IV" → "Grand Theft Auto IV" so shorthand titles still find their base game. */
+export function expandAbbreviations(title: string): string {
+  return title.replace(/\bGTA\b/g, "Grand Theft Auto");
+}
+
+/**
+ * The library game this title is an add-on of: the title starts with that game's title followed by ":" or " -"
+ * ("GTA IV: The Lost and Damned" → "Grand Theft Auto IV", "Resident Evil Village: Shadows of Rose" →
+ * "Resident Evil Village"). The longest matching base wins; a title is never its own base.
+ */
+export function findBaseGame<T extends { title: string }>(title: string, bases: T[]): T | null {
+  const full = expandAbbreviations(title).trim();
+  const heads: string[] = [];
+  const sep = /\s*(?::|\s[-\u2013\u2014]\s)/g;
+  for (let m = sep.exec(full); m; m = sep.exec(full)) heads.push(normalizeTitle(full.slice(0, m.index)));
+  const own = normalizeTitle(full);
+  let best: T | null = null;
+  let bestLen = 0;
+  for (const b of bases) {
+    const nb = normalizeTitle(expandAbbreviations(b.title));
+    if (!nb || nb === own || !heads.includes(nb)) continue;
+    if (nb.length > bestLen) {
+      best = b;
+      bestLen = nb.length;
+    }
+  }
+  return best;
 }

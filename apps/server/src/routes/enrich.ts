@@ -4,7 +4,7 @@ import { and, eq, isNull } from "drizzle-orm";
 import { ART_KINDS } from "@gt/core";
 import { games } from "../db/schema.ts";
 import { toGame } from "../db/mappers.ts";
-import { artFile, enrichCounts } from "../enrich/enricher.ts";
+import { artFileForGame, enrichCounts } from "../enrich/enricher.ts";
 import type { AppEnv } from "../http/context.ts";
 import { GameModel } from "../http/models.ts";
 import { errorResponses, IdParam, json } from "../http/schemas.ts";
@@ -55,7 +55,7 @@ export function registerEnrichRoutes(app: OpenAPIHono<AppEnv>) {
       tags: ["Art"],
       summary: "Game art image",
       description:
-        "A cached Steam image for the game. Add ?v=<artVersion> (from the game) and the response may be cached for a year; the version changes whenever the art does.",
+        "A cached Steam (or SteamGridDB) image for the game. Add ?v=<artVersion> (from the game) and the response may be cached for a year; the version changes whenever the art does.",
       request: { params: ArtParams, query: z.object({ v: z.string().optional() }) },
       responses: {
         200: { description: "The image", content: { "image/jpeg": { schema: z.string().openapi({ format: "binary" }) } } },
@@ -68,11 +68,11 @@ export function registerEnrichRoutes(app: OpenAPIHono<AppEnv>) {
       const { v } = c.req.valid("query");
       const { db, env } = c.get("deps");
       const [g] = await db
-        .select({ steamAppId: games.steamAppId, artKinds: games.artKinds, artVersion: games.artVersion })
+        .select({ id: games.id, steamAppId: games.steamAppId, artKinds: games.artKinds, artVersion: games.artVersion })
         .from(games)
         .where(and(eq(games.id, id), isNull(games.deletedAt)));
-      if (!g || g.steamAppId == null || !g.artKinds.includes(kind)) throw new NotFoundError("This game has no art of that kind.");
-      const f = await artFile(env.DATA_DIR, g.steamAppId, kind);
+      if (!g || !g.artKinds.includes(kind)) throw new NotFoundError("This game has no art of that kind.");
+      const f = await artFileForGame(env.DATA_DIR, g, kind);
       if (!f) throw new NotFoundError("This game has no art of that kind.");
       const bytes = await readFile(f.file);
       const immutable = v !== undefined && v === String(g.artVersion);

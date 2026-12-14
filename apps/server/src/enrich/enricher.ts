@@ -10,10 +10,12 @@
  */
 import { mkdir, readdir, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { ART_KINDS, type ArtKind } from "@gt/core";
 import type { Db } from "../db/client.ts";
 import { games } from "../db/schema.ts";
+import { findBaseGame } from "./match.ts";
+import { downloadSgdbArt, findSgdbGame, sgdbArtFile, sgdbRoot, SgdbAuthError, setSgdbLink, writeSgdbArt } from "./steamgriddb.ts";
 import {
   downloadSteamArt,
   findBackloggdUrl,
@@ -36,6 +38,8 @@ export interface EnricherOptions {
   pollMs?: number;
   /** Pause after a rate limit or network failure (ms). */
   backoffMs?: number;
+  /** SteamGridDB API key; empty or missing turns that source off (main.ts passes env.STEAMGRIDDB_API_KEY). */
+  steamGridDbKey?: string;
 }
 
 export interface EnrichCounts {
@@ -68,6 +72,10 @@ export class Enricher {
   private log: (msg: string) => void;
   private pollMs: number;
   private backoffMs: number;
+  private dataDir: string;
+  private sgdbKey: string;
+  /** Set after SteamGridDB refused the key; stays off until restart. */
+  private sgdbDisabled = false;
   private wake: (() => void) | null = null;
   private stopped = true;
   private loopDone: Promise<void> | null = null;
@@ -79,6 +87,8 @@ export class Enricher {
   constructor(o: EnricherOptions) {
     this.db = o.db;
     this.http = new HttpClient(o.fetch, o.gaps);
+    this.dataDir = o.dataDir;
+    this.sgdbKey = o.steamGridDbKey?.trim() ?? "";
     this.artRoot = path.join(o.dataDir, "art", "steam");
     this.log = o.log ?? (() => {});
     this.pollMs = o.pollMs ?? 60_000;
@@ -159,7 +169,7 @@ export class Enricher {
       if (isTransient(e)) {
         // Leave it pending and pause the whole queue: retrying the next game would fail the same way.
         this.pausedUntil = Date.now() + this.backoffMs;
-        this.lastError = `Couldn't reach ${msg.includes("backloggd") ? "Backloggd" : "Steam"}; trying again in ${Math.round(this.backoffMs / 60_000)} min.`;
+        this.lastError = `Couldn't reach ${msg.includes("backloggd") ? "Backloggd" : msg.includes("steamgriddb") ? "SteamGridDB" : "Steam"}; trying again in ${Math.round(this.backoffMs / 60_000)} min.`;
         this.log(`art lookup paused: ${msg}`);
         await this.db.update(games).set({ enrichError: this.lastError }).where(eq(games.id, row.id));
         return false;
@@ -176,11 +186,35 @@ export class Enricher {
   }
 
   private async enrichOne(row: typeof games.$inferSelect): Promise<void> {
+    const isDlc = row.type === "DLC";
     // Steam art
     let appId = row.notOnSteam ? null : row.steamAppId;
-    if (!row.notOnSteam && appId == null) appId = (await findSteamApp(this.http, row.title, row.releaseYear))?.appId ?? null;
+    if (!row.notOnSteam && appId == null) appId = (await findSteamApp(this.http, row.title, row.releaseYear, { baseEdition: !isDlc }))?.appId ?? null;
+    // Add-ons use their base game's art; for DLC that comes before SteamGridDB.
+    if (appId == null && !row.notOnSteam && isDlc) appId = await this.baseGameAppId(row);
     let kinds: ArtKind[] = [];
     if (appId != null) kinds = await this.ensureArt(appId);
+
+    // SteamGridDB, when Steam has nothing (or the game is marked not on Steam) and a key is set
+    let sgdbId: number | null = null;
+    if (appId == null && this.sgdbKey && !this.sgdbDisabled) {
+      try {
+        sgdbId = (await findSgdbGame(this.http, this.sgdbKey, row.title, row.releaseYear, { baseEdition: !isDlc }))?.id ?? null;
+        if (sgdbId != null) {
+          kinds = await this.ensureSgdbArt(sgdbId);
+          if (kinds.length === 0) sgdbId = null;
+        }
+      } catch (e) {
+        if (!(e instanceof SgdbAuthError)) throw e;
+        this.sgdbDisabled = true;
+        this.log("SteamGridDB refused the API key; skipping it until the server restarts.");
+      }
+    }
+    // A subtitled title of a library game ("X: Y") borrows X's art as a last resort.
+    if (appId == null && sgdbId == null && !row.notOnSteam) {
+      appId = await this.baseGameAppId(row);
+      if (appId != null) kinds = await this.ensureArt(appId);
+    }
 
     // Backloggd link, only when the game has none (never overwrite one you entered)
     let backloggd: string | null = null;
@@ -194,7 +228,8 @@ export class Enricher {
       }
     }
 
-    const status = row.notOnSteam ? "skipped" : appId != null ? "found" : "not_found";
+    const status = sgdbId != null || (appId != null && !row.notOnSteam) ? "found" : row.notOnSteam ? "skipped" : "not_found";
+    await setSgdbLink(this.dataDir, row.id, sgdbId);
     // Guarded on 'pending': if you pressed "Fetch again" or "Not on Steam" meanwhile, that wins and this result is dropped.
     await this.db
       .update(games)
@@ -208,6 +243,32 @@ export class Enricher {
         backloggdUrl: backloggd ? sql`coalesce(${games.backloggdUrl}, ${backloggd})` : undefined,
       })
       .where(and(eq(games.id, row.id), eq(games.artStatus, "pending")));
+  }
+
+  /** Steam app of the library game this one is an add-on of, or null. */
+  private async baseGameAppId(row: typeof games.$inferSelect): Promise<number | null> {
+    const bases = await this.db
+      .select({ title: games.title, steamAppId: games.steamAppId })
+      .from(games)
+      .where(and(isNull(games.deletedAt), isNotNull(games.steamAppId), ne(games.id, row.id), ne(games.type, "DLC")));
+    return findBaseGame(row.title, bases)?.steamAppId ?? null;
+  }
+
+  /** The cached SteamGridDB art for a game, downloading whatever isn't on disk yet. */
+  private async ensureSgdbArt(sgdbId: number): Promise<ArtKind[]> {
+    const have = await cachedArt(sgdbRoot(this.dataDir), sgdbId);
+    const kinds: ArtKind[] = [];
+    for (const kind of ART_KINDS) {
+      if (have.has(kind)) {
+        kinds.push(kind);
+        continue;
+      }
+      const img = await downloadSgdbArt(this.http, this.sgdbKey, sgdbId, kind);
+      if (!img) continue;
+      await writeSgdbArt(this.dataDir, sgdbId, kind, img);
+      kinds.push(kind);
+    }
+    return kinds;
   }
 
   /** The cached art for an app, downloading whatever isn't on disk yet. */
@@ -241,7 +302,16 @@ export class Enricher {
   async refetch(gameId: number, opts: { steamAppId?: number | null; notOnSteam?: boolean } = {}): Promise<void> {
     const [row] = await this.db.select().from(games).where(and(eq(games.id, gameId), isNull(games.deletedAt)));
     if (!row) return;
-    if (row.steamAppId != null && !opts.notOnSteam) await rm(path.join(this.artRoot, String(row.steamAppId)), { recursive: true, force: true });
+    if (row.steamAppId != null && !opts.notOnSteam) {
+      // Keep the files when another game (a DLC using its base game's art) points at the same app.
+      const [shared] = await this.db
+        .select({ id: games.id })
+        .from(games)
+        .where(and(eq(games.steamAppId, row.steamAppId), ne(games.id, gameId), isNull(games.deletedAt)))
+        .limit(1);
+      if (!shared) await rm(path.join(this.artRoot, String(row.steamAppId)), { recursive: true, force: true });
+    }
+    await setSgdbLink(this.dataDir, gameId, null);
     await this.db
       .update(games)
       .set({
@@ -332,6 +402,22 @@ async function cachedArt(artRoot: string, appId: number): Promise<Map<ArtKind, s
     if (m) out.set(m[1] as ArtKind, f);
   }
   return out;
+}
+
+/**
+ * Cached image for a game: its Steam app's art, or else its SteamGridDB art. Works with ENRICH=off too.
+ * Used by the art route in place of artFile so games without a steamAppId can serve SteamGridDB art.
+ */
+export async function artFileForGame(
+  dataDir: string,
+  g: { id: number; steamAppId: number | null },
+  kind: ArtKind,
+): Promise<{ file: string; type: string } | null> {
+  if (g.steamAppId != null) {
+    const f = await artFile(dataDir, g.steamAppId, kind);
+    if (f) return f;
+  }
+  return sgdbArtFile(dataDir, g.id, kind);
 }
 
 /** Path and content type of a cached image, or null. Works with ENRICH=off too (serves what's cached). */

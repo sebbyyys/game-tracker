@@ -3,7 +3,7 @@
  * Every request is rate-limited per host, times out, and sends only the game title — nothing about the user.
  * HowLongToBeat is deliberately absent: it blocks automated clients, so Hermes supplies those links.
  */
-import { normalizeTitle, pickBest, plainQuery, rankTitle, splitYearSuffix, yearFromSteamDate, type Candidate } from "./match.ts";
+import { normalizeTitle, pickBest, plainQuery, rankTitle, splitYearSuffix, titleBeforeSubtitle, yearFromSteamDate, type Candidate } from "./match.ts";
 
 export type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
 
@@ -22,6 +22,8 @@ const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 const DEFAULT_GAPS: Record<string, number> = {
   "store.steampowered.com": 1500,
   "backloggd.com": 1500,
+  "www.steamgriddb.com": 600,
+  "cdn2.steamgriddb.com": 300,
   "cdn.akamai.steamstatic.com": 250,
   "shared.akamai.steamstatic.com": 250,
 };
@@ -41,7 +43,7 @@ export class HttpClient {
     this.sleep = sleep;
   }
 
-  async get(url: string, accept: string): Promise<Response> {
+  async get(url: string, accept: string, extraHeaders: Record<string, string> = {}): Promise<Response> {
     const host = new URL(url).hostname;
     const gap = this.gaps[host] ?? this.gaps["*"] ?? 1000;
     const now = Date.now();
@@ -49,7 +51,7 @@ export class HttpClient {
     this.nextAt.set(host, at + gap);
     if (at > now) await this.sleep(at - now);
     const res = await this.fetchImpl(url, {
-      headers: { "user-agent": USER_AGENT, accept },
+      headers: { "user-agent": USER_AGENT, accept, ...extraHeaders },
       redirect: "follow",
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
@@ -75,13 +77,29 @@ type SteamDetails = Record<string, { success?: boolean; data?: { release_date?: 
 const STORE = "https://store.steampowered.com";
 
 /** Find the Steam app for a title. Release years are fetched (≤ 3 lookups) only to break ties. */
-export async function findSteamApp(http: HttpClient, title: string, year: number | null): Promise<{ appId: number; name: string } | null> {
-  const found = await findSteamAppBy(http, title, title, year);
-  const plain = found ? null : plainQuery(title);
-  return plain ? findSteamAppBy(http, plain, title, year) : found;
+export async function findSteamApp(
+  http: HttpClient,
+  title: string,
+  year: number | null,
+  opts: { baseEdition?: boolean } = {},
+): Promise<{ appId: number; name: string } | null> {
+  const found = await findSteamAppBy(http, title, title, year, opts);
+  if (found) return found;
+  const plain = plainQuery(title);
+  const byPlain = plain ? await findSteamAppBy(http, plain, title, year, opts) : null;
+  if (byPlain) return byPlain;
+  // "Devil May Cry 3: Dante's Awakening": search the part before the subtitle (matched as X + edition words only).
+  const base = opts.baseEdition === false ? null : titleBeforeSubtitle(title);
+  return base && base !== plain ? findSteamAppBy(http, base, title, year, opts) : null;
 }
 
-async function findSteamAppBy(http: HttpClient, query: string, title: string, year: number | null): Promise<{ appId: number; name: string } | null> {
+async function findSteamAppBy(
+  http: HttpClient,
+  query: string,
+  title: string,
+  year: number | null,
+  opts: { baseEdition?: boolean },
+): Promise<{ appId: number; name: string } | null> {
   const q = new URLSearchParams({ term: query, cc: "GB", l: "english" });
   const res = await http.json<SteamSearch>(`${STORE}/api/storesearch/?${q}`);
   const candidates: Candidate<number>[] = (res.items ?? [])
@@ -90,16 +108,17 @@ async function findSteamAppBy(http: HttpClient, query: string, title: string, ye
       const s = splitYearSuffix(i.name);
       return { item: i.id, title: s.name, year: s.year };
     });
-  const first = pickBest(title, null, candidates);
+  const first = pickBest(title, null, candidates, opts);
   if (!first) return null;
   // Same title, several apps (an original and its remake): look up their years, then let the game's year decide.
   const rank = rankTitle(title, first.title);
+  if (rank == null) return { appId: first.item, name: first.title };
   const key = normalizeTitle(first.title);
   const tied = candidates.filter((c) => rankTitle(title, c.title) === rank && normalizeTitle(c.title) === key).slice(0, 3);
   let best = first;
   if (year != null && tied.length > 1) {
     for (const c of tied) if (c.year == null) c.year = await steamReleaseYear(http, c.item);
-    best = pickBest(title, year, tied) ?? first;
+    best = pickBest(title, year, tied, opts) ?? first;
   }
   return { appId: best.item, name: best.title };
 }

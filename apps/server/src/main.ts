@@ -42,7 +42,7 @@ async function main() {
 
   let enricher: Enricher | undefined;
   if (env.ENRICH) {
-    enricher = new Enricher({ db: handle.db, dataDir: env.DATA_DIR, log });
+    enricher = new Enricher({ db: handle.db, dataDir: env.DATA_DIR, log, steamGridDbKey: env.STEAMGRIDDB_API_KEY });
     const pruned = await enricher.pruneCache().catch(() => 0);
     if (pruned) log(`Removed cached art for ${pruned} Steam app${pruned === 1 ? "" : "s"} no game uses.`);
     enricher.start();

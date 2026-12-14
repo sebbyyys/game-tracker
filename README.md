@@ -232,7 +232,8 @@ Backloggd has no export or public API, and its rules for automated clients forbi
 
 ### Art and links
 With `ENRICH=on` (the default) the server looks up every new game in the background, one at a time:
-- **Steam:** the store search finds the app by exact title (accents, ™ and "II"/"2" don't matter; "Deluxe Edition" and the like are accepted). When an original and a remake share a name, the game's release year picks one. The banner (library hero), the 460×215 header and the logo are cached in `data/art/steam/<appId>/` and served by the app, so your browser never contacts Steam.
+- **Steam:** the store search finds the app by exact title (accents, ™ and "II"/"2" don't matter; "Deluxe Edition" and the like are accepted). A subtitle Steam adds ("Destroy All Humans! 2 - Reprobed") is accepted when it is the only candidate and the title has three or more words or a number; "Devil May Cry 3: Dante's Awakening" finds "Devil May Cry 3 Special Edition". When an original and a remake share a name, the game's release year picks one. An add-on ("GTA IV: The Lost and Damned", or any game set to DLC) with no Steam page of its own uses the art of its base game in your library. The banner (library hero), the 460×215 header and the logo are cached in `data/art/steam/<appId>/` and served by the app, so your browser never contacts Steam.
+- **SteamGridDB (optional):** with `STEAMGRIDDB_API_KEY` set, games Steam can't match (or marked **Not on Steam**) are searched there with the same title rules. The banner, a landscape header and the logo are cached in `data/art/sgdb/`. A refused key is logged once and the source stays off until restart.
 - **Backloggd:** the game's page, found the same way. Only an empty link is filled; a link you entered is never replaced.
 - **HowLongToBeat:** not fetched by the server, because the site blocks automated clients. Hermes supplies those links via the Lookup queue (above). To backfill games you already have, Hermes can list them with `GET /api/games?missing=hltbUrl` and set each with `PATCH /api/games/{id}` `{"hltbUrl":"https://howlongtobeat.com/game/…"}`.
 
@@ -266,6 +267,9 @@ The active playthrough ids come from `GET /api/views/playing`.
 | `BASE_PATH` | (empty) | Set only when serving under a subpath, e.g. `/games` |
 | `BACKUP_TIME` / `BACKUP_KEEP` | `03:30` / `14` | Daily backup time and how many to keep |
 | `ENRICH` | `on` | `on`: look up Steam art and Backloggd links for new games (server side). `off`: no outside requests at all |
+| `STEAMGRIDDB_API_KEY` | | Optional. Art from SteamGridDB for games Steam can't match. Free key: steamgriddb.com profile → Preferences → API |
+| `IGDB_CLIENT_ID` / `IGDB_CLIENT_SECRET` | | Optional. IGDB data for the wishlist. Create a free app in the Twitch developer console |
+| `ITAD_API_KEY` | | Optional. IsThereAnyDeal prices for the wishlist. Free key from isthereanydeal.com (account → Apps) |
 | `STEAM_API_KEY` / `STEAM_ID` | | Turn on Settings → Steam (library and achievement import). See *Import your data* |
 | `PUID` / `PGID` | `1000` | Container user; must own the data folder (`./data`, or `/mnt/data/stacks/game-tracker/data` with `deploy/`) |
 
