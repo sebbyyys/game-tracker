@@ -24,6 +24,7 @@ const DEFAULT_GAPS: Record<string, number> = {
   "backloggd.com": 1500,
   "www.steamgriddb.com": 600,
   "cdn2.steamgriddb.com": 300,
+  "images.igdb.com": 300,
   "cdn.akamai.steamstatic.com": 250,
   "shared.akamai.steamstatic.com": 250,
 };

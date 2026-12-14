@@ -134,6 +134,20 @@ export class IgdbClient {
     return this.imageIds("screenshots", igdbId);
   }
 
+  /** Artwork images with their pixel sizes, so the caller can pick the largest. */
+  async artworkInfo(igdbId: number): Promise<IgdbImage[]> {
+    return this.imageInfos("artworks", igdbId);
+  }
+
+  async screenshotInfo(igdbId: number): Promise<IgdbImage[]> {
+    return this.imageInfos("screenshots", igdbId);
+  }
+
+  private async imageInfos(endpoint: "artworks" | "screenshots", igdbId: number): Promise<IgdbImage[]> {
+    const rows = await this.post<{ image_id?: string; width?: number; height?: number }>(endpoint, `fields image_id,width,height; where game = ${Math.trunc(igdbId)}; limit 20;`);
+    return rows.filter((r): r is { image_id: string; width?: number; height?: number } => !!r.image_id).map((r) => ({ imageId: r.image_id, width: r.width ?? 0, height: r.height ?? 0 }));
+  }
+
   private async imageIds(endpoint: "artworks" | "screenshots", igdbId: number): Promise<string[]> {
     const rows = await this.post<{ image_id?: string }>(endpoint, `fields image_id; where game = ${Math.trunc(igdbId)}; limit 20;`);
     return rows.map((r) => r.image_id).filter((x): x is string => !!x);
@@ -143,6 +157,12 @@ export class IgdbClient {
     const rows = await this.query(`fields ${FIELDS}; where id = ${Math.trunc(id)}; limit 1;`);
     return rows[0] ? toIgdbGame(rows[0]) : null;
   }
+}
+
+export interface IgdbImage {
+  imageId: string;
+  width: number;
+  height: number;
 }
 
 /** One game as the add-game picker shows it. */

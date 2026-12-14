@@ -55,7 +55,7 @@ export function registerEnrichRoutes(app: OpenAPIHono<AppEnv>) {
       tags: ["Art"],
       summary: "Game art image",
       description:
-        "A cached Steam (or SteamGridDB) image for the game. Add ?v=<artVersion> (from the game) and the response may be cached for a year; the version changes whenever the art does.",
+        "A cached Steam (or SteamGridDB, or IGDB) image for the game. Add ?v=<artVersion> (from the game) and the response may be cached for a year; the version changes whenever the art does.",
       request: { params: ArtParams, query: z.object({ v: z.string().optional() }) },
       responses: {
         200: { description: "The image", content: { "image/jpeg": { schema: z.string().openapi({ format: "binary" }) } } },

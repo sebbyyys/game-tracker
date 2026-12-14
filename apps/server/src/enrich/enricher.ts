@@ -14,6 +14,9 @@ import { and, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { ART_KINDS, type ArtKind } from "@gt/core";
 import type { Db } from "../db/client.ts";
 import { games } from "../db/schema.ts";
+import { AuthError, TransientError } from "../wishlist/http.ts";
+import type { IgdbClient } from "../wishlist/igdb.ts";
+import { downloadIgdbArt, findIgdbGame, igdbArtFile, igdbRoot, setIgdbLink, writeIgdbArt } from "./igdb-art.ts";
 import { findBaseGame } from "./match.ts";
 import { downloadSgdbArt, findSgdbGame, sgdbArtFile, sgdbRoot, SgdbAuthError, setSgdbLink, writeSgdbArt } from "./steamgriddb.ts";
 import {
@@ -40,6 +43,8 @@ export interface EnricherOptions {
   backoffMs?: number;
   /** SteamGridDB API key; empty or missing turns that source off (main.ts passes env.STEAMGRIDDB_API_KEY). */
   steamGridDbKey?: string;
+  /** IGDB client (the wishlist's, shared); missing turns that source off. main.ts sets it with setIgdb. */
+  igdb?: IgdbClient | null;
 }
 
 export interface EnrichCounts {
@@ -59,6 +64,7 @@ const EXT_TYPES: Record<string, string> = { jpg: "image/jpeg", png: "image/png",
 /** A failure worth retrying later rather than recording against the game (offline, timeout, 5xx, 429). */
 function isTransient(e: unknown): boolean {
   if (e instanceof RateLimitedError) return true;
+  if (e instanceof TransientError) return true; // IGDB / Twitch: unreachable, 429, 5xx
   if (e instanceof TypeError) return true; // fetch: DNS, refused, reset, offline
   const name = (e as { name?: string })?.name;
   if (name === "TimeoutError" || name === "AbortError") return true;
@@ -76,6 +82,9 @@ export class Enricher {
   private sgdbKey: string;
   /** Set after SteamGridDB refused the key; stays off until restart. */
   private sgdbDisabled = false;
+  private igdb: IgdbClient | null;
+  /** Set after IGDB/Twitch refused the keys; stays off until restart. */
+  private igdbDisabled = false;
   private wake: (() => void) | null = null;
   private stopped = true;
   private loopDone: Promise<void> | null = null;
@@ -89,10 +98,17 @@ export class Enricher {
     this.http = new HttpClient(o.fetch, o.gaps);
     this.dataDir = o.dataDir;
     this.sgdbKey = o.steamGridDbKey?.trim() ?? "";
+    this.igdb = o.igdb ?? null;
     this.artRoot = path.join(o.dataDir, "art", "steam");
     this.log = o.log ?? (() => {});
     this.pollMs = o.pollMs ?? 60_000;
     this.backoffMs = o.backoffMs ?? 5 * 60_000;
+  }
+
+  /** Turn the IGDB art source on (or off with null). Used by main.ts once the wishlist's client exists. */
+  setIgdb(client: IgdbClient | null): void {
+    this.igdb = client;
+    this.igdbDisabled = false;
   }
 
   // --- lifecycle -------------------------------------------------------------------------------------------
@@ -169,7 +185,7 @@ export class Enricher {
       if (isTransient(e)) {
         // Leave it pending and pause the whole queue: retrying the next game would fail the same way.
         this.pausedUntil = Date.now() + this.backoffMs;
-        this.lastError = `Couldn't reach ${msg.includes("backloggd") ? "Backloggd" : msg.includes("steamgriddb") ? "SteamGridDB" : "Steam"}; trying again in ${Math.round(this.backoffMs / 60_000)} min.`;
+        this.lastError = `Couldn't reach ${msg.includes("backloggd") ? "Backloggd" : msg.includes("steamgriddb") ? "SteamGridDB" : /igdb|twitch/.test(msg) ? "IGDB" : "Steam"}; trying again in ${Math.round(this.backoffMs / 60_000)} min.`;
         this.log(`art lookup paused: ${msg}`);
         await this.db.update(games).set({ enrichError: this.lastError }).where(eq(games.id, row.id));
         return false;
@@ -210,8 +226,29 @@ export class Enricher {
         this.log("SteamGridDB refused the API key; skipping it until the server restarts.");
       }
     }
+    // IGDB, when Steam and SteamGridDB have nothing and keys are set. Uses games.igdb_id when known, else a careful title search.
+    let igdbId: number | null = null;
+    if (appId == null && sgdbId == null && this.igdb && !this.igdbDisabled) {
+      try {
+        let cover: string | null | undefined;
+        igdbId = row.igdbId;
+        if (igdbId == null) {
+          const m = await findIgdbGame(this.igdb, row.title, row.releaseYear, { isDlc });
+          igdbId = m?.igdbId ?? null;
+          cover = m?.coverImageId;
+        }
+        if (igdbId != null) {
+          kinds = await this.ensureIgdbArt(igdbId, cover);
+          if (kinds.length === 0) igdbId = null;
+        }
+      } catch (e) {
+        if (!(e instanceof AuthError)) throw e;
+        this.igdbDisabled = true;
+        this.log("IGDB refused the client id or secret; skipping it for art until the server restarts.");
+      }
+    }
     // A subtitled title of a library game ("X: Y") borrows X's art as a last resort.
-    if (appId == null && sgdbId == null && !row.notOnSteam) {
+    if (appId == null && sgdbId == null && igdbId == null && !row.notOnSteam) {
       appId = await this.baseGameAppId(row);
       if (appId != null) kinds = await this.ensureArt(appId);
     }
@@ -228,8 +265,9 @@ export class Enricher {
       }
     }
 
-    const status = sgdbId != null || (appId != null && !row.notOnSteam) ? "found" : row.notOnSteam ? "skipped" : "not_found";
+    const status = sgdbId != null || igdbId != null || (appId != null && !row.notOnSteam) ? "found" : row.notOnSteam ? "skipped" : "not_found";
     await setSgdbLink(this.dataDir, row.id, sgdbId);
+    await setIgdbLink(this.dataDir, row.id, igdbId);
     // Guarded on 'pending': if you pressed "Fetch again" or "Not on Steam" meanwhile, that wins and this result is dropped.
     await this.db
       .update(games)
@@ -266,6 +304,23 @@ export class Enricher {
       const img = await downloadSgdbArt(this.http, this.sgdbKey, sgdbId, kind);
       if (!img) continue;
       await writeSgdbArt(this.dataDir, sgdbId, kind, img);
+      kinds.push(kind);
+    }
+    return kinds;
+  }
+
+  /** The cached IGDB art for a game, downloading whatever isn't on disk yet (cover id: undefined looks it up when needed). */
+  private async ensureIgdbArt(igdbId: number, cover?: string | null): Promise<ArtKind[]> {
+    const have = await cachedArt(igdbRoot(this.dataDir), igdbId);
+    const kinds: ArtKind[] = [];
+    for (const kind of ART_KINDS) {
+      if (have.has(kind)) {
+        kinds.push(kind);
+        continue;
+      }
+      const img = await downloadIgdbArt(this.http, this.igdb!, igdbId, kind, cover);
+      if (!img) continue;
+      await writeIgdbArt(this.dataDir, igdbId, kind, img);
       kinds.push(kind);
     }
     return kinds;
@@ -312,6 +367,7 @@ export class Enricher {
       if (!shared) await rm(path.join(this.artRoot, String(row.steamAppId)), { recursive: true, force: true });
     }
     await setSgdbLink(this.dataDir, gameId, null);
+    await setIgdbLink(this.dataDir, gameId, null);
     await this.db
       .update(games)
       .set({
@@ -417,7 +473,7 @@ export async function artFileForGame(
     const f = await artFile(dataDir, g.steamAppId, kind);
     if (f) return f;
   }
-  return sgdbArtFile(dataDir, g.id, kind);
+  return (await sgdbArtFile(dataDir, g.id, kind)) ?? igdbArtFile(dataDir, g.id, kind);
 }
 
 /** Path and content type of a cached image, or null. Works with ENRICH=off too (serves what's cached). */

@@ -65,6 +65,7 @@ async function main() {
   }
 
   const wishlist = createWishlist({ db: handle.db, dataDir: env.DATA_DIR, enabled: env.ENRICH, log, ...keysFromEnv(env) });
+  enricher?.setIgdb(wishlist.igdb);
   const priceScheduler = env.ENRICH ? startPriceScheduler({ db: handle.db, refresher: wishlist.refresher, timeZone: env.TZ, log }) : null;
   if (env.ENRICH) {
     wishlist.refresher.start();
