@@ -1,12 +1,12 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { SteamReview, achCounts, initialReview, summaryText, toApplyBody, type ReviewState } from "../steam/SteamReview.tsx";
 import { api, ApiError, type Mutation } from "../../lib/api.ts";
 import { useSettings, useSteamConfigured } from "../../lib/queries.ts";
 import { toast } from "../../lib/undo.ts";
 import type { SteamApplyBody, SteamJob, SteamPreview } from "../../lib/types.ts";
 import "../../styles/steam.css";
-import { Section } from "./common.tsx";
+import { Section, SRow } from "./common.tsx";
 
 interface Applied { added: number; linked: number; achievementsAdded: number; achievementsUpdated: number }
 const EXPIRED = "That preview expired, run it again.";
@@ -98,15 +98,14 @@ export function SteamSection() {
 
   return (
     <Section id="steam" title="Steam" help={help}>
-      <p className="sv-safe">Checking only reads your Steam library. Nothing in your tracker changes until you select Apply.</p>
-      <div className="st-save" style={{ justifyContent: "flex-start" }}>
+      <SRow title="Library check" help="Checking only reads your Steam library. Nothing in your tracker changes until you select Apply.">
         <button type="button" className="btn primary" disabled={running || applying} onClick={() => void start()}>{preview ? "Check again" : "Check my Steam library"}</button>
-      </div>
-      {error ? <p className="st-err" role="alert" style={{ marginTop: 10 }}>{error}</p> : null}
+      </SRow>
+      {error ? <p className="st-err" role="alert">{error}</p> : null}
       {running ? (
         <div className="sv-prog" role="status">
           <p>{j?.progress.step || "Starting…"}{j && j.progress.total > 0 ? ` (${j.progress.done} of ${j.progress.total})` : ""}</p>
-          <div className="sv-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label="Steam check progress"><span style={{ width: `${pct}%` }} /></div>
+          <div className="sv-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label="Steam check progress"><span className="grow-x" style={{ "--p": pct / 100 } as CSSProperties} /></div>
         </div>
       ) : null}
       {done ? (
@@ -117,7 +116,7 @@ export function SteamSection() {
       ) : null}
       {preview && state ? (
         <>
-          <p className="muted">You own {preview.owned} games on Steam. Review what would change.</p>
+          <p className="sv-owned">You own <b>{preview.owned}</b> games on Steam. Review what would change.</p>
           <SteamReview p={preview} s={state} platforms={platforms} set={(next) => setReview({ id: jobId!, state: next })} />
           <div className="sv-apply">
             <span className="sv-sum" aria-live="polite">{summaryText(preview, state)}</span>

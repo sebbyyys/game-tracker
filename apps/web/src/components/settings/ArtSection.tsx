@@ -3,7 +3,7 @@ import { useState } from "react";
 import { api } from "../../lib/api.ts";
 import { keys, useEnrich } from "../../lib/queries.ts";
 import { toast } from "../../lib/undo.ts";
-import { Section } from "./common.tsx";
+import { Section, SRow } from "./common.tsx";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -43,40 +43,24 @@ export function ArtSection() {
               Paused: {s.lastError ?? "the last lookup failed"}
             </p>
           ) : null}
-          <div className="st-plan st-art" role="group" aria-label="Art lookup results">
-            <div>
-              <b>{s.found}</b>
-              <span>With art</span>
-            </div>
-            <div>
-              <b>{s.queued}</b>
-              <span>Queued{s.current ? `, now ${s.current}` : ""}</span>
-            </div>
-            <div>
-              <b>{s.skipped}</b>
-              <span>Not on Steam</span>
-            </div>
-            <div>
-              <b>{s.notFound}</b>
-              <span>No match</span>
-            </div>
-            <div>
-              <b>{s.error}</b>
-              <span>Failed</span>
-            </div>
-          </div>
-          <dl className="st-dl st-art-dl">
-            <dt>HowLongToBeat</dt>
-            <dd>{s.missingHltb === 0 ? "Every game has a link." : `${plural(s.missingHltb, "game has", "games have")} no HowLongToBeat link. Hermes fills these from the Lookup queue.`}</dd>
-            <dt>Backloggd</dt>
-            <dd>{s.missingBackloggd === 0 ? "Every game has a link." : `${plural(s.missingBackloggd, "game has", "games have")} no Backloggd link. Add it in the game's Details tab.`}</dd>
+          <dl className="st-stats" aria-label="Art lookup results">
+            <div><dt>With art</dt><dd>{s.found}</dd></div>
+            <div><dt>{s.current ? `Queued, now ${s.current}` : "Queued"}</dt><dd>{s.queued}</dd></div>
+            <div><dt>Not on Steam</dt><dd>{s.skipped}</dd></div>
+            <div><dt>No match</dt><dd>{s.notFound}</dd></div>
+            <div><dt>Failed</dt><dd>{s.error}</dd></div>
           </dl>
-          <div className="st-save" style={{ justifyContent: "flex-start" }}>
+          <SRow title="HowLongToBeat" help={s.missingHltb === 0 ? "Every game has a link." : `${plural(s.missingHltb, "game has", "games have")} no HowLongToBeat link. Hermes fills these from the Lookup queue.`}>
+            <span className="muted">{s.missingHltb === 0 ? "Complete" : `${s.missingHltb} missing`}</span>
+          </SRow>
+          <SRow title="Backloggd" help={s.missingBackloggd === 0 ? "Every game has a link." : `${plural(s.missingBackloggd, "game has", "games have")} no Backloggd link. Add it in the game's Details tab.`}>
+            <span className="muted">{s.missingBackloggd === 0 ? "Complete" : `${s.missingBackloggd} missing`}</span>
+          </SRow>
+          <SRow title="Look up missing art" help={s.notFound + s.error === 0 ? "Nothing to retry." : "Try again for games with no match or a failed lookup."}>
             <button type="button" className="btn" disabled={busy || s.paused || s.notFound + s.error === 0} onClick={() => void retry()}>
               Look up missing art
             </button>
-            {s.notFound + s.error === 0 ? <span className="muted">Nothing to retry.</span> : null}
-          </div>
+          </SRow>
         </>
       )}
     </Section>

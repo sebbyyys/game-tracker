@@ -2,7 +2,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo, useState } from "react";
 import { ActivityFilters, hasFilter } from "../components/activity/ActivityFilters.tsx";
 import { ActivityList } from "../components/activity/ActivityList.tsx";
-import { EmptyState, ErrorState, PageHead, Panel, Skeleton } from "../components/ui.tsx";
+import { History, SearchX } from "lucide-react";
+import { Button, EmptyState, ErrorState, PageHead, Panel, Skeleton } from "../components/ui.tsx";
 import { api } from "../lib/api.ts";
 import { undoActivity, useActivityFiltered } from "../lib/queries.ts";
 import { toast } from "../lib/undo.ts";
@@ -64,21 +65,21 @@ export function ActivityPage() {
         {first.isError && !first.data ? (
           <ErrorState error={first.error} retry={() => void first.refetch()} />
         ) : first.isLoading && !first.data ? (
-          <Skeleton rows={8} height={34} />
+          <Skeleton rows={8} height={44} gap={4} />
         ) : items.length === 0 ? (
           hasFilter(filter) ? (
-            <EmptyState title="Nothing matches these filters" action={<button type="button" className="btn" onClick={() => setFilter({})}>Clear filters</button>}>
+            <EmptyState icon={SearchX} title="Nothing matches these filters" action={<Button size="sm" onClick={() => setFilter({})}>Clear filters</Button>}>
               Try a wider date range or a different search.
             </EmptyState>
           ) : (
-            <EmptyState title="No activity yet">Changes you make, and changes from the API and imports, show up here.</EmptyState>
+            <EmptyState icon={History} title="No activity yet">Changes you make, and changes from the API and imports, show up here.</EmptyState>
           )
         ) : (
           <>
             <ActivityList items={items} busyId={busyId} undone={undone} onUndo={(it) => void undo(it)} />
             {cursor != null ? (
               <div className="act-more">
-                <button type="button" className="btn" disabled={loadingMore} onClick={() => void loadMore()}>{loadingMore ? "Loading…" : "Load more"}</button>
+                <Button disabled={loadingMore} onClick={() => void loadMore()}>{loadingMore ? "Loading…" : "Load more"}</Button>
               </div>
             ) : null}
           </>

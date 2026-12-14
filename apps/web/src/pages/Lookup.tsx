@@ -1,32 +1,38 @@
-import { ExternalLink, MoreHorizontal, X } from "lucide-react";
-import { useMemo, useState } from "react";
+import { ExternalLink, MoreHorizontal, Search } from "lucide-react";
+import { useMemo, useState, type CSSProperties } from "react";
 import { formatDuration, LOOKUP_STATUSES } from "@gt/core";
 import { AddTitles } from "../components/lookup/AddTitles.tsx";
 import { LookupDialog } from "../components/lookup/LookupDialog.tsx";
-import { DataTable, type Column } from "../components/DataTable.tsx";
 import { Menu, MenuOpt } from "../components/Menu.tsx";
-import { DotLabel, EmptyState, ErrorState, Icon, PageHead, Skeleton } from "../components/ui.tsx";
+import { Button, EmptyState, ErrorState, Icon, PageHead, Panel, Skeleton } from "../components/ui.tsx";
 import { api, type Mutation } from "../lib/api.ts";
 import { useRunAction } from "../lib/actions.ts";
 import { useLookup } from "../lib/queries.ts";
 import type { Game, LookupItem } from "../lib/types.ts";
 import { useGameDrawer } from "../router.tsx";
-import { usePhone } from "../lib/use-media.ts";
 import "../styles/lookup.css";
 
 type Filter = (typeof LOOKUP_STATUSES)[number] | "All";
-const STATUS_COLOR: Record<string, string> = {
-  Pending: "var(--text3)",
-  Filled: "var(--h-lookup)",
-  "Not Found": "var(--warn)",
-  Added: "var(--h-done)",
-  Duplicate: "var(--text3)",
+/** Status to hue: cyan is the lookup colour (times are in), orange needs attention, green is done, grey is waiting or set aside. */
+const STATUS_HUE: Record<string, CSSProperties> = {
+  Pending: { "--h": "var(--text2)", "--t": "var(--t-neutral)", "--c": "var(--text3)" } as CSSProperties,
+  Filled: { "--h": "var(--h-lookup)", "--t": "var(--t-lookup)", "--c": "var(--h-lookup)" } as CSSProperties,
+  "Not Found": { "--h": "var(--warn)", "--t": "color-mix(in srgb, var(--warn) 14%, transparent)", "--c": "var(--warn)" } as CSSProperties,
+  Added: { "--h": "var(--h-done)", "--t": "var(--t-done)", "--c": "var(--h-done)" } as CSSProperties,
+  Duplicate: { "--h": "var(--text3)", "--t": "var(--t-neutral)", "--c": "var(--text3)" } as CSSProperties,
 };
+function StatusChip({ status, className = "" }: { status: string; className?: string }) {
+  return (
+    <span className={`lk-st ${className}`} style={STATUS_HUE[status]}>
+      <span className={`dot${status === "Pending" ? " ring" : ""}`} />
+      {status}
+    </span>
+  );
+}
 const mins = (m: number | null) => (m == null ? <span className="dash">—</span> : formatDuration(m));
 
 
 export function LookupPage() {
-  const phone = usePhone();
   const q = useLookup();
   const drawer = useGameDrawer();
   const { run } = useRunAction();
@@ -50,70 +56,6 @@ export function LookupPage() {
       (res) => ({ label: "Open game", run: () => drawer.open(res.game.id) }),
     );
   };
-
-  const columns: Column<LookupItem>[] = [
-    { id: "name", header: "Name", width: phone ? 105 : 220, cell: (i) => <span className="ttl"><span className="t">{i.name}</span></span>, sort: (i) => i.name },
-    {
-      id: "status",
-      header: "Status",
-      width: phone ? 90 : 120,
-      cell: (i) => (
-        <DotLabel color={STATUS_COLOR[i.status]} ring={i.status === "Pending"}>
-          {i.status}
-        </DotLabel>
-      ),
-      sort: (i) => i.status,
-      filter: { value: (i) => i.status },
-    },
-    { id: "main", header: "Main", width: 90, align: "right", hideOnPhone: true, cell: (i) => mins(i.hltbMainMin), sort: (i) => i.hltbMainMin },
-    { id: "extra", header: "Extra", width: 90, align: "right", cell: (i) => mins(i.hltbExtraMin), sort: (i) => i.hltbExtraMin, hideOnPhone: true },
-    { id: "full", header: "100%", width: 90, align: "right", cell: (i) => mins(i.hltb100Min), sort: (i) => i.hltb100Min, hideOnPhone: true },
-    {
-      id: "match",
-      header: "Matched as",
-      width: 190,
-      cell: (i) =>
-        i.matchedAs ? (
-          <span title={i.matchedAs}>
-            {i.matchedAs}
-            {i.matchPct != null ? <span className="muted"> · {Math.round(i.matchPct)}%</span> : null}
-          </span>
-        ) : (
-          <span className="dash">—</span>
-        ),
-      sort: (i) => i.matchedAs,
-      hideOnPhone: true,
-    },
-    { id: "notes", header: "Notes", cell: (i) => i.notes ?? <span className="dash">—</span>, hideOnPhone: true },
-    {
-      id: "actions",
-      header: "",
-      width: phone ? 150 : 240,
-      cell: (i) => (
-        <div className="lk-acts" onClick={(e) => e.stopPropagation()}>
-          {i.gameId != null ? (
-            <button type="button" className="btn ghost hide-sm" onClick={() => drawer.open(i.gameId!)}>
-              <Icon icon={ExternalLink} />
-              Open game
-            </button>
-          ) : null}
-          {i.status === "Pending" || i.status === "Not Found" ? (
-            <button type="button" className="btn" onClick={() => setDlg({ item: i, mode: "fill" })}>
-              Fill
-            </button>
-          ) : null}
-          {i.status === "Filled" ? (
-            <button type="button" className="btn primary" onClick={() => void promote(i)}>
-              Add to backlog
-            </button>
-          ) : null}
-          <button type="button" className="ibtn2" aria-label={`More actions for ${i.name}`} aria-haspopup="menu" onClick={(e) => setMenu({ item: i, anchor: e.currentTarget })}>
-            <Icon icon={MoreHorizontal} />
-          </button>
-        </div>
-      ),
-    },
-  ];
 
   const tabs: Filter[] = ["Pending", "Filled", "Not Found", "Added", "Duplicate", "All"];
   const seg = (
@@ -143,20 +85,74 @@ export function LookupPage() {
         {q.isError ? (
           <ErrorState error={q.error} retry={() => void q.refetch()} />
         ) : q.isLoading ? (
-          <Skeleton />
+          <Panel><Skeleton heights={[32, 44, 44]} gap={8} /></Panel>
+        ) : items.length === 0 ? (
+          <Panel>
+            <EmptyState row icon={Search} title="The lookup list is empty">Add a few titles above to get started.</EmptyState>
+          </Panel>
         ) : (
-          <DataTable
-            rows={shown}
-            columns={columns}
-            getId={(i) => i.id}
-            label="Lookup items"
-            fill={false}
-            minWidth={phone ? 340 : 1060}
-            roomy
-            toolbar={() => <div className="lk-bar">{seg}</div>}
-            empty={<EmptyState title={emptyText[active][0]}>{emptyText[active][1]}</EmptyState>}
-            status={(ctx) => `${ctx.rows.length} ${ctx.rows.length === 1 ? "title" : "titles"}`}
-          />
+          <Panel flush className="lk-queue">
+            <div className="lk-bar">{seg}</div>
+            {shown.length === 0 ? (
+              <EmptyState row title={emptyText[active][0]}>{emptyText[active][1]}</EmptyState>
+            ) : (
+              <table className="table pad lk-table" aria-label="Lookup items">
+                <thead>
+                  <tr>
+                    <th>Name</th>
+                    <th className="lk-hide">Status</th>
+                    <th className="n lk-hide">Main</th>
+                    <th className="n lk-hide">Extra</th>
+                    <th className="n lk-hide">100%</th>
+                    <th><span className="sr-only">Actions</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {shown.map((i) => (
+                    <tr key={i.id} className="lk-row" style={STATUS_HUE[i.status]} data-status={i.status}>
+                      <td className="lk-name">
+                        <span className="t">{i.name}</span>
+                        <span className="lk-sub">
+                          <StatusChip status={i.status} className="lk-st-m" />
+                          {i.matchedAs ? (
+                            <span title={i.matchedAs}>
+                              Matched as {i.matchedAs}
+                              {i.matchPct != null ? ` (${Math.round(i.matchPct)}%)` : ""}
+                            </span>
+                          ) : null}
+                          {i.notes ? <span title={i.notes}>{i.notes}</span> : null}
+                        </span>
+                      </td>
+                      <td className="lk-hide"><StatusChip status={i.status} /></td>
+                      <td className="n lk-hide lk-time">{mins(i.hltbMainMin)}</td>
+                      <td className="n lk-hide lk-time">{mins(i.hltbExtraMin)}</td>
+                      <td className="n lk-hide lk-time">{mins(i.hltb100Min)}</td>
+                      <td className="lk-actcell">
+                        <div className="lk-acts">
+                          {i.gameId != null ? (
+                            <Button variant="ghost" className="hide-sm" icon={ExternalLink} onClick={() => drawer.open(i.gameId!)}>
+                              Open game
+                            </Button>
+                          ) : null}
+                          {i.status === "Pending" || i.status === "Not Found" ? (
+                            <Button onClick={() => setDlg({ item: i, mode: "fill" })}>Fill</Button>
+                          ) : null}
+                          {i.status === "Filled" ? (
+                            <Button variant="primary" onClick={() => void promote(i)}>
+                              Add to backlog
+                            </Button>
+                          ) : null}
+                          <button type="button" className="ibtn2" aria-label={`More actions for ${i.name}`} aria-haspopup="menu" onClick={(e) => setMenu({ item: i, anchor: e.currentTarget })}>
+                            <Icon icon={MoreHorizontal} />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </Panel>
         )}
       </div>
       <LookupDialog item={dlg?.item ?? null} mode={dlg?.mode ?? "fill"} onClose={() => setDlg(null)} />

@@ -6,7 +6,7 @@ import { Icon } from "../ui.tsx";
 import { api, BASE, type Mutation } from "../../lib/api.ts";
 import { keys } from "../../lib/queries.ts";
 import { toast } from "../../lib/undo.ts";
-import { fmtBytes, Section } from "./common.tsx";
+import { fmtBytes, Section, SRow } from "./common.tsx";
 
 const dl = (path: string) => `${BASE}${path}`;
 
@@ -54,26 +54,22 @@ export function BackupSection() {
 
   return (
     <Section id="backup" title="Backup and restore" help="Your whole tracker in one file. Keep a copy somewhere safe.">
-      <div className="st-cards">
-        <div className="st-card">
-          <h3 className="st-sub">Download backup</h3>
-          <p className="muted">Everything: games, history, achievements, lookup list, settings.</p>
-          <a className="btn" href={dl("/api/backup")} download>
-            <Icon icon={Download} />
-            Download backup
-          </a>
-        </div>
-        <div className="st-card">
-          <h3 className="st-sub">Restore from file</h3>
-          <p className="muted">A .json file from Download backup, or a daily .json.gz.</p>
-          <input ref={fileRef} type="file" accept=".json,.gz,.json.gz,application/json,application/gzip" aria-label="Backup file" className="st-file" onChange={(e) => { setFile(e.target.files?.[0] ?? null); setErr(null); }} />
-        </div>
-      </div>
-
-      <h3 className="st-sub">Daily backups</h3>
-      <p className="muted">A backup is written every day and the last 14 are kept.</p>
+      <SRow title="Download backup" help="Everything: games, history, achievements, lookup list, settings.">
+        <a className="btn" href={dl("/api/backup")} download>
+          <Icon icon={Download} />
+          Download backup
+        </a>
+      </SRow>
+      <SRow title="Restore from file" help="A .json file from Download backup, or a daily .json.gz. You confirm before anything is replaced.">
+        <input ref={fileRef} type="file" accept=".json,.gz,.json.gz,application/json,application/gzip" aria-label="Backup file" className="st-file" onChange={(e) => { setFile(e.target.files?.[0] ?? null); setErr(null); }} />
+      </SRow>
+      <SRow title="Daily backups" help="A backup is written every day and the last 14 are kept.">
+        <button type="button" className="btn" disabled={running} onClick={() => void runNow()}>
+          Back up now
+        </button>
+      </SRow>
       {backups.data && backups.data.items.length > 0 ? (
-        <table className="ct st-bk">
+        <table className="table st-bk">
           <thead>
             <tr><th>Date</th><th>File</th><th className="n">Size</th><th /></tr>
           </thead>
@@ -81,21 +77,16 @@ export function BackupSection() {
             {backups.data.items.map((b) => (
               <tr key={b.name}>
                 <td>{b.date}</td>
-                <td className="muted">{b.name}</td>
-                <td className="n num">{fmtBytes(b.size)}</td>
+                <td className="muted st-fname">{b.name}</td>
+                <td className="n">{fmtBytes(b.size)}</td>
                 <td className="n"><a href={dl(`/api/backups/${encodeURIComponent(b.name)}`)} download>Download</a></td>
               </tr>
             ))}
           </tbody>
         </table>
       ) : (
-        <p className="muted">{backups.isLoading ? "Loading…" : "No daily backups yet."}</p>
+        <p className="muted st-none">{backups.isLoading ? "Loading…" : "No daily backups yet."}</p>
       )}
-      <div className="st-save" style={{ justifyContent: "flex-start" }}>
-        <button type="button" className="btn" disabled={running} onClick={() => void runNow()}>
-          Back up now
-        </button>
-      </div>
 
       <Dialog
         open={file !== null}
@@ -177,8 +168,8 @@ function ImportCard({ title, help, endpoint, field, multiple, accept, withSettin
   const ignored = Object.entries(plan?.ignoredColumns ?? {}).filter(([, v]) => v.length > 0);
 
   return (
-    <div className="st-card">
-      <h3 className="st-sub">{title}</h3>
+    <div className="st-block">
+      <h3>{title}</h3>
       <p className="muted">{help}</p>
       <input ref={ref} type="file" multiple={multiple} accept={accept} aria-label={title} className="st-file" onChange={(e) => { setFiles([...(e.target.files ?? [])]); setErr(null); }} />
       <div className="st-opts">
@@ -222,25 +213,25 @@ function ImportCard({ title, help, endpoint, field, multiple, accept, withSettin
         {withSettings && plan?.hasSettings ? <p className="muted">The file has settings{settings ? "; they will be imported." : "; they will be left alone."}</p> : null}
         {plan && plan.nearDuplicates.length > 0 ? (
           <>
-            <h4 className="st-sub">Possible duplicates (kept separate)</h4>
+            <h4 className="st-sub2">Possible duplicates (kept separate)</h4>
             <ul className="st-list">{plan.nearDuplicates.map((d, i) => <li key={i}>{d.a} and {d.b}</li>)}</ul>
           </>
         ) : null}
         {plan && plan.warnings.length > 0 ? (
           <>
-            <h4 className="st-sub">Warnings</h4>
+            <h4 className="st-sub2">Warnings</h4>
             <ul className="st-list">{plan.warnings.map((w, i) => <li key={i}>{w}</li>)}</ul>
           </>
         ) : null}
         {plan?.rowWarnings && plan.rowWarnings.length > 0 ? (
           <>
-            <h4 className="st-sub">Skipped rows and unreadable values</h4>
+            <h4 className="st-sub2">Skipped rows and unreadable values</h4>
             <ul className="st-list">{plan.rowWarnings.map((w, i) => <li key={i}>{w}</li>)}</ul>
           </>
         ) : null}
         {ignored.length > 0 ? (
           <>
-            <h4 className="st-sub">Ignored columns</h4>
+            <h4 className="st-sub2">Ignored columns</h4>
             <ul className="st-list">{ignored.map(([tab, cols]) => <li key={tab}><b>{tab}:</b> {cols.join(", ")}</li>)}</ul>
           </>
         ) : null}

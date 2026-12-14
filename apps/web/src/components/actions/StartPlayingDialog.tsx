@@ -2,16 +2,19 @@ import { useState } from "react";
 import { TARGETS, type Target } from "@gt/core";
 import { actions, useRunAction } from "../../lib/actions.ts";
 import { useDurationField } from "../../lib/duration-field.ts";
-import { useSettings } from "../../lib/queries.ts";
-import type { Game } from "../../lib/types.ts";
+import { useGame, useSettings } from "../../lib/queries.ts";
 import { Dialog } from "../Dialog.tsx";
 import { DurationField } from "../DurationField.tsx";
+import { GameSub, type DialogGame } from "./shared.tsx";
 
 /** Backlog → Now playing. Asks for the target and platform (the brief's "Start playing"). */
-export function StartPlayingDialog({ game, onClose, onDone }: { game: Game | null; onClose: () => void; onDone?: () => void }) {
+export function StartPlayingDialog({ game, onClose, onDone }: { game: DialogGame | null; onClose: () => void; onDone?: () => void }) {
   const settings = useSettings();
+  // A slim row (no `platform`) fetches the full game so the platform can be pre-filled.
+  const full = useGame(game && game.platform === undefined ? game.id : null);
   const [target, setTarget] = useState<Target>("Main");
-  const [platform, setPlatform] = useState<string>(game?.platform ?? "");
+  const [picked, setPicked] = useState<string | null>(null);
+  const platform = picked ?? game?.platform ?? full.data?.game.platform ?? "";
   const clock = useDurationField(null);
   const { run, busy } = useRunAction();
   const platforms = settings.data?.platforms ?? [];
@@ -21,7 +24,7 @@ export function StartPlayingDialog({ game, onClose, onDone }: { game: Game | nul
       open
       onClose={onClose}
       title="Start playing"
-      sub={game.title}
+      sub={<GameSub game={game} />}
       onSubmit={async () => {
         if (clock.minutes === undefined) return;
         const r = await run(
@@ -49,7 +52,7 @@ export function StartPlayingDialog({ game, onClose, onDone }: { game: Game | nul
           <span className="lbl" id="tgt">
             Target
           </span>
-          <div className="seg-ctl lg" role="group" aria-labelledby="tgt" style={{ marginLeft: 0, alignSelf: "flex-start" }}>
+          <div className="seg-ctl lg act-seg" role="group" aria-labelledby="tgt">
             {TARGETS.map((t) => (
               <button type="button" key={t} aria-pressed={target === t} onClick={() => setTarget(t)}>
                 {t}
@@ -60,7 +63,7 @@ export function StartPlayingDialog({ game, onClose, onDone }: { game: Game | nul
         </div>
         <div className="field">
           <label htmlFor="plat">Platform</label>
-          <input id="plat" className="inp" list="plat-list" value={platform} onChange={(e) => setPlatform(e.target.value)} placeholder="e.g. Linux" />
+          <input id="plat" className="inp" list="plat-list" value={platform} onChange={(e) => setPicked(e.target.value)} placeholder="e.g. Linux" />
           <datalist id="plat-list">
             {platforms.map((p) => (
               <option key={p} value={p} />

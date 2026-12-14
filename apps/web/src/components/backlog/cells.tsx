@@ -1,13 +1,13 @@
-import { ChevronDown, MoreHorizontal, Play, Pencil, Trash2 } from "lucide-react";
-import { useRef, useState, type KeyboardEvent } from "react";
+import { ChevronDown, Play, Pencil, Trash2 } from "lucide-react";
+import { useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { actions, useRunAction } from "../../lib/actions.ts";
-import type { BacklogRow, Game } from "../../lib/types.ts";
+import type { BacklogRow, ViewGame } from "../../lib/types.ts";
 import { Menu, MenuOpt } from "../Menu.tsx";
 import { Icon } from "../ui.tsx";
-import { PRIORITY_OPTIONS, PriorityLabel, priorityValue, type PriorityOption } from "./shared.tsx";
+import { PRIORITY_OPTIONS, PriorityLabel, priorityColor, priorityValue, type PriorityOption } from "./shared.tsx";
 
 export interface Row {
-  game: Game;
+  game: ViewGame;
   row: BacklogRow;
 }
 
@@ -34,78 +34,91 @@ export function PriorityOptions({ onPick, current }: { onPick: (v: PriorityOptio
   );
 }
 
-/** Priority as a coloured dot and word; click to change it in place. */
-export function PriorityCell({ game }: { game: Game }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLButtonElement>(null);
-  const { run } = useRunAction();
+/** What a row trigger opened: a game's priority menu or its actions menu, anchored to the clicked button. */
+export interface RowPop {
+  kind: "prio" | "row";
+  game: ViewGame;
+  anchor: HTMLElement;
+}
+export type OpenRowPop = (kind: RowPop["kind"], game: ViewGame, anchor: HTMLElement) => void;
+
+/** Priority as a coloured dot and word; click to change it in place. A plain button: the one shared menu lives in `RowMenus`. */
+export function PriorityTrigger({ game, onOpen }: { game: ViewGame; onOpen: OpenRowPop }) {
   const label = game.priority ?? "Not set";
+  const c = priorityColor(game.priority);
   return (
-    <>
-      <button
-        ref={ref}
-        type="button"
-        className={`prio${game.priority ? "" : " unset"}`}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-label={`Priority ${label} for ${game.title}, change`}
-        onClick={() => setOpen((o) => !o)}
-      >
-        <PriorityLabel priority={game.priority} />
-      </button>
-      <Menu anchor={ref.current} open={open} onClose={() => setOpen(false)} label={`Priority for ${game.title}`}>
+    <button
+      type="button"
+      className={`prio${c ? "" : " unset"}`}
+      style={c ? ({ "--c": c } as CSSProperties) : undefined}
+      aria-haspopup="menu"
+      aria-label={`Priority ${label} for ${game.title}, change`}
+      onClick={(e) => onOpen("prio", game, e.currentTarget)}
+    >
+      {label}
+    </button>
+  );
+}
+
+/** The row's "more" button: one glyph (three dots drawn with a shadow), no SVG. */
+export function KebabTrigger({ game, onOpen }: { game: ViewGame; onOpen: OpenRowPop }) {
+  return (
+    <button type="button" className="ibtn2 kebab" aria-label={`More actions for ${game.title}`} aria-haspopup="menu" onClick={(e) => onOpen("row", game, e.currentTarget)}>
+      <span className="kdots" aria-hidden="true" />
+    </button>
+  );
+}
+
+/**
+ * The single priority / row-actions menu for the whole table, mounted once and anchored to whichever trigger was clicked.
+ * `pop` keeps the last target while the menu leaves, `open` says whether it is showing.
+ */
+export function RowMenus({ pop, open, onClose, onStart, onEdit }: { pop: RowPop | null; open: boolean; onClose: () => void; onStart: (g: ViewGame) => void; onEdit: (id: number) => void }) {
+  const { run } = useRunAction();
+  if (!pop) return null;
+  const { game, anchor, kind } = pop;
+  if (kind === "prio")
+    return (
+      <Menu anchor={anchor} open={open} onClose={onClose} label={`Priority for ${game.title}`}>
         <div className="mh">Priority</div>
         <PriorityOptions
           current={game.priority}
           onPick={(v) => {
-            setOpen(false);
-            ref.current?.focus();
+            onClose();
+            anchor.focus();
             if ((game.priority ?? "Not set") === v) return;
             void run(() => actions.updateGame(game.id, { priority: priorityValue(v) }), `Priority of ${game.title} set to ${v.toLowerCase()}.`);
           }}
         />
       </Menu>
-    </>
-  );
-}
-
-/** Kebab menu at the end of each row: Start playing, Edit, Delete. */
-export function RowMenu({ game, onStart, onEdit }: { game: Game; onStart: () => void; onEdit: () => void }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLButtonElement>(null);
-  const { run } = useRunAction();
+    );
   return (
-    <>
-      <button ref={ref} type="button" className="ibtn2 kebab" aria-label={`More actions for ${game.title}`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        <Icon icon={MoreHorizontal} />
-      </button>
-      <Menu anchor={ref.current} open={open} onClose={() => setOpen(false)} label={`Actions for ${game.title}`} align="end">
-        <MenuOpt
-          onSelect={() => {
-            setOpen(false);
-            onStart();
-          }}
-        >
-          <Icon icon={Play} /> Start playing
-        </MenuOpt>
-        <MenuOpt
-          onSelect={() => {
-            setOpen(false);
-            onEdit();
-          }}
-        >
-          <Icon icon={Pencil} /> Edit
-        </MenuOpt>
-        <MenuOpt
-          onSelect={() => {
-            setOpen(false);
-            void run(() => actions.deleteGame(game.id), `${game.title} deleted.`);
-          }}
-        >
-          <Icon icon={Trash2} /> Delete
-        </MenuOpt>
-      </Menu>
-    </>
+    <Menu anchor={anchor} open={open} onClose={onClose} label={`Actions for ${game.title}`} align="end">
+      <MenuOpt
+        onSelect={() => {
+          onClose();
+          onStart(game);
+        }}
+      >
+        <Icon icon={Play} /> Start playing
+      </MenuOpt>
+      <MenuOpt
+        onSelect={() => {
+          onClose();
+          onEdit(game.id);
+        }}
+      >
+        <Icon icon={Pencil} /> Edit
+      </MenuOpt>
+      <MenuOpt
+        onSelect={() => {
+          onClose();
+          void run(() => actions.deleteGame(game.id), `${game.title} deleted.`);
+        }}
+      >
+        <Icon icon={Trash2} /> Delete
+      </MenuOpt>
+    </Menu>
   );
 }
 

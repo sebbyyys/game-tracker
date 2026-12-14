@@ -34,12 +34,26 @@ export function niceDate(iso: string | null | undefined) {
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 }
 
-export function Tile({ label, children, sub, wide }: { label: string; children: React.ReactNode; sub?: React.ReactNode; wide?: boolean }) {
+/** One of the three headline figures at the top of Overview. */
+export function Key({ label, children, sub, hero }: { label: string; children: React.ReactNode; sub?: React.ReactNode; hero?: boolean }) {
   return (
-    <div className={`dw-tile${wide ? " wide" : ""}`}>
+    <div className={`dw-key${hero ? " lead" : ""}`}>
       <dt>{label}</dt>
       <dd className="num">{children}</dd>
       {sub ? <div className="sub">{sub}</div> : null}
+    </div>
+  );
+}
+
+/** A label and value line in the two-column facts list. */
+export function Fact({ label, children, sub }: { label: string; children: React.ReactNode; sub?: React.ReactNode }) {
+  return (
+    <div className="dw-fact">
+      <dt>{label}</dt>
+      <dd className="num">
+        {children}
+        {sub ? <span className="sub">{sub}</span> : null}
+      </dd>
     </div>
   );
 }

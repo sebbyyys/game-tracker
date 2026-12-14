@@ -4,7 +4,7 @@ import { STATUS_HUE } from "../../lib/nav.ts";
 import { useSettings } from "../../lib/queries.ts";
 import { LengthLabel, PriorityLabel, backloggdUrl, hltbUrl } from "../backlog/shared.tsx";
 import { Icon, Stars, Warn } from "../ui.tsx";
-import { Tile, niceDate, type DrawerData } from "./shared.tsx";
+import { Fact, Key, niceDate, type DrawerData } from "./shared.tsx";
 
 const dash = <span className="dash">—</span>;
 const fmt = (m: number | null | undefined) => (m == null ? dash : formatDuration(m));
@@ -17,73 +17,89 @@ export function OverviewTab({ d }: { d: DrawerData }) {
 
   return (
     <div className="dw-sec">
-      <dl className="dw-tiles">
-        {status === "backlog" && (
-          <>
-            <Tile
+      {status === "backlog" && (
+        <>
+          <dl className="dw-keys">
+            <Key
+              hero
               label="Pick rank"
               sub={backlog?.pickRank == null ? (game.owned ? "No priority yet" : "Wishlist, not ranked") : d.pickTies > 1 ? `Tied with ${d.pickTies - 1} other${d.pickTies === 2 ? "" : "s"}` : undefined}
             >
               {backlog?.pickRank == null ? dash : `${d.pickTies > 1 ? "=" : "#"}${backlog.pickRank}`}
-            </Tile>
-            <Tile label="Pick score">{backlog?.pickScore ?? dash}</Tile>
-            <Tile label="Length">
+            </Key>
+            <Key label="Main story">{fmt(game.hltbMainMin)}</Key>
+            <Key label="Length">
               <LengthLabel settings={settings.data} bucket={backlog?.lengthBucket ?? null} />
-            </Tile>
-            <Tile label="Priority">
+            </Key>
+          </dl>
+          <dl className="dw-facts">
+            <Fact label="Pick score">{backlog?.pickScore ?? dash}</Fact>
+            <Fact label="Priority">
               <PriorityLabel priority={game.priority} />
-            </Tile>
-            <Tile label="Main story">{fmt(game.hltbMainMin)}</Tile>
-            <Tile label="Main + extra">{fmt(game.hltbExtraMin)}</Tile>
-            <Tile label="100%">{fmt(game.hltb100Min)}</Tile>
-            <Tile label="100% ÷ main">{formatRatio(backlog?.completionistRatio)}</Tile>
-            <Tile label="Age">{backlog?.releaseAge == null ? dash : `${backlog.releaseAge} years`}</Tile>
-          </>
-        )}
-        {status === "playing" && playing && (
-          <>
-            <Tile label="Progress" sub={`to ${playing.row.target}`}>
+            </Fact>
+            <Fact label="Main + extra">{fmt(game.hltbExtraMin)}</Fact>
+            <Fact label="100%">{fmt(game.hltb100Min)}</Fact>
+            <Fact label="100% ÷ main">{formatRatio(backlog?.completionistRatio)}</Fact>
+            <Fact label="Age">{backlog?.releaseAge == null ? dash : `${backlog.releaseAge} years`}</Fact>
+            <Fact label="Added">{niceDate(game.addedOn)}</Fact>
+          </dl>
+        </>
+      )}
+      {status === "playing" && playing && (
+        <>
+          <dl className="dw-keys">
+            <Key hero label="Progress" sub={`to ${playing.row.target}`}>
               {formatPercent(playing.row.progress)}
-            </Tile>
-            <Tile label="Played">{fmt(playing.row.playedMin)}</Tile>
-            <Tile label="Hours left">{fmt(playing.row.hoursLeftMin)}</Tile>
-            <Tile label="Days active">{playing.row.daysActive ?? dash}</Tile>
-            <Tile label="Pace" sub="per week">
-              {fmt(playing.row.paceMinPerWeek)}
-            </Tile>
-            <Tile label="Estimated finish">{niceDate(playing.row.estFinish)}</Tile>
-            <Tile label="Last played" sub={playing.row.stale ? <Warn>{playing.row.daysSincePlayed == null ? "Not played yet" : `Not played for ${playing.row.daysSincePlayed} days`}</Warn> : undefined}>
+            </Key>
+            <Key label="Played">{fmt(playing.row.playedMin)}</Key>
+            <Key label="Hours left">{fmt(playing.row.hoursLeftMin)}</Key>
+          </dl>
+          <div className="dw-prog" role="img" aria-label={`Progress to ${playing.row.target}: ${formatPercent(playing.row.progress)}`}>
+            <i className="grow-x" style={{ ["--p" as string]: Math.min(1, Math.max(0, playing.row.progress ?? 0)) }} />
+          </div>
+          <dl className="dw-facts">
+            <Fact label="Target">{playing.row.target}</Fact>
+            <Fact label="Started">{niceDate(d.playing?.playthrough.startedOn)}</Fact>
+            <Fact label="Days active">{playing.row.daysActive ?? dash}</Fact>
+            <Fact label="Pace per week">{fmt(playing.row.paceMinPerWeek)}</Fact>
+            <Fact label="Estimated finish">{niceDate(playing.row.estFinish)}</Fact>
+            <Fact label="Last played" sub={playing.row.stale ? <Warn>{playing.row.daysSincePlayed == null ? "Not played yet" : `Not played for ${playing.row.daysSincePlayed} days`}</Warn> : undefined}>
               {niceDate(playing.row.lastPlayedOn)}
-            </Tile>
-            <Tile label="Target">{playing.row.target}</Tile>
-          </>
-        )}
-        {status === "completed" && (
-          <>
-            <Tile label="Completed on" sub={completed?.row ? `${completed.row.daysAgo} days ago` : undefined}>
-              {niceDate(d.latest?.completedOn)}
-            </Tile>
-            <Tile label="Played">{fmt(played)}</Tile>
-            <Tile label="Pace vs HLTB" sub={completed?.row?.paceFlag ? (completed.row.paceFlag === "slow" ? "Slower than HLTB main" : "Faster than HLTB main") : undefined}>
-              {formatRatio(completed?.row?.paceVsHltb)}
-            </Tile>
-            <Tile label="Score" sub={completed?.row?.ratingLabel ?? undefined}>
+            </Fact>
+          </dl>
+        </>
+      )}
+      {status === "completed" && (
+        <>
+          <dl className="dw-keys">
+            <Key hero label="Score" sub={completed?.row?.ratingLabel ?? undefined}>
               {d.latest?.score == null ? (
                 dash
               ) : (
                 <>
                   {d.latest.score}
-                  <small>/10</small> <Stars value={completed?.row?.stars} />
+                  <small>/10</small>
                 </>
               )}
-            </Tile>
-            <Tile label="Recommend">{d.latest?.recommend ?? dash}</Tile>
-            <Tile label="100%">{d.latest?.hundredPercent == null ? dash : d.latest.hundredPercent ? "Yes" : "No"}</Tile>
-            <Tile label="Achievements">{completed?.row?.achievementsLabel ?? dash}</Tile>
-            <Tile label="Released">{game.releaseYear ?? dash}</Tile>
-          </>
-        )}
-      </dl>
+            </Key>
+            <Key label="Played">{fmt(played)}</Key>
+            <Key label="Completed" sub={completed?.row ? `${completed.row.daysAgo} days ago` : undefined}>
+              {niceDate(d.latest?.completedOn)}
+            </Key>
+          </dl>
+          <dl className="dw-facts">
+            <Fact label="Rating">{d.latest?.score == null ? dash : <Stars value={completed?.row?.stars} />}</Fact>
+            <Fact label="Recommend">{d.latest?.recommend ?? dash}</Fact>
+            <Fact label="Pace vs HLTB" sub={completed?.row?.paceFlag ? (completed.row.paceFlag === "slow" ? "Slower than HLTB main" : "Faster than HLTB main") : undefined}>
+              {formatRatio(completed?.row?.paceVsHltb)}
+            </Fact>
+            <Fact label="100%">{d.latest?.hundredPercent == null ? dash : d.latest.hundredPercent ? "Yes" : "No"}</Fact>
+            <Fact label="Achievements">{completed?.row?.achievementsLabel ?? dash}</Fact>
+            <Fact label="Released">{game.releaseYear ?? dash}</Fact>
+            <Fact label="Added">{niceDate(game.addedOn)}</Fact>
+          </dl>
+        </>
+      )}
 
       <section aria-labelledby="dw-hltb">
         <h3 id="dw-hltb" className="dw-h3">
@@ -144,7 +160,7 @@ function HltbBars({ game, played, hue }: { game: DrawerData["game"]; played: num
         <div className="hb-row" key={label}>
           <span className="hb-l">{label}</span>
           <div className="hb-track" role="img" aria-label={`${label}: ${formatDuration(v)}${played != null ? `, you played ${formatDuration(played)}` : ""}`}>
-            {v != null ? <i style={{ width: `${(v / max) * 100}%` }} /> : null}
+            {v != null ? <i className="grow-x" style={{ ["--p" as string]: v / max }} /> : null}
             {played != null && played > 0 ? <b style={{ left: `${Math.min(100, (played / max) * 100)}%` }} /> : null}
           </div>
           <span className="hb-v num">{v == null ? "—" : formatDuration(v)}</span>

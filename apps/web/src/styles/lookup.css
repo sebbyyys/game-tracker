@@ -1,10 +1,40 @@
-.lk-stack { display: flex; flex-direction: column; gap: 16px; }
-.lk-add { display: flex; flex-direction: column; gap: 10px; }
-.lk-add-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 12.5px; }
-.lk-bar { display: flex; margin-bottom: 10px; overflow-x: auto; }
+/* Lookup: the HowLongToBeat queue Hermes works through. Cyan is the lookup hue; each row carries its status colour on a 2px rule. */
+.lk-stack { display: flex; flex-direction: column; gap: var(--gap); }
+.lk-add { display: flex; flex-direction: column; gap: var(--s-2); }
+.lk-txa { resize: none; min-height: 64px; }
+.lk-add-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); font-size: var(--fs-sm); }
+.lk-hint { color: var(--text3); }
+.lk-bar { display: flex; padding: var(--s-3) var(--pad-panel); overflow-x: auto; border-bottom: 1px solid var(--line); scrollbar-width: none; }
+.lk-bar::-webkit-scrollbar { display: none; }
 .lk-seg { margin-left: 0; flex: none; }
 .lk-seg button { white-space: nowrap; }
-.lk-acts { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
-.lk-note { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border: 1px solid var(--line2); border-radius: var(--r-ctl); background: var(--panel); font-size: 13.5px; }
-.lk-note > span { margin-right: auto; }
+.lk-table { table-layout: auto; }
+.lk-table th, .lk-table td { padding-left: var(--s-3); padding-right: var(--s-3); }
+.lk-table th:first-child, .lk-table td:first-child { padding-left: var(--pad-panel); }
+.lk-table th:last-child, .lk-table td:last-child { padding-right: var(--pad-panel); }
+.lk-table td { height: 56px; }
+.lk-table tr.lk-row td:first-child { box-shadow: inset 2px 0 0 var(--c, var(--line2)); }
+.lk-name { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; max-width: 360px; }
+.lk-name .t { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lk-sub { display: flex; align-items: center; gap: var(--s-3); min-width: 0; color: var(--text3); font-size: var(--fs-xs); }
+.lk-sub > span:not(.lk-st) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.lk-time { color: var(--text2); white-space: nowrap; }
+.lk-st { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 var(--s-2); border-radius: var(--r-sm); background: var(--t); color: var(--h); font-size: var(--fs-xs); font-weight: 600; white-space: nowrap; }
+.lk-st .dot { width: 6px; height: 6px; --c: var(--h); }
+.lk-st .dot.ring { box-shadow: inset 0 0 0 1.5px var(--h); }
+.lk-st-m { display: none; }
+.lk-actcell { width: 1%; white-space: nowrap; }
+.lk-acts { display: flex; align-items: center; justify-content: flex-end; gap: var(--s-2); }
+.lk-queue .state.row { padding: var(--s-4) var(--pad-panel); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (max-width: 900px) { .lk-table .lk-time, .lk-table th.lk-time { display: none; } .lk-table th.n.lk-hide, .lk-table td.n.lk-hide { display: none; } }
+@media (max-width: 760px) {
+  .lk-hide { display: none; }
+  .lk-st-m { display: inline-flex; }
+  .lk-sub { flex-wrap: wrap; gap: var(--s-1) var(--s-2); }
+  .lk-table td { height: auto; padding-top: var(--s-3); padding-bottom: var(--s-3); }
+  .lk-name { max-width: none; }
+  .lk-seg button { height: var(--hit); }
+  .lk-add-foot .btn { height: var(--hit); }
+  .lk-acts .btn { height: var(--hit); }
+}

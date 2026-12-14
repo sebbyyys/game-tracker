@@ -1,8 +1,12 @@
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { Dices } from "lucide-react";
-import { useCallback } from "react";
+import { lazy, Suspense, useCallback } from "react";
 import { Icon } from "../ui.tsx";
-import { PickDialog } from "./PickDialog.tsx";
+
+const loadPick = () => import("./PickDialog.tsx").then((m) => ({ default: m.PickDialog }));
+const PickDialog = lazy(loadPick);
+/** Start downloading the dialog (hover or focus on the Pick button). */
+export const preloadPick = () => void loadPick();
 
 /** Open/close the Pick for tonight dialog through the `?pick=1` search param. */
 export function usePickDialog() {
@@ -39,13 +43,17 @@ export function usePickDialog() {
 export function PickRoute() {
   const p = usePickDialog();
   if (!p.isOpen) return null;
-  return <PickDialog onClose={p.close} onOpenGame={p.openGame} />;
+  return (
+    <Suspense fallback={null}>
+      <PickDialog onClose={p.close} onOpenGame={p.openGame} />
+    </Suspense>
+  );
 }
 
 export function PickButton({ primary }: { primary?: boolean }) {
   const p = usePickDialog();
   return (
-    <button type="button" className={`btn${primary ? " primary" : ""} pick-btn`} onClick={p.open}>
+    <button type="button" className={`btn${primary ? " primary" : ""} pick-btn`} onClick={p.open} onPointerEnter={preloadPick} onFocus={preloadPick}>
       <Icon icon={Dices} /> Pick for tonight
     </button>
   );

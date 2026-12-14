@@ -1,12 +1,13 @@
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
-import { Gamepad2, MoreHorizontal, Moon, PanelLeftClose, PanelLeftOpen, Search, Sun } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Gamepad2, History, MoreHorizontal, Moon, PanelLeftClose, PanelLeftOpen, Search, Sparkles, Sun } from "lucide-react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { useGameDrawer } from "../router.tsx";
 import { SECTIONS, hueVars, type Section } from "../lib/nav.ts";
-import { useLookup, useStats } from "../lib/queries.ts";
+import { useCounts } from "../lib/queries.ts";
 import { setRail, toggleTheme, useRail, useTheme } from "../lib/theme.ts";
-import { CommandPalette } from "./CommandPalette.tsx";
+import { CommandPalette, prefetchPaletteGames } from "./CommandPalette.tsx";
 import { GameDrawer } from "./GameDrawer.tsx";
+import { Menu } from "./Menu.tsx";
 import { Toaster } from "./Toaster.tsx";
 import { Icon } from "./ui.tsx";
 
@@ -16,23 +17,17 @@ export const isTyping = (e: KeyboardEvent) => {
   return !!t?.closest("input, textarea, select, [contenteditable=true], dialog[open]");
 };
 
-function useCounts(): Partial<Record<Section["to"], number>> {
-  const stats = useStats();
-  const lookup = useLookup("Pending");
-  const t = stats.data?.tiles;
-  return {
-    "/playing": t?.nowPlaying.value,
-    "/backlog": t?.backlog.value,
-    "/completed": t?.completedAllTime.value,
-    "/lookup": lookup.data?.length || undefined,
-  };
+/** Sidebar numbers from the tiny /api/counts endpoint. */
+function useNavCounts(): Partial<Record<Section["to"], number>> {
+  const c = useCounts().data;
+  return { "/playing": c?.playing, "/backlog": c?.backlog, "/completed": c?.completed, "/lookup": c?.lookupPending || undefined };
 }
 
 export function Shell() {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const theme = useTheme();
   const rail = useRail();
-  const counts = useCounts();
+  const counts = useNavCounts();
   const [palette, setPalette] = useState(false);
   const { gameId, close } = useGameDrawer();
 
@@ -62,6 +57,11 @@ export function Shell() {
     document.title = extra ? `${extra} · Game Tracker` : current && current.to !== "/" ? `${current.label} · Game Tracker` : "Game Tracker";
   }, [current, path]);
 
+  // The indicator slides to the active item; on pages outside the nav (Wrapped, Activity) it fades out where it was.
+  const [navIndex, setNavIndex] = useState(() => Math.max(0, SECTIONS.findIndex((s) => s === current)));
+  const activeIndex = current ? SECTIONS.indexOf(current) : -1;
+  if (activeIndex >= 0 && activeIndex !== navIndex) setNavIndex(activeIndex);
+
   return (
     <div className="app">
       <a href="#main" className="vh focus:not-sr-only">
@@ -75,12 +75,13 @@ export function Shell() {
             </span>
             <span className="bt">Game Tracker</span>
           </Link>
-          <button className="nv side-search" onClick={() => setPalette(true)} title={rail ? "Search (Ctrl K)" : undefined}>
+          <button className="nv side-search" onClick={() => setPalette(true)} onPointerEnter={prefetchPaletteGames} onFocus={prefetchPaletteGames} title={rail ? "Search (Ctrl K)" : undefined}>
             <Icon icon={Search} />
             <span className="lb">Search</span>
             <kbd>Ctrl K</kbd>
           </button>
           <nav>
+            <span className="nv-ind" aria-hidden="true" data-off={current ? undefined : ""} style={{ "--ni": navIndex, "--ih": `var(--h-${SECTIONS[navIndex]!.hue})` } as CSSProperties} />
             {SECTIONS.map((s) => (
               <Link
                 key={s.to}
@@ -93,7 +94,7 @@ export function Shell() {
               >
                 <Icon icon={s.icon} />
                 <span className="lb">{s.label}</span>
-                {counts[s.to] != null ? <span className="cnt">{counts[s.to]}</span> : null}
+                {counts[s.to] != null ? <span className="cnt" aria-label={`${counts[s.to]} games`}>{counts[s.to]}</span> : null}
               </Link>
             ))}
           </nav>
@@ -120,7 +121,7 @@ export function Shell() {
           </span>
           <span className="bt">Game Tracker</span>
         </Link>
-        <button className="ibtn" aria-label="Search" onClick={() => setPalette(true)}>
+        <button className="ibtn" aria-label="Search" onClick={() => setPalette(true)} onPointerDown={prefetchPaletteGames}>
           <Icon icon={Search} />
         </button>
         <button className="ibtn" aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"} onClick={toggleTheme}>
@@ -144,6 +145,7 @@ const PHONE_TABS: Section["to"][] = ["/", "/playing", "/backlog", "/completed"];
 
 function PhoneTabs({ current }: { current?: Section["to"] }) {
   const [more, setMore] = useState(false);
+  const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
   const extra = SECTIONS.filter((s) => !PHONE_TABS.includes(s.to));
   const inMore = current != null && !PHONE_TABS.includes(current);
   return (
@@ -154,20 +156,26 @@ function PhoneTabs({ current }: { current?: Section["to"] }) {
           {s.short}
         </Link>
       ))}
-      <button className="tb" style={{ ...hueVars("neutral"), border: 0, background: "none" }} aria-current={inMore ? "page" : undefined} aria-expanded={more} onClick={() => setMore((m) => !m)}>
+      <button ref={setAnchor} className="tb" style={hueVars("neutral")} aria-current={inMore ? "page" : undefined} aria-expanded={more} aria-haspopup="menu" onClick={() => setMore((m) => !m)}>
         <Icon icon={MoreHorizontal} />
         More
       </button>
-      {more ? (
-        <div className="menu" style={{ bottom: 68, right: 8, top: "auto", left: "auto", position: "fixed" }} role="menu">
-          {extra.map((s) => (
-            <Link key={s.to} to={s.to} className="opt" role="menuitem" style={hueVars(s.hue)} onClick={() => setMore(false)}>
-              <Icon icon={s.icon} style={{ color: "var(--h)" }} />
-              {s.label}
-            </Link>
-          ))}
-        </div>
-      ) : null}
+      <Menu anchor={anchor} open={more} onClose={() => setMore(false)} label="More sections" align="end">
+        {extra.map((s) => (
+          <Link key={s.to} to={s.to} className="opt" role="menuitem" style={hueVars(s.hue)} onClick={() => setMore(false)}>
+            <Icon icon={s.icon} style={{ color: "var(--h)" }} />
+            {s.label}
+          </Link>
+        ))}
+        <Link to="/wrapped" className="opt" role="menuitem" onClick={() => setMore(false)}>
+          <Icon icon={Sparkles} />
+          Wrapped
+        </Link>
+        <Link to="/activity" className="opt" role="menuitem" onClick={() => setMore(false)}>
+          <Icon icon={History} />
+          Activity log
+        </Link>
+      </Menu>
     </nav>
   );
 }

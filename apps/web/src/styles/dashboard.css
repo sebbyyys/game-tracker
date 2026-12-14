@@ -1,34 +1,70 @@
-/* Dashboard-only additions (design.css has the rest). Tokens only. */
-.np-act { grid-area: chips; display: flex; gap: 6px; align-items: center; justify-content: flex-end; }
-.np-act .chips { grid-area: auto; }
-.np-act .kebab { min-width: 36px; padding: 0 8px; color: var(--np-muted); }
-.np-act .kebab:hover { color: var(--text); }
-.np-title button { all: unset; cursor: pointer; display: inline; border-radius: var(--r-sm); }
-.np-title button:hover { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--np-chip); }
-.np-title button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.np-empty { padding: 22px 0 24px; border-top: 1px solid var(--np-line); color: var(--np-muted); }
-.np-empty a { color: var(--text); }
-.tk .c button { all: unset; cursor: pointer; color: inherit; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; border-radius: var(--r-sm); }
-.tk .c button:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
-.tk .c button:focus-visible { outline: 2px solid var(--focus); }
+/* Dashboard: Now playing band (playing.css) first, then the goal beside two stat panels, sessions, and the tables. Tokens only. */
+.home { display: grid; gap: var(--gap); min-width: 0; --bk-1: color-mix(in srgb, var(--h-backlog) 38%, transparent); --bk-2: color-mix(in srgb, var(--h-backlog) 58%, transparent); --bk-3: color-mix(in srgb, var(--h-backlog) 80%, transparent); --bk-4: var(--h-backlog); }
+/* Yellow is score and goal. The light theme's orange tokens read as burnt orange, so the dashboard uses a true yellow for marks and a dark gold for text. */
+[data-theme="light"] .home { --score: #E7A50A; --h-goal: #D79B00; --goal-ink: #8A5F00; }
+.home .page-head { margin-bottom: calc(var(--s-5) - var(--gap)); }
+.home .page-head + * { margin-top: 0; }
+
+.home-mid { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: var(--gap); align-items: stretch; }
+.home-side { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
+.home-side > .pn { flex: 1; }
+.goal-panel { min-height: 528px; }
+.goal .chart { min-height: 190px; }
+.goal .ph .mark { background: var(--h-goal); }
+@container main (max-width: 960px) {
+  .home-mid { grid-template-columns: minmax(0, 1fr); }
+  .home-side { flex-direction: row; }
+  .home-side > .pn { min-width: 0; }
+}
+@container main (max-width: 700px) { .home-side { flex-direction: column; } }
+
+/* Goal: green segments are completions, the dashed line and the big figure are the yellow goal. */
+.home .gbar .seg { background: var(--mo); color: var(--on-seg); }
+.home .gbar .seg.cur { background: var(--mo-cur); color: var(--on-seg-cur); }
+.home .gbar .ref.goalline { border-left-color: var(--goal-ink); }
+.home .gbar .ref.goalline span { color: var(--goal-ink); }
+.goal-fig .big { display: inline-block; min-width: 0; }
+
+/* Finished and Backlog */
+.stat-panel { display: flex; flex-direction: column; min-height: 325px; }
+.stat-hero { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 var(--s-2); margin-bottom: var(--s-3); }
+.stat-hero .n { font: 640 var(--fs-hero)/1 var(--display); font-stretch: 72%; font-variant-numeric: proportional-nums; color: var(--h-backlog); }
+.stat-hero.score .n { color: var(--goal-ink); }
+.stat-hero .lbl { color: var(--text2); font-size: var(--fs-body); }
+.stat-hero .sub { margin-left: auto; color: var(--text3); font-size: var(--fs-xs); }
+.stat-list { margin: 0; }
+.stat-row { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-3); padding: var(--s-2) 0; border-top: 1px solid var(--line); }
+.stat-row dt { min-width: 0; color: var(--text2); font-size: var(--fs-ui); }
+.stat-row dt small { display: block; color: var(--text3); font-size: var(--fs-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stat-row dt small button { all: unset; cursor: pointer; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: var(--r-sm); }
+.stat-row dt small button:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.stat-row dt small button:focus-visible { outline: 2px solid var(--focus); }
+.stat-row dd { margin: 0; flex: none; font: 620 20px/1.2 var(--display); font-stretch: 78%; font-variant-numeric: proportional-nums; white-space: nowrap; }
+.stat-row dd small { font-size: .62em; font-weight: 560; color: var(--text2); margin: 0 1px; }
+.stat-row dd .of { font-size: .7em; font-weight: 500; color: var(--text2); }
+
+/* Tables and lists inside the lower panels */
 .ct td button.rowlink, .facts dd button.rowlink { display: inline; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .facts dd .v { display: block; }
 .ct tbody tr.clickable:focus-within td { background: var(--hover); }
-.ph a.all { margin-left: auto; color: var(--text2); font-size: 13px; text-decoration: none; }
+.ph a.all { margin-left: auto; color: var(--text2); font-size: var(--fs-sm); text-decoration: none; }
 .ph a.all:hover { color: var(--text); text-decoration: underline; }
-.dash-skel { display: grid; gap: 16px; }
-@media (max-width: 760px) {
-  .hero-goal { order: 2; }
-  .np-act { justify-content: stretch; }
-  .np-act .chips { flex: 1; }
-  .np-act .kebab { height: 42px; }
-}
+.grid3, .col { gap: var(--gap); }
+.lower-sk { min-height: 640px; }
 .sm .row > .n { white-space: nowrap; }
 .sm:not(.scores) { grid-template-columns: 62px minmax(0, 1fr) 28px 88px 38px; }
 @media (max-width: 760px) { .sm:not(.scores) { grid-template-columns: 58px minmax(0, 1fr) 28px 88px 38px; } }
-.sess { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
-@media (min-width: 1100px) { .sess { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 28px; } }
-.sess-h { font-size: 14px; font-weight: 600; margin: 0 0 8px; color: var(--text2); }
+
+/* Play sessions: the chart and the table sit side by side; when empty it is one line */
+.sess { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-5); min-height: 236px; }
+@container main (min-width: 1000px) { .sess { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: var(--s-6); } }
+.sess-h { font-size: var(--fs-ui); font-weight: 600; margin: 0 0 var(--s-2); color: var(--text2); }
 .sess-chart { height: 190px; }
 .sess-note { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text2); }
-.sess-panel { margin-bottom: 16px; }
+.sess-sk { min-height: 236px; }
+.sess-empty { min-height: 64px; }
+.pn:has(> .sess-empty), .pn:has(> .state.row) { padding-bottom: var(--s-2); }
+@media (max-width: 760px) {
+  .stat-panel { min-height: 318px; }
+  .sess-empty { min-height: 87px; }
+}

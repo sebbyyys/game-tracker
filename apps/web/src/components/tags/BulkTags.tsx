@@ -2,14 +2,14 @@ import { cleanTag, tagKey, MAX_TAG_LENGTH } from "@gt/core";
 import { useState } from "react";
 import { actions, useRunAction } from "../../lib/actions.ts";
 import { useTags } from "../../lib/queries.ts";
-import type { Game } from "../../lib/types.ts";
+import type { ViewGame } from "../../lib/types.ts";
 import { MenuButton } from "../backlog/cells.tsx";
 import { MenuOpt } from "../Menu.tsx";
 import { plural, q, tagOptions } from "./helpers.ts";
 import "../../styles/tags.css";
 
 /** "Add tag" and "Remove tag" for the selected games in the bulk-edit bar. */
-export function BulkTags({ games }: { games: Game[] }) {
+export function BulkTags({ games }: { games: ViewGame[] }) {
   const { run } = useRunAction();
   const ids = games.map((g) => g.id);
   const n = plural(ids.length, "game", "games");
@@ -59,7 +59,7 @@ export function BulkTags({ games }: { games: Game[] }) {
   );
 }
 
-function AddBody({ n, games, onAdd }: { n: string; games: Game[]; onAdd: (t: string) => void }) {
+function AddBody({ n, games, onAdd }: { n: string; games: ViewGame[]; onAdd: (t: string) => void }) {
   const tags = useTags();
   const [text, setText] = useState("");
   const typed = cleanTag(text);

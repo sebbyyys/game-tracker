@@ -3,7 +3,7 @@ import { Gamepad2 } from "lucide-react";
 import { useState } from "react";
 import { api } from "../lib/api.ts";
 import { keys } from "../lib/queries.ts";
-import { Icon } from "./ui.tsx";
+import { Button, Icon } from "./ui.tsx";
 
 export function Login() {
   const qc = useQueryClient();
@@ -41,9 +41,9 @@ export function Login() {
             {error}
           </span>
         </div>
-        <button className="btn primary w-full mt-2" style={{ height: 36 }} disabled={busy || !password}>
+        <Button type="submit" variant="primary" size="lg" className="w-full mt-2" disabled={busy || !password}>
           {busy ? "Signing in…" : "Sign in"}
-        </button>
+        </Button>
       </form>
     </div>
   );

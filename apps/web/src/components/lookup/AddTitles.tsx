@@ -30,11 +30,11 @@ export function AddTitles() {
         </label>
         <textarea
           id="lk-titles"
-          className="txa"
-          rows={3}
+          className="txa lk-txa"
+          rows={2}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder={"One title per line\nHollow Knight\nDisco Elysium"}
+          placeholder="One title per line, like Hollow Knight"
           onKeyDown={(e) => {
             if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
               e.preventDefault();
@@ -43,7 +43,7 @@ export function AddTitles() {
           }}
         />
         <div className="lk-add-foot">
-          <span className="muted">{names.length > 0 ? `${names.length} ${names.length === 1 ? "title" : "titles"} ready` : "Ctrl+Enter adds them."}</span>
+          <span className="lk-hint">{names.length > 0 ? `${names.length} ${names.length === 1 ? "title" : "titles"} ready` : "Ctrl+Enter adds them."}</span>
           <button type="submit" className="btn primary" disabled={busy || names.length === 0}>
             Add {names.length > 1 ? `${names.length} titles` : "title"}
           </button>

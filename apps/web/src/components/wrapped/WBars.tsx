@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { useTooltip } from "../charts/index.ts";
 
 export interface WBarRow {
@@ -28,7 +28,7 @@ export function WBars({ rows, color, ariaLabel }: { rows: WBarRow[]; color: stri
           ) : (
             <span className="lbl" tabIndex={0} title={r.label}>{r.label}</span>
           )}
-          <span className="trk">{r.value ? <i style={{ width: `${(r.value / max) * 100}%` }} /> : null}</span>
+          <span className="trk">{r.value ? <i className="grow-x" style={{ "--p": r.value / max } as CSSProperties} /> : null}</span>
           <span className="n">{r.display}</span>
         </li>
       ))}

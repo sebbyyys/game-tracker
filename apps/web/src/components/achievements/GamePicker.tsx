@@ -1,9 +1,10 @@
 import { useId, useMemo, useState } from "react";
-import { useGames } from "../../lib/queries.ts";
+import { useGameIndex } from "../../lib/queries.ts";
+import { GameArt } from "../GameArt.tsx";
 
 /** Searchable select over all games: type to filter, arrow keys and Enter to choose. */
 export function GamePicker({ value, onChange, label = "Game", autoFocus }: { value: number | null; onChange: (id: number | null) => void; label?: string; autoFocus?: boolean }) {
-  const games = useGames();
+  const games = useGameIndex();
   const id = useId();
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
@@ -65,7 +66,8 @@ export function GamePicker({ value, onChange, label = "Game", autoFocus }: { val
           {matches.length === 0 ? <li className="none">No game matches "{q}"</li> : null}
           {matches.map((g, i) => (
             <li key={g.id} role="option" aria-selected={g.id === value} className={i === hi ? "hi" : undefined} onMouseDown={(e) => e.preventDefault()} onClick={() => choose(g.id)}>
-              {g.title}
+              <GameArt game={g} w={40} />
+              <span>{g.title}</span>
             </li>
           ))}
         </ul>

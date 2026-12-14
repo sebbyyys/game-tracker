@@ -3,7 +3,7 @@ import { ACHIEVEMENT_STATUSES, ACHIEVEMENT_TYPES } from "@gt/core";
 import { Dialog } from "../Dialog.tsx";
 import { api, type Mutation } from "../../lib/api.ts";
 import { useRunAction } from "../../lib/actions.ts";
-import { useGames } from "../../lib/queries.ts";
+import { useGameIndex } from "../../lib/queries.ts";
 import type { Achievement } from "../../lib/types.ts";
 import { GamePicker } from "./GamePicker.tsx";
 
@@ -15,7 +15,7 @@ export const today = () => {
 /** Add (no `item`) or edit an achievement. */
 export function AchievementDialog({ open, onClose, item, defaultGameId }: { open: boolean; onClose: () => void; item?: Achievement | null; defaultGameId?: number | null }) {
   const { run, busy } = useRunAction();
-  const games = useGames();
+  const games = useGameIndex();
   const [gameId, setGameId] = useState<number | null>(null);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");

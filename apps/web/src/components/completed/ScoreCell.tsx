@@ -3,7 +3,7 @@ import { Stars } from "../ui.tsx";
 import { Menu, MenuOpt } from "../Menu.tsx";
 import { actions, useRunAction } from "../../lib/actions.ts";
 
-/** Score + stars; the whole cell is a button that opens a 1–10 menu (or clear). */
+/** Score + stars; the whole cell is a button that opens a 1–10 menu (or clear). Unscored rows show five empty stars. */
 export function ScoreCell({ completionId, title, score, stars }: { completionId: number; title: string; score: number | null; stars: number | null }) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const { run } = useRunAction();
@@ -17,9 +17,16 @@ export function ScoreCell({ completionId, title, score, stars }: { completionId:
   };
   return (
     <>
-      <button className="score-btn" aria-haspopup="menu" aria-label={`Score for ${title}: ${score ?? "none"}. Change`} onClick={(e) => setAnchor(e.currentTarget)}>
-        {score == null ? <span className="muted">Add score</span> : <b>{score}</b>}
-        {score != null ? <Stars value={stars} /> : null}
+      <button className={`score-btn${score == null ? " unset" : ""}`} aria-haspopup="menu" aria-label={`Score for ${title}: ${score ?? "none"}. Change`} onClick={(e) => setAnchor(e.currentTarget)}>
+        {score == null ? (
+          // Five quiet empty stars that light up on hover: no repeated "Add score" text.
+          <Stars value={0} label="Not scored" />
+        ) : (
+          <>
+            <b>{score}</b>
+            <Stars value={stars} />
+          </>
+        )}
       </button>
       <Menu anchor={anchor} open={anchor !== null} onClose={() => setAnchor(null)} label={`Score for ${title}`}>
         <div className="mh">Score out of 10</div>

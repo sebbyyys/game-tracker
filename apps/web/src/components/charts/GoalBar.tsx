@@ -22,6 +22,7 @@ export function GoalBar({
   expected,
   expectedTip,
   ariaLabel,
+  animate,
 }: {
   segments: GoalSegment[];
   goal: number;
@@ -29,6 +30,8 @@ export function GoalBar({
   expected: number | null;
   expectedTip?: ReactNode;
   ariaLabel: string;
+  /** Grow the segments in from the left (once). */
+  animate?: boolean;
 }) {
   const [ref, { width: W }] = useSize<HTMLDivElement>();
   const { tip, bind } = useTooltip();
@@ -55,10 +58,10 @@ export function GoalBar({
     <div ref={ref}>
       {W > 0 ? (
         <>
-          <div className="gbar" role="group" aria-label={ariaLabel}>
+          <div className={`gbar${animate ? " in" : ""}`} role="group" aria-label={ariaLabel}>
             <div className="trk" style={{ width: W }} />
             {placedSegs.map(({ s, i, left, w }) => (
-              <div key={i} className={`seg${s.current ? " cur" : ""}`} style={{ left, width: w }} tabIndex={0} role="img" aria-label={s.ariaLabel} {...bind(s.tip)}>
+              <div key={i} className={`seg${s.current ? " cur" : ""}`} style={{ left, width: w, ["--i" as string]: i }} tabIndex={0} role="img" aria-label={s.ariaLabel} {...bind(s.tip)}>
                 {w >= 18 ? s.value : ""}
               </div>
             ))}

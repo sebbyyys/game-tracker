@@ -16,9 +16,9 @@ export interface MonthBar {
 /**
  * Vertical bars, one per month: thin marks with 4px rounded tops, recessive grid, one axis.
  * Value labels on the maximum and on the current bar. Fills its parent (give it a height).
- * Each column is a focusable hit target with a tooltip.
+ * Each column is a focusable hit target with a tooltip. Green is completions. `animate` grows the bars in from the baseline (once).
  */
-export function MonthBars({ bars, ariaLabel, className = "" }: { bars: MonthBar[]; ariaLabel: string; className?: string }) {
+export function MonthBars({ bars, ariaLabel, className = "", animate }: { bars: MonthBar[]; ariaLabel: string; className?: string; animate?: boolean }) {
   const [ref, { width, height }] = useSize<HTMLDivElement>();
   const { tip, bind } = useTooltip();
   const W = Math.max(240, width);
@@ -27,7 +27,7 @@ export function MonthBars({ bars, ariaLabel, className = "" }: { bars: MonthBar[
   const max = Math.max(...bars.map((b) => b.value), 0);
   const top = Math.max(2, Math.ceil(max / 2) * 2);
   const bw = (W - padL) / bars.length;
-  const barW = Math.min(24, bw * 0.58);
+  const barW = Math.min(16, bw * 0.5);
   const y = (v: number) => H - padB - (v / top) * (H - padB - padT);
   return (
     <div className={`chart ${className}`} ref={ref}>
@@ -49,7 +49,7 @@ export function MonthBars({ bars, ariaLabel, className = "" }: { bars: MonthBar[
               <g key={i}>
                 <rect className="hit" x={padL + bw * i} y={padT} width={bw} height={H - padB - padT} tabIndex={0} role="img" aria-label={`${b.fullLabel}: ${b.value}`} {...bind(b.tip)} />
                 {b.value > 0 ? (
-                  <path fill={`var(${b.current ? "--mo-cur" : "--mo"})`} pointerEvents="none" d={`M${bx},${H - padB} v${-(h - r)} q0,${-r} ${r},${-r} h${barW - 2 * r} q${r},0 ${r},${r} v${h - r} z`} />
+                  <path className={`bar${b.current ? " cur" : ""}${animate ? " in" : ""}`} style={{ ["--i" as string]: i }} pointerEvents="none" d={`M${bx},${H - padB} v${-(h - r)} q0,${-r} ${r},${-r} h${barW - 2 * r} q${r},0 ${r},${r} v${h - r} z`} />
                 ) : null}
                 {b.value === max || b.current ? (
                   <text className="vl" x={cx} y={y(b.value) - 6} textAnchor="middle">{b.value}</text>

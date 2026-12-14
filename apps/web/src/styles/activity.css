@@ -1,26 +1,36 @@
-.act-panel { max-width: 1000px; }
-.act-filters { display: grid; grid-template-columns: minmax(180px, 2fr) repeat(4, minmax(120px, 1fr)); gap: 10px 12px; align-items: end; padding-bottom: 14px; border-bottom: 1px solid var(--line); margin-bottom: 6px; }
-.act-fx { grid-column: 1 / -1; display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+/* Activity: full width, one filter row, entries grouped by day under sticky day headers. */
+.act-filters { display: grid; grid-template-columns: minmax(200px, 1.6fr) repeat(2, minmax(130px, 1fr)) repeat(2, minmax(140px, 150px)) auto; gap: var(--s-3); align-items: end; padding-bottom: var(--s-4); border-bottom: 1px solid var(--line); }
+.act-fx { display: flex; gap: var(--s-2); justify-content: flex-end; align-items: center; }
+.act-fx .btn { height: 34px; }
 .act-days { display: flex; flex-direction: column; }
-.act-day { font-size: 13px; font-weight: 600; color: var(--text2); margin: 16px 0 4px; }
+.act-day { position: sticky; top: 0; z-index: 3; display: flex; align-items: baseline; gap: var(--s-2); margin: 0 calc(var(--pad-panel) * -1); padding: var(--s-3) var(--pad-panel) var(--s-2); background: var(--panel); border-bottom: 1px solid var(--line); font: 600 var(--fs-ui)/1.2 var(--ui); color: var(--text); }
+.act-n { color: var(--text3); font-size: var(--fs-xs); font-weight: 500; }
 .act-list { list-style: none; margin: 0; padding: 0; }
-.act-row { display: grid; grid-template-columns: 112px minmax(0, 1fr) 76px; gap: 12px; align-items: center; min-height: 46px; padding: 6px 0; border-top: 1px solid var(--line); font-size: 13.5px; }
-.act-meta { display: flex; gap: 12px; align-items: baseline; }
-.act-time { min-width: 40px; color: var(--text3); font-size: 12.5px; }
+.act-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto 72px; gap: var(--s-3); align-items: center; min-height: 44px; padding: var(--s-1) 0; border-top: 1px solid var(--line); font-size: var(--fs-ui); }
+.act-row:first-child { border-top: 0; }
+.act-ico { width: 28px; height: 28px; display: grid; place-items: center; border-radius: var(--r-ctl); background: color-mix(in srgb, var(--h) 14%, transparent); color: var(--h); }
+.act-ico svg.i { width: 15px; height: 15px; }
 .act-what { overflow-wrap: anywhere; }
-.act-by { color: var(--text2); font-size: 12.5px; }
+.act-meta { display: flex; gap: var(--s-3); align-items: baseline; justify-content: flex-end; color: var(--text3); font-size: var(--fs-xs); white-space: nowrap; }
+.act-by { color: var(--text2); min-width: 44px; text-align: right; }
 .act-act { display: flex; justify-content: flex-end; }
-.act-row.done .act-what { color: var(--text3); }
-.act-more { display: flex; justify-content: center; padding: 16px 0 4px; }
+.act-row.done .act-what { color: var(--text3); text-decoration: line-through; text-decoration-color: var(--line3); }
+.act-row.done .act-ico { opacity: .5; }
+.act-more { display: flex; justify-content: center; padding: var(--s-4) 0 var(--s-1); }
+@media (max-width: 1100px) {
+  .act-filters { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .act-q { grid-column: 1 / -1; }
+  .act-fx { grid-column: 1 / -1; justify-content: flex-start; }
+}
 @media (max-width: 760px) {
-  .act-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .act-q, .act-fx { grid-column: 1 / -1; }
-  .act-filters .inp, .act-filters .sel, .act-fx .btn, .act-row .btn, .act-more .btn { height: 40px; }
+  .act-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-3) var(--s-2); }
+  .act-fx .btn, .act-row .btn, .act-more .btn { height: var(--hit); }
   .act-fx .btn { flex: 1; }
-  .act-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "what act" "meta act"; gap: 2px 12px; padding: 10px 0; }
+  .act-day { top: calc(var(--mtop-h) + env(safe-area-inset-top)); }
+  .act-row { grid-template-columns: 28px minmax(0, 1fr) auto; grid-template-areas: "ico what act" "ico meta act"; gap: 0 var(--s-3); padding: var(--s-3) 0; }
+  .act-ico { grid-area: ico; align-self: start; }
   .act-what { grid-area: what; }
-  .act-meta { display: flex; gap: 12px; align-items: baseline; }
-.act-time { min-width: 40px; grid-area: meta; }
-  .act-by { grid-area: meta; justify-self: end; display: none; }
-  .act-act { grid-area: act; align-self: center; }
+  .act-meta { grid-area: meta; justify-content: flex-start; }
+  .act-by { display: none; }
+  .act-act { grid-area: act; }
 }

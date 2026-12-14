@@ -1,0 +1,130 @@
+/* Game drawer content (lazy chunk). Tokens only; spacing on the 4/8/12/16/20/24/32 scale. */
+.dw-panel { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; --acc: hsl(var(--acc-h, 0) var(--acc-s, 0%) 62%); }
+[data-theme="light"] .dw-panel { --acc: hsl(var(--acc-h, 0) var(--acc-s, 0%) 40%); }
+.dw-panel:not([style*="--acc-h"]) { --acc: var(--text); }
+.dw-scroll { position: relative; z-index: 1; flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; }
+.dw-scroll > * { flex: none; }
+
+/* Atmosphere: a blurred copy of the art, faint, behind the tab content. Painted once; it does not move or animate. */
+.dw-scroll > .dw-body { flex: 1 0 auto; }
+.dw-body { position: relative; isolation: isolate; overflow: clip; }
+.dw-bg { position: absolute; inset: 0 0 auto 0; height: min(520px, 100%); z-index: -1; pointer-events: none; background-size: cover; background-position: center; filter: blur(40px) saturate(1.3); scale: 1.3; opacity: .22;
+  mask-image: linear-gradient(to bottom, transparent 0, #000 40%, transparent 100%); }
+[data-theme="light"] .dw-bg { opacity: .07; }
+
+/* Hero: the art fills it and fades into the panel; the title sits in the faded part. */
+.dw-hero { position: relative; display: flex; flex-direction: column; justify-content: flex-end; min-height: 72px; }
+.dw-hero.has-art { min-height: 236px; }
+.dw-hd { position: relative; z-index: 3; padding: var(--s-6) var(--s-5) var(--s-3); min-width: 0; }
+.dw-hd::before { content: ""; position: absolute; inset: calc(-1 * var(--s-7)) 0 0; z-index: -1; pointer-events: none; background: linear-gradient(to top, var(--panel) 35%, transparent); }
+.dw-hero-sk .dw-hd { padding-top: 160px; }
+.dw-title { font-size: 32px; line-height: 1.02; overflow-wrap: anywhere; text-wrap: balance; padding-right: var(--s-6); }
+.dw-meta { display: flex; align-items: center; gap: var(--s-2) var(--s-3); flex-wrap: wrap; margin-top: var(--s-2); color: var(--text2); font-size: var(--fs-ui); }
+.dw-note { color: var(--text3); font-size: var(--fs-sm); }
+
+.dw-close { position: absolute; z-index: 5; top: 6px; right: var(--s-2); background: color-mix(in srgb, var(--panel) 72%, transparent); backdrop-filter: blur(6px); box-shadow: 0 0 0 1px var(--line2); }
+.dw-close:hover { background: var(--panel); }
+
+.dw-actions { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; padding: var(--s-1) var(--s-5) var(--s-4); }
+.dw-actions .chips { grid-area: auto; }
+
+.dw-gone { padding: var(--s-7) var(--s-6); display: flex; flex-direction: column; gap: var(--s-2); align-items: flex-start; }
+.dw-gone p { color: var(--text2); }
+
+/* Tabs stick under the top edge; the right gutter keeps the close button reachable while scrolled. */
+.dw-tabs, .dw-tabs-sk { position: sticky; top: 0; z-index: 4; display: flex; gap: var(--s-1); padding: 0 56px 0 var(--s-4); height: 44px; align-items: center; background: var(--panel); border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
+.dw-tabs button { border: 0; background: none; height: 100%; padding: 0 var(--s-3); color: var(--text2); font-size: var(--fs-ui); white-space: nowrap; position: relative; display: inline-flex; align-items: center; gap: 6px; transition: color var(--dur-fast) var(--ease-linear); }
+.dw-tabs button:hover { color: var(--text); }
+.dw-tabs button[aria-selected="true"] { color: var(--text); font-weight: 600; }
+.dw-tabs button[aria-selected="true"]::after { content: ""; position: absolute; left: var(--s-2); right: var(--s-2); bottom: -1px; height: 2px; border-radius: 2px; background: var(--acc); animation: fade-in var(--dur-base) var(--ease-out) both; }
+.dw-tabs button:focus-visible { outline: 2px solid var(--focus); outline-offset: -4px; border-radius: var(--r-ctl); }
+.dw-tabs .ct2 { color: var(--text3); font-size: var(--fs-xs); }
+.dw-pane { padding: var(--s-5) var(--s-5) var(--s-7); animation: fade-in var(--dur-base) var(--ease-linear) both; }
+.dw-pane:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+
+.dw-sec { display: flex; flex-direction: column; gap: var(--s-5); }
+.dw-h3 { font: 600 var(--fs-ui)/1.2 var(--ui); color: var(--text2); margin-bottom: var(--s-2); }
+.dw-prose { white-space: pre-wrap; color: var(--text); font-size: var(--fs-body); line-height: 1.5; }
+
+/* Overview: three headline figures, then a quiet two-column fact list. */
+.dw-keys { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-4); margin: 0; }
+.dw-key { min-width: 0; }
+.dw-key dt { color: var(--text2); font-size: var(--fs-sm); margin-bottom: var(--s-1); }
+.dw-key dd { margin: 0; font: 600 28px/1.1 var(--display); font-stretch: 85%; color: var(--text); overflow-wrap: anywhere; }
+.dw-key.lead dd { font-size: 40px; line-height: 1; }
+.dw-key dd small { font-size: var(--fs-ui); color: var(--text2); font-weight: 500; margin-left: 2px; }
+.dw-key .sub { color: var(--text3); font-size: var(--fs-xs); margin-top: var(--s-1); }
+.dw-keys .lenw { font: 500 var(--fs-body)/1.3 var(--ui); }
+.dw-prog { height: 4px; border-radius: 2px; background: var(--inset); overflow: hidden; margin-top: calc(-1 * var(--s-2)); }
+.dw-prog i { display: block; height: 100%; border-radius: 2px; background: var(--acc); }
+.dw-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--s-6); margin: 0; border-top: 1px solid var(--line); }
+.dw-fact { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-3); min-height: 40px; padding: var(--s-2) 0; border-bottom: 1px solid var(--line); min-width: 0; }
+.dw-fact dt { color: var(--text2); font-size: var(--fs-ui); flex: none; }
+.dw-fact dd { margin: 0; text-align: right; font-size: var(--fs-body); color: var(--text); min-width: 0; overflow-wrap: anywhere; }
+.dw-fact dd .sub { display: block; color: var(--text3); font-size: var(--fs-xs); }
+.dw-fact .lenw, .dw-fact .prio-l { display: inline-flex; align-items: center; gap: 6px; font: 500 var(--fs-body)/1.2 var(--ui); }
+.dw-fact .stars { margin: 0; }
+
+.hb { display: flex; flex-direction: column; gap: var(--s-3); }
+.hb-row { display: grid; grid-template-columns: 92px minmax(0, 1fr) 76px; align-items: center; gap: var(--s-3); font-size: var(--fs-ui); }
+.hb-l { color: var(--text2); }
+.hb-v { text-align: right; }
+.hb-track { position: relative; height: 12px; border-radius: 3px; background: var(--inset); }
+.hb-track i { position: absolute; inset: 0; background: var(--c); border-radius: 3px; opacity: .85; }
+.hb-track b { position: absolute; top: -4px; bottom: -4px; width: 3px; margin-left: -1.5px; background: var(--text); border-radius: 2px; box-shadow: 0 0 0 2px var(--panel); }
+.hb-key { display: flex; align-items: center; gap: var(--s-2); }
+.hb-key b { width: 3px; height: 12px; background: var(--text); border-radius: 2px; display: inline-block; }
+
+.dw-links { display: flex; gap: var(--s-2); flex-wrap: wrap; }
+.dw-links .btn .muted { font-size: var(--fs-xs); }
+
+.field .seg-ctl.rv-seg { margin-left: 0; align-self: flex-start; flex-wrap: wrap; }
+.rv-seg button { min-width: 34px; }
+.rv-save { display: flex; align-items: center; gap: var(--s-3); margin-top: var(--s-2); }
+
+.dw-pt { border: 1px solid var(--line); border-radius: var(--r-panel); padding: var(--s-3) var(--s-4); display: flex; flex-direction: column; gap: var(--s-2); }
+.dw-pt-h { display: flex; align-items: center; gap: var(--s-3); }
+.dw-pt-h h3 { font: 600 var(--fs-body)/1.2 var(--ui); }
+.badge-active { display: inline-flex; align-items: center; height: 20px; padding: 0 var(--s-2); border-radius: 999px; background: var(--t-play); font-size: var(--fs-xs); font-weight: 500; }
+.dw-sessions { list-style: none; margin: 0; padding: 0; font-size: var(--fs-ui); }
+.dw-sessions li { display: grid; grid-template-columns: 96px 76px minmax(0, 1fr) 28px; gap: var(--s-3); align-items: center; height: 36px; border-top: 1px solid var(--line); }
+.dw-sessions .note { color: var(--text2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dw-sessions .ibtn2 { width: 28px; height: 28px; }
+
+.dw-ach { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.dw-ach li { display: flex; align-items: flex-start; gap: var(--s-3); padding: var(--s-2) 0; border-top: 1px solid var(--line); }
+.dw-ach li:first-child { border-top: 0; }
+.ach-tg { width: 26px; height: 26px; flex: none; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--line3); background: none; color: var(--text3); }
+.ach-tg:hover { background: var(--inset); color: var(--text); }
+.dw-ach li.on .ach-tg { background: var(--t-goal); border-color: var(--h-goal); color: var(--text); }
+.ach-n { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; font-weight: 500; font-size: var(--fs-body); }
+.mk.rare svg.i { color: var(--goal-ink, var(--h-goal)); }
+.dw-add { border-top: 1px solid var(--line); padding-top: var(--s-4); }
+.dw-add-row { display: flex; gap: var(--s-3); align-items: flex-end; flex-wrap: wrap; }
+.dw-add-row .grow { flex: 1 1 160px; }
+
+.dw-art { border-top: 1px solid var(--line); padding-top: var(--s-4); }
+.dw-art .dw-h3 { margin-bottom: 6px; }
+.dw-art-status { font-size: var(--fs-body); color: var(--text); margin-bottom: var(--s-3); }
+.dw-art-form { display: flex; gap: var(--s-3); align-items: flex-start; flex-wrap: wrap; }
+.dw-art-form .field { flex: 1 1 220px; }
+.dw-art-form .btn { margin-top: 25px; }
+.dw-art-btns { display: flex; gap: var(--s-2); flex-wrap: wrap; margin-top: 6px; }
+
+.dw-form .hint { min-height: 14px; }
+
+@media (max-width: 760px) {
+  .dw-hero.has-art { min-height: 188px; }
+  .dw-hd { padding: var(--s-6) var(--s-4) var(--s-3); }
+  .dw-hero-sk .dw-hd { padding-top: 120px; }
+  .dw-title { font-size: 26px; }
+  .dw-close { top: 2px; right: 4px; }
+  .dw-actions { padding: var(--s-1) var(--s-4) var(--s-4); }
+  .dw-tabs, .dw-tabs-sk { padding-left: var(--s-2); padding-right: 56px; }
+  .dw-pane { padding: var(--s-4) var(--s-4) var(--s-7); }
+  .dw-key.lead dd { font-size: 32px; }
+  .dw-key dd { font-size: 22px; }
+  .dw-facts { grid-template-columns: minmax(0, 1fr); }
+  .hb-row { grid-template-columns: 78px minmax(0, 1fr) 68px; gap: var(--s-2); }
+  .dw-sessions li { grid-template-columns: 86px 66px minmax(0, 1fr) 28px; gap: 6px; }
+}

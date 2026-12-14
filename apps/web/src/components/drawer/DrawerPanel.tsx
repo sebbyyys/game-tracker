@@ -1,0 +1,264 @@
+import { CircleCheck, MoreHorizontal, Pencil, Play, RotateCcw, Trash2, Undo2 } from "lucide-react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ComponentType, type KeyboardEvent } from "react";
+import { ApiError } from "../../lib/api.ts";
+import { actions, useRunAction } from "../../lib/actions.ts";
+import { artLookingUp, artUrl } from "../../lib/art.ts";
+import { STATUS_HUE, STATUS_LABEL } from "../../lib/nav.ts";
+import { useBacklog, useCompleted, useEnrich, useGame, usePlaying } from "../../lib/queries.ts";
+import "../../styles/drawer-body.css";
+import { AddTime } from "../actions/AddTime.tsx";
+import { EditPlaythroughDialog } from "../actions/EditPlaythroughDialog.tsx";
+import { MarkCompleteDialog } from "../actions/MarkCompleteDialog.tsx";
+import { StartPlayingDialog } from "../actions/StartPlayingDialog.tsx";
+import { GameArt } from "../GameArt.tsx";
+import { Menu, MenuOpt } from "../Menu.tsx";
+import { Icon, Pill, Skeleton } from "../ui.tsx";
+import { useArtAccent } from "./accent.ts";
+import { OverviewTab } from "./OverviewTab.tsx";
+import type { DrawerData } from "./shared.tsx";
+import { CloseBtn, DrawerSkeleton } from "./Skeleton.tsx";
+
+type TabProps = { d: DrawerData };
+// Everything but Overview loads on demand, so opening a game only pays for the tab you look at.
+const loaders = {
+  review: () => import("./ReviewTab.tsx").then((m) => ({ default: m.ReviewTab as ComponentType<TabProps> })),
+  history: () => import("./HistoryTab.tsx").then((m) => ({ default: m.HistoryTab as ComponentType<TabProps> })),
+  achievements: () => import("./AchievementsTab.tsx").then((m) => ({ default: m.AchievementsTab as ComponentType<TabProps> })),
+  details: () => import("./DetailsTab.tsx").then((m) => ({ default: m.DetailsTab as ComponentType<TabProps> })),
+};
+const LazyTabs = { review: lazy(loaders.review), history: lazy(loaders.history), achievements: lazy(loaders.achievements), details: lazy(loaders.details) };
+
+const TABS = [
+  ["overview", "Overview"],
+  ["review", "Your review"],
+  ["history", "Play history"],
+  ["achievements", "Achievements"],
+  ["details", "Details"],
+] as const;
+type TabId = (typeof TABS)[number][0];
+
+/** The drawer's body: hero, actions, tabs. Loaded on demand by GameDrawer. */
+export default function DrawerPanel({ gameId, onClose, titleId }: { gameId: number; onClose: () => void; titleId: string }) {
+  const [tab, setTab] = useState<TabId>("overview");
+  const enrich = useEnrich();
+  const game = useGame(gameId, enrich.data?.enabled === true && !enrich.data.paused);
+  const backlog = useBacklog();
+  const playing = usePlaying();
+  const completed = useCompleted();
+
+  // Reset to Overview when another game is opened.
+  useEffect(() => setTab("overview"), [gameId]);
+
+  const data: DrawerData | null = useMemo(() => {
+    const detail = game.data;
+    if (!detail) return null;
+    const id = detail.game.id;
+    const p = playing.data?.rows.find((r) => r.game.id === id) ?? null;
+    const compRows = (completed.data?.rows ?? []).filter((r) => r.game.id === id);
+    const latest = [...detail.completions].sort((a, b) => b.completedOn.localeCompare(a.completedOn) || b.id - a.id)[0] ?? null;
+    const c = compRows.find((r) => r.completion?.id === latest?.id) ?? compRows[0] ?? null;
+    const bRow = backlog.data?.rows.find((r) => r.game.id === id)?.row ?? null;
+    return {
+      detail,
+      game: detail.game,
+      today: backlog.data?.today ?? playing.data?.today ?? completed.data?.today ?? new Date().toISOString().slice(0, 10),
+      backlog: bRow,
+      pickTies: bRow?.pickRank == null ? 1 : (backlog.data?.rows.filter((r) => r.row.pickRank === bRow.pickRank).length ?? 1),
+      playing: p ? { playthrough: p.playthrough, row: p.row } : null,
+      completed: c ? { completion: c.completion, row: c.row } : null,
+      active: detail.playthroughs.find((x) => x.active) ?? null,
+      latest,
+      achievements: detail.achievements,
+    };
+  }, [game.data, backlog.data, playing.data, completed.data]);
+
+  const gone = game.error instanceof ApiError && game.error.status === 404;
+  const viewsLoading = backlog.isLoading || playing.isLoading || completed.isLoading;
+
+  const onTabKey = (e: KeyboardEvent) => {
+    const i = TABS.findIndex(([id]) => id === tab);
+    const n = e.key === "ArrowRight" ? i + 1 : e.key === "ArrowLeft" ? i - 1 : e.key === "Home" ? 0 : e.key === "End" ? TABS.length - 1 : null;
+    if (n == null) return;
+    e.preventDefault();
+    const next = TABS[(n + TABS.length) % TABS.length]![0];
+    setTab(next);
+    document.getElementById(`dwt-${next}`)?.focus();
+  };
+
+  if (gone)
+    return (
+      <div className="dw-gone">
+        <h2 id={titleId}>This game was deleted.</h2>
+        <p>It may have been removed in another tab or by an undo. Nothing else is affected.</p>
+        <button className="btn primary" onClick={onClose}>
+          Close
+        </button>
+      </div>
+    );
+  if (!data)
+    return game.isError ? (
+      <div className="dw-gone">
+        <h2 id={titleId}>Couldn't load this game.</h2>
+        <p role="alert">{(game.error as Error).message}</p>
+        <button className="btn" onClick={onClose}>
+          Close
+        </button>
+      </div>
+    ) : (
+      <DrawerSkeleton titleId={titleId} onClose={onClose} />
+    );
+
+  const g = data.game;
+  const hasArt = g.artKinds.length > 0;
+  const Tab = tab === "overview" ? null : LazyTabs[tab];
+  return (
+    <ArtScope game={g}>
+      <div className="dw-scroll">
+        <div className={`dw-hero${hasArt ? " has-art" : ""}`}>
+          <GameArt game={g} variant="hero" fadeTo="var(--panel)" alt={`${g.title} cover art`} />
+          <div className="dw-hd">
+            <h2 id={titleId} className="dw-title">
+              {g.title}
+            </h2>
+            <Meta d={data} />
+          </div>
+        </div>
+        <Actions d={data} onClose={onClose} />
+        <div className="dw-tabs" role="tablist" aria-label="Game details" onKeyDown={onTabKey}>
+          {TABS.map(([id, label]) => (
+            <button
+              key={id}
+              id={`dwt-${id}`}
+              role="tab"
+              type="button"
+              aria-selected={tab === id}
+              aria-controls={`dwp-${id}`}
+              tabIndex={tab === id ? 0 : -1}
+              onClick={() => setTab(id)}
+              onPointerEnter={id === "overview" ? undefined : () => void loaders[id]()}
+            >
+              {label}
+              {id === "achievements" && data.achievements.length ? <span className="ct2">{data.achievements.length}</span> : null}
+            </button>
+          ))}
+        </div>
+        <div className="dw-body">
+          <Backdrop game={g} />
+          <div className="dw-pane" role="tabpanel" id={`dwp-${tab}`} aria-labelledby={`dwt-${tab}`} tabIndex={0} aria-busy={viewsLoading} key={tab}>
+            {Tab ? (
+              <Suspense fallback={<Skeleton rows={5} height={40} />}>
+                <Tab d={data} />
+              </Suspense>
+            ) : (
+              <OverviewTab d={data} />
+            )}
+          </div>
+        </div>
+      </div>
+      <CloseBtn onClose={onClose} />
+    </ArtScope>
+  );
+}
+
+/** Sets the art-derived accent for everything inside. */
+function ArtScope({ game, children }: { game: DrawerData["game"]; children: React.ReactNode }) {
+  const accent = useArtAccent(game);
+  return (
+    <div className="dw-panel" style={accent}>
+      {children}
+    </div>
+  );
+}
+
+/** Atmosphere: one faint, blurred copy of the art that fades in under the tabs. It is painted once and does not animate. */
+function Backdrop({ game }: { game: DrawerData["game"] }) {
+  const kind = game.artKinds.includes("hero") ? "hero" : game.artKinds.includes("header") ? "header" : null;
+  return kind ? <div className="dw-bg" aria-hidden="true" style={{ backgroundImage: `url(${artUrl(game, kind)})` }} /> : null;
+}
+
+function Meta({ d }: { d: DrawerData }) {
+  const g = d.game;
+  const meta = [g.type, g.platform, g.releaseYear].filter((x) => x != null && x !== "");
+  return (
+    <div className="dw-meta">
+      <Pill hue={STATUS_HUE[g.status]}>{STATUS_LABEL[g.status]}</Pill>
+      {meta.map((m, i) => (
+        <span key={i}>{m}</span>
+      ))}
+      {!g.owned ? <span className="mk">Wishlist</span> : null}
+      {artLookingUp(g) && g.artKinds.length === 0 ? <span className="dw-note">Looking for art…</span> : null}
+    </div>
+  );
+}
+
+/** The primary action for the game's status, then the secondary ones. */
+function Actions({ d, onClose }: { d: DrawerData; onClose: () => void }) {
+  const g = d.game;
+  const { run } = useRunAction();
+  const [dlg, setDlg] = useState<"start" | "complete" | "edit" | null>(null);
+  const [more, setMore] = useState(false);
+  const moreRef = useRef<HTMLButtonElement>(null);
+  const play = d.playing?.playthrough ?? d.active;
+  return (
+    <div className="dw-actions">
+      {g.status === "backlog" ? (
+        <button className="btn primary" onClick={() => setDlg("start")}>
+          <Icon icon={Play} />
+          Start playing
+        </button>
+      ) : null}
+      {g.status === "playing" && play ? (
+        <>
+          <button className="btn primary" onClick={() => setDlg("complete")}>
+            <Icon icon={CircleCheck} />
+            Mark complete
+          </button>
+          <AddTime playthroughId={play.id} title={g.title} compact />
+        </>
+      ) : null}
+      {g.status === "completed" ? (
+        <button className="btn primary" onClick={() => setDlg("start")}>
+          <Icon icon={RotateCcw} />
+          Play again
+        </button>
+      ) : null}
+      <button ref={moreRef} type="button" className="btn ml-auto" aria-haspopup="menu" aria-expanded={more} onClick={() => setMore((m) => !m)}>
+        <Icon icon={MoreHorizontal} />
+        More
+      </button>
+      <Menu anchor={moreRef.current} open={more} onClose={() => setMore(false)} label="More actions" align="end">
+        {g.status === "playing" && play ? (
+          <>
+            <MenuOpt
+              onSelect={() => {
+                setMore(false);
+                setDlg("edit");
+              }}
+            >
+              <Icon icon={Pencil} /> Edit playthrough
+            </MenuOpt>
+            <MenuOpt
+              onSelect={() => {
+                setMore(false);
+                void run(() => actions.toBacklog(g.id), `${g.title} moved back to the backlog.`);
+              }}
+            >
+              <Icon icon={Undo2} /> Move to backlog
+            </MenuOpt>
+          </>
+        ) : null}
+        <MenuOpt
+          onSelect={() => {
+            setMore(false);
+            void run(() => actions.deleteGame(g.id), `${g.title} deleted.`).then((r) => r && onClose());
+          }}
+        >
+          <Icon icon={Trash2} /> Delete game
+        </MenuOpt>
+      </Menu>
+      {dlg === "start" ? <StartPlayingDialog game={g} onClose={() => setDlg(null)} /> : null}
+      {dlg === "complete" ? <MarkCompleteDialog game={g} playthrough={play} today={d.today} onClose={() => setDlg(null)} /> : null}
+      {dlg === "edit" && play ? <EditPlaythroughDialog game={g} playthrough={play} today={d.today} onClose={() => setDlg(null)} /> : null}
+    </div>
+  );
+}

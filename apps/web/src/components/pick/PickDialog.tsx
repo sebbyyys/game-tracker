@@ -1,15 +1,17 @@
-import { Check } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Check, Dices } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import { formatDuration } from "@gt/core";
 import { actions, addedText, useRunAction } from "../../lib/actions.ts";
 import { useDurationField } from "../../lib/duration-field.ts";
 import { hueVars } from "../../lib/nav.ts";
-import { useGame, usePick, usePlaying, useTags, type PickQuery } from "../../lib/queries.ts";
-import type { Game, PickSuggestion } from "../../lib/types.ts";
+import { useGameIndex, usePick, usePlaying, useTags, type PickQuery } from "../../lib/queries.ts";
+import type { GameIndexItem, PickSuggestion } from "../../lib/types.ts";
+import type { DialogGame } from "../actions/shared.tsx";
 import { StartPlayingDialog } from "../actions/StartPlayingDialog.tsx";
 import { Dialog } from "../Dialog.tsx";
 import { DurationField } from "../DurationField.tsx";
-import { ArtCapsule } from "../drawer/Art.tsx";
+import { GameArt } from "../GameArt.tsx";
+import { preloadGameDrawer } from "../GameDrawer.tsx";
 import { EmptyState, Icon, Skeleton } from "../ui.tsx";
 import "../../styles/pick.css";
 
@@ -47,8 +49,11 @@ export function PickDialog({ onClose, onOpenGame }: { onClose: () => void; onOpe
   const [mode, setMode] = useState(saved.mode);
   const [tag, setTag] = useState("");
   const [seed, setSeed] = useState(0);
-  const [starting, setStarting] = useState<Game | null>(null);
+  const [starting, setStarting] = useState<DialogGame | null>(null);
+  const [spins, setSpins] = useState(0);
   const tags = useTags();
+  const indexQ = useGameIndex();
+  const index = useMemo(() => new Map((indexQ.data ?? []).map((g) => [g.id, g])), [indexQ.data]);
 
   const customOn = custom.text.trim() !== "" && typeof custom.minutes === "number" && custom.minutes > 0;
   const minutes = customOn ? (custom.minutes as number) : preset;
@@ -73,7 +78,16 @@ export function PickDialog({ onClose, onOpenGame }: { onClose: () => void; onOpe
         onSubmit={() => undefined}
         footer={
           <>
-            <button type="button" className="btn" onClick={() => setSeed((s) => s + 1)} disabled={!list || list.length === 0}>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                setSeed((s) => s + 1);
+                setSpins((n) => n + 1);
+              }}
+              disabled={!list || list.length === 0}
+            >
+              <Icon icon={Dices} style={{ rotate: `${spins * 180}deg`, transition: "rotate var(--dur-slow) var(--ease-out)" }} />
               Show others
             </button>
             <button type="button" className="btn primary" onClick={onClose}>
@@ -98,9 +112,6 @@ export function PickDialog({ onClose, onOpenGame }: { onClose: () => void; onOpe
                 </button>
               ))}
             </div>
-            <div className="pk-custom">
-              <DurationField label="Or type a length" field={custom} placeholder="e.g. 1h 30m" />
-            </div>
           </div>
           <div className="field">
             <span className="lbl" id="pk-mode">What do you feel like?</span>
@@ -112,22 +123,25 @@ export function PickDialog({ onClose, onOpenGame }: { onClose: () => void; onOpe
               ))}
             </div>
           </div>
-          {tagList.length > 0 ? (
-            <div className="field">
-              <label htmlFor="pk-tag">Only games tagged</label>
-              <select id="pk-tag" className="sel pk-sel" value={tag} onChange={(e) => setTag(e.target.value)}>
-                <option value="">Any tag</option>
-                {tagList.map((t) => (
-                  <option key={t.name} value={t.name}>{t.name} ({t.count})</option>
-                ))}
-              </select>
-            </div>
-          ) : null}
+          <div className="pk-more">
+            <DurationField label="Or type a length" field={custom} placeholder="e.g. 1h 30m" />
+            {tagList.length > 0 ? (
+              <div className="field">
+                <label htmlFor="pk-tag">Only games tagged</label>
+                <select id="pk-tag" className="sel pk-sel" value={tag} onChange={(e) => setTag(e.target.value)}>
+                  <option value="">Any tag</option>
+                  {tagList.map((t) => (
+                    <option key={t.name} value={t.name}>{t.name} ({t.count})</option>
+                  ))}
+                </select>
+              </div>
+            ) : null}
+          </div>
         </div>
 
         <div className="pk-results" aria-live="polite" aria-busy={pick.isFetching}>
           {pick.isPending ? (
-            <Skeleton rows={3} height={84} />
+            <Skeleton rows={3} height={112} />
           ) : pick.isError ? (
             <EmptyState title="Couldn't load suggestions." action={<button type="button" className="btn" onClick={() => void pick.refetch()}>Try again</button>}>
               Check that the server is running.
@@ -135,13 +149,15 @@ export function PickDialog({ onClose, onOpenGame }: { onClose: () => void; onOpe
           ) : !list || list.length === 0 ? (
             <Empty mode={mode} tag={tag} />
           ) : (
-            <ul className="pk-list" data-stale={pick.isPlaceholderData || undefined}>
+            // A new set of ideas remounts the list, so its cards fade up one after another; the old set dims while the next loads.
+            <ul className="pk-list stagger" key={list.map((x) => x.gameId).join()} data-stale={pick.isPlaceholderData || undefined}>
               {list.map((s) => (
-                <PickCard key={s.gameId} s={s} onOpen={() => onOpenGame(s.gameId)} onStart={setStarting} />
+                <PickCard key={s.gameId} s={s} art={index.get(s.gameId)} onOpen={() => onOpenGame(s.gameId)} onStart={setStarting} />
               ))}
             </ul>
           )}
         </div>
+        <div className="pk-fade" aria-hidden="true" />
       </Dialog>
       {starting ? <StartPlayingDialog game={starting} onClose={() => setStarting(null)} onDone={onClose} /> : null}
     </>
@@ -159,23 +175,24 @@ function Empty({ mode, tag }: { mode: string; tag: string }) {
   return <EmptyState title="Nothing to suggest yet.">{why}</EmptyState>;
 }
 
-function PickCard({ s, onOpen, onStart }: { s: PickSuggestion; onOpen: () => void; onStart: (g: Game) => void }) {
-  const detail = useGame(s.gameId);
+function PickCard({ s, art, onOpen, onStart }: { s: PickSuggestion; art: GameIndexItem | undefined; onOpen: () => void; onStart: (g: DialogGame) => void }) {
   const playing = usePlaying();
   const { run, busy } = useRunAction();
-  const game = detail.data?.game;
   const pt = s.kind === "continue" ? playing.data?.rows.find((r) => r.game.id === s.gameId) : undefined;
   const isNew = s.kind === "new";
+  const game = { id: s.gameId, title: s.title, artVersion: art?.artVersion, artKinds: art?.artKinds };
   return (
     <li className="pk-card">
-      <div className="pk-art">{game ? <ArtCapsule game={game} lookingUp={false} /> : <div className="dwa-cap dwa-shim" aria-hidden="true" />}</div>
+      <button type="button" className="pk-art" onClick={onOpen} tabIndex={-1} aria-hidden="true" onPointerEnter={preloadGameDrawer} onFocus={preloadGameDrawer}>
+        <GameArt game={game} variant="card" w={196} />
+      </button>
       <div className="pk-body">
         <div className="pk-top">
           <span className="pk-kind" style={hueVars(isNew ? "backlog" : "play")}>{isNew ? "Start new" : "Keep playing"}</span>
           {s.fitsTonight ? <span className="pk-fits"><Icon icon={Check} /> Fits tonight</span> : null}
         </div>
         <h3 className="pk-title">
-          <button type="button" onClick={onOpen}>{s.title}</button>
+          <button type="button" onClick={onOpen} onPointerEnter={preloadGameDrawer} onFocus={preloadGameDrawer}>{s.title}</button>
         </h3>
         <ul className="pk-reasons">
           {s.reasons.map((r) => <li key={r}>{r}</li>)}
@@ -186,7 +203,7 @@ function PickCard({ s, onOpen, onStart }: { s: PickSuggestion; onOpen: () => voi
         ) : null}
         <div className="pk-act">
           {isNew ? (
-            <button type="button" className="btn primary" disabled={!game} onClick={() => game && onStart(game)}>Start playing</button>
+            <button type="button" className="btn primary" onClick={() => onStart(game)}>Start playing</button>
           ) : pt ? (
             [30, 60, 120].map((m) => (
               <button

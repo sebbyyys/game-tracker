@@ -1,84 +1,56 @@
 import { Link } from "@tanstack/react-router";
-import { AlertTriangle } from "lucide-react";
-import { useMemo, useState } from "react";
-import { formatDuration, formatPercent } from "@gt/core";
-import { MarkCompleteDialog } from "../components/actions/MarkCompleteDialog.tsx";
-import { DataTable, type Column } from "../components/DataTable.tsx";
-import { ago, shortDate } from "../lib/dates.ts";
-import { EditPlaythroughDialog } from "../components/playing/EditPlaythroughDialog.tsx";
-import { noEstimateReason, paceText, PlayingCard, type PlayingItem } from "../components/playing/PlayingCard.tsx";
+import { useEffect, useMemo } from "react";
+import { formatDuration } from "@gt/core";
+import { useFirstVisit } from "../components/playing/motion.tsx";
+import { readHint, SORTS, sortPlaying, usePlaySort, writeHint, type PlaySort } from "../components/playing/order.ts";
+import { PlayRow, PlayRowSkeleton, type PlayingItem } from "../components/playing/PlayRow.tsx";
 import { PickButton, PickRoute } from "../components/pick/PickRoute.tsx";
-import { EmptyState, ErrorState, Icon, PageHead, Skeleton } from "../components/ui.tsx";
+import { EmptyState, ErrorState, PageHead } from "../components/ui.tsx";
 import { usePlaying } from "../lib/queries.ts";
-import { useGameDrawer } from "../router.tsx";
 import "../styles/playing.css";
 
+/** Now playing: one list, one sort order. Each row has everything about the game and its "+ time" buttons. */
 export function PlayingPage() {
   const q = usePlaying();
-  const drawer = useGameDrawer();
-  const [completing, setCompleting] = useState<number | null>(null);
-  const [editing, setEditing] = useState<number | null>(null);
-  const today = q.data?.today ?? "";
+  const [sort, setSort] = usePlaySort();
+  const first = useFirstVisit("playing");
   const rows = q.data?.rows;
+  const sorted = useMemo(() => (rows ? sortPlaying(rows as PlayingItem[], sort) : []), [rows, sort]);
+  const hint = useMemo(readHint, []).playing;
+  useEffect(() => {
+    if (rows) writeHint({ playing: rows.length });
+  }, [rows?.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const columns = useMemo<Column<PlayingItem>[]>(
-    () => [
-      { id: "title", header: "Game", width: 260, frozen: true, sort: (r) => r.row.title, cell: (r) => <span className="ttl"><span className="t">{r.row.title}</span></span> },
-      { id: "target", header: "Target", width: 95, hideOnPhone: true, sort: (r) => r.row.target, cell: (r) => r.row.target },
-      { id: "progress", header: "Progress", width: 90, align: "right", sort: (r) => r.row.progress, cell: (r) => formatPercent(r.row.progress) },
-      { id: "left", header: "Hours left", width: 110, align: "right", sort: (r) => r.row.hoursLeftMin, cell: (r) => formatDuration(r.row.hoursLeftMin) },
-      { id: "active", header: "Days active", width: 100, align: "right", hideOnPhone: true, sort: (r) => r.row.daysActive, cell: (r) => r.row.daysActive ?? "—" },
-      {
-        id: "since",
-        header: "Days since played",
-        width: 150,
-        align: "right",
-        sort: (r) => r.row.daysSincePlayed,
-        cell: (r) =>
-          r.row.stale ? (
-            <span className="stale-cell">
-              <Icon icon={AlertTriangle} />
-              {r.row.daysSincePlayed} (stale)
-            </span>
-          ) : (
-            (r.row.daysSincePlayed ?? "—")
-          ),
-      },
-      { id: "pace", header: "Pace", width: 130, align: "right", hideOnPhone: true, sort: (r) => r.row.paceMinPerWeek, cell: (r) => paceText(r.row) },
-      {
-        id: "est",
-        header: "Estimated finish",
-        align: "right",
-        width: 190,
-        hideOnPhone: true,
-        sort: (r) => r.row.estFinish,
-        cell: (r) => (r.row.estFinish ? shortDate(r.row.estFinish, today) : <span className="muted">— {noEstimateReason(r.row)}</span>),
-      },
-    ],
-    [today],
-  );
+  const left = rows?.reduce((s, r) => s + (r.row.hoursLeftMin ?? 0), 0) ?? 0;
+  const sub = !rows ? " " : rows.length === 0 ? "Nothing on the go." : `${rows.length} ${rows.length === 1 ? "game" : "games"}, ${formatDuration(left)} left between them`;
 
-  if (q.isError) return <><PageHead title="Now playing" /><ErrorState error={q.error} retry={() => void q.refetch()} /></>;
-  if (!rows)
+  if (q.isError)
     return (
       <>
         <PageHead title="Now playing" />
-        <Skeleton rows={5} height={60} />
+        <ErrorState error={q.error} retry={() => void q.refetch()} />
       </>
     );
-
-  const left = rows.reduce((s, r) => s + (r.row.hoursLeftMin ?? 0), 0);
-  const sub = rows.length === 0 ? "Nothing on the go." : `${rows.length} ${rows.length === 1 ? "game" : "games"}, ${formatDuration(left)} left between them`;
-  const completeItem = rows.find((r) => r.game.id === completing);
-  const editItem = rows.find((r) => r.game.id === editing);
 
   return (
     <>
       <PageHead title="Now playing" sub={sub}>
+        {rows && rows.length > 1 ? (
+          <label className="play-sort">
+            <span>Sort</span>
+            <select className="sel sm" value={sort} onChange={(e) => setSort(e.target.value as PlaySort)}>
+              {SORTS.map((s) => (
+                <option key={s.value} value={s.value}>
+                  {s.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
         <PickButton primary />
       </PageHead>
       <PickRoute />
-      {rows.length === 0 ? (
+      {rows && rows.length === 0 ? (
         <div className="pn">
           <EmptyState
             title="Nothing on the go."
@@ -92,45 +64,14 @@ export function PlayingPage() {
           </EmptyState>
         </div>
       ) : (
-        <>
-          <div className="np-stack">
-            {rows.map((item) => (
-              <PlayingCard
-                key={item.playthrough.id}
-                item={item}
-                today={today}
-                onOpen={() => drawer.open(item.game.id)}
-                onComplete={() => setCompleting(item.game.id)}
-                onEdit={() => setEditing(item.game.id)}
-              />
-            ))}
+        <section className="pband page" aria-label="Games on the go" aria-busy={!rows || undefined}>
+          <div className={`pr-list${first && rows ? " stagger" : ""}`}>
+            {rows
+              ? sorted.map((item) => <PlayRow key={item.playthrough.id} item={item} today={q.data!.today} variant="page" enter={first} />)
+              : Array.from({ length: Math.min(Math.max(hint, 1), 8) }, (_, i) => <PlayRowSkeleton key={i} variant="page" />)}
           </div>
-          <div className="np-table">
-          <DataTable
-            rows={rows}
-            columns={columns}
-            getId={(r) => r.playthrough.id}
-            label="Now playing games"
-            fill={false}
-            minWidth={1000}
-            initialSort={{ id: "left", desc: false }}
-            onOpen={(r) => drawer.open(r.game.id)}
-            status={(ctx) => (
-              <>
-                <span>
-                  <b>{ctx.rows.length}</b> {ctx.rows.length === 1 ? "game" : "games"}
-                </span>
-                <span>
-                  <b>{formatDuration(ctx.rows.reduce((s, r) => s + (r.row.hoursLeftMin ?? 0), 0))}</b> left
-                </span>
-              </>
-            )}
-          />
-          </div>
-        </>
+        </section>
       )}
-      {completeItem ? <MarkCompleteDialog game={completeItem.game} playthrough={completeItem.playthrough} today={today} onClose={() => setCompleting(null)} /> : null}
-      {editItem ? <EditPlaythroughDialog game={editItem.game} playthrough={editItem.playthrough} today={today} onClose={() => setEditing(null)} /> : null}
     </>
   );
 }

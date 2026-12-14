@@ -1,122 +1,81 @@
-import { MoreHorizontal, Plus } from "lucide-react";
-import { useMemo, useState } from "react";
+import { Plus, Search, Trophy } from "lucide-react";
+import { useCallback, useMemo, useState } from "react";
 import { formatPercent, isRare } from "@gt/core";
 import { AchievementDialog, today } from "../components/achievements/AchievementDialog.tsx";
-import { GameSummaryList } from "../components/achievements/GameSummaryList.tsx";
-import { DataTable, type Column } from "../components/DataTable.tsx";
+import { AchievementList, type AchGroup } from "../components/achievements/AchievementList.tsx";
 import { Menu, MenuOpt } from "../components/Menu.tsx";
-import { EmptyState, ErrorState, Icon, PageHead, Skeleton, Warn } from "../components/ui.tsx";
+import { Button, EmptyState, ErrorState, PageHead, Panel, Skeleton } from "../components/ui.tsx";
 import { api, type Mutation } from "../lib/api.ts";
 import { useRunAction } from "../lib/actions.ts";
-import { useAchievements, useAchievementSummary, useGames } from "../lib/queries.ts";
+import { useAchievements, useAchievementSummary, useGameIndex } from "../lib/queries.ts";
 import type { Achievement } from "../lib/types.ts";
 import { useGameDrawer } from "../router.tsx";
-import { usePhone } from "../lib/use-media.ts";
-import { shortDate } from "../lib/dates.ts";
 import "../styles/achievements.css";
 
+type Show = "all" | "unlocked" | "locked" | "rare";
+const SHOWS: [Show, string][] = [["all", "All"], ["unlocked", "Unlocked"], ["locked", "Locked"], ["rare", "Rare"]];
 
 export function AchievementsPage() {
-  const phone = usePhone();
   const list = useAchievements();
   const summary = useAchievementSummary();
-  const games = useGames();
+  const games = useGameIndex();
   const drawer = useGameDrawer();
   const { run } = useRunAction();
   const [dlg, setDlg] = useState<{ item: Achievement | null } | null>(null);
   const [menu, setMenu] = useState<{ item: Achievement; anchor: HTMLElement } | null>(null);
+  const [show, setShow] = useState<Show>("all");
+  const [q, setQ] = useState("");
 
-  const titles = useMemo(() => new Map((games.data ?? []).map((g) => [g.id, g.title])), [games.data]);
-  const title = (id: number) => titles.get(id) ?? summary.data?.find((s) => s.gameId === id)?.title ?? `Game ${id}`;
+  const byId = useMemo(() => new Map((games.data ?? []).map((g) => [g.id, g])), [games.data]);
+  const title = useCallback((id: number) => byId.get(id)?.title ?? summary.data?.find((s) => s.gameId === id)?.title ?? `Game ${id}`, [byId, summary.data]);
 
-  const toggle = (a: Achievement) => {
-    const unlocking = a.status !== "Unlocked";
-    void run(
-      () => api<Mutation<Achievement>>(`/api/achievements/${a.id}`, { method: "PATCH", json: { status: unlocking ? "Unlocked" : "Locked", unlockedOn: unlocking ? today() : null } }),
-      unlocking ? `Unlocked ${a.name}.` : `Locked ${a.name} again.`,
-    );
-  };
+  const toggle = useCallback(
+    (a: Achievement) => {
+      const unlocking = a.status !== "Unlocked";
+      void run(
+        () => api<Mutation<Achievement>>(`/api/achievements/${a.id}`, { method: "PATCH", json: { status: unlocking ? "Unlocked" : "Locked", unlockedOn: unlocking ? today() : null } }),
+        unlocking ? `Unlocked ${a.name}.` : `Locked ${a.name} again.`,
+      );
+    },
+    [run],
+  );
+  const edit = useCallback((item: Achievement) => setDlg({ item }), []);
+  const openMenu = useCallback((item: Achievement, anchor: HTMLElement) => setMenu({ item, anchor }), []);
+  const openGame = useCallback((id: number) => drawer.open(id), [drawer]);
 
-  const columns: Column<Achievement>[] = [
-    {
-      id: "game",
-      header: "Game",
-      width: phone ? 84 : 190,
-      cell: (a) => (
-        <button type="button" className="rowlink" onClick={(e) => { e.stopPropagation(); drawer.open(a.gameId); }}>
-          {title(a.gameId)}
-        </button>
-      ),
-      sort: (a) => title(a.gameId),
-      filter: { value: (a) => title(a.gameId) },
-    },
-    {
-      id: "name",
-      header: "Achievement",
-      width: phone ? 118 : 340,
-      cell: (a) => (
-        <div className="ach-name" title={a.description ?? undefined}>
-          <span className="t">{a.name}</span>
-          {a.description ? <span className="d">{a.description}</span> : null}
-        </div>
-      ),
-      sort: (a) => a.name,
-    },
-    { id: "type", header: "Type", width: 80, cell: (a) => a.type, sort: (a) => a.type, filter: { value: (a) => a.type }, hideOnPhone: true },
-    {
-      id: "status",
-      header: "Status",
-      width: phone ? 106 : 120,
-      cell: (a) => (
-        <button
-          type="button"
-          className={`ach-status${a.status === "Unlocked" ? " on" : ""}`}
-          aria-pressed={a.status === "Unlocked"}
-          aria-label={`${a.name}: ${a.status}. ${a.status === "Unlocked" ? "Lock it again" : "Mark as unlocked"}`}
-          onClick={(e) => { e.stopPropagation(); toggle(a); }}
-        >
-          <span className="dot" />
-          {a.status}
-        </button>
-      ),
-      sort: (a) => a.status,
-      filter: { value: (a) => a.status, order: ["Unlocked", "Locked"] },
-    },
-    { id: "on", header: "Unlocked on", width: 120, cell: (a) => (a.unlockedOn ? shortDate(a.unlockedOn, today()) : <span className="dash">—</span>), sort: (a) => a.unlockedOn, hideOnPhone: true },
-    {
-      id: "rarity",
-      header: "Rarity",
-      width: 130,
-      align: "right",
-      hideOnPhone: true,
-      cell: (a) =>
-        a.rarityPct == null ? (
-          <span className="dash">—</span>
-        ) : (
-          <span className="lenw" style={{ justifyContent: "flex-end" }}>
-            {isRare(a) ? <Warn>Rare</Warn> : null}
-            {formatPercent(a.rarityPct / 100, 1)}
-          </span>
-        ),
-      sort: (a) => a.rarityPct,
-    },
-    {
-      id: "menu",
-      header: "",
-      width: phone ? 40 : 44,
-      cell: (a) => (
-        <button type="button" className="ibtn2" aria-label={`Actions for ${a.name}`} aria-haspopup="menu" onClick={(e) => { e.stopPropagation(); setMenu({ item: a, anchor: e.currentTarget }); }}>
-          <Icon icon={MoreHorizontal} />
-        </button>
-      ),
-    },
-  ];
+  const all = list.data ?? [];
+  const counts = useMemo(() => ({ all: all.length, unlocked: all.filter((a) => a.status === "Unlocked").length, locked: all.filter((a) => a.status !== "Unlocked").length, rare: all.filter(isRare).length }), [all]);
+
+  const groups = useMemo<AchGroup[]>(() => {
+    const needle = q.trim().toLowerCase();
+    const m = new Map<number, Achievement[]>();
+    for (const a of all) {
+      if (show === "unlocked" && a.status !== "Unlocked") continue;
+      if (show === "locked" && a.status === "Unlocked") continue;
+      if (show === "rare" && !isRare(a)) continue;
+      if (needle && !`${a.name} ${a.description ?? ""} ${title(a.gameId)}`.toLowerCase().includes(needle)) continue;
+      (m.get(a.gameId) ?? m.set(a.gameId, []).get(a.gameId)!).push(a);
+    }
+    return [...m.entries()]
+      .map(([gameId, items]) => {
+        const full = all.filter((a) => a.gameId === gameId);
+        const g = byId.get(gameId);
+        return {
+          gameId,
+          game: g ?? { id: gameId, title: title(gameId) },
+          items: items.sort((a, b) => Number(b.status === "Unlocked") - Number(a.status === "Unlocked") || a.name.localeCompare(b.name)),
+          unlocked: full.filter((a) => a.status === "Unlocked").length,
+          rare: full.filter(isRare).length,
+          total: full.length,
+        };
+      })
+      .sort((a, b) => title(a.gameId).localeCompare(title(b.gameId)));
+  }, [all, show, q, byId, title]);
 
   const addBtn = (
-    <button type="button" className="btn primary" onClick={() => setDlg({ item: null })}>
-      <Icon icon={Plus} />
+    <Button variant="primary" icon={Plus} onClick={() => setDlg({ item: null })}>
       Add achievement
-    </button>
+    </Button>
   );
 
   const totals = summary.data?.reduce((s, r) => ({ t: s.t + r.total, u: s.u + r.unlocked }), { t: 0, u: 0 });
@@ -133,27 +92,38 @@ export function AchievementsPage() {
       {list.isError ? (
         <ErrorState error={list.error} retry={() => void list.refetch()} />
       ) : list.isLoading ? (
-        <Skeleton />
-      ) : list.data && list.data.length === 0 ? (
-        <EmptyState title="No achievements yet" action={addBtn}>
-          Add the achievements you're chasing in a game, and tick them off as you unlock them.
-        </EmptyState>
+        <Panel><Skeleton heights={[46, 40, 40, 40]} gap={8} /></Panel>
+      ) : all.length === 0 ? (
+        <Panel>
+          <EmptyState icon={Trophy} title="No achievements yet" action={addBtn}>
+            Add the achievements you're chasing in a game, and tick them off as you unlock them.
+          </EmptyState>
+        </Panel>
       ) : (
-        <div className="ach-stack">
-          <GameSummaryList rows={summary.data ?? []} />
-          <DataTable
-            roomy
-            rows={list.data ?? []}
-            columns={columns}
-            getId={(a) => a.id}
-            label="Achievements"
-            fill={false}
-            minWidth={phone ? 340 : 820}
-            onOpen={(a) => setDlg({ item: a })}
-            initialSort={{ id: "game", desc: false }}
-            status={(ctx) => `${ctx.rows.length} achievements`}
-          />
-        </div>
+        <>
+          <div className="ach-bar-row" role="search">
+            <div className="seg-ctl lg ach-seg" role="group" aria-label="Show achievements">
+              {SHOWS.map(([k, label]) => (
+                <button key={k} type="button" aria-pressed={show === k} onClick={() => setShow(k)}>
+                  {label} <span className="num muted">{counts[k]}</span>
+                </button>
+              ))}
+            </div>
+            <label className="ach-q">
+              <Search aria-hidden="true" className="i" />
+              <input type="search" className="inp" aria-label="Search achievements" placeholder="Search achievements" value={q} onChange={(e) => setQ(e.target.value)} />
+            </label>
+          </div>
+          {groups.length === 0 ? (
+            <Panel>
+              <EmptyState row title="Nothing matches">
+                Try another filter or search.
+              </EmptyState>
+            </Panel>
+          ) : (
+            <AchievementList groups={groups} title={title} onOpenGame={openGame} onToggle={toggle} onEdit={edit} onMenu={openMenu} />
+          )}
+        </>
       )}
       <AchievementDialog open={dlg !== null} item={dlg?.item} onClose={() => setDlg(null)} />
       <Menu anchor={menu?.anchor ?? null} open={menu !== null} onClose={() => setMenu(null)} label="Achievement actions" align="end">
@@ -179,4 +149,3 @@ export function AchievementsPage() {
     </>
   );
 }
-

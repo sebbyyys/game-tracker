@@ -1,14 +1,20 @@
-import { Filter, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { useVirtualizer } from "@tanstack/react-virtual";
+import { ArrowDown, ArrowUp, Filter, X } from "lucide-react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { Menu } from "./Menu.tsx";
 import { Icon } from "./ui.tsx";
 import { usePhone } from "../lib/use-media.ts";
+import "../styles/table.css";
 
 /**
  * The one table component every section uses (direction D "sheet" table):
  * sticky header, frozen leading columns, click-to-sort, funnel filters per column with removable chips,
  * multi-select with Space/x, ↑/↓/j/k keyboard movement, Enter or click opens a row, Esc clears,
  * and a status line (row count, selection, sums).
+ *
+ * Rows are memoized: a row re-renders only when its own data, selection or keyboard state changes, so pass stable `columns`
+ * (useMemo) and let the table read the latest `getId` / `onOpen` / `rowClassName` itself. With a `card` renderer the phone
+ * layout is a stacked list of card rows (no horizontal scroll) instead of the table.
  */
 export interface Column<T> {
   id: string;
@@ -29,7 +35,7 @@ export interface Column<T> {
   align?: "right";
   /** Frozen at the left while scrolling sideways (needs width). Frozen columns must come first. */
   frozen?: boolean;
-  /** Hidden below 760px. */
+  /** Not rendered below 760px (the column is left out of the DOM, not hidden with CSS). */
   hideOnPhone?: boolean;
   className?: string;
 }
@@ -48,9 +54,13 @@ export interface TableContext<T> {
   /** Active facet values per column id. */
   filters: Record<string, string[]>;
   setFilter: (columnId: string, values: string[]) => void;
+  /** Drop every column facet filter. */
+  clearFilters: () => void;
   /** Facet columns with their distinct values and counts, for building filter UI outside the header (phone sheet). */
   facets: { id: string; name: string; label?: (v: string) => ReactNode; options: [value: string, count: number][] }[];
 }
+
+const collator = new Intl.Collator("en-GB", { numeric: true });
 
 /** Distinct facet values with counts, in the column's order (or natural order). */
 function facetCounts<T>(col: Column<T>, rows: T[]): [string, number][] {
@@ -60,12 +70,74 @@ function facetCounts<T>(col: Column<T>, rows: T[]): [string, number][] {
     for (const x of Array.isArray(v) ? v : [v]) m.set(x, (m.get(x) ?? 0) + 1);
   }
   const order = col.filter!.order;
-  return [...m.entries()].sort((a, b) =>
-    order ? (order.indexOf(a[0]) + 1 || 999) - (order.indexOf(b[0]) + 1 || 999) : a[0].localeCompare(b[0], "en-GB", { numeric: true }),
-  );
+  return [...m.entries()].sort((a, b) => (order ? (order.indexOf(a[0]) + 1 || 999) - (order.indexOf(b[0]) + 1 || 999) : collator.compare(a[0], b[0])));
 }
 
 const facetName = <T,>(col: Column<T>) => col.filter?.name ?? col.header;
+const C0_STYLE: CSSProperties = { left: 0 };
+
+interface Meta<T> {
+  id: string;
+  cls: string;
+  style?: CSSProperties;
+  cell: (row: T) => ReactNode;
+}
+
+interface RowProps<T> {
+  r: T;
+  id: number | string;
+  isSel: boolean;
+  isActive: boolean;
+  /** 1-based row number for assistive tech (rows outside the window are not in the DOM). */
+  ri?: number;
+  selectable: boolean;
+  metas: Meta<T>[];
+  className: string;
+  onToggle: (id: number | string) => void;
+  onRowClick: (row: T, e: MouseEvent<HTMLElement>) => void;
+}
+
+const Row = memo(function Row<T>({ r, id, isSel, isActive, ri, selectable, metas, className, onToggle, onRowClick }: RowProps<T>) {
+  return (
+    <tr data-id={id} aria-rowindex={ri} className={`${isSel ? "sel " : ""}${isActive ? "kb " : ""}${className}`} aria-selected={selectable ? isSel : undefined} onClick={(e) => onRowClick(r, e)}>
+      {selectable ? (
+        <td className="fz c0" style={C0_STYLE}>
+          <input type="checkbox" className="cb" checked={isSel} onChange={() => onToggle(id)} aria-label="Select row" />
+        </td>
+      ) : null}
+      {metas.map((m) => (
+        <td key={m.id} className={m.cls} style={m.style}>
+          {m.cell(r)}
+        </td>
+      ))}
+    </tr>
+  );
+}) as <T>(p: RowProps<T>) => ReactNode;
+
+interface CardProps<T> {
+  r: T;
+  id: number | string;
+  isSel: boolean;
+  selectable: boolean;
+  card: (row: T, open: (row: T) => void) => ReactNode;
+  className: string;
+  onToggle: (id: number | string) => void;
+  onRowClick: (row: T, e: MouseEvent<HTMLElement>) => void;
+  open: (row: T) => void;
+}
+
+const CardRow = memo(function CardRow<T>({ r, id, isSel, selectable, card, className, onToggle, onRowClick, open }: CardProps<T>) {
+  return (
+    <li className={`cr${isSel ? " sel" : ""}${selectable ? " selectable" : ""} ${className}`} data-id={id} onClick={(e) => onRowClick(r, e)}>
+      {selectable ? (
+        <label className="cr-chk">
+          <input type="checkbox" className="cb" checked={isSel} onChange={() => onToggle(id)} aria-label="Select row" />
+        </label>
+      ) : null}
+      {card(r, open)}
+    </li>
+  );
+}) as <T>(p: CardProps<T>) => ReactNode;
 
 export function DataTable<T>({
   rows,
@@ -76,6 +148,7 @@ export function DataTable<T>({
   onOpen,
   initialSort,
   roomy = false,
+  density,
   minWidth = 900,
   empty,
   toolbar,
@@ -84,6 +157,11 @@ export function DataTable<T>({
   fill = true,
   rowClassName,
   search,
+  card,
+  loading = false,
+  skeletonRows = 24,
+  skeletonArt,
+  virtual,
 }: {
   rows: T[];
   columns: Column<T>[];
@@ -92,7 +170,10 @@ export function DataTable<T>({
   selectable?: boolean;
   onOpen?: (row: T) => void;
   initialSort?: SortState;
+  /** Same as `density="comfortable"`. */
   roomy?: boolean;
+  /** Row height: compact 36, comfortable 48. Without it, `roomy` picks 46 and the default is 36. */
+  density?: "comfortable" | "compact";
   minWidth?: number;
   empty?: ReactNode;
   toolbar?: (ctx: TableContext<T>) => ReactNode;
@@ -104,14 +185,34 @@ export function DataTable<T>({
   rowClassName?: (row: T) => string | undefined;
   /** Text filter applied before facets (e.g. a title search box owned by the page). */
   search?: (row: T) => boolean;
+  /** Phone layout: the content of one card row (art, title, key facts, actions). `open` opens the row. Omit to keep the table on phone. */
+  card?: (row: T, open: (row: T) => void) => ReactNode;
+  /** Show skeleton rows of the final row height instead of the body (reserves the loaded height, so nothing shifts). */
+  loading?: boolean;
+  skeletonRows?: number;
+  /** Width of a game-art placeholder in the first column of a skeleton row. */
+  skeletonArt?: number;
+  /**
+   * Windowing for long lists: only the rows in (or near) view are mounted, between two spacer rows, so sorting, selecting and filtering
+   * stay cheap however many rows there are. Needs fixed pixel heights (row and header, as set by the density classes). Only kicks in
+   * above 50 rows; the browser's find-in-page can't see rows that are not mounted.
+   */
+  virtual?: { row: number; head: number };
 }) {
+  const phone = usePhone();
+  const cards = phone && card != null;
   const [sort, setSort] = useState<SortState | undefined>(initialSort);
   const [filters, setFilters] = useState<Record<string, string[]>>({});
-  const [selectedIds, setSelectedIds] = useState<Set<number | string>>(new Set());
+  const [selectedIds, setSelectedIds] = useState<Set<number | string>>(() => new Set());
   const [active, setActive] = useState(-1);
   const [menu, setMenu] = useState<{ col: Column<T>; anchor: HTMLElement } | null>(null);
   const [scrolled, setScrolled] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
+  const scrollToActive = useRef(false);
+
+  // Latest props, read by stable callbacks so rows are not invalidated by inline lambdas.
+  const latest = useRef({ getId, onOpen, rowClassName });
+  latest.current = { getId, onOpen, rowClassName };
 
   const visible = useMemo(() => {
     let out = search ? rows.filter(search) : rows;
@@ -127,62 +228,109 @@ export function DataTable<T>({
       const col = columns.find((c) => c.id === sort.id);
       if (col?.sort) {
         const get = col.sort;
-        out = [...out].sort((a, b) => {
-          const x = get(a);
-          const y = get(b);
+        const keyed = out.map((r) => [r, get(r)] as const);
+        keyed.sort((a, b) => {
+          const x = a[1];
+          const y = b[1];
           if (x == null && y == null) return 0;
           if (x == null) return 1;
           if (y == null) return -1;
-          const cmp = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), "en-GB", { numeric: true });
+          const cmp = typeof x === "number" && typeof y === "number" ? x - y : collator.compare(String(x), String(y));
           return sort.desc ? -cmp : cmp;
         });
+        out = keyed.map((k) => k[0]);
       }
     }
     return out;
   }, [rows, columns, filters, sort, search]);
+  const visibleRef = useRef(visible);
+  visibleRef.current = visible;
+  const windowed = virtual != null && !loading && !(phone && card != null) && visible.length > 50;
+  const virt = useVirtualizer({
+    count: windowed ? visible.length : 0,
+    getScrollElement: () => wrapRef.current,
+    estimateSize: () => virtual?.row ?? 48,
+    overscan: 5,
+    scrollMargin: virtual?.head ?? 0,
+    scrollPaddingStart: virtual?.head ?? 0,
+  });
+  const virtRef = useRef(virt);
+  virtRef.current = virt;
 
   // Keep selection to rows that still exist.
   useEffect(() => {
     setSelectedIds((s) => {
-      const ids = new Set(rows.map(getId));
+      if (s.size === 0) return s;
+      const ids = new Set(rows.map(latest.current.getId));
       const next = new Set([...s].filter((id) => ids.has(id)));
       return next.size === s.size ? s : next;
     });
-  }, [rows, getId]);
+  }, [rows]);
 
   useEffect(() => {
     if (active >= visible.length) setActive(visible.length - 1);
   }, [visible.length, active]);
 
-  const selected = useMemo(() => rows.filter((r) => selectedIds.has(getId(r))), [rows, selectedIds, getId]);
-  const toggle = (row: T) =>
-    setSelectedIds((s) => {
-      const n = new Set(s);
-      const id = getId(row);
-      if (n.has(id)) n.delete(id);
-      else n.add(id);
-      return n;
-    });
+  // Arrow keys keep the keyboard row in view (the sticky header is allowed for with scroll-padding).
+  useEffect(() => {
+    if (!scrollToActive.current) return;
+    scrollToActive.current = false;
+    if (windowed) virtRef.current.scrollToIndex(active, { align: "auto" });
+    else wrapRef.current?.querySelector<HTMLElement>("tbody tr.kb")?.scrollIntoView({ block: "nearest" });
+  }, [active, windowed]);
+
+  const selected = useMemo(() => (selectedIds.size === 0 ? [] : rows.filter((r) => selectedIds.has(latest.current.getId(r)))), [rows, selectedIds]);
+  const onToggle = useCallback(
+    (id: number | string) =>
+      setSelectedIds((s) => {
+        const n = new Set(s);
+        if (n.has(id)) n.delete(id);
+        else n.add(id);
+        return n;
+      }),
+    [],
+  );
   const allVisibleSelected = visible.length > 0 && visible.every((r) => selectedIds.has(getId(r)));
   const someSelected = selectedIds.size > 0 && !allVisibleSelected;
+  const toggleAll = () =>
+    setSelectedIds((s) => {
+      const n = new Set(s);
+      if (allVisibleSelected) visible.forEach((r) => n.delete(getId(r)));
+      else visible.forEach((r) => n.add(getId(r)));
+      return n;
+    });
+
+  const shownColumns = useMemo(() => (phone ? columns.filter((c) => !c.hideOnPhone) : columns), [columns, phone]);
 
   // Left offsets for frozen columns.
   const leftOf = useMemo(() => {
     const m = new Map<string, number>();
     let x = selectable ? 40 : 0;
-    for (const c of columns) {
+    for (const c of shownColumns) {
       if (!c.frozen) break;
       m.set(c.id, x);
       x += c.width ?? 120;
     }
     return m;
-  }, [columns, selectable]);
+  }, [shownColumns, selectable]);
   const lastFrozen = [...leftOf.keys()].pop();
+
+  const metas = useMemo<Meta<T>[]>(
+    () =>
+      shownColumns.map((c) => ({
+        id: c.id,
+        cls: [c.align === "right" ? "n" : "", leftOf.has(c.id) ? "fz" : "", c.id === lastFrozen ? "fz-last" : "", c.className ?? ""].filter(Boolean).join(" "),
+        style: leftOf.has(c.id) ? { left: leftOf.get(c.id) } : undefined,
+        cell: c.cell,
+      })),
+    [shownColumns, leftOf, lastFrozen],
+  );
 
   const chips = Object.entries(filters)
     .filter(([, v]) => v.length)
     .map(([id, vals]) => {
-      const col = columns.find((c) => c.id === id)!;
+      const col = columns.find((c) => c.id === id);
+      if (!col) return null;
       return (
         <span className="fchip" key={id}>
           {facetName(col)}: <b>{vals.map((v) => (col.filter?.label ? col.filter.label(v) : v)).reduce<ReactNode[]>((acc, x, i) => (i ? [...acc, ", ", x] : [x]), [])}</b>
@@ -193,29 +341,39 @@ export function DataTable<T>({
       );
     });
   const searched = useMemo(() => (search ? rows.filter(search) : rows), [rows, search]);
+  const facets = useMemo(
+    () => columns.filter((c) => c.filter).map((c) => ({ id: c.id, name: facetName(c), label: c.filter!.label, options: facetCounts(c, searched) })),
+    [columns, searched],
+  );
+  const clearSelection = useCallback(() => setSelectedIds(new Set()), []);
+  const setFilter = useCallback((id: string, values: string[]) => setFilters((f) => ({ ...f, [id]: values })), []);
+  const clearFilters = useCallback(() => setFilters({}), []);
   const ctx: TableContext<T> = {
     rows: visible,
     selected,
-    clearSelection: () => setSelectedIds(new Set()),
+    clearSelection,
     chips: chips.length ? <>{chips}</> : null,
     filtersActive: chips.length > 0,
     filters,
-    setFilter: (id, values) => setFilters((f) => ({ ...f, [id]: values })),
-    facets: columns
-      .filter((c) => c.filter)
-      .map((c) => ({ id: c.id, name: facetName(c), label: c.filter!.label, options: facetCounts(c, searched) })),
+    setFilter,
+    clearFilters,
+    facets,
   };
+
+  const open = useCallback((row: T) => latest.current.onOpen?.(row), []);
+  const onRowClick = useCallback((row: T, e: MouseEvent<HTMLElement>) => {
+    setActive(visibleRef.current.indexOf(row));
+    if ((e.target as HTMLElement).closest("button, a, input, select, label, .no-open")) return;
+    latest.current.onOpen?.(row);
+  }, []);
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const t = e.target as HTMLElement;
     if (t.closest("input, select, textarea, button, a") && t !== wrapRef.current) return;
     const move = (d: number) => {
       e.preventDefault();
-      setActive((i) => {
-        const n = Math.max(0, Math.min(visible.length - 1, (i < 0 ? -1 : i) + d));
-        wrapRef.current?.querySelector<HTMLElement>(`tbody tr[data-i="${n}"]`)?.scrollIntoView({ block: "nearest" });
-        return n;
-      });
+      scrollToActive.current = true;
+      setActive((i) => Math.max(0, Math.min(visible.length - 1, (i < 0 ? -1 : i) + d)));
     };
     if (e.key === "ArrowDown" || e.key === "j") move(1);
     else if (e.key === "ArrowUp" || e.key === "k") move(-1);
@@ -223,10 +381,10 @@ export function DataTable<T>({
     else if (e.key === "End") move(visible.length);
     else if ((e.key === " " || e.key === "x") && selectable && visible[active]) {
       e.preventDefault();
-      toggle(visible[active]);
+      onToggle(getId(visible[active]!));
     } else if (e.key === "Enter" && onOpen && visible[active]) {
       e.preventDefault();
-      onOpen(visible[active]);
+      onOpen(visible[active]!);
     } else if (e.key === "Escape") {
       if (selectedIds.size) setSelectedIds(new Set());
       else setActive(-1);
@@ -234,44 +392,119 @@ export function DataTable<T>({
   };
 
   // Never squeeze a column without a fixed width (e.g. Title) below a readable width: the table scrolls sideways instead.
-  const phone = usePhone();
   const tableMin = useMemo(() => {
-    const shown = columns.filter((c) => !(phone && c.hideOnPhone));
-    const fixed = shown.reduce((s, c) => s + (c.width ?? 0), selectable ? 40 : 0);
-    const autos = shown.filter((c) => c.width == null).length;
+    const fixed = shownColumns.reduce((s, c) => s + (c.width ?? 0), selectable ? 40 : 0);
+    const autos = shownColumns.filter((c) => c.width == null).length;
     return Math.max(minWidth, fixed + autos * (phone ? 160 : 220));
-  }, [columns, phone, selectable, minWidth]);
+  }, [shownColumns, phone, selectable, minWidth]);
 
-  const thStyle = (c: Column<T>): CSSProperties | undefined => (leftOf.has(c.id) ? { left: leftOf.get(c.id) } : undefined);
-  const cls = (c: Column<T>, extra = "") =>
-    [c.align === "right" ? "n" : "", leftOf.has(c.id) ? "fz" : "", c.id === lastFrozen ? "fz-last" : "", c.hideOnPhone ? "hide-sm" : "", c.className ?? "", extra]
-      .filter(Boolean)
-      .join(" ");
+  const sortHeader = (c: Column<T>) => () =>
+    setSort((s) => (s?.id !== c.id ? { id: c.id, desc: c.align === "right" } : s.desc === (c.align === "right") ? { id: c.id, desc: !s.desc } : undefined));
 
+  const rowKey = (r: T) => latest.current.getId(r);
+  const statusEl = loading ? <div className="status" /> : status ? <div className="status">{status(ctx)}</div> : null;
+  const panelCls = `tpanel${fill && !cards ? " fill" : ""}${cards ? " cards" : ""}${loading ? " loading" : ""}`;
+  const rowCls = (r: T) => `${onOpen ? "clickable " : ""}${rowClassName?.(r) ?? ""}`.trim();
+
+  if (cards) {
+    const sortable = columns.filter((c) => c.sort);
+    return (
+      <>
+        {toolbar ? toolbar(ctx) : null}
+        <div className={panelCls}>
+          <div className="cl-bar">
+            {selectable ? (
+              <label className="cr-chk">
+                <input
+                  type="checkbox"
+                  className="cb"
+                  aria-label="Select all shown rows"
+                  checked={allVisibleSelected}
+                  ref={(el) => {
+                    if (el) el.indeterminate = someSelected;
+                  }}
+                  onChange={toggleAll}
+                />
+              </label>
+            ) : null}
+            <label className="cl-sort">
+              <span>Sort by</span>
+              <select
+                aria-label="Sort by"
+                value={sort?.id ?? ""}
+                onChange={(e: ChangeEvent<HTMLSelectElement>) => {
+                  const c = sortable.find((x) => x.id === e.target.value);
+                  setSort(c ? { id: c.id, desc: c.align === "right" } : undefined);
+                }}
+              >
+                <option value="">Default order</option>
+                {sortable.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.header}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {sort ? (
+              <button type="button" className="ibtn2 cl-dir" aria-label={sort.desc ? "Sorted descending, switch to ascending" : "Sorted ascending, switch to descending"} onClick={() => setSort({ ...sort, desc: !sort.desc })}>
+                <Icon icon={sort.desc ? ArrowDown : ArrowUp} />
+              </button>
+            ) : null}
+          </div>
+          <ul className="cl" aria-label={label}>
+            {loading
+              ? Array.from({ length: Math.min(skeletonRows, 12) }, (_, i) => (
+                  <li className="cr skr" key={i} aria-hidden="true">
+                    <span className="skel sk-art" />
+                    <span className="sk-lines">
+                      <span className="skel" style={{ width: `${60 - (i % 3) * 10}%` }} />
+                      <span className="skel" style={{ width: "40%" }} />
+                    </span>
+                  </li>
+                ))
+              : visible.length === 0
+                ? <li className="cl-empty">{empty ?? "Nothing matches these filters."}</li>
+                : visible.map((r) => {
+                    const id = rowKey(r);
+                    return <CardRow<T> key={id} r={r} id={id} isSel={selectedIds.has(id)} selectable={selectable} card={card} className={rowCls(r)} onToggle={onToggle} onRowClick={onRowClick} open={open} />;
+                  })}
+          </ul>
+          {statusEl}
+        </div>
+        {after ? after(ctx) : null}
+      </>
+    );
+  }
+
+  const dens = density ?? (roomy ? "comfortable" : undefined);
   return (
     <>
       {toolbar ? toolbar(ctx) : null}
-      <div className={`tpanel${fill ? " fill" : ""}`}>
+      <div className={panelCls}>
         <div
           ref={wrapRef}
           className={`tw${scrolled ? " scrolled" : ""}`}
           tabIndex={0}
           role="region"
           aria-label={`${label}. Arrow keys or j and k move${selectable ? ", space selects" : ""}${onOpen ? ", Enter opens" : ""}.`}
+          aria-busy={loading || undefined}
           onKeyDown={onKeyDown}
-          onScroll={(e) => setScrolled((e.target as HTMLElement).scrollLeft > 0)}
+          onScroll={(e) => {
+            const s = (e.target as HTMLElement).scrollLeft > 0;
+            setScrolled((v) => (v === s ? v : s));
+          }}
         >
-          <table className={`sheet${roomy ? " roomy" : ""}`} style={{ minWidth: tableMin }} aria-rowcount={visible.length}>
+          <table className={`sheet${dens === "comfortable" ? " roomy" : ""}${dens === "compact" ? " compact" : ""}`} style={{ minWidth: tableMin }} aria-rowcount={loading ? undefined : visible.length}>
             <colgroup>
               {selectable ? <col style={{ width: 40 }} /> : null}
-              {columns.map((c) => (
-                <col key={c.id} className={c.hideOnPhone ? "hide-sm" : undefined} style={c.width ? { width: c.width } : undefined} />
+              {shownColumns.map((c) => (
+                <col key={c.id} style={c.width ? { width: c.width } : undefined} />
               ))}
             </colgroup>
             <thead>
               <tr>
                 {selectable ? (
-                  <th className="fz c0" style={{ left: 0 }}>
+                  <th className="fz c0" style={C0_STYLE}>
                     <input
                       type="checkbox"
                       className="cb"
@@ -280,30 +513,19 @@ export function DataTable<T>({
                       ref={(el) => {
                         if (el) el.indeterminate = someSelected;
                       }}
-                      onChange={() =>
-                        setSelectedIds((s) => {
-                          const n = new Set(s);
-                          if (allVisibleSelected) visible.forEach((r) => n.delete(getId(r)));
-                          else visible.forEach((r) => n.add(getId(r)));
-                          return n;
-                        })
-                      }
+                      onChange={toggleAll}
                     />
                   </th>
                 ) : null}
-                {columns.map((c) => {
+                {shownColumns.map((c, i) => {
                   const sorted = sort?.id === c.id ? (sort.desc ? "descending" : "ascending") : undefined;
                   const fOn = (filters[c.id]?.length ?? 0) > 0;
+                  const m = metas[i]!;
                   return (
-                    <th key={c.id} className={cls(c)} style={thStyle(c)} aria-sort={sorted ?? (c.sort ? "none" : undefined)} scope="col">
+                    <th key={c.id} className={m.cls} style={m.style} aria-sort={sorted ?? (c.sort ? "none" : undefined)} scope="col">
                       <div className={`th-in${c.align === "right" ? " n" : ""}`}>
                         {c.sort ? (
-                          <button
-                            className="sort"
-                            onClick={() =>
-                              setSort((s) => (s?.id !== c.id ? { id: c.id, desc: c.align === "right" } : s.desc === (c.align === "right") ? { id: c.id, desc: !s.desc } : undefined))
-                            }
-                          >
+                          <button className="sort" onClick={sortHeader(c)}>
                             {c.header}
                             <span className="ar" aria-hidden>
                               {sorted === "ascending" ? "↑" : sorted === "descending" ? "↓" : ""}
@@ -313,12 +535,7 @@ export function DataTable<T>({
                           <span style={{ padding: "0 5px" }}>{c.header}</span>
                         )}
                         {c.filter ? (
-                          <button
-                            className={`funnel${fOn ? " on" : ""}`}
-                            aria-label={`Filter ${facetName(c)}`}
-                            aria-haspopup="menu"
-                            onClick={(e) => setMenu({ col: c, anchor: e.currentTarget })}
-                          >
+                          <button className={`funnel${fOn ? " on" : ""}`} aria-label={`Filter ${facetName(c)}`} aria-haspopup="menu" onClick={(e) => setMenu({ col: c, anchor: e.currentTarget })}>
                             <Icon icon={Filter} />
                           </button>
                         ) : null}
@@ -329,44 +546,51 @@ export function DataTable<T>({
               </tr>
             </thead>
             <tbody>
-              {visible.length === 0 ? (
+              {loading ? (
+                Array.from({ length: skeletonRows }, (_, i) => (
+                  <tr className="skr" key={i} aria-hidden="true">
+                    {selectable ? <td className="fz c0" style={C0_STYLE} /> : null}
+                    {shownColumns.map((c, j) => (
+                      <td key={c.id} className={metas[j]!.cls} style={metas[j]!.style}>
+                        {j === 0 && skeletonArt ? (
+                          <span className="ttl">
+                            <span className="skel" style={{ width: skeletonArt, aspectRatio: "460 / 215", flex: "none" }} />
+                            <span className="skel" style={{ height: 12, width: `${55 - (i % 4) * 8}%` }} />
+                          </span>
+                        ) : c.header ? (
+                          <span className="skel" style={{ height: 12, width: c.width ? Math.max(24, c.width - 36) : "50%", display: "inline-block", verticalAlign: "middle" }} />
+                        ) : null}
+                      </td>
+                    ))}
+                  </tr>
+                ))
+              ) : visible.length === 0 ? (
                 <tr className="empty-row">
-                  <td colSpan={columns.length + (selectable ? 1 : 0)}>{empty ?? "Nothing matches these filters."}</td>
+                  <td colSpan={shownColumns.length + (selectable ? 1 : 0)}>{empty ?? "Nothing matches these filters."}</td>
                 </tr>
               ) : (
-                visible.map((r, i) => {
-                  const id = getId(r);
-                  const isSel = selectedIds.has(id);
-                  return (
-                    <tr
-                      key={id}
-                      data-i={i}
-                      className={[isSel ? "sel" : "", i === active ? "kb" : "", onOpen ? "clickable" : "", rowClassName?.(r) ?? ""].filter(Boolean).join(" ")}
-                      aria-selected={selectable ? isSel : undefined}
-                      onClick={(e) => {
-                        setActive(i);
-                        if ((e.target as HTMLElement).closest("button, a, input, select, label, .no-open")) return;
-                        onOpen?.(r);
-                      }}
-                    >
-                      {selectable ? (
-                        <td className="fz c0" style={{ left: 0 }}>
-                          <input type="checkbox" className="cb" checked={isSel} onChange={() => toggle(r)} aria-label="Select row" />
-                        </td>
-                      ) : null}
-                      {columns.map((c) => (
-                        <td key={c.id} className={cls(c)} style={thStyle(c)}>
-                          {c.cell(r)}
-                        </td>
-                      ))}
-                    </tr>
-                  );
-                })
+                (() => {
+                  const items = windowed ? virt.getVirtualItems() : null;
+                  const from = items?.[0]?.index ?? 0;
+                  const to = items ? (items[items.length - 1]?.index ?? -1) + 1 : visible.length;
+                  const top = items ? from * virtual!.row : 0;
+                  const bottom = items ? (visible.length - to) * virtual!.row : 0;
+                  const span = shownColumns.length + (selectable ? 1 : 0);
+                  const out: ReactNode[] = [];
+                  if (top > 0) out.push(<tr className="vs" key="vs-top" aria-hidden="true"><td colSpan={span} style={{ height: top }} /></tr>);
+                  for (let i = from; i < to; i++) {
+                    const r = visible[i]!;
+                    const id = rowKey(r);
+                    out.push(<Row<T> key={id} r={r} id={id} ri={windowed ? i + 2 : undefined} isSel={selectedIds.has(id)} isActive={i === active} selectable={selectable} metas={metas} className={rowCls(r)} onToggle={onToggle} onRowClick={onRowClick} />);
+                  }
+                  if (bottom > 0) out.push(<tr className="vs" key="vs-bottom" aria-hidden="true"><td colSpan={span} style={{ height: bottom }} /></tr>);
+                  return out;
+                })()
               )}
             </tbody>
           </table>
         </div>
-        {status ? <div className="status">{status(ctx)}</div> : null}
+        {statusEl}
       </div>
       {after ? after(ctx) : null}
       {menu ? (
@@ -405,12 +629,7 @@ function FilterMenu<T>({
       <div style={{ maxHeight: 300, overflow: "auto" }}>
         {counts.map(([v, n]) => (
           <label key={v} className="opt">
-            <input
-              type="checkbox"
-              className="cb"
-              checked={value.includes(v)}
-              onChange={(e) => onChange(e.target.checked ? [...value, v] : value.filter((x) => x !== v))}
-            />
+            <input type="checkbox" className="cb" checked={value.includes(v)} onChange={(e) => onChange(e.target.checked ? [...value, v] : value.filter((x) => x !== v))} />
             {col.filter!.label ? col.filter!.label(v) : v}
             <span className="ct2">{n}</span>
           </label>

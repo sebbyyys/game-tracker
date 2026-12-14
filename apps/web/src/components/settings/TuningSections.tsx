@@ -1,8 +1,8 @@
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Icon } from "../ui.tsx";
 import type { Settings } from "../../lib/types.ts";
-import { NumField, Section, SaveBar, num, useSettingsSave } from "./common.tsx";
+import { NumField, Section, num, useSettingsSlice, type Slice } from "./common.tsx";
 
 /** Each section edits a draft of its own slice of the settings and saves just that slice. */
 function useDraft<T>(source: T) {
@@ -13,25 +13,30 @@ function useDraft<T>(source: T) {
   return { draft, setDraft, dirty, reset: () => setDraft(source) };
 }
 
+/** Wire a draft into the page-level unsaved-changes bar. */
+function useSlice<T>(id: string, label: string, d: ReturnType<typeof useDraft<T>>, patch: (draft: T) => Partial<Settings> | string) {
+  const slice: Slice = { label, dirty: d.dirty, reset: d.reset, patch: () => patch(d.draft) };
+  return useSettingsSlice(id, slice);
+}
+
 const bad = (what: string) => `Enter a number for ${what}.`;
 
 export function GoalsSection({ s }: { s: Settings }) {
   const src = { yearlyGoal: String(s.yearlyGoal), hoursPerWeek: String(s.hoursPerWeek), follow: s.statsYear == null, statsYear: String(s.statsYear ?? new Date().getFullYear()), quick: String(s.quickWinUnderHours), stale: String(s.staleAfterDays) };
-  const { draft: d, setDraft, dirty, reset } = useDraft(src);
-  const { save, busy, error, setError } = useSettingsSave();
+  const draft = useDraft(src);
+  const { draft: d, setDraft } = draft;
   const set = (p: Partial<typeof src>) => setDraft({ ...d, ...p });
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
+  const { save } = useSlice("goals", "Goals and pace", draft, (d) => {
     const vals = { yearlyGoal: num(d.yearlyGoal), hoursPerWeek: num(d.hoursPerWeek), quickWinUnderHours: num(d.quick), staleAfterDays: num(d.stale) };
     const year = d.follow ? null : num(d.statsYear);
     const names: Record<string, string> = { yearlyGoal: "the yearly goal", hoursPerWeek: "hours per week", quickWinUnderHours: "the quick-win threshold", staleAfterDays: "the stale limit" };
-    for (const [k, v] of Object.entries(vals)) if (Number.isNaN(v)) return setError(bad(names[k]!));
-    if (year !== null && Number.isNaN(year)) return setError(bad("the stats year"));
-    await save({ ...vals, statsYear: year }, "Saved goals and pace.");
-  };
+    for (const [k, v] of Object.entries(vals)) if (Number.isNaN(v)) return bad(names[k]!);
+    if (year !== null && Number.isNaN(year)) return bad("the stats year");
+    return { ...vals, statsYear: year };
+  });
   return (
     <Section id="goals" title="Goals and pace" help="The yearly goal and weekly hours drive the dashboard's pace and forecasts.">
-      <form onSubmit={(e) => void submit(e)} className="st-form">
+      <form onSubmit={(e) => { e.preventDefault(); void save(); }} className="st-form">
         <div className="form-grid st-grid3">
           <NumField id="st-goal" label="Yearly goal (games)" value={d.yearlyGoal} onChange={(v) => set({ yearlyGoal: v })} />
           <NumField id="st-hpw" label="Hours per week" value={d.hoursPerWeek} onChange={(v) => set({ hoursPerWeek: v })} hint="How much you expect to play." />
@@ -46,7 +51,6 @@ export function GoalsSection({ s }: { s: Settings }) {
           <NumField id="st-quick" label="Quick win under (hours)" value={d.quick} onChange={(v) => set({ quick: v })} hint="Backlog games shorter than this count as quick wins." />
           <NumField id="st-stale" label="Stale after (days)" value={d.stale} onChange={(v) => set({ stale: v })} hint="Playing games untouched this long get flagged." />
         </div>
-        <SaveBar dirty={dirty} busy={busy} error={error} onReset={() => { reset(); setError(null); }} />
       </form>
     </Section>
   );
@@ -54,21 +58,20 @@ export function GoalsSection({ s }: { s: Settings }) {
 
 export function PickScoreSection({ s }: { s: Settings }) {
   const src = { pp: { High: String(s.priorityPoints.High), Medium: String(s.priorityPoints.Medium), Low: String(s.priorityPoints.Low), Unset: String(s.priorityPoints.Unset) }, buckets: s.lengthBuckets.map((b) => ({ label: b.label, from: String(b.fromHours), bonus: String(b.pickBonus) })) };
-  const { draft: d, setDraft, dirty, reset } = useDraft(src);
-  const { save, busy, error, setError } = useSettingsSave();
+  const draft = useDraft(src);
+  const { draft: d, setDraft } = draft;
   const setB = (i: number, p: Partial<(typeof src.buckets)[number]>) => setDraft({ ...d, buckets: d.buckets.map((b, j) => (j === i ? { ...b, ...p } : b)) });
   const sortB = () => setDraft({ ...d, buckets: [...d.buckets].sort((a, b) => num(a.from) - num(b.from) || 0) });
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
+  const { save } = useSlice("pick", "Pick score", draft, (d) => {
     const pp = { High: num(d.pp.High), Medium: num(d.pp.Medium), Low: num(d.pp.Low), Unset: num(d.pp.Unset) };
-    if (Object.values(pp).some(Number.isNaN)) return setError(bad("every priority"));
+    if (Object.values(pp).some(Number.isNaN)) return bad("every priority");
     const lengthBuckets = d.buckets.map((b) => ({ label: b.label, fromHours: num(b.from), pickBonus: num(b.bonus) }));
-    if (lengthBuckets.some((b) => Number.isNaN(b.fromHours) || Number.isNaN(b.pickBonus))) return setError(bad("each length bucket's hours and bonus"));
-    await save({ priorityPoints: pp, lengthBuckets }, "Saved pick score.");
-  };
+    if (lengthBuckets.some((b) => Number.isNaN(b.fromHours) || Number.isNaN(b.pickBonus))) return bad("each length bucket's hours and bonus");
+    return { priorityPoints: pp, lengthBuckets };
+  });
   return (
     <Section id="pick" title="Pick score" help="Up next ranks backlog games by priority points plus a bonus for how long they are.">
-      <form onSubmit={(e) => void submit(e)} className="st-form">
+      <form onSubmit={(e) => { e.preventDefault(); void save(); }} className="st-form">
         <h3 className="st-sub">Priority points</h3>
         <div className="form-grid st-grid4">
           {(["High", "Medium", "Low", "Unset"] as const).map((k) => (
@@ -94,7 +97,6 @@ export function PickScoreSection({ s }: { s: Settings }) {
         <button type="button" className="btn st-add" onClick={() => setDraft({ ...d, buckets: [...d.buckets, { label: "", from: String((Number(d.buckets.at(-1)?.from) || 0) + 25), bonus: "0" }] })}>
           <Icon icon={Plus} />Add bucket
         </button>
-        <SaveBar dirty={dirty} busy={busy} error={error} onReset={() => { reset(); setError(null); }} />
       </form>
     </Section>
   );
@@ -102,20 +104,19 @@ export function PickScoreSection({ s }: { s: Settings }) {
 
 export function BandsSection({ s }: { s: Settings }) {
   const src = { bands: s.scoreBands.map((b) => ({ label: b.label, from: String(b.fromScore) })), eras: s.releaseEras.map(String) };
-  const { draft: d, setDraft, dirty, reset } = useDraft(src);
-  const { save, busy, error, setError } = useSettingsSave();
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
+  const draft = useDraft(src);
+  const { draft: d, setDraft } = draft;
+  const { save } = useSlice("bands", "Score bands and eras", draft, (d) => {
     const scoreBands = d.bands.map((b) => ({ label: b.label, fromScore: num(b.from) }));
     const releaseEras = d.eras.map(num);
-    if (scoreBands.some((b) => Number.isNaN(b.fromScore))) return setError(bad("each score band's starting score"));
-    if (releaseEras.some(Number.isNaN)) return setError(bad("each era's start year"));
-    await save({ scoreBands, releaseEras }, "Saved score bands and eras.");
-  };
+    if (scoreBands.some((b) => Number.isNaN(b.fromScore))) return bad("each score band's starting score");
+    if (releaseEras.some(Number.isNaN)) return bad("each era's start year");
+    return { scoreBands, releaseEras };
+  });
   const sorted = useMemo(() => d.eras.length, [d.eras.length]);
   return (
     <Section id="bands" title="Score bands and release eras" help="Bands name your ratings on the Completed page. Eras group games by release year in charts.">
-      <form onSubmit={(e) => void submit(e)} className="st-form">
+      <form onSubmit={(e) => { e.preventDefault(); void save(); }} className="st-form">
         <div className="st-two">
           <div>
             <h3 className="st-sub">Score bands</h3>
@@ -152,15 +153,16 @@ export function BandsSection({ s }: { s: Settings }) {
             </button>
           </div>
         </div>
-        <SaveBar dirty={dirty} busy={busy} error={error} onReset={() => { reset(); setError(null); }} />
       </form>
     </Section>
   );
 }
 
 export function PlatformsSection({ s }: { s: Settings }) {
-  const { draft: list, setDraft: setList, dirty, reset } = useDraft(s.platforms);
-  const { save, busy, error, setError } = useSettingsSave();
+  const draft = useDraft(s.platforms);
+  const { draft: list, setDraft: setList } = draft;
+  const [error, setError] = useState<string | null>(null);
+  const { save } = useSlice("platforms", "Platforms", draft, (l) => ({ platforms: l.map((p) => p.trim()) }));
   const [next, setNext] = useState("");
   const move = (i: number, by: number) => {
     const a = [...list];
@@ -179,7 +181,7 @@ export function PlatformsSection({ s }: { s: Settings }) {
   };
   return (
     <Section id="platforms" title="Platforms" help="The choices offered when you add a game or start playing one.">
-      <form onSubmit={(e) => { e.preventDefault(); void save({ platforms: list.map((p) => p.trim()) }, "Saved platforms."); }} className="st-form">
+      <form onSubmit={(e) => { e.preventDefault(); void save(); }} className="st-form">
         <ul className="st-rows st-plat" aria-label="Platforms">
           {list.map((p, i) => (
             <li className="st-row st-p" key={i}>
@@ -194,7 +196,7 @@ export function PlatformsSection({ s }: { s: Settings }) {
           <input className="inp" aria-label="New platform" placeholder="Add a platform" value={next} onChange={(e) => setNext(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(); } }} />
           <button type="button" className="btn" onClick={add}><Icon icon={Plus} />Add</button>
         </div>
-        <SaveBar dirty={dirty} busy={busy} error={error} onReset={() => { reset(); setError(null); }} />
+        {error ? <p className="st-err" role="alert">{error}</p> : null}
       </form>
     </Section>
   );

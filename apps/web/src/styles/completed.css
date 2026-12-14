@@ -1,24 +1,68 @@
-/* Completed page: filter strip, month chart panel, score cell, pace flag. */
-.cp-strip { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
-.cp-strip .seg-ctl { margin-left: 0; flex-wrap: wrap; }
-.cp-strip .seg-ctl button { height: 30px; padding: 0 12px; font-size: 13px; }
-.cp-strip .srch-inp { margin-left: auto; width: 240px; max-width: 100%; }
-.cp-chart { margin-bottom: 14px; }
+/* Completed page: filter bar, month chart panel, score cell, pace flag, grid view. */
+.cp-chart { margin-bottom: var(--s-4); }
 .cp-chart .chart { height: 150px; }
-.score-btn { display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; border-radius: var(--r-sm); padding: 3px 5px; margin: 0 -5px; color: inherit; font: inherit; cursor: pointer; }
+.cp-chart .seg-ctl { margin-left: auto; }
+.cp-chart .seg-ctl button { height: 28px; }
+.cp-bar { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; margin-bottom: var(--s-3); }
+.cp-bar .srch-inp { width: 240px; max-width: 100%; height: 32px; }
+.cp-bar .dens { margin-left: auto; }
+.dens { margin-left: 0; }
+.dens button { display: grid; place-items: center; width: 34px; height: 30px; padding: 0; }
+.dens svg.i { width: 15px; height: 15px; }
+.cp-bar .fchip { height: 26px; border-color: color-mix(in srgb, var(--h-done) 35%, transparent); background: var(--t-done); color: color-mix(in srgb, var(--h-done) 55%, var(--text)); }
+.cp-bar .fchip b { color: var(--text); }
+
+.cp-table .sheet.roomy td { height: 48px; }
+.cp-table .sheet.roomy thead th { height: 40px; }
+.cp-table .sheet thead th { color: var(--text3); font-size: var(--fs-xs); font-weight: 500; }
+.cp-table .sheet thead .sort:hover { color: var(--text); background: none; }
+.cp-table .sheet thead th[aria-sort="ascending"] .sort, .cp-table .sheet thead th[aria-sort="descending"] .sort { color: var(--text); }
+.cp-table .sheet .fz-last { border-right: 0; }
+.cp-table .sheet .funnel:not(.on) { opacity: 0; transition: opacity var(--dur-fast) linear; }
+.cp-table .sheet thead th:hover .funnel, .cp-table .sheet .funnel:focus-visible { opacity: 1; }
+@media (hover: none) { .cp-table .sheet .funnel:not(.on) { opacity: 1; } }
+.cp-table .sheet .ttl { gap: var(--s-3); }
+.cp-table .sheet .ttl .gart { flex: none; }
+.cp-table .sheet td.n { color: var(--text); }
+
+.score-btn { position: relative; display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; border-radius: var(--r-sm); padding: 3px 5px; margin: 0 -5px; color: inherit; font: inherit; cursor: pointer; }
 .score-btn:hover { background: var(--inset); }
 .score-btn b { font-weight: 600; min-width: 1.2ch; }
 .score-btn .stars { margin-left: 0; }
-.pace-flag { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; font-size: 12px; color: var(--text2); border: 1px solid var(--line2); border-radius: var(--r-sm); padding: 0 5px; line-height: 17px; }
+/* Not scored yet: five empty stars, quiet until the row is hovered or the button focused. */
+.score-btn.unset .stars { opacity: .5; transition: opacity var(--dur-fast) linear; }
+.score-btn.unset .stars svg.off { fill: none; stroke: var(--text3); stroke-width: 1.6; }
+.cp-table tr:hover .score-btn.unset .stars, .score-btn.unset:hover .stars, .score-btn.unset:focus-visible .stars { opacity: 1; }
+.score-btn.unset:hover .stars svg.off { stroke: var(--star); }
+.pace { display: inline-flex; align-items: center; justify-content: flex-end; gap: var(--s-2); }
+.pace-flag { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-xs); color: var(--text2); border: 1px solid var(--line2); border-radius: var(--r-sm); padding: 0 5px; line-height: 17px; }
 .pace-flag svg.i { width: 12px; height: 12px; }
-.pace-flag.slow { color: var(--warn); border-color: var(--warn); }
-.ago { color: var(--text3); font-size: 12px; margin-left: 6px; }
+.pace-flag.slow { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 60%, transparent); }
 .badge100 { display: inline-flex; align-items: center; height: 18px; padding: 0 5px; border: 1px solid var(--line3); border-radius: var(--r-sm); font-size: 11px; font-weight: 600; color: var(--text2); flex: none; }
-@media (max-width: 760px) {
-  .cp-strip .srch-inp { margin-left: 0; width: 100%; }
-}
-@media (max-width: 760px) { .cp-table .sheet { min-width: 0 !important; } }
-@media (max-width: 760px) { .cp-table .ago { display: none; } }
-
 .score-cell { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
-.score-cell .rating-l { color: var(--text2); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; }
+.score-cell .rating-l { color: var(--text2); font-size: var(--fs-sm); overflow: hidden; text-overflow: ellipsis; }
+
+/* Grid view: art cards, newest first. */
+.cg { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--gap); }
+.cg-card { display: flex; flex-direction: column; gap: var(--s-2); width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: var(--r-panel); }
+.cg-card .gart { border-radius: var(--r-panel); }
+.cg-card:hover .cg-t .t { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line3); }
+.cg-card:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+.cg-t { display: flex; align-items: center; gap: var(--s-2); min-width: 0; padding: 0 2px; }
+.cg-t .t { font-weight: 560; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.cg-m { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); padding: 0 2px var(--s-2); color: var(--text2); font-size: var(--fs-sm); }
+.cg-s { display: inline-flex; align-items: center; gap: 6px; color: var(--text); }
+.cg-s b { font-weight: 600; }
+.cg-s .stars { margin-left: 0; }
+.cg-empty { color: var(--text2); padding: var(--s-5) 0; }
+
+@media (max-width: 760px) {
+  .cp-chart .ph { flex-wrap: wrap; }
+  .cp-bar { padding: 0; }
+  .cp-bar .srch-inp { flex: 1 1 140px; width: auto; height: 44px; font-size: 16px; }
+  .cp-bar .dens { margin-left: auto; }
+  .cp-bar .dens button { height: 40px; width: 44px; }
+  .cg { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-3); }
+  .cr .score-btn { position: relative; min-height: 28px; }
+  .cr .score-btn::after { content: ""; position: absolute; inset: -9px -6px; }
+}

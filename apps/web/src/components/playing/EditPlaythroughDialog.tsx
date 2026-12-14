@@ -2,12 +2,12 @@ import { useState } from "react";
 import { TARGETS, type Target } from "@gt/core";
 import { actions, useRunAction } from "../../lib/actions.ts";
 import { useDurationField } from "../../lib/duration-field.ts";
-import type { Game, Playthrough } from "../../lib/types.ts";
+import type { Playthrough, ViewGame } from "../../lib/types.ts";
 import { Dialog } from "../Dialog.tsx";
 import { DurationField } from "../DurationField.tsx";
 
 /** Edit target, started on, clock start, played and notes of an active playthrough. */
-export function EditPlaythroughDialog({ game, playthrough, today, onClose }: { game: Game; playthrough: Playthrough; today: string; onClose: () => void }) {
+export function EditPlaythroughDialog({ game, playthrough, today, onClose }: { game: ViewGame; playthrough: Playthrough; today: string; onClose: () => void }) {
   const [target, setTarget] = useState<Target>(playthrough.target);
   const [startedOn, setStartedOn] = useState(playthrough.startedOn ?? "");
   const clock = useDurationField(playthrough.clockStartMin);

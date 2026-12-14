@@ -1,8 +1,8 @@
 import { tagKey } from "@gt/core";
-import type { Game } from "../../lib/types.ts";
+import type { ViewGame } from "../../lib/types.ts";
 
 /** Distinct tags across some games with how many games use each (first spelling wins), most used first. */
-export function tagOptions(games: readonly Pick<Game, "tags">[]): { name: string; count: number }[] {
+export function tagOptions(games: readonly Pick<ViewGame, "tags">[]): { name: string; count: number }[] {
   const m = new Map<string, { name: string; count: number }>();
   for (const g of games)
     for (const t of g.tags ?? []) {
@@ -15,7 +15,7 @@ export function tagOptions(games: readonly Pick<Game, "tags">[]): { name: string
 }
 
 /** True when the game has any of the selected tags (or nothing is selected). */
-export function hasAnyTag(game: Pick<Game, "tags">, selected: readonly string[]): boolean {
+export function hasAnyTag(game: Pick<ViewGame, "tags">, selected: readonly string[]): boolean {
   if (selected.length === 0) return true;
   const want = new Set(selected.map(tagKey));
   return (game.tags ?? []).some((t) => want.has(tagKey(t)));

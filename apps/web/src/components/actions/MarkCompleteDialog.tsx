@@ -1,10 +1,14 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { RECOMMEND, type Recommend } from "@gt/core";
 import { actions, useRunAction } from "../../lib/actions.ts";
 import { useDurationField } from "../../lib/duration-field.ts";
-import type { Game, Playthrough } from "../../lib/types.ts";
+import type { Playthrough } from "../../lib/types.ts";
 import { Dialog } from "../Dialog.tsx";
 import { DurationField } from "../DurationField.tsx";
+import { GameSub, type DialogGame } from "./shared.tsx";
+
+const FLOURISH_MS = 560;
+const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** Now playing → Completed: date, hours (pre-filled), score, 100%, recommend, notes. */
 export function MarkCompleteDialog({
@@ -13,7 +17,7 @@ export function MarkCompleteDialog({
   today,
   onClose,
 }: {
-  game: Game | null;
+  game: DialogGame | null;
   playthrough?: Playthrough | null;
   today: string;
   onClose: () => void;
@@ -25,16 +29,19 @@ export function MarkCompleteDialog({
   const [recommend, setRecommend] = useState<Recommend | null>(null);
   const [notes, setNotes] = useState("");
   const { run, busy } = useRunAction();
+  const [done, setDone] = useState(false);
+  const timer = useRef<number>(0);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
   if (!game) return null;
   return (
     <Dialog
       open
       onClose={onClose}
       title="Mark complete"
-      sub={game.title}
+      sub={<GameSub game={game} />}
       width={540}
       onSubmit={async () => {
-        if (played.minutes === undefined) return;
+        if (played.minutes === undefined || done) return;
         const r = await run(
           () =>
             actions.complete(game.id, {
@@ -47,20 +54,25 @@ export function MarkCompleteDialog({
             }),
           `${game.title} marked complete.`,
         );
-        if (r) onClose();
+        if (!r) return;
+        // One quick check over the form, once; people who prefer less motion just get the close.
+        if (calm()) return onClose();
+        setDone(true);
+        timer.current = window.setTimeout(onClose, FLOURISH_MS);
       }}
       footer={
         <>
           <button type="button" className="btn" onClick={onClose}>
             Cancel
           </button>
-          <button className="btn primary" disabled={busy || played.minutes === undefined || !date}>
+          <button className="btn primary" disabled={busy || done || played.minutes === undefined || !date}>
             Mark complete
           </button>
         </>
       }
     >
-      <div className="form-grid">
+      <div className="mc-body" data-done={done || undefined}>
+      <div className="form-grid" inert={done}>
         <div className="field">
           <label htmlFor="cdate">Finished on</label>
           <input id="cdate" type="date" className="inp num" value={date} max={today} onChange={(e) => setDate(e.target.value)} />
@@ -70,9 +82,9 @@ export function MarkCompleteDialog({
           <span className="lbl" id="score-l">
             Score
           </span>
-          <div className="seg-ctl lg" role="group" aria-labelledby="score-l" style={{ marginLeft: 0, alignSelf: "flex-start", flexWrap: "wrap" }}>
+          <div className="seg-ctl lg act-seg act-score" role="group" aria-labelledby="score-l">
             {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
-              <button type="button" key={n} aria-pressed={score === n} onClick={() => setScore(score === n ? null : n)} className="num" style={{ minWidth: 34 }}>
+              <button type="button" key={n} aria-pressed={score === n} onClick={() => setScore(score === n ? null : n)} className="num">
                 {n}
               </button>
             ))}
@@ -83,7 +95,7 @@ export function MarkCompleteDialog({
           <span className="lbl" id="rec-l">
             Recommend
           </span>
-          <div className="seg-ctl lg" role="group" aria-labelledby="rec-l" style={{ marginLeft: 0, alignSelf: "flex-start" }}>
+          <div className="seg-ctl lg act-seg" role="group" aria-labelledby="rec-l">
             {RECOMMEND.map((r) => (
               <button type="button" key={r} aria-pressed={recommend === r} onClick={() => setRecommend(recommend === r ? null : r)}>
                 {r}
@@ -91,8 +103,8 @@ export function MarkCompleteDialog({
             ))}
           </div>
         </div>
-        <div className="field" style={{ justifyContent: "flex-end" }}>
-          <label className="check" style={{ height: 32 }}>
+        <div className="field act-check">
+          <label className="check">
             <input type="checkbox" checked={hundred} onChange={(e) => setHundred(e.target.checked)} /> Finished at 100%
           </label>
         </div>
@@ -100,6 +112,18 @@ export function MarkCompleteDialog({
           <label htmlFor="cnotes">Notes</label>
           <textarea id="cnotes" className="txa" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="What stood out?" />
         </div>
+      </div>
+      {done ? (
+        <div className="mc-done" role="status">
+          <span className="mc-badge" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <path d="M5 12.5l4.5 4.5L19 7.5" />
+            </svg>
+          </span>
+          <strong>Marked complete</strong>
+          <span>{score != null ? `${game.title}, ${score}/10` : game.title}</span>
+        </div>
+      ) : null}
       </div>
     </Dialog>
   );

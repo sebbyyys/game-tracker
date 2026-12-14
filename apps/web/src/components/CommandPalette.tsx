@@ -3,10 +3,15 @@ import { Search } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { formatDuration } from "@gt/core";
 import { SECTIONS, STATUS_HUE, STATUS_LABEL, hueVars } from "../lib/nav.ts";
-import { useGames } from "../lib/queries.ts";
+import { prefetchGameIndex, useGameIndex } from "../lib/queries.ts";
 import { toggleTheme } from "../lib/theme.ts";
+import type { GameIndexItem } from "../lib/types.ts";
 import { useGameDrawer } from "../router.tsx";
-import { Icon } from "./ui.tsx";
+import { GameArt } from "./GameArt.tsx";
+import { Icon, Kbd } from "./ui.tsx";
+
+/** Warm the games list when the search button is hovered or focused, so the palette opens with results ready. */
+export const prefetchPaletteGames = () => void prefetchGameIndex();
 
 interface Item {
   key: string;
@@ -15,28 +20,41 @@ interface Item {
   hint?: string;
   hue?: Parameters<typeof hueVars>[0];
   icon?: (typeof SECTIONS)[number]["icon"];
+  game?: GameIndexItem;
   run: () => void;
 }
 
-/** Ctrl/⌘K: jump to a section, open any game, or run a command. */
+/** Ctrl/⌘K: jump to a section, open any game, or run a command. The dialog is always mounted; its body (and the games fetch) only while open. */
 export function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
-  const [q, setQ] = useState("");
-  const [sel, setSel] = useState(0);
-  const navigate = useNavigate();
-  const drawer = useGameDrawer();
-  const games = useGames();
+  const [mounted, setMounted] = useState(false);
+  if (open && !mounted) setMounted(true);
 
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
-    if (open && !d.open) {
-      setQ("");
-      setSel(0);
-      d.showModal();
+    if (open && !d.open) d.showModal();
+    if (!open && d.open) {
+      d.close();
+      const t = setTimeout(() => setMounted(false), 160);
+      return () => clearTimeout(t);
     }
-    if (!open && d.open) d.close();
-  }, [open]);
+  }, [open, mounted]);
+
+  return (
+    <dialog ref={ref} className="pal" aria-label="Search" onClose={onClose} onClick={(e) => e.target === ref.current && onClose()}>
+      {mounted ? <PaletteBody onClose={onClose} /> : null}
+    </dialog>
+  );
+}
+
+function PaletteBody({ onClose }: { onClose: () => void }) {
+  const [q, setQ] = useState("");
+  const [sel, setSel] = useState(0);
+  const navigate = useNavigate();
+  const drawer = useGameDrawer();
+  const games = useGameIndex();
+  const listRef = useRef<HTMLUListElement>(null);
 
   const items = useMemo<Item[]>(() => {
     const needle = q.trim().toLowerCase();
@@ -56,18 +74,28 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
       { key: "c-wrapped", group: "Commands", label: "See your year in games (Wrapped)", run: () => void navigate({ to: "/wrapped" }) },
       { key: "c-activity", group: "Commands", label: "Open the activity log", run: () => void navigate({ to: "/activity" }) },
     ];
-    const gameItems: Item[] = (games.data ?? []).map((g) => ({
-      key: `g${g.id}`,
-      group: "Games",
-      label: g.title,
-      hint: `${STATUS_LABEL[g.status]}${g.hltbMainMin ? `, ${formatDuration(g.hltbMainMin)}` : ""}`,
-      hue: STATUS_HUE[g.status],
-      run: () => drawer.open(g.id),
-    }));
     if (!needle) return [...sections, ...commands];
     const match = (s: string) => s.toLowerCase().includes(needle);
-    return [...sections.filter((i) => match(i.label)), ...gameItems.filter((i) => match(i.label)).slice(0, 30), ...commands.filter((i) => match(i.label))];
+    const gameItems: Item[] = (games.data ?? [])
+      .filter((g) => match(g.title))
+      .slice(0, 30)
+      .map((g) => ({
+        key: `g${g.id}`,
+        group: "Games",
+        label: g.title,
+        hint: `${STATUS_LABEL[g.status]}${g.hltbMainMin ? `, ${formatDuration(g.hltbMainMin)}` : ""}`,
+        hue: STATUS_HUE[g.status],
+        game: g,
+        run: () => drawer.open(g.id),
+      }));
+    return [...sections.filter((i) => match(i.label)), ...gameItems, ...commands.filter((i) => match(i.label))];
   }, [q, games.data, navigate, drawer]);
+
+  // Keep the highlighted row in view; no animation (keyboard moves must feel instant).
+  useEffect(() => {
+    if (sel === 0) listRef.current?.scrollTo({ top: 0 });
+    else document.getElementById(`pal-${items[sel]?.key}`)?.scrollIntoView({ block: "nearest" });
+  }, [sel, items]);
 
   const run = (i: Item | undefined) => {
     if (!i) return;
@@ -77,13 +105,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
 
   let lastGroup = "";
   return (
-    <dialog
-      ref={ref}
-      className="pal"
-      aria-label="Search"
-      onClose={onClose}
-      onClick={(e) => e.target === ref.current && onClose()}
-    >
+    <>
       <div className="pal-field">
         <Icon icon={Search} />
         <input
@@ -91,8 +113,12 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
           value={q}
           placeholder="Search games, sections and commands"
           aria-label="Search"
+          role="combobox"
+          aria-expanded="true"
           aria-controls="pal-list"
           aria-activedescendant={items[sel] ? `pal-${items[sel].key}` : undefined}
+          autoComplete="off"
+          spellCheck={false}
           onChange={(e) => {
             setQ(e.target.value);
             setSel(0);
@@ -110,32 +136,62 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
             }
           }}
         />
-        <kbd>Esc</kbd>
+        <Kbd>Esc</Kbd>
       </div>
-      <ul id="pal-list" className="pal-list" role="listbox">
-        {items.length === 0 ? <li className="grp">No matches for “{q}”.</li> : null}
+      <ul id="pal-list" ref={listRef} className="pal-list" role="listbox" aria-label="Results">
+        {items.length === 0 ? <li className="pal-empty">{games.isPending ? "Searching…" : `No matches for “${q}”.`}</li> : null}
         {items.map((i, idx) => {
-          const head = i.group !== lastGroup ? <li className="grp" key={`h${i.group}`}>{i.group}</li> : null;
+          const head = i.group !== lastGroup ? <li className="grp" key={`h${i.group}`} role="presentation">{i.group}</li> : null;
           lastGroup = i.group;
           return [
             head,
-            <li key={i.key}>
+            <li key={i.key} role="presentation">
               <button
                 id={`pal-${i.key}`}
+                type="button"
                 role="option"
+                tabIndex={-1}
                 aria-selected={idx === sel}
                 style={i.hue ? hueVars(i.hue) : undefined}
-                onMouseMove={() => setSel(idx)}
+                onMouseMove={(e) => (e.movementX || e.movementY) && sel !== idx && setSel(idx)}
                 onClick={() => run(i)}
               >
-                {i.icon ? <Icon icon={i.icon} /> : <span className="dot" style={{ background: i.hue ? "var(--h)" : "var(--text3)" }} />}
+                {i.game ? (
+                  <span className="pal-ico">
+                    <GameArt game={i.game} w={44} />
+                  </span>
+                ) : i.icon ? (
+                  <span className="pal-ico">
+                    <Icon icon={i.icon} />
+                  </span>
+                ) : (
+                  <span className="pal-ico">
+                    <span className="dot" style={{ background: "var(--text3)" }} />
+                  </span>
+                )}
                 <span className="tl">{i.label}</span>
-                {i.hint ? <span className="muted">{i.hint}</span> : null}
+                {i.hint ? (
+                  <span className="muted" style={{ color: "var(--text3)" }}>
+                    {i.hint}
+                  </span>
+                ) : null}
               </button>
             </li>,
           ];
         })}
       </ul>
-    </dialog>
+      <div className="pal-foot" aria-hidden="true">
+        <span>
+          <Kbd>↑</Kbd>
+          <Kbd>↓</Kbd> to move
+        </span>
+        <span>
+          <Kbd>Enter</Kbd> to open
+        </span>
+        <span>
+          <Kbd>Esc</Kbd> to close
+        </span>
+      </div>
+    </>
   );
 }

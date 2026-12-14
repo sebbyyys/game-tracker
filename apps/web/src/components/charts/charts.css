@@ -1,5 +1,5 @@
-/* Shared chart styles: tooltip, focus rings for hit targets. Tokens only. */
-.ctip { position: fixed; z-index: 70; pointer-events: none; background: var(--btn); color: var(--on-btn); font-size: 12.5px; line-height: 1.4; padding: 6px 9px; border-radius: 7px; max-width: 260px; box-shadow: var(--shadow); }
+/* Shared chart styles: tooltip, focus rings, mark colours and the grow-in. Tokens only. */
+.ctip { position: fixed; z-index: 70; pointer-events: none; background: var(--pop); color: var(--text); border: 1px solid var(--line2); font-size: var(--fs-sm); line-height: 1.4; padding: 6px 10px; border-radius: var(--r-ctl); max-width: 260px; box-shadow: var(--shadow-pop); }
 .ctip b { font-weight: 600; }
 .chart .hit { fill: transparent; outline: none; }
 .chart .hit:hover { fill: var(--hover); }
@@ -7,3 +7,19 @@
 .gbar .seg:focus-visible, .gbar .ref:focus-visible { outline: 2px solid var(--focus); }
 .sm .row:hover > *, .sm .row:focus-within > * { background: var(--hover); }
 .sm .row > .lbl:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: var(--r-sm); }
+
+/* Green is completions (and anything finished); blue is play time. Bars are thin, with 4px rounded data ends; the axis stays quiet. */
+.chart .bar { fill: var(--mo); }
+.chart .bar.cur { fill: var(--mo-cur); }
+.chart.play .bar { fill: color-mix(in srgb, var(--h-play) 58%, transparent); }
+.chart.play .bar.cur { fill: var(--h-play); }
+.chart .gl { stroke: var(--line); }
+.chart .bl { stroke: var(--line2); }
+
+/* Grow-in, once per session (the component only sets .in on its first visit). Scales from the baseline; the stagger stops at the 8th mark. */
+@keyframes bar-in-y { from { transform: scaleY(0); } }
+@keyframes bar-in-x { from { transform: scaleX(0); } }
+.chart .bar.in { transform-box: fill-box; transform-origin: 50% 100%; animation: bar-in-y var(--dur-expressive) var(--ease-out-soft) both; animation-delay: calc(min(var(--i, 0), 8) * var(--stagger)); }
+.sm .trk i { height: 8px; border-radius: 0 4px 4px 0; }
+.sm .trk i.in { transform-origin: left; animation: bar-in-x var(--dur-expressive) var(--ease-out-soft) both; animation-delay: calc(min(var(--i, 0), 8) * var(--stagger)); }
+.gbar.in .seg { transform-origin: left; animation: bar-in-x var(--dur-expressive) var(--ease-out-soft) both; animation-delay: calc(min(var(--i, 0), 8) * var(--stagger)); }

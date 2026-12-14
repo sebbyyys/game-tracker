@@ -1,7 +1,9 @@
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { formatDuration } from "@gt/core";
+import { GameArt, type ArtGame } from "../GameArt.tsx";
 import { Icon } from "../ui.tsx";
+import { useGameIndex } from "../../lib/queries.ts";
 import type { SteamApplyBody, SteamPreview } from "../../lib/types.ts";
 
 type Ach = SteamPreview["achievements"][number];
@@ -119,6 +121,7 @@ function AddGroup({ p, s, set, platforms }: { p: SteamPreview; s: ReviewState; s
                 <li key={g.appId}>
                   <label className="sv-item">
                     <input type="checkbox" checked={s.add.has(g.appId)} onChange={() => set({ ...s, add: toggle(s.add, g.appId) })} />
+                    <GameArt game={{ id: -g.appId, title: g.name }} w={46} />
                     <span className="sv-name">{g.name}</span>
                     <span className="sv-meta">{g.playtimeMin > 0 ? formatDuration(g.playtimeMin) : "Not played"}</span>
                   </label>
@@ -133,11 +136,12 @@ function AddGroup({ p, s, set, platforms }: { p: SteamPreview; s: ReviewState; s
   );
 }
 
-function AchRow({ a, c, onChange }: { a: Ach; c: AchChoice; onChange: (c: AchChoice) => void }) {
+function AchRow({ a, c, game, onChange }: { a: Ach; c: AchChoice; game: ArtGame; onChange: (c: AchChoice) => void }) {
   const [open, setOpen] = useState(false);
   return (
     <li className="sv-ach">
       <div className="sv-achhead">
+        <GameArt game={game} w={46} />
         <span className="sv-name">{a.title}</span>
         <button type="button" className="btn ghost" aria-expanded={open} onClick={() => setOpen(!open)}>
           <Icon icon={open ? ChevronDown : ChevronRight} />{open ? "Hide names" : "Show names"}
@@ -174,6 +178,10 @@ function AchRow({ a, c, onChange }: { a: Ach; c: AchChoice; onChange: (c: AchCho
 
 /** The review step: three groups of proposed changes plus skipped games. Nothing is saved until Apply. */
 export function SteamReview({ p, s, set, platforms }: { p: SteamPreview; s: ReviewState; set: (s: ReviewState) => void; platforms: string[] }) {
+  // Tracked games carry their stored art; games not yet in the tracker show the initials tile.
+  const idx = useGameIndex();
+  const byId = useMemo(() => new Map((idx.data ?? []).map((g) => [g.id, g])), [idx.data]);
+  const artOf = (id: number, title: string): ArtGame => byId.get(id) ?? { id, title };
   const achOn = (a: Ach) => {
     const c = s.ach.get(a.gameId);
     return Boolean(c && (c.updates || c.addUnlocked));
@@ -194,6 +202,7 @@ export function SteamReview({ p, s, set, platforms }: { p: SteamPreview; s: Revi
               <li key={l.gameId}>
                 <label className="sv-item">
                   <input type="checkbox" checked={s.link.has(l.gameId)} onChange={() => set({ ...s, link: toggle(s.link, l.gameId) })} />
+                  <GameArt game={artOf(l.gameId, l.title)} w={46} />
                   <span className="sv-name">{l.title}</span>
                   {l.steamName !== l.title ? <span className="sv-meta">On Steam: {l.steamName}</span> : null}
                 </label>
@@ -207,7 +216,7 @@ export function SteamReview({ p, s, set, platforms }: { p: SteamPreview; s: Revi
         {p.achievements.length === 0 ? <p className="muted">No achievement changes found.</p> : (
           <ul className="sv-achlist">
             {p.achievements.map((a) => (
-              <AchRow key={a.gameId} a={a} c={s.ach.get(a.gameId) ?? { updates: false, addUnlocked: false }} onChange={(c) => set({ ...s, ach: new Map(s.ach).set(a.gameId, c) })} />
+              <AchRow key={a.gameId} a={a} game={artOf(a.gameId, a.title)} c={s.ach.get(a.gameId) ?? { updates: false, addUnlocked: false }} onChange={(c) => set({ ...s, ach: new Map(s.ach).set(a.gameId, c) })} />
             ))}
           </ul>
         )}

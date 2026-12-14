@@ -1,0 +1,21 @@
+/* Start playing, Mark complete and Edit playthrough dialogs. Tokens only. */
+.gs { margin-top: var(--s-2); display: inline-flex; align-items: center; gap: var(--s-2); max-width: 100%; vertical-align: middle; }
+.gs .gart { flex: none; }
+.gs-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-weight: 500; }
+
+.field .seg-ctl.act-seg { margin-left: 0; align-self: flex-start; flex-wrap: wrap; }
+.act-score button { min-width: 34px; }
+.act-check { justify-content: flex-end; }
+.act-check .check { min-height: var(--s-7); }
+
+/* Mark complete: after it saves, one check pops over the form, then the dialog closes. */
+.mc-body { position: relative; }
+.mc-body[data-done] .form-grid { opacity: 0; transition: opacity var(--dur-fast) var(--ease-linear); }
+.mc-done { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s-3); text-align: center; animation: fade-in var(--dur-fast) var(--ease-linear) both; }
+.mc-badge { width: 72px; height: 72px; border-radius: 50%; display: grid; place-items: center; background: var(--t-done); color: var(--h-done); box-shadow: inset 0 0 0 1.5px var(--h-done); animation: mc-pop var(--dur-expressive) var(--spring-bouncy) both; }
+.mc-badge svg { width: 36px; height: 36px; overflow: visible; }
+.mc-badge path { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 30; stroke-dashoffset: 30; animation: mc-draw var(--dur-base) var(--ease-out) var(--dur-fast) forwards; }
+.mc-done strong { font: 600 var(--fs-h2)/1.1 var(--display); }
+.mc-done span { color: var(--text2); font-size: var(--fs-ui); }
+@keyframes mc-pop { from { scale: .4; opacity: 0; } to { scale: 1; opacity: 1; } }
+@keyframes mc-draw { to { stroke-dashoffset: 0; } }

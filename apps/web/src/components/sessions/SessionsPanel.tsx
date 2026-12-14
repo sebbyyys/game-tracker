@@ -1,8 +1,12 @@
 import { useMemo } from "react";
 import { formatDuration } from "@gt/core";
+import { useEffect } from "react";
 import { DayBars, type TimeBar } from "../charts/index.ts";
 import { EmptyState, ErrorState, Panel, Skeleton } from "../ui.tsx";
+import { sessionsFrom } from "../../lib/prefetch.ts";
 import { useSessions } from "../../lib/queries.ts";
+import { useFirstVisit } from "../playing/motion.tsx";
+import { readHint, writeHint } from "../playing/order.ts";
 import { useGameDrawer } from "../../router.tsx";
 import "../../styles/dashboard.css";
 
@@ -18,12 +22,22 @@ const mondayOf = (iso: string) => {
 const fmtDay = (t: number, long = false) =>
   new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: long ? "long" : "short", timeZone: "UTC" });
 
-/** Weekly minutes played over the last 12 weeks, plus the latest logged sessions. */
-export function SessionsPanel({ today }: { today: string }) {
+const localToday = () => new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+
+/**
+ * Weekly minutes played over the last 12 weeks, plus the latest logged sessions.
+ * It asks for sessions on its own (the same request the route starts early), and while it waits it keeps the height it had
+ * last time: the full chart and table, or the one-line empty state when there were none.
+ */
+export function SessionsPanel({ today = localToday() }: { today?: string }) {
   const drawer = useGameDrawer();
+  const first = useFirstVisit("sessions");
   const start = mondayOf(today) - (WEEKS - 1) * 7 * DAY;
-  const q = useSessions({ from: toIso(start) });
+  const q = useSessions({ from: sessionsFrom(localToday()) });
   const data = q.data ?? [];
+  useEffect(() => {
+    if (q.data) writeHint({ sessions: q.data.length });
+  }, [q.data?.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const { bars, total, days } = useMemo(() => {
     const mins = Array<number>(WEEKS).fill(0);
@@ -59,18 +73,24 @@ export function SessionsPanel({ today }: { today: string }) {
       aside={data.length > 0 ? `Last ${WEEKS} weeks: ${formatDuration(total)} on ${days} ${days === 1 ? "day" : "days"}` : undefined}
     >
       {q.isPending ? (
-        <Skeleton rows={4} height={36} />
+        readHint().sessions > 0 ? (
+          <div className="sess-sk">
+            <Skeleton rows={5} height={30} />
+          </div>
+        ) : (
+          <div className="sess-empty" />
+        )
       ) : q.isError ? (
         <ErrorState error={q.error} retry={() => void q.refetch()} />
       ) : data.length === 0 ? (
-        <EmptyState title="No sessions logged yet.">
-          Every "+ time" you add to a game in Now playing shows up here, week by week.
+        <EmptyState row title="No sessions logged yet.">
+          Add time to a game above and it shows up here, week by week.
         </EmptyState>
       ) : (
         <div className="sess">
           <div>
             <h3 className="sess-h">Time played per week</h3>
-            <DayBars bars={bars} className="sess-chart" ariaLabel={`Minutes played per week over the last ${WEEKS} weeks. ${formatDuration(total)} in total.`} />
+            <DayBars bars={bars} hue="play" animate={first} className="sess-chart" ariaLabel={`Minutes played per week over the last ${WEEKS} weeks. ${formatDuration(total)} in total.`} />
           </div>
           <div>
             <h3 className="sess-h">Recent sessions</h3>

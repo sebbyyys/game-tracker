@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, ExternalLink, LogOut } from "lucide-react";
+import { ExternalLink, LogOut } from "lucide-react";
 import { useState } from "react";
 import { Icon } from "../ui.tsx";
 import { api, BASE } from "../../lib/api.ts";
@@ -34,13 +34,13 @@ export function ActivitySection() {
   return (
     <Section id="activity" title="Activity log" help="Your latest changes from you, the API and imports. Most can be undone.">
       {first.isLoading ? <p className="muted">Loading…</p> : items.length === 0 ? <p className="muted">No activity yet. Changes you make show up here.</p> : (
-        <table className="ct st-act">
+        <table className="table st-act">
           <thead><tr><th>When</th><th>What happened</th><th>By</th><th /></tr></thead>
           <tbody>
             {items.map((it) => (
               <tr key={it.id} className={it.undoneAt ? "st-undone" : undefined}>
-                <td className="num muted">{when(it.at)}</td>
-                <td title={it.summary}>{it.summary}</td>
+                <td className="muted st-when">{when(it.at)}</td>
+                <td className="st-what" title={it.summary}>{it.summary}</td>
                 <td className="muted">{SOURCE[it.source] ?? it.source}</td>
                 <td className="n">
                   {it.undoneAt ? <span className="muted">Undone</span> : it.undoable ? <button type="button" className="btn" disabled={busyId === it.id} onClick={() => void undo(it)}>Undo</button> : null}
@@ -50,8 +50,8 @@ export function ActivitySection() {
           </tbody>
         </table>
       )}
-      <div className="st-save" style={{ justifyContent: "flex-start" }}>
-        <Link to="/activity" className="st-link">Open the full activity log <Icon icon={ArrowRight} /></Link>
+      <div className="st-foot">
+        <Link to="/activity" className="st-link">Open the full activity log</Link>
       </div>
     </Section>
   );
@@ -86,7 +86,7 @@ export function AboutSection() {
         </dd>
       </dl>
       {auth.data?.authMode === "password" ? (
-        <div className="st-save" style={{ justifyContent: "flex-start" }}>
+        <div className="st-foot">
           <button type="button" className="btn" onClick={() => void logout()}>
             <Icon icon={LogOut} />Sign out
           </button>

@@ -17,20 +17,24 @@ export interface HBarRow {
  * Label | bar | numbers rows (the mockup's `.sm` grid). `headers` names the number columns.
  * `variant="scores"` uses the narrow label column. Rows are focusable and show a tooltip.
  */
-export function HBarList({ rows, headers, variant, labelHeader = "" }: { rows: HBarRow[]; headers: string[]; variant?: "scores"; labelHeader?: string }) {
+export function HBarList({ rows, headers, variant, labelHeader = "", animate, hideHeader }: { rows: HBarRow[]; headers: string[]; variant?: "scores"; labelHeader?: string; animate?: boolean; hideHeader?: boolean }) {
   const { tip, bind } = useTooltip();
   const max = Math.max(...rows.map((r) => r.value), 1);
   return (
     <div className={`sm${variant === "scores" ? " scores" : ""}`}>
-      <span className="hd">{labelHeader}</span>
-      <span className="hd" />
-      {headers.map((h) => (
-        <span key={h} className="hd n">{h}</span>
-      ))}
-      {rows.map((r) => (
+      {hideHeader ? null : (
+        <>
+          <span className="hd">{labelHeader}</span>
+          <span className="hd" />
+          {headers.map((h) => (
+            <span key={h} className="hd n">{h}</span>
+          ))}
+        </>
+      )}
+      {rows.map((r, n) => (
         <div key={r.key} className="row" {...bind(r.tip)}>
           <span className={`lbl${/^\d+$/.test(r.label) ? " num" : ""}`} tabIndex={0}>{r.label}</span>
-          <span className="trk">{r.value ? <i style={{ width: `${(r.value / max) * 100}%`, ["--c" as string]: r.color }} /> : null}</span>
+          <span className="trk">{r.value ? <i className={animate ? "in" : undefined} style={{ width: `${(r.value / max) * 100}%`, ["--c" as string]: r.color, ["--i" as string]: n }} /> : null}</span>
           {r.cells.map((c, i) => (
             <span key={i} className="n">{c}</span>
           ))}

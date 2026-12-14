@@ -20,7 +20,7 @@ const STEPS = [30, 60, 120, 180, 240, 360, 480, 600, 900, 1200, 1800, 2400, 3600
  * Vertical bars of minutes played (one per day or week): thin marks with 4px rounded tops, recessive grid,
  * one axis in hours. Labelled on the maximum and the current bar. Fills its parent (give it a height).
  */
-export function DayBars({ bars, ariaLabel, className = "" }: { bars: TimeBar[]; ariaLabel: string; className?: string }) {
+export function DayBars({ bars, ariaLabel, className = "", hue = "done", animate }: { bars: TimeBar[]; ariaLabel: string; className?: string; hue?: "done" | "play"; animate?: boolean }) {
   const [ref, { width, height }] = useSize<HTMLDivElement>();
   const { tip, bind } = useTooltip();
   const W = Math.max(240, width);
@@ -29,11 +29,11 @@ export function DayBars({ bars, ariaLabel, className = "" }: { bars: TimeBar[]; 
   const max = Math.max(...bars.map((b) => b.minutes), 0);
   const top = STEPS.find((s) => s >= max) ?? Math.ceil(max / 600) * 600;
   const bw = (W - padL) / bars.length;
-  const barW = Math.min(24, bw * 0.58);
+  const barW = Math.min(16, bw * 0.5);
   const y = (v: number) => H - padB - (v / top) * (H - padB - padT);
   const every = bw < 44 ? 2 : 1;
   return (
-    <div className={`chart ${className}`} ref={ref}>
+    <div className={`chart ${hue === "play" ? "play " : ""}${className}`} ref={ref}>
       {width > 0 ? (
         <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="group" aria-label={ariaLabel}>
           {[top / 2, top].map((t) => (
@@ -53,7 +53,7 @@ export function DayBars({ bars, ariaLabel, className = "" }: { bars: TimeBar[]; 
               <g key={i}>
                 <rect className="hit" x={padL + bw * i} y={padT} width={bw} height={H - padB - padT} tabIndex={0} role="img" aria-label={`${b.fullLabel}: ${fmt(b.minutes)}`} {...bind(b.tip)} />
                 {b.minutes > 0 ? (
-                  <path fill={`var(${b.current ? "--mo-cur" : "--mo"})`} pointerEvents="none" d={`M${bx},${H - padB} v${-(h - r)} q0,${-r} ${r},${-r} h${barW - 2 * r} q${r},0 ${r},${r} v${h - r} z`} />
+                  <path className={`bar${b.current ? " cur" : ""}${animate ? " in" : ""}`} style={{ ["--i" as string]: i }} pointerEvents="none" d={`M${bx},${H - padB} v${-(h - r)} q0,${-r} ${r},${-r} h${barW - 2 * r} q${r},0 ${r},${r} v${h - r} z`} />
                 ) : null}
                 {b.minutes > 0 && (b.minutes === max || b.current) ? (
                   <text className="vl" x={cx} y={y(b.minutes) - 6} textAnchor="middle">{fmt(b.minutes)}</text>

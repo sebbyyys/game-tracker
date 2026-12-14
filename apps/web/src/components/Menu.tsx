@@ -1,9 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 /**
  * Small popover menu anchored to a trigger (priority picker, column filters, bulk actions).
  * Closes on outside click, Esc, scroll; arrow keys move between `.opt` buttons.
+ * It is a top-layer [popover], so it also works inside a modal dialog. It fades and scales in from the anchor
+ * (transform-origin follows the side it opens on) and leaves in 100ms; mount one on demand, not one per row.
  */
 export function Menu({
   anchor,
@@ -21,7 +23,25 @@ export function Menu({
   align?: "start" | "end";
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const [pos, setPos] = useState<{ top: number; left: number; ox: number; oy: string } | null>(null);
+  // Keep rendering for the exit transition after `open` goes false.
+  const [present, setPresent] = useState(open);
+  if (open && !present) setPresent(true);
+  useEffect(() => {
+    if (open) return;
+    const t = setTimeout(() => setPresent(false), 110);
+    return () => clearTimeout(t);
+  }, [open]);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (el && present && !el.matches(":popover-open")) {
+      try {
+        el.showPopover();
+      } catch {
+        /* popover unsupported: .menu is position: fixed anyway */
+      }
+    }
+  });
 
   useLayoutEffect(() => {
     if (!open || !anchor) return;
@@ -31,9 +51,14 @@ export function Menu({
     let left = align === "end" ? r.right - w : r.left;
     left = Math.max(8, Math.min(left, window.innerWidth - w - 8));
     let top = r.bottom + 4;
-    if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 4);
-    setPos({ top, left });
-  }, [open, anchor, align]);
+    let above = false;
+    if (top + h > window.innerHeight - 8) {
+      top = Math.max(8, r.top - h - 4);
+      above = true;
+    }
+    // Grow from the anchor: x origin is the anchor's centre relative to the menu, y origin the edge that faces it.
+    setPos({ top, left, ox: Math.max(0, Math.min(w, r.left + r.width / 2 - left)), oy: above ? "100%" : "0" });
+  }, [open, anchor, align, present]);
 
   useEffect(() => {
     if (!open) return;
@@ -71,9 +96,17 @@ export function Menu({
     };
   }, [open, anchor, onClose]);
 
-  if (!open) return null;
+  if (!present) return null;
   return createPortal(
-    <div ref={ref} className="menu" role="menu" aria-label={label} style={pos ?? { top: -9999, left: -9999 }}>
+    <div
+      ref={ref}
+      className="menu"
+      popover="manual"
+      role="menu"
+      aria-label={label}
+      data-state={open ? undefined : "closing"}
+      style={pos ? ({ top: pos.top, left: pos.left, "--ox": `${pos.ox}px`, "--oy": pos.oy } as CSSProperties) : { top: -9999, left: -9999 }}
+    >
       {children}
     </div>,
     document.body,
