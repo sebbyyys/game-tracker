@@ -11,6 +11,7 @@ import { useDurationField } from "../../lib/duration-field.ts";
 import { useEnrich, useSettings } from "../../lib/queries.ts";
 import { DurationField } from "../DurationField.tsx";
 import { TagEditor } from "../tags/TagEditor.tsx";
+import { Combobox } from "../Combobox.tsx";
 import { CoverDialog, reportItems, useArtReport } from "./CoverDialog.tsx";
 import { emptyToNull, useDraft, type DrawerData } from "./shared.tsx";
 
@@ -98,24 +99,28 @@ function TextField({
       <label htmlFor={`df-${id}`}>{label}</label>
       {multiline ? (
         <textarea className="txa" rows={4} {...common} />
+      ) : list ? (
+        <Combobox
+          id={`df-${id}`}
+          value={draft}
+          onChange={setDraft}
+          options={list}
+          onBlur={commit}
+          blurOnPick
+          describedBy={`df-${id}-h`}
+          invalid={!!err}
+          onKeyDown={(e) => e.key === "Enter" && (e.currentTarget.blur(), e.preventDefault())}
+        />
       ) : (
         <input
           className={`inp${numeric ? " num" : ""}`}
           type={type}
-          list={list ? `df-${id}-l` : undefined}
           inputMode={numeric ? "numeric" : undefined}
           autoComplete="off"
           {...common}
           onKeyDown={(e) => e.key === "Enter" && (e.currentTarget.blur(), e.preventDefault())}
         />
       )}
-      {list ? (
-        <datalist id={`df-${id}-l`}>
-          {list.map((p) => (
-            <option key={p} value={p} />
-          ))}
-        </datalist>
-      ) : null}
       <span id={`df-${id}-h`} className="hint bad">
         {err}
       </span>

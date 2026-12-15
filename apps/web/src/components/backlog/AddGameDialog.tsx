@@ -3,6 +3,7 @@ import { GAME_TYPES, PRIORITIES, type GameType } from "@gt/core";
 import { actions, useRunAction } from "../../lib/actions.ts";
 import { useDurationField } from "../../lib/duration-field.ts";
 import { useSettings } from "../../lib/queries.ts";
+import { Combobox } from "../Combobox.tsx";
 import { Dialog } from "../Dialog.tsx";
 import { DurationField } from "../DurationField.tsx";
 import { GamePicker, PickedSummary, prefillFrom, type Candidate } from "../gamepicker/index.ts";
@@ -158,12 +159,7 @@ export function AddGameDialog({ onClose, initialQuery = "" }: { onClose: () => v
             </div>
             <div className="field">
               <label htmlFor="ag-plat">Platform</label>
-              <input id="ag-plat" className="inp" list="ag-plat-list" value={platform} onChange={(e) => setPlatform(e.target.value)} placeholder="e.g. Linux" />
-              <datalist id="ag-plat-list">
-                {(settings.data?.platforms ?? []).map((p) => (
-                  <option key={p} value={p} />
-                ))}
-              </datalist>
+              <Combobox id="ag-plat" value={platform} onChange={setPlatform} options={settings.data?.platforms ?? []} placeholder="e.g. Linux" />
             </div>
             <div className="field">
               <label htmlFor="ag-type">Type</label>

@@ -3,6 +3,7 @@ import { TARGETS, type Target } from "@gt/core";
 import { actions, useRunAction } from "../../lib/actions.ts";
 import { useDurationField } from "../../lib/duration-field.ts";
 import { useGame, useSettings } from "../../lib/queries.ts";
+import { Combobox } from "../Combobox.tsx";
 import { Dialog } from "../Dialog.tsx";
 import { DurationField } from "../DurationField.tsx";
 import { GameSub, type DialogGame } from "./shared.tsx";
@@ -63,12 +64,7 @@ export function StartPlayingDialog({ game, onClose, onDone }: { game: DialogGame
         </div>
         <div className="field">
           <label htmlFor="plat">Platform</label>
-          <input id="plat" className="inp" list="plat-list" value={platform} onChange={(e) => setPicked(e.target.value)} placeholder="e.g. Linux" />
-          <datalist id="plat-list">
-            {platforms.map((p) => (
-              <option key={p} value={p} />
-            ))}
-          </datalist>
+          <Combobox id="plat" value={platform} onChange={setPicked} options={platforms} placeholder="e.g. Linux" />
         </div>
         <DurationField label="Already played (optional)" field={clock} placeholder="0h 00m" />
       </div>

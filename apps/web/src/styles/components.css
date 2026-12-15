@@ -289,3 +289,19 @@ input[type=checkbox]:focus-visible, input[type=radio]:focus-visible { outline: 2
   .chips.open .addtime { display: none; }
   .chips.open .chip-set { display: flex; }
 }
+
+/* Combobox: a text input with a chevron and a suggestion list (components/Combobox.tsx). The list reuses .menu. */
+.cbx { position: relative; width: 100%; }
+.cbx-inp { padding-right: 34px; text-overflow: ellipsis; }
+.cbx-btn { position: absolute; top: 0; right: 0; bottom: 0; width: 32px; display: grid; place-items: center; border: 0; background: none; color: var(--text3); border-radius: 0 var(--r-ctl) var(--r-ctl) 0; cursor: pointer; }
+.cbx-btn:hover { color: var(--text); }
+.cbx-btn .i { width: 14px; height: 14px; transition: rotate var(--dur-fast) var(--ease-out); }
+.cbx.open .cbx-btn .i { rotate: 180deg; }
+.cbx-list { min-width: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px; }
+.cbx-opt { cursor: pointer; }
+.cbx-opt.act { background: var(--inset); }
+.cbx-opt[aria-selected="true"] { font-weight: 600; }
+.cbx-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cbx-ck { flex: none; width: 14px; height: 14px; color: var(--accent, currentColor); }
+.cbx-none { padding: 8px; color: var(--text3); font-size: var(--fs-sm); }
+@media (max-width: 760px) { .cbx-inp { font-size: 16px; } .cbx-btn { width: 40px; } .cbx-opt { min-height: var(--hit); } }
