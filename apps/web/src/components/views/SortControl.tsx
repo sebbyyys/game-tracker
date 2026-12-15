@@ -1,8 +1,8 @@
 import { ArrowDown, ArrowUp } from "lucide-react";
-import type { ChangeEvent } from "react";
 import { Icon } from "../ui.tsx";
 import type { SortState } from "./types.ts";
 import "../../styles/views.css";
+import { Select } from "../Select.tsx";
 
 export interface SortOption {
   id: string;
@@ -29,21 +29,16 @@ export function SortControl({
     <div className={`sortc ${className}`}>
       <label className="sortc-f">
         <span>Sort by</span>
-        <select
+        <Select
           aria-label="Sort by"
+          fit="min"
           value={sort?.id ?? ""}
-          onChange={(e: ChangeEvent<HTMLSelectElement>) => {
-            const o = options.find((x) => x.id === e.target.value);
+          onChange={(v) => {
+            const o = options.find((x) => x.id === v);
             onChange(o ? { id: o.id, desc: o.defaultDesc ?? false } : undefined);
           }}
-        >
-          <option value="">{defaultLabel}</option>
-          {options.map((o) => (
-            <option key={o.id} value={o.id}>
-              {o.label}
-            </option>
-          ))}
-        </select>
+          options={[{ value: "", label: defaultLabel }, ...options.map((o) => ({ value: o.id, label: o.label }))]}
+        />
       </label>
       {sort ? (
         <button

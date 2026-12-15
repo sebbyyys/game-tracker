@@ -6,6 +6,7 @@ import type { Playthrough, ViewGame } from "../../lib/types.ts";
 import { Dialog } from "../Dialog.tsx";
 import { DurationField } from "../DurationField.tsx";
 import { GameSub, type DialogGame } from "./shared.tsx";
+import { Select, strOptions } from "../Select.tsx";
 
 /** Edit target, started on, clock start, played and notes of an active playthrough. */
 export function EditPlaythroughDialog({ game, playthrough, today, onClose }: { game: ViewGame; playthrough: Playthrough; today: string; onClose: () => void }) {
@@ -52,11 +53,7 @@ export function EditPlaythroughDialog({ game, playthrough, today, onClose }: { g
       <div className="form-grid">
         <div className="field">
           <label htmlFor="ep-target">Target</label>
-          <select id="ep-target" className="sel" value={target} onChange={(e) => setTarget(e.target.value as Target)}>
-            {TARGETS.map((t) => (
-              <option key={t}>{t}</option>
-            ))}
-          </select>
+          <Select id="ep-target" value={target} onChange={(v) => setTarget(v as Target)} options={strOptions(TARGETS)} />
         </div>
         <div className="field">
           <label htmlFor="ep-start">Started on</label>

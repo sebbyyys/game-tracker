@@ -14,6 +14,7 @@ import { TagEditor } from "../tags/TagEditor.tsx";
 import { Combobox } from "../Combobox.tsx";
 import { CoverDialog, reportItems, useArtReport } from "./CoverDialog.tsx";
 import { emptyToNull, useDraft, type DrawerData } from "./shared.tsx";
+import { Select } from "../Select.tsx";
 
 /** Every game field, edited in place and saved per field on blur or Enter. */
 export function DetailsTab({ d }: { d: DrawerData }) {
@@ -132,13 +133,7 @@ function SelectField({ id, label, value, options, labels, onSave }: { id: string
   return (
     <div className="field">
       <label htmlFor={`df-${id}`}>{label}</label>
-      <select id={`df-${id}`} className="sel" value={value} onChange={(e) => void onSave(e.target.value)}>
-        {options.map((o) => (
-          <option key={o} value={o}>
-            {labels?.[o] ?? o}
-          </option>
-        ))}
-      </select>
+      <Select id={`df-${id}`} value={value} onChange={(v) => void onSave(v)} options={options.map((o) => ({ value: o, label: labels?.[o] ?? o }))} />
       <span className="hint" />
     </div>
   );

@@ -4,6 +4,7 @@
  */
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
+import { pickOption } from "./select-helpers.ts";
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -51,16 +52,16 @@ test("import a Playnite export: review, pick, apply and undo", async ({ page }) 
 
   // Select none and all only touch what is shown; filter by library first.
   await page.locator(".sv-selbar").getByRole("button", { name: "Select none" }).click();
-  await page.getByLabel("Library", { exact: true }).selectOption("Epic");
+  await pickOption(page, page.getByLabel("Library", { exact: true }), /^Epic \(/);
   await expect(page.getByText(/5 shown, 0 of them selected/)).toBeVisible();
   await page.locator(".sv-selbar").getByRole("button", { name: "Select all shown" }).click();
   await expect(page.getByText(/5 shown, 5 of them selected/)).toBeVisible();
   await page.locator(".sv-selbar").getByRole("button", { name: "Select none" }).click();
   await page.getByLabel("Search the file").fill("stray");
   await list.getByRole("checkbox", { name: "Select Stray" }).click();
-  await page.getByLabel("What to do with Stray").selectOption("completed");
+  await pickOption(page, page.getByLabel("What to do with Stray"), "Mark as completed");
   await page.getByLabel("Search the file").fill("");
-  await page.getByLabel("Library", { exact: true }).selectOption("");
+  await pickOption(page, page.getByLabel("Library", { exact: true }), "All libraries");
 
   // Already-tracked games are hidden until asked for.
   const before = list.locator(".pn-row").count();

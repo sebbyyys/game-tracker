@@ -4,6 +4,7 @@ import { formatDuration } from "@gt/core";
 import { GameArt } from "../GameArt.tsx";
 import type { SteamPreview } from "../../lib/types.ts";
 import { defaultFilters, filterRows, invertIds, rangeIds, withIds, type Filters, type LibRow, type SortKey } from "./picker.ts";
+import { Select, strOptions } from "../Select.tsx";
 
 const VIRTUAL_OVER = 100;
 const ROW = 56;
@@ -117,22 +118,15 @@ export function SteamPicker({ p, selected, onSelect, platform, onPlatform, platf
         </div>
         <div className="field">
           <label htmlFor="sv-sort">Sort by</label>
-          <select id="sv-sort" className="sel" value={f.sort} onChange={(e) => set({ sort: e.target.value as SortKey })}>
-            {SORTS.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
-          </select>
+          <Select id="sv-sort" value={f.sort} onChange={(v) => set({ sort: v as SortKey })} options={SORTS.map((s) => ({ value: s.id, label: s.label }))} />
         </div>
         <div className="field">
           <label htmlFor="sv-min">Minimum play time</label>
-          <select id="sv-min" className="sel" value={f.minHours} onChange={(e) => set({ minHours: Number(e.target.value) })}>
-            {MIN_HOURS.map((m) => <option key={m} value={m}>{m === 0 ? "Any" : `${m} ${m === 1 ? "hour" : "hours"} or more`}</option>)}
-          </select>
+          <Select id="sv-min" value={String(f.minHours)} onChange={(v) => set({ minHours: Number(v) })} options={MIN_HOURS.map((m) => ({ value: String(m), label: m === 0 ? "Any" : `${m} ${m === 1 ? "hour" : "hours"} or more` }))} />
         </div>
         <div className="field">
           <label htmlFor="sv-plat">Platform for added games</label>
-          <select id="sv-plat" className="sel" value={platform} onChange={(e) => onPlatform(e.target.value)}>
-            <option value="">No platform</option>
-            {platforms.map((pl) => <option key={pl} value={pl}>{pl}</option>)}
-          </select>
+          <Select id="sv-plat" value={platform} onChange={onPlatform} options={[{ value: "", label: "No platform" }, ...strOptions(platforms)]} />
         </div>
       </div>
       <div className="sv-chips" role="group" aria-label="Filter the library">

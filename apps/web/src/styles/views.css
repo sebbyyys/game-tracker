@@ -8,7 +8,7 @@
 /* ── Sort control ── */
 .sortc { display: inline-flex; align-items: center; gap: var(--s-2); }
 .sortc-f { display: inline-flex; align-items: center; gap: var(--s-2); color: var(--text3); font-size: var(--fs-xs); }
-.sortc-f select { width: auto; min-width: 140px; height: 32px; padding-right: 28px; color: var(--text); }
+.sortc-f .sel { width: auto; min-width: 140px; height: 32px; padding-right: 28px; color: var(--text); }
 .sortc-dir { border: 1px solid var(--line2); }
 
 /* ── Bar above a gallery or phone card list: select all, sort, then page extras ── */
@@ -77,7 +77,7 @@
   .gl-t .t { font-size: var(--fs-ui); }
   .gl-f { font-size: var(--fs-xs); }
   .gl-meta { padding: 0 var(--s-2); }
-  .sortc-f span { display: none; }
-  .sortc-f select { min-width: 120px; height: 40px; font-size: 16px; }
+  .sortc-f > span { display: none; }
+  .sortc-f .sel { min-width: 120px; height: 40px; font-size: 16px; }
   .sortc-dir { width: var(--hit); height: var(--hit); }
 }

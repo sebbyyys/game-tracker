@@ -7,6 +7,7 @@ import { Combobox } from "../Combobox.tsx";
 import { Dialog } from "../Dialog.tsx";
 import { DurationField } from "../DurationField.tsx";
 import { GamePicker, PickedSummary, prefillFrom, type Candidate } from "../gamepicker/index.ts";
+import { Select, strOptions } from "../Select.tsx";
 
 /**
  * "Add game": search and pick a card to fill the form (title, year, platform, genre, type, Steam and IGDB ids, lengths),
@@ -163,20 +164,11 @@ export function AddGameDialog({ onClose, initialQuery = "" }: { onClose: () => v
             </div>
             <div className="field">
               <label htmlFor="ag-type">Type</label>
-              <select id="ag-type" className="sel" value={type} onChange={(e) => setType(e.target.value as GameType)}>
-                {GAME_TYPES.map((t) => (
-                  <option key={t}>{t}</option>
-                ))}
-              </select>
+              <Select id="ag-type" value={type} onChange={(v) => setType(v as GameType)} options={strOptions(GAME_TYPES)} />
             </div>
             <div className="field">
               <label htmlFor="ag-pri">Priority</label>
-              <select id="ag-pri" className="sel" value={priority} onChange={(e) => setPriority(e.target.value)}>
-                <option value="">Not set</option>
-                {PRIORITIES.map((p) => (
-                  <option key={p}>{p}</option>
-                ))}
-              </select>
+              <Select id="ag-pri" value={priority} onChange={setPriority} options={[{ value: "", label: "Not set" }, ...strOptions(PRIORITIES)]} />
             </div>
             <div className="field">
               <label className="check">

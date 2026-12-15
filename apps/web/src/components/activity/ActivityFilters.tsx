@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Icon } from "../ui.tsx";
 import { BASE } from "../../lib/api.ts";
 import type { ActivityFilter } from "../../lib/types.ts";
+import { Select } from "../Select.tsx";
 
 export const AREAS: { value: NonNullable<ActivityFilter["area"]>; label: string }[] = [
   { value: "game", label: "Games" },
@@ -52,21 +53,11 @@ export function ActivityFilters({ value, onChange }: { value: ActivityFilter; on
       </div>
       <div className="field">
         <label htmlFor="act-area">What</label>
-        <select id="act-area" className="sel" value={value.area ?? ""} onChange={(e) => set("area", e.target.value as ActivityFilter["area"])}>
-          <option value="">Everything</option>
-          {AREAS.map((a) => (
-            <option key={a.value} value={a.value}>{a.label}</option>
-          ))}
-        </select>
+        <Select id="act-area" value={value.area ?? ""} onChange={(v) => set("area", v as ActivityFilter["area"])} options={[{ value: "", label: "Everything" }, ...AREAS.map((a) => ({ value: a.value, label: a.label }))]} />
       </div>
       <div className="field">
         <label htmlFor="act-source">By</label>
-        <select id="act-source" className="sel" value={value.source ?? ""} onChange={(e) => set("source", e.target.value as ActivityFilter["source"])}>
-          <option value="">Anyone</option>
-          {SOURCES.map((a) => (
-            <option key={a.value} value={a.value}>{a.label}</option>
-          ))}
-        </select>
+        <Select id="act-source" value={value.source ?? ""} onChange={(v) => set("source", v as ActivityFilter["source"])} options={[{ value: "", label: "Anyone" }, ...SOURCES.map((a) => ({ value: a.value, label: a.label }))]} />
       </div>
       <div className="field">
         <label htmlFor="act-from">From</label>

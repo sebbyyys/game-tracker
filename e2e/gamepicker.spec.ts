@@ -109,7 +109,7 @@ test("add game: a DLC pick sets the type, 'Choose a different game' goes back, a
   const dlg = page.getByRole("dialog", { name: "Add game" });
   await dlg.getByRole("combobox").fill("hollow");
   await dlg.getByRole("option").nth(2).click();
-  await expect(dlg.getByLabel("Type")).toHaveValue("DLC");
+  await expect(dlg.getByRole("combobox", { name: "Type" })).toContainText("DLC");
   await dlg.getByRole("button", { name: "Choose a different game" }).click();
   await expect(dlg.getByRole("combobox")).toBeVisible();
   await page.keyboard.press("Escape");

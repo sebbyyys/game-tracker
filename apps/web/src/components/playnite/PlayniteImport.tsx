@@ -11,6 +11,7 @@ import { toast } from "../../lib/undo.ts";
 import "../../styles/steam.css";
 import "../../styles/playnite.css";
 import { applyBody, counts, defaultFilters, defaultSelection, filterRows, isNew, pickable, withKeys, type Filters, type PlatformMode, type PlayniteAction, type PlayniteApplyResult, type PlaynitePreview, type PlayniteRow } from "./review.ts";
+import { Select, strOptions } from "../Select.tsx";
 
 const VIRTUAL_OVER = 100;
 const ROW = 64;
@@ -51,9 +52,7 @@ function Row({ r, on, h, idx, action, onAction, onPick, style }: { r: PlayniteRo
         ) : null}
       </span>
       {choices ? (
-        <select className="sel pn-act" value={action} aria-label={`What to do with ${r.title}`} onClick={(e) => e.stopPropagation()} onChange={(e) => onAction(e.target.value as PlayniteAction)}>
-          {choices.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
-        </select>
+        <Select className="pn-act" value={action} aria-label={`What to do with ${r.title}`} onClick={(e) => e.stopPropagation()} onChange={(v) => onAction(v as PlayniteAction)} options={choices.map((c) => ({ value: c.id, label: c.label }))} />
       ) : r.match ? <span className="sv-tag">{r.fill.length ? "Fill in" : "In tracker"}</span> : null}
     </div>
   );
@@ -131,18 +130,11 @@ function Review({ p, platforms, onDone }: { p: PlaynitePreview; platforms: strin
         </div>
         <div className="field">
           <label htmlFor="pn-lib">Library</label>
-          <select id="pn-lib" className="sel" value={f.library} onChange={(e) => set({ library: e.target.value })}>
-            <option value="">All libraries</option>
-            {p.libraries.map((l) => <option key={l.name} value={l.name}>{l.name} ({l.count})</option>)}
-          </select>
+          <Select id="pn-lib" value={f.library} onChange={(v) => set({ library: v })} options={[{ value: "", label: "All libraries" }, ...p.libraries.map((l) => ({ value: l.name, label: `${l.name} (${l.count})` }))]} />
         </div>
         <div className="field">
           <label htmlFor="pn-plat">Platform for added games</label>
-          <select id="pn-plat" className="sel" value={mode} onChange={(e) => setMode(e.target.value)}>
-            <option value="suggested">Suggested for each library</option>
-            <option value="">No platform</option>
-            {platforms.map((pl) => <option key={pl} value={pl}>{pl}</option>)}
-          </select>
+          <Select id="pn-plat" value={mode} onChange={setMode} options={[{ value: "suggested", label: "Suggested for each library" }, { value: "", label: "No platform" }, ...strOptions(platforms)]} />
         </div>
       </div>
       <div className="sv-chips" role="group" aria-label="Filter the list">

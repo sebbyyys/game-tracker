@@ -8,6 +8,7 @@ import { PickButton, PickRoute } from "../components/pick/PickRoute.tsx";
 import { EmptyState, ErrorState, PageHead } from "../components/ui.tsx";
 import { usePlaying } from "../lib/queries.ts";
 import "../styles/playing.css";
+import { Select } from "../components/Select.tsx";
 
 /** Now playing: one list, one sort order. Each row has everything about the game and its "+ time" buttons. */
 export function PlayingPage() {
@@ -39,13 +40,7 @@ export function PlayingPage() {
         {(rows ? rows.length > 1 : hint > 1) ? (
           <label className="play-sort">
             <span>Sort</span>
-            <select className="sel sm" disabled={!rows} value={sort} onChange={(e) => setSort(e.target.value as PlaySort)}>
-              {SORTS.map((s) => (
-                <option key={s.value} value={s.value}>
-                  {s.label}
-                </option>
-              ))}
-            </select>
+            <Select className="sm" fit="min" aria-label="Sort" disabled={!rows} value={sort} onChange={(v) => setSort(v as PlaySort)} options={SORTS.map((s) => ({ value: s.value, label: s.label }))} />
           </label>
         ) : null}
         <PickButton primary />

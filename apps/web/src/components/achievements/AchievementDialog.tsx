@@ -6,6 +6,7 @@ import { useRunAction } from "../../lib/actions.ts";
 import { useGameIndex } from "../../lib/queries.ts";
 import type { Achievement } from "../../lib/types.ts";
 import { GamePicker } from "./GamePicker.tsx";
+import { Select, strOptions } from "../Select.tsx";
 
 export const today = () => {
   const d = new Date();
@@ -94,19 +95,11 @@ export function AchievementDialog({ open, onClose, item, defaultGameId }: { open
         </div>
         <div className="field">
           <label htmlFor="ach-type">Type</label>
-          <select id="ach-type" className="sel" value={type} onChange={(e) => setType(e.target.value)}>
-            {ACHIEVEMENT_TYPES.map((t) => (
-              <option key={t}>{t}</option>
-            ))}
-          </select>
+          <Select id="ach-type" value={type} onChange={setType} options={strOptions(ACHIEVEMENT_TYPES)} />
         </div>
         <div className="field">
           <label htmlFor="ach-status">Status</label>
-          <select id="ach-status" className="sel" value={status} onChange={(e) => setStatus(e.target.value)}>
-            {ACHIEVEMENT_STATUSES.map((t) => (
-              <option key={t}>{t}</option>
-            ))}
-          </select>
+          <Select id="ach-status" value={status} onChange={setStatus} options={strOptions(ACHIEVEMENT_STATUSES)} />
         </div>
         <div className="field">
           <label htmlFor="ach-date">Unlocked on</label>

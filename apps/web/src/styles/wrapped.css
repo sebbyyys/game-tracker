@@ -9,8 +9,8 @@
 .wr-step::after { content: ""; position: absolute; inset: -4px; }
 .wr-step:hover { background: var(--hover); color: var(--text); }
 .wr-step[aria-disabled="true"] { opacity: .35; pointer-events: none; }
-.wr-step:focus-visible, .wr-switch select:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
-.wr-switch select { width: auto; height: 36px; padding: 0 28px 0 var(--s-3); border: 0; background-color: transparent; box-shadow: none; font-size: var(--fs-body); font-weight: 600; color: var(--text); }
+.wr-step:focus-visible, .wr-switch .sel:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.wr-switch .sel { width: auto; height: 36px; padding: 0 28px 0 var(--s-3); border: 0; background-color: transparent; box-shadow: none; font-size: var(--fs-body); font-weight: 600; color: var(--text); }
 .wr-year { font: 650 clamp(112px, 24vw, 264px)/.8 var(--display); font-stretch: 72%; letter-spacing: -.03em; color: var(--text); margin: var(--s-2) 0 0; padding-top: .04em; }
 .wr-year span { color: var(--h-done); }
 .wr-year span.b { color: var(--text); }
@@ -110,7 +110,7 @@
   .wr-hero { min-height: 0; padding-bottom: var(--s-3); }
   .wr-switch { height: 48px; }
   .wr-step { width: 44px; height: 44px; }
-  .wr-switch select { height: 44px; }
+  .wr-switch .sel { height: 44px; }
   .wr-slide { min-height: 0; gap: var(--s-5); }
   .wr-fav { min-height: 320px; }
   .wr-facts { grid-template-columns: minmax(0, 1fr); }

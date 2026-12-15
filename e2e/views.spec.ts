@@ -3,6 +3,7 @@
  * Read-only: nothing is created or changed, only the view choice in localStorage.
  */
 import { expect, test, type Page } from "@playwright/test";
+import { pickOption } from "./select-helpers.ts";
 
 const collator = new Intl.Collator("en-GB", { numeric: true });
 
@@ -40,7 +41,7 @@ test("backlog: gallery view, sort in both views, persists across reload", async 
   await expect(page.locator(".gl-card").first()).toBeVisible();
 
   // Sort by title in the gallery.
-  await page.getByRole("combobox", { name: "Sort by" }).selectOption("title");
+  await pickOption(page, page.getByRole("combobox", { name: "Sort by" }), "Title");
   await expect.poll(async () => { const t = await cardTitles(page); return JSON.stringify(t) === JSON.stringify(sortedCopy(t)); }).toBe(true);
   const asc = await cardTitles(page);
   await page.getByRole("button", { name: "Sorted ascending, switch to descending" }).click();
@@ -115,7 +116,7 @@ test("completed: gallery view shows art cards and shares the sort", async ({ pag
   await expect(cards.first()).toBeVisible();
   expect(await cards.count()).toBeGreaterThan(1);
   await expect(cards.first().locator(".gart")).toBeVisible();
-  await page.getByRole("combobox", { name: "Sort by" }).selectOption("title");
+  await pickOption(page, page.getByRole("combobox", { name: "Sort by" }), "Title");
   await expect.poll(async () => { const t = await cardTitles(page); return JSON.stringify(t) === JSON.stringify(sortedCopy(t)); }).toBe(true);
   await page.reload();
   await expect(page.locator(".gl-card").first()).toBeVisible();

@@ -6,6 +6,7 @@ import { api, type Mutation } from "../../lib/api.ts";
 import { useRunAction } from "../../lib/actions.ts";
 import { useDurationField } from "../../lib/duration-field.ts";
 import type { LookupItem } from "../../lib/types.ts";
+import { Select, strOptions } from "../Select.tsx";
 
 /** "fill" records the HowLongToBeat times (Hermes does this through the API; this is the manual way). "edit" changes any field. */
 export function LookupDialog({ item, mode, onClose }: { item: LookupItem | null; mode: "fill" | "edit"; onClose: () => void }) {
@@ -94,11 +95,7 @@ export function LookupDialog({ item, mode, onClose }: { item: LookupItem | null;
             </div>
             <div className="field span2">
               <label htmlFor="lk-status">Status</label>
-              <select id="lk-status" className="sel" value={status} onChange={(e) => setStatus(e.target.value)}>
-                {LOOKUP_STATUSES.map((s) => (
-                  <option key={s}>{s}</option>
-                ))}
-              </select>
+              <Select id="lk-status" value={status} onChange={setStatus} options={strOptions(LOOKUP_STATUSES)} />
             </div>
           </>
         ) : null}

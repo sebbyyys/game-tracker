@@ -3,6 +3,7 @@
  * Every /api/import/steam request is intercepted, so nothing is imported into the instance.
  */
 import { expect, test, type Page } from "@playwright/test";
+import { pickOption } from "./select-helpers.ts";
 
 const WORDS = ["Star", "Void", "Hollow", "Neon", "Iron", "Crystal", "Shadow", "Pixel", "Rogue", "Ember", "Tide", "Frost", "Orbit", "Mecha", "Wild", "Quiet"];
 const NOUNS = ["Knight", "Odyssey", "Tactics", "Garden", "Siege", "Racer", "Legends", "Depths", "Frontier", "Saga", "Arena", "Drift"];
@@ -72,11 +73,11 @@ test("pick a subset of a big Steam library: filters, ranges, keyboard, apply and
   await page.getByRole("button", { name: "Never played" }).click();
   await expect(page.getByText("500 shown")).toBeVisible();
   await page.getByRole("button", { name: "Never played" }).click();
-  await page.getByLabel("Minimum play time").selectOption("50");
+  await pickOption(page, page.getByLabel("Minimum play time"), "50 hours or more");
   const few = Number((await page.getByText(/\d+ shown/).textContent())!.split(" ")[0]);
   expect(few).toBeGreaterThan(0);
   expect(few).toBeLessThan(1000);
-  await page.getByLabel("Minimum play time").selectOption("0");
+  await pickOption(page, page.getByLabel("Minimum play time"), "Any");
   await page.getByRole("button", { name: "Already in tracker" }).click();
   await expect(page.getByText("1504 shown")).toBeVisible();
   await page.getByRole("button", { name: "Not in tracker" }).click();
@@ -86,7 +87,7 @@ test("pick a subset of a big Steam library: filters, ranges, keyboard, apply and
   await page.getByRole("button", { name: "Already in tracker" }).click();
 
   // Sort by most played puts the biggest first.
-  await page.getByLabel("Sort by").selectOption("playtime");
+  await pickOption(page, page.getByLabel("Sort by"), "Most played");
   const first = list.locator(".sv-row").first();
   await expect(first).toContainText(/\d+h/);
 

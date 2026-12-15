@@ -15,6 +15,7 @@ import { GameArt } from "../GameArt.tsx";
 import { preloadGameDrawer } from "../GameDrawer.tsx";
 import { EmptyState, Icon, Skeleton } from "../ui.tsx";
 import "../../styles/pick.css";
+import { Select } from "../Select.tsx";
 
 const KEY = "gt-pick";
 const PRESETS: { label: string; minutes: number | null }[] = [
@@ -142,12 +143,7 @@ export function PickDialog({ onClose, onOpenGame }: { onClose: () => void; onOpe
             {tagList.length > 0 ? (
               <div className="field">
                 <label htmlFor="pk-tag">Only games tagged</label>
-                <select id="pk-tag" className="sel pk-sel" value={tag} onChange={(e) => setTag(e.target.value)}>
-                  <option value="">Any tag</option>
-                  {tagList.map((t) => (
-                    <option key={t.name} value={t.name}>{t.name} ({t.count})</option>
-                  ))}
-                </select>
+                <Select id="pk-tag" className="pk-sel" value={tag} onChange={setTag} options={[{ value: "", label: "Any tag" }, ...tagList.map((t) => ({ value: t.name, label: `${t.name} (${t.count})` }))]} />
               </div>
             ) : null}
           </div>

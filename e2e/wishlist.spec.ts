@@ -4,6 +4,7 @@
  * wishlist itself is the real GET /api/wishlist. Every change is undone. Needs AUTH_MODE=none, or E2E_PASSWORD.
  */
 import { expect, test, type Page } from "@playwright/test";
+import { pickOption } from "./select-helpers.ts";
 
 // The table fits without sideways scrolling at 1440 wide, so the row menu button is on screen (scrolling a menu open closes it).
 test.use({ viewport: { width: 1440, height: 900 } });
@@ -181,7 +182,7 @@ test("gallery view shows a card per game with prices, and survives a reload", as
   await page.getByRole("group", { name: "View" }).getByRole("button", { name: "Gallery view" }).click();
   await expect(page.locator(".gl-card")).toHaveCount(items.length);
   await expect(page.locator(".gl-card").first().locator(".wl-price")).toBeVisible();
-  await page.getByRole("combobox", { name: "Sort by" }).selectOption("price");
+  await pickOption(page, page.getByRole("combobox", { name: "Sort by" }), "Price");
   await page.reload();
   await expect(page.locator(".gl-card").first()).toBeVisible();
   await expect(page.getByRole("group", { name: "View" }).getByRole("button", { name: "Gallery view" })).toHaveAttribute("aria-pressed", "true");

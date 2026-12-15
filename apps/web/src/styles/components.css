@@ -202,10 +202,10 @@ a.rowlink:hover, button.rowlink:hover { text-decoration: underline; text-underli
 .txa { height: auto; min-height: 76px; padding: 8px 10px; resize: vertical; line-height: 1.45; }
 .inp:focus, .sel:focus, .txa:focus, :where(select, input[type=date], input[type=time], input[type=month], input[type=week], input[type=datetime-local], input[type=number]):focus { outline: 2px solid var(--focus); outline-offset: 0; border-color: transparent; }
 .inp[aria-invalid="true"] { border-color: var(--err); }
-.inp:disabled, .sel:disabled, .txa:disabled, select:disabled { opacity: .5; cursor: not-allowed; }
+.inp:disabled, .sel:disabled, .sel-btn:disabled, .txa:disabled, select:disabled { opacity: .5; cursor: not-allowed; }
 .inp::placeholder, .txa::placeholder { color: var(--text3); opacity: 1; }
 .inp.sm, .sel.sm { height: 30px; font-size: var(--fs-sm); }
-/* Select: native menu, custom chevron (two inline SVGs, one per theme). */
+/* Select: the closed field of <Select> (a button) plus any native select; custom chevron (two inline SVGs, one per theme). */
 .sel, :where(select:not([multiple])) { appearance: none; -webkit-appearance: none; padding-right: 30px; text-overflow: ellipsis; cursor: pointer; background-repeat: no-repeat; background-position: right 10px center; background-size: 12px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%239E9E9E' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
 [data-theme="light"] .sel, [data-theme="light"] :where(select:not([multiple])) { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%235C5C5C' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
 select option { background: var(--pop); color: var(--text); }
@@ -303,5 +303,8 @@ input[type=checkbox]:focus-visible, input[type=radio]:focus-visible { outline: 2
 .cbx-opt[aria-selected="true"] { font-weight: 600; }
 .cbx-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cbx-ck { flex: none; width: 14px; height: 14px; color: var(--accent, currentColor); }
+.sel-btn { display: flex; align-items: center; text-align: left; cursor: pointer; }
+.sel-btn .sel-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cbx-opt.dis { opacity: .45; cursor: not-allowed; }
 .cbx-none { padding: 8px; color: var(--text3); font-size: var(--fs-sm); }
 @media (max-width: 760px) { .cbx-inp { font-size: 16px; } .cbx-btn { width: 40px; } .cbx-opt { min-height: var(--hit); } }

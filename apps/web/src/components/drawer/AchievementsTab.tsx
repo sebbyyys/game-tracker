@@ -8,6 +8,7 @@ import { ago, useSyncGame } from "../achievements/sync.tsx";
 import type { Achievement } from "../../lib/types.ts";
 import { Button, EmptyState, Icon } from "../ui.tsx";
 import { niceDate, type DrawerData } from "./shared.tsx";
+import { Select, strOptions } from "../Select.tsx";
 
 /** The API doesn't expose the rarity threshold; the server counts under 5% as rare. */
 const RARE_UNDER = 5;
@@ -128,11 +129,7 @@ export function AchievementsTab({ d }: { d: DrawerData }) {
           </div>
           <div className="field">
             <label htmlFor="aa-type">Type</label>
-            <select id="aa-type" className="sel" value={type} onChange={(e) => setType(e.target.value as AchievementType)}>
-              {ACHIEVEMENT_TYPES.map((t) => (
-                <option key={t}>{t}</option>
-              ))}
-            </select>
+            <Select id="aa-type" value={type} onChange={(v) => setType(v as AchievementType)} options={strOptions(ACHIEVEMENT_TYPES)} />
           </div>
           <div className="field" style={{ width: 96 }}>
             <label htmlFor="aa-rar">Rarity %</label>

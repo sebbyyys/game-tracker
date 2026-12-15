@@ -12,6 +12,7 @@ import { hueVars, type Section } from "../lib/nav.ts";
 import { useGameIndex, useWrapped, useWrappedYears } from "../lib/queries.ts";
 import { useGameDrawer } from "../router.tsx";
 import "../styles/wrapped.css";
+import { Select } from "../components/Select.tsx";
 
 const MONTH_LONG = Array.from({ length: 12 }, (_, i) => new Date(Date.UTC(2000, i, 1)).toLocaleDateString("en-GB", { month: "long", timeZone: "UTC" }));
 const MONTH_SHORT = MONTH_LONG.map((m) => m.slice(0, 3));
@@ -79,11 +80,7 @@ function YearHead({ year, years, current, compact }: { year: number; years: numb
           <Icon icon={ChevronLeft} />
         </Link>
         <label className="sr-only" htmlFor="wr-year">Year</label>
-        <select id="wr-year" value={year} onChange={(e) => go(Number(e.target.value))}>
-          {list.map((y) => (
-            <option key={y} value={y}>{y}</option>
-          ))}
-        </select>
+        <Select id="wr-year" fit="min" value={String(year)} onChange={(v) => go(Number(v))} options={list.map((y) => ({ value: String(y), label: String(y) }))} />
         <Link to="/wrapped" search={{ year: newer ?? year } as never} className="wr-step" aria-label="Next year" aria-disabled={newer === undefined} tabIndex={newer === undefined ? -1 : 0}>
           <Icon icon={ChevronRight} />
         </Link>
