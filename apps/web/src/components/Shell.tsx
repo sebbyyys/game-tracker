@@ -1,5 +1,6 @@
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
-import { Gamepad2, History, MoreHorizontal, Moon, PanelLeftClose, PanelLeftOpen, Search, Sparkles, Sun } from "lucide-react";
+import { History, MoreHorizontal, Moon, PanelLeftClose, PanelLeftOpen, Search, Sparkles, Sun } from "lucide-react";
+import { BrandMark } from "./BrandMark.tsx";
 import { useEffect, useState, type CSSProperties } from "react";
 import { useGameDrawer } from "../router.tsx";
 import { SECTIONS, hueVars, type Section } from "../lib/nav.ts";
@@ -8,6 +9,7 @@ import { setRail, toggleTheme, useRail, useTheme } from "../lib/theme.ts";
 import { CommandPalette, prefetchPaletteGames } from "./CommandPalette.tsx";
 import { GameDrawer } from "./GameDrawer.tsx";
 import { Menu } from "./Menu.tsx";
+import { NotificationBell } from "./NotificationBell.tsx";
 import { Toaster } from "./Toaster.tsx";
 import { Icon } from "./ui.tsx";
 
@@ -70,9 +72,7 @@ export function Shell() {
       <div className="side-col">
         <aside className="side" aria-label="Sections">
           <Link to="/" className="brand" title="Game Tracker">
-            <span className="logo">
-              <Icon icon={Gamepad2} />
-            </span>
+            <BrandMark size={28} className="brand-mark" />
             <span className="bt">Game Tracker</span>
           </Link>
           <button className="nv side-search" onClick={() => setPalette(true)} onPointerEnter={prefetchPaletteGames} onFocus={prefetchPaletteGames} title={rail ? "Search (Ctrl K)" : undefined}>
@@ -100,6 +100,7 @@ export function Shell() {
           </nav>
           <div className="side-gap" />
           <div className="side-foot">
+            <NotificationBell variant="side" />
             <button className="nv" onClick={toggleTheme} title={rail ? "Switch theme" : undefined}>
               <Icon icon={theme === "dark" ? Sun : Moon} />
               <span className="lb">{theme === "dark" ? "Light mode" : "Dark mode"}</span>
@@ -116,11 +117,10 @@ export function Shell() {
       {/* Phone: top bar + bottom tab bar */}
       <header className="mtop">
         <Link to="/" className="brand">
-          <span className="logo">
-            <Icon icon={Gamepad2} />
-          </span>
+          <BrandMark size={26} className="brand-mark" />
           <span className="bt">Game Tracker</span>
         </Link>
+        <NotificationBell variant="top" />
         <button className="ibtn" aria-label="Search" onClick={() => setPalette(true)} onPointerDown={prefetchPaletteGames}>
           <Icon icon={Search} />
         </button>

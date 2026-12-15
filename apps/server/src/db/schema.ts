@@ -81,6 +81,18 @@ export const games = pgTable(
     steamPlaytimeSyncedAt: timestamp("steam_playtime_synced_at", { withTimezone: true }),
     /** Fields the automatic details lookup must not fill again (you undid or cleared them). */
     detailsSkip: text("details_skip").array().notNull().default(sql`'{}'::text[]`),
+    /** Price alert: notify when the lowest price is at or below this (minor units of the price currency); null = no alert. */
+    priceTargetMinor: integer("price_target_minor"),
+    /** The price last alerted at; null = not alerted since the target was set or the price went back above it. */
+    priceAlertedMinor: integer("price_alerted_minor"),
+    /** When the launch-day notification was sent; reset when the release date changes. */
+    releaseNotifiedAt: timestamp("release_notified_at", { withTimezone: true }),
+    /** ProtonDB tier (platinum, gold, silver, bronze, borked, pending); null = no reports or never checked. */
+    protondbTier: text("protondb_tier"),
+    /** Steam Deck compatibility: verified, playable, unsupported or unknown; null = never checked. */
+    deckStatus: text("deck_status"),
+    /** Last ProtonDB / Steam Deck lookup; null = never. */
+    compatCheckedAt: timestamp("compat_checked_at", { withTimezone: true }),
     enrichedAt: timestamp("enriched_at", { withTimezone: true }),
     enrichError: text("enrich_error"),
     status: text("status").notNull().default("backlog"),
@@ -99,6 +111,7 @@ export const games = pgTable(
     check("games_status_chk", inList("status", ["backlog", "playing", "completed"])),
     check("games_origin_chk", inList("origin", ["backlog", "direct"])),
     check("games_art_status_chk", sql`art_status IS NULL OR ${inList("art_status", ["pending", "found", "not_found", "skipped", "error"])}`),
+    check("games_deck_status_chk", sql`deck_status IS NULL OR ${inList("deck_status", ["verified", "playable", "unsupported", "unknown"])}`),
     index("games_art_status_idx").on(t.artStatus),
     index("games_tags_idx").using("gin", t.tags),
     check("games_hltb_chk", sql`coalesce(hltb_main_min,0) >= 0 AND coalesce(hltb_extra_min,0) >= 0 AND coalesce(hltb_100_min,0) >= 0`),
@@ -303,6 +316,28 @@ export const suggestions = pgTable(
     check("suggestions_resolution_chk", sql`resolution IS NULL OR ${inList("resolution", ["accepted", "dismissed"])}`),
     uniqueIndex("suggestions_open_uq").on(t.gameId, t.kind).where(sql`resolved_at IS NULL`),
     index("suggestions_game_idx").on(t.gameId),
+  ],
+);
+
+/** The in-app notification inbox (price drops, launch days, tests). Not part of backups; the newest 200 are kept. */
+export const notifications = pgTable(
+  "notifications",
+  {
+    id: integer("id").primaryKey().generatedByDefaultAsIdentity(),
+    kind: text("kind").notNull(),
+    gameId: integer("game_id").references(() => games.id, { onDelete: "set null" }),
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    /** An in-app path like /wishlist or an external store link. */
+    url: text("url"),
+    createdAt: createdAt(),
+    readAt: timestamp("read_at", { withTimezone: true }),
+    /** Where it was also sent: 'ntfy', 'discord'. */
+    channels: text("channels").array().notNull().default(sql`'{}'::text[]`),
+  },
+  (t) => [
+    check("notifications_kind_chk", inList("kind", ["price_drop", "release", "test"])),
+    index("notifications_read_created_idx").on(t.readAt, t.createdAt),
   ],
 );
 

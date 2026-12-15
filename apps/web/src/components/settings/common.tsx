@@ -48,7 +48,7 @@ export function SettingsForm({ children }: { children: ReactNode }) {
         setError(r);
         return false;
       }
-      if (r) Object.assign(patch, r);
+      if (r) Object.assign(patch, r, r.prices && patch.prices ? { prices: { ...patch.prices, ...r.prices } } : null);
     }
     setBusy(true);
     setError(null);

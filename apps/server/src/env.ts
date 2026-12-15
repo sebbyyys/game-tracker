@@ -32,6 +32,12 @@ const envSchema = z
     IGDB_CLIENT_SECRET: z.string().trim().optional(),
     ITAD_API_KEY: z.string().trim().optional(),
     GGDEALS_API_KEY: z.string().trim().optional(),
+    /** Notifications (price drops, launch days): your ntfy topic and/or Discord webhook. Empty means that channel is off. */
+    NTFY_URL: z.string().trim().optional(),
+    NTFY_TOKEN: z.string().trim().optional(),
+    DISCORD_WEBHOOK_URL: z.string().trim().optional(),
+    /** Public address of this app (e.g. https://games.example.com), used to make links in notifications absolute. */
+    APP_URL: z.string().trim().optional(),
     TRUST_PROXY: bool,
     COOKIE_SECURE: z.enum(["auto", "true", "false"]).default("auto"),
     BASE_PATH: z

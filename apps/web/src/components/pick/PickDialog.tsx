@@ -49,6 +49,7 @@ export function PickDialog({ onClose, onOpenGame }: { onClose: () => void; onOpe
   const custom = useDurationField(isPreset ? null : saved.minutes);
   const [mode, setMode] = useState(saved.mode);
   const [tag, setTag] = useState("");
+  const [linux, setLinux] = useState(false);
   const [seed, setSeed] = useState(0);
   const [starting, setStarting] = useState<DialogGame | null>(null);
   const [spins, setSpins] = useState(0);
@@ -63,9 +64,9 @@ export function PickDialog({ onClose, onOpenGame }: { onClose: () => void; onOpe
   useEffect(() => {
     localStorage.setItem(KEY, JSON.stringify({ minutes, mode }));
   }, [minutes, mode]);
-  useEffect(() => setSeed(0), [minutes, mode, tag]);
+  useEffect(() => setSeed(0), [minutes, mode, tag, linux]);
 
-  const pick = usePick({ minutes: minutes ?? undefined, mode, tag: tag || undefined, seed, count: 3 }, view === "ideas");
+  const pick = usePick({ minutes: minutes ?? undefined, mode, tag: tag || undefined, linux, seed, count: 3 }, view === "ideas");
   const tagList = tags.data ?? [];
   const list = pick.data;
 
@@ -133,6 +134,9 @@ export function PickDialog({ onClose, onOpenGame }: { onClose: () => void; onOpe
             </div>
           </div>
           ) : null}
+          <label className="check pk-linux">
+            <input type="checkbox" checked={linux} onChange={(e) => setLinux(e.target.checked)} /> Runs well on Linux
+          </label>
           <div className="pk-more">
             <DurationField label="Or type a length" field={custom} placeholder="e.g. 1h 30m" />
             {tagList.length > 0 ? (
@@ -151,7 +155,7 @@ export function PickDialog({ onClose, onOpenGame }: { onClose: () => void; onOpe
 
         {view === "case" ? (
           <div className="pk-results">
-            <CaseView minutes={minutes} tag={tag} onOpenGame={onOpenGame} onClose={onClose} />
+            <CaseView minutes={minutes} tag={tag} linux={linux} onOpenGame={onOpenGame} onClose={onClose} />
           </div>
         ) : (
         <div className="pk-results" aria-live="polite" aria-busy={pick.isFetching}>
@@ -162,7 +166,7 @@ export function PickDialog({ onClose, onOpenGame }: { onClose: () => void; onOpe
               Check that the server is running.
             </EmptyState>
           ) : !list || list.length === 0 ? (
-            <Empty mode={mode} tag={tag} />
+            <Empty mode={mode} tag={tag} linux={linux} />
           ) : (
             // A new set of ideas remounts the list, so its cards fade up one after another; the old set dims while the next loads.
             <ul className="pk-list stagger" key={list.map((x) => x.gameId).join()} data-stale={pick.isPlaceholderData || undefined}>
@@ -180,8 +184,10 @@ export function PickDialog({ onClose, onOpenGame }: { onClose: () => void; onOpe
   );
 }
 
-function Empty({ mode, tag }: { mode: string; tag: string }) {
-  const why = tag
+function Empty({ mode, tag, linux }: { mode: string; tag: string; linux: boolean }) {
+  const why = linux
+    ? "No games with a ProtonDB rating of platinum or gold, or a Steam Deck rating of verified or playable, match. Games with no rating yet are left out. Turn off \"Runs well on Linux\" to see everything."
+    : tag
     ? `No games tagged "${tag}" match. Pick another tag or choose "Any tag".`
     : mode === "continue"
       ? "Nothing is in Now playing. Choose \"Either\" or \"Start new\" to pull from your backlog."

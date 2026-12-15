@@ -20,15 +20,20 @@ import { registerSettingsRoutes } from "./routes/settings.ts";
 import { registerStatsRoutes } from "./routes/stats.ts";
 import { registerTagRoutes } from "./routes/tags.ts";
 import { registerInsightRoutes } from "./routes/insights.ts";
+import { registerPlayniteRoutes } from "./routes/playnite.ts";
 import { registerSteamRoutes } from "./routes/steam.ts";
 import { registerSuggestionRoutes } from "./routes/suggestions.ts";
+import { Notifier, notifierConfigFromEnv } from "./notify/notifier.ts";
+import { registerNotificationRoutes } from "./routes/notifications.ts";
+import { registerReleaseRoutes } from "./routes/releases.ts";
 import { registerWishlistRoutes } from "./routes/wishlist.ts";
 
 /**
  * Builds the HTTP app. Everything lives under BASE_PATH ("" for a subdomain, "/games" for a subpath).
  * Static UI serving is attached in main.ts so tests can run the API alone.
  */
-export function createApp(deps: AppDeps) {
+export function createApp(given: AppDeps) {
+  const deps: AppDeps = { ...given, notifier: given.notifier ?? new Notifier({ db: given.db, ...notifierConfigFromEnv(given.env) }) };
   const api = new OpenAPIHono<AppEnv>({ defaultHook: validationHook as never });
   api.onError(onError);
   api.use("*", async (c, next) => {
@@ -93,9 +98,12 @@ export function createApp(deps: AppDeps) {
   registerActivityRoutes(api);
   registerDataRoutes(api);
   registerSteamRoutes(api);
+  registerPlayniteRoutes(api);
   registerSuggestionRoutes(api);
   registerEnrichRoutes(api);
   registerWishlistRoutes(api);
+  registerNotificationRoutes(api);
+  registerReleaseRoutes(api);
   registerGameInfoRoutes(api);
   registerDocsRoutes(api);
 

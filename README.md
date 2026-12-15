@@ -216,8 +216,27 @@ Near-duplicates (for example "God of War Ragnarok" vs "God of War: Ragnarök") a
 
 The key stays on the server: the browser never sees it, and it's only sent to `api.steampowered.com`.
 
+### From Playnite (Epic, GOG, Xbox and the rest)
+Playnite has no export of its own, so install the **Library Exporter Advanced** add-on in Playnite and export your library as CSV (JSON works too). Then Settings → Import → **Playnite library** → choose the file → **Preview import**.
+
+- Columns are matched by name: `Name`, `Source`/`Library`, `GameId`, `Playtime`, `CompletionStatus`, `ReleaseDate`/`ReleaseYear`, `Platforms`, `LastActivity`, `Hidden` and a few common variants. If a required column is missing, the error lists the columns the file has.
+- Plain play-time numbers are read as seconds (Playnite's unit); the preview says so.
+- Games you already track are never duplicated; the only change to them is filling an empty platform or release year. Importing the same file again adds nothing.
+- Beaten and Completed games go to the backlog as *played before* unless you pick **Mark as completed** for that row. The whole import is one undoable change.
+
+### Add a game from a link
+Paste a Steam, IGDB, GOG, Epic, Loaded, GG.deals, IsThereAnyDeal, Backloggd, Xbox or Wikipedia link into **Add game** and the matching game comes up ready to add. The link is read by the server, never fetched. On a phone with the app installed, share a link or a game name to Game Tracker to open Add game with it filled in.
+
 ### From Backloggd
 Backloggd has no export or public API, and its rules for automated clients forbid reading profile and game-list pages, so the app doesn't import a Backloggd profile. Game page links are still filled in automatically (see *Art and links*). To bring a Backloggd list over, copy it into a spreadsheet with a `Title` column (plus any of `Status`, `Platform`, `Rating`) and use the sheet importer above.
+
+### Price alerts, launch days and Linux ratings
+- **Price alerts:** open a wishlist game and set **Alert me below** a price. When a price check finds it at or under that, you get one notification (and another only after the price has gone back up). Key-shop prices count unless you turn that off in Settings → Notifications.
+- **Launch days:** games in the wishlist or backlog with a release date get a countdown in their details, show in **Coming soon** on the dashboard, and send a notification from 08:00 on release day.
+- Notifications always land in the bell in the sidebar. Set `NTFY_URL` and/or `DISCORD_WEBHOOK_URL` to also get them on your phone or in Discord; Settings → Notifications can send a test.
+- **Linux:** games with a Steam app get their ProtonDB rating and Steam Deck status (refreshed every two weeks), shown in the Backlog's *Linux* column and the game details. Pick for tonight can keep to games that run well on Linux.
+
+Loaded and CDKeys don't share prices with price sites, so wishlist games link to a Loaded search and to GG.deals' key-shop comparison instead.
 
 ---
 
@@ -304,6 +323,9 @@ The active playthrough ids come from `GET /api/views/playing`.
 | `IGDB_CLIENT_ID` / `IGDB_CLIENT_SECRET` | | Optional. Turns on the Add game search, wishlist search and the IGDB art fallback. Free: create an application at dev.twitch.tv/console (set OAuth redirect to `http://localhost`, category "Application Integration"), then copy the Client ID and generate a Client Secret |
 | `ITAD_API_KEY` | | Optional. IsThereAnyDeal prices for the wishlist. Free: register an app at isthereanydeal.com/apps/my/ and copy its API key |
 | `GGDEALS_API_KEY` | | Optional. GG.deals prices, including key shops such as CDKeys and Kinguin. Free: sign in at gg.deals and create a key at gg.deals/api/ |
+| `NTFY_URL` / `NTFY_TOKEN` | | Optional. Send price-drop and launch-day notifications to an ntfy topic (e.g. `https://ntfy.sh/your-topic`; `http://` is fine for ntfy on your LAN). The token is only for topics that need a login |
+| `DISCORD_WEBHOOK_URL` | | Optional. Send the same notifications to a Discord channel (https webhook URL) |
+| `APP_URL` | | Optional. The public address of this app, so links in notifications open it, e.g. `https://games.example.com` |
 | `STEAM_API_KEY` / `STEAM_ID` | | Turn on Settings → Steam (library and achievement import). See *Import your data* |
 | `PUID` / `PGID` | `1000` | Container user; must own the data folder (`./data`, or `/mnt/data/stacks/game-tracker/data` with `deploy/`) |
 

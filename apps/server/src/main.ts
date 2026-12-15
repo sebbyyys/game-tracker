@@ -13,12 +13,15 @@ import { startBackupScheduler } from "./backup/scheduler.ts";
 import { connect } from "./db/client.ts";
 import { Enricher } from "./enrich/enricher.ts";
 import { DetailsFiller, registerDetails } from "./enrich/details.ts";
+import { CompatChecker, registerCompat } from "./enrich/compat.ts";
 import { AchievementSync, registerSync } from "./achievements/steam-sync.ts";
 import { SteamSync, registerSteamSync } from "./steam/sync.ts";
 import { SteamImporter } from "./import/steam.ts";
 import { loadEnv } from "./env.ts";
 import { startPriceScheduler } from "./backup/price-scheduler.ts";
 import { createWishlist, keysFromEnv } from "./wishlist/index.ts";
+import { Notifier, notifierConfigFromEnv } from "./notify/notifier.ts";
+import { startReleaseScheduler } from "./notify/releases.ts";
 import { seedExamplesIfEmpty } from "./import/examples.ts";
 
 const VERSION = process.env.APP_VERSION ?? "dev";
@@ -59,6 +62,13 @@ async function main() {
   if (steam) log("Steam import is available (Settings → Import).");
 
   let achievementSync: AchievementSync | undefined;
+  let compat: CompatChecker | undefined;
+  if (env.ENRICH) {
+    compat = new CompatChecker(handle.db, { log });
+    registerCompat(handle.db, compat);
+    compat.start();
+    log("Linux compatibility (ProtonDB tier, Steam Deck rating) is checked for Steam games; set ENRICH=off to keep the server offline.");
+  }
   if (steam && env.ENRICH) {
     achievementSync = new AchievementSync(handle.db, { apiKey: env.STEAM_API_KEY!, steamId: env.STEAM_ID!, timeZone: env.TZ }, { enabled: true, log });
     registerSync(handle.db, achievementSync);
@@ -66,8 +76,14 @@ async function main() {
     log("Steam achievements sync automatically for playing and completed games (every 6 hours).");
   }
 
+  const notifyConfig = notifierConfigFromEnv(env, (m) => log(m));
+  const notifier = new Notifier({ db: handle.db, ...notifyConfig, log });
+  const channels = notifier.channels();
+  log(`Notifications: inbox on, ntfy ${channels.ntfy ? "on" : "off"}, Discord ${channels.discord ? "on" : "off"}.`);
+  const releaseScheduler = startReleaseScheduler({ db: handle.db, notifier, timeZone: env.TZ, log });
+
   let steamSync: SteamSync | undefined;
-  const wishlist = createWishlist({ db: handle.db, dataDir: env.DATA_DIR, enabled: env.ENRICH, log, ...keysFromEnv(env) });
+  const wishlist = createWishlist({ db: handle.db, notifier, dataDir: env.DATA_DIR, enabled: env.ENRICH, log, ...keysFromEnv(env) });
   enricher?.setIgdb(wishlist.igdb);
   let details: DetailsFiller | undefined;
   if (env.ENRICH) {
@@ -89,7 +105,7 @@ async function main() {
   }
 
   const today = () => todayIn(env.TZ);
-  const api = createApp({ db: handle.db, env, ping: handle.ping, today, version: VERSION, enricher, steam, wishlist, backupNow: () => scheduler.backupNow() });
+  const api = createApp({ db: handle.db, env, ping: handle.ping, today, version: VERSION, enricher, steam, wishlist, notifier, backupNow: () => scheduler.backupNow() });
 
   const app = new Hono();
   app.use("*", compression()); // the injected index.html and sw.js; API responses are already handled inside `api`
@@ -110,9 +126,11 @@ async function main() {
     log(`${signal} received, shutting down.`);
     scheduler.stop();
     priceScheduler?.stop();
+    releaseScheduler.stop();
     achievementSync?.stop();
     steamSync?.stop();
     details?.stop();
+    compat?.stop();
     void wishlist.refresher.stop();
     void enricher?.stop(); // don't wait for an in-flight download
     server.close();

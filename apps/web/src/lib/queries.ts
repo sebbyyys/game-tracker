@@ -133,12 +133,14 @@ export interface PickQuery {
   minutes?: number;
   mode?: "any" | "continue" | "new";
   tag?: string;
+  /** Only games that run well on Linux (ProtonDB platinum or gold, or Steam Deck verified or playable). */
+  linux?: boolean;
   /** 0 = straight ranking; other values reshuffle near-equal options ("Show others"). */
   seed?: number;
   count?: number;
 }
 export const usePick = (o: PickQuery, enabled = true) =>
-  useQuery({ queryKey: keys.pick(o), queryFn: () => api<PickSuggestion[]>("/api/pick", { query: { ...o } }), enabled, placeholderData: (prev) => prev });
+  useQuery({ queryKey: keys.pick(o), queryFn: () => api<PickSuggestion[]>("/api/pick", { query: { ...o, linux: o.linux ? 1 : undefined } }), enabled, placeholderData: (prev) => prev });
 export const useWrappedYears = () => useQuery(queryOptions.wrappedYears());
 export const useWrapped = (year: number) => useQuery({ queryKey: keys.wrapped(year), queryFn: () => api<Wrapped>(`/api/wrapped/${year}`) });
 export const useSteamConfigured = () =>

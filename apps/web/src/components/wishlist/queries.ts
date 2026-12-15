@@ -49,6 +49,8 @@ export interface WishlistItem {
   artVersion: number;
   artKinds: ArtKind[];
   price: WishlistPrice;
+  /** Alert below this price, in minor units (null = no alert). */
+  priceTargetMinor?: number | null;
 }
 
 /** GET /api/wishlist/search */
@@ -138,6 +140,14 @@ export async function wishlistAdd(body: WishlistAddBody): Promise<Mutation<Game>
 
 export const setOverride = (id: number, overrideMinor: number | null, overrideNote?: string | null) =>
   api<Mutation<WishlistPrice>>(`/api/games/${id}/price`, { method: "PATCH", json: { overrideMinor, ...(overrideNote !== undefined ? { overrideNote } : null) } });
+
+/** Set or clear the price alert target. Undoable like other game edits. */
+export const setTarget = (id: number, priceTargetMinor: number | null) =>
+  api<Mutation<Game>>(`/api/games/${id}`, { method: "PATCH", json: { priceTargetMinor } });
+
+/** Is the best price at or below the alert target? */
+export const atTarget = (item: { price: Pick<WishlistPrice, "effectiveMinor">; priceTargetMinor?: number | null }) =>
+  item.priceTargetMinor != null && item.price.effectiveMinor != null && item.price.effectiveMinor <= item.priceTargetMinor;
 
 /** Check one game's price now (not an undoable change, so no activity id). */
 export function useCheckPrice() {

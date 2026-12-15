@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ActivitySection, AboutSection } from "../components/settings/ActivityAbout.tsx";
 import { SourcesSection } from "../components/settings/SourcesSection.tsx";
 import { ArtSection } from "../components/settings/ArtSection.tsx";
+import { NotificationsSection } from "../components/settings/NotificationsSection.tsx";
 import { PricesSection } from "../components/settings/PricesSection.tsx";
 import { SteamSection } from "../components/settings/SteamSection.tsx";
 import { TagsSection } from "../components/settings/TagsSection.tsx";
@@ -21,6 +22,7 @@ const NAV = [
   ["art", "Art and links"],
   ["sources", "Sources"],
   ["prices", "Prices"],
+  ["notifications", "Notifications"],
   ["backup", "Backup and restore"],
   ["import", "Import"],
   ["steam", "Steam"],
@@ -101,6 +103,7 @@ export function SettingsPage() {
               <ArtSection />
               <SourcesSection />
               <PricesSection s={q.data!} />
+              <NotificationsSection s={q.data!} />
               <BackupSection />
               <ImportSection />
               <SteamSection />

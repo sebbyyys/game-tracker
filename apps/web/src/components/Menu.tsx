@@ -63,7 +63,7 @@ export function Menu({
   useEffect(() => {
     if (!open) return;
     const first = ref.current?.querySelector<HTMLElement>(".opt, input, button");
-    first?.focus();
+    first?.focus({ preventScroll: true });
     const onDown = (e: MouseEvent) => {
       if (!ref.current?.contains(e.target as Node) && !anchor?.contains(e.target as Node)) onClose();
     };

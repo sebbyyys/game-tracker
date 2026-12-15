@@ -89,6 +89,14 @@ export interface Game {
   detailsSkip: string[];
   /** When the two Steam play fields were last read (ISO timestamp). */
   steamPlaytimeSyncedAt: string | null;
+  /** Price alert target in minor units of the price currency (pence); null = no alert. */
+  priceTargetMinor: number | null;
+  /** ProtonDB rating (platinum, gold, silver, bronze, borked, pending); null = no reports or not checked. */
+  protondbTier: string | null;
+  /** Steam Deck compatibility; null = not checked. */
+  deckStatus: "verified" | "playable" | "unsupported" | "unknown" | null;
+  /** Last ProtonDB / Steam Deck lookup (ISO timestamp); null = never. */
+  compatCheckedAt: string | null;
 }
 
 export interface Playthrough {
@@ -217,6 +225,8 @@ export interface PriceSettings {
   region: string;
   /** Up to 3 store names shown side by side. */
   shownStores: string[];
+  /** Price alerts also consider key-shop prices (GG.deals). Default on. */
+  alertKeyshops: boolean;
 }
 
 export interface DetailsSettings {

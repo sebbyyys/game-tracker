@@ -10,7 +10,7 @@ export function materializePlan(plan: ImportPlan): TrackerData {
   let achId = 0;
   for (const p of plan.games) {
     const id = ++gameId;
-    data.games.push({ id, ...p.game, steamAppId: null, artStatus: null, artVersion: 0, artKinds: [], tags: [], trackAchievements: null, achievementsSyncedAt: null, igdbId: null, detailsSkip: [], releaseDate: null, detailsCheckedAt: null, steamPlaytimeMin: null, steamLastPlayedOn: null, steamPlaytimeSyncedAt: null });
+    data.games.push({ id, ...p.game, steamAppId: null, artStatus: null, artVersion: 0, artKinds: [], tags: [], trackAchievements: null, achievementsSyncedAt: null, igdbId: null, detailsSkip: [], releaseDate: null, detailsCheckedAt: null, steamPlaytimeMin: null, steamLastPlayedOn: null, steamPlaytimeSyncedAt: null, priceTargetMinor: null, protondbTier: null, deckStatus: null, compatCheckedAt: null });
     let playthroughId: number | null = null;
     if (p.playthrough) {
       playthroughId = ++ptId;

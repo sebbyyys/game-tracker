@@ -8,6 +8,7 @@ import { PickButton, PickRoute } from "../components/pick/PickRoute.tsx";
 import { Count, useFirstVisit } from "../components/playing/motion.tsx";
 import { Suggestions } from "../components/dashboard/Suggestions.tsx";
 import { NowPlayingBand } from "../components/playing/NowPlayingBand.tsx";
+import { ComingSoon } from "../components/dashboard/ComingSoon.tsx";
 import { SessionsPanel } from "../components/sessions/SessionsPanel.tsx";
 import { BigDuration, DotLabel, ErrorState, Icon, PageHead, Panel, Skeleton, Stars, Warn } from "../components/ui.tsx";
 import { useStats } from "../lib/queries.ts";
@@ -63,6 +64,7 @@ export function DashboardPage() {
       )}
       <SessionsPanel today={stats.data?.today} />
       {stats.data ? <LowerPanels stats={stats.data} /> : <LowerSkeleton />}
+      <ComingSoon today={today} />
     </div>
   );
 }

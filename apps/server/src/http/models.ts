@@ -62,6 +62,10 @@ export const GameModel = z
     steamPlaytimeMin: z.number().int().nullable().openapi({ description: "Steam's total play time for this game, in minutes." }),
     steamLastPlayedOn: nDate.openapi({ description: "Steam's last-played date." }),
     steamPlaytimeSyncedAt: z.iso.datetime({ offset: true }).nullable().openapi({ description: "When the Steam play time was last read." }),
+    protondbTier: z.string().nullable().openapi({ description: "ProtonDB rating (platinum, gold, silver, bronze, borked, pending); null: no reports or not checked." }),
+    deckStatus: z.enum(["verified", "playable", "unsupported", "unknown"]).nullable().openapi({ description: "Steam Deck compatibility; null: not checked." }),
+    compatCheckedAt: z.iso.datetime({ offset: true }).nullable().openapi({ description: "Last ProtonDB / Steam Deck lookup; null: never." }),
+    priceTargetMinor: z.number().int().nullable().openapi({ description: "Price alert: notify when the lowest price drops to this (minor units, pence). null: no alert." }),
   })
   .openapi("Game");
 

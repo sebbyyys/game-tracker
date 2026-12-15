@@ -77,6 +77,7 @@ export async function listWishlist(db: Db) {
     artStatus: g.artStatus as ArtStatus | null,
     artVersion: g.artVersion,
     artKinds: g.artKinds as ArtKind[],
+    priceTargetMinor: g.priceTargetMinor,
     price: toPriceView(p),
   }));
 }

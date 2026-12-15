@@ -6,6 +6,7 @@ import { Icon } from "../ui.tsx";
 import { api, BASE, type Mutation } from "../../lib/api.ts";
 import { keys } from "../../lib/queries.ts";
 import { toast } from "../../lib/undo.ts";
+import { PlayniteImport } from "../playnite/PlayniteImport.tsx";
 import { fmtBytes, Section, SRow } from "./common.tsx";
 
 const dl = (path: string) => `${BASE}${path}`;
@@ -244,11 +245,12 @@ function ImportCard({ title, help, endpoint, field, multiple, accept, withSettin
 
 export function ImportSection() {
   return (
-    <Section id="import" title="Import" help="Bring in data from the old spreadsheet. You see a plan first and nothing changes until you confirm.">
+    <Section id="import" title="Import" help="Bring in data from the old spreadsheet or from Playnite. You see a plan first and nothing changes until you confirm.">
       <div className="st-cards">
         <ImportCard title="seed-data.json" help="The JSON export of the spreadsheet." endpoint="/api/import/seed" field="file" accept=".json,application/json" withSettings />
         <ImportCard title="Sheet export" help="One .xlsx file, or one .csv per tab (named after the tab)." endpoint="/api/import/sheet" field="files" multiple accept=".xlsx,.csv" />
       </div>
+      <PlayniteImport />
     </Section>
   );
 }

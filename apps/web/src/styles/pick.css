@@ -43,3 +43,4 @@
 .pk-view { margin-left: 0; align-self: flex-start; }
 .pk-view button { height: 36px; padding: 0 var(--s-4); font-size: var(--fs-ui); }
 @media (max-width: 760px) { .pk-view { align-self: stretch; } .pk-view button { flex: 1; min-height: var(--hit); } }
+.pk-linux { min-height: var(--s-7); align-self: flex-start; }

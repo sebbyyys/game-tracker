@@ -10,6 +10,7 @@ import { StartPlayingDialog } from "../components/actions/StartPlayingDialog.tsx
 import { AddGameDialog } from "../components/backlog/AddGameDialog.tsx";
 import { BulkBar } from "../components/backlog/BulkBar.tsx";
 import { KebabTrigger, PriorityTrigger, RowMenus, type OpenRowPop, type Row, type RowPop } from "../components/backlog/cells.tsx";
+import { CompatBadge, compatRank } from "../components/CompatBadge.tsx";
 import { TagChips } from "../components/tags/TagChips.tsx";
 import { TagFilter, TagFilterGroup } from "../components/tags/TagFilter.tsx";
 import { hasAnyTag, tagOptions } from "../components/tags/helpers.ts";
@@ -220,6 +221,15 @@ export function BacklogPage() {
         sort: (r) => r.game.platform ?? "",
         filter: { value: (r) => r.game.platform ?? "—" },
         cell: (r) => r.game.platform ?? dash,
+      },
+      {
+        id: "linux",
+        header: "Linux",
+        sortLabel: "Linux compatibility",
+        width: 168,
+        hideOnPhone: true,
+        sort: (r) => compatRank(r.game),
+        cell: (r) => <CompatBadge game={r.game} />,
       },
       {
         id: "priority",

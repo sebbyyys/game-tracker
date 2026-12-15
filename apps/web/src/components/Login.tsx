@@ -1,9 +1,9 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Gamepad2 } from "lucide-react";
 import { useState } from "react";
+import { BrandMark } from "./BrandMark.tsx";
 import { api } from "../lib/api.ts";
 import { keys } from "../lib/queries.ts";
-import { Button, Icon } from "./ui.tsx";
+import { Button } from "./ui.tsx";
 
 export function Login() {
   const qc = useQueryClient();
@@ -29,9 +29,7 @@ export function Login() {
           }
         }}
       >
-        <span className="logo" style={{ width: 36, height: 36 }}>
-          <Icon icon={Gamepad2} size={20} />
-        </span>
+        <BrandMark size={48} />
         <h1>Game Tracker</h1>
         <p>Enter the app password to continue.</p>
         <div className="field">

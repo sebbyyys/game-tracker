@@ -8,11 +8,15 @@ import { games, gamePrices } from "../db/schema.ts";
 import { getSettings } from "../services/settings.ts";
 import { TransientError } from "./http.ts";
 import type { PriceQuote, PriceSources, StoreEntry } from "./prices.ts";
+import { checkPriceAlert } from "../notify/alerts.ts";
+import type { Notifier } from "../notify/notifier.ts";
 import { hasPricePoints, ingestHistory, savePriceCheck, wishlistIds, type PriceRow } from "./service.ts";
 
 export interface RefresherOptions {
   db: Db;
   sources: PriceSources;
+  /** Sends price-drop alerts after a check; none: no alerts. */
+  notifier?: Notifier;
   log?: (msg: string) => void;
   /** Pause between games (ms). */
   gapMs?: number;
@@ -26,6 +30,7 @@ export class PriceRefresher {
   private db: Db;
   readonly sources: PriceSources;
   private log: (m: string) => void;
+  private notifier: Notifier | undefined;
   private queue = new Set<number>();
   private gapMs: number;
   private backoffMs: number;
@@ -40,6 +45,7 @@ export class PriceRefresher {
     this.db = o.db;
     this.sources = o.sources;
     this.log = o.log ?? (() => {});
+    this.notifier = o.notifier;
     this.gapMs = o.gapMs ?? 2000;
     this.backoffMs = o.backoffMs ?? 15 * 60_000;
     this.pollMs = o.pollMs ?? 5 * 60_000;
@@ -186,6 +192,13 @@ export class PriceRefresher {
     }
     const needHistory = this.sources.hasItad && !(await hasPricePoints(this.db, id));
     const row = await savePriceCheck(this.db, id, quote, extra);
+    if (this.notifier) {
+      try {
+        await checkPriceAlert(this.db, this.notifier, id, row);
+      } catch (e) {
+        this.log(`price alert check failed for game ${id}: ${(e as Error).message}`);
+      }
+    }
     // The first successful check also loads ITAD's price history, once per game.
     if (needHistory) {
       try {

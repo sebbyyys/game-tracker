@@ -1,8 +1,8 @@
-import { ExternalLink } from "lucide-react";
+import { BellRing, ExternalLink } from "lucide-react";
 import { Icon } from "../ui.tsx";
 import { findOffer } from "./history.ts";
 import { formatMinor, relativeTime, safeStoreUrl } from "./price.ts";
-import type { WishlistItem } from "./queries.ts";
+import { atTarget, type WishlistItem } from "./queries.ts";
 
 const dash = <span className="dash">—</span>;
 
@@ -18,7 +18,7 @@ export function CutChip({ item }: { item: Pick<WishlistItem, "price"> }) {
 }
 
 /** Effective price, the regular price struck through when on sale, and an Override marker when you set it. */
-export function PriceCell({ item, block = false }: { item: Pick<WishlistItem, "price">; block?: boolean }) {
+export function PriceCell({ item, block = false }: { item: Pick<WishlistItem, "price" | "priceTargetMinor">; block?: boolean }) {
   const p = item.price;
   if (p.effectiveMinor == null)
     return <span className="wl-none" title={p.checkedAt ? "No store had a price when it was last checked" : "The price hasn't been checked yet"}>{p.checkedAt ? "No price found" : "Not checked yet"}</span>;
@@ -33,6 +33,12 @@ export function PriceCell({ item, block = false }: { item: Pick<WishlistItem, "p
         </s>
       ) : null}
       {overridden ? <span className="wl-ovr">Override</span> : null}
+      {atTarget(item) ? (
+        <span className="wl-hit" title={`At or below your alert price of ${formatMinor(item.priceTargetMinor, p.currency)}`}>
+          <Icon icon={BellRing} size={12} />
+          Target met
+        </span>
+      ) : null}
     </span>
   );
 }

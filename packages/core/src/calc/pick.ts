@@ -12,7 +12,13 @@ import { playingRow } from "./playing.ts";
 
 export type PickMode = "any" | "continue" | "new";
 
+/** Runs well on Linux: ProtonDB platinum or gold, or Steam Deck verified or playable. Games with no data do not count. */
+export const runsWellOnLinux = (g: Pick<Game, "protondbTier" | "deckStatus">): boolean =>
+  g.protondbTier === "platinum" || g.protondbTier === "gold" || g.deckStatus === "verified" || g.deckStatus === "playable";
+
 export interface PickOptions {
+  /** Only games that run well on Linux (see runsWellOnLinux); games with no compatibility data are left out. */
+  linux?: boolean;
   /** Time you have tonight, in minutes. Favours games you could finish (or nearly) in it. */
   minutes?: number | null;
   /** continue: only games you're playing; new: only the owned backlog. Default any. */
@@ -54,7 +60,7 @@ export function pickForTonight(data: TrackerData, settings: Settings, today: str
   const minutes = opts.minutes != null && opts.minutes > 0 ? opts.minutes : null;
   const wantTag = opts.tag?.trim() ? tagKey(opts.tag) : null;
   const games = new Map(data.games.map((g) => [g.id, g]));
-  const tagged = (g: Game) => wantTag === null || g.tags.some((t) => tagKey(t) === wantTag);
+  const tagged = (g: Game) => (wantTag === null || g.tags.some((t) => tagKey(t) === wantTag)) && (!opts.linux || runsWellOnLinux(g));
   const out: PickSuggestion[] = [];
 
   if (mode !== "new") {
@@ -128,6 +134,8 @@ export interface CasePoolOptions {
   tag?: string | null;
   /** Also include unowned backlog games (the wishlist). */
   includeWishlist?: boolean;
+  /** Only games that run well on Linux (see runsWellOnLinux). */
+  linux?: boolean;
 }
 
 export interface CaseEntry {
@@ -158,6 +166,7 @@ export function casePool(data: TrackerData, settings: Settings, _today: string, 
   for (const g of data.games) {
     if (!isBacklog(g) || (!g.owned && !opts.includeWishlist)) continue;
     if (wantTag !== null && !g.tags.some((t) => tagKey(t) === wantTag)) continue;
+    if (opts.linux && !runsWellOnLinux(g)) continue;
     if (minutes !== null && (g.hltbMainMin === null || g.hltbMainMin > minutes)) continue;
     out.push({
       gameId: g.id,

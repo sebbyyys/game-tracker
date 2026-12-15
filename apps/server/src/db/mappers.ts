@@ -88,6 +88,10 @@ export const toGame = (r: GameRow): Game => ({
   steamPlaytimeMin: r.steamPlaytimeMin,
   steamLastPlayedOn: r.steamLastPlayedOn,
   steamPlaytimeSyncedAt: r.steamPlaytimeSyncedAt ? r.steamPlaytimeSyncedAt.toISOString() : null,
+  priceTargetMinor: r.priceTargetMinor,
+  protondbTier: r.protondbTier,
+  deckStatus: (r.deckStatus as Game["deckStatus"]) ?? null,
+  compatCheckedAt: r.compatCheckedAt ? r.compatCheckedAt.toISOString() : null,
 });
 
 export const toPlaythrough = (r: PlaythroughRow): Playthrough => ({
@@ -276,6 +280,7 @@ const GAME_FIELDS: FieldSpec = {
   trackAchievements: ["Track achievements", v.optBool],
   igdbId: ["IGDB id", v.optInt(1, 2_147_483_647)],
   steamAppId: ["Steam app id", v.optInt(1, 2_147_483_647)],
+  priceTargetMinor: ["Price target", v.optInt(0, 100_000_000)],
 };
 /** Status changes go through the lifecycle services; the external ids can only be set when a game is created. */
 const { status: _s, igdbId: _i, steamAppId: _a, ...GAME_PATCH_FIELDS } = GAME_FIELDS;
@@ -329,7 +334,7 @@ const LOOKUP_FIELDS: FieldSpec = {
 // Input types and → insert/update values
 
 /** Fields the server fills in itself (sync, details lookup, Steam import); not part of create/update input. */
-type ServerManaged = "detailsSkip" | "achievementsSyncedAt" | "releaseDate" | "detailsCheckedAt" | "steamPlaytimeMin" | "steamLastPlayedOn" | "steamPlaytimeSyncedAt";
+type ServerManaged = "detailsSkip" | "achievementsSyncedAt" | "releaseDate" | "detailsCheckedAt" | "steamPlaytimeMin" | "steamLastPlayedOn" | "steamPlaytimeSyncedAt" | "protondbTier" | "deckStatus" | "compatCheckedAt";
 export type GameInput = { title: string } & Partial<Omit<Game, "id" | "title" | ServerManaged>> & { igdbId?: number | null };
 /** Status changes go through the lifecycle services, not plain updates. */
 export type GamePatch = Partial<Omit<Game, "id" | "status" | "steamAppId" | "igdbId" | ServerManaged>>;

@@ -1,11 +1,12 @@
-import { BadgeCheck, ExternalLink, Eraser, LineChart, Pencil, RefreshCw, Trash2, Info } from "lucide-react";
+import { BadgeCheck, BellOff, BellRing, ExternalLink, Eraser, LineChart, Pencil, RefreshCw, Trash2, Info } from "lucide-react";
 import { actions, useRunAction } from "../../lib/actions.ts";
 import { api, type Mutation } from "../../lib/api.ts";
 import type { Game } from "../../lib/types.ts";
 import { Menu, MenuOpt } from "../Menu.tsx";
 import { Icon } from "../ui.tsx";
+import { ggDealsUrl, loadedUrl } from "./links.ts";
 import { formatMinor, safeStoreUrl } from "./price.ts";
-import { setOverride, type WishlistItem } from "./queries.ts";
+import { setOverride, setTarget, type WishlistItem } from "./queries.ts";
 
 /** What the shared actions menu is open for: a game, and the button it hangs from. */
 export interface RowPop {
@@ -31,6 +32,7 @@ export function RowMenu({
   onCheck,
   onDetails,
   onHistory,
+  onAlert,
 }: {
   pop: RowPop | null;
   open: boolean;
@@ -39,6 +41,7 @@ export function RowMenu({
   onCheck: (item: WishlistItem) => void;
   onDetails: (id: number) => void;
   onHistory: (item: WishlistItem) => void;
+  onAlert: (item: WishlistItem) => void;
 }) {
   const { run } = useRunAction();
   if (!pop) return null;
@@ -75,6 +78,20 @@ export function RowMenu({
       >
         <Icon icon={BadgeCheck} /> Mark as bought
       </MenuOpt>
+      <MenuOpt onSelect={act(() => onAlert(item))}>
+        <Icon icon={BellRing} /> {item.priceTargetMinor != null ? "Change price alert" : "Set price alert"}
+      </MenuOpt>
+      {item.priceTargetMinor != null ? (
+        <MenuOpt onSelect={act(() => void run(() => setTarget(item.id, null), `Cleared the price alert for ${item.title}.`))}>
+          <Icon icon={BellOff} /> Clear price alert
+        </MenuOpt>
+      ) : null}
+      <a className="opt" role="menuitem" href={loadedUrl(item.title)} target="_blank" rel="noopener noreferrer" onClick={onClose}>
+        <Icon icon={ExternalLink} /> Search on Loaded
+      </a>
+      <a className="opt" role="menuitem" href={ggDealsUrl(item.title, item.steamAppId)} target="_blank" rel="noopener noreferrer" onClick={onClose}>
+        <Icon icon={ExternalLink} /> Compare key shops on GG.deals
+      </a>
       {href ? (
         <a className="opt" role="menuitem" href={href} target="_blank" rel="noopener noreferrer" onClick={onClose}>
           <Icon icon={ExternalLink} /> Open store page

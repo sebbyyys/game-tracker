@@ -1,0 +1,18 @@
+import { chromium } from "../../node_modules/@playwright/test/index.mjs";
+import { writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+const dir = dirname(fileURLToPath(import.meta.url));
+const u = "../../apps/web/public/favicon.svg";
+const cell = (bg) => `<div style="background:${bg};padding:20px;display:flex;gap:20px;align-items:center"><img src="${u}" width="16" height="16"><img src="${u}" width="32" height="32"></div>`;
+writeFileSync(join(dir, "favcheck.html"), `<body style="margin:0;display:flex;width:216px">${cell("#0B0B0B")}${cell("#F7F7F7")}</body>`);
+const b = await chromium.launch();
+const p = await b.newPage({ viewport: { width: 216, height: 72 } });
+await p.goto("file://" + join(dir, "favcheck.html"));
+await p.waitForTimeout(300);
+const shot = await p.screenshot();
+const r = await b.newPage({ viewport: { width: 864, height: 288 } });
+writeFileSync(join(dir, "favcheck-big.html"), `<body style="margin:0"><img src="data:image/png;base64,${shot.toString("base64")}" style="image-rendering:pixelated;width:864px">`);
+await r.goto("file://" + join(dir, "favcheck-big.html"));
+await r.screenshot({ path: join(dir, "favicon-check.png") });
+await b.close();

@@ -6,6 +6,7 @@ import { DataTable, type Column, type TableContext } from "../components/DataTab
 import { useViewPref, ViewSwitcher, type GalleryConfig } from "../components/views/index.ts";
 import { AddSearch } from "../components/wishlist/AddSearch.tsx";
 import { CheckedCell, CutChip, LowestCell, OfferCell, PriceCell, ShownOffers, StoreCell } from "../components/wishlist/cells.tsx";
+import { TargetDialog } from "../components/wishlist/TargetEditor.tsx";
 import { EditPriceDialog } from "../components/wishlist/EditPriceDialog.tsx";
 import { formatTotals, sumByCurrency } from "../components/wishlist/price.ts";
 import { PriceHistoryDialog } from "../components/wishlist/PriceHistory.tsx";
@@ -38,9 +39,11 @@ export function WishlistPage() {
   const [pop, setPop] = useState<RowPop | null>(null);
   const [popOpen, setPopOpen] = useState(false);
   const [editing, setEditing] = useState<number | null>(null);
+  const [alerting, setAlerting] = useState<number | null>(null);
   const [history, setHistory] = useState<number | null>(null);
   const shown = useShownStores();
   const items = useMemo(() => wl.data ?? [], [wl.data]);
+  const alertItem = alerting != null ? items.find((i) => i.id === alerting) : undefined;
   const editingItem = editing != null ? items.find((i) => i.id === editing) : undefined;
   const historyItem = history != null ? items.find((i) => i.id === history) : undefined;
 
@@ -84,7 +87,7 @@ export function WishlistPage() {
       },
       { id: "year", header: "Released", sortLabel: "Release year", align: "right", width: 72, hideOnPhone: true, sort: (r) => r.year, cell: (r) => r.year ?? dash },
       { id: "platform", header: "Platform", width: 96, hideOnPhone: true, sort: (r) => r.platform ?? "", filter: { value: (r) => r.platform ?? "—" }, cell: (r) => r.platform ?? dash },
-      { id: "price", header: "Price", align: "right", width: 168, sort: (r) => r.price.effectiveMinor, cell: (r) => <PriceCell item={r} /> },
+      { id: "price", header: "Price", align: "right", width: 212, sort: (r) => r.price.effectiveMinor, cell: (r) => <PriceCell item={r} /> },
       ...shown.map(
         (name, i): Column<WishlistItem> => ({
           id: `shown-${i}`,
@@ -201,7 +204,8 @@ export function WishlistPage() {
           status={(ctx) => <Status ctx={ctx} total={items.length} />}
         />
       </div>
-      <RowMenu pop={pop} open={popOpen} onClose={closeMenu} onEditPrice={editPrice} onCheck={(i) => void check(i)} onDetails={openGame} onHistory={showHistory} />
+      <RowMenu pop={pop} open={popOpen} onClose={closeMenu} onEditPrice={editPrice} onCheck={(i) => void check(i)} onDetails={openGame} onHistory={showHistory} onAlert={(i) => setAlerting(i.id)} />
+      {alertItem ? <TargetDialog key={alertItem.id} item={alertItem} onClose={() => setAlerting(null)} /> : null}
       {editingItem ? <EditPriceDialog key={editingItem.id} item={editingItem} onClose={() => setEditing(null)} /> : null}
       {historyItem ? <PriceHistoryDialog key={historyItem.id} item={historyItem} onClose={() => setHistory(null)} /> : null}
       <span className="vh" aria-live="polite">

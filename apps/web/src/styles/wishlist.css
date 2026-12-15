@@ -140,3 +140,15 @@ a.wl-offer:hover .wl-price { text-decoration: underline; text-underline-offset: 
   .wl-st-list label { min-height: var(--hit); }
 }
 .wl-opt.by-title .wl-ot-s { white-space: normal; }
+
+/* Price alerts, key shop links */
+.wl-hit { align-self: center; display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 var(--s-2); border: 1px solid color-mix(in srgb, var(--ok, var(--h-done)) 55%, transparent); border-radius: var(--r-sm); background: var(--t-done); color: var(--text); font-size: var(--fs-xs); font-weight: 600; white-space: nowrap; }
+.wl-hit svg.i { color: var(--h-done); }
+.wl-tgt { display: flex; flex-direction: column; gap: var(--s-2); border-top: 1px solid var(--line); padding-top: var(--s-3); }
+.wl-tgt h4 { margin: 0; font-size: var(--fs-ui); font-weight: 600; }
+.wl-tgt-set { display: flex; align-items: center; gap: var(--s-3); flex-wrap: wrap; }
+.wl-tgt-set > span { display: inline-flex; align-items: center; gap: var(--s-2); }
+.wl-tgt-form { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; }
+.wl-tgt-form .inp { width: 120px; }
+.wl-links { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.wl-links a.btn { text-decoration: none; }

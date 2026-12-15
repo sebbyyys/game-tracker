@@ -23,9 +23,9 @@ const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches
 type Phase = "idle" | "preparing" | "spinning" | "done";
 
 /** "Open a case": a reel of game cards that spins and slows to a stop on the winner. Filters come from the Pick dialog. */
-export function CaseView({ minutes, tag, onOpenGame, onClose }: { minutes: number | null; tag: string; onOpenGame: (id: number) => void; onClose: () => void }) {
+export function CaseView({ minutes, tag, linux = false, onOpenGame, onClose }: { minutes: number | null; tag: string; linux?: boolean; onOpenGame: (id: number) => void; onClose: () => void }) {
   const [wishlist, setWishlist] = useState(false);
-  const pool = useCasePool({ minutes: minutes ?? undefined, tag: tag || undefined, wishlist });
+  const pool = useCasePool({ minutes: minutes ?? undefined, tag: tag || undefined, wishlist, linux });
   const settings = useSettings();
   const indexQ = useGameIndex();
   const index = useMemo(() => new Map((indexQ.data ?? []).map((g) => [g.id, g])), [indexQ.data]);

@@ -57,6 +57,20 @@
       "when": 1797338897322,
       "tag": "0007_suggestions",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797339529407,
+      "tag": "0008_alerts_releases",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797340294590,
+      "tag": "0009_compat",
+      "breakpoints": true
     }
   ]
 }

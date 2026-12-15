@@ -356,7 +356,9 @@ export class DetailsFiller {
         const extra = changes.steamAppId != null && row.artStatus !== "found" ? { artStatus: null } : {};
         // An explicit request clears the "leave alone" mark of what it filled.
         const unskip = opts.manual && filled.some((k) => row.detailsSkip.includes(k)) ? { detailsSkip: row.detailsSkip.filter((k) => !filled.includes(k)) } : {};
-        const all = { ...changes, ...extra, ...unskip };
+        // A new release date means the launch-day notification can fire again.
+        const reDate = changes.releaseDate !== undefined && row.releaseNotifiedAt ? { releaseNotifiedAt: null } : {};
+        const all = { ...changes, ...extra, ...unskip, ...reDate };
         undo.push(restoreOp("games", row, all));
         await tx.update(games).set({ ...all, detailsCheckedAt: checkedAt }).where(eq(games.id, gameId));
         const what = filled.map((k) => LABELS[k] ?? k).join(", ");

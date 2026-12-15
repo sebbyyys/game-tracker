@@ -177,6 +177,9 @@ export async function updateGame(db: Db, id: number, patch: GamePatch, source: A
     const undo: UndoOp[] = [];
     const cleared = clearedFields(row, changes);
     if (cleared.length) changes.detailsSkip = mergeSkip(row.detailsSkip, cleared);
+    // A new target starts over: the next price at or below it alerts again.
+    if (changes.priceTargetMinor !== undefined) changes.priceAlertedMinor = null;
+    if (changes.releaseDate !== undefined && row.releaseNotifiedAt) changes.releaseNotifiedAt = null;
     if (Object.keys(changes).length > 0) {
       undo.push(restoreOp("games", row, changes));
       [updated] = (await tx.update(games).set(changes).where(eq(games.id, id)).returning()) as [GameRow];

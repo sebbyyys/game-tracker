@@ -1,6 +1,7 @@
 import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
 import { GAME_TYPES, ORIGINS, PRIORITIES, RECOMMEND, STATUSES, TARGETS, tagKey } from "@gt/core";
 import { sourceOf, type AppEnv } from "../http/context.ts";
+import { CompatBusyError, compatFor } from "../enrich/compat.ts";
 import { DetailsBusyError, detailsFor } from "../enrich/details.ts";
 import {
   CompleteResultModel,
@@ -75,6 +76,7 @@ const GamePatchBody = z
     backloggdUrl: nText,
     hltbUrl: nText,
     origin: z.enum(ORIGINS),
+    priceTargetMinor: z.number().int().min(0).max(100_000_000).nullable().openapi({ description: "Price alert target in minor units (pence). Notifies when the lowest price reaches it; null clears the alert." }),
     trackAchievements: z.boolean().nullable().openapi({ description: "Steam achievement tracking: null = automatic (playing or completed), true = always, false = never." }),
     tags: z.array(z.string()).max(50).openapi({ description: "Replaces the game's tags. Up to 20, each up to 32 characters; duplicates (any case) are dropped." }),
   })
@@ -329,6 +331,30 @@ export function registerGamesRoutes(app: OpenAPIHono<AppEnv>) {
         return c.json(await filler.fillOne(c.req.valid("param").id, sourceOf(c.get("auth")), { manual: true }), 200);
       } catch (e) {
         if (e instanceof DetailsBusyError) throw new ConflictError(e.message);
+        throw e;
+      }
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/api/games/{id}/compat",
+      tags: ["Games"],
+      summary: "Check Linux compatibility now",
+      description:
+        "Reads the game's ProtonDB tier and Steam Deck rating (public endpoints; only the Steam app id is sent) and caches them on the game. Not an undoable activity, so activityId is always null. " +
+        "Games without a Steam app are returned unchanged. 409 when lookups are off (ENRICH=off) or a source is busy.",
+      request: { params: IdParam },
+      responses: { 200: json(z.object({ result: GameModel, activityId: z.null() }), "Checked"), ...errs },
+    }),
+    async (c) => {
+      const checker = compatFor(c.get("deps").db);
+      if (!checker?.enabled) throw new ConflictError("Lookups are off (ENRICH=off), so compatibility can't be checked.");
+      try {
+        return c.json({ result: await checker.checkOne(c.req.valid("param").id), activityId: null }, 200);
+      } catch (e) {
+        if (e instanceof CompatBusyError) throw new ConflictError(e.message);
         throw e;
       }
     },

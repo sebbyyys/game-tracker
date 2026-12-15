@@ -32,6 +32,7 @@ const fields = {
       excludedStores: z.array(z.string()).openapi({ description: "Store names (see GET /api/prices/stores) ignored when picking the lowest price." }),
       region: z.string().openapi({ description: "Two-letter country code for prices.", example: "GB" }),
       shownStores: z.array(z.string()).max(3).optional().openapi({ description: "Up to 3 store names shown side by side on the wishlist. Left out: keeps the current value." }),
+      alertKeyshops: z.boolean().optional().openapi({ description: "Price alerts also count key-shop prices (GG.deals). Default on. Left out: keeps the current value." }),
     })
     .openapi({ description: "Wishlist price tracking." }),
   details: z
@@ -52,7 +53,7 @@ const SettingsModel = z
   })
   .openapi("Settings");
 
-const SettingsUpdate = z.object({ ...fields, steam: fields.steam.partial() }).partial().openapi("SettingsUpdate", {
+const SettingsUpdate = z.object({ ...fields, prices: fields.prices.partial(), steam: fields.steam.partial() }).partial().openapi("SettingsUpdate", {
   description: "Any subset of the settings; fields left out keep their current value. The merged result is validated as a whole.",
 });
 

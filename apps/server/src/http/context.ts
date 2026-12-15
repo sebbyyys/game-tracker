@@ -2,6 +2,7 @@ import type { Db } from "../db/client.ts";
 import type { Enricher } from "../enrich/enricher.ts";
 import type { Env } from "../env.ts";
 import type { SteamImporter } from "../import/steam.ts";
+import type { Notifier } from "../notify/notifier.ts";
 import type { Wishlist } from "../wishlist/index.ts";
 
 /** Everything a request handler needs. Built once in main.ts (or per test). */
@@ -20,6 +21,8 @@ export interface AppDeps {
   steam?: SteamImporter;
   /** Wishlist search + price tracking; absent in most tests (routes then answer 503). */
   wishlist?: Wishlist;
+  /** Sends notifications and keeps the inbox; createApp builds one from the env when none is given (tests). */
+  notifier?: Notifier;
   /** App version, shown in /healthz and the UI footer. */
   version: string;
 }

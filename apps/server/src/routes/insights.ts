@@ -136,6 +136,7 @@ export function registerInsightRoutes(app: OpenAPIHono<AppEnv>) {
             .openapi({ type: "string", description: "Time you have tonight: minutes (90) or a duration (\"1h 30m\")." }),
           mode: z.enum(["any", "continue", "new"]).default("any"),
           tag: z.string().max(64).optional(),
+          linux: z.enum(["0", "1", "true", "false"]).optional().openapi({ description: "1: only games that run well on Linux (ProtonDB platinum or gold, or Steam Deck verified or playable)." }),
           seed: z.coerce.number().int().min(0).max(1_000_000).default(0),
           count: z.coerce.number().int().min(1).max(10).default(3),
         }),
@@ -146,7 +147,7 @@ export function registerInsightRoutes(app: OpenAPIHono<AppEnv>) {
       const q = c.req.valid("query");
       const { db, today } = c.get("deps");
       const [data, settings] = await Promise.all([loadTrackerData(db), getSettings(db)]);
-      return c.json(pickForTonight(data, settings, today(), { ...q, minutes: q.minutes ?? null }), 200);
+      return c.json(pickForTonight(data, settings, today(), { ...q, linux: q.linux === "1" || q.linux === "true", minutes: q.minutes ?? null }), 200);
     },
   );
 
@@ -164,6 +165,7 @@ export function registerInsightRoutes(app: OpenAPIHono<AppEnv>) {
           minutes: z.coerce.number().int().min(1).max(100_000).optional(),
           tag: z.string().max(64).optional(),
           wishlist: z.enum(["0", "1", "true", "false"]).optional(),
+          linux: z.enum(["0", "1", "true", "false"]).optional().openapi({ description: "1: only games that run well on Linux (ProtonDB platinum or gold, or Steam Deck verified or playable)." }),
         }),
       },
       responses: { 200: json(CasePoolModel), 400: e400, 401: e401 },
@@ -172,7 +174,7 @@ export function registerInsightRoutes(app: OpenAPIHono<AppEnv>) {
       const q = c.req.valid("query");
       const { db, today } = c.get("deps");
       const [data, settings] = await Promise.all([loadTrackerData(db), getSettings(db)]);
-      const games = casePool(data, settings, today(), { minutes: q.minutes ?? null, tag: q.tag, includeWishlist: q.wishlist === "1" || q.wishlist === "true" });
+      const games = casePool(data, settings, today(), { minutes: q.minutes ?? null, tag: q.tag, includeWishlist: q.wishlist === "1" || q.wishlist === "true", linux: q.linux === "1" || q.linux === "true" });
       return c.json({ totalWeight: games.reduce((n, g) => n + g.weight, 0), games }, 200);
     },
   );

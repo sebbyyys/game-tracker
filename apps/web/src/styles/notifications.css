@@ -1,0 +1,40 @@
+/* Notification bell and inbox panel */
+.nt-btn { position: relative; }
+.nt-badge { min-width: 20px; height: 18px; padding: 0 6px; border-radius: var(--r-sm); display: inline-grid; place-items: center; font-size: var(--fs-2xs); font-weight: 700; line-height: 1; color: var(--on-accent, #fff); background: var(--h-lookup); transition: opacity var(--dur-fast) linear; }
+html:not(.rail) .nt-btn .nt-badge { margin-left: auto; }
+.nt-badge.top { position: absolute; top: 2px; right: 0; height: 16px; min-width: 16px; padding: 0 4px; outline: 2px solid var(--side); }
+.nt-dot { display: none; }
+html.rail .nt-btn .nt-badge { display: none; }
+html.rail .nt-btn .nt-dot { display: block; position: absolute; top: 9px; left: 22px; width: 8px; height: 8px; border-radius: 999px; background: var(--h-lookup); outline: 2px solid var(--side); }
+.nt-panel { width: min(380px, calc(100vw - 32px)); display: flex; flex-direction: column; max-height: min(520px, 70vh); }
+.nt-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); padding: 2px 4px 6px 8px; border-bottom: 1px solid var(--line); }
+.nt-head h2 { margin: 0; font-size: var(--fs-ui); font-weight: 600; }
+.nt-list { list-style: none; margin: 0; padding: 4px 0 0; overflow-y: auto; display: grid; gap: 2px; }
+.menu .opt.nt-row { display: grid; grid-template-columns: 1fr auto; gap: 2px var(--s-3); align-items: baseline; padding: 8px; }
+.nt-t { grid-column: 1; font-weight: 500; display: flex; align-items: center; gap: var(--s-2); min-width: 0; }
+.unread .nt-t { font-weight: 650; }
+.nt-pip { width: 8px; height: 8px; border-radius: 999px; background: var(--h-lookup); flex: none; }
+.nt-b { grid-column: 1 / -1; grid-row: 2; color: var(--text2); font-size: var(--fs-sm); white-space: normal; }
+.nt-w { grid-column: 2; grid-row: 1; color: var(--text3); font-size: var(--fs-xs); white-space: nowrap; }
+.nt-row:not(.unread) .nt-t { color: var(--text2); }
+.nt-empty { margin: 0; padding: var(--s-4) var(--s-3); color: var(--text2); font-size: var(--fs-ui); }
+
+/* Coming soon card */
+.cs { background: var(--panel, var(--surface)); border: 1px solid var(--line); border-radius: var(--r-panel); padding: var(--pad-panel) var(--s-6); min-width: 0; box-shadow: var(--hl); }
+.cs-head { display: flex; align-items: center; gap: var(--s-3); padding-bottom: var(--s-2); min-height: 28px; }
+.cs-head .mark { width: 8px; height: 8px; border-radius: 2px; background: var(--h-wish, var(--h-lookup)); flex: none; }
+.cs-head h2 { font-size: var(--fs-h2); }
+.cs-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.cs-row { display: flex; align-items: center; gap: var(--s-4); padding: var(--s-3) 0; border-top: 1px solid var(--line); }
+.cs-row:first-child { border-top: 0; }
+.cs-text { flex: 1 1 auto; min-width: 0; }
+.cs-title { background: none; border: 0; padding: 0; color: var(--text); font: inherit; font-weight: 600; text-align: left; cursor: pointer; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+.cs-title:hover { text-decoration: underline; }
+.cs-text p { margin: 2px 0 0; color: var(--text2); font-size: var(--fs-ui); }
+.cs-when { text-align: right; flex: none; }
+.cs-when b { display: block; font-weight: 600; }
+.cs-when span { color: var(--text2); font-size: var(--fs-ui); }
+@media (max-width: 640px) {
+  .cs { padding-inline: var(--s-4); }
+  .cs-row { gap: var(--s-3); }
+}

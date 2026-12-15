@@ -1,0 +1,15 @@
+import { chromium } from "../../node_modules/@playwright/test/index.mjs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+const dir = dirname(fileURLToPath(import.meta.url));
+const b = await chromium.launch();
+const p = await b.newPage({ viewport: { width: 1440, height: 900 } });
+await p.goto("file://" + join(dir, "preview.html"));
+await p.waitForTimeout(500);
+await p.screenshot({ path: join(dir, "preview.png"), fullPage: true });
+const q = await b.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
+await q.goto("file://" + join(dir, "preview.html"));
+await q.waitForTimeout(300);
+await q.evaluate(() => { const d = document.createElement("div"); d.id = "fav"; d.style.cssText = "position:fixed;left:0;top:0;padding:16px 24px;display:flex;gap:40px;background:#0B0B0B;z-index:9"; for (const k of "ABCD") { const w = document.createElement("div"); w.style.cssText = "display:flex;gap:12px;align-items:center;padding:8px 12px;border-radius:6px;background:" ; w.innerHTML = [16,32].map(n => `<img src="${k}-icon.svg" width="${n}" height="${n}">`).join("") + `<span style="width:12px"></span>` + [16,32].map(n => `<img src="${k}-icon.svg" width="${n}" height="${n}" style="background:#F1F1F1;padding:4px;border-radius:4px">`).join(""); d.append(w); } document.body.append(d); });
+await q.locator("#fav").screenshot({ path: join(dir, "favicons.png") });
+await b.close();

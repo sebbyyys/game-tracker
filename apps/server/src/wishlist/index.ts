@@ -1,6 +1,7 @@
 import type { Db } from "../db/client.ts";
 import { CoverCache } from "./covers.ts";
 import type { FetchLike } from "./http.ts";
+import type { Notifier } from "../notify/notifier.ts";
 import { IgdbClient, type IgdbKeys } from "./igdb.ts";
 import { PriceSources } from "./prices.ts";
 import { PriceRefresher } from "./refresher.ts";
@@ -24,6 +25,8 @@ export interface WishlistOptions {
   ggDealsKey?: string | null;
   fetch?: FetchLike;
   gaps?: Record<string, number>;
+  /** Price-drop alerts after each price check. */
+  notifier?: Notifier;
   log?: (msg: string) => void;
   gapMs?: number;
 }
@@ -34,7 +37,7 @@ export function createWishlist(o: WishlistOptions): Wishlist {
     enabled: o.enabled,
     igdb: o.enabled && o.igdbKeys ? new IgdbClient(o.igdbKeys, { fetch: o.fetch, gaps: o.gaps }) : null,
     prices,
-    refresher: new PriceRefresher({ db: o.db, sources: prices, log: o.log, gapMs: o.gapMs }),
+    refresher: new PriceRefresher({ db: o.db, sources: prices, notifier: o.notifier, log: o.log, gapMs: o.gapMs }),
     covers: new CoverCache(o.dataDir, o.enabled, o.fetch, o.gaps),
   };
 }

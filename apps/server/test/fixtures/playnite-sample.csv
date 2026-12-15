@@ -1,0 +1,16 @@
+Name,Source,GameId,Playtime,CompletionStatus,ReleaseDate,Platforms,Genres,Added,LastActivity,Favorite,Hidden,Installed
+Hades,Steam,1145360,162000,Beaten,2020-09-17,PC (Windows),"Action, Roguelike",2021-01-14,2024-03-02,True,False,True
+Disco Elysium - The Final Cut,GOG,1242245751,129600,Completed,2021-03-30,PC (Windows),RPG,2022-06-10,2023-11-20,False,False,False
+Alan Wake 2,Epic,c8e9a0b5f6a74a0e9b2f1d3c,86400,Playing,2023-10-27,PC (Windows),"Horror, Adventure",2023-12-01,2026-12-03,False,False,True
+Fortnite,Epic,Fortnite,3600,Played,2017-07-25,PC (Windows),Shooter,2021-02-02,2022-08-09,False,True,False
+Hollow Knight,Steam,367520,90000,On Hold,2017-02-24,PC (Windows),Metroidvania,2020-05-18,2025-01-12,True,False,True
+Celeste,Steam,504230,0,Not Played,2018-01-25,PC (Windows),Platformer,2022-12-24,,False,False,False
+The Witcher 3: Wild Hunt - Game of the Year Edition,GOG,1495134320,0,Plan to Play,2015-05-19,PC (Windows),RPG,2023-04-01,,False,False,False
+Halo: The Master Chief Collection,Xbox,9N5Q6QZ1S6DS,18000,Abandoned,2014-11-11,Xbox Series X|S,Shooter,2023-02-14,2023-03-01,False,False,False
+Forza Horizon 5,Xbox,9NKX70BBCDRN,43200,Playing,2021-11-09,Xbox Series X|S,Racing,2022-02-20,2026-11-28,False,False,True
+Stray,Epic,0f3e9c4a1d5b4b39a1d2e77a,19800,Beaten,2022-07-19,PC (Windows),Adventure,2022-07-20,2022-07-24,False,False,False
+Dead Cells,Epic,Salt,45000,Played,2018-08-07,PC (Windows),Roguelike,2021-07-01,2024-02-11,False,False,False
+Return to Monkey Island,Ubisoft Connect,,0,Not Played,2022-09-19,PC (Windows),Adventure,2024-01-09,,False,False,False
+Moonlighter,GOG,1214965381,25200,Played,2018-05-29,PC (Windows),"RPG, Action",2020-11-02,2021-12-15,False,False,False
+Slay the Spire,itch.io,slay-the-spire,0,Not Played,2019-01-23,PC (Windows),"Card Game, Roguelike",2024-06-30,,False,False,False
+Untitled Goose Game,Epic,Swallow,5400,Beaten,2019-09-20,PC (Windows),Puzzle,2020-02-04,2020-02-06,False,False,False
