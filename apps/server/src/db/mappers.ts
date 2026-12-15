@@ -81,6 +81,13 @@ export const toGame = (r: GameRow): Game => ({
   tags: r.tags,
   trackAchievements: r.trackAchievements,
   achievementsSyncedAt: r.achievementsSyncedAt ? r.achievementsSyncedAt.toISOString() : null,
+  igdbId: r.igdbId,
+  detailsSkip: r.detailsSkip,
+  releaseDate: r.releaseDate,
+  detailsCheckedAt: r.detailsCheckedAt ? r.detailsCheckedAt.toISOString() : null,
+  steamPlaytimeMin: r.steamPlaytimeMin,
+  steamLastPlayedOn: r.steamLastPlayedOn,
+  steamPlaytimeSyncedAt: r.steamPlaytimeSyncedAt ? r.steamPlaytimeSyncedAt.toISOString() : null,
 });
 
 export const toPlaythrough = (r: PlaythroughRow): Playthrough => ({
@@ -321,9 +328,11 @@ const LOOKUP_FIELDS: FieldSpec = {
 // ---------------------------------------------------------------------------------------------------------------
 // Input types and → insert/update values
 
-export type GameInput = { title: string } & Partial<Omit<Game, "id" | "title" | "achievementsSyncedAt">> & { igdbId?: number | null };
+/** Fields the server fills in itself (sync, details lookup, Steam import); not part of create/update input. */
+type ServerManaged = "detailsSkip" | "achievementsSyncedAt" | "releaseDate" | "detailsCheckedAt" | "steamPlaytimeMin" | "steamLastPlayedOn" | "steamPlaytimeSyncedAt";
+export type GameInput = { title: string } & Partial<Omit<Game, "id" | "title" | ServerManaged>> & { igdbId?: number | null };
 /** Status changes go through the lifecycle services, not plain updates. */
-export type GamePatch = Partial<Omit<Game, "id" | "status" | "steamAppId" | "achievementsSyncedAt">>;
+export type GamePatch = Partial<Omit<Game, "id" | "status" | "steamAppId" | "igdbId" | ServerManaged>>;
 export type BulkGamePatch = Partial<Pick<Game, "priority" | "platform" | "owned" | "type" | "genre">> & {
   /** Tags to add to / remove from every selected game (case-insensitive). */
   addTags?: string[];

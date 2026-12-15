@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import { secureHeaders } from "hono/secure-headers";
 import { bodyLimit } from "hono/body-limit";
 import { requireAuth } from "./auth/middleware.ts";
+import { detailsFor } from "./enrich/details.ts";
 import type { AppDeps, AppEnv } from "./http/context.ts";
 import { compression } from "./http/compress.ts";
 import { onError, validationHook, apiError } from "./http/errors.ts";
@@ -74,7 +75,10 @@ export function createApp(deps: AppDeps) {
   // Any successful change may have added games (create, import, promote, restore): let the art lookup check now.
   api.use("/api/*", async (c, next) => {
     await next();
-    if (c.req.method !== "GET" && c.res.status < 400) deps.enricher?.kick();
+    if (c.req.method !== "GET" && c.res.status < 400) {
+      deps.enricher?.kick();
+      detailsFor(deps.db)?.kick();
+    }
   });
 
   registerAuthRoutes(api);

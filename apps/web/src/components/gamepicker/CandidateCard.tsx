@@ -94,7 +94,7 @@ export function CandidateBody({ c, showTimes = true, summaryLines = 3, children 
 export function CandidateOption({ c, id, active, onPick, onHover }: { c: Candidate; id: string; active: boolean; onPick: () => void; onHover: () => void }) {
   return (
     <li id={id} role="option" aria-selected={active} className="gp-card" data-active={active || undefined} onMouseMove={onHover} onClick={onPick}>
-      <Cover title={c.title} coverImageId={c.coverImageId} steamAppId={c.steamAppId} />
+      <Cover title={c.title} coverImageId={c.coverImageId} steamAppId={c.steamAppId} wikiPageId={c.wikiPageId ?? null} />
       <CandidateBody c={c} />
     </li>
   );
@@ -104,7 +104,7 @@ export function CandidateOption({ c, id, active, onPick, onHover }: { c: Candida
 export function PickedSummary({ c, action }: { c: PickMeta & Partial<Pick<Candidate, "times" | "alreadyInTracker">>; action?: ReactNode }) {
   return (
     <div className="gp-card picked" aria-label={`Chosen game: ${c.title}`} role="group">
-      <Cover title={c.title} coverImageId={c.coverImageId} steamAppId={c.steamAppId} size="lg" />
+      <Cover title={c.title} coverImageId={c.coverImageId} steamAppId={c.steamAppId} wikiPageId={c.wikiPageId ?? null} size="lg" />
       <CandidateBody c={c} showTimes={false} summaryLines={4}>
         {action}
       </CandidateBody>

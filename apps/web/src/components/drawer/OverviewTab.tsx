@@ -6,6 +6,7 @@ import { LengthLabel, PriorityLabel, backloggdUrl, hltbUrl } from "../backlog/sh
 import { Icon, Stars, Warn } from "../ui.tsx";
 import { PriceBlock } from "../wishlist/PriceBlock.tsx";
 import { Fact, Key, niceDate, type DrawerData } from "./shared.tsx";
+import { SourceFacts } from "./SourceFacts.tsx";
 
 const dash = <span className="dash">—</span>;
 const fmt = (m: number | null | undefined) => (m == null ? dash : formatDuration(m));
@@ -117,6 +118,8 @@ export function OverviewTab({ d }: { d: DrawerData }) {
         </h3>
         <HltbBars game={d.game} played={played} hue={STATUS_HUE[status]} />
       </section>
+
+      <SourceFacts d={d} />
 
       <section aria-labelledby="dw-links">
         <h3 id="dw-links" className="dw-h3">

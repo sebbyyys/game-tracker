@@ -8,9 +8,9 @@
  * Art is a cache of Steam images under DATA_DIR/art/steam/<appId>/, keyed by Steam app (not game id),
  * so restores and re-imports that reuse ids can never show another game's picture.
  */
-import { mkdir, readdir, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { and, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, lt, ne, sql } from "drizzle-orm";
 import { ART_KINDS, type ArtKind } from "@gt/core";
 import type { Db } from "../db/client.ts";
 import { games } from "../db/schema.ts";
@@ -18,6 +18,7 @@ import { AuthError, TransientError } from "../wishlist/http.ts";
 import type { IgdbClient } from "../wishlist/igdb.ts";
 import { downloadIgdbArt, findIgdbGame, igdbArtFile, igdbRoot, setIgdbLink, writeIgdbArt } from "./igdb-art.ts";
 import { findBaseGame } from "./match.ts";
+import { downloadWikiCover, findWikiCover, setWikiLink, wikiArtFile, writeWikiArt } from "./wikipedia.ts";
 import { downloadSgdbArt, findSgdbGame, sgdbArtFile, sgdbRoot, SgdbAuthError, setSgdbLink, writeSgdbArt } from "./steamgriddb.ts";
 import {
   downloadSteamArt,
@@ -85,6 +86,9 @@ export class Enricher {
   private igdb: IgdbClient | null;
   /** Set after IGDB/Twitch refused the keys; stays off until restart. */
   private igdbDisabled = false;
+  /** True once a source set was given up front (tests); main.ts sets IGDB later through setIgdb. */
+  private sourcesKnown: boolean;
+  private lastStaleRun = 0;
   private wake: (() => void) | null = null;
   private stopped = true;
   private loopDone: Promise<void> | null = null;
@@ -99,6 +103,7 @@ export class Enricher {
     this.dataDir = o.dataDir;
     this.sgdbKey = o.steamGridDbKey?.trim() ?? "";
     this.igdb = o.igdb ?? null;
+    this.sourcesKnown = !!o.igdb;
     this.artRoot = path.join(o.dataDir, "art", "steam");
     this.log = o.log ?? (() => {});
     this.pollMs = o.pollMs ?? 60_000;
@@ -109,6 +114,62 @@ export class Enricher {
   setIgdb(client: IgdbClient | null): void {
     this.igdb = client;
     this.igdbDisabled = false;
+    this.sourcesKnown = true;
+    if (!this.stopped) void this.checkSources().catch((e) => this.log(`art sources: ${(e as Error).message}`));
+  }
+
+  /** The art sources in use now (Wikipedia is keyless, so always). */
+  private sourceSet(): string[] {
+    return ["steam", ...(this.sgdbKey ? ["steamgriddb"] : []), ...(this.igdb ? ["igdb"] : []), "wikipedia"];
+  }
+
+  /**
+   * When the set of art sources differs from the last run (a key was added, or a new source shipped), queue every
+   * not_found game once: it may have art now. The last-seen set lives in DATA_DIR/art/sources.json. Returns how many.
+   */
+  async checkSources(): Promise<number> {
+    const file = path.join(this.dataDir, "art", "sources.json");
+    const now = this.sourceSet();
+    let before: string[] | null = null;
+    try {
+      const raw = JSON.parse(await readFile(file, "utf8")) as { sources?: unknown };
+      if (Array.isArray(raw.sources)) before = raw.sources.filter((x): x is string => typeof x === "string");
+    } catch {
+      /* first run */
+    }
+    if (before && before.length === now.length && now.every((x) => before.includes(x))) return 0;
+    const rows = await this.db
+      .update(games)
+      .set({ artStatus: null, enrichError: null })
+      .where(and(isNull(games.deletedAt), eq(games.artStatus, "not_found")))
+      .returning({ id: games.id });
+    await mkdir(path.dirname(file), { recursive: true });
+    const tmp = `${file}.${process.pid}.tmp`;
+    await writeFile(tmp, JSON.stringify({ sources: now }));
+    await rename(tmp, file);
+    if (rows.length > 0) {
+      this.log(`art sources changed; looking again for ${rows.length} game(s) without art.`);
+      this.kick();
+    }
+    return rows.length;
+  }
+
+  /** Queue a gentle batch of not_found games whose last attempt is over 7 days old. Returns how many. */
+  async requeueStale(limit = 20): Promise<number> {
+    const cutoff = new Date(Date.now() - 7 * 86_400_000);
+    const ids = await this.db
+      .select({ id: games.id })
+      .from(games)
+      .where(and(isNull(games.deletedAt), eq(games.artStatus, "not_found"), lt(games.enrichedAt, cutoff)))
+      .orderBy(asc(games.enrichedAt))
+      .limit(limit);
+    if (ids.length === 0) return 0;
+    await this.db
+      .update(games)
+      .set({ artStatus: null, enrichError: null })
+      .where(and(inArray(games.id, ids.map((r) => r.id)), eq(games.artStatus, "not_found")));
+    this.kick();
+    return ids.length;
   }
 
   // --- lifecycle -------------------------------------------------------------------------------------------
@@ -116,6 +177,7 @@ export class Enricher {
   start(): void {
     if (!this.stopped) return;
     this.stopped = false;
+    if (this.sourcesKnown) void this.checkSources().catch((e) => this.log(`art sources: ${(e as Error).message}`));
     this.loopDone = this.loop();
   }
 
@@ -138,6 +200,15 @@ export class Enricher {
           worked = await this.step();
         } catch (e) {
           this.log(`art lookup: ${(e as Error).message}`);
+        }
+      }
+      // Once a day, give a small batch of week-old "not found" games another chance.
+      if (!worked && !this.stopped && Date.now() - this.lastStaleRun > 86_400_000) {
+        this.lastStaleRun = Date.now();
+        try {
+          worked = (await this.requeueStale()) > 0;
+        } catch (e) {
+          this.log(`art requeue: ${(e as Error).message}`);
         }
       }
       if (!worked && !this.stopped) {
@@ -184,8 +255,8 @@ export class Enricher {
       const msg = (e as Error).message || String(e);
       if (isTransient(e)) {
         // Leave it pending and pause the whole queue: retrying the next game would fail the same way.
-        this.pausedUntil = Date.now() + this.backoffMs;
-        this.lastError = `Couldn't reach ${msg.includes("backloggd") ? "Backloggd" : msg.includes("steamgriddb") ? "SteamGridDB" : /igdb|twitch/.test(msg) ? "IGDB" : "Steam"}; trying again in ${Math.round(this.backoffMs / 60_000)} min.`;
+        this.pausedUntil = Date.now() + Math.max(this.backoffMs, e instanceof RateLimitedError ? (e.retryAfterMs ?? 0) : 0);
+        this.lastError = `Couldn't reach ${msg.includes("backloggd") ? "Backloggd" : /wiki/.test(msg) ? "Wikipedia" : msg.includes("steamgriddb") ? "SteamGridDB" : /igdb|twitch/.test(msg) ? "IGDB" : "Steam"}; trying again in ${Math.round(this.backoffMs / 60_000)} min.`;
         this.log(`art lookup paused: ${msg}`);
         await this.db.update(games).set({ enrichError: this.lastError }).where(eq(games.id, row.id));
         return false;
@@ -247,8 +318,24 @@ export class Enricher {
         this.log("IGDB refused the client id or secret; skipping it for art until the server restarts.");
       }
     }
+    // Wikipedia (keyless): the article's cover picture for games the sources above know nothing about.
+    let wikiId: number | null = null;
+    if (appId == null && sgdbId == null && igdbId == null && !isDlc) {
+      try {
+        const m = await findWikiCover(this.http, row.title, row.releaseYear);
+        const img = m ? await downloadWikiCover(this.http, m) : null;
+        if (m && img) {
+          await writeWikiArt(this.dataDir, m.pageId, "header", img);
+          wikiId = m.pageId;
+          kinds = ["header"];
+        }
+      } catch (e) {
+        if (isTransient(e)) throw e;
+        this.log(`Wikipedia lookup for game ${row.id}: ${(e as Error).message}`);
+      }
+    }
     // A subtitled title of a library game ("X: Y") borrows X's art as a last resort.
-    if (appId == null && sgdbId == null && igdbId == null && !row.notOnSteam) {
+    if (appId == null && sgdbId == null && igdbId == null && wikiId == null && !row.notOnSteam) {
       appId = await this.baseGameAppId(row);
       if (appId != null) kinds = await this.ensureArt(appId);
     }
@@ -265,9 +352,10 @@ export class Enricher {
       }
     }
 
-    const status = sgdbId != null || igdbId != null || (appId != null && !row.notOnSteam) ? "found" : row.notOnSteam ? "skipped" : "not_found";
+    const status = sgdbId != null || igdbId != null || wikiId != null || (appId != null && !row.notOnSteam) ? "found" : row.notOnSteam ? "skipped" : "not_found";
     await setSgdbLink(this.dataDir, row.id, sgdbId);
     await setIgdbLink(this.dataDir, row.id, igdbId);
+    await setWikiLink(this.dataDir, row.id, wikiId);
     // Guarded on 'pending': if you pressed "Fetch again" or "Not on Steam" meanwhile, that wins and this result is dropped.
     await this.db
       .update(games)
@@ -368,6 +456,7 @@ export class Enricher {
     }
     await setSgdbLink(this.dataDir, gameId, null);
     await setIgdbLink(this.dataDir, gameId, null);
+    await setWikiLink(this.dataDir, gameId, null);
     await this.db
       .update(games)
       .set({
@@ -473,7 +562,7 @@ export async function artFileForGame(
     const f = await artFile(dataDir, g.steamAppId, kind);
     if (f) return f;
   }
-  return (await sgdbArtFile(dataDir, g.id, kind)) ?? igdbArtFile(dataDir, g.id, kind);
+  return (await sgdbArtFile(dataDir, g.id, kind)) ?? (await igdbArtFile(dataDir, g.id, kind)) ?? wikiArtFile(dataDir, g.id, kind);
 }
 
 /** Path and content type of a cached image, or null. Works with ENRICH=off too (serves what's cached). */

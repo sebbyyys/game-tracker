@@ -120,7 +120,7 @@ export function LookupPage() {
                     return (
                       <tr key={i.id} role="row" className="lk-row" style={STATUS_HUE[i.status]} data-status={i.status}>
                         <td role="cell" className="lk-art">
-                          <Cover title={pick?.title ?? i.matchedAs ?? i.name} coverImageId={pick?.coverImageId ?? null} steamAppId={pick?.steamAppId ?? null} size="lg" />
+                          <Cover title={pick?.title ?? i.matchedAs ?? i.name} coverImageId={pick?.coverImageId ?? null} steamAppId={pick?.steamAppId ?? null} wikiPageId={pick?.wikiPageId ?? null} size="lg" />
                         </td>
                         <td role="cell" className="lk-name">
                           <span className="lk-nm">

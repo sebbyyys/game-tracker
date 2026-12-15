@@ -3,15 +3,27 @@
  * Every request is rate-limited per host, times out, and sends only the game title — nothing about the user.
  * HowLongToBeat is deliberately absent: it blocks automated clients, so Hermes supplies those links.
  */
-import { normalizeTitle, pickBest, plainQuery, rankTitle, splitYearSuffix, titleBeforeSubtitle, yearFromSteamDate, type Candidate } from "./match.ts";
+import { expandAbbreviations, normalizeTitle, pickBest, plainQuery, rankTitle, splitYearSuffix, titleBeforeSubtitle, yearFromSteamDate, type Candidate } from "./match.ts";
 
 export type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
 
 /** The source asked us to slow down (HTTP 429/503); the enricher pauses and retries later. */
 export class RateLimitedError extends Error {
-  constructor(host: string) {
+  /** The source's Retry-After, in ms, when it gave one. */
+  retryAfterMs: number | null;
+  constructor(host: string, retryAfterMs: number | null = null) {
     super(`${host} asked us to slow down.`);
+    this.retryAfterMs = retryAfterMs;
   }
+}
+
+/** Retry-After as milliseconds (seconds or an HTTP date), capped at an hour; null when absent or unreadable. */
+function retryAfter(res: Response): number | null {
+  const v = res.headers.get("retry-after");
+  if (!v) return null;
+  const secs = Number(v);
+  const ms = Number.isFinite(secs) ? secs * 1000 : Date.parse(v) - Date.now();
+  return Number.isFinite(ms) && ms > 0 ? Math.min(ms, 3_600_000) : null;
 }
 
 const USER_AGENT = "GameTracker/1.0 (self-hosted game tracker)";
@@ -27,6 +39,9 @@ const DEFAULT_GAPS: Record<string, number> = {
   "images.igdb.com": 300,
   "cdn.akamai.steamstatic.com": 250,
   "shared.akamai.steamstatic.com": 250,
+  // Wikipedia rate-limits clients without a contact address in the User-Agent (about 10 a minute): one request per 6 s.
+  "en.wikipedia.org": 6000,
+  "upload.wikimedia.org": 6000,
 };
 
 export class HttpClient {
@@ -56,7 +71,7 @@ export class HttpClient {
       redirect: "follow",
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-    if (res.status === 429 || res.status === 503) throw new RateLimitedError(host);
+    if (res.status === 429 || res.status === 503) throw new RateLimitedError(host, retryAfter(res));
     return res;
   }
 
@@ -84,14 +99,21 @@ export async function findSteamApp(
   year: number | null,
   opts: { baseEdition?: boolean } = {},
 ): Promise<{ appId: number; name: string } | null> {
-  const found = await findSteamAppBy(http, title, title, year, opts);
-  if (found) return found;
-  const plain = plainQuery(title);
-  const byPlain = plain ? await findSteamAppBy(http, plain, title, year, opts) : null;
-  if (byPlain) return byPlain;
+  // Raw title, then the shorthand-expanded one ("GTA VI" → "Grand Theft Auto VI"), then plainer spellings of each.
+  const expanded = expandAbbreviations(title);
+  const variants = [...new Set([title, expanded])];
+  for (const v of variants) {
+    const found = await findSteamAppBy(http, v, title, year, opts);
+    if (found) return found;
+  }
+  const plains = [...new Set(variants.map((v) => plainQuery(v)).filter((q): q is string => !!q && !variants.includes(q)))];
+  for (const p of plains) {
+    const found = await findSteamAppBy(http, p, title, year, opts);
+    if (found) return found;
+  }
   // "Devil May Cry 3: Dante's Awakening": search the part before the subtitle (matched as X + edition words only).
-  const base = opts.baseEdition === false ? null : titleBeforeSubtitle(title);
-  return base && base !== plain ? findSteamAppBy(http, base, title, year, opts) : null;
+  const base = opts.baseEdition === false ? null : titleBeforeSubtitle(expanded);
+  return base && !plains.includes(base) && !variants.includes(base) ? findSteamAppBy(http, base, title, year, opts) : null;
 }
 
 async function findSteamAppBy(
@@ -157,6 +179,18 @@ export async function downloadSteamArt(http: HttpClient, appId: number, kind: St
   if (kind === "header") {
     const url = await steamHeaderUrl(http, appId);
     if (url) return fetchImage(http, url);
+  }
+  return null;
+}
+
+/** Steam's portrait capsule (600×900), or null when the app has none. The newer store_item_assets path comes first. */
+export async function downloadSteamCover(http: HttpClient, appId: number): Promise<ArtImage | null> {
+  const bases = [`https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${appId}`, `https://cdn.akamai.steamstatic.com/steam/apps/${appId}`];
+  for (const b of bases) {
+    for (const file of ["library_600x900_2x.jpg", "library_600x900.jpg"]) {
+      const img = await fetchImage(http, `${b}/${file}`);
+      if (img) return img;
+    }
   }
   return null;
 }

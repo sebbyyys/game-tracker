@@ -1,0 +1,504 @@
+import { eq } from "drizzle-orm";
+import { afterEach, describe, expect, it } from "vitest";
+import { sql } from "drizzle-orm";
+import { undo } from "../src/activity.ts";
+import { exportBackup, restoreBackup } from "../src/backup/json.ts";
+import { DetailsBusyError, DetailsFiller, DetailsOffError, parseSteamDate, primaryGenre, registerDetails } from "../src/enrich/details.ts";
+import type { FetchLike } from "../src/enrich/sources.ts";
+import { games, activity } from "../src/db/schema.ts";
+import { SteamImporter } from "../src/import/steam.ts";
+import { saveSettings } from "../src/services/index.ts";
+import { IgdbClient } from "../src/wishlist/igdb.ts";
+import { testApp } from "./app-helpers.ts";
+import { testDb } from "./helpers.ts";
+import type { Db } from "../src/db/client.ts";
+import type { DbHandle } from "../src/db/client.ts";
+import { titleKey } from "@gt/core";
+
+interface RawIgdb {
+  id: number;
+  name: string;
+  date?: string; // yyyy-mm-dd
+  genres?: string[];
+  type?: number;
+  steam?: number;
+}
+interface Web {
+  igdb: RawIgdb[];
+  /** Search text → IGDB ids, in result order. */
+  search: Record<string, number[]>;
+  times: Record<number, { hastily?: number; normally?: number; completely?: number }>;
+  store: Record<number, unknown>;
+  /** Make a host answer with this status. */
+  fail?: { host: string; status: number };
+  requests: string[];
+}
+const web = (w: Partial<Web> = {}): Web => ({ igdb: [], search: {}, times: {}, store: {}, requests: [], ...w });
+
+const rawOf = (g: RawIgdb) => ({
+  id: g.id,
+  name: g.name,
+  first_release_date: g.date ? Date.parse(`${g.date}T00:00:00Z`) / 1000 : undefined,
+  genres: (g.genres ?? []).map((name) => ({ name })),
+  game_type: g.type ?? 0,
+  external_games: g.steam ? [{ category: 1, uid: String(g.steam) }] : [],
+});
+
+function fetcher(w: Web): FetchLike {
+  return async (url, init) => {
+    w.requests.push(url);
+    const u = new URL(url);
+    if (w.fail && u.hostname === w.fail.host) return new Response("no", { status: w.fail.status });
+    if (u.hostname === "id.twitch.tv") return Response.json({ access_token: "t", expires_in: 3600 });
+    if (u.hostname === "api.igdb.com") {
+      const body = String(init?.body ?? "");
+      const endpoint = u.pathname.replace("/v4/", "");
+      if (endpoint === "games") {
+        const s = /^search "(.*)";/.exec(body);
+        if (s) return Response.json((w.search[s[1]!] ?? []).map((id) => rawOf(w.igdb.find((g) => g.id === id)!)));
+        const id = /where id = (\d+)/.exec(body);
+        return Response.json(id ? w.igdb.filter((g) => g.id === Number(id[1])).map(rawOf) : []);
+      }
+      if (endpoint === "external_games") {
+        const uid = /uid = "(\d+)"/.exec(body)![1]!;
+        return Response.json(w.igdb.filter((g) => String(g.steam) === uid).map((g) => ({ game: g.id })));
+      }
+      if (endpoint === "game_time_to_beats") {
+        const ids = /\(([\d,]+)\)/.exec(body)![1]!.split(",").map(Number);
+        return Response.json(ids.filter((i) => w.times[i]).map((i) => ({ game_id: i, ...w.times[i] })));
+      }
+    }
+    if (u.hostname === "store.steampowered.com" && u.pathname === "/api/appdetails") {
+      const id = Number(u.searchParams.get("appids"));
+      return Response.json({ [id]: w.store[id] ?? { success: false } });
+    }
+    return new Response("?", { status: 404 });
+  };
+}
+
+const steamEntry = (o: { date?: string; soon?: boolean; genres?: string[]; type?: string }) => ({
+  success: true,
+  data: { type: o.type ?? "game", release_date: { coming_soon: o.soon ?? false, date: o.date ?? "" }, genres: (o.genres ?? []).map((description) => ({ description })) },
+});
+
+const handles: DbHandle[] = [];
+afterEach(async () => {
+  for (const h of handles.splice(0)) await h.close();
+});
+
+async function setup(w: Web, o: { igdb?: boolean; now?: Date; enabled?: boolean } = {}) {
+  const h = await testDb();
+  handles.push(h);
+  const f = fetcher(w);
+  const filler = new DetailsFiller(h.db, {
+    enabled: o.enabled,
+    igdb: o.igdb ? new IgdbClient({ clientId: "id", clientSecret: "secret" }, { fetch: f, gaps: { "*": 0 } }) : null,
+    fetch: f,
+    gaps: { "*": 0 },
+    now: o.now ? () => o.now! : undefined,
+    timeZone: "UTC",
+  });
+  return { db: h.db, filler };
+}
+
+async function add(db: Db, g: Partial<typeof games.$inferInsert> & { title: string }) {
+  const [r] = await db.insert(games).values({ titleKey: titleKey(g.title), ...g }).returning();
+  return r!;
+}
+const json = async (r: Response) => (await r.json()) as any; // eslint-disable-line @typescript-eslint/no-explicit-any
+const get = async (db: Db, id: number) => (await db.select().from(games).where(eq(games.id, id)))[0]!;
+
+describe("parsing", () => {
+  it("reads Steam release dates", () => {
+    expect(parseSteamDate("12 Mar, 2021")).toEqual({ year: 2021, date: "2021-03-12" });
+    expect(parseSteamDate("Mar 12, 2021")).toEqual({ year: 2021, date: "2021-03-12" });
+    expect(parseSteamDate("Mar 2021")).toEqual({ year: 2021, date: null });
+    expect(parseSteamDate("2021")).toEqual({ year: 2021, date: null });
+    expect(parseSteamDate("Coming soon")).toBeNull();
+    expect(parseSteamDate("Q3 2026")).toBeNull();
+    expect(parseSteamDate("31 Feb, 2021")).toBeNull();
+  });
+  it("picks one short genre", () => {
+    expect(primaryGenre(["Indie", "Role-playing (RPG)"])).toBe("RPG");
+    expect(primaryGenre(["Action", "Adventure"])).toBe("Action");
+    expect(primaryGenre(["Indie"])).toBe("Indie");
+    expect(primaryGenre([])).toBeNull();
+  });
+});
+
+describe("DetailsFiller.fillOne", () => {
+  it("fills year, date, genre, lengths and ids from IGDB, and never overwrites", async () => {
+    const w = web({
+      igdb: [{ id: 10, name: "Hades", date: "2020-09-17", genres: ["Role-playing (RPG)", "Indie"], steam: 1145360 }],
+      search: { Hades: [10] },
+      times: { 10: { hastily: 1200, normally: 3000, completely: 6000 } },
+    });
+    const { db, filler } = await setup(w, { igdb: true });
+    const g = await add(db, { title: "Hades", genre: "My genre", hltbMainMin: 777 });
+    const r = await filler.fillOne(g.id);
+    expect(r.filled.sort()).toEqual(["hltb100Min", "hltbExtraMin", "igdbId", "releaseDate", "releaseYear", "steamAppId"].sort());
+    expect(r.activityId).not.toBeNull();
+    const row = await get(db, g.id);
+    expect(row).toMatchObject({ genre: "My genre", hltbMainMin: 777, hltbExtraMin: 50, hltb100Min: 100, releaseYear: 2020, releaseDate: "2020-09-17", igdbId: 10, steamAppId: 1145360, type: "Game" });
+    expect(row.detailsCheckedAt).toBeInstanceOf(Date);
+    // A second lookup has nothing left to fill: no new activity.
+    const again = await filler.fillOne(g.id);
+    expect(again.filled).toEqual([]);
+    expect(again.activityId).toBeNull();
+    expect((await db.select().from(activity)).filter((a) => a.action === "details.fill")).toHaveLength(1);
+  });
+
+  it("uses IGDB first, then the Steam store for what is still empty, and marks DLC", async () => {
+    const w = web({
+      igdb: [{ id: 11, name: "Hades", date: "2020-09-17", steam: 1145360 }],
+      times: {},
+      store: { 1145360: steamEntry({ date: "17 Sep, 2020", genres: ["Free To Play", "Action", "Indie"], type: "dlc" }) },
+    });
+    const { db, filler } = await setup(w, { igdb: true });
+    const g = await add(db, { title: "Hades", igdbId: 11 });
+    const r = await filler.fillOne(g.id);
+    expect(r.filled).toEqual(expect.arrayContaining(["releaseYear", "releaseDate", "genre", "steamAppId", "type"]));
+    const row = await get(db, g.id);
+    expect(row).toMatchObject({ genre: "Action", type: "DLC", releaseDate: "2020-09-17" });
+    expect(w.requests.some((u) => u.includes("appids=1145360") && u.includes("cc=GB") && u.includes("l=english"))).toBe(true);
+    expect(w.requests.every((u) => !/howlongtobeat/i.test(u))).toBe(true);
+  });
+
+  it("skips the Steam store when IGDB filled what Steam would", async () => {
+    const w = web({ igdb: [{ id: 12, name: "Celeste", date: "2018-01-25", genres: ["Platform"], steam: 504230 }] });
+    const { db, filler } = await setup(w, { igdb: true });
+    const g = await add(db, { title: "Celeste", steamAppId: 504230 });
+    await filler.fillOne(g.id);
+    expect(w.requests.some((u) => u.includes("appdetails"))).toBe(false);
+    expect((await get(db, g.id)).genre).toBe("Platform");
+  });
+
+  it("works from the Steam store alone when there are no IGDB keys", async () => {
+    const w = web({ store: { 5: steamEntry({ date: "Mar 2021", genres: ["RPG"] }) } });
+    const { db, filler } = await setup(w);
+    const g = await add(db, { title: "Some RPG", steamAppId: 5 });
+    const r = await filler.fillOne(g.id);
+    expect(r.filled.sort()).toEqual(["genre", "releaseYear"]);
+    expect(w.requests.every((u) => new URL(u).hostname === "store.steampowered.com")).toBe(true);
+    expect((await get(db, g.id)).releaseDate).toBeNull();
+  });
+
+  it("leaves a coming-soon game without a date empty", async () => {
+    const w = web({ store: { 6: steamEntry({ date: "Q4 2027", soon: true, genres: ["Action"] }) } });
+    const { db, filler } = await setup(w);
+    const g = await add(db, { title: "Future", steamAppId: 6 });
+    const r = await filler.fillOne(g.id);
+    expect(r.filled).toEqual(["genre"]);
+    expect((await get(db, g.id)).releaseYear).toBeNull();
+  });
+
+  it("matches by title carefully: abbreviations expand, a different year is no match", async () => {
+    const w = web({
+      igdb: [
+        { id: 20, name: "Grand Theft Auto V", date: "2013-09-17", genres: ["Shooter"] },
+        { id: 21, name: "Doom", date: "1993-12-10", genres: ["Shooter"] },
+        { id: 22, name: "Doom", date: "2016-05-13", genres: ["Shooter"] },
+      ],
+      search: { "Grand Theft Auto V": [20], Doom: [21, 22], Nothing: [] },
+    });
+    const { db, filler } = await setup(w, { igdb: true });
+    const gta = await add(db, { title: "GTA V" });
+    await filler.fillOne(gta.id);
+    expect(await get(db, gta.id)).toMatchObject({ igdbId: 20, releaseYear: 2013 });
+    // With a known year the candidate for that year wins.
+    const doom = await add(db, { title: "Doom", releaseYear: 2016 });
+    await filler.fillOne(doom.id);
+    expect((await get(db, doom.id)).igdbId).toBe(22);
+    // A lone candidate whose year is far from the game's year is not trusted.
+    const w2 = web({ igdb: [{ id: 23, name: "Remake", date: "2005-01-01", genres: ["Action"] }], search: { Remake: [23] } });
+    const s2 = await setup(w2, { igdb: true });
+    const rm = await add(s2.db, { title: "Remake", releaseYear: 2021 });
+    const r = await s2.filler.fillOne(rm.id);
+    expect(r.filled).toEqual([]);
+    expect((await get(s2.db, rm.id)).igdbId).toBeNull();
+  });
+
+  it("finds the IGDB game from the Steam app id", async () => {
+    const w = web({ igdb: [{ id: 30, name: "Totally Different Name", date: "2019-05-01", genres: ["Puzzle"], steam: 999 }] });
+    const { db, filler } = await setup(w, { igdb: true });
+    const g = await add(db, { title: "Weird Title", steamAppId: 999 });
+    await filler.fillOne(g.id);
+    expect(await get(db, g.id)).toMatchObject({ igdbId: 30, genre: "Puzzle", releaseYear: 2019 });
+  });
+
+  it("fills platform only for Steam games, with the most common Steam platform", async () => {
+    const w = web({ store: { 1: steamEntry({ date: "2020", genres: ["Action"] }), 2: steamEntry({ date: "2020", genres: ["Action"] }) } });
+    const { db, filler } = await setup(w);
+    await add(db, { title: "A", platform: "Linux", steamAppId: 100 });
+    await add(db, { title: "B", platform: "Linux", steamAppId: 101 });
+    await add(db, { title: "C", platform: "Windows", steamAppId: 102 });
+    for (const t of ["D", "E", "F", "G"]) await add(db, { title: t, platform: "PS2" }); // more common overall, but not Steam
+    const steamGame = await add(db, { title: "New", steamAppId: 1 });
+    const plain = await add(db, { title: "Plain" });
+    const userSet = await add(db, { title: "Set", steamAppId: 2, platform: "Emulator" });
+    expect((await filler.fillOne(steamGame.id)).filled).toContain("platform");
+    expect((await get(db, steamGame.id)).platform).toBe("Linux");
+    expect((await filler.fillOne(plain.id)).filled).not.toContain("platform");
+    expect((await get(db, plain.id)).platform).toBeNull();
+    await filler.fillOne(userSet.id);
+    expect((await get(db, userSet.id)).platform).toBe("Emulator");
+  });
+
+  it("falls back to the most common platform overall when no Steam game has one", async () => {
+    const w = web({ store: { 1: steamEntry({ date: "2020", genres: ["Action"] }) } });
+    const { db, filler } = await setup(w);
+    for (const t of ["D", "E"]) await add(db, { title: t, platform: "PS2" });
+    const g = await add(db, { title: "New", steamAppId: 1 });
+    await filler.fillOne(g.id);
+    expect((await get(db, g.id)).platform).toBe("PS2");
+  });
+
+  it("writes one activity that undo reverts to the previous nulls", async () => {
+    const w = web({ store: { 1: steamEntry({ date: "12 Mar, 2021", genres: ["Action"] }) } });
+    const t = await testApp();
+    handles.push({ db: t.db, close: t.close } as DbHandle);
+    const filler = new DetailsFiller(t.db, { fetch: fetcher(w), gaps: { "*": 0 } });
+    const g = await add(t.db, { title: "Undo me", steamAppId: 1, genre: "" });
+    const r = await filler.fillOne(g.id, "ui");
+    expect(r.activityId).not.toBeNull();
+    const [a] = await t.db.select().from(activity).where(eq(activity.id, r.activityId!));
+    expect(a).toMatchObject({ action: "details.fill", source: "ui" });
+    await undo(t.db, r.activityId!, "ui");
+    expect(await get(t.db, g.id)).toMatchObject({ releaseYear: null, releaseDate: null, genre: "" });
+  });
+
+  it("throws when lookups are off and 404 for unknown or deleted games", async () => {
+    const off = await setup(web(), { enabled: false });
+    const g = await add(off.db, { title: "X" });
+    await expect(off.filler.fillOne(g.id)).rejects.toBeInstanceOf(DetailsOffError);
+    expect(await off.filler.run()).toMatchObject({ checked: 0, stoppedBecause: expect.stringMatching(/ENRICH=off/) });
+    const on = await setup(web());
+    await expect(on.filler.fillOne(999)).rejects.toThrow(/doesn't exist/);
+  });
+
+  it("a busy source writes nothing and leaves the lookup time alone", async () => {
+    const w = web({ store: {}, fail: { host: "store.steampowered.com", status: 429 } });
+    const { db, filler } = await setup(w);
+    const g = await add(db, { title: "Busy", steamAppId: 3 });
+    await expect(filler.fillOne(g.id)).rejects.toBeInstanceOf(DetailsBusyError);
+    expect((await get(db, g.id)).detailsCheckedAt).toBeNull();
+  });
+});
+
+describe("DetailsFiller.run and recheck windows", () => {
+  const NOW = new Date("2026-12-15T12:00:00Z");
+  const ago = (days: number) => new Date(NOW.getTime() - days * 86_400_000);
+
+  it("picks never-checked games, stale incomplete ones, and unreleased ones", async () => {
+    const { db, filler } = await setup(web(), { now: NOW });
+    const full = { releaseYear: 2020, releaseDate: "2020-01-01", genre: "Action", hltbMainMin: 60 };
+    const never = await add(db, { title: "never", ...full });
+    const doneRecent = await add(db, { title: "done recent", ...full, detailsCheckedAt: ago(1) });
+    const doneOld = await add(db, { title: "done old", ...full, detailsCheckedAt: ago(30) });
+    const missingRecent = await add(db, { title: "missing recent", releaseYear: 2020, releaseDate: "2020-01-01", genre: "Action", detailsCheckedAt: ago(3) });
+    const missingOld = await add(db, { title: "missing old", releaseYear: 2020, releaseDate: "2020-01-01", genre: "Action", detailsCheckedAt: ago(8) });
+    const futureRecent = await add(db, { title: "future recent", ...full, releaseDate: "2027-05-01", detailsCheckedAt: ago(0.5) });
+    const futureOld = await add(db, { title: "future old", ...full, releaseDate: "2027-05-01", detailsCheckedAt: ago(2) });
+    const unknownOld = await add(db, { title: "unknown old", genre: "Action", hltbMainMin: 60, detailsCheckedAt: ago(2) });
+    const deleted = await add(db, { title: "deleted", deletedAt: ago(1) });
+    const due = await filler.due();
+    expect(due.sort()).toEqual([never.id, missingOld.id, futureOld.id, unknownOld.id].sort());
+    for (const id of [doneRecent.id, doneOld.id, missingRecent.id, futureRecent.id, deleted.id]) expect(due).not.toContain(id);
+  });
+
+  it("rechecks a game once after its art lookup if details are still missing", async () => {
+    const { db, filler } = await setup(web(), { now: NOW });
+    const g = await add(db, { title: "art", detailsCheckedAt: ago(0.1), enrichedAt: ago(0.05), releaseYear: 2020, releaseDate: "2020-01-01" });
+    expect(await filler.due()).toContain(g.id);
+  });
+
+  it("run processes due games, honours the settings toggle, and stops on a busy source", async () => {
+    const w = web({ store: { 1: steamEntry({ date: "12 Mar, 2021", genres: ["Action"] }), 2: steamEntry({ date: "2020", genres: ["RPG"] }) } });
+    const { db, filler } = await setup(w, { now: NOW });
+    const a = await add(db, { title: "A", steamAppId: 1 });
+    await add(db, { title: "B", steamAppId: 2 });
+    await saveSettings(db, { details: { autoFill: false } }, "ui");
+    expect(await filler.run()).toMatchObject({ checked: 0, stoppedBecause: expect.stringMatching(/off in Settings/) });
+    expect((await get(db, a.id)).detailsCheckedAt).toBeNull();
+    await saveSettings(db, { details: { autoFill: true } }, "ui");
+    const res = await filler.run();
+    expect(res).toMatchObject({ checked: 2, filled: 2, stoppedBecause: null });
+    expect((await get(db, a.id)).releaseDate).toBe("2021-03-12");
+
+    const w2 = web({ fail: { host: "store.steampowered.com", status: 503 } });
+    const s2 = await setup(w2, { now: NOW });
+    const x = await add(s2.db, { title: "X", steamAppId: 1 });
+    const y = await add(s2.db, { title: "Y", steamAppId: 2 });
+    const r2 = await s2.filler.run();
+    expect(r2.checked).toBe(0);
+    expect(r2.stoppedBecause).toMatch(/busy/);
+    expect((await get(s2.db, x.id)).detailsCheckedAt).toBeNull();
+    expect((await get(s2.db, y.id)).detailsCheckedAt).toBeNull();
+  });
+
+  it("old settings documents without details still parse and default to on", async () => {
+    const { db } = await setup(web());
+    await db.execute(sql`insert into settings (id, data) values (1, '{"yearlyGoal": 12}'::jsonb)`);
+    const { getSettings } = await import("../src/services/settings.ts");
+    expect((await getSettings(db)).details).toEqual({ autoFill: true });
+  });
+});
+
+describe("POST /api/games/{id}/details", () => {
+  it("fills now, answers filled fields, 404 and 409 when off", async () => {
+    const w = web({ store: { 7: steamEntry({ date: "12 Mar, 2021", genres: ["Action"] }) } });
+    const t = await testApp();
+    handles.push({ db: t.db, close: t.close } as DbHandle);
+    const hdr = { "x-gt-client": "1" };
+    const created = (await json(await t.api("/api/games", { method: "POST", json: { title: "Route game" }, headers: hdr }))).result;
+    // Nothing registered: lookups are off.
+    const off = await t.api(`/api/games/${created.id}/details`, { method: "POST", headers: hdr });
+    expect(off.status).toBe(409);
+    registerDetails(t.db, new DetailsFiller(t.db, { fetch: fetcher(w), gaps: { "*": 0 } }));
+    await t.db.update(games).set({ steamAppId: 7 }).where(eq(games.id, created.id));
+    const res = await t.api(`/api/games/${created.id}/details`, { method: "POST", headers: hdr });
+    expect(res.status).toBe(200);
+    const body = await json(res);
+    expect(body.filled.sort()).toEqual(["genre", "releaseDate", "releaseYear"]);
+    expect(body.result).toMatchObject({ releaseYear: 2021, releaseDate: "2021-03-12", genre: "Action", steamPlaytimeMin: null });
+    expect(typeof body.result.detailsCheckedAt).toBe("string");
+    expect(typeof body.activityId).toBe("number");
+    const again = await json(await t.api(`/api/games/${created.id}/details`, { method: "POST", headers: hdr }));
+    expect(again).toMatchObject({ filled: [], activityId: null });
+    expect((await t.api("/api/games/9999/details", { method: "POST", headers: hdr })).status).toBe(404);
+    // The Game model carries the new fields.
+    const list = await json(await t.api("/api/games"));
+    expect(list[0]).toMatchObject({ igdbId: null, releaseDate: "2021-03-12", steamPlaytimeMin: null, steamLastPlayedOn: null, steamPlaytimeSyncedAt: null });
+  });
+});
+
+describe("backup and migration", () => {
+  it("round-trips the new columns, and restores backups that lack them", async () => {
+    const h = await testDb();
+    handles.push(h);
+    await add(h.db, {
+      title: "Round trip",
+      releaseDate: "2020-09-17",
+      detailsCheckedAt: new Date("2026-12-01T10:00:00Z"),
+      steamPlaytimeMin: 1234,
+      steamLastPlayedOn: "2026-11-30",
+      steamPlaytimeSyncedAt: new Date("2026-12-02T10:00:00Z"),
+    });
+    const backup = JSON.parse(JSON.stringify(await exportBackup(h.db)));
+    expect(backup.games[0]).toMatchObject({ releaseDate: "2020-09-17", steamPlaytimeMin: 1234, steamLastPlayedOn: "2026-11-30" });
+    const target = await testDb();
+    handles.push(target);
+    await restoreBackup(target.db, backup, "ui");
+    const back = (await exportBackup(target.db)).games[0]!;
+    expect(back).toMatchObject({ releaseDate: "2020-09-17", detailsCheckedAt: "2026-12-01T10:00:00.000Z", steamPlaytimeMin: 1234, steamLastPlayedOn: "2026-11-30", steamPlaytimeSyncedAt: "2026-12-02T10:00:00.000Z" });
+
+    const old = JSON.parse(JSON.stringify(backup));
+    for (const g of old.games) for (const k of ["releaseDate", "detailsCheckedAt", "steamPlaytimeMin", "steamLastPlayedOn", "steamPlaytimeSyncedAt"]) delete g[k];
+    const third = await testDb();
+    handles.push(third);
+    await restoreBackup(third.db, old, "ui");
+    expect((await exportBackup(third.db)).games[0]).toMatchObject({ releaseDate: null, detailsCheckedAt: null, steamPlaytimeMin: null, steamLastPlayedOn: null, steamPlaytimeSyncedAt: null });
+  });
+
+  it("the migration adds the five columns", async () => {
+    const h = await testDb();
+    handles.push(h);
+    const r = (await h.db.execute(sql`select column_name from information_schema.columns where table_name = 'games'`)) as unknown as { rows: { column_name: string }[] };
+    expect(r.rows.map((x) => x.column_name)).toEqual(expect.arrayContaining(["release_date", "details_checked_at", "steam_playtime_min", "steam_last_played_on", "steam_playtime_synced_at"]));
+  });
+});
+
+describe("Steam import stores play time", () => {
+  it("writes play time and last played for added, linked and already tracked games", async () => {
+    const ts = (iso: string) => Math.floor(Date.parse(`${iso}T12:00:00Z`) / 1000);
+    const steamFetch: FetchLike = async (url) => {
+      const u = new URL(url);
+      if (u.pathname === "/IPlayerService/GetOwnedGames/v1/") {
+        return Response.json({
+          response: {
+            games: [
+              { appid: 504230, name: "Celeste", playtime_forever: 90, rtime_last_played: ts("2026-12-01") },
+              { appid: 1145350, name: "Hades II", playtime_forever: 600, rtime_last_played: ts("2026-11-20") },
+              { appid: 367520, name: "Hollow Knight", playtime_forever: 1500 },
+            ],
+          },
+        });
+      }
+      return Response.json({ playerstats: { success: false } }, { status: 400 });
+    };
+    const t = await testApp({}, { steam: (db) => new SteamImporter(db, { apiKey: "K", steamId: "76561190000000001", timeZone: "Europe/London", fetch: steamFetch, gaps: { "*": 0 } }) });
+    handles.push({ db: t.db, close: t.close } as DbHandle);
+    const hdr = { "x-gt-client": "1" };
+    const hades = (await json(await t.api("/api/games", { method: "POST", json: { title: "Hades II" }, headers: hdr }))).result;
+    const hk = (await json(await t.api("/api/games", { method: "POST", json: { title: "Hollow Knight" }, headers: hdr }))).result;
+    await t.db.update(games).set({ steamAppId: 367520 }).where(eq(games.id, hk.id));
+    const job = await t.steam!.previewNow();
+    const res = await t.api("/api/import/steam/apply", { method: "POST", headers: hdr, json: { previewId: job.id, add: [504230], link: [hades.id], achievements: [] } });
+    expect(res.status).toBe(200);
+    const rows = await t.db.select().from(games);
+    const by = (title: string) => rows.find((r) => r.title === title)!;
+    expect(by("Celeste")).toMatchObject({ steamPlaytimeMin: 90, steamLastPlayedOn: "2026-12-01", steamAppId: 504230 });
+    expect(by("Hades II")).toMatchObject({ steamPlaytimeMin: 600, steamLastPlayedOn: "2026-11-20", steamAppId: 1145350 });
+    expect(by("Hollow Knight")).toMatchObject({ steamPlaytimeMin: 1500, steamLastPlayedOn: null });
+    expect(by("Hollow Knight").steamPlaytimeSyncedAt).toBeInstanceOf(Date);
+    // Status is untouched and no playthroughs were created.
+    expect(rows.every((r) => r.status === "backlog")).toBe(true);
+    expect(((await t.db.execute(sql`select count(*)::int as n from playthroughs`)) as unknown as { rows: { n: number }[] }).rows[0]!.n).toBe(0);
+  });
+});
+
+describe("details_skip", () => {
+  const store = { 1: steamEntry({ date: "12 Mar, 2021", genres: ["Action"] }) };
+
+  it("undoing a fill keeps the loop from refilling; a manual fill does and clears the mark", async () => {
+    let now = new Date("2026-12-01T12:00:00Z");
+    const h = await testDb();
+    handles.push(h);
+    const filler = new DetailsFiller(h.db, { fetch: fetcher(web({ store })), gaps: { "*": 0 }, now: () => now, timeZone: "UTC" });
+    const g = await add(h.db, { title: "Skip me", steamAppId: 1 });
+    const r = await filler.fillOne(g.id, "system");
+    await undo(h.db, r.activityId!, "ui");
+    const after = await get(h.db, g.id);
+    expect(after.genre).toBeNull();
+    expect(after.detailsSkip.sort()).toEqual(["genre", "releaseDate", "releaseYear"]);
+    now = new Date("2026-12-09T12:00:00Z"); // 8 days later: the weekly recheck is due
+    expect(await filler.due()).toContain(g.id);
+    const run = await filler.run();
+    expect(run.checked).toBe(1);
+    expect(run.filled).toBe(0);
+    expect((await get(h.db, g.id)).genre).toBeNull();
+    const manual = await filler.fillOne(g.id, "ui", { manual: true });
+    expect(manual.filled.sort()).toEqual(["genre", "releaseDate", "releaseYear"]);
+    expect((await get(h.db, g.id)).detailsSkip).toEqual([]);
+  });
+
+  it("clearing a filled field by edit adds it to the skip list; setting a value does not", async () => {
+    const t = await testApp();
+    handles.push({ db: t.db, close: t.close } as DbHandle);
+    const hdr = { "x-gt-client": "1" };
+    const g = (await json(await t.api("/api/games", { method: "POST", json: { title: "Edit me", genre: "RPG", releaseYear: 2020, platform: "Linux" }, headers: hdr }))).result;
+    await t.api(`/api/games/${g.id}`, { method: "PATCH", json: { genre: null, platform: "Windows" }, headers: hdr });
+    expect((await get(t.db, g.id)).detailsSkip).toEqual(["genre"]);
+    const other = (await json(await t.api("/api/games", { method: "POST", json: { title: "Bulk", platform: "Linux" }, headers: hdr }))).result;
+    await t.api("/api/games/bulk", { method: "POST", json: { ids: [other.id], patch: { platform: null } }, headers: hdr });
+    expect((await get(t.db, other.id)).detailsSkip).toEqual(["platform"]);
+    const body = await json(await t.api(`/api/games/${g.id}`));
+    expect(body.game.detailsSkip).toEqual(["genre"]);
+  });
+
+  it("round-trips through backup, and old backups restore as empty", async () => {
+    const h = await testDb();
+    handles.push(h);
+    await add(h.db, { title: "B", detailsSkip: ["genre", "platform"] });
+    const backup = JSON.parse(JSON.stringify(await exportBackup(h.db)));
+    const t2 = await testDb();
+    handles.push(t2);
+    await restoreBackup(t2.db, backup, "ui");
+    expect((await exportBackup(t2.db)).games[0]!.detailsSkip).toEqual(["genre", "platform"]);
+    for (const g of backup.games) delete g.detailsSkip;
+    const t3 = await testDb();
+    handles.push(t3);
+    await restoreBackup(t3.db, backup, "ui");
+    expect((await exportBackup(t3.db)).games[0]!.detailsSkip).toEqual([]);
+  });
+});

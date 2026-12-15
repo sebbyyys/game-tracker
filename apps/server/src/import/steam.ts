@@ -348,6 +348,11 @@ export class SteamImporter {
 
     const result = await this.db.transaction(async (tx) => {
       const undo: UndoOp[] = [];
+      // Steam's play time and last-played date are stored on every game this import adds, links or finds already tracked.
+      const readAt = new Date();
+      const playOf = (o: { playtimeMin: number; lastPlayedOn: string | null }) => ({ steamPlaytimeMin: o.playtimeMin, steamLastPlayedOn: o.lastPlayedOn, steamPlaytimeSyncedAt: readAt });
+      const trackedBy = new Map(p.tracked.map((t) => [t.gameId, t]));
+      const handled = new Set<number>();
       let added = 0;
       let achievementsAdded = 0;
       let achievementsUpdated = 0;
@@ -361,7 +366,7 @@ export class SteamImporter {
           status: "backlog",
           origin: "backlog",
         });
-        await tx.update(games).set({ steamAppId: o.appId }).where(eq(games.id, created.row.id));
+        await tx.update(games).set({ steamAppId: o.appId, ...playOf(o) }).where(eq(games.id, created.row.id));
         undo.push(...created.undo);
         added++;
       }
@@ -371,10 +376,17 @@ export class SteamImporter {
           const row = rows.find((r) => r.id === l.gameId);
           if (!row || row.steamAppId != null) continue;
           // A game with no art yet gets looked up again with the linked app.
-          const changes = { steamAppId: l.appId, ...(row.artStatus === "found" ? {} : { artStatus: null }) };
+          const t = trackedBy.get(l.gameId);
+          const changes = { steamAppId: l.appId, ...(row.artStatus === "found" ? {} : { artStatus: null }), ...(t ? playOf(t) : {}) };
           undo.push(restoreOp("games", row, changes));
           await tx.update(games).set(changes).where(eq(games.id, row.id));
+          handled.add(row.id);
         }
+      }
+      // Already-tracked games: refresh the play time (a cache of what Steam says, so no undo step of its own).
+      for (const t of p.tracked) {
+        if (handled.has(t.gameId)) continue;
+        await tx.update(games).set(playOf(t)).where(and(eq(games.id, t.gameId), isNull(games.deletedAt)));
       }
       for (const a of toAch) {
         const s = achSel.get(a.gameId)!;

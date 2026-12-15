@@ -6,6 +6,8 @@ import { EditPriceDialog } from "./EditPriceDialog.tsx";
 import { formatMinor, safeStoreUrl } from "./price.ts";
 import { PriceHistory } from "./PriceHistory.tsx";
 import { useCheckPrice, useShownStores, useWishlistItem } from "./queries.ts";
+// The drawer can open this from any page, so it brings its own styles (Wishlist.tsx is not always loaded).
+import "../../styles/wishlist.css";
 
 /** The drawer's price section for a game you don't own yet. It reads the cached wishlist, so it adds no request of its own. */
 export function PriceBlock({ gameId }: { gameId: number }) {

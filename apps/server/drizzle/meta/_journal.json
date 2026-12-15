@@ -36,6 +36,20 @@
       "when": 1797288129564,
       "tag": "0004_achievements_prices",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797337926193,
+      "tag": "0005_details_playtime",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797338529372,
+      "tag": "0006_details_skip",
+      "breakpoints": true
     }
   ]
 }

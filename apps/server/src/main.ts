@@ -12,6 +12,7 @@ import { purgeExpiredSessions } from "./auth/sessions.ts";
 import { startBackupScheduler } from "./backup/scheduler.ts";
 import { connect } from "./db/client.ts";
 import { Enricher } from "./enrich/enricher.ts";
+import { DetailsFiller, registerDetails } from "./enrich/details.ts";
 import { AchievementSync, registerSync } from "./achievements/steam-sync.ts";
 import { SteamImporter } from "./import/steam.ts";
 import { loadEnv } from "./env.ts";
@@ -66,6 +67,13 @@ async function main() {
 
   const wishlist = createWishlist({ db: handle.db, dataDir: env.DATA_DIR, enabled: env.ENRICH, log, ...keysFromEnv(env) });
   enricher?.setIgdb(wishlist.igdb);
+  let details: DetailsFiller | undefined;
+  if (env.ENRICH) {
+    details = new DetailsFiller(handle.db, { igdb: wishlist.igdb, timeZone: env.TZ, log });
+    registerDetails(handle.db, details);
+    details.start();
+    log(`Game details (year, genre, type, lengths, ids) fill in automatically from ${wishlist.igdb ? "IGDB, then " : ""}the Steam store; switch off in Settings.`);
+  }
   const priceScheduler = env.ENRICH ? startPriceScheduler({ db: handle.db, refresher: wishlist.refresher, timeZone: env.TZ, log }) : null;
   if (env.ENRICH) {
     wishlist.refresher.start();
@@ -95,6 +103,7 @@ async function main() {
     scheduler.stop();
     priceScheduler?.stop();
     achievementSync?.stop();
+    details?.stop();
     void wishlist.refresher.stop();
     void enricher?.stop(); // don't wait for an in-flight download
     server.close();

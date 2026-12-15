@@ -1,0 +1,477 @@
+/**
+ * Automatic game details: release year and date, genre, type (DLC), IGDB and Steam ids, lengths and platform.
+ *
+ * Rules:
+ *  - only empty fields are filled; a value you (or the sheet) set is never overwritten;
+ *  - sources in order: IGDB (only with IGDB keys; by id, by Steam app, else a careful title match), then the Steam store
+ *    appdetails API (keyless, only for games with a Steam app). HowLongToBeat is never contacted;
+ *  - a game that changed gets one undoable activity ("details.fill"); the lookup time itself is not an activity;
+ *  - transient trouble (429, 5xx, timeouts) stops the run and leaves that game's lookup time untouched.
+ */
+import { and, eq, isNull, sql } from "drizzle-orm";
+import { todayIn, type Game } from "@gt/core";
+import { record, restoreOp, type ActivitySource, type UndoOp } from "../activity.ts";
+import type { Db, Tx } from "../db/client.ts";
+import { toGame } from "../db/mappers.ts";
+import { games } from "../db/schema.ts";
+import { NotFoundError } from "../services/errors.ts";
+import { getSettings } from "../services/settings.ts";
+import { AuthError, TransientError } from "../wishlist/http.ts";
+import { isDlcType, type IgdbClient, type IgdbGame, type IgdbRichGame } from "../wishlist/igdb.ts";
+import { expandAbbreviations, pickBest, plainQuery } from "./match.ts";
+import { HttpClient, RateLimitedError, type FetchLike } from "./sources.ts";
+
+const DAY_MS = 86_400_000;
+export const DETAILS_INTERVAL_MS = 6 * 3600_000;
+const FIRST_RUN_DELAY_MS = 60_000;
+const KICK_DELAY_MS = 15_000;
+const CONTINUE_DELAY_MS = 5 * 60_000;
+export const MAX_PER_RUN = 40;
+const RECHECK_MISSING_MS = 7 * DAY_MS;
+const RECHECK_UNRELEASED_MS = DAY_MS;
+
+/** What the sources found for one game. Nothing here is applied until it meets an empty field. */
+export interface Found {
+  releaseYear?: number;
+  releaseDate?: string;
+  genre?: string;
+  isDlc?: boolean;
+  igdbId?: number;
+  steamAppId?: number;
+  hltbMainMin?: number;
+  hltbExtraMin?: number;
+  hltb100Min?: number;
+}
+
+export interface DetailsResult {
+  result: Game;
+  /** Null when nothing changed. */
+  activityId: number | null;
+  /** camelCase names of the fields that were filled. */
+  filled: string[];
+}
+
+export interface RunSummary {
+  at: string;
+  checked: number;
+  filled: number;
+  stoppedBecause: string | null;
+}
+
+export interface DetailsOptions {
+  /** False (ENRICH=off): nothing is looked up. */
+  enabled?: boolean;
+  igdb?: IgdbClient | null;
+  fetch?: FetchLike;
+  gaps?: Record<string, number>;
+  now?: () => Date;
+  timeZone?: string;
+  log?: (msg: string) => void;
+  /** Test hooks: timer lengths in ms. */
+  kickDelayMs?: number;
+}
+
+/** Thrown by fillOne when lookups are off. */
+export class DetailsOffError extends Error {}
+/** The source is busy or unreachable right now; nothing was written. */
+export class DetailsBusyError extends Error {}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Parsing helpers (pure)
+
+const MONTHS: Record<string, number> = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+const YEAR = "((?:19|20)\\d{2})";
+
+function validDate(y: number, m: number, d: number): string | null {
+  const t = new Date(Date.UTC(y, m - 1, d));
+  if (t.getUTCFullYear() !== y || t.getUTCMonth() !== m - 1 || t.getUTCDate() !== d) return null;
+  return t.toISOString().slice(0, 10);
+}
+
+/**
+ * Steam's release date text: "12 Mar, 2021" and "Mar 12, 2021" give a full date; "Mar 2021" and "2021" give the year only;
+ * anything else ("Coming soon", "Q3 2026") gives nothing.
+ */
+export function parseSteamDate(text: string | null | undefined): { year: number; date: string | null } | null {
+  const s = (text ?? "").trim();
+  if (!s) return null;
+  let m = new RegExp(`^(\\d{1,2})\\s+([A-Za-z]{3,9})\\.?,?\\s+${YEAR}$`).exec(s);
+  if (m) {
+    const mon = MONTHS[m[2]!.slice(0, 3).toLowerCase()];
+    const date = mon ? validDate(Number(m[3]), mon, Number(m[1])) : null;
+    return date ? { year: Number(m[3]), date } : null;
+  }
+  m = new RegExp(`^([A-Za-z]{3,9})\\.?\\s+(\\d{1,2}),?\\s+${YEAR}$`).exec(s);
+  if (m) {
+    const mon = MONTHS[m[1]!.slice(0, 3).toLowerCase()];
+    const date = mon ? validDate(Number(m[3]), mon, Number(m[2])) : null;
+    return date ? { year: Number(m[3]), date } : null;
+  }
+  m = new RegExp(`^([A-Za-z]{3,9})\\.?,?\\s+${YEAR}$`).exec(s);
+  if (m && MONTHS[m[1]!.slice(0, 3).toLowerCase()]) return { year: Number(m[2]), date: null };
+  m = new RegExp(`^${YEAR}$`).exec(s);
+  if (m) return { year: Number(m[1]), date: null };
+  return null;
+}
+
+/** Short genre names for IGDB's long ones. */
+const GENRE_SHORT: Record<string, string> = {
+  "role-playing (rpg)": "RPG",
+  "real time strategy (rts)": "Strategy",
+  "turn-based strategy (tbs)": "Strategy",
+  "hack and slash/beat 'em up": "Action",
+  "quiz/trivia": "Trivia",
+  "point-and-click": "Adventure",
+  "visual novel": "Visual novel",
+};
+/** Tags that are not really genres; used only when nothing better exists. */
+const WEAK_GENRES = new Set(["indie", "free to play", "early access", "massively multiplayer", "pinball", "utilities", "design & illustration", "animation & modeling", "audio production", "video production", "web publishing", "game development", "photo editing", "software training", "education", "accounting", "movie", "documentary", "episodic", "short", "360 video"]);
+
+/** One short genre name from a source's list: the first real genre, else the first one. */
+export function primaryGenre(names: string[]): string | null {
+  const clean = names.map((n) => n.trim()).filter(Boolean);
+  const pick = clean.find((n) => !WEAK_GENRES.has(n.toLowerCase())) ?? clean[0];
+  if (!pick) return null;
+  const short = GENRE_SHORT[pick.toLowerCase()] ?? pick.replace(/\s*\([^)]*\)\s*$/, "").split("/")[0]!.trim();
+  return short.slice(0, 40) || null;
+}
+
+const blank = (s: string | null | undefined) => !s || !s.trim();
+
+/** Transient: worth stopping the run for and trying again later. */
+export function isTransient(e: unknown): boolean {
+  if (e instanceof TransientError || e instanceof RateLimitedError) return true;
+  const err = e as { name?: string; message?: string };
+  if (err.name === "TimeoutError" || err.name === "AbortError") return true;
+  if (err.name === "TypeError" && /fetch failed|network/i.test(err.message ?? "")) return true;
+  return /\banswered (429|5\d\d)\b/.test(err.message ?? "");
+}
+
+/** Which of the game's fields the found values would fill (pure; `row` is the current state). */
+export function planFill(row: typeof games.$inferSelect, f: Found, platform: string | null, manual = false): Partial<typeof games.$inferInsert> {
+  const c: Partial<typeof games.$inferInsert> = {};
+  const skip = manual ? [] : row.detailsSkip;
+  const done = planFillAll(row, f, platform);
+  for (const [k, v] of Object.entries(done)) if (!skip.includes(k)) (c as Record<string, unknown>)[k] = v;
+  return c;
+}
+
+function planFillAll(row: typeof games.$inferSelect, f: Found, platform: string | null): Partial<typeof games.$inferInsert> {
+  const c: Partial<typeof games.$inferInsert> = {};
+  if (row.releaseYear == null && f.releaseYear != null) c.releaseYear = f.releaseYear;
+  if (row.releaseDate == null && f.releaseDate) c.releaseDate = f.releaseDate;
+  if (blank(row.genre) && f.genre) c.genre = f.genre;
+  if (row.type === "Game" && f.isDlc) c.type = "DLC";
+  if (row.igdbId == null && f.igdbId != null) c.igdbId = f.igdbId;
+  if (row.steamAppId == null && f.steamAppId != null && !row.notOnSteam) c.steamAppId = f.steamAppId;
+  if (row.hltbMainMin == null && f.hltbMainMin != null) c.hltbMainMin = f.hltbMainMin;
+  if (row.hltbExtraMin == null && f.hltbExtraMin != null) c.hltbExtraMin = f.hltbExtraMin;
+  if (row.hltb100Min == null && f.hltb100Min != null) c.hltb100Min = f.hltb100Min;
+  if (blank(row.platform) && platform && (row.steamAppId != null || c.steamAppId != null)) c.platform = platform;
+  return c;
+}
+
+const LABELS: Record<string, string> = {
+  releaseYear: "year",
+  releaseDate: "release date",
+  genre: "genre",
+  type: "type",
+  igdbId: "IGDB id",
+  steamAppId: "Steam app",
+  hltbMainMin: "main length",
+  hltbExtraMin: "main + extra length",
+  hltb100Min: "100% length",
+  platform: "platform",
+};
+
+// ---------------------------------------------------------------------------------------------------------------
+
+export class DetailsFiller {
+  private db: Db;
+  private igdb: IgdbClient | null;
+  private igdbBroken = false;
+  private http: HttpClient;
+  private opts: DetailsOptions;
+  private running = false;
+  private lastRun: RunSummary | null = null;
+  private timers: { first?: NodeJS.Timeout; every?: NodeJS.Timeout; kick?: NodeJS.Timeout } = {};
+
+  constructor(db: Db, opts: DetailsOptions = {}) {
+    this.db = db;
+    this.opts = opts;
+    this.igdb = opts.igdb ?? null;
+    this.http = new HttpClient(opts.fetch, opts.gaps);
+  }
+
+  get enabled(): boolean {
+    return this.opts.enabled !== false;
+  }
+  get last(): RunSummary | null {
+    return this.lastRun;
+  }
+
+  setIgdb(client: IgdbClient | null) {
+    this.igdb = client;
+    this.igdbBroken = false;
+  }
+
+  private now(): Date {
+    return (this.opts.now ?? (() => new Date()))();
+  }
+
+  // --- lookup ------------------------------------------------------------------------------------------------
+
+  /** Confident IGDB match for a title: exact or edition match (year-aware); a different year (more than one apart) is no match. */
+  private async matchByTitle(igdb: IgdbClient, game: typeof games.$inferSelect): Promise<number | null> {
+    const wanted = expandAbbreviations(game.title);
+    const search = async (q: string) => {
+      const rows = await igdb.search(q, 10);
+      return rows.map((g: IgdbGame) => ({ item: g, title: g.title, year: g.year }));
+    };
+    let candidates = await search(wanted);
+    let best = pickBest(wanted, game.releaseYear, candidates);
+    if (!best) {
+      const plain = plainQuery(wanted);
+      if (plain) {
+        candidates = await search(plain);
+        best = pickBest(wanted, game.releaseYear, candidates);
+      }
+    }
+    if (!best) return null;
+    if (game.releaseYear != null && best.year != null && Math.abs(best.year - game.releaseYear) > 1) return null;
+    return best.item.igdbId;
+  }
+
+  private needsIgdb(g: typeof games.$inferSelect): boolean {
+    return g.releaseYear == null || g.releaseDate == null || blank(g.genre) || g.igdbId == null || (g.steamAppId == null && !g.notOnSteam) || g.hltbMainMin == null || g.hltbExtraMin == null || g.hltb100Min == null;
+  }
+
+  private async fromIgdb(game: typeof games.$inferSelect, f: Found): Promise<void> {
+    const igdb = this.igdb;
+    if (!igdb || this.igdbBroken || !this.needsIgdb(game)) return;
+    try {
+      let id = game.igdbId;
+      if (id == null && game.steamAppId != null) id = await igdb.idForSteamApp(game.steamAppId);
+      if (id == null) id = await this.matchByTitle(igdb, game);
+      if (id == null) return;
+      const g: IgdbRichGame | null = await igdb.richById(id);
+      if (!g) return;
+      f.igdbId = g.igdbId;
+      if (g.year != null) f.releaseYear = g.year;
+      if (g.releaseDate) f.releaseDate = g.releaseDate;
+      const genre = primaryGenre(g.genres);
+      if (genre) f.genre = genre;
+      if (isDlcType(g.gameType)) f.isDlc = true;
+      if (g.steamAppId != null) f.steamAppId = g.steamAppId;
+      if (game.hltbMainMin == null || game.hltbExtraMin == null || game.hltb100Min == null) {
+        const t = (await igdb.timeToBeat([id])).get(id);
+        if (t?.mainMin != null) f.hltbMainMin = t.mainMin;
+        if (t?.extraMin != null) f.hltbExtraMin = t.extraMin;
+        if (t?.fullMin != null) f.hltb100Min = t.fullMin;
+      }
+    } catch (e) {
+      if (e instanceof AuthError) {
+        this.igdbBroken = true;
+        this.opts.log?.(`Game details: ${e.message} IGDB is skipped until the server restarts.`);
+        return;
+      }
+      if (isTransient(e)) throw e;
+      this.opts.log?.(`Game details: IGDB lookup failed for ${game.title}: ${(e as Error).message}`);
+    }
+  }
+
+  private async fromSteam(game: typeof games.$inferSelect, f: Found): Promise<void> {
+    const appId = game.steamAppId ?? (game.notOnSteam ? null : (f.steamAppId ?? null));
+    if (appId == null) return;
+    const stillYear = game.releaseYear == null && f.releaseYear == null;
+    const stillDate = game.releaseDate == null && f.releaseDate == null;
+    const stillGenre = blank(game.genre) && f.genre == null;
+    if (!stillYear && !stillDate && !stillGenre) return;
+    try {
+      const res = await this.http.get(`https://store.steampowered.com/api/appdetails?appids=${appId}&cc=GB&l=english`, "application/json");
+      if (res.status === 403 || res.status >= 500) throw new TransientError(`store.steampowered.com answered ${res.status}.`);
+      if (!res.ok) return;
+      const body = (await res.json()) as Record<string, { success?: boolean; data?: { type?: string; release_date?: { coming_soon?: boolean; date?: string }; genres?: { description?: string }[] } } | undefined>;
+      const entry = body[String(appId)];
+      if (!entry?.success || !entry.data) return;
+      const d = entry.data;
+      const parsed = parseSteamDate(d.release_date?.date);
+      if (parsed && !(d.release_date?.coming_soon && !parsed.date)) {
+        f.releaseYear ??= parsed.year;
+        if (parsed.date) f.releaseDate ??= parsed.date;
+      }
+      const genre = primaryGenre((d.genres ?? []).map((x) => x.description ?? ""));
+      if (genre) f.genre ??= genre;
+      if (d.type === "dlc") f.isDlc = true;
+    } catch (e) {
+      if (isTransient(e)) throw e;
+      this.opts.log?.(`Game details: Steam lookup failed for ${game.title}: ${(e as Error).message}`);
+    }
+  }
+
+  /** The most common platform among your Steam games (fallback: among all games), or null. */
+  private async commonPlatform(tx: Tx | Db): Promise<string | null> {
+    for (const steamOnly of [true, false]) {
+      const rows = await tx
+        .select({ p: games.platform, n: sql<number>`count(*)::int` })
+        .from(games)
+        .where(and(isNull(games.deletedAt), sql`${games.platform} is not null and btrim(${games.platform}) <> ''`, steamOnly ? sql`${games.steamAppId} is not null` : undefined))
+        .groupBy(games.platform)
+        .orderBy(sql`count(*) desc`, games.platform)
+        .limit(1);
+      if (rows[0]?.p) return rows[0].p;
+    }
+    return null;
+  }
+
+  // --- one game ----------------------------------------------------------------------------------------------
+
+  /**
+   * Look the game up and fill what is empty. Sets the lookup time on every attempt that finished; throws
+   * {@link DetailsBusyError} (nothing written) when a source is busy.
+   */
+  async fillOne(gameId: number, source: ActivitySource = "system", opts: { manual?: boolean } = {}): Promise<DetailsResult> {
+    if (!this.enabled) throw new DetailsOffError("Lookups are off.");
+    const [game] = await this.db.select().from(games).where(and(eq(games.id, gameId), isNull(games.deletedAt)));
+    if (!game) throw new NotFoundError("That game doesn't exist.");
+    const f: Found = {};
+    try {
+      await this.fromIgdb(game, f);
+      await this.fromSteam(game, f);
+    } catch (e) {
+      if (isTransient(e)) throw new DetailsBusyError(`A source is busy right now (${(e as Error).message}). Try again later.`);
+      throw e;
+    }
+    const checkedAt = this.now();
+    return this.db.transaction(async (tx) => {
+      const [row] = await tx.select().from(games).where(eq(games.id, gameId)).for("update");
+      if (!row || row.deletedAt) throw new NotFoundError("That game doesn't exist.");
+      const platform = blank(row.platform) && (row.steamAppId != null || f.steamAppId != null) ? await this.commonPlatform(tx) : null;
+      const changes = planFill(row, f, platform, opts.manual);
+      const filled = Object.keys(changes);
+      const undo: UndoOp[] = [];
+      let activityId: number | null = null;
+      if (filled.length > 0) {
+        // A game with a newly found Steam app and no art yet is looked up again, as when linking by hand.
+        const extra = changes.steamAppId != null && row.artStatus !== "found" ? { artStatus: null } : {};
+        // An explicit request clears the "leave alone" mark of what it filled.
+        const unskip = opts.manual && filled.some((k) => row.detailsSkip.includes(k)) ? { detailsSkip: row.detailsSkip.filter((k) => !filled.includes(k)) } : {};
+        const all = { ...changes, ...extra, ...unskip };
+        undo.push(restoreOp("games", row, all));
+        await tx.update(games).set({ ...all, detailsCheckedAt: checkedAt }).where(eq(games.id, gameId));
+        const what = filled.map((k) => LABELS[k] ?? k).join(", ");
+        activityId = await record(tx, { action: "details.fill", summary: `Filled in details for ${row.title}: ${what}`, undo, source, parents: [] });
+      } else {
+        await tx.update(games).set({ detailsCheckedAt: checkedAt }).where(eq(games.id, gameId));
+      }
+      const [after] = await tx.select().from(games).where(eq(games.id, gameId));
+      return { result: toGame(after!), activityId, filled };
+    });
+  }
+
+  // --- a run over the games that are due ---------------------------------------------------------------------
+
+  /** Games due for a lookup, oldest first (never looked up first). */
+  async due(limit = MAX_PER_RUN): Promise<number[]> {
+    const now = this.now();
+    const weekAgo = new Date(now.getTime() - RECHECK_MISSING_MS);
+    const dayAgo = new Date(now.getTime() - RECHECK_UNRELEASED_MS);
+    const today = todayIn(this.opts.timeZone ?? "UTC", now);
+    const year = Number(today.slice(0, 4));
+    const missing = sql`(${games.releaseYear} is null or ${games.genre} is null or btrim(${games.genre}) = '' or ${games.hltbMainMin} is null)`;
+    const unreleased = sql`((${games.releaseYear} is null and ${games.releaseDate} is null) or ${games.releaseDate} > ${today}::date or ${games.releaseYear} > ${year})`;
+    const rows = await this.db
+      .select({ id: games.id })
+      .from(games)
+      .where(
+        and(
+          isNull(games.deletedAt),
+          sql`(${games.detailsCheckedAt} is null
+            or (${missing} and ${games.detailsCheckedAt} < ${weekAgo})
+            or (${missing} and ${games.enrichedAt} is not null and ${games.detailsCheckedAt} < ${games.enrichedAt})
+            or (${unreleased} and ${games.detailsCheckedAt} < ${dayAgo}))`,
+        ),
+      )
+      .orderBy(sql`${games.detailsCheckedAt} asc nulls first`, games.id)
+      .limit(limit);
+    return rows.map((r) => r.id);
+  }
+
+  async run(): Promise<RunSummary> {
+    const out: RunSummary = { at: this.now().toISOString(), checked: 0, filled: 0, stoppedBecause: null };
+    if (this.running) return { ...out, stoppedBecause: "A lookup is already running." };
+    if (!this.enabled) return { ...out, stoppedBecause: "Lookups are off (ENRICH=off)." };
+    this.running = true;
+    let hitCap = false;
+    try {
+      if (!(await getSettings(this.db)).details.autoFill) return { ...out, stoppedBecause: "Automatic details are off in Settings." };
+      const ids = await this.due();
+      hitCap = ids.length >= MAX_PER_RUN;
+      for (const id of ids) {
+        try {
+          const r = await this.fillOne(id, "system");
+          out.checked++;
+          if (r.filled.length) out.filled++;
+        } catch (e) {
+          if (e instanceof DetailsBusyError) {
+            out.stoppedBecause = "A source is busy; the rest will be looked up on the next run.";
+            hitCap = false;
+            break;
+          }
+          if (e instanceof NotFoundError) continue; // deleted while we were running
+          this.opts.log?.(`Game details failed for game ${id}: ${(e as Error).message}`);
+        }
+      }
+    } catch (e) {
+      out.stoppedBecause = `Details lookup failed: ${(e as Error).message}`;
+      hitCap = false;
+    } finally {
+      this.running = false;
+      this.lastRun = out;
+    }
+    if (out.filled || out.stoppedBecause) {
+      this.opts.log?.(`Game details: looked up ${out.checked}, filled ${out.filled}${out.stoppedBecause ? `. Stopped: ${out.stoppedBecause}` : ""}`);
+    }
+    if (hitCap) this.schedule(CONTINUE_DELAY_MS);
+    return out;
+  }
+
+  private schedule(ms: number) {
+    if (this.timers.kick) return;
+    this.timers.kick = setTimeout(() => {
+      this.timers.kick = undefined;
+      void this.run().catch((e) => this.opts.log?.(`Game details failed: ${(e as Error).message}`));
+    }, ms);
+    this.timers.kick.unref();
+  }
+
+  /** A change may have added games: look soon (debounced). */
+  kick(): void {
+    if (!this.enabled) return;
+    this.schedule(this.opts.kickDelayMs ?? KICK_DELAY_MS);
+  }
+
+  /** First run a minute after start, then every 6 hours. */
+  start() {
+    if (!this.enabled) return;
+    const tick = () => void this.run().catch((e) => this.opts.log?.(`Game details failed: ${(e as Error).message}`));
+    this.timers.first = setTimeout(() => {
+      tick();
+      this.timers.every = setInterval(tick, DETAILS_INTERVAL_MS);
+      this.timers.every.unref();
+    }, FIRST_RUN_DELAY_MS);
+    this.timers.first.unref();
+  }
+
+  stop() {
+    clearTimeout(this.timers.first);
+    clearInterval(this.timers.every);
+    clearTimeout(this.timers.kick);
+    this.timers.kick = undefined;
+  }
+}
+
+// One filler per database, shared by main.ts (which starts it), the middleware that kicks it and the routes.
+const registry = new WeakMap<Db, DetailsFiller>();
+export const registerDetails = (db: Db, filler: DetailsFiller) => void registry.set(db, filler);
+export const detailsFor = (db: Db) => registry.get(db);

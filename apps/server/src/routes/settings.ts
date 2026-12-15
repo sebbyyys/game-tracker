@@ -34,6 +34,9 @@ const fields = {
       shownStores: z.array(z.string()).max(3).optional().openapi({ description: "Up to 3 store names shown side by side on the wishlist. Left out: keeps the current value." }),
     })
     .openapi({ description: "Wishlist price tracking." }),
+  details: z
+    .object({ autoFill: z.boolean().openapi({ description: "Fill empty year, genre, type, lengths and ids automatically (IGDB, then the Steam store). Default on." }) })
+    .openapi({ description: "Automatic game details." }),
 };
 
 const SettingsModel = z

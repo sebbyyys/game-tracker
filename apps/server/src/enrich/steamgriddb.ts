@@ -7,7 +7,7 @@
 import { access, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { ArtKind } from "@gt/core";
-import { pickBest, plainQuery, splitYearSuffix, type Candidate } from "./match.ts";
+import { expandAbbreviations, pickBest, plainQuery, splitYearSuffix, type Candidate } from "./match.ts";
 import { fetchImage, type ArtImage, type HttpClient } from "./sources.ts";
 
 const API = "https://www.steamgriddb.com/api/v2";
@@ -57,7 +57,8 @@ async function call<T>(http: HttpClient, key: string, pathAndQuery: string): Pro
 
 /** The SteamGridDB game for a title (same matching rules as Steam; the release year breaks ties), or null. */
 export async function findSgdbGame(http: HttpClient, key: string, title: string, year: number | null, opts: { baseEdition?: boolean } = {}): Promise<{ id: number; name: string } | null> {
-  const queries = [title, plainQuery(title)].filter((q): q is string => !!q);
+  const expanded = expandAbbreviations(title);
+  const queries = [...new Set([title, expanded, plainQuery(title), plainQuery(expanded)].filter((q): q is string => !!q))];
   for (const q of queries) {
     const games = await call<SgdbGame[]>(http, key, `/search/autocomplete/${encodeURIComponent(q)}`);
     const candidates: Candidate<number>[] = (Array.isArray(games) ? games : [])

@@ -75,6 +75,20 @@ export interface Game {
   trackAchievements: boolean | null;
   /** When achievements were last synced from Steam (ISO timestamp). */
   achievementsSyncedAt: string | null;
+  /** IGDB game id (null: unknown). */
+  igdbId: number | null;
+  /** Exact release date (yyyy-mm-dd) when a source knows it; releaseYear is the year. */
+  releaseDate: ISODate | null;
+  /** Last automatic details lookup (ISO timestamp); null = never tried. */
+  detailsCheckedAt: string | null;
+  /** Steam's total play time for this game, in minutes. */
+  steamPlaytimeMin: number | null;
+  /** Steam's last-played date. */
+  steamLastPlayedOn: ISODate | null;
+  /** Fields the automatic details lookup leaves alone (you undid or cleared them). */
+  detailsSkip: string[];
+  /** When the two Steam play fields were last read (ISO timestamp). */
+  steamPlaytimeSyncedAt: string | null;
 }
 
 export interface Playthrough {
@@ -168,6 +182,8 @@ export interface Settings {
   platforms: string[];
   /** Wishlist price tracking. */
   prices: PriceSettings;
+  /** Automatic game details. */
+  details: DetailsSettings;
 }
 
 export interface PriceSettings {
@@ -177,6 +193,11 @@ export interface PriceSettings {
   region: string;
   /** Up to 3 store names shown side by side. */
   shownStores: string[];
+}
+
+export interface DetailsSettings {
+  /** Fill empty year, genre, type, lengths and ids automatically (IGDB, then the Steam store). */
+  autoFill: boolean;
 }
 
 /** Everything the calculation module needs, as plain data. */

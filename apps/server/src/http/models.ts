@@ -55,6 +55,13 @@ export const GameModel = z
       .nullable()
       .openapi({ description: "Steam achievement tracking: null = automatic (while playing or completed), true = always, false = never." }),
     achievementsSyncedAt: z.iso.datetime({ offset: true }).nullable().openapi({ description: "When achievements were last synced from Steam." }),
+    igdbId: z.number().int().nullable().openapi({ description: "IGDB game id (null: unknown)." }),
+    detailsSkip: z.array(z.string()).openapi({ description: "Fields the automatic details lookup leaves alone because you undid or cleared them. Fill in details now ignores this." }),
+    releaseDate: nDate.openapi({ description: "Exact release date when a source knows it; releaseYear is the year." }),
+    detailsCheckedAt: z.iso.datetime({ offset: true }).nullable().openapi({ description: "Last automatic details lookup; null: never tried." }),
+    steamPlaytimeMin: z.number().int().nullable().openapi({ description: "Steam's total play time for this game, in minutes." }),
+    steamLastPlayedOn: nDate.openapi({ description: "Steam's last-played date." }),
+    steamPlaytimeSyncedAt: z.iso.datetime({ offset: true }).nullable().openapi({ description: "When the Steam play time was last read." }),
   })
   .openapi("Game");
 

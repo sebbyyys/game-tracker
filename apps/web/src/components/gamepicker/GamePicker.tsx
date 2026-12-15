@@ -127,7 +127,7 @@ export function GamePicker({
             <CandidateOption key={`${c.igdbId ?? "s"}-${c.steamAppId ?? i}-${i}`} c={c} id={`${uid}-o${i}`} active={i === active} onHover={() => setAct(i)} onPick={() => source && onPick(c, source)} />
           ))}
         </ul>
-        {source === "steam" ? <p className="gp-note">Showing Steam results only, so there are no lengths or details. Add IGDB keys on the server to get them.</p> : null}
+        {source === "steam" ? <p className="gp-note">Results come from Steam and Wikipedia, so lengths and some details are filled in after you add the game. Add IGDB keys on the server for them up front (Settings, Sources, lists what to set).</p> : null}
       </>
     );
   }

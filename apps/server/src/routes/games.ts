@@ -1,6 +1,7 @@
 import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
 import { GAME_TYPES, ORIGINS, PRIORITIES, RECOMMEND, STATUSES, TARGETS, tagKey } from "@gt/core";
 import { sourceOf, type AppEnv } from "../http/context.ts";
+import { DetailsBusyError, detailsFor } from "../enrich/details.ts";
 import {
   CompleteResultModel,
   CompletionModel,
@@ -33,6 +34,7 @@ import {
   updatePlaythrough,
   ValidationError,
 } from "../services/index.ts";
+import { ConflictError } from "../services/errors.ts";
 
 // ---------------------------------------------------------------------------------------------------------------
 // Input schemas. Duration fields take minutes or a string like "23h 50m"; each also accepts its `…Min`
@@ -303,6 +305,33 @@ export function registerGamesRoutes(app: OpenAPIHono<AppEnv>) {
       responses: { 200: json(mutation(GameModel)), ...errs },
     }),
     async (c) => c.json(await deleteGame(c.get("deps").db, c.req.valid("param").id, sourceOf(c.get("auth"))), 200),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/api/games/{id}/details",
+      tags: ["Games"],
+      summary: "Fill in the empty details now",
+      description:
+        "Looks the game up (IGDB when keys are set, then the Steam store) and fills only the empty fields: release year and date, genre, type (DLC), IGDB id, Steam app, HLTB-style lengths from IGDB, and platform for Steam games. " +
+        "Nothing you set is overwritten. `filled` lists the fields that changed (camelCase); activityId is null when nothing changed. 409 when lookups are off (ENRICH=off) or a source is busy.",
+      request: { params: IdParam },
+      responses: {
+        200: json(z.object({ result: GameModel, activityId: z.number().int().nullable(), filled: z.array(z.string()) }), "Filled"),
+        ...errs,
+      },
+    }),
+    async (c) => {
+      const filler = detailsFor(c.get("deps").db);
+      if (!filler?.enabled) throw new ConflictError("Lookups are off (ENRICH=off), so details can't be filled in.");
+      try {
+        return c.json(await filler.fillOne(c.req.valid("param").id, sourceOf(c.get("auth")), { manual: true }), 200);
+      } catch (e) {
+        if (e instanceof DetailsBusyError) throw new ConflictError(e.message);
+        throw e;
+      }
+    },
   );
 
   app.openapi(

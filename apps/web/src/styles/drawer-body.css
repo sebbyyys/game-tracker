@@ -128,3 +128,6 @@
   .hb-row { grid-template-columns: 78px minmax(0, 1fr) 68px; gap: var(--s-2); }
   .dw-sessions li { grid-template-columns: 86px 66px minmax(0, 1fr) 28px; gap: 6px; }
 }
+
+.dw-srcfacts { margin-bottom: var(--s-3); }
+.dw-srcbtns { margin-bottom: var(--s-2); }

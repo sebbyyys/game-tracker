@@ -95,6 +95,7 @@ describe("IGDB art fallback", () => {
         "Grand Theft Auto VI": [{ id: 9001, name: "Grand Theft Auto VI", year: 2026, cover: "co1gta" }],
         "Old Obscure Game": [{ id: 9002, name: "Old Obscure Game", year: 1998, cover: "co2old" }],
         "Hollow Knight": [{ id: 9003, name: "Hollow Knight: Silksong", year: 2025, cover: "co3sil" }],
+        "Unreleased Cover Only": [{ id: 9006, name: "Unreleased Cover Only", year: 2027, cover: "co6unr" }],
         "Year Mismatch": [{ id: 9004, name: "Year Mismatch", year: 2010, cover: "co4ym" }],
         "Plain Game": [
           { id: 9005, name: "Plain Game", year: 2020, type: 1, cover: "co5dlc" }, // a DLC with the same name
@@ -129,6 +130,14 @@ describe("IGDB art fallback", () => {
     expect((await t.api(`/api/games/${g.id}/art/hero`)).status).toBe(200);
     expect((await t.api(`/api/games/${g.id}/art/logo`)).status).toBe(404);
     expect(JSON.stringify(await game(g.id))).not.toContain("shh");
+  });
+
+  it("uses just the cover for an unreleased game with no artwork or screenshots", async () => {
+    await make({ igdb: true });
+    const g = await add({ title: "Unreleased Cover Only", releaseYear: 2027 });
+    await t.enricher!.drain();
+    expect(await game(g.id)).toMatchObject({ artStatus: "found", artKinds: ["header"] });
+    expect(web.requests.some((u) => u.includes("t_720p/co6unr.jpg"))).toBe(true);
   });
 
   it("falls back to screenshots when there is no artwork", async () => {

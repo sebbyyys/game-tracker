@@ -1,4 +1,5 @@
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { clearedFields, mergeSkip } from "../db/skip.ts";
 import { editTags, normalizeTags, type Achievement, type Completion, type Game, type GameStatus, type Playthrough } from "@gt/core";
 import { changedValues, record, restoreOp, type ActivitySource, type Mutation, type UndoOp } from "../activity.ts";
 import type { Db, Tx } from "../db/client.ts";
@@ -174,6 +175,8 @@ export async function updateGame(db: Db, id: number, patch: GamePatch, source: A
     }
     let updated = row;
     const undo: UndoOp[] = [];
+    const cleared = clearedFields(row, changes);
+    if (cleared.length) changes.detailsSkip = mergeSkip(row.detailsSkip, cleared);
     if (Object.keys(changes).length > 0) {
       undo.push(restoreOp("games", row, changes));
       [updated] = (await tx.update(games).set(changes).where(eq(games.id, id)).returning()) as [GameRow];
@@ -224,7 +227,9 @@ export async function bulkUpdateGames(
     const result: Game[] = [];
     for (const row of rows.sort((a, b) => a.id - b.id)) {
       const rowValues = tagging ? { ...values, tags: tagsOrFail(() => editTags(row.tags, add, remove)) } : values;
-      const changes = changedValues(row, rowValues);
+      const changes: Record<string, unknown> = changedValues(row, rowValues);
+      const cleared = clearedFields(row, changes);
+      if (cleared.length) changes.detailsSkip = mergeSkip(row.detailsSkip, cleared);
       if (Object.keys(changes).length === 0) {
         result.push(toGame(row));
         continue;

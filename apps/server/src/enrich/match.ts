@@ -56,7 +56,7 @@ const EDITION_WORDS = new Set([
 
 /** Lowercase ASCII words: diacritics, ™®©, apostrophes and punctuation removed; roman numerals II–X as digits. */
 export function normalizeTitle(s: string): string {
-  return s
+  return expandAbbreviations(s)
     .replace(/[\u2122\u00ae\u00a9\u2120]/g, "") // ™®©℠, before NFKD (which spells ™ as "TM")
     .normalize("NFKD")
     .replace(/[\u0300-\u036f]/g, "")
@@ -189,9 +189,25 @@ export function yearFromSteamDate(date: string | undefined | null): number | nul
   return m ? Number(m[0]) : null;
 }
 
-/** "GTA IV" → "Grand Theft Auto IV" so shorthand titles still find their base game. */
+/**
+ * Shorthand people type for series names. Case-sensitive and whole-word on purpose: "FF" only counts when a number or
+ * roman numeral follows ("FF7", "FF VII"), so ordinary titles are left alone.
+ */
+const ABBREVIATIONS: [RegExp, string][] = [
+  [/\bGTA\b/g, "Grand Theft Auto"],
+  [/\bRDR(?![A-Za-z])/g, "Red Dead Redemption "],
+  [/\bCoD\b/g, "Call of Duty"],
+  [/\bMGS\b/g, "Metal Gear Solid"],
+  [/\bFF(?=\s*(?:\d+|[IVX]{1,5})(?![A-Za-z]))/g, "Final Fantasy "],
+  [/\bKH(?![A-Za-z])/g, "Kingdom Hearts "],
+  [/\bTES\b/g, "The Elder Scrolls"],
+];
+
+/** "GTA IV" → "Grand Theft Auto IV", "RDR2" → "Red Dead Redemption 2", so shorthand titles still find their game. */
 export function expandAbbreviations(title: string): string {
-  return title.replace(/\bGTA\b/g, "Grand Theft Auto");
+  let out = title;
+  for (const [re, full] of ABBREVIATIONS) out = out.replace(re, full);
+  return out === title ? title : out.replace(/\s+/g, " ").trim();
 }
 
 /**

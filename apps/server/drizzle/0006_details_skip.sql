@@ -1,0 +1,1 @@
+ALTER TABLE "games" ADD COLUMN "details_skip" text[] DEFAULT '{}'::text[] NOT NULL;

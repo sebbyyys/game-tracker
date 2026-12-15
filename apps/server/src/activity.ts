@@ -9,6 +9,7 @@ import { and, asc, desc, eq, getTableColumns, getTableName, gt, isNull, lt, sql 
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import type { Db, Tx } from "./db/client.ts";
 import * as schema from "./db/schema.ts";
+import { mergeSkip, SKIPPABLE } from "./db/skip.ts";
 import { ConflictError, NotFoundError } from "./services/errors.ts";
 
 /** Whitelist of tables undo may touch: logical name → drizzle table. Never built from user input. */
@@ -255,6 +256,16 @@ export async function undo(db: Db, activityId: number, source: ActivitySource): 
     }
 
     for (const op of [...stored.ops].reverse()) await applyOp(tx, op);
+    // Undoing an automatic fill means "not this": the lookup must not fill those fields again.
+    if (a.action === "details.fill") {
+      for (const op of stored.ops) {
+        if (op.op !== "update" || op.table !== "games") continue;
+        const names = SKIPPABLE.filter((k) => k in op.values);
+        if (names.length === 0) continue;
+        const [g] = await tx.select({ skip: schema.games.detailsSkip }).from(schema.games).where(eq(schema.games.id, op.id));
+        if (g) await tx.update(schema.games).set({ detailsSkip: mergeSkip(g.skip, names) }).where(eq(schema.games.id, op.id));
+      }
+    }
     await tx.update(schema.activity).set({ undoneAt: new Date() }).where(eq(schema.activity.id, a.id));
     const id = await record(tx, { action: "undo", summary: `Undid: ${a.summary}`, undo: null, source });
     return { result: { undoneActivityId: a.id, action: a.action, summary: a.summary }, activityId: id };

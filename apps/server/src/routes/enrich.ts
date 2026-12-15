@@ -45,6 +45,18 @@ const EnrichStatus = z
   })
   .openapi("EnrichStatus");
 
+const EnrichSources = z
+  .object({
+    enrich: z.boolean().openapi({ description: "Outside lookups are on (ENRICH is not off)." }),
+    steam: z.boolean().openapi({ description: "STEAM_API_KEY and STEAM_ID are both set." }),
+    igdb: z.boolean().openapi({ description: "IGDB_CLIENT_ID and IGDB_CLIENT_SECRET are both set." }),
+    steamgriddb: z.boolean(),
+    itad: z.boolean().openapi({ description: "IsThereAnyDeal key set." }),
+    ggdeals: z.boolean().openapi({ description: "GG.deals key set." }),
+    wikipedia: z.boolean().openapi({ description: "Keyless; on whenever lookups are on." }),
+  })
+  .openapi("EnrichSources");
+
 const OFF_MESSAGE = "Art and link lookup is off (ENRICH=off in the server's settings).";
 
 export function registerEnrichRoutes(app: OpenAPIHono<AppEnv>) {
@@ -55,7 +67,7 @@ export function registerEnrichRoutes(app: OpenAPIHono<AppEnv>) {
       tags: ["Art"],
       summary: "Game art image",
       description:
-        "A cached Steam (or SteamGridDB, or IGDB) image for the game. Add ?v=<artVersion> (from the game) and the response may be cached for a year; the version changes whenever the art does.",
+        "A cached Steam (or SteamGridDB, IGDB or Wikipedia) image for the game. Add ?v=<artVersion> (from the game) and the response may be cached for a year; the version changes whenever the art does.",
       request: { params: ArtParams, query: z.object({ v: z.string().optional() }) },
       responses: {
         200: { description: "The image", content: { "image/jpeg": { schema: z.string().openapi({ format: "binary" }) } } },
@@ -139,6 +151,33 @@ export function registerEnrichRoutes(app: OpenAPIHono<AppEnv>) {
       const { enricher } = c.get("deps");
       if (!enricher) throw new ConflictError(OFF_MESSAGE);
       return c.json({ queued: await enricher.queueMissing() }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/api/enrich/sources",
+      tags: ["Art"],
+      summary: "Which outside sources are set up",
+      description: "True or false per source, from the server's environment. Never returns a key.",
+      responses: { 200: json(EnrichSources), 401: e401 },
+    }),
+    async (c) => {
+      const { env } = c.get("deps");
+      const on = !!env.ENRICH;
+      return c.json(
+        {
+          enrich: on,
+          steam: !!env.STEAM_API_KEY && !!env.STEAM_ID,
+          igdb: !!env.IGDB_CLIENT_ID && !!env.IGDB_CLIENT_SECRET,
+          steamgriddb: !!env.STEAMGRIDDB_API_KEY,
+          itad: !!env.ITAD_API_KEY,
+          ggdeals: !!env.GGDEALS_API_KEY,
+          wikipedia: on,
+        },
+        200,
+      );
     },
   );
 }

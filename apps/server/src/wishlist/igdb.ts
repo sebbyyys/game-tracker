@@ -21,6 +21,8 @@ export interface IgdbGame {
   /** IGDB game_type id (0 main game, 1 DLC, 2 expansion, ...). */
   gameType: number | null;
   summary: string | null;
+  /** Exact first release date (yyyy-mm-dd, UTC) when IGDB has one. */
+  releaseDate?: string | null;
 }
 
 interface RawGame {
@@ -153,6 +155,22 @@ export class IgdbClient {
     return rows.map((r) => r.image_id).filter((x): x is string => !!x);
   }
 
+  /** One game with its Steam app id (from IGDB's external sources), or null. */
+  async richById(id: number): Promise<IgdbRichGame | null> {
+    const rows = await this.query(`fields ${RICH_FIELDS}; where id = ${Math.trunc(id)}; limit 1;`);
+    return rows[0] ? toRichGame(rows[0]) : null;
+  }
+
+  /** The IGDB game id IGDB lists for a Steam app (its external source "Steam"), or null. Exact mapping only. */
+  async idForSteamApp(appId: number): Promise<number | null> {
+    const rows = await this.post<{ game?: number | { id?: number } }>(
+      "external_games",
+      `fields game; where external_game_source = ${STEAM_SOURCE} & uid = "${Math.trunc(appId)}"; limit 5;`,
+    );
+    const ids = [...new Set(rows.map((r) => (typeof r.game === "object" ? r.game?.id : r.game)).filter((n): n is number => typeof n === "number" && n > 0))];
+    return ids.length === 1 ? ids[0]! : null;
+  }
+
   async byId(id: number): Promise<IgdbGame | null> {
     const rows = await this.query(`fields ${FIELDS}; where id = ${Math.trunc(id)}; limit 1;`);
     return rows[0] ? toIgdbGame(rows[0]) : null;
@@ -212,6 +230,7 @@ export function toIgdbGame(r: RawGame): IgdbGame {
     coverImageId: r.cover?.image_id ?? null,
     gameType: t,
     summary: r.summary ?? null,
+    releaseDate: r.first_release_date ? new Date(r.first_release_date * 1000).toISOString().slice(0, 10) : null,
   };
 }
 

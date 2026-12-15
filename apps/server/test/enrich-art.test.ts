@@ -83,8 +83,8 @@ describe("smarter Steam matching, the 15 games without art", () => {
   });
 
   it("gives no Steam match for DLC, delisted and never-on-Steam games", () => {
-    expect(pick("GTA IV: The Ballad of Gay Tony", ["Grand Theft Auto IV: The Complete Edition"])).toBeNull();
-    expect(pick("GTA IV: The Lost and Damned", ["Grand Theft Auto IV: The Complete Edition"])).toBeNull();
+    expect(pick("GTA IV: The Ballad of Gay Tony", ["Grand Theft Auto IV: The Complete Edition"], null, { baseEdition: false })).toBeNull();
+    expect(pick("GTA IV: The Lost and Damned", ["Grand Theft Auto IV: The Complete Edition"], null, { baseEdition: false })).toBeNull();
     expect(pick("Resident Evil Village: Shadows of Rose", ["Resident Evil Village"], null, { baseEdition: false })).toBeNull();
     expect(pick("Forza Horizon 4", ["Forza Horizon 5", "Forza Horizon 4 Demo"])).toBeNull();
     expect(pick("Marvel's Avengers", ["Marvel's Guardians of the Galaxy", "Marvel's Spider-Man Remastered"])).toBeNull();

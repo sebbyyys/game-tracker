@@ -71,6 +71,16 @@ export const games = pgTable(
     trackAchievements: boolean("track_achievements"),
     /** Last Steam achievement sync. */
     achievementsSyncedAt: timestamp("achievements_synced_at", { withTimezone: true }),
+    /** Exact release date when a source knows it (release_year stays the year). */
+    releaseDate: isoDate("release_date"),
+    /** Last automatic details lookup (year, genre, lengths, ids); null = never tried. */
+    detailsCheckedAt: timestamp("details_checked_at", { withTimezone: true }),
+    /** Steam's total play time (playtime_forever) in minutes, with the last-played date and when it was read. */
+    steamPlaytimeMin: integer("steam_playtime_min"),
+    steamLastPlayedOn: isoDate("steam_last_played_on"),
+    steamPlaytimeSyncedAt: timestamp("steam_playtime_synced_at", { withTimezone: true }),
+    /** Fields the automatic details lookup must not fill again (you undid or cleared them). */
+    detailsSkip: text("details_skip").array().notNull().default(sql`'{}'::text[]`),
     enrichedAt: timestamp("enriched_at", { withTimezone: true }),
     enrichError: text("enrich_error"),
     status: text("status").notNull().default("backlog"),
