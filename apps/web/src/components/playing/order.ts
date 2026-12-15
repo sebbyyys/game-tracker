@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { PlayingItem } from "./PlayRow.tsx";
+import type { PlayingItem } from "./parts.tsx";
 
 /** One sort order for every Now playing list (the dashboard band and the page), kept for the session. */
 export type PlaySort = "recent" | "left" | "progress" | "title";

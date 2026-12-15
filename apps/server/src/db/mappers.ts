@@ -100,6 +100,7 @@ export const toPlaythrough = (r: PlaythroughRow): Playthrough => ({
   active: r.active,
   target: r.target as Target,
   startedOn: r.startedOn,
+  onHold: r.onHold,
   clockStartMin: r.clockStartMin,
   playedMin: r.playedMin,
   currentArea: r.currentArea,
@@ -122,6 +123,7 @@ export const toCompletion = (r: CompletionRow): Completion => ({
   id: r.id,
   gameId: r.gameId,
   playthroughId: r.playthroughId,
+  startedOn: r.startedOn,
   completedOn: r.completedOn,
   playedMin: r.playedMin,
   score: r.score,
@@ -289,6 +291,7 @@ const { status: _s, igdbId: _i, steamAppId: _a, ...GAME_PATCH_FIELDS } = GAME_FI
 const PLAYTHROUGH_FIELDS: FieldSpec = {
   target: ["Target", v.oneOf(TARGETS)],
   startedOn: ["Started on", v.optDate],
+  onHold: ["On hold", v.bool],
   clockStartMin: ["Clock at start", v.minutes],
   playedMin: ["Time played", v.minutes],
   currentArea: ["Current area", v.optText],
@@ -300,6 +303,7 @@ const PLAYTHROUGH_FIELDS: FieldSpec = {
 };
 
 const COMPLETION_FIELDS: FieldSpec = {
+  startedOn: ["Started on", v.optDate],
   completedOn: ["Completed on", v.date],
   playedMin: ["Time played", v.optMinutes],
   score: ["Score", v.optInt(1, 10)],
@@ -350,6 +354,7 @@ export type PlaythroughPatch = Partial<
     Playthrough,
     | "target"
     | "startedOn"
+    | "onHold"
     | "clockStartMin"
     | "playedMin"
     | "currentArea"

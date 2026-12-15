@@ -178,6 +178,7 @@ export const playthroughs = pgTable(
     active: boolean("active").notNull().default(true),
     target: text("target").notNull().default("Main"),
     startedOn: isoDate("started_on"),
+    onHold: boolean("on_hold").notNull().default(false),
     clockStartMin: integer("clock_start_min").notNull().default(0),
     playedMin: integer("played_min").notNull().default(0),
     currentArea: text("current_area"),
@@ -221,6 +222,7 @@ export const completions = pgTable(
       .notNull()
       .references(() => games.id, { onDelete: "cascade" }),
     playthroughId: integer("playthrough_id").references(() => playthroughs.id, { onDelete: "set null" }),
+    startedOn: isoDate("started_on"),
     completedOn: isoDate("completed_on").notNull(),
     playedMin: integer("played_min"),
     score: integer("score"),

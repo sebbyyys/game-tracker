@@ -11,6 +11,7 @@ import { registerAchievementsRoutes } from "./routes/achievements.ts";
 import { registerActivityRoutes } from "./routes/activity.ts";
 import { registerAuthRoutes } from "./routes/auth.ts";
 import { registerDataRoutes } from "./routes/data.ts";
+import { registerImportTemplateRoutes } from "./import/template.ts";
 import { registerDocsRoutes } from "./routes/docs.ts";
 import { registerEnrichRoutes } from "./routes/enrich.ts";
 import { registerGameInfoRoutes } from "./routes/gameinfo.ts";
@@ -97,6 +98,7 @@ export function createApp(given: AppDeps) {
   registerSettingsRoutes(api);
   registerActivityRoutes(api);
   registerDataRoutes(api);
+  registerImportTemplateRoutes(api);
   registerSteamRoutes(api);
   registerPlayniteRoutes(api);
   registerSuggestionRoutes(api);

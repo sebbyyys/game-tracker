@@ -10,7 +10,10 @@ export interface CompletedRow {
   gameId: number;
   title: string;
   platform: string | null;
+  startedOn: string | null;
   completedOn: string;
+  /** Days from start to finish, both days counted; null without a start date. */
+  daysToFinish: number | null;
   year: number;
   playedMin: number | null;
   hltbMainUsed: number | null;
@@ -76,7 +79,9 @@ export function completedRow(
     gameId: game.id,
     title: game.title,
     platform: game.platform,
+    startedOn: completion.startedOn,
     completedOn: completion.completedOn,
+    daysToFinish: completion.startedOn === null ? null : Math.max(1, daysBetween(completion.startedOn, completion.completedOn) + 1),
     year: yearOf(completion.completedOn),
     playedMin: completion.playedMin,
     hltbMainUsed,

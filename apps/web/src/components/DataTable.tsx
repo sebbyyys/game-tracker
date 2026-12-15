@@ -6,6 +6,10 @@ import { Menu } from "./Menu.tsx";
 import { Icon } from "./ui.tsx";
 import { Gallery, type GalleryConfig } from "./views/Gallery.tsx";
 import { SortControl } from "./views/SortControl.tsx";
+import { csvText } from "./table/exportCsv.ts";
+import { downloadCsv, isoDay } from "./table/csv.ts";
+import { TableTools } from "./table/TableTools.tsx";
+import { useColumnPrefs } from "./table/useColumnPrefs.ts";
 import type { SortState, ViewMode } from "./views/types.ts";
 import { usePhone } from "../lib/use-media.ts";
 import "../styles/table.css";
@@ -48,6 +52,8 @@ export interface Column<T> {
   /** Not rendered below 760px (the column is left out of the DOM, not hidden with CSS). */
   hideOnPhone?: boolean;
   className?: string;
+  /** Plain-text value for "Export CSV" (the cell is React, which can't be exported). Without it the export falls back to the sort value, then the facet value. */
+  csv?: (row: T) => string | number | null;
 }
 
 export type { SortState, ViewMode };
@@ -64,6 +70,8 @@ export interface TableContext<T> {
   /** Drop every column facet filter. */
   clearFilters: () => void;
   /** Facet columns with their distinct values and counts, for building filter UI outside the header (phone sheet). */
+  /** The "Columns" and "Export CSV" buttons (needs `tableId`); put them in the toolbar. Null without a `tableId`. */
+  tableTools: ReactNode;
   facets: { id: string; name: string; label?: (v: string) => ReactNode; options: [value: string, count: number][] }[];
 }
 
@@ -175,6 +183,7 @@ export function DataTable<T>({
   view = "table",
   gallery,
   barEnd,
+  tableId,
 }: {
   rows: T[];
   columns: Column<T>[];
@@ -217,6 +226,8 @@ export function DataTable<T>({
   gallery?: GalleryConfig<T>;
   /** Extra controls at the end of the bar above the gallery or the phone list (e.g. the view switch on a phone). */
   barEnd?: ReactNode;
+  /** Short stable name ("backlog"). Turns on the Columns chooser (remembered as `gt.<tableId>.columns`) and Export CSV (`<tableId>-<date>.csv`). */
+  tableId?: string;
 }) {
   const phone = usePhone();
   const galleryOn = view === "gallery" && gallery != null;
@@ -322,7 +333,8 @@ export function DataTable<T>({
       return n;
     });
 
-  const shownColumns = useMemo(() => (phone ? columns.filter((c) => !c.hideOnPhone) : columns), [columns, phone]);
+  const { prefs, setPrefs, applied } = useColumnPrefs(tableId, columns);
+  const shownColumns = useMemo(() => (phone ? applied.filter((c) => !c.hideOnPhone) : applied), [applied, phone]);
 
   // Left offsets for frozen columns.
   const leftOf = useMemo(() => {
@@ -370,7 +382,12 @@ export function DataTable<T>({
   const clearSelection = useCallback(() => setSelectedIds(new Set()), []);
   const setFilter = useCallback((id: string, values: string[]) => setFilters((f) => ({ ...f, [id]: values })), []);
   const clearFilters = useCallback(() => setFilters({}), []);
+  const exportCsv = () => downloadCsv(`${tableId}-${isoDay()}.csv`, csvText(shownColumns, visible));
+  const tableTools = tableId ? (
+    <TableTools columns={columns} prefs={prefs} setPrefs={setPrefs} showColumns={!galleryOn && !cards} onExport={exportCsv} canExport={!loading && visible.length > 0} />
+  ) : null;
   const ctx: TableContext<T> = {
+    tableTools,
     rows: visible,
     selected,
     clearSelection,

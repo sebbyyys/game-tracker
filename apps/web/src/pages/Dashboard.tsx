@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
-import { AlertCircle } from "lucide-react";
-import { Fragment, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { AlertCircle, ChevronDown, ChevronUp, EyeOff, Plus, RotateCcw, SlidersHorizontal } from "lucide-react";
+import { Fragment, useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { formatDuration, formatNumber, formatPercent, yearOf } from "@gt/core";
 import type { Dashboard } from "../lib/types.ts";
 import { GoalBar, HBarList, MonthBars, type HBarRow } from "../components/charts/index.ts";
@@ -9,11 +9,16 @@ import { Count, useFirstVisit } from "../components/playing/motion.tsx";
 import { Suggestions } from "../components/dashboard/Suggestions.tsx";
 import { NowPlayingBand } from "../components/playing/NowPlayingBand.tsx";
 import { ComingSoon } from "../components/dashboard/ComingSoon.tsx";
+import { CHART_PANELS } from "../components/dashboard/ChartPanels.tsx";
+import { isVisible, useDashboardLayout } from "../components/dashboard/layout.ts";
+import { PANEL_BY_ID } from "../components/dashboard/panels.ts";
+import { Menu, MenuOpt } from "../components/Menu.tsx";
 import { SessionsPanel } from "../components/sessions/SessionsPanel.tsx";
 import { BigDuration, DotLabel, ErrorState, Icon, PageHead, Panel, Skeleton, Stars, Warn } from "../components/ui.tsx";
 import { useStats } from "../lib/queries.ts";
 import { useGameDrawer } from "../router.tsx";
 import "../styles/dashboard.css";
+import "../styles/dashboard-edit.css";
 
 const MONTH_LONG = Array.from({ length: 12 }, (_, i) => new Date(Date.UTC(2000, i, 1)).toLocaleDateString("en-GB", { month: "long", timeZone: "UTC" }));
 const MONTH_SHORT = MONTH_LONG.map((m) => m.slice(0, 3));
@@ -35,36 +40,181 @@ const lenVar = (bucket: string | null) => {
 };
 const PRI_VAR: Record<string, string> = { High: "var(--pri-high)", Medium: "var(--pri-med)", Low: "var(--pri-low)" };
 
+/** What the edit controls need to know about a panel's place on the page. */
+interface EditCtx {
+  editing: boolean;
+  shown: string[];
+  move: (id: string, dir: -1 | 1) => void;
+  hide: (id: string) => void;
+}
+
+/** In edit mode every panel gets a strip above it with its name and the move up, move down and hide buttons. */
+function Frame({ id, ctx, children }: { id: string; ctx: EditCtx; children: ReactNode }) {
+  if (!ctx.editing) return <>{children}</>;
+  const title = PANEL_BY_ID.get(id)?.title ?? id;
+  const i = ctx.shown.indexOf(id);
+  return (
+    <div className="dp-edit" id={`dp-${id}`}>
+      <div className="dp-bar" role="group" aria-label={`${title} panel`}>
+        <span className="dp-name">{title}</span>
+        <button type="button" data-act="up" aria-label={`Move ${title} up`} title="Move up" disabled={i <= 0} onClick={() => ctx.move(id, -1)}><Icon icon={ChevronUp} /></button>
+        <button type="button" data-act="down" aria-label={`Move ${title} down`} title="Move down" disabled={i < 0 || i >= ctx.shown.length - 1} onClick={() => ctx.move(id, 1)}><Icon icon={ChevronDown} /></button>
+        <button type="button" data-act="hide" aria-label={`Hide ${title}`} title="Hide" onClick={() => ctx.hide(id)}><Icon icon={EyeOff} /></button>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/** Visible panels in order, folded into runs: single full-width blocks, the goal row, and the column grid of cards. */
+type Segment = { kind: "block"; ids: string[] } | { kind: "mid"; ids: string[] } | { kind: "card"; ids: string[] };
+function segments(ids: string[]): Segment[] {
+  const out: Segment[] = [];
+  for (const id of ids) {
+    const kind = PANEL_BY_ID.get(id)?.kind ?? "block";
+    const last = out.at(-1);
+    if (kind !== "block" && last?.kind === kind) last.ids.push(id);
+    else out.push({ kind, ids: [id] });
+  }
+  return out;
+}
+
 /**
  * The page never waits on one request: the head, the Now playing band and the weekly sessions load on their own and
  * every block holds its final size while it waits, so nothing moves when the data lands.
+ * Which panels show, and in what order, is the saved layout (see components/dashboard/panels.ts and layout.ts).
  */
 export function DashboardPage() {
   const stats = useStats();
   const today = stats.data?.today ?? localToday();
+  const { layout, show, hide, move, reset } = useDashboardLayout();
+  const [editing, setEditing] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [said, setSaid] = useState("");
+  const addRef = useRef<HTMLButtonElement>(null);
+  const focusAfter = useRef<{ id: string; act: string } | null>(null);
+
+  const shown = layout.order.filter((id) => isVisible(layout, id));
+  const hidden = layout.order.filter((id) => !isVisible(layout, id) && PANEL_BY_ID.has(id));
+
+  const doMove = useCallback((id: string, dir: -1 | 1) => {
+    focusAfter.current = { id, act: dir < 0 ? "up" : "down" };
+    move(id, dir);
+    const title = PANEL_BY_ID.get(id)?.title ?? id;
+    const at = shown.indexOf(id) + dir;
+    setSaid(`${title} moved ${dir < 0 ? "up" : "down"}, position ${at + 1} of ${shown.length}`);
+  }, [move, shown]);
+  const doHide = useCallback((id: string) => {
+    hide(id);
+    setSaid(`${PANEL_BY_ID.get(id)?.title ?? id} hidden. Use Add chart to bring it back.`);
+    queueMicrotask(() => addRef.current?.focus());
+  }, [hide]);
+  const doShow = useCallback((id: string) => {
+    show(id);
+    setMenuOpen(false);
+    setSaid(`${PANEL_BY_ID.get(id)?.title ?? id} added`);
+    focusAfter.current = { id, act: "scroll" };
+  }, [show]);
+
+  // After a move the strip may have been rebuilt (the panel changed rows or columns): put focus back on the same button.
+  useLayoutEffect(() => {
+    const f = focusAfter.current;
+    if (!f) return;
+    focusAfter.current = null;
+    const root = document.getElementById(`dp-${f.id}`);
+    if (!root) return;
+    if (f.act === "scroll") {
+      root.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+      return;
+    }
+    const want = root.querySelector<HTMLButtonElement>(`[data-act="${f.act}"]`);
+    (want && !want.disabled ? want : root.querySelector<HTMLButtonElement>(".dp-bar button:not(:disabled)"))?.focus({ preventScroll: true });
+  }, [layout]);
+
+  const ctx: EditCtx = { editing, shown, move: doMove, hide: doHide };
+  const stat = stats.data;
+  const renderBlock = (id: string): ReactNode => {
+    switch (id) {
+      case "suggestions": return <Suggestions today={today} />;
+      case "nowplaying": return <NowPlayingBand />;
+      case "sessions": return <SessionsPanel today={stats.data?.today} />;
+      case "comingsoon": return <ComingSoon today={today} />;
+      default: {
+        const C = CHART_PANELS[id];
+        return C ? <C /> : null;
+      }
+    }
+  };
+
   return (
     <div className="home">
       <PageHead title="Dashboard" sub={dayLong(today)}>
+        {editing ? null : (
+          <button type="button" className="btn ghost" onClick={() => setEditing(true)}>
+            <Icon icon={SlidersHorizontal} />
+            Edit dashboard
+          </button>
+        )}
         <Link to="/wrapped" className="btn ghost">{yearOf(today)} in games</Link>
         <PickButton primary />
       </PageHead>
       <PickRoute />
-      <Suggestions today={today} />
-      <NowPlayingBand />
-      {stats.isError ? (
-        <ErrorState error={stats.error} retry={() => void stats.refetch()} />
-      ) : (
-        <div className="home-mid">
-          <GoalPanel stats={stats.data} year={yearOf(today)} />
-          <div className="home-side">
-            <FinishedPanel stats={stats.data} />
-            <BacklogPanel stats={stats.data} />
+      {editing ? (
+        <div className="de-bar" role="region" aria-label="Edit dashboard">
+          <p>Move panels up or down, hide the ones you don't want, and add charts that are hidden. Changes save as you make them.</p>
+          <div className="de-acts">
+            <button ref={addRef} type="button" className="btn" aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((o) => !o)}>
+              <Icon icon={Plus} />
+              Add chart
+            </button>
+            <Menu anchor={addRef.current} open={menuOpen} onClose={() => setMenuOpen(false)} label="Add chart" align="end">
+              {hidden.length ? (
+                hidden.map((id) => <MenuOpt key={id} onSelect={() => doShow(id)}>{PANEL_BY_ID.get(id)?.title}</MenuOpt>)
+              ) : (
+                <p className="de-empty">Every chart is already on the dashboard.</p>
+              )}
+            </Menu>
+            <button type="button" className="btn ghost" onClick={() => { reset(); setSaid("Dashboard reset to the default layout"); }}>
+              <Icon icon={RotateCcw} />
+              Reset to default
+            </button>
+            <button type="button" className="btn primary" onClick={() => { setEditing(false); setMenuOpen(false); }}>Done</button>
           </div>
         </div>
-      )}
-      <SessionsPanel today={stats.data?.today} />
-      {stats.data ? <LowerPanels stats={stats.data} /> : <LowerSkeleton />}
-      <ComingSoon today={today} />
+      ) : null}
+      <div className="vh" role="status" aria-live="polite">{said}</div>
+      {segments(shown).map((seg) => {
+        const key = seg.ids[0]!;
+        if (seg.kind === "block") return <Fragment key={key}><Frame id={key} ctx={ctx}>{renderBlock(key)}</Frame></Fragment>;
+        if (seg.kind === "mid")
+          return stats.isError ? (
+            <ErrorState key={key} error={stats.error} retry={() => void stats.refetch()} />
+          ) : (
+            <MidRun key={key} ids={seg.ids} stats={stat} year={yearOf(today)} ctx={ctx} />
+          );
+        return <CardRun key={key} ids={seg.ids} stats={stat} ctx={ctx} renderExtra={renderBlock} />;
+      })}
+      {editing && shown.length === 0 ? <p className="de-empty">Nothing is on the dashboard. Add a chart to start.</p> : null}
+    </div>
+  );
+}
+
+/** The goal beside the Finished and Backlog stacks. Without the goal the others sit in a row; without them the goal fills the width. */
+function MidRun({ ids, stats, year, ctx }: { ids: string[]; stats: Dashboard | undefined; year: number; ctx: EditCtx }) {
+  const goal = ids.includes("goal");
+  const side = ids.filter((id) => id !== "goal");
+  return (
+    <div className={`home-mid${goal ? "" : " no-goal"}${side.length ? "" : " no-side"}`}>
+      {goal ? <Frame id="goal" ctx={ctx}><GoalPanel stats={stats} year={year} /></Frame> : null}
+      {side.length ? (
+        <div className="home-side">
+          {side.map((id) => (
+            <Frame key={id} id={id} ctx={ctx}>
+              {id === "finished" ? <FinishedPanel stats={stats} /> : <BacklogPanel stats={stats} />}
+            </Frame>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -282,13 +432,38 @@ function BacklogPanel({ stats }: { stats: Dashboard | undefined }) {
 /* ── Lower panels ── */
 
 type PanelKey = "upnext" | "recent" | "breakdown" | "scores" | "platform" | "facts";
+/** The default arrangement of the built-in cards, per column count. */
 const LAYOUT: Record<1 | 2 | 3, PanelKey[][]> = {
   3: [["upnext", "facts"], ["recent", "scores"], ["breakdown", "platform"]],
   2: [["upnext", "recent", "scores"], ["breakdown", "facts", "platform"]],
   1: [["upnext", "recent", "breakdown", "scores", "platform", "facts"]],
 };
+const BUILT_IN: PanelKey[] = ["upnext", "recent", "breakdown", "scores", "platform", "facts"];
 
-function LowerPanels({ stats }: { stats: Dashboard }) {
+/**
+ * Which card goes in which column. While the built-in cards are in their default order (some may be hidden) they keep the
+ * designed arrangement and any extra charts go under the shortest column; once you reorder them, cards simply deal out
+ * across the columns in reading order.
+ */
+function dealColumns(ids: string[], mode: 1 | 2 | 3): string[][] {
+  const builtIn = ids.filter((id) => BUILT_IN.includes(id as PanelKey));
+  const inOrder = builtIn.every((id, i) => i === 0 || BUILT_IN.indexOf(id as PanelKey) > BUILT_IN.indexOf(builtIn[i - 1] as PanelKey));
+  const extrasLast = ids.slice(0, builtIn.length).every((id) => builtIn.includes(id));
+  if (inOrder && extrasLast) {
+    const cols = LAYOUT[mode].map((c) => c.filter((k) => ids.includes(k)) as string[]);
+    for (const id of ids.slice(builtIn.length)) {
+      const short = cols.reduce((a, c, i) => (c.length < cols[a]!.length ? i : a), 0);
+      cols[short]!.push(id);
+    }
+    return cols;
+  }
+  const cols: string[][] = Array.from({ length: mode }, () => []);
+  ids.forEach((id, i) => cols[i % mode]!.push(id));
+  return cols;
+}
+
+/** A run of cards in a column grid that takes 3, 2 or 1 columns from its own width. */
+function CardRun({ ids, stats, ctx, renderExtra }: { ids: string[]; stats: Dashboard | undefined; ctx: EditCtx; renderExtra: (id: string) => ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const [mode, setMode] = useState<1 | 2 | 3>(2);
   useLayoutEffect(() => {
@@ -302,20 +477,26 @@ function LowerPanels({ stats }: { stats: Dashboard }) {
     const ro = new ResizeObserver(read);
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
-  const panels: Record<PanelKey, ReactNode> = {
-    upnext: <UpNext stats={stats} />,
-    recent: <Recent stats={stats} />,
-    breakdown: <Breakdown stats={stats} />,
-    scores: <Scores stats={stats} />,
-    platform: <Platforms stats={stats} />,
-    facts: <Facts stats={stats} />,
-  };
+  }, [stats]);
+  const needsStats = ids.some((id) => BUILT_IN.includes(id as PanelKey));
+  if (needsStats && !stats) return <LowerSkeleton />;
+  const panels: Record<PanelKey, ReactNode> | null = stats
+    ? {
+        upnext: <UpNext stats={stats} />,
+        recent: <Recent stats={stats} />,
+        breakdown: <Breakdown stats={stats} />,
+        scores: <Scores stats={stats} />,
+        platform: <Platforms stats={stats} />,
+        facts: <Facts stats={stats} />,
+      }
+    : null;
   return (
     <div ref={ref} className={`grid3 m${mode}`}>
-      {LAYOUT[mode].map((col, i) => (
+      {dealColumns(ids, mode).map((col, i) => (
         <div key={i} className="col">
-          {col.map((k) => <Fragment key={k}>{panels[k]}</Fragment>)}
+          {col.map((k) => (
+            <Frame key={k} id={k} ctx={ctx}>{panels?.[k as PanelKey] ?? renderExtra(k)}</Frame>
+          ))}
         </div>
       ))}
     </div>

@@ -132,7 +132,7 @@ describe("migration and settings", () => {
     await cp(src, join(tmp, "drizzle"), { recursive: true });
     const journalPath = join(tmp, "drizzle/meta/_journal.json");
     const journal = JSON.parse(await readFile(journalPath, "utf8"));
-    journal.entries = journal.entries.filter((e: { tag: string }) => !/^00(0[3-9]|10)/.test(e.tag));
+    journal.entries = journal.entries.filter((e: { tag: string }) => !/^00(0[3-9]|1[01])/.test(e.tag));
     await writeFile(journalPath, JSON.stringify(journal));
     const dataDir = join(tmp, "pg");
     process.env.MIGRATIONS_DIR = join(tmp, "drizzle");

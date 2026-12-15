@@ -51,6 +51,7 @@ export function CompletedPage() {
   const anyTags = tagOpts.length > 0;
   const has = useMemo(
     () => ({
+      started: anyRow(rows, (r) => r.row?.startedOn),
       played: anyRow(rows, (r) => r.row?.playedMin),
       hltb: anyRow(rows, (r) => r.row?.hltbMainUsed),
       pace: anyRow(rows, (r) => r.row?.paceVsHltb),
@@ -81,6 +82,7 @@ export function CompletedPage() {
         header: "Title",
         frozen: true,
         sort: (r) => r.game.title.toLowerCase(),
+        csv: (r) => r.game.title,
         cell: (r) => (
           <span className="ttl">
             <GameArt game={r.game} w={64} />
@@ -91,16 +93,23 @@ export function CompletedPage() {
           </span>
         ),
       },
+      ...(has.started
+        ? [{ id: "started", header: "Started", width: 100, hideOnPhone: true, sort: (r: Item) => r.row?.startedOn ?? null, csv: (r: Item) => r.row?.startedOn ?? null, cell: (r: Item) => (r.row?.startedOn ? shortDate(r.row.startedOn, today) : <span className="dash">—</span>) } satisfies Column<Item>]
+        : []),
       {
         id: "date",
         header: "Completed on",
         width: 108,
         sort: (r) => r.row?.completedOn ?? null,
+        csv: (r) => r.row?.completedOn ?? "",
         cell: (r) => (r.row ? <span title={ago(r.row.daysAgo)}>{shortDate(r.row.completedOn, today)}</span> : <span className="muted">No completion record</span>),
       },
-      { id: "platform", header: "Platform", hideOnPhone: true, width: 112, sort: (r) => r.game.platform, filter: { value: (r) => r.game.platform ?? "None" }, cell: (r) => r.game.platform ?? <span className="muted">—</span> },
-      ...(has.played ? [{ id: "played", header: "Played", width: 76, align: "right", sort: (r: Item) => r.row?.playedMin, cell: (r: Item) => (r.row?.playedMin == null ? <span className="dash">—</span> : formatDuration(r.row.playedMin)) } satisfies Column<Item>] : []),
-      ...(has.hltb ? [{ id: "hltb", header: "HLTB main", width: 92, align: "right", hideOnPhone: true, sort: (r: Item) => r.row?.hltbMainUsed, cell: (r: Item) => (r.row?.hltbMainUsed == null ? <span className="dash">—</span> : formatDuration(r.row.hltbMainUsed)) } satisfies Column<Item>] : []),
+      ...(has.started
+        ? [{ id: "days", header: "Days to finish", width: 104, align: "right", hideOnPhone: true, sort: (r: Item) => r.row?.daysToFinish ?? null, csv: (r: Item) => r.row?.daysToFinish ?? null, cell: (r: Item) => (r.row?.daysToFinish == null ? <span className="dash">—</span> : r.row.daysToFinish) } satisfies Column<Item>]
+        : []),
+      { id: "platform", header: "Platform", hideOnPhone: true, width: 112, sort: (r) => r.game.platform, csv: (r) => r.game.platform ?? "", filter: { value: (r) => r.game.platform ?? "None" }, cell: (r) => r.game.platform ?? <span className="muted">—</span> },
+      ...(has.played ? [{ id: "played", header: "Played", width: 76, align: "right", sort: (r: Item) => r.row?.playedMin, csv: (r: Item) => (r.row?.playedMin == null ? "" : formatDuration(r.row.playedMin)), cell: (r: Item) => (r.row?.playedMin == null ? <span className="dash">—</span> : formatDuration(r.row.playedMin)) } satisfies Column<Item>] : []),
+      ...(has.hltb ? [{ id: "hltb", header: "HLTB main", width: 92, align: "right", hideOnPhone: true, sort: (r: Item) => r.row?.hltbMainUsed, csv: (r: Item) => (r.row?.hltbMainUsed == null ? "" : formatDuration(r.row.hltbMainUsed)), cell: (r: Item) => (r.row?.hltbMainUsed == null ? <span className="dash">—</span> : formatDuration(r.row.hltbMainUsed)) } satisfies Column<Item>] : []),
       ...(has.pace
         ? [
             {
@@ -110,6 +119,7 @@ export function CompletedPage() {
               align: "right",
               hideOnPhone: true,
               sort: (r: Item) => r.row?.paceVsHltb,
+              csv: (r: Item) => (r.row?.paceVsHltb == null ? "" : `${formatRatio(r.row.paceVsHltb)}${r.row.paceFlag ? ` (${r.row.paceFlag === "slow" ? "slower" : "faster"})` : ""}`),
               cell: (r: Item) =>
                 r.row?.paceVsHltb == null ? (
                   <span className="dash">—</span>
@@ -132,6 +142,7 @@ export function CompletedPage() {
         header: "Score",
         width: 188,
         sort: (r) => r.row?.score,
+        csv: (r) => (r.row?.score == null ? "" : `${r.row.score}${r.row.ratingLabel ? ` (${r.row.ratingLabel})` : ""}`),
         // Rating label shares the score cell; its facet filters by label.
         filter: { value: (r) => r.row?.ratingLabel ?? "Unrated", name: "Rating" },
         cell: (r) =>
@@ -144,10 +155,10 @@ export function CompletedPage() {
             <span className="muted">—</span>
           ),
       },
-      ...(anyTags ? [{ id: "tags", header: "Tags", width: 170, hideOnPhone: true, cell: (r: Item) => <TagChips tags={r.game.tags} /> } satisfies Column<Item>] : []),
-      ...(has.rec ? [{ id: "rec", header: "Recommend", width: 96, hideOnPhone: true, filter: { value: (r: Item) => r.row?.recommend ?? "Not set" }, sort: (r: Item) => r.row?.recommend, cell: (r: Item) => r.row?.recommend ?? <span className="muted">—</span> } satisfies Column<Item>] : []),
+      ...(anyTags ? [{ id: "tags", header: "Tags", width: 170, hideOnPhone: true, csv: (r: Item) => r.game.tags.join("; "), cell: (r: Item) => <TagChips tags={r.game.tags} /> } satisfies Column<Item>] : []),
+      ...(has.rec ? [{ id: "rec", header: "Recommend", width: 96, hideOnPhone: true, filter: { value: (r: Item) => r.row?.recommend ?? "Not set" }, sort: (r: Item) => r.row?.recommend, csv: (r: Item) => r.row?.recommend ?? "", cell: (r: Item) => r.row?.recommend ?? <span className="muted">—</span> } satisfies Column<Item>] : []),
       ...(has.ach
-        ? [{ id: "ach", header: "Achievements", width: 104, hideOnPhone: true, cell: (r: Item) => (r.row?.achievementsLabel && r.row.achievementsLabel !== "-" ? r.row.achievementsLabel : <span className="muted">—</span>) } satisfies Column<Item>]
+        ? [{ id: "ach", header: "Achievements", width: 104, hideOnPhone: true, csv: (r: Item) => (r.row?.achievementsLabel && r.row.achievementsLabel !== "-" ? r.row.achievementsLabel : ""), cell: (r: Item) => (r.row?.achievementsLabel && r.row.achievementsLabel !== "-" ? r.row.achievementsLabel : <span className="muted">—</span>) } satisfies Column<Item>]
         : []),
     ],
     [today, anyTags, has],
@@ -240,12 +251,13 @@ export function CompletedPage() {
       </button>
     </div>
   );
-  const bar = (chips: ReactNode) => (
+  const bar = (chips: ReactNode, tools: ReactNode) => (
     <div className="cp-bar">
       <input className="inp srch-inp" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search titles" aria-label="Search completed titles" />
       <TagFilter options={tagOpts} selected={tagSel} onChange={setTagSel} />
       {chips}
       {phone ? null : <ViewSwitcher value={view} onChange={setView} className="cp-view" />}
+      {tools}
     </div>
   );
 
@@ -266,6 +278,7 @@ export function CompletedPage() {
             return byId.size ? <DeleteBar games={[...byId.values()]} onClear={ctx.clearSelection} /> : null;
           }}
           label="Completed games"
+          tableId="completed"
           fill={false}
           density="comfortable"
           minWidth={0}
@@ -286,7 +299,7 @@ export function CompletedPage() {
               </EmptyState>
             ) : undefined
           }
-          toolbar={(ctx) => bar(ctx.chips)}
+          toolbar={(ctx) => bar(ctx.chips, ctx.tableTools)}
           status={(ctx) => {
             const scored = ctx.rows.map((r) => r.row?.score).filter((s): s is number => s != null);
             const hours = ctx.rows.reduce((s, r) => s + (r.row?.playedMin ?? 0), 0);

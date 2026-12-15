@@ -1,10 +1,11 @@
-import { Plus, Search, Trophy } from "lucide-react";
+import { ChevronsDownUp, ChevronsUpDown, Plus, Search, Trophy } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { formatPercent, isRare } from "@gt/core";
 import { AchievementDialog, today } from "../components/achievements/AchievementDialog.tsx";
 import { RecentlyUnlocked } from "../components/achievements/RecentlyUnlocked.tsx";
 import { SyncLine } from "../components/achievements/sync.tsx";
 import { AchievementList, type AchGroup } from "../components/achievements/AchievementList.tsx";
+import { useOpenGroups } from "../components/achievements/useOpenGroups.ts";
 import { DeleteBar } from "../components/backlog/DeleteSelected.tsx";
 import { Menu, MenuOpt } from "../components/Menu.tsx";
 import { Button, EmptyState, ErrorState, PageHead, Panel, Skeleton } from "../components/ui.tsx";
@@ -81,6 +82,10 @@ export function AchievementsPage() {
       .sort((a, b) => title(a.gameId).localeCompare(title(b.gameId)));
   }, [all, show, q, byId, title]);
 
+  const allIds = useMemo(() => [...new Set(all.map((a) => a.gameId))], [all]);
+  const visibleIds = useMemo(() => groups.map((g) => g.gameId), [groups]);
+  const open = useOpenGroups(allIds, visibleIds, q.trim());
+
   const addBtn = (
     <Button variant="primary" icon={Plus} onClick={() => setDlg({ item: null })}>
       Add achievement
@@ -125,6 +130,14 @@ export function AchievementsPage() {
               <input type="search" className="inp" aria-label="Search achievements" placeholder="Search achievements" value={q} onChange={(e) => setQ(e.target.value)} />
             </label>
           </div>
+          <div className="ach-tools">
+            <span className="muted" aria-live="polite">{groups.length} {groups.length === 1 ? "game" : "games"}</span>
+            {groups.length > 0 ? (
+              <Button variant="ghost" size="sm" icon={open.anyOpen ? ChevronsDownUp : ChevronsUpDown} onClick={() => open.setAll(!open.anyOpen)}>
+                {open.anyOpen ? "Collapse all" : "Expand all"}
+              </Button>
+            ) : null}
+          </div>
           {groups.length === 0 ? (
             <Panel>
               <EmptyState row title="Nothing matches">
@@ -132,7 +145,7 @@ export function AchievementsPage() {
               </EmptyState>
             </Panel>
           ) : (
-            <AchievementList groups={groups} title={title} selected={selected} onSelect={select} onOpenGame={openGame} onToggle={toggle} onEdit={edit} onMenu={openMenu} />
+            <AchievementList isOpen={open.isOpen} onToggleGroup={open.toggle} groups={groups} title={title} selected={selected} onSelect={select} onOpenGame={openGame} onToggle={toggle} onEdit={edit} onMenu={openMenu} />
           )}
         </>
       )}

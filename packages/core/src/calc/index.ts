@@ -5,3 +5,4 @@ export * from "./achievements.ts";
 export * from "./dashboard.ts";
 export * from "./pick.ts";
 export * from "./wrapped.ts";
+export * from "./charts.ts";

@@ -113,7 +113,7 @@ test.describe("phone", () => {
     const { game, playthrough } = playing.rows[0];
     await page.goto("playing");
     const card = page.locator("article", { hasText: game.title }).first();
-    await card.getByRole("button", { name: "Add time" }).click(); // tap 1
+    await card.getByRole("button", { name: `Add time to ${game.title}` }).click(); // tap 1: the + on the row
     await card.getByRole("button", { name: `Add 30m to ${game.title}` }).click(); // tap 2
     const toast = page.locator(".toast", { hasText: `to ${game.title}` });
     await expect(toast).toBeVisible();

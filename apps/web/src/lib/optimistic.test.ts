@@ -12,7 +12,7 @@ const playing = (): PlayingView =>
       {
         game: { id: 1, title: "Hades" },
         playthrough: { id: 10, gameId: 1, playedMin: 60, lastPlayedOn: "2026-12-01" },
-        row: { playthroughId: 10, gameId: 1, title: "Hades", targetMin: 600, playedMin: 60, progress: 0.1, hoursLeftMin: 540, lastPlayedOn: "2026-12-01", daysSincePlayed: 11, stale: false },
+        row: { playthroughId: 10, gameId: 1, title: "Hades", onHold: false, targetMin: 600, playedMin: 60, progress: 0.1, hoursLeftMin: 540, lastPlayedOn: "2026-12-01", daysSincePlayed: 11, stale: false },
       },
     ],
   }) as never;
@@ -43,6 +43,28 @@ describe("invalidateData", () => {
 });
 
 describe("optimistic updates", () => {
+  it("add time ignores other cached stats responses that have no now-playing list", async () => {
+    const qc = new QueryClient();
+    qc.setQueryData(keys.playing, playing());
+    qc.setQueryData(["data", "stats", "charts", "2026"], { cells: [] });
+    await expect(optimisticAddSession(10, 30)(qc)).resolves.toBeTypeOf("function");
+    expect(qc.getQueryData(["data", "stats", "charts", "2026"])).toEqual({ cells: [] });
+  });
+
+  it("add time leaves a game on hold out of the dashboard's time-left total", async () => {
+    const qc = new QueryClient();
+    const pv = playing();
+    const held = { ...pv.rows[0]!, playthrough: { ...pv.rows[0]!.playthrough, id: 11, onHold: true }, row: { ...pv.rows[0]!.row, playthroughId: 11, onHold: true, hoursLeftMin: 1000 } };
+    qc.setQueryData(keys.playing, { ...pv, rows: [...pv.rows, held] });
+    qc.setQueryData(keys.stats(), {
+      today: "2026-12-12",
+      nowPlaying: [pv.rows[0]!.row, held.row],
+      tiles: { hoursLogged: { value: 1000, avgPerFinishedMin: null }, nowPlaying: { value: 2, hoursLeftMin: 540 } },
+    } as never);
+    await optimisticAddSession(10, 30)(qc);
+    expect((qc.getQueryData(keys.stats()) as Dashboard).tiles.nowPlaying.hoursLeftMin).toBe(510);
+  });
+
   it("add time updates the playing view and the dashboard, and rolls back", async () => {
     const qc = new QueryClient();
     qc.setQueryData(keys.playing, playing());

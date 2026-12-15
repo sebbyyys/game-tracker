@@ -275,8 +275,8 @@ const toLookupStatus = enumOf(LOOKUP_STATUSES, { notfound: "Not Found", missing:
 // ---------------------------------------------------------------------------------------------------------------
 // Tab specifications
 
-type Kind = "text" | "title" | "duration" | "date" | "bool" | "year" | "int" | "percent" | "enum";
-interface FieldSpec {
+export type Kind = "text" | "title" | "duration" | "date" | "bool" | "year" | "int" | "percent" | "enum";
+export interface FieldSpec {
   field: string;
   headers: string[];
   kind: Kind;
@@ -287,7 +287,7 @@ const H_MAIN = ["HLTB Main", "Main", "HLTB Main Story", "Main Story"];
 const H_EXTRA = ["HLTB Main+Extra", "HLTB Main + Extra", "Main + Extra", "Main+Extra", "Extra", "HLTB Extra", "HLTB Main + Extras"];
 const H_100 = ["HLTB Completionist", "Completionist", "HLTB 100%", "100%"];
 
-const SPECS: Record<SheetTab, FieldSpec[]> = {
+export const SPECS: Record<SheetTab, FieldSpec[]> = {
   Backlog: [
     { field: "title", headers: ["Title", "Game", "Name"], kind: "title" },
     { field: "releaseYear", headers: ["Release Year", "Year", "Released"], kind: "year" },
@@ -325,6 +325,7 @@ const SPECS: Record<SheetTab, FieldSpec[]> = {
   Completed: [
     { field: "title", headers: ["Game", "Title", "Name"], kind: "title" },
     { field: "platform", headers: ["Platform"], kind: "text" },
+    { field: "started", headers: ["Started", "Start Date", "Date Started", "Started On"], kind: "date" },
     { field: "completedOn", headers: ["Date Completed", "Completed On", "Date", "Completed", "Finished On"], kind: "date" },
     { field: "hoursPlayedMin", headers: ["Hours Played", "Hours", "Played", "Time Played"], kind: "duration" },
     { field: "hltbMainMin", headers: H_MAIN, kind: "duration" },

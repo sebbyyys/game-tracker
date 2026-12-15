@@ -44,6 +44,9 @@ const fields = {
       wishlistSync: z.boolean().openapi({ description: "Add games from your Steam wishlist to the Wishlist tab. Default on." }),
     })
     .openapi({ description: "Steam sync (needs STEAM_API_KEY and STEAM_ID on the server)." }),
+  playing: z
+    .object({ showTimeLeft: z.boolean().openapi({ description: "Show time-left numbers on Now playing and the dashboard. Default on." }) })
+    .openapi({ description: "Now playing display options." }),
 };
 
 const SettingsModel = z
@@ -53,7 +56,7 @@ const SettingsModel = z
   })
   .openapi("Settings");
 
-const SettingsUpdate = z.object({ ...fields, prices: fields.prices.partial(), steam: fields.steam.partial() }).partial().openapi("SettingsUpdate", {
+const SettingsUpdate = z.object({ ...fields, prices: fields.prices.partial(), steam: fields.steam.partial(), playing: fields.playing.partial() }).partial().openapi("SettingsUpdate", {
   description: "Any subset of the settings; fields left out keep their current value. The merged result is validated as a whole.",
 });
 

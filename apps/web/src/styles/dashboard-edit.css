@@ -1,0 +1,58 @@
+/* Arrangeable dashboard: the edit bar, the strip above each panel while editing, and the optional chart panels. Tokens only. */
+
+/* Edit mode */
+.de-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); padding: var(--s-3) var(--s-4); border: 1px dashed var(--line3); border-radius: var(--r-panel); background: var(--inset); }
+.de-bar p { margin: 0; flex: 1 1 260px; min-width: 0; color: var(--text2); font-size: var(--fs-ui); }
+.de-bar .de-acts { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-left: auto; }
+.de-empty { margin: 0; padding: var(--s-3) var(--s-4); color: var(--text2); font-size: var(--fs-ui); }
+
+.dp-edit { display: flex; flex-direction: column; gap: var(--s-2); min-width: 0; min-height: 56px; }
+.dp-edit > :not(.dp-bar) { flex: 1; min-width: 0; }
+.home-side > .dp-edit { flex: 1; }
+.dp-bar { display: flex; align-items: center; gap: var(--s-1); padding: 2px var(--s-2) 2px var(--s-3); border: 1px solid var(--line2); border-radius: var(--r-ctl); background: var(--inset); flex: none; }
+.dp-bar .dp-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); font-weight: 600; color: var(--text); }
+.dp-bar button { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text2); cursor: pointer; transition: background-color var(--dur-fast) linear, color var(--dur-fast) linear; }
+.dp-bar button:hover:not(:disabled) { background: var(--hover); color: var(--text); }
+.dp-bar button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.dp-bar button:disabled { opacity: .35; cursor: default; }
+@media (pointer: coarse) { .dp-bar button { width: 40px; height: 40px; } }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* The goal row when the goal, or everything beside it, is hidden */
+.home-mid.no-goal, .home-mid.no-side { grid-template-columns: minmax(0, 1fr); }
+.home-mid.no-goal .home-side { flex-direction: row; }
+.home-mid.no-goal .home-side > .pn, .home-mid.no-goal .home-side > .dp-edit { min-width: 0; flex: 1; }
+@container main (max-width: 700px) { .home-mid.no-goal .home-side { flex-direction: column; } }
+
+/* Optional chart panels */
+.chart-card .chart-sub { margin: calc(-1 * var(--s-1)) 0 var(--s-3); color: var(--text3); font-size: var(--fs-xs); }
+.chart-card .ph { flex-wrap: wrap; }
+.chart-body, .chart-table { min-height: 214px; }
+.chart-card .cc-chart { height: 190px; }
+.chart-empty { margin: 0; min-height: 214px; display: flex; align-items: center; justify-content: center; text-align: center; padding: 0 var(--s-4); color: var(--text2); font-size: var(--fs-ui); }
+.ct-scroll { max-height: 262px; overflow: auto; }
+.ct-scroll thead th { position: sticky; top: 0; background: var(--panel); }
+.plat-list { min-height: 190px; }
+.chart-card .plat-list .sm:not(.scores) { grid-template-columns: minmax(70px, 130px) minmax(0, 1fr) 30px 44px; }
+.plat-list .sm .lbl { overflow: hidden; text-overflow: ellipsis; display: block; line-height: 26px; }
+
+.gbars .legend { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-4); margin: 0 0 var(--s-2); padding: 0; list-style: none; font-size: var(--fs-sm); color: var(--text2); }
+.gbars .legend li { display: inline-flex; align-items: center; gap: var(--s-2); }
+.gbars .legend .sw { width: 10px; height: 10px; border-radius: 2px; flex: none; }
+.gb-plot { position: relative; }
+.chart .bar.gb { fill-opacity: 1; }
+
+/* Play calendar: one hue in four steps over an empty step; empty days keep a hairline so the grid reads in both themes */
+.heat-scroll { overflow-x: auto; padding-bottom: var(--s-1); }
+.heat .heat-scroll svg { overflow: visible; width: auto; max-width: none; }
+.heat .hc { stroke-width: 1; }
+.heat .hc.l0 { fill: var(--inset); stroke: var(--line); }
+.heat .hc.l1 { fill: color-mix(in srgb, var(--h-play) 36%, var(--panel)); }
+.heat .hc.l2 { fill: color-mix(in srgb, var(--h-play) 58%, var(--panel)); }
+.heat .hc.l3 { fill: color-mix(in srgb, var(--h-play) 80%, var(--panel)); }
+.heat .hc.l4 { fill: var(--h-play); }
+.heat rect.hc:hover { stroke: var(--text2); }
+.heat-key { display: flex; align-items: center; justify-content: flex-end; gap: var(--s-1); margin-top: var(--s-2); color: var(--text3); font-size: var(--fs-xs); }
+.heat-key span { margin: 0 var(--s-1); }
+.heat-key svg { display: block; }
+.chart-body:has(.heat) { min-height: 0; }

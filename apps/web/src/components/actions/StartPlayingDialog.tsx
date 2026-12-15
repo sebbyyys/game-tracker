@@ -17,6 +17,8 @@ export function StartPlayingDialog({ game, onClose, onDone }: { game: DialogGame
   const [picked, setPicked] = useState<string | null>(null);
   const platform = picked ?? game?.platform ?? full.data?.game.platform ?? "";
   const clock = useDurationField(null);
+  const today = new Date().toLocaleDateString("sv");
+  const [started, setStarted] = useState(today);
   const { run, busy } = useRunAction();
   const platforms = settings.data?.platforms ?? [];
   if (!game) return null;
@@ -29,7 +31,7 @@ export function StartPlayingDialog({ game, onClose, onDone }: { game: DialogGame
       onSubmit={async () => {
         if (clock.minutes === undefined) return;
         const r = await run(
-          () => actions.start(game.id, { target, platform: platform || null, clockStart: clock.minutes ?? undefined }),
+          () => actions.start(game.id, { target, platform: platform || null, clockStart: clock.minutes ?? undefined, startedOn: started || undefined }),
           `${game.title} moved to Now playing.`,
         );
         if (r) {
@@ -65,6 +67,10 @@ export function StartPlayingDialog({ game, onClose, onDone }: { game: DialogGame
         <div className="field">
           <label htmlFor="plat">Platform</label>
           <Combobox id="plat" value={platform} onChange={setPicked} options={platforms} placeholder="e.g. Linux" />
+        </div>
+        <div className="field">
+          <label htmlFor="sdate">Started on</label>
+          <input id="sdate" type="date" className="inp num" value={started} max={today} onChange={(e) => setStarted(e.target.value)} />
         </div>
         <DurationField label="Already played (optional)" field={clock} placeholder="0h 00m" />
       </div>

@@ -1,0 +1,63 @@
+import { formatDuration } from "@gt/core";
+import type { PlayingRow } from "@gt/core";
+import { useSettings } from "../../lib/queries.ts";
+import type { Playthrough, ViewGame } from "../../lib/types.ts";
+import { BigDuration } from "../ui.tsx";
+import { useTween } from "./motion.tsx";
+
+export interface PlayingItem {
+  game: ViewGame;
+  playthrough: Playthrough;
+  row: PlayingRow;
+}
+
+/** After this many days without time logged, the row gets a quiet orange note. */
+export const QUIET_AFTER_DAYS = 30;
+
+/** Pace in words, e.g. "3h 20m a week". */
+export const paceText = (r: PlayingRow) => (r.paceMinPerWeek == null ? "—" : `${formatDuration(Math.round(r.paceMinPerWeek))} a week`);
+
+/** Why there's no estimated finish. */
+export function noEstimateReason(r: PlayingRow): string {
+  if (r.targetMin == null) return "no target time";
+  if (r.daysActive == null) return "no start date";
+  if (r.daysActive <= 0) return "started today";
+  return "nothing logged yet";
+}
+
+/** The "not played for a while" note, or null. Counts from the last session, or from the start if nothing was ever logged. */
+export function quietNote(r: PlayingRow): string | null {
+  if (r.onHold) return null;
+  const days = r.daysSincePlayed ?? r.daysActive;
+  if (days == null || days < QUIET_AFTER_DAYS) return null;
+  return r.lastPlayedOn ? `Not played in ${days} days` : `No time logged in ${days} days`;
+}
+
+/** Whether time-left numbers show (Settings, or the switch on Now playing). On until settings have loaded. */
+export function useShowTimeLeft(): boolean {
+  return useSettings().data?.playing?.showTimeLeft ?? true;
+}
+
+/** The big "time left" number: rolls to the new value when a session is added. */
+export function TimeLeft({ minutes }: { minutes: number | null }) {
+  const v = useTween(minutes);
+  return <b>{v == null ? "—" : <BigDuration minutes={Math.round(v)} />}</b>;
+}
+
+export function Pct({ pct }: { pct: number }) {
+  const v = useTween(pct);
+  return <b>{Math.round(v ?? pct)}%</b>;
+}
+
+/** Progress track: the fill scales from the left (transform only) and a glowing head rides its end. */
+export function Bar({ title, frac, pct, enter = false, head = true, plain = false }: { title: string; frac: number; pct: number; enter?: boolean; head?: boolean; plain?: boolean }) {
+  const p = Math.max(0.012, Math.min(1, frac));
+  return (
+    <div className={`pbar${enter ? " enter" : ""}`} {...(plain ? { "aria-hidden": true } : { role: "progressbar", "aria-label": `Progress on ${title}`, "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": pct })}>
+      <span className="pbar-clip">
+        <i className="pbar-fill" style={{ ["--p" as string]: p }} />
+      </span>
+      {head ? <b className="pbar-head" style={{ ["--p" as string]: p }} /> : null}
+    </div>
+  );
+}

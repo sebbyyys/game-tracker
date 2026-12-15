@@ -256,7 +256,13 @@ export async function deletePlaythrough(db: Db, id: number, source: ActivitySour
 
 // ---------------------------------------------------------------------------------------------------------------
 
+function checkOrder(startedOn: string | null | undefined, completedOn: string) {
+  if (startedOn && startedOn > completedOn) throw new ValidationError("The start date can't be after the finish date.");
+}
+
 export interface MarkCompleteInput {
+  /** Defaults to the active playthrough's start (null when there is none). */
+  startedOn?: string | null;
   /** Defaults to `today`. */
   completedOn?: string;
   /** Defaults to the active playthrough's playedMin (null when finished without tracking). */
@@ -283,6 +289,7 @@ export async function markComplete(
   source: ActivitySource,
 ): Promise<Mutation<CompleteResult>> {
   const values = completionPatchValues({
+    startedOn: input.startedOn,
     completedOn: input.completedOn ?? input.today,
     playedMin: input.playedMin,
     score: input.score,
@@ -296,11 +303,14 @@ export async function markComplete(
     if (row.status === "completed") throw new ConflictError("This game is already completed.");
     const undo: UndoOp[] = [];
     let pt = await activePlaythrough(tx, gameId);
+    const startedOn = input.startedOn === undefined ? (pt?.startedOn ?? null) : (values.startedOn ?? null);
+    checkOrder(startedOn, values.completedOn!);
     if (pt) pt = await setPlaythrough(tx, pt, { active: false }, undo);
     const [c] = await tx
       .insert(completions)
       .values({
         ...values,
+        startedOn,
         completedOn: values.completedOn!,
         gameId,
         playthroughId: pt?.id ?? null,
@@ -364,6 +374,7 @@ export async function updateCompletion(
   const values = completionPatchValues(patch);
   return db.transaction(async (tx) => {
     const { c, game } = await requireCompletion(tx, id);
+    checkOrder(values.startedOn === undefined ? c.startedOn : values.startedOn, values.completedOn ?? c.completedOn);
     const changes = changedValues(c, values);
     const undo: UndoOp[] = [];
     let updated = c;

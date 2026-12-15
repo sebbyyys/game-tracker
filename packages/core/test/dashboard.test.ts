@@ -58,6 +58,7 @@ function pt(over: Partial<Playthrough> & Pick<Playthrough, "id" | "gameId">): Pl
     active: true,
     target: "Main",
     startedOn: null,
+    onHold: false,
     clockStartMin: 0,
     playedMin: 0,
     currentArea: null,
@@ -73,6 +74,7 @@ function pt(over: Partial<Playthrough> & Pick<Playthrough, "id" | "gameId">): Pl
 function comp(over: Partial<Completion> & Pick<Completion, "id" | "gameId" | "completedOn">): Completion {
   return {
     playthroughId: null,
+    startedOn: null,
     playedMin: null,
     score: null,
     hundredPercent: null,

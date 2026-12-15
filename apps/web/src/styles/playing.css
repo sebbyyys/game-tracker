@@ -1,6 +1,5 @@
-/* Now playing: the band on the dashboard and the page share these rows (PlayRow). Tokens only; the playing hue is the --np* set in design.css. */
+/* Now playing band on the dashboard (PlayRow). The page's layouts are in playing-page.css. Tokens only; the playing hue is the --np* set in design.css. */
 .pband { --pr-track: color-mix(in srgb, var(--np-fill) 24%, var(--np)); background: var(--np); border: 1px solid var(--np-border); border-radius: var(--r-panel); padding: var(--pad-panel) var(--s-6) 0; min-width: 0; box-shadow: var(--hl); }
-.pband.page { padding-top: 0; }
 .pband-head { display: flex; align-items: center; gap: var(--s-3); padding-bottom: var(--s-3); min-height: 28px; }
 .pband-head .mark { width: 8px; height: 8px; border-radius: 2px; background: var(--h-play); flex: none; }
 .pband-head h2 { font-size: var(--fs-h2); }
@@ -20,15 +19,14 @@
 .pr-title button:hover { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--np-chip); }
 .pr-title button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
-.pr-meta, .pr-facts { display: grid; margin: 0; }
+.pr-meta { display: grid; margin: 0; }
 .pr-meta { grid-template-columns: 104px 104px minmax(0, 1fr); column-gap: var(--s-4); margin-top: var(--s-1); }
-.pr-meta > div, .pr-facts > div { min-width: 0; }
+.pr-meta > div { min-width: 0; }
 .pr dt { color: var(--np-muted); font-size: var(--fs-2xs); line-height: 16px; }
 .pr dd { margin: 0; font-size: var(--fs-sm); line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pr dd .none { color: var(--np-muted); }
 .pr-meta .quiet dd { display: flex; align-items: center; gap: var(--s-1); color: var(--warn); }
 .pr-meta .quiet svg.i { width: 13px; height: 13px; }
-.area-inp { height: 26px; width: 100%; max-width: 200px; padding: 0 var(--s-2); border: 1px solid var(--np-chip); border-radius: var(--r-ctl); background: var(--panel); color: var(--text); font-size: var(--fs-sm); }
 
 .pr-left { grid-area: left; text-align: right; white-space: nowrap; }
 .pr-left b { display: block; font: 620 28px/28px var(--display); font-stretch: 78%; font-variant-numeric: proportional-nums; }
@@ -53,35 +51,26 @@
 .pr-act .btn { border-color: var(--np-chip); background: transparent; box-shadow: none; }
 .pr-act .btn:hover { background: var(--np-chip-hover); }
 
-/* The page: the same row plus a facts line, with the actions on their own line. */
-.pr.page { grid-template-columns: 144px minmax(0, 1fr) 128px; grid-template-areas: "art main left" "art prog prog" "art facts facts" "art act act"; row-gap: var(--s-3); padding: var(--s-5) 0; min-height: 188px; }
-.pr.page .pr-title { font-size: 22px; line-height: 28px; }
-.pr.page .pr-meta { grid-template-columns: 104px 104px minmax(0, 1.3fr) minmax(0, 1fr); }
-.pr.page .pr-left b { font-size: 34px; line-height: 34px; }
-.pr-facts { grid-area: facts; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: var(--s-4); padding-top: var(--s-3); border-top: 1px solid var(--np-line); }
-.pr.page .pr-act { justify-content: flex-start; }
-.pr.page .pr-act .pr-kebab { margin-left: auto; }
+/* Time left hidden (Settings): the title and progress take the space. A game on hold is dimmed but stays readable. */
+.pr.noleft { grid-template-columns: 112px minmax(0, 1fr) 304px; grid-template-areas: "art main act" "art prog act"; }
+.pr.held .gart { opacity: .55; }
+.pr.held .pr-title { color: var(--text2); }
 .pr.sk .pr-prog .skel { flex: 1; }
 
 .play-sort { display: inline-flex; align-items: center; gap: var(--s-2); color: var(--text2); font-size: var(--fs-sm); }
 
 @media (max-width: 760px) {
   .pband { padding: var(--s-4) var(--s-4) 0; }
-  .pband.page { padding-top: 0; }
-  .pband-head .sum { display: none; }
+    .pband-head .sum { display: none; }
   .pr-art .gart { width: 64px !important; }
-  .pr, .pr.page { grid-template-columns: 64px minmax(0, 1fr) auto; grid-template-areas: "art main left" "prog prog prog" "act act act"; column-gap: var(--s-3); row-gap: var(--s-3); min-height: 203px; padding: var(--s-4) 0; }
-  .pr.page { grid-template-areas: "art main left" "prog prog prog" "facts facts facts" "act act act"; }
+  .pr, .pr.noleft { grid-template-columns: 64px minmax(0, 1fr) auto; grid-template-areas: "art main left" "prog prog prog" "act act act"; column-gap: var(--s-3); row-gap: var(--s-3); min-height: 203px; padding: var(--s-4) 0; }
   .pr-title { font-size: 18px; line-height: 22px; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; height: 44px; }
-  .pr.page .pr-title { font-size: 19px; line-height: 22px; }
   .pr-main { min-height: 66px; }
-  .pr-meta, .pr.page .pr-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--s-3); }
+  .pr-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--s-3); }
   .pr-meta > div:nth-child(2) { display: none; }
-  .pr.page .pr-meta > div:nth-child(2) { display: block; }
-  .pr-left b, .pr.page .pr-left b { font-size: 24px; line-height: 26px; }
+  .pr-left b { font-size: 24px; line-height: 26px; }
   .pr-prog .pct { min-width: 0; }
-  .pr-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-2) var(--s-4); }
-  .pr-act, .pr.page .pr-act { justify-content: stretch; gap: var(--s-1); }
+  .pr-act { justify-content: stretch; gap: var(--s-1); }
   .pr-act .chips { flex: 1; min-width: 0; }
   .pr-kebab { width: 44px; height: 44px; }
   .pr.sk .pr-act .skel { width: 100% !important; height: 44px !important; }

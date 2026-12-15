@@ -28,6 +28,7 @@ const DENSITY_KEY = "gt.backlog.density";
 
 const dash = <span className="dash">—</span>;
 const fmt = (m: number | null | undefined) => (m == null ? dash : formatDuration(m));
+const csvDur = (m: number | null | undefined) => (m == null ? "" : formatDuration(m));
 const getRowId = (r: Row) => r.game.id;
 
 /** True when a column carries nothing: no rows yet, or every row has the same value (e.g. every pick rank "=1"). */
@@ -161,6 +162,7 @@ export function BacklogPage() {
               frozen: true,
               width: 60,
               sort: (r: Row) => r.row.pickRank,
+              csv: (r: Row) => r.row.pickRank,
               sortLabel: "Pick rank",
               cell: (r: Row) =>
                 r.row.pickRank == null ? (
@@ -179,6 +181,7 @@ export function BacklogPage() {
         header: "Title",
         frozen: true,
         sort: (r) => r.game.title.toLowerCase(),
+        csv: (r) => r.game.title,
         filter: { value: (r) => r.game.type, name: "Type", label: (v) => `${v === "DLC" ? "DLC" : "Games"}` },
         cell: (r) => (
           <div className="ttl">
@@ -204,6 +207,7 @@ export function BacklogPage() {
         width: 100,
         hideOnPhone: true,
         sort: (r) => r.game.releaseYear,
+        csv: (r) => r.game.releaseYear,
         cell: (r) =>
           r.game.releaseYear == null ? (
             dash
@@ -229,6 +233,7 @@ export function BacklogPage() {
         width: 168,
         hideOnPhone: true,
         sort: (r) => compatRank(r.game),
+        csv: (r) => [r.game.protondbTier && `ProtonDB ${r.game.protondbTier}`, r.game.deckStatus && `Steam Deck ${r.game.deckStatus}`].filter(Boolean).join("; "),
         cell: (r) => <CompatBadge game={r.game} />,
       },
       {
@@ -236,11 +241,12 @@ export function BacklogPage() {
         header: "Priority",
         width: 118,
         sort: (r) => PRI_ORDER.indexOf(r.game.priority ?? "Not set"),
+        csv: (r) => r.game.priority ?? "",
         filter: { value: (r) => r.game.priority ?? "Not set", order: PRI_ORDER },
         cell: (r) => <PriorityTrigger game={r.game} onOpen={openPop} />,
       },
-      { id: "main", header: "Main", sortLabel: "Main story hours", align: "right", width: 80, sort: (r) => r.game.hltbMainMin, cell: (r) => fmt(r.game.hltbMainMin) },
-      { id: "full", header: "100%", sortLabel: "100% hours", align: "right", width: 84, sort: (r) => r.game.hltb100Min, cell: (r) => fmt(r.game.hltb100Min) },
+      { id: "main", header: "Main", sortLabel: "Main story hours", align: "right", width: 80, sort: (r) => r.game.hltbMainMin, csv: (r) => csvDur(r.game.hltbMainMin), cell: (r) => fmt(r.game.hltbMainMin) },
+      { id: "full", header: "100%", sortLabel: "100% hours", align: "right", width: 84, sort: (r) => r.game.hltb100Min, csv: (r) => csvDur(r.game.hltb100Min), cell: (r) => fmt(r.game.hltb100Min) },
       {
         id: "ratio",
         header: "100% ÷ main",
@@ -248,6 +254,7 @@ export function BacklogPage() {
         align: "right",
         width: 108,
         sort: (r) => r.row.completionistRatio,
+        csv: (r) => r.row.completionistRatio,
         cell: (r) => (r.row.completionistRatio == null ? dash : <span className="sub2">{formatRatio(r.row.completionistRatio)}</span>),
       },
       {
@@ -256,12 +263,13 @@ export function BacklogPage() {
         sortLabel: "Length bucket",
         width: 96,
         sort: (r) => (r.row.lengthBucket ? (buckets?.indexOf(r.row.lengthBucket) ?? 0) : null),
+        csv: (r) => r.row.lengthBucket ?? "",
         filter: { value: (r) => r.row.lengthBucket ?? "Unknown", order: buckets, label: (v) => shortBucket(v) },
         cell: (r) => <LengthMark bucket={r.row.lengthBucket} color={bucketColor(settings.data, r.row.lengthBucket)} />,
       },
-      ...(anyTags ? [{ id: "tags", header: "Tags", width: 190, hideOnPhone: true, cell: (r: Row) => <TagChips tags={r.game.tags} /> } satisfies Column<Row>] : []),
+      ...(anyTags ? [{ id: "tags", header: "Tags", width: 190, hideOnPhone: true, csv: (r: Row) => r.game.tags.join("; "), cell: (r: Row) => <TagChips tags={r.game.tags} /> } satisfies Column<Row>] : []),
       ...(showScore
-        ? [{ id: "score", header: "Pick score", align: "right", width: 90, sort: (r: Row) => r.row.pickScore, cell: (r: Row) => (r.row.pickScore == null ? dash : r.row.pickScore) } satisfies Column<Row>]
+        ? [{ id: "score", header: "Pick score", align: "right", width: 90, sort: (r: Row) => r.row.pickScore, csv: (r: Row) => r.row.pickScore, cell: (r: Row) => (r.row.pickScore == null ? dash : r.row.pickScore) } satisfies Column<Row>]
         : []),
       { id: "actions", header: "", width: 52, cell: (r) => <KebabTrigger game={r.game} onOpen={openPop} /> },
     ],
@@ -328,6 +336,7 @@ export function BacklogPage() {
           columns={columns}
           getId={getRowId}
           label="Backlog table"
+          tableId="backlog"
           selectable
           density={density}
           virtual={density === "compact" ? { row: 36, head: 34 } : { row: 48, head: 40 }}
@@ -522,6 +531,7 @@ function Toolbar({
             <span className="bl-count" aria-live="polite">
               {loading ? "" : ctx.rows.length === total ? `${total} games` : `${ctx.rows.length} of ${total}`}
             </span>
+            {ctx.tableTools}
             {view === "table" ? <DensityToggle density={density} setDensity={setDensity} /> : null}
             <ViewSwitcher value={view} onChange={setView} />
             <button type="button" className="btn primary" onClick={onAdd}>

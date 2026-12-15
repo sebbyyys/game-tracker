@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  completedRow,
+  computeDashboard,
   computeWrapped,
   DEFAULT_SETTINGS,
   editTags,
   normalizeTags,
   pickForTonight,
+  playingRow,
   wrappedYears,
   type Completion,
   type Game,
@@ -21,11 +24,11 @@ const game = (over: Partial<Game> & Pick<Game, "id" | "title">): Game => ({
   backloggdUrl: null, hltbUrl: null, status: "backlog", origin: "backlog", ...over,
 });
 const pt = (over: Partial<Playthrough> & Pick<Playthrough, "id" | "gameId">): Playthrough => ({
-  active: true, target: "Main", startedOn: "2026-11-01", clockStartMin: 0, playedMin: 0, currentArea: null, lastPlayedOn: null, notes: null,
+  active: true, target: "Main", startedOn: "2026-11-01", onHold: false, clockStartMin: 0, playedMin: 0, currentArea: null, lastPlayedOn: null, notes: null,
   hltbMainMin: null, hltbExtraMin: null, hltb100Min: null, ...over,
 });
 const comp = (over: Partial<Completion> & Pick<Completion, "id" | "gameId" | "completedOn">): Completion => ({
-  playthroughId: null, playedMin: null, score: null, hundredPercent: null, recommend: null, notes: null, hltbMainMin: null, ...over,
+  playthroughId: null, startedOn: null, playedMin: null, score: null, hundredPercent: null, recommend: null, notes: null, hltbMainMin: null, ...over,
 });
 
 describe("tags", () => {
@@ -142,5 +145,31 @@ describe("wrapped", () => {
   it("knows an empty year and lists years with data", () => {
     expect(computeWrapped(data, sessions, S, 2020).empty).toBe(true);
     expect(wrappedYears(data, sessions)).toEqual([2026, 2025]);
+  });
+});
+
+describe("start dates and on hold", () => {
+  const settings = S;
+  it("daysToFinish counts both days and is null without a start", () => {
+    const g = game({ id: 1, title: "A" });
+    expect(completedRow(comp({ id: 1, gameId: 1, completedOn: "2026-12-10", startedOn: "2026-12-01" }), g, settings, "2026-12-12").daysToFinish).toBe(10);
+    expect(completedRow(comp({ id: 1, gameId: 1, completedOn: "2026-12-10", startedOn: "2026-12-10" }), g, settings, "2026-12-12").daysToFinish).toBe(1);
+    expect(completedRow(comp({ id: 1, gameId: 1, completedOn: "2026-12-10" }), g, settings, "2026-12-12")).toMatchObject({ daysToFinish: null, startedOn: null });
+  });
+  it("on-hold rows are never stale and are exposed", () => {
+    const g = game({ id: 1, title: "A" });
+    const old = pt({ id: 1, gameId: 1, startedOn: "2026-01-01" });
+    expect(playingRow(old, g, settings, "2026-12-12")).toMatchObject({ stale: true, onHold: false });
+    expect(playingRow({ ...old, onHold: true }, g, settings, "2026-12-12")).toMatchObject({ stale: false, onHold: true });
+  });
+});
+
+describe("on-hold exclusion from totals", () => {
+  it("leaves on-hold rows out of the time-left total", () => {
+    const games = [game({ id: 1, title: "A", status: "playing", hltbMainMin: 600 }), game({ id: 2, title: "B", status: "playing", hltbMainMin: 300 })];
+    const base = { games, completions: [], achievements: [], lookup: [], sessions: [] } as unknown as TrackerData;
+    const mk = (hold: boolean): TrackerData => ({ ...base, playthroughs: [pt({ id: 1, gameId: 1 }), pt({ id: 2, gameId: 2, onHold: hold })] });
+    expect(computeDashboard(mk(false), S, TODAY).tiles.nowPlaying).toEqual({ value: 2, hoursLeftMin: 900 });
+    expect(computeDashboard(mk(true), S, TODAY).tiles.nowPlaying).toEqual({ value: 2, hoursLeftMin: 600 });
   });
 });

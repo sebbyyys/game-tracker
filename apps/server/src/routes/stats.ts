@@ -1,9 +1,9 @@
 import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
-import { backlogRow, completedRow, computeDashboard, playingRow, rankPicks, type Game } from "@gt/core";
+import { backlogRow, chartsSessionsFrom, completedRow, computeCharts, computeDashboard, playingRow, rankPicks, type Game } from "@gt/core";
 import type { AppEnv } from "../http/context.ts";
 import { viewGame, BacklogViewModel, CompletedViewModel, DashboardModel, PlayingViewModel } from "../http/models.ts";
 import { errorResponses, IsoDate, json } from "../http/schemas.ts";
-import { getSettings, listGames, loadTrackerData } from "../services/index.ts";
+import { getSettings, listGames, listSessions, loadTrackerData } from "../services/index.ts";
 
 /** Descending ISO-date compare with nulls last (same order as the dashboard's Now Playing list). */
 const dateDescNullsLast = (a: string | null, b: string | null) =>
@@ -21,6 +21,51 @@ const StatsQuery = z.object({
 });
 
 const { 400: e400, 401: e401 } = errorResponses;
+
+const int = z.number().int();
+const ChartsModel = z
+  .object({
+    today: IsoDate,
+    hoursPerWeek: z.array(z.object({ weekStart: IsoDate, minutes: int, sessions: int })).openapi({ description: "Last 26 weeks, oldest first; weeks start on Monday" }),
+    playCalendar: z.object({
+      from: IsoDate,
+      days: z.array(z.object({ date: IsoDate, minutes: int })),
+      totalMinutes: int,
+      activeDays: int,
+    }),
+    startedVsFinished: z.array(z.object({ month: z.string(), started: int, finished: int })).openapi({ description: "Last 12 months, oldest first" }),
+    scoreSpread: z.object({ rows: z.array(z.object({ score: int, count: int })), rated: int }),
+    backlogOverTime: z.object({
+      points: z.array(z.object({ month: z.string(), on: IsoDate, size: int })),
+      estimate: z.boolean().openapi({ description: "True when some games have no added date" }),
+      missingAddedOn: int,
+    }),
+    platformsPlayed: z.object({ rows: z.array(z.object({ platform: z.string(), games: int })), noPlatformCount: int, total: int }),
+    timeline: z
+      .object({
+        years: z.array(int).openapi({ description: "Years with at least one bar, newest first" }),
+        entries: z
+          .array(
+            z.object({
+              gameId: int,
+              title: z.string(),
+              start: IsoDate,
+              end: IsoDate.openapi({ description: "The finish day, or today while still playing" }),
+              state: z.enum(["finished", "playing", "onHold"]),
+              startKnown: z.boolean().openapi({ description: "False when only the finish date is known (start = end)" }),
+            }),
+          )
+          .openapi({ description: "One bar per finished playthrough and per game being played, sorted by start" }),
+      })
+      .openapi({ description: "Play timeline: when each game was started and finished" }),
+    timeToFinish: z
+      .object({
+        buckets: z.array(z.object({ label: z.string(), count: int })),
+        noStart: int.openapi({ description: "Finished games with no start date (in no bucket)" }),
+      })
+      .openapi({ description: "How long finished games took from start to finish" }),
+  })
+  .openapi("DashboardCharts", { description: "Series for the optional dashboard charts. Durations are minutes." });
 
 export function registerStatsRoutes(app: OpenAPIHono<AppEnv>) {
   // --- Views ------------------------------------------------------------------------------------------------
@@ -135,6 +180,25 @@ export function registerStatsRoutes(app: OpenAPIHono<AppEnv>) {
       const [data, settings] = await Promise.all([loadTrackerData(db), getSettings(db)]);
       const effective = q.year === undefined ? settings : { ...settings, statsYear: q.year };
       return c.json(computeDashboard(data, effective, q.today ?? today()), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/api/stats/charts",
+      tags: ["Stats"],
+      summary: "Optional dashboard charts",
+      description:
+        "Hours played per week (26 weeks), the play calendar (52 weeks of minutes per day), games started and finished per month, the score spread, backlog size at each month end, platforms of games played, the play timeline, and time to finish. Separate from /api/stats so that response stays as it is.",
+      request: { query: z.object({ today: IsoDate.optional().openapi({ description: "Compute as if today were this date" }) }) },
+      responses: { 200: json(ChartsModel), 400: e400, 401: e401 },
+    }),
+    async (c) => {
+      const { db, today } = c.get("deps");
+      const day = c.req.valid("query").today ?? today();
+      const [data, sessions] = await Promise.all([loadTrackerData(db), listSessions(db, { from: chartsSessionsFrom(day) })]);
+      return c.json(computeCharts(data, sessions, day), 200);
     },
   );
 }

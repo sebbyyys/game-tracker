@@ -83,7 +83,11 @@ export function Menu({
         }
       }
     };
+    // Opening can scroll the page itself (focus, popover, a tap near the bottom on a phone);
+    // only a scroll that comes after that settles closes the menu.
+    const openedAt = performance.now();
     const onScroll = (e: Event) => {
+      if (performance.now() - openedAt < 400) return;
       if (!ref.current?.contains(e.target as Node)) onClose();
     };
     document.addEventListener("mousedown", onDown);

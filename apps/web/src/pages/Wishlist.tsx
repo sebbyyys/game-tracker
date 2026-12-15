@@ -9,7 +9,7 @@ import { AddSearch } from "../components/wishlist/AddSearch.tsx";
 import { CheckedCell, CutChip, LowestCell, OfferCell, PriceCell, ShownOffers, StoreCell } from "../components/wishlist/cells.tsx";
 import { TargetDialog } from "../components/wishlist/TargetEditor.tsx";
 import { EditPriceDialog } from "../components/wishlist/EditPriceDialog.tsx";
-import { formatTotals, sumByCurrency } from "../components/wishlist/price.ts";
+import { formatMinor, formatTotals, sumByCurrency } from "../components/wishlist/price.ts";
 import { PriceHistoryDialog } from "../components/wishlist/PriceHistory.tsx";
 import { findOffer } from "../components/wishlist/history.ts";
 import { useCheckAll, useCheckPrice, useShownStores, useWishlist, type WishlistItem } from "../components/wishlist/queries.ts";
@@ -22,6 +22,8 @@ import "../styles/wishlist.css";
 
 const dash = <span className="dash">—</span>;
 const getRowId = (r: WishlistItem) => r.id;
+/** Prices go to CSV as the text the table shows, with the currency symbol ("£19.99"). */
+const minorCsv = (m: number | null | undefined, currency: string) => (m == null ? "" : formatMinor(m, currency));
 const fmtLen = (m: number | null) => (m == null ? dash : formatDuration(m));
 const niceDate = (d: string | null) => (d ? new Date(`${d}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : null);
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -77,6 +79,7 @@ export function WishlistPage() {
         header: "Title",
         frozen: true,
         sort: (r) => r.title.toLowerCase(),
+        csv: (r) => r.title,
         cell: (r) => (
           <div className="ttl">
             <GameArt game={r} w={art} />
@@ -86,9 +89,9 @@ export function WishlistPage() {
           </div>
         ),
       },
-      { id: "year", header: "Released", sortLabel: "Release year", align: "right", width: 72, hideOnPhone: true, sort: (r) => r.year, cell: (r) => r.year ?? dash },
-      { id: "platform", header: "Platform", width: 96, hideOnPhone: true, sort: (r) => r.platform ?? "", filter: { value: (r) => r.platform ?? "—" }, cell: (r) => r.platform ?? dash },
-      { id: "price", header: "Price", align: "right", width: 212, sort: (r) => r.price.effectiveMinor, cell: (r) => <PriceCell item={r} /> },
+      { id: "year", header: "Released", sortLabel: "Release year", align: "right", width: 72, hideOnPhone: true, sort: (r) => r.year, csv: (r) => r.year, cell: (r) => r.year ?? dash },
+      { id: "platform", header: "Platform", width: 96, hideOnPhone: true, sort: (r) => r.platform ?? "", csv: (r) => r.platform ?? "", filter: { value: (r) => r.platform ?? "—" }, cell: (r) => r.platform ?? dash },
+      { id: "price", header: "Price", align: "right", width: 212, sort: (r) => r.price.effectiveMinor, csv: (r) => minorCsv(r.price.effectiveMinor, r.price.currency), cell: (r) => <PriceCell item={r} /> },
       ...shown.map(
         (name, i): Column<WishlistItem> => ({
           id: `shown-${i}`,
@@ -98,11 +101,12 @@ export function WishlistPage() {
           width: 124,
           hideOnPhone: true,
           sort: (r) => findOffer(r.price.stores, name)?.priceMinor ?? null,
+          csv: (r) => minorCsv(findOffer(r.price.stores, name)?.priceMinor, r.price.currency),
           cell: (r) => <OfferCell item={r} store={name} />,
         }),
       ),
-      { id: "cut", header: "Discount", align: "right", width: 76, sort: (r) => (r.price.overrideMinor != null ? null : r.price.cutPct), cell: (r) => <CutChip item={r} /> },
-      { id: "lowest", header: "Lowest ever", align: "right", width: 92, hideOnPhone: true, sort: (r) => r.price.lowestMinor, cell: (r) => <LowestCell item={r} /> },
+      { id: "cut", header: "Discount", align: "right", width: 76, sort: (r) => (r.price.overrideMinor != null ? null : r.price.cutPct), csv: (r) => (r.price.overrideMinor != null ? null : r.price.cutPct), cell: (r) => <CutChip item={r} /> },
+      { id: "lowest", header: "Lowest ever", align: "right", width: 92, hideOnPhone: true, sort: (r) => r.price.lowestMinor, csv: (r) => minorCsv(r.price.lowestMinor, r.price.currency), cell: (r) => <LowestCell item={r} /> },
       ...(shown.length
         ? []
         : [
@@ -112,13 +116,14 @@ export function WishlistPage() {
               width: 104,
               hideOnPhone: true,
               sort: (r: WishlistItem) => r.price.store ?? "",
+              csv: (r: WishlistItem) => r.price.store ?? "",
               filter: { value: (r: WishlistItem) => r.price.store ?? "—" },
               cell: (r: WishlistItem) => <StoreCell item={r} />,
             } satisfies Column<WishlistItem>,
           ]),
-      { id: "checked", header: "Last checked", sortLabel: "Last checked", width: 112, hideOnPhone: true, sort: (r) => r.price.checkedAt, cell: (r) => <CheckedCell item={r} /> },
-      { id: "main", header: "Main", sortLabel: "Main story length", align: "right", width: 72, hideOnPhone: true, sort: (r) => r.hltbMainMin, cell: (r) => fmtLen(r.hltbMainMin) },
-      { id: "added", header: "Added", sortLabel: "Date added", align: "right", width: 100, hideOnPhone: true, sort: (r) => r.addedOn, cell: (r) => niceDate(r.addedOn) ?? dash },
+      { id: "checked", header: "Last checked", sortLabel: "Last checked", width: 112, hideOnPhone: true, sort: (r) => r.price.checkedAt, csv: (r) => r.price.checkedAt, cell: (r) => <CheckedCell item={r} /> },
+      { id: "main", header: "Main", sortLabel: "Main story length", align: "right", width: 72, hideOnPhone: true, sort: (r) => r.hltbMainMin, csv: (r) => (r.hltbMainMin == null ? "" : formatDuration(r.hltbMainMin)), cell: (r) => fmtLen(r.hltbMainMin) },
+      { id: "added", header: "Added", sortLabel: "Date added", align: "right", width: 100, hideOnPhone: true, sort: (r) => r.addedOn, csv: (r) => r.addedOn, cell: (r) => niceDate(r.addedOn) ?? dash },
       { id: "actions", header: "", width: 48, cell: (r) => <Kebab item={r} onOpen={openMenu} /> },
       // With store columns the table would outgrow a laptop screen and push the "..." button out of sight, so the
       // columns that matter least for prices (all in the drawer) step aside.
@@ -176,6 +181,7 @@ export function WishlistPage() {
           selectable
           after={(ctx) => (ctx.selected.length ? <DeleteBar games={ctx.selected.map((r) => ({ id: r.id, title: r.title }))} onClear={ctx.clearSelection} /> : null)}
           label="Wishlist table"
+          tableId="wishlist"
           density="comfortable"
           virtual={{ row: 48, head: 40 }}
           fill
@@ -261,6 +267,7 @@ function Toolbar({
             {summary}
           </span>
           <ViewSwitcher value={view} onChange={setView} />
+          {ctx.tableTools}
           {checkBtn}
         </div>
       )}

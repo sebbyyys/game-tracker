@@ -102,6 +102,7 @@ const nowPlayingRow = z.object({
 const completedRow = z.object({
   title: z.string().trim().min(1),
   platform: str,
+  started: isoDate,
   completedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "expected yyyy-mm-dd"),
   hoursPlayedMin: minutes,
   hltbMainMin: minutes,
@@ -289,6 +290,7 @@ export function planSeedImport(input: unknown): ImportPlan {
     const clockStart = row.hoursStartedAtMin ?? 0;
     planned.playthrough = {
       active: true,
+      onHold: false,
       target: row.target,
       startedOn: row.started,
       clockStartMin: clockStart,
@@ -352,6 +354,7 @@ export function planSeedImport(input: unknown): ImportPlan {
       planned.game.hltb100Min = planned.game.hltb100Min ?? row.hltbCompletionistMin;
     }
     planned.completions.push({
+      startedOn: row.started ?? planned.playthrough?.startedOn ?? null,
       completedOn: row.completedOn,
       playedMin: row.hoursPlayedMin,
       score: row.score,

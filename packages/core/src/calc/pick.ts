@@ -66,7 +66,7 @@ export function pickForTonight(data: TrackerData, settings: Settings, today: str
   if (mode !== "new") {
     for (const pt of data.playthroughs) {
       const game = games.get(pt.gameId);
-      if (!pt.active || !game || game.status !== "playing" || !tagged(game)) continue;
+      if (!pt.active || pt.onHold || !game || game.status !== "playing" || !tagged(game)) continue;
       const row = playingRow(pt, game, settings, today);
       const left = row.hoursLeftMin;
       const fits = minutes !== null && left !== null && left <= minutes;

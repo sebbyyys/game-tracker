@@ -41,6 +41,7 @@ const NOT_AVAILABLE: [method: RegExp, path: RegExp][] = [
   [/^(POST|PUT|PATCH|DELETE)$/, /^\/api\/enrich(\/|$)/],
   [/^(POST|PUT|PATCH|DELETE)$/, /^\/api\/games\/\d+\/(enrich|art\/.+)$/],
   [/^POST$/, /^\/api\/notifications\/test$/],
+  [/^GET$/, /^\/api\/import\/template(\.xlsx|\/)/],
   [/^.*$/, /^\/api\/(backup|backups|restore)(\/|$)/],
   [/^POST$/, /^\/api\/import\/sheet$/],
   [/^POST$/, /^\/api\/data\/reset$/],

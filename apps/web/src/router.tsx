@@ -30,6 +30,8 @@ export interface RootSearch {
   pick?: 1;
   /** Backlog: start filtered by this tag (Settings → Tags "Show in backlog"). */
   tag?: string;
+  /** Now playing: the playthrough whose editor is open. */
+  open?: number;
 }
 
 // Loaders only start the requests (nothing is awaited): the page renders at once and its hooks share the same queries.
@@ -44,6 +46,8 @@ const rootRoute = createRootRoute({
     if (typeof s.addq === "string" && s.addq.trim() && s.addq.length <= 2000) out.addq = s.addq.trim();
     if (s.pick === 1 || s.pick === "1") out.pick = 1;
     if (typeof s.tag === "string" && s.tag.trim() && s.tag.length <= 64) out.tag = s.tag.trim();
+    const o = Number(s.open);
+    if (Number.isInteger(o) && o > 0) out.open = o;
     return out;
   },
 });

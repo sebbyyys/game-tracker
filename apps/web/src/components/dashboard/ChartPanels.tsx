@@ -1,0 +1,411 @@
+import { useQuery } from "@tanstack/react-query";
+import { useMemo, useState, type ComponentType, type ReactNode } from "react";
+import { daysBetween, formatDuration, formatPercent, timelineWindow, type DashboardCharts } from "@gt/core";
+import { api } from "../../lib/api.ts";
+import { GroupedBars, HBarList, Heatmap, Timeline, timelineSummary, TIMELINE_STATES, type BarGroup, type HeatDay } from "../charts/index.ts";
+import { Select } from "../Select.tsx";
+import { useOpenGame } from "../../router.tsx";
+import { ErrorState, Panel, Skeleton } from "../ui.tsx";
+import type { Section } from "../../lib/nav.ts";
+
+/**
+ * The optional chart panels. Each is a card with a Chart/Table switch, a hover tooltip, and a plain sentence when there
+ * is nothing to draw yet. They all read one request, `/api/stats/charts`, which React Query shares between them.
+ * To add one: write the component here, add it to CHART_PANELS, and add its line to panels.ts.
+ */
+
+const useCharts = () => useQuery({ queryKey: ["data", "stats", "charts"], queryFn: () => api<DashboardCharts>("/api/stats/charts") });
+
+const MONTH_LONG = Array.from({ length: 12 }, (_, i) => new Date(Date.UTC(2000, i, 1)).toLocaleDateString("en-GB", { month: "long", timeZone: "UTC" }));
+const monthName = (ym: string, long = false) => {
+  const m = MONTH_LONG[Number(ym.slice(5, 7)) - 1] ?? "";
+  return long ? `${m} ${ym.slice(0, 4)}` : m.slice(0, 3);
+};
+const dayMonth = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+const weekdayDayMonth = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).replace(",", "");
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
+
+function ChartCard({
+  title,
+  hue,
+  sub,
+  empty,
+  chart,
+  table,
+  note,
+  controls,
+}: {
+  title: string;
+  /** Extra controls in the card header, left of the Chart/Table switch. */
+  controls?: ReactNode;
+  hue?: Section["hue"];
+  /** One line under the title (what the numbers cover). */
+  sub?: ReactNode;
+  /** Shown instead of the chart when there is nothing to draw. */
+  empty?: ReactNode;
+  chart: ReactNode;
+  table: ReactNode;
+  note?: ReactNode;
+}) {
+  const [view, setView] = useState<"chart" | "table">("chart");
+  return (
+    <Panel
+      className="chart-card"
+      hue={hue}
+      title={title}
+      actions={
+        empty ? null : (
+          <>
+          {controls}
+          <div className="seg-ctl" role="group" aria-label={`Show ${title.toLowerCase()} as`}>
+            <button type="button" aria-pressed={view === "chart"} onClick={() => setView("chart")}>Chart</button>
+            <button type="button" aria-pressed={view === "table"} onClick={() => setView("table")}>Table</button>
+          </div>
+          </>
+        )
+      }
+    >
+      {sub ? <p className="chart-sub">{sub}</p> : null}
+      {empty ? <p className="chart-empty">{empty}</p> : view === "chart" ? <div className="chart-body">{chart}</div> : <div className="chart-table">{table}</div>}
+      {note && !empty ? <p className="foot-note">{note}</p> : null}
+    </Panel>
+  );
+}
+
+/** Holds the card's size while the request runs, and says what went wrong if it fails. */
+function WithCharts({ title, hue, children }: { title: string; hue?: Section["hue"]; children: (d: DashboardCharts) => ReactNode }) {
+  const q = useCharts();
+  if (q.isError) return <Panel className="chart-card" hue={hue} title={title}><ErrorState error={q.error} retry={() => void q.refetch()} /></Panel>;
+  if (!q.data)
+    return (
+      <Panel className="chart-card" hue={hue} title={title}>
+        <div aria-hidden="true"><Skeleton heights={[14, 190]} gap={12} /></div>
+      </Panel>
+    );
+  return <>{children(q.data)}</>;
+}
+
+function Table({ head, rows, wide }: { head: string[]; rows: ReactNode[][]; wide?: boolean }) {
+  return (
+    <div className={`ct-scroll${wide ? " wide" : ""}`}>
+      <table className="ct">
+        <thead><tr>{head.map((h, i) => <th key={h} className={i ? "n" : undefined}>{h}</th>)}</tr></thead>
+        <tbody>{rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j} className={j ? "n" : undefined}>{c}</td>)}</tr>)}</tbody>
+      </table>
+    </div>
+  );
+}
+
+/* ── Hours played per week ── */
+
+function HoursPerWeek() {
+  return (
+    <WithCharts title="Hours played per week" hue="play">
+      {(d) => {
+        const weeks = d.hoursPerWeek;
+        const total = sum(weeks.map((w) => w.minutes));
+        const groups: BarGroup[] = weeks.map((w, i) => {
+          const name = `Week of ${dayMonth(w.weekStart)}`;
+          return {
+            label: dayMonth(w.weekStart),
+            fullLabel: name,
+            values: [w.minutes],
+            current: i === weeks.length - 1,
+            tip: <><b>{name}: {w.minutes ? formatDuration(w.minutes) : "nothing logged"}</b>{w.sessions ? <><br />{plural(w.sessions, "session", "sessions")}</> : null}</>,
+          };
+        });
+        return (
+          <ChartCard
+            title="Hours played per week"
+            hue="play"
+            sub={total ? `Last ${weeks.length} weeks: ${formatDuration(total)}` : undefined}
+            empty={total ? undefined : `No play time logged in the last ${weeks.length} weeks. Add time to a game and its weeks fill in here.`}
+            chart={<GroupedBars className="cc-chart" unit="minutes" labelW={44} groups={groups} series={[{ name: "Time played", color: "var(--h-play)" }]} ariaLabel={`Time played per week over the last ${weeks.length} weeks, ${formatDuration(total)} in all.`} />}
+            table={<Table head={["Week of", "Time", "Sessions"]} rows={[...weeks].reverse().map((w) => [dayMonth(w.weekStart), w.minutes ? formatDuration(w.minutes) : "—", w.sessions || "—"])} />}
+          />
+        );
+      }}
+    </WithCharts>
+  );
+}
+
+/* ── Play calendar ── */
+
+function levelOf(minutes: number, cuts: number[]): HeatDay["level"] {
+  if (minutes <= 0) return 0;
+  return (1 + cuts.filter((c) => minutes > c).length) as HeatDay["level"];
+}
+
+function PlayCalendarPanel() {
+  return (
+    <WithCharts title="Play calendar" hue="play">
+      {(d) => <PlayCalendarBody cal={d.playCalendar} />}
+    </WithCharts>
+  );
+}
+
+function PlayCalendarBody({ cal }: { cal: DashboardCharts["playCalendar"] }) {
+  const { days, months } = useMemo(() => {
+    // Steps by how busy your days are (quartiles of the days you played), so one marathon doesn't wash the rest out.
+    const played = cal.days.map((x) => x.minutes).filter((m) => m > 0).sort((a, b) => a - b);
+    const q = (p: number) => played[Math.min(played.length - 1, Math.floor(p * played.length))] ?? 0;
+    const cuts = [q(0.25), q(0.5), q(0.75)];
+    const days: HeatDay[] = cal.days.map((x) => ({
+      date: x.date,
+      level: levelOf(x.minutes, cuts),
+      tip: <b>{weekdayDayMonth(x.date)}: {x.minutes ? formatDuration(x.minutes) : "nothing logged"}</b>,
+    }));
+    const byMonth = new Map<string, { minutes: number; active: number; best: number }>();
+    for (const x of cal.days) {
+      const m = byMonth.get(x.date.slice(0, 7)) ?? { minutes: 0, active: 0, best: 0 };
+      m.minutes += x.minutes;
+      if (x.minutes > 0) m.active += 1;
+      m.best = Math.max(m.best, x.minutes);
+      byMonth.set(x.date.slice(0, 7), m);
+    }
+    return { days, months: [...byMonth] };
+  }, [cal]);
+  return (
+    <ChartCard
+      title="Play calendar"
+      hue="play"
+      sub={cal.activeDays ? `Last 52 weeks: ${formatDuration(cal.totalMinutes)} on ${plural(cal.activeDays, "day", "days")}` : undefined}
+      empty={cal.activeDays ? undefined : "No play time logged in the last 52 weeks. Each day you add time to a game gets a square here."}
+      chart={<Heatmap days={days} ariaLabel={`Play calendar for the last 52 weeks: ${formatDuration(cal.totalMinutes)} on ${plural(cal.activeDays, "day", "days")}. Switch to Table for the months.`} />}
+      table={<Table head={["Month", "Days played", "Time", "Longest day"]} rows={[...months].reverse().map(([m, v]) => [monthName(m, true), v.active || "—", v.minutes ? formatDuration(v.minutes) : "—", v.best ? formatDuration(v.best) : "—"])} />}
+    />
+  );
+}
+
+/* ── Started and finished per month ── */
+
+function StartedFinished() {
+  return (
+    <WithCharts title="Started and finished per month" hue="done">
+      {(d) => {
+        const rows = d.startedVsFinished;
+        const started = sum(rows.map((r) => r.started));
+        const finished = sum(rows.map((r) => r.finished));
+        const groups: BarGroup[] = rows.map((r, i) => ({
+          label: monthName(r.month),
+          fullLabel: monthName(r.month, true),
+          values: [r.started, r.finished],
+          current: i === rows.length - 1,
+          tip: <><b>{monthName(r.month, true)}</b><br />{plural(r.started, "game", "games")} started<br />{plural(r.finished, "game", "games")} finished</>,
+        }));
+        return (
+          <ChartCard
+            title="Started and finished per month"
+            hue="done"
+            sub={started + finished ? `Last 12 months: ${started} started, ${finished} finished` : undefined}
+            empty={started + finished ? undefined : "Nothing started or finished in the last 12 months. Start a game and it shows up here."}
+            note="Starts count games with a start date, so older games may only show when finished."
+            chart={<GroupedBars className="cc-chart" labelW={30} groups={groups} series={[{ name: "Started", color: "var(--h-play)" }, { name: "Finished", color: "var(--mo)" }]} ariaLabel={`Games started and finished per month over the last 12 months: ${started} started, ${finished} finished.`} />}
+            table={<Table head={["Month", "Started", "Finished"]} rows={rows.map((r) => [monthName(r.month, true), r.started, r.finished])} />}
+          />
+        );
+      }}
+    </WithCharts>
+  );
+}
+
+/* ── Score spread ── */
+
+function ScoreSpread() {
+  return (
+    <WithCharts title="Score spread" hue="goal">
+      {(d) => {
+        const { rows, rated } = d.scoreSpread;
+        const groups: BarGroup[] = rows.map((r) => ({
+          label: String(r.score),
+          fullLabel: `Score ${r.score}`,
+          values: [r.count],
+          tip: <><b>Score {r.score}</b><br />{plural(r.count, "game", "games")}{rated ? `, ${formatPercent(r.count / rated)} of rated` : ""}</>,
+        }));
+        return (
+          <ChartCard
+            title="Score spread"
+            hue="goal"
+            sub={rated ? `${rated} rated games` : undefined}
+            empty={rated ? undefined : "No scores yet. Score a game when you finish it and the spread builds up here."}
+            chart={<GroupedBars className="cc-chart" labelW={16} groups={groups} series={[{ name: "Games", color: "var(--score)" }]} ariaLabel={`Games per score from 1 to 10, ${rated} rated in all.`} />}
+            table={<Table head={["Score", "Games", "Share"]} rows={rows.map((r) => [r.score, r.count, rated ? formatPercent(r.count / rated) : "—"])} />}
+          />
+        );
+      }}
+    </WithCharts>
+  );
+}
+
+/* ── Backlog size over time ── */
+
+function BacklogOverTime() {
+  return (
+    <WithCharts title="Backlog size over time" hue="backlog">
+      {(d) => {
+        const { points, estimate, missingAddedOn } = d.backlogOverTime;
+        const any = points.some((p) => p.size > 0);
+        const groups: BarGroup[] = points.map((p, i) => ({
+          label: monthName(p.month),
+          fullLabel: `${monthName(p.month, true)}${estimate ? " (estimate)" : ""}`,
+          values: [p.size],
+          current: i === points.length - 1,
+          tip: <><b>{plural(p.size, "game", "games")} in the backlog</b><br />{i === points.length - 1 ? "Today" : `End of ${monthName(p.month, true)}`}{estimate ? <><br />Estimate</> : null}</>,
+        }));
+        return (
+          <ChartCard
+            title="Backlog size over time"
+            hue="backlog"
+            sub={estimate ? "An estimate for the past months" : "At the end of each month"}
+            empty={any ? undefined : "The backlog was empty over the last 12 months. Add games and its size shows up here."}
+            note={estimate ? `${plural(missingAddedOn, "game has", "games have")} no added date, so earlier months count ${missingAddedOn === 1 ? "it" : "them"} as already in the backlog.` : undefined}
+            chart={<GroupedBars className="cc-chart" labelW={30} groups={groups} series={[{ name: "Backlog games", color: "var(--h-backlog)" }]} ariaLabel={`Backlog size at the end of each of the last 12 months${estimate ? ", an estimate" : ""}. Now ${points.at(-1)?.size ?? 0} games.`} />}
+            table={<Table head={["Month end", "Games"]} rows={points.map((p, i) => [i === points.length - 1 ? "Today" : monthName(p.month, true), p.size])} />}
+          />
+        );
+      }}
+    </WithCharts>
+  );
+}
+
+/* ── Platforms of games played ── */
+
+function PlatformsPlayed() {
+  return (
+    <WithCharts title="Platforms of games played" hue="done">
+      {(d) => {
+        const { rows, noPlatformCount, total } = d.platformsPlayed;
+        return (
+          <ChartCard
+            title="Platforms of games played"
+            hue="done"
+            sub={total ? `${plural(total, "game", "games")} finished or playing now` : undefined}
+            empty={total ? undefined : "No games finished or in progress yet. Start one and its platform shows up here."}
+            note={noPlatformCount > 0 ? `${plural(noPlatformCount, "game has", "games have")} no platform set.` : undefined}
+            chart={
+              <div className="plat-list">
+              <HBarList
+                headers={["Games", "Share"]}
+                rows={rows.map((r) => ({
+                  key: r.platform,
+                  label: r.platform,
+                  value: r.games,
+                  color: "var(--h-play)",
+                  cells: [r.games, formatPercent(r.games / total)],
+                  tip: <><b>{r.platform}</b><br />{plural(r.games, "game", "games")}, {formatPercent(r.games / total)} of games played</>,
+                }))}
+              />
+              </div>
+            }
+            table={<Table head={["Platform", "Games", "Share"]} rows={rows.map((r) => [r.platform, r.games, formatPercent(r.games / total)])} />}
+          />
+        );
+      }}
+    </WithCharts>
+  );
+}
+
+/* ── Play timeline ── */
+
+function PlayTimelinePanel() {
+  return (
+    <WithCharts title="Play timeline" hue="play">
+      {(d) => <PlayTimelineBody timeline={d.timeline} today={d.today} />}
+    </WithCharts>
+  );
+}
+
+function PlayTimelineBody({ timeline, today }: { timeline: DashboardCharts["timeline"]; today: string }) {
+  const openGame = useOpenGame();
+  const [pick, setPick] = useState(String(today.slice(0, 4)));
+  const w = useMemo(() => timelineWindow(timeline.entries, pick === "last12" ? "last12" : Number(pick), today), [timeline, pick, today]);
+  const options = [{ value: "last12", label: "Last 12 months" }, ...timeline.years.map((y) => ({ value: String(y), label: String(y) }))];
+  const periodName = pick === "last12" ? "the last 12 months" : pick;
+  const counts = TIMELINE_STATES.map((s) => ({ ...s, n: w.rows.filter((r) => r.state === s.state).length })).filter((s) => s.n > 0);
+  return (
+    <ChartCard
+      title="Play timeline"
+      hue="play"
+      empty={timeline.entries.length ? undefined : "Add start dates to your games to see them here."}
+      controls={<Select className="sm tl-sel" aria-label="Timeline period" value={pick} onChange={setPick} options={options} />}
+      sub={w.rows.length ? `${plural(w.rows.length + w.more, "game", "games")} in ${periodName}${counts.length ? `: ${counts.map((c) => `${c.n} ${c.label.toLowerCase()}`).join(", ")}` : ""}` : undefined}
+      note={w.rows.some((r) => r.state === "finished" && !r.startKnown) ? "Finished games with no start date show as a single dot on the day they were finished." : undefined}
+      chart={
+        w.rows.length ? (
+          <>
+            <Timeline window={w} today={today} onOpen={openGame} ariaLabel={`Play timeline for ${periodName}: ${plural(w.rows.length + w.more, "game", "games")}. Switch to Table for the dates.`} />
+            {w.more ? <p className="tl-more">and {w.more} more. Switch to Table or pick a shorter period.</p> : null}
+          </>
+        ) : (
+          <p className="chart-empty">Nothing started or finished in {periodName}.</p>
+        )
+      }
+      table={
+        w.rows.length ? (
+          <>
+            <Table
+              wide
+              head={["Game", "Started", "Finished", "Days", "State"]}
+              rows={w.rows.map((r) => {
+                const label = TIMELINE_STATES.find((s) => s.state === r.state)!.label;
+                return [
+                  <button key="t" type="button" className="tl-link" onClick={() => openGame(r.gameId)}>{r.title}</button>,
+                  r.state === "finished" && !r.startKnown ? "Start date unknown" : dayMonth(r.start),
+                  r.state === "finished" ? dayMonth(r.end) : "—",
+                  r.state === "finished" && !r.startKnown ? "—" : daysBetween(r.start, r.end) + 1,
+                  label,
+                ];
+              })}
+            />
+            {w.more ? <p className="tl-more">and {w.more} more.</p> : null}
+          </>
+        ) : (
+          <p className="chart-empty">Nothing started or finished in {periodName}.</p>
+        )
+      }
+    />
+  );
+}
+
+/* ── Time to finish ── */
+
+function TimeToFinishPanel() {
+  return (
+    <WithCharts title="Time to finish" hue="done">
+      {(d) => {
+        const { buckets, noStart } = d.timeToFinish;
+        const total = sum(buckets.map((b) => b.count));
+        const groups: BarGroup[] = buckets.map((b) => ({
+          label: b.label,
+          fullLabel: b.label,
+          values: [b.count],
+          tip: <><b>{b.label}</b><br />{plural(b.count, "game", "games")}{total ? `, ${formatPercent(b.count / total)}` : ""}</>,
+        }));
+        return (
+          <ChartCard
+            title="Time to finish"
+            hue="done"
+            sub={total ? `${plural(total, "finished game", "finished games")} with a start date` : undefined}
+            empty={total ? undefined : "No finished games with a start date yet. Start a game with a date and finish it to see how long it took."}
+            note={noStart > 0 ? `${plural(noStart, "finished game has", "finished games have")} no start date.` : undefined}
+            chart={<GroupedBars className="cc-chart" labelW={90} groups={groups} series={[{ name: "Games", color: "var(--h-done)" }]} ariaLabel={`How long ${total} finished games took, from start to finish.`} />}
+            table={<Table head={["Time taken", "Games", "Share"]} rows={buckets.map((b) => [b.label, b.count, total ? formatPercent(b.count / total) : "—"])} />}
+          />
+        );
+      }}
+    </WithCharts>
+  );
+}
+
+/** Panel id (see panels.ts) to its component. */
+export const CHART_PANELS: Record<string, ComponentType> = {
+  heatmap: PlayCalendarPanel,
+  hoursweek: HoursPerWeek,
+  startedfinished: StartedFinished,
+  scorespread: ScoreSpread,
+  backlogtime: BacklogOverTime,
+  platformsplayed: PlatformsPlayed,
+  timeline: PlayTimelinePanel,
+  timeToFinish: TimeToFinishPanel,
+};

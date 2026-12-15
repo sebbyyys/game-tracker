@@ -28,6 +28,7 @@ export function MarkCompleteDialog({
   onCompleted?: () => void;
   onClose: () => void;
 }) {
+  const [started, setStarted] = useState(playthrough?.startedOn ?? "");
   const [date, setDate] = useState(today);
   const played = useDurationField(playedMin ?? playthrough?.playedMin ?? null);
   const [score, setScore] = useState<number | null>(null);
@@ -51,6 +52,7 @@ export function MarkCompleteDialog({
         const r = await run(
           () =>
             actions.complete(game.id, {
+              startedOn: started || null,
               completedOn: date,
               played: played.minutes ?? undefined,
               score,
@@ -72,7 +74,7 @@ export function MarkCompleteDialog({
           <button type="button" className="btn" onClick={onClose}>
             Cancel
           </button>
-          <button className="btn primary" disabled={busy || done || played.minutes === undefined || !date}>
+          <button className="btn primary" disabled={busy || done || played.minutes === undefined || !date || (!!started && started > date)}>
             Mark complete
           </button>
         </>
@@ -80,6 +82,10 @@ export function MarkCompleteDialog({
     >
       <div className="mc-body" data-done={done || undefined}>
       <div className="form-grid" inert={done}>
+        <div className="field">
+          <label htmlFor="sdate">Started on</label>
+          <input id="sdate" type="date" className="inp num" value={started} max={date || today} onChange={(e) => setStarted(e.target.value)} />
+        </div>
         <div className="field">
           <label htmlFor="cdate">Finished on</label>
           <input id="cdate" type="date" className="inp num" value={date} max={today} onChange={(e) => setDate(e.target.value)} />

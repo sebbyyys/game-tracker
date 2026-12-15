@@ -106,6 +106,8 @@ export interface Playthrough {
   active: boolean;
   target: Target;
   startedOn: ISODate | null;
+  /** Paused: left out of the time-left total and of staleness warnings. */
+  onHold: boolean;
   /** Minutes already on the game's clock when tracking started. */
   clockStartMin: number;
   /** Total minutes on the game's clock (includes clockStartMin). */
@@ -123,6 +125,8 @@ export interface Completion {
   id: number;
   gameId: number;
   playthroughId: number | null;
+  /** When it was started; null when unknown. */
+  startedOn: ISODate | null;
   completedOn: ISODate;
   playedMin: number | null;
   score: number | null; // 1..10
@@ -196,6 +200,13 @@ export interface Settings {
   details: DetailsSettings;
   /** Steam keeps the tracker current (needs STEAM_API_KEY and STEAM_ID on the server). */
   steam: SteamSettings;
+  /** Now playing display options. */
+  playing: PlayingSettings;
+}
+
+export interface PlayingSettings {
+  /** Show "time left" numbers on Now playing and the dashboard. Default on. */
+  showTimeLeft: boolean;
 }
 
 export interface SteamSettings {

@@ -26,6 +26,7 @@ export const DEFAULT_SETTINGS: Settings = {
   prices: { excludedStores: [], region: "GB", shownStores: [], alertKeyshops: true },
   details: { autoFill: true },
   steam: { playtimeSync: "ask", wishlistSync: true },
+  playing: { showTimeLeft: true },
 };
 
 const nonNeg = z.number().finite().min(0);
@@ -63,6 +64,7 @@ export const settingsSchema = z
     steam: z
       .object({ playtimeSync: z.enum(["ask", "auto", "off"]).default("ask"), wishlistSync: z.boolean().default(true) })
       .default({ playtimeSync: "ask", wishlistSync: true }),
+    playing: z.object({ showTimeLeft: z.boolean().default(true) }).default({ showTimeLeft: true }),
   })
   .transform((s) => normalizeSettings(s));
 

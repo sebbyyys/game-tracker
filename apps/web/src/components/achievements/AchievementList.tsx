@@ -1,5 +1,5 @@
-import { Check, Gem, Lock, MoreHorizontal } from "lucide-react";
-import { memo, type CSSProperties } from "react";
+import { Check, ChevronDown, Gem, Lock, MoreHorizontal } from "lucide-react";
+import { memo, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { formatPercent, isRare } from "@gt/core";
 import { GameArt, type ArtGame } from "../GameArt.tsx";
 import { Icon } from "../ui.tsx";
@@ -68,19 +68,52 @@ const Row = memo(function Row({ a, isSel, onSelect, onToggle, onEdit, onMenu }: 
   );
 });
 
+/** Animated open/close. Rows are only mounted while open (and for the short close animation), so collapsed lists cost nothing. */
+function Collapse({ id, open, children }: { id: string; open: boolean; children: ReactNode }) {
+  const [mounted, setMounted] = useState(open);
+  const [shown, setShown] = useState(open);
+  useEffect(() => {
+    if (open) {
+      setMounted(true);
+      const r = requestAnimationFrame(() => requestAnimationFrame(() => setShown(true)));
+      return () => cancelAnimationFrame(r);
+    }
+    setShown(false);
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const t = setTimeout(() => setMounted(false), reduce ? 0 : 200);
+    return () => clearTimeout(t);
+  }, [open]);
+  return (
+    <div id={id} className={`ach-collapse${shown && open ? " open" : ""}`} inert={!open}>
+      <div className="ach-collapse-in">{mounted ? children : null}</div>
+    </div>
+  );
+}
+
 /** One block per game: art, progress, then its achievements. Locked ones are dimmed with a lock; rare ones (under 5%) get a gem and a gold tint. */
-export function AchievementList({ groups, title, selected, onSelect, onOpenGame, onToggle, onEdit, onMenu }: { selected: ReadonlySet<number>; onSelect: (id: number) => void; groups: AchGroup[]; title: (id: number) => string; onOpenGame: (id: number) => void; onToggle: (a: Achievement) => void; onEdit: (a: Achievement) => void; onMenu: (a: Achievement, anchor: HTMLElement) => void }) {
+export function AchievementList({ isOpen, onToggleGroup, groups, title, selected, onSelect, onOpenGame, onToggle, onEdit, onMenu }: { isOpen: (id: number) => boolean; onToggleGroup: (id: number) => void; selected: ReadonlySet<number>; onSelect: (id: number) => void; groups: AchGroup[]; title: (id: number) => string; onOpenGame: (id: number) => void; onToggle: (a: Achievement) => void; onEdit: (a: Achievement) => void; onMenu: (a: Achievement, anchor: HTMLElement) => void }) {
   return (
     <div className="ach-groups">
       {groups.map((g) => {
         const pct = g.items.length ? g.unlocked / g.items.length : 0;
         const done = g.unlocked === g.items.length && g.items.length > 0;
+        const open = isOpen(g.gameId);
+        const bodyId = `ach-body-${g.gameId}`;
         return (
-          <section key={g.gameId} className="pn ach-group flush" aria-label={`${title(g.gameId)} achievements`}>
-            <header className="ach-ghead">
+          <section key={g.gameId} className={`pn ach-group flush${open ? " is-open" : ""}`} aria-label={`${title(g.gameId)} achievements`}>
+            <header
+              className="ach-ghead"
+              onClick={(e) => {
+                if (!(e.target as HTMLElement).closest("button, a, input")) onToggleGroup(g.gameId);
+              }}>
               <GameArt game={g.game} />
               <div className="ach-gt">
-                <button type="button" className="rowlink" onClick={() => onOpenGame(g.gameId)}>{title(g.gameId)}</button>
+                <span className="ach-gtl">
+                  <button type="button" className="ach-chev" aria-expanded={open} aria-controls={bodyId} aria-label={`Achievements for ${title(g.gameId)}`} onClick={() => onToggleGroup(g.gameId)}>
+                    <Icon icon={ChevronDown} />
+                  </button>
+                  <button type="button" className="rowlink" onClick={() => onOpenGame(g.gameId)}>{title(g.gameId)}</button>
+                </span>
                 <span className="ach-gsub">
                   {g.unlocked} of {g.items.length} unlocked
                   {g.rare > 0 ? <span className="ach-rare-n"><Icon icon={Gem} />{g.rare} rare</span> : null}
@@ -91,11 +124,13 @@ export function AchievementList({ groups, title, selected, onSelect, onOpenGame,
               </span>
               <span className="ach-gpct">{done ? <Icon icon={Check} label="Complete" /> : formatPercent(pct)}</span>
             </header>
-            <ul className="ach-list">
-              {g.items.map((a) => (
-                <Row key={a.id} a={a} isSel={selected.has(a.id)} onSelect={onSelect} onToggle={onToggle} onEdit={onEdit} onMenu={onMenu} />
-              ))}
-            </ul>
+            <Collapse id={bodyId} open={open}>
+              <ul className="ach-list">
+                {g.items.map((a) => (
+                  <Row key={a.id} a={a} isSel={selected.has(a.id)} onSelect={onSelect} onToggle={onToggle} onEdit={onEdit} onMenu={onMenu} />
+                ))}
+              </ul>
+            </Collapse>
           </section>
         );
       })}

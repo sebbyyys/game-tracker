@@ -1,0 +1,198 @@
+/**
+ * Now playing: the three layouts and the shared editor (real dev app, AUTH_MODE=none or E2E_PASSWORD).
+ * Every change is undone afterwards through the activity log, so counts and the playing games end as they began.
+ */
+import { expect, test, type Page } from "@playwright/test";
+
+test.use({ viewport: { width: 1440, height: 900 } });
+test.describe.configure({ mode: "serial" });
+
+const H = { "x-gt-client": "1" };
+const iso = (daysAgo: number) => new Date(Date.now() - daysAgo * 86_400_000).toLocaleDateString("sv");
+
+interface Row {
+  game: { id: number; title: string };
+  playthrough: { id: number; startedOn: string | null; onHold: boolean; playedMin: number; hltbMainMin: number | null; hltbExtraMin: number | null; hltb100Min: number | null; target: string };
+  row: { targetMin: number | null; hoursLeftMin: number | null };
+}
+const view = async (page: Page) => (await (await page.request.get("api/views/playing")).json()) as { rows: Row[] };
+const counts = async (page: Page) => (await (await page.request.get("api/counts")).json()) as { backlog: number; playing: number; completed: number };
+const playedKey = (r: Row) => JSON.stringify([r.playthrough.id, r.playthrough.startedOn, r.playthrough.onHold, r.playthrough.playedMin, r.playthrough.hltbMainMin, r.playthrough.hltbExtraMin, r.playthrough.hltb100Min, r.playthrough.target]);
+
+let before: { counts: Awaited<ReturnType<typeof counts>>; playing: string[]; settings: unknown };
+const undo: number[] = [];
+
+test.beforeEach(async ({ page }) => {
+  undo.length = 0;
+  page.on("response", async (r) => {
+    if (r.request().method() === "GET" || !/\/api\//.test(r.url()) || /\/undo$/.test(r.url()) || !r.ok()) return;
+    try {
+      const j = (await r.json()) as { activityId?: number };
+      if (j.activityId) undo.push(j.activityId);
+    } catch {
+      /* not JSON */
+    }
+  });
+  await page.goto("./");
+  const status = await (await page.request.get("api/auth/status")).json();
+  if (status.authMode === "password" && !status.signedIn) {
+    test.skip(!process.env.E2E_PASSWORD, "Instance needs a password: set E2E_PASSWORD");
+    await page.getByLabel("Password").fill(process.env.E2E_PASSWORD!);
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(page.getByRole("heading", { name: "Dashboard", level: 1 })).toBeVisible();
+  }
+  if (!before) before = { counts: await counts(page), playing: (await view(page)).rows.map(playedKey), settings: (await (await page.request.get("api/settings")).json()).playing };
+});
+
+test.afterEach(async ({ page }) => {
+  await page.waitForTimeout(500); // let the last write's response be recorded
+  for (const id of [...undo].reverse()) await page.request.post(`api/activity/${id}/undo`, { headers: H });
+  const now = await view(page);
+  expect(now.rows.map(playedKey)).toEqual(before.playing);
+  expect(await counts(page)).toEqual(before.counts);
+  expect((await (await page.request.get("api/settings")).json()).playing).toEqual(before.settings);
+});
+
+const layout = (page: Page, name: "List" | "Two panes" | "Cards") => page.getByRole("button", { name: `${name} layout` });
+const editor = (page: Page, title: string) => page.getByRole("group", { name: `Edit ${title}`, exact: true });
+/** Opens the first game's editor in whichever layout is showing. */
+async function openFirst(page: Page, which: "List" | "Two panes" | "Cards", title: string) {
+  await page.evaluate((l) => localStorage.setItem("gt.playing.view", l === "List" ? "list" : l === "Cards" ? "cards" : "panes"), which);
+  await page.goto("playing");
+  if (which === "List") await page.locator("article", { hasText: title }).first().locator(".pl-head").click();
+  else if (which === "Two panes") await page.locator(".pp-item", { hasText: title }).click();
+  else await page.getByRole("button", { name: `Edit ${title}`, exact: true }).click();
+  await expect(editor(page, title)).toBeVisible();
+}
+
+test("switch between the three layouts, open the editor in each, and it survives a reload", async ({ page }) => {
+  const { rows } = await view(page);
+  const first = rows[0]!;
+  const title = first.game.title;
+  await page.goto("playing");
+  await expect(layout(page, "List")).toHaveAttribute("aria-pressed", "true");
+  for (const which of ["Two panes", "Cards", "List"] as const) {
+    await layout(page, which).click();
+    await expect(layout(page, which)).toHaveAttribute("aria-pressed", "true");
+    await page.reload();
+    await expect(layout(page, which)).toHaveAttribute("aria-pressed", "true");
+    await page.getByRole("heading", { name: "Now playing", level: 1 }).waitFor();
+  }
+  for (const which of ["List", "Two panes", "Cards"] as const) {
+    await openFirst(page, which, title);
+    await expect(page).toHaveURL(new RegExp(`open=${first.playthrough.id}`));
+    await page.reload();
+    await expect(editor(page, title)).toBeVisible(); // ?open= survives a reload
+    await expect(editor(page, title).getByLabel("Time left")).toBeVisible();
+  }
+  // Cards: Done flips back; List: Escape closes.
+  await page.getByRole("button", { name: "Done" }).click();
+  await expect(editor(page, title)).toBeHidden();
+  await openFirst(page, "List", title);
+  await page.keyboard.press("Escape");
+  await expect(editor(page, title)).toBeHidden();
+});
+
+test("keyboard: arrows move between rows, Enter opens, Escape closes", async ({ page }) => {
+  const { rows } = await view(page);
+  await page.evaluate(() => localStorage.setItem("gt.playing.view", "list"));
+  await page.goto("playing");
+  const heads = page.locator(".pl-head");
+  await heads.first().focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(heads.nth(1)).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("group", { name: /^Edit / })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("group", { name: /^Edit / })).toBeHidden();
+  expect(rows.length).toBeGreaterThan(1);
+});
+
+test("Time left is editable: it sets your own target time, and Use HowLongToBeat puts it back", async ({ page }) => {
+  const { rows } = await view(page);
+  const r = rows.find((x) => x.row.targetMin != null)!;
+  const field = { Main: "hltbMainMin", "Main+Extra": "hltbExtraMin", "100%": "hltb100Min" }[r.playthrough.target] as "hltbMainMin";
+  await openFirst(page, "List", r.game.title);
+  const ed = editor(page, r.game.title);
+  await expect(ed.getByText("From HowLongToBeat.")).toBeVisible();
+  const left = ed.getByLabel("Time left");
+  await left.fill("2h");
+  await left.press("Enter");
+  await expect(ed.getByText("Your own time.")).toBeVisible();
+  const after = (await view(page)).rows.find((x) => x.playthrough.id === r.playthrough.id)!;
+  expect(after.playthrough[field]).toBe(r.playthrough.playedMin + 120);
+  expect(after.row.hoursLeftMin).toBe(120);
+  await expect(ed.getByLabel("Time left")).toHaveValue("2h 00m");
+  // Bad input: a message, nothing saved.
+  await left.fill("soon");
+  await left.press("Enter");
+  await expect(ed.locator(".hint.bad")).toBeVisible();
+  expect((await view(page)).rows.find((x) => x.playthrough.id === r.playthrough.id)!.playthrough[field]).toBe(r.playthrough.playedMin + 120);
+  await left.press("Escape");
+  await ed.getByRole("button", { name: "Use HowLongToBeat" }).click();
+  await expect(ed.getByText("From HowLongToBeat.")).toBeVisible();
+  expect((await view(page)).rows.find((x) => x.playthrough.id === r.playthrough.id)!.playthrough[field]).toBeNull();
+});
+
+test("Started on can be changed", async ({ page }) => {
+  const { rows } = await view(page);
+  const r = rows[0]!;
+  await openFirst(page, "Two panes", r.game.title);
+  const day = iso(3);
+  await editor(page, r.game.title).getByLabel("Started on").fill(day);
+  await expect.poll(async () => (await view(page)).rows.find((x) => x.playthrough.id === r.playthrough.id)!.playthrough.startedOn).toBe(day);
+});
+
+test("On hold moves a game to the On hold group and out of the header total", async ({ page }) => {
+  const { rows } = await view(page);
+  const r = rows.find((x) => x.row.hoursLeftMin != null)!;
+  await openFirst(page, "List", r.game.title);
+  const sub = page.locator(".page-head p");
+  await expect(sub).toContainText(`${rows.length} games`);
+  await expect(sub).not.toContainText("on hold");
+  await editor(page, r.game.title).getByRole("switch", { name: "On hold" }).click();
+  await expect(page.getByRole("heading", { name: "On hold", level: 2 })).toBeVisible();
+  await expect(sub).toContainText(`${rows.length - 1} games`);
+  await expect(sub).toContainText("1 on hold");
+  // The held game is the last one in the list.
+  await expect(page.locator(".pl-item").last()).toContainText(r.game.title);
+  await editor(page, r.game.title).getByRole("switch", { name: "On hold" }).click();
+  await expect(page.getByRole("heading", { name: "On hold", level: 2 })).toBeHidden();
+  await expect(sub).not.toContainText("on hold");
+});
+
+test("a session can be added and deleted", async ({ page }) => {
+  const { rows } = await view(page);
+  const r = rows[0]!;
+  const sessions = async () => ((await (await page.request.get(`api/sessions?gameId=${r.game.id}`)).json()) as { playthroughId: number }[]).filter((s) => s.playthroughId === r.playthrough.id).length;
+  const n = await sessions();
+  await openFirst(page, "Cards", r.game.title);
+  const ed = editor(page, r.game.title);
+  await ed.getByRole("group", { name: `Add time to ${r.game.title}` }).getByRole("button", { name: `Add 30m to ${r.game.title}` }).click();
+  await expect(ed.getByRole("list", { name: /^Sessions for / }).getByRole("listitem")).toHaveCount(n + 1);
+  expect(await sessions()).toBe(n + 1);
+  await ed.getByRole("button", { name: /^Delete 0h 30m session/ }).first().click();
+  await expect(ed.getByRole("listitem")).toHaveCount(n);
+  expect(await sessions()).toBe(n);
+});
+
+test("hiding time left removes it from the page, the editor and the dashboard", async ({ page }) => {
+  const { rows } = await view(page);
+  const r = rows[0]!;
+  await openFirst(page, "List", r.game.title);
+  const sub = page.locator(".page-head p");
+  await expect(sub).toContainText("left between them");
+  await page.getByRole("switch", { name: "Show time left" }).click();
+  await expect(page.getByRole("switch", { name: "Show time left" })).not.toBeChecked();
+  await expect(sub).not.toContainText("left between them");
+  await expect(sub).toContainText(`${rows.length} games`);
+  await expect(editor(page, r.game.title).getByLabel("Time left")).toHaveCount(0);
+  await expect(page.locator(".pl-left")).toHaveCount(0);
+  await page.goto("./");
+  await expect(page.locator(".pband .pr").first()).toBeVisible();
+  await expect(page.locator(".pband .pr-left")).toHaveCount(0);
+  await expect(page.locator(".pband .sum")).not.toContainText("left between");
+  await page.goto("playing");
+  await page.getByRole("switch", { name: "Show time left" }).click();
+  await expect(page.locator(".page-head p")).toContainText("left between them");
+});

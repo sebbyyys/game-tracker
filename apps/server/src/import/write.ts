@@ -99,7 +99,7 @@ const GAME_FILL_FIELDS = [
   "hltbUrl",
 ] as const;
 const PLAYTHROUGH_FILL_FIELDS = ["startedOn", "currentArea", "lastPlayedOn", "notes", "hltbMainMin", "hltbExtraMin", "hltb100Min"] as const;
-const COMPLETION_FILL_FIELDS = ["playedMin", "score", "hundredPercent", "recommend", "notes", "hltbMainMin"] as const;
+const COMPLETION_FILL_FIELDS = ["startedOn", "playedMin", "score", "hundredPercent", "recommend", "notes", "hltbMainMin"] as const;
 const ACHIEVEMENT_FILL_FIELDS = ["description", "unlockedOn", "rarityPct", "notes"] as const;
 const LOOKUP_FILL_FIELDS = ["hltbMainMin", "hltbExtraMin", "hltb100Min", "matchedAs", "matchPct", "notes"] as const;
 

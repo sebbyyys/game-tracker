@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, Upload } from "lucide-react";
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Dialog } from "../Dialog.tsx";
 import { Icon } from "../ui.tsx";
 import { api, BASE, type Mutation } from "../../lib/api.ts";
@@ -123,7 +123,7 @@ interface Plan {
   rowWarnings?: string[];
 }
 
-function ImportCard({ title, help, endpoint, field, multiple, accept, withSettings }: { title: string; help: string; endpoint: string; field: string; multiple?: boolean; accept: string; withSettings?: boolean }) {
+function ImportCard({ title, help, endpoint, field, multiple, accept, withSettings, extra }: { title: string; help: string; endpoint: string; field: string; multiple?: boolean; accept: string; withSettings?: boolean; extra?: ReactNode }) {
   const qc = useQueryClient();
   const ref = useRef<HTMLInputElement>(null);
   const [files, setFiles] = useState<File[]>([]);
@@ -173,6 +173,7 @@ function ImportCard({ title, help, endpoint, field, multiple, accept, withSettin
     <div className="st-block">
       <h3>{title}</h3>
       <p className="muted">{help}</p>
+      {extra}
       <input ref={ref} type="file" multiple={multiple} accept={accept} aria-label={title} className="st-file" onChange={(e) => { setFiles([...(e.target.files ?? [])]); setErr(null); }} />
       <div className="st-opts">
         <div className="seg-ctl lg" role="group" aria-label="Import mode" style={{ marginLeft: 0 }}>
@@ -244,12 +245,41 @@ function ImportCard({ title, help, endpoint, field, multiple, accept, withSettin
   );
 }
 
+const CSV_TEMPLATES: [label: string, file: string][] = [
+  ["Backlog", "backlog.csv"],
+  ["Now Playing", "now-playing.csv"],
+  ["Completed", "completed.csv"],
+  ["Achievements", "achievements.csv"],
+  ["Lookup", "lookup.csv"],
+];
+
+function TemplateLinks() {
+  return (
+    <div className="st-template">
+      <a className="btn" href={dl("/api/import/template.xlsx")} download>
+        <Icon icon={Download} />
+        Download Excel template
+      </a>
+      <p className="hint">Fill in the tabs you need, delete the example rows, then import it here.</p>
+      <p className="hint st-template-csv">
+        CSV templates:{" "}
+        {CSV_TEMPLATES.map(([label, file], i) => (
+          <span key={file}>
+            {i > 0 ? ", " : ""}
+            <a href={dl(`/api/import/template/${file}`)} download>{label}</a>
+          </span>
+        ))}
+      </p>
+    </div>
+  );
+}
+
 export function ImportSection() {
   return (
     <Section id="import" title="Import" help="Bring in data from the old spreadsheet or from Playnite. You see a plan first and nothing changes until you confirm.">
       <div className="st-cards">
         <ImportCard title="seed-data.json" help="The JSON export of the spreadsheet." endpoint="/api/import/seed" field="file" accept=".json,application/json" withSettings />
-        <ImportCard title="Sheet export" help="One .xlsx file, or one .csv per tab (named after the tab)." endpoint="/api/import/sheet" field="files" multiple accept=".xlsx,.csv" />
+        <ImportCard title="Sheet export" help="One .xlsx file, or one .csv per tab (named after the tab)." endpoint="/api/import/sheet" field="files" multiple accept=".xlsx,.csv" extra={<TemplateLinks />} />
       </div>
       <PlayniteImport />
       <StartFresh />

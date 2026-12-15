@@ -1,0 +1,48 @@
+/**
+ * Every dashboard panel, in the default order. This list is the registry: the layout (order, hidden panels) is saved
+ * against these ids, and the page draws whatever is visible.
+ *
+ * To add a chart: add a line here (id, title, kind, defaultVisible) and its component to CHART_PANELS in ChartPanels.tsx.
+ * Charts you add should be defaultVisible: false so the dashboard stays as it was until someone turns them on.
+ * Ids are saved in localStorage, so never rename one.
+ */
+export type PanelKind =
+  /** Full width, on its own row. */
+  | "block"
+  /** Part of the goal row: the goal on the left, the others stacked beside it. */
+  | "mid"
+  /** A card in the column grid under the sessions. */
+  | "card";
+
+export interface PanelDef {
+  id: string;
+  title: string;
+  kind: PanelKind;
+  defaultVisible: boolean;
+}
+
+export const PANELS: readonly PanelDef[] = [
+  { id: "suggestions", title: "Suggestions", kind: "block", defaultVisible: true },
+  { id: "nowplaying", title: "Now playing", kind: "block", defaultVisible: true },
+  { id: "goal", title: "Yearly goal", kind: "mid", defaultVisible: true },
+  { id: "finished", title: "Finished", kind: "mid", defaultVisible: true },
+  { id: "backlog", title: "Backlog", kind: "mid", defaultVisible: true },
+  { id: "sessions", title: "Play sessions", kind: "block", defaultVisible: true },
+  { id: "heatmap", title: "Play calendar", kind: "block", defaultVisible: false },
+  { id: "upnext", title: "Up next", kind: "card", defaultVisible: true },
+  { id: "recent", title: "Recently finished", kind: "card", defaultVisible: true },
+  { id: "breakdown", title: "Backlog breakdown", kind: "card", defaultVisible: true },
+  { id: "scores", title: "Scores", kind: "card", defaultVisible: true },
+  { id: "platform", title: "Finished by platform", kind: "card", defaultVisible: true },
+  { id: "facts", title: "Quick facts", kind: "card", defaultVisible: true },
+  { id: "hoursweek", title: "Hours played per week", kind: "card", defaultVisible: false },
+  { id: "startedfinished", title: "Started and finished per month", kind: "card", defaultVisible: false },
+  { id: "scorespread", title: "Score spread", kind: "card", defaultVisible: false },
+  { id: "backlogtime", title: "Backlog size over time", kind: "card", defaultVisible: false },
+  { id: "platformsplayed", title: "Platforms of games played", kind: "card", defaultVisible: false },
+  { id: "timeline", title: "Play timeline", kind: "block", defaultVisible: true },
+  { id: "timeToFinish", title: "Time to finish", kind: "card", defaultVisible: false },
+  { id: "comingsoon", title: "Coming soon", kind: "block", defaultVisible: true },
+];
+
+export const PANEL_BY_ID: ReadonlyMap<string, PanelDef> = new Map(PANELS.map((p) => [p.id, p]));

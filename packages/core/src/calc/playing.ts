@@ -1,4 +1,5 @@
 import { addDays, daysBetween } from "../dates.ts";
+import { formatDuration } from "../durations.ts";
 import type { Game, Playthrough, Settings, Target } from "../types.ts";
 
 /** Now Playing table row for one active playthrough. All durations in minutes. */
@@ -9,6 +10,7 @@ export interface PlayingRow {
   platform: string | null;
   target: Target;
   startedOn: string | null;
+  onHold: boolean;
   lastPlayedOn: string | null;
   currentArea: string | null;
   clockStartMin: number;
@@ -48,6 +50,7 @@ export function targetMinutes(pt: Playthrough, game: Game): number | null {
  * - progress = played / target (≤ 1), null without a target > 0
  * - hoursLeftMin = max(0, target − played), null without a target
  * - daysActive = today − startedOn; daysSincePlayed = today − lastPlayedOn
+ * - on-hold rows are never stale (and callers leave them out of time-left totals)
  * - stale when daysSincePlayed ≥ staleAfterDays, or, never played yet, when daysActive ≥ staleAfterDays
  * - paceMinPerWeek = (played − clockStart) / daysActive × 7; null when daysActive ≤ 0 or nothing played since start
  * - estFinish = today + ceil(hoursLeft / pace × 7) days; today when nothing is left; null when pace or target unknown
@@ -59,7 +62,7 @@ export function playingRow(pt: Playthrough, game: Game, settings: Settings, toda
   const daysActive = pt.startedOn === null ? null : daysBetween(pt.startedOn, today);
   const daysSincePlayed = pt.lastPlayedOn === null ? null : daysBetween(pt.lastPlayedOn, today);
   const idleDays = daysSincePlayed ?? daysActive;
-  const stale = idleDays !== null && idleDays >= settings.staleAfterDays;
+  const stale = !pt.onHold && idleDays !== null && idleDays >= settings.staleAfterDays;
 
   const trackedMin = pt.playedMin - pt.clockStartMin;
   const paceMinPerWeek = daysActive === null || daysActive <= 0 || trackedMin <= 0 ? null : (trackedMin / daysActive) * 7;
@@ -77,6 +80,7 @@ export function playingRow(pt: Playthrough, game: Game, settings: Settings, toda
     platform: game.platform,
     target: pt.target,
     startedOn: pt.startedOn,
+    onHold: pt.onHold,
     lastPlayedOn: pt.lastPlayedOn,
     currentArea: pt.currentArea,
     clockStartMin: pt.clockStartMin,
@@ -90,4 +94,41 @@ export function playingRow(pt: Playthrough, game: Game, settings: Settings, toda
     paceMinPerWeek,
     estFinish,
   };
+}
+
+/** The playthrough field that holds the own-time override for a target (the PATCH body names). */
+export const TARGET_OVERRIDE_FIELD = { Main: "hltbMain", "Main+Extra": "hltbExtra", "100%": "hltb100" } as const satisfies Record<Target, string>;
+
+/**
+ * Editing "time left" sets the playthrough's own target time to what is already played plus what is left,
+ * so the left time reads back as entered. Null when the result would be a zero-length target.
+ */
+export function targetFromTimeLeft(playedMin: number, timeLeftMin: number): number | null {
+  const target = Math.round(playedMin) + Math.round(timeLeftMin);
+  return target > 0 ? target : null;
+}
+
+/** Counts and time left for a Now playing list. Games on hold are counted apart and never add to the time left. */
+export function playingTotals(rows: readonly Pick<PlayingRow, "onHold" | "hoursLeftMin">[]): { active: number; onHold: number; leftMin: number } {
+  let active = 0;
+  let onHold = 0;
+  let leftMin = 0;
+  for (const r of rows) {
+    if (r.onHold) onHold++;
+    else {
+      active++;
+      leftMin += r.hoursLeftMin ?? 0;
+    }
+  }
+  return { active, onHold, leftMin };
+}
+
+/** "3 games, 12h 05m left between them, 1 on hold". Without `showTimeLeft` the time is left out. */
+export function playingSummary(rows: readonly Pick<PlayingRow, "onHold" | "hoursLeftMin">[], showTimeLeft = true): string {
+  const t = playingTotals(rows);
+  if (rows.length === 0) return "Nothing on the go.";
+  const parts = [`${t.active} ${t.active === 1 ? "game" : "games"}`];
+  if (showTimeLeft && t.active > 0) parts[0] += `, ${formatDuration(t.leftMin)} left between them`;
+  if (t.onHold > 0) parts.push(`${t.onHold} on hold`);
+  return parts.join(", ");
 }

@@ -18,6 +18,19 @@ function CompletionReview({ d }: { d: DrawerData }) {
     <div className="dw-sec">
       <p className="dw-note">Your review of the playthrough finished on {niceDate(c.completedOn)}.</p>
       <div className="field">
+        <label htmlFor="rv-started">Started on</label>
+        <input
+          id="rv-started"
+          type="date"
+          className="inp num"
+          value={c.startedOn ?? ""}
+          max={c.completedOn}
+          disabled={busy}
+          onChange={(e) => void patch({ startedOn: e.target.value || null }, "Start date")}
+        />
+        <span className="hint">{c.startedOn ? "When you started this playthrough." : "Not set. Add it to see how many days it took."}</span>
+      </div>
+      <div className="field">
         <span className="lbl" id="rv-score">
           Score
         </span>

@@ -77,9 +77,10 @@ export const optimisticAddSession =
         },
       );
       qc.setQueriesData<Dashboard>({ queryKey: ["data", "stats"] }, (old) => {
-        if (!old || !old.nowPlaying.some((r) => r.playthroughId === playthroughId)) return old;
+        // Other cached "stats" responses (charts) have no nowPlaying list.
+        if (!old || !Array.isArray(old.nowPlaying) || !old.nowPlaying.some((r) => r.playthroughId === playthroughId)) return old;
         const nowPlaying = old.nowPlaying.map((r) => (r.playthroughId === playthroughId ? bump(r, minutes, old.today) : r));
-        const left = nowPlaying.reduce((a, r) => a + (r.hoursLeftMin ?? 0), 0);
+        const left = nowPlaying.reduce((a, r) => a + (r.onHold ? 0 : (r.hoursLeftMin ?? 0)), 0);
         return {
           ...old,
           nowPlaying,

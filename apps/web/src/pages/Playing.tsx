@@ -1,30 +1,49 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useMemo } from "react";
-import { formatDuration } from "@gt/core";
+import { playingSummary } from "@gt/core";
+import { Switch } from "../components/playing/fields.tsx";
+import { LayoutSwitcher, useOpenParam, usePlayLayout } from "../components/playing/layoutBits.tsx";
 import { useFirstVisit } from "../components/playing/motion.tsx";
 import { readHint, SORTS, sortPlaying, usePlaySort, writeHint, type PlaySort } from "../components/playing/order.ts";
-import { PlayRow, PlayRowSkeleton, type PlayingItem } from "../components/playing/PlayRow.tsx";
+import { CardsLayout, ListLayout, PanesLayout } from "../components/playing/PlayLayouts.tsx";
+import { type PlayingItem, useShowTimeLeft } from "../components/playing/parts.tsx";
 import { PickButton, PickRoute } from "../components/pick/PickRoute.tsx";
-import { EmptyState, ErrorState, PageHead } from "../components/ui.tsx";
-import { usePlaying } from "../lib/queries.ts";
-import "../styles/playing.css";
 import { Select } from "../components/Select.tsx";
+import { EmptyState, ErrorState, PageHead, Skel } from "../components/ui.tsx";
+import { useRunAction } from "../lib/actions.ts";
+import { api, type Mutation } from "../lib/api.ts";
+import { usePlaying, useSettings } from "../lib/queries.ts";
+import type { Settings } from "../lib/types.ts";
+import "../styles/playing.css";
+import "../styles/playing-page.css";
 
-/** Now playing: one list, one sort order. Each row has everything about the game and its "+ time" buttons. */
+
+/**
+ * Now playing: the games on the go in one of three layouts (list, two panes, cards), all sharing one editor.
+ * The open game is kept in the URL (`?open=<playthroughId>`). Games on hold sit last, dimmed, and stay out of the time-left total.
+ */
 export function PlayingPage() {
   const q = usePlaying();
+  const settings = useSettings();
+  const showLeft = useShowTimeLeft();
+  const { run } = useRunAction();
   const [sort, setSort] = usePlaySort();
+  const [layout, setLayout] = usePlayLayout();
+  const [openId, setOpen] = useOpenParam();
   const first = useFirstVisit("playing");
   const rows = q.data?.rows;
-  const sorted = useMemo(() => (rows ? sortPlaying(rows as PlayingItem[], sort) : []), [rows, sort]);
   const hint = useMemo(readHint, []).playing;
   useEffect(() => {
     if (rows) writeHint({ playing: rows.length });
   }, [rows?.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const left = rows?.reduce((s, r) => s + (r.row.hoursLeftMin ?? 0), 0) ?? 0;
+  const sorted = useMemo(() => (rows ? sortPlaying(rows as PlayingItem[], sort) : []), [rows, sort]);
+  const active = useMemo(() => sorted.filter((i) => !i.row.onHold), [sorted]);
+  const held = useMemo(() => sorted.filter((i) => i.row.onHold), [sorted]);
+  const ready = !!rows && !settings.isPending;
+
   // While loading, an invisible line of the usual length keeps the header wrapping as it will once loaded.
-  const sub = !rows ? <span aria-hidden="true" style={{ visibility: "hidden" }}>{`${Math.max(hint, 1)} games, 00h 00m left between them`}</span> : rows.length === 0 ? "Nothing on the go." : `${rows.length} ${rows.length === 1 ? "game" : "games"}, ${formatDuration(left)} left between them`;
+  const sub = !ready ? <span aria-hidden="true" style={{ visibility: "hidden" }}>{`${Math.max(hint, 1)} games, 00h 00m left between them`}</span> : playingSummary(rows.map((r) => r.row), showLeft);
 
   if (q.isError)
     return (
@@ -34,14 +53,24 @@ export function PlayingPage() {
       </>
     );
 
+  const setShowLeft = (v: boolean) =>
+    void run(() => api<Mutation<Settings>>("/api/settings", { method: "PUT", json: { playing: { showTimeLeft: v } } }), v ? "Time left is showing again." : "Time left is hidden.");
+
+  const props = { active, held, today: q.data?.today ?? "", openId, setOpen, showLeft, enter: first };
   return (
     <>
       <PageHead title="Now playing" sub={sub}>
-        {(rows ? rows.length > 1 : hint > 1) ? (
-          <label className="play-sort">
-            <span>Sort</span>
-            <Select className="sm" fit="min" aria-label="Sort" disabled={!rows} value={sort} onChange={(v) => setSort(v as PlaySort)} options={SORTS.map((s) => ({ value: s.value, label: s.label }))} />
-          </label>
+        {rows && rows.length > 0 ? (
+          <>
+            <LayoutSwitcher value={layout} onChange={setLayout} />
+            {rows.length > 1 ? (
+              <label className="play-sort">
+                <span>Sort</span>
+                <Select className="sm" fit="min" aria-label="Sort" value={sort} onChange={(v) => setSort(v as PlaySort)} options={SORTS.map((s) => ({ value: s.value, label: s.label }))} />
+              </label>
+            ) : null}
+            <Switch label="Show time left" checked={showLeft} onChange={setShowLeft} />
+          </>
         ) : null}
         <PickButton primary />
       </PageHead>
@@ -59,14 +88,29 @@ export function PlayingPage() {
             Start a game from the backlog and it will show up here.
           </EmptyState>
         </div>
+      ) : !ready ? (
+        <div className="pl-list sk" aria-busy="true" aria-label="Loading the games on the go">
+          {Array.from({ length: Math.min(Math.max(hint, 1), 8) }, (_, i) => (
+            <div className="pl-item" key={i}>
+              <div className="pl-row">
+                <div className="pl-head">
+                  <Skel w={96} h={45} r={4} />
+                  <span className="pl-main">
+                    <Skel w="45%" h={20} />
+                    <Skel w="30%" h={14} style={{ marginTop: 6 }} />
+                    <Skel h={6} r={3} style={{ marginTop: 10 }} />
+                  </span>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : layout === "panes" ? (
+        <PanesLayout {...props} />
+      ) : layout === "cards" ? (
+        <CardsLayout {...props} />
       ) : (
-        <section className="pband page" aria-label="Games on the go" aria-busy={!rows || undefined}>
-          <div className={`pr-list${first && rows ? " stagger" : ""}`}>
-            {rows
-              ? sorted.map((item) => <PlayRow key={item.playthrough.id} item={item} today={q.data!.today} variant="page" enter={first} />)
-              : Array.from({ length: Math.min(Math.max(hint, 1), 8) }, (_, i) => <PlayRowSkeleton key={i} variant="page" />)}
-          </div>
-        </section>
+        <ListLayout {...props} />
       )}
     </>
   );

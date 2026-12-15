@@ -72,7 +72,7 @@ export const actions = {
     tag(api<Mutation<{ game: Game; playthrough: Playthrough }>>(`/api/games/${gameId}/start`, { method: "POST", json: body }), { skip: SKIP.lifecycle }),
   complete: (
     gameId: number,
-    body: { completedOn?: string; played?: number; score?: number | null; hundredPercent?: boolean; recommend?: Recommend | null; notes?: string | null },
+    body: { startedOn?: string | null; completedOn?: string; played?: number; score?: number | null; hundredPercent?: boolean; recommend?: Recommend | null; notes?: string | null },
   ) => tag(api<Mutation<{ game: Game; completion: Completion }>>(`/api/games/${gameId}/complete`, { method: "POST", json: body }), { skip: SKIP.lifecycle }),
   toBacklog: (gameId: number) => tag(api<Mutation<{ game: Game }>>(`/api/games/${gameId}/backlog`, { method: "POST" }), { skip: SKIP.lifecycle }),
   updateGame: (gameId: number, patch: Record<string, unknown>) =>

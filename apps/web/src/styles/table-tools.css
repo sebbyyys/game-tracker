@@ -1,0 +1,12 @@
+/* Columns popover and Export button (components/table/TableTools.tsx). The popover itself reuses .menu, .opt, .mh and .mf. */
+.tt { display: inline-flex; gap: var(--s-2); align-items: center; }
+.btn.tt-on { border-color: var(--line3); }
+.menu .tt-list { max-height: min(60vh, 420px); overflow: auto; min-width: 250px; }
+.menu .tt-row { display: flex; align-items: center; gap: 2px; }
+.menu .tt-row .tt-lbl { flex: 1; min-width: 0; cursor: pointer; }
+.menu .tt-row .ibtn2 { width: 28px; height: 28px; }
+.menu .tt-row .ibtn2:disabled { opacity: .3; }
+.menu .tt-fixed { opacity: .6; cursor: default; }
+.menu .tt-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu .mf { gap: var(--s-2); }
+@media (max-width: 760px) { .menu .tt-row .ibtn2 { width: 40px; height: 40px; } }

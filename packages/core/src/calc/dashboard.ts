@@ -284,7 +284,7 @@ export function computeDashboard(data: TrackerData, settings: Settings, today: s
     },
     nowPlaying: {
       value: playing.length,
-      hoursLeftMin: sum(nowPlaying.map((r) => r.hoursLeftMin).filter(nonNull)),
+      hoursLeftMin: sum(nowPlaying.filter((r) => !r.onHold).map((r) => r.hoursLeftMin).filter(nonNull)),
     },
     completedAllTime: {
       value: completedGames.length,

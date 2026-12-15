@@ -1,0 +1,43 @@
+/* Play timeline (dashboard). Tokens only. Fill style carries the state as well as the hue: solid, fading, hatched. */
+.tl-legend { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-4); margin: 0 0 var(--s-2); padding: 0; list-style: none; font-size: var(--fs-sm); color: var(--text2); }
+.tl-legend li { display: inline-flex; align-items: center; gap: var(--s-2); }
+.tl-sw { width: 22px; height: 10px; border-radius: 5px; flex: none; }
+.tl-sw.finished, .tl-bar.finished { background: var(--h-done); }
+.tl-sw.playing, .tl-bar.playing { background: linear-gradient(90deg, var(--h-play) 0, var(--h-play) 45%, color-mix(in srgb, var(--h-play) 12%, transparent) 100%); }
+.tl-sw.onHold, .tl-bar.onHold { background: repeating-linear-gradient(135deg, var(--warn) 0 3px, transparent 3px 6px); box-shadow: inset 0 0 0 1px var(--warn); }
+.tl-sw.today { width: 0; height: 12px; border-radius: 0; border-left: 2px dashed var(--text2); }
+
+.tl-scroll { max-height: 440px; overflow: auto; border-radius: var(--r-sm); }
+.tl-grid { --tl-lw: 160px; min-width: 640px; display: flex; flex-direction: column; position: relative; }
+.tl-lines { position: absolute; top: 22px; bottom: 0; left: var(--tl-lw); right: 0; pointer-events: none; z-index: 1; }
+.tl-line { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--line); }
+.tl-row { display: grid; grid-template-columns: var(--tl-lw) minmax(0, 1fr); align-items: center; height: 24px; }
+.tl-row:not(.tl-head):hover { background: var(--hover); }
+.tl-head { position: sticky; top: 0; z-index: 3; background: var(--panel); height: 22px; border-bottom: 1px solid var(--line); }
+.tl-title { position: sticky; left: 0; z-index: 4; background: inherit; background-color: var(--panel); padding: 0 var(--s-2) 0 0; border: 0; text-align: left; font: inherit; font-size: var(--fs-sm); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; height: 100%; }
+.tl-row:not(.tl-head):hover .tl-title { background-color: var(--hover); }
+.tl-title:hover { text-decoration: underline; }
+.tl-title:focus-visible, .tl-bar:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.tl-head .tl-title { cursor: default; }
+.tl-track { position: relative; height: 100%; z-index: 2; }
+.tl-tick { position: absolute; top: 3px; padding-left: 4px; font-size: var(--fs-xs); color: var(--text3); border-left: 1px solid var(--line2); line-height: 16px; }
+.tl-today { position: absolute; top: 0; bottom: 0; z-index: 2; width: 0; border-left: 2px dashed var(--text2); opacity: .7; pointer-events: none; }
+.tl-bar { position: absolute; top: 7px; height: 10px; min-width: 8px; padding: 0; border: 0; border-radius: 5px; cursor: pointer; }
+.tl-bar.cs { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.tl-bar.ce { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.tl-bar.unk { width: 10px !important; min-width: 10px; height: 10px; border-radius: 50%; margin-left: -4px; }
+.tl-more { margin: var(--s-2) 0 0; color: var(--text3); font-size: var(--fs-xs); }
+
+@media (max-width: 640px) {
+  .tl-grid { --tl-lw: 112px; min-width: 720px; }
+}
+@media (pointer: coarse) {
+  .tl-row { height: 32px; }
+  .tl-bar { top: 11px; }
+}
+.tl-link { border: 0; background: none; padding: 0; font: inherit; color: var(--text); text-align: left; cursor: pointer; }
+.tl-link:hover { text-decoration: underline; }
+.tl-link:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--r-sm); }
+.chart-card .sel.tl-sel { width: 160px; flex: none; margin-left: auto; }
+.chart-card .tl-sel + .seg-ctl { margin-left: 0; }
+.chart-body:has(.tl) { min-height: 0; }

@@ -181,6 +181,7 @@ const playthroughRow = z.object({
   active: z.boolean(),
   target: z.enum(TARGETS),
   startedOn: isoDate.nullable(),
+  onHold: z.boolean().optional(), // absent in backups made before on-hold existed
   clockStartMin: z.number().int().min(0),
   playedMin: z.number().int().min(0),
   currentArea: text,
@@ -205,6 +206,7 @@ const completionRow = z.object({
   id,
   gameId: id,
   playthroughId: id.nullable(),
+  startedOn: isoDate.nullable().optional(), // absent in backups made before start dates on completions
   completedOn: isoDate,
   playedMin: mins,
   score: z.number().int().min(1).max(10).nullable(),

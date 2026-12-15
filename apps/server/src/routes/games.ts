@@ -125,6 +125,7 @@ const StartBody = z
   .openapi("StartPlaying");
 
 const CompletionFields = {
+  startedOn: IsoDate.nullable().openapi({ description: "When you started it; must not be after completedOn. Marking complete defaults to the playthrough's start." }),
   completedOn: IsoDate,
   played: NullableDurationInput,
   playedMin: NullableDurationInput.openapi({ description: "Alias of `played`." }),
@@ -146,6 +147,7 @@ const PlaythroughPatchBody = z
   .object({
     target: z.enum(TARGETS),
     startedOn: IsoDate.nullable(),
+    onHold: z.boolean().openapi({ description: "Paused. Left out of the time-left total and of staleness warnings." }),
     clockStart: DurationInput,
     clockStartMin: DurationInput.openapi({ description: "Alias of `clockStart`." }),
     played: DurationInput.openapi({ description: "Total time on the game's clock (includes clockStart)" }),

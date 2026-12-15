@@ -6,7 +6,7 @@
 .ach-q .inp { padding-left: 34px; }
 .ach-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(560px, 100%), 1fr)); gap: var(--gap); align-items: start; }
 .ach-group { content-visibility: auto; contain-intrinsic-size: auto 240px; }
-.ach-ghead { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(80px, 160px) 44px; align-items: center; gap: var(--s-3); padding: var(--s-3) var(--pad-panel); border-bottom: 1px solid var(--line); }
+.ach-ghead { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(80px, 160px) 44px; align-items: center; gap: var(--s-3); padding: var(--s-3) var(--pad-panel); }
 .ach-gt { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
 .ach-gt .rowlink { font: 600 var(--fs-h3)/1.25 var(--ui); }
 .ach-gsub { display: inline-flex; align-items: center; gap: var(--s-3); color: var(--text2); font-size: var(--fs-xs); }
@@ -75,4 +75,24 @@
   .ach-rar { grid-area: r; justify-content: flex-start; font-size: var(--fs-xs); }
   .ach-rbar, .ach-when { display: none; }
   .ach-row > .ibtn2 { grid-area: m; }
+}
+/* Collapsible groups: rows are unmounted when closed; the wrapper animates its height. */
+.ach-tools .btn { display: inline-flex; grid-template-columns: none; column-gap: 0; }
+.ach-tools > .muted { white-space: nowrap; }
+.ach-tools { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); margin: calc(var(--s-1) * -1) 0 var(--gap); font-size: var(--fs-sm); }
+.ach-gtl { display: flex; align-items: center; gap: var(--s-1); min-width: 0; margin-left: calc(var(--s-1) * -1); }
+.ach-gtl .rowlink { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.ach-chev { position: relative; flex: none; width: 28px; height: 28px; display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--r-sm); background: none; color: var(--text2); cursor: pointer; }
+.ach-chev::after { content: ""; position: absolute; inset: -8px; }
+.ach-chev:hover { background: var(--hover); color: var(--text); }
+.ach-chev:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.ach-chev svg.i { transition: rotate var(--dur-base) var(--ease-out); rotate: -90deg; }
+.ach-chev[aria-expanded="true"] svg.i { rotate: 0deg; }
+.ach-ghead { cursor: pointer; border-bottom: 1px solid transparent; transition: border-color var(--dur-base) var(--ease-out); }
+.ach-group.is-open .ach-ghead { border-bottom-color: var(--line); }
+.ach-collapse { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--dur-base) var(--ease-out); }
+.ach-collapse.open { grid-template-rows: 1fr; }
+.ach-collapse-in { min-height: 0; overflow: hidden; }
+@media (prefers-reduced-motion: reduce) {
+  .ach-collapse, .ach-ghead, .ach-chev svg.i { transition: none; }
 }

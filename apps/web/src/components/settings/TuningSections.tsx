@@ -22,7 +22,7 @@ function useSlice<T>(id: string, label: string, d: ReturnType<typeof useDraft<T>
 const bad = (what: string) => `Enter a number for ${what}.`;
 
 export function GoalsSection({ s }: { s: Settings }) {
-  const src = { yearlyGoal: String(s.yearlyGoal), hoursPerWeek: String(s.hoursPerWeek), follow: s.statsYear == null, statsYear: String(s.statsYear ?? new Date().getFullYear()), quick: String(s.quickWinUnderHours), stale: String(s.staleAfterDays) };
+  const src = { yearlyGoal: String(s.yearlyGoal), hoursPerWeek: String(s.hoursPerWeek), follow: s.statsYear == null, statsYear: String(s.statsYear ?? new Date().getFullYear()), quick: String(s.quickWinUnderHours), stale: String(s.staleAfterDays), showLeft: s.playing?.showTimeLeft ?? true };
   const draft = useDraft(src);
   const { draft: d, setDraft } = draft;
   const set = (p: Partial<typeof src>) => setDraft({ ...d, ...p });
@@ -32,7 +32,7 @@ export function GoalsSection({ s }: { s: Settings }) {
     const names: Record<string, string> = { yearlyGoal: "the yearly goal", hoursPerWeek: "hours per week", quickWinUnderHours: "the quick-win threshold", staleAfterDays: "the stale limit" };
     for (const [k, v] of Object.entries(vals)) if (Number.isNaN(v)) return bad(names[k]!);
     if (year !== null && Number.isNaN(year)) return bad("the stats year");
-    return { ...vals, statsYear: year };
+    return { ...vals, statsYear: year, playing: { showTimeLeft: d.showLeft } };
   });
   return (
     <Section id="goals" title="Goals and pace" help="The yearly goal and weekly hours drive the dashboard's pace and forecasts.">
@@ -50,6 +50,14 @@ export function GoalsSection({ s }: { s: Settings }) {
           </div>
           <NumField id="st-quick" label="Quick win under (hours)" value={d.quick} onChange={(v) => set({ quick: v })} hint="Backlog games shorter than this count as quick wins." />
           <NumField id="st-stale" label="Stale after (days)" value={d.stale} onChange={(v) => set({ stale: v })} hint="Playing games untouched this long get flagged." />
+          <div className="field">
+            <span className="lbl">Now playing</span>
+            <label className="check">
+              <input type="checkbox" role="switch" checked={d.showLeft} onChange={(e) => set({ showLeft: e.target.checked })} />
+              Show time left
+            </label>
+            <span className="hint">Turn off to hide the time-left numbers on Now playing and the dashboard.</span>
+          </div>
         </div>
       </form>
     </Section>
