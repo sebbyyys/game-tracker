@@ -11,7 +11,7 @@ type Pending = { resolve: (r: Extract<FromWorker, { type: "response" }>) => void
 const pending = new Map<number, Pending>();
 let nextId = 1;
 
-export const status: { persistent: boolean | null; failed: string | null } = { persistent: null, failed: null };
+export const status: { persistent: boolean | null; failed: string | null; updated: boolean } = { persistent: null, failed: null, updated: false };
 const listeners = new Set<() => void>();
 export const onStatus = (fn: () => void) => void listeners.add(fn);
 
@@ -23,6 +23,7 @@ worker.onmessage = (ev: MessageEvent<FromWorker>) => {
     pending.delete(m.id);
   } else if (m.type === "ready") {
     status.persistent = m.persistent;
+    status.updated = m.updated;
     listeners.forEach((f) => f());
   } else if (m.type === "failed") {
     status.failed = m.message;

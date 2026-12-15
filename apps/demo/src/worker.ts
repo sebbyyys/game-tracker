@@ -9,7 +9,7 @@ import * as schema from "../../server/src/db/schema.ts";
 import { loadEnv } from "../../server/src/env.ts";
 import { runMigrations } from "./migrate.ts";
 import { NOT_IN_DEMO, type FromWorker, type ToWorker } from "./protocol.ts";
-import { seedDemoIfEmpty } from "./seed.ts";
+import { DEMO_SEED_VERSION, seedDemoIfEmpty } from "./seed.ts";
 
 /**
  * The real Game Tracker server, in a worker: Hono routes over PGlite (Postgres compiled to WebAssembly), stored in
@@ -79,13 +79,40 @@ async function openDatabase(): Promise<{ client: PGlite; persistent: boolean }> 
   return { client, persistent: false };
 }
 
+async function setSeedVersion(client: PGlite, version: string) {
+  await client.query(`insert into demo_meta (key, value) values ('seed_version', $1) on conflict (key) do update set value = excluded.value`, [version]);
+}
+
+/**
+ * Seeds an empty database, and starts over (drops every table, migrates and seeds again) when the stored data came
+ * from another seed version. A database from before versions existed has no stored version, so it counts as outdated.
+ * The new version is stored in the same pass, so this happens once per version and cannot loop. Returns true if it
+ * started over.
+ */
+async function ensureSeedVersion(client: PGlite, db: Db, tz: string): Promise<boolean> {
+  await client.exec(`create table if not exists demo_meta (key text primary key, value text not null)`);
+  const seeded = (await client.query(`select 1 from meta where key = 'demo_seeded'`)).rows.length > 0;
+  const stored = (await client.query<{ value: string }>(`select value from demo_meta where key = 'seed_version'`)).rows[0]?.value;
+  if (seeded && stored !== DEMO_SEED_VERSION) {
+    await client.exec(`drop schema public cascade; create schema public;`);
+    await client.exec(`create table demo_meta (key text primary key, value text not null)`);
+    await runMigrations(client);
+    await seedDemoIfEmpty(db, tz);
+    await setSeedVersion(client, DEMO_SEED_VERSION);
+    return true;
+  }
+  await seedDemoIfEmpty(db, tz);
+  if (stored !== DEMO_SEED_VERSION) await setSeedVersion(client, DEMO_SEED_VERSION);
+  return false;
+}
+
 async function start() {
   const { client, persistent } = await openDatabase();
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/London";
   const env = loadEnv({ DATABASE_URL: "pglite://memory", AUTH_MODE: "none", ENRICH: "off", TZ: tz, DATA_DIR: "/data" } as unknown as NodeJS.ProcessEnv);
   const db = drizzle(client, { schema }) as unknown as Db;
   await runMigrations(client);
-  await seedDemoIfEmpty(db, tz);
+  const updated = await ensureSeedVersion(client, db, tz);
 
   const api = createApp({
     db,
@@ -100,13 +127,18 @@ async function start() {
     if (NOT_AVAILABLE.some(([m, p]) => m.test(c.req.method) && p.test(path))) return notAvailable();
     await next();
   });
+  // Used by the e2e test to pretend this browser holds an older seed (nothing else calls it).
+  app.put("/api/demo/seed-version", async (c) => {
+    await setSeedVersion(client, String((await c.req.json<{ version: string }>()).version));
+    return c.json({ ok: true });
+  });
   app.route("/", api as unknown as Hono);
-  return { app, client, persistent };
+  return { app, client, persistent, updated };
 }
 
 const booting = start().then(
   (s) => {
-    send({ type: "ready", persistent: s.persistent });
+    send({ type: "ready", persistent: s.persistent, updated: s.updated });
     return s;
   },
   (e: unknown) => {

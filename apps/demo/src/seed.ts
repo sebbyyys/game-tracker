@@ -9,6 +9,13 @@ import { COVER_ENTRIES } from "./covers-manifest.ts";
 const SEED_DAY = "2026-12-15";
 const SEEDED_KEY = "demo_seeded";
 
+/**
+ * The version of the seed a browser's demo database was built from (kept in the demo_meta table). When it differs from
+ * this value, the worker wipes that visitor's demo and seeds it again, so they get the new data without clicking
+ * "Reset demo". Bump it whenever demo-seed.json, demoExtras handling or the covers change.
+ */
+export const DEMO_SEED_VERSION = "2026-12-15.1";
+
 export interface DemoExtras {
   price?: {
     store: string;

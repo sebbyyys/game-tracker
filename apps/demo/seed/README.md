@@ -27,6 +27,9 @@ keyed by exact game title (the seed schema ignores unknown keys). Every field is
 }
 ```
 
+Bump `DEMO_SEED_VERSION` in `apps/demo/src/seed.ts` whenever this file, `demoExtras` handling or the covers
+change; visitors with an older demo in their browser then get it wiped and re-seeded on their next visit.
+
 ## Covers
 
 `apps/demo/public/covers/` holds the games' Steam header and library hero images plus `manifest.json`

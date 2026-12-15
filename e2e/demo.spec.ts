@@ -122,6 +122,35 @@ test("30 minutes of play time persists across a reload, and Reset demo restores 
   expect(seen.external).toEqual([]);
 });
 
+test("a demo seeded by an older version starts over once, with a notice, and the covers load", async ({ page, context }) => {
+  const seen = watch(page, context);
+  await page.goto("");
+  await ready(page);
+  await expect(page.getByText("The demo was updated, so it started over.")).toBeHidden();
+  const before = await sessionMinutes(page);
+  await page.getByRole("group", { name: /^Add time to / }).first().getByRole("button", { name: /^Add 30m to / }).click();
+  await expect.poll(() => sessionMinutes(page)).toBe(before + 30);
+
+  // Pretend this browser holds data from an older seed (the demo's own endpoint), then come back.
+  await page.evaluate(() => fetch(document.baseURI + "api/demo/seed-version", { method: "PUT", headers: { "x-gt-client": "web", "content-type": "application/json" }, body: JSON.stringify({ version: "old" }) }));
+  await page.reload();
+  await ready(page);
+  await expect(page.getByText("The demo was updated, so it started over.")).toBeVisible();
+  expect(await sessionMinutes(page)).toBe(before); // back to the fresh seed
+  await nav(page, /^Backlog/);
+  await expect
+    .poll(() => page.evaluate(() => [...document.querySelectorAll<HTMLImageElement>("img[src*='covers/']")].filter((i) => i.naturalWidth > 0).length), { timeout: 15_000 })
+    .toBeGreaterThanOrEqual(5);
+  await expect(page.getByText("The demo was updated, so it started over.")).toBeHidden({ timeout: 10_000 }); // fades after a few seconds
+
+  // The next visit is current: no second wipe, no notice.
+  await page.reload();
+  await ready(page);
+  await expect(page.getByText("The demo was updated, so it started over.")).toBeHidden();
+  expect(seen.errors).toEqual([]);
+  expect(seen.external).toEqual([]);
+});
+
 test("things that need a server say so instead of failing", async ({ page, context }) => {
   const seen = watch(page, context);
   await page.goto("");

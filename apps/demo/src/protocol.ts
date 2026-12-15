@@ -14,7 +14,7 @@ export interface ResetRequest {
 export type ToWorker = FetchRequest | ResetRequest;
 
 export type FromWorker =
-  | { type: "ready"; persistent: boolean }
+  | { type: "ready"; persistent: boolean; updated: boolean }
   | { type: "failed"; message: string }
   | { type: "response"; id: number; status: number; statusText: string; headers: [string, string][]; body: ArrayBuffer | null }
   | { type: "reset-done" };
