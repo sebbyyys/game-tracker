@@ -103,3 +103,7 @@
 
 /* The filter bar is crowded below wide screens: the view switch drops its words and keeps its icons. */
 @container main (max-width: 1320px) { .bl-bar .vsw-l { display: none; } .bl-bar .vsw button { width: 34px; padding: 0; justify-content: center; } }
+
+/* ── Delete confirmation: the titles that will go ── */
+.del-list { list-style: none; margin: 0 0 var(--s-3); padding: 0; display: grid; gap: var(--s-1); }
+.del-list li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

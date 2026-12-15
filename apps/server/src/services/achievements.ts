@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import type { Achievement } from "@gt/core";
 import { changedValues, record, restoreOp, rowKey, toJsonRow, type ActivitySource, type Mutation, type UndoOp } from "../activity.ts";
 import type { Db, Tx } from "../db/client.ts";
@@ -12,7 +12,7 @@ import {
   type AchievementRow,
   type GameRow,
 } from "../db/mappers.ts";
-import { NotFoundError } from "./errors.ts";
+import { NotFoundError, ValidationError } from "./errors.ts";
 import { requireGameRow } from "./games.ts";
 
 const { achievements, games } = schema;
@@ -96,5 +96,36 @@ export async function deleteAchievement(db: Db, id: number, source: ActivitySour
       parents: [rowKey("games", a.gameId)],
     });
     return { result: toAchievement(a), activityId };
+  });
+}
+
+/** Delete several achievements at once (hard delete, like {@link deleteAchievement}); one undoable activity re-inserts the full rows. */
+export async function bulkDeleteAchievements(
+  db: Db,
+  ids: number[],
+  source: ActivitySource,
+): Promise<Mutation<{ count: number; ignored: number[] }>> {
+  const unique = [...new Set(ids)];
+  if (unique.length === 0) throw new ValidationError("Select at least one achievement.");
+  return db.transaction(async (tx) => {
+    const rows = await tx
+      .select({ a: achievements })
+      .from(achievements)
+      .innerJoin(games, eq(games.id, achievements.gameId))
+      .where(and(inArray(achievements.id, unique), isNull(games.deletedAt)))
+      .orderBy(asc(achievements.id))
+      .for("update");
+    const found = new Set(rows.map((r) => r.a.id));
+    const ignored = unique.filter((id) => !found.has(id));
+    if (rows.length === 0) throw new NotFoundError("None of the selected achievements exist any more.");
+    await tx.delete(achievements).where(inArray(achievements.id, [...found]));
+    const activityId = await record(tx, {
+      action: "achievement.bulkDelete",
+      summary: `Deleted ${rows.length} ${rows.length === 1 ? "achievement" : "achievements"}`,
+      undo: rows.map((r) => ({ op: "insert" as const, table: "achievements" as const, row: toJsonRow(r.a) })),
+      source,
+      parents: [...new Set(rows.map((r) => rowKey("games", r.a.gameId)))],
+    });
+    return { result: { count: rows.length, ignored }, activityId };
   });
 }

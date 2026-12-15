@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { formatDuration } from "@gt/core";
 import { DataTable, type Column, type TableContext } from "../components/DataTable.tsx";
+import { DeleteBar } from "../components/backlog/DeleteSelected.tsx";
 import { useViewPref, ViewSwitcher, type GalleryConfig } from "../components/views/index.ts";
 import { AddSearch } from "../components/wishlist/AddSearch.tsx";
 import { CheckedCell, CutChip, LowestCell, OfferCell, PriceCell, ShownOffers, StoreCell } from "../components/wishlist/cells.tsx";
@@ -172,6 +173,8 @@ export function WishlistPage() {
           rows={items}
           columns={columns}
           getId={getRowId}
+          selectable
+          after={(ctx) => (ctx.selected.length ? <DeleteBar games={ctx.selected.map((r) => ({ id: r.id, title: r.title }))} onClear={ctx.clearSelection} /> : null)}
           label="Wishlist table"
           density="comfortable"
           virtual={{ row: 48, head: 40 }}

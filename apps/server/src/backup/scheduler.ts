@@ -13,6 +13,22 @@ import { exportBackup } from "./json.ts";
 const gzip = promisify(gzipCb);
 
 export const BACKUP_FILE_RE = /^game-tracker-(\d{4}-\d{2}-\d{2})\.json\.gz$/;
+/** Safety copy written by "Start fresh" just before everything is deleted: game-tracker-before-reset-YYYYMMDD-HHMMSS.json.gz. */
+export const RESET_BACKUP_RE = /^game-tracker-before-reset-(\d{4})(\d{2})(\d{2})-(\d{6})\.json\.gz$/;
+export const resetBackupFileName = (date: Date, timeZone: string) => {
+  const c = localClock(date, timeZone);
+  const hh = String(Math.floor(c.minutes / 60)).padStart(2, "0");
+  const mm = String(c.minutes % 60).padStart(2, "0");
+  const ss = String(date.getUTCSeconds()).padStart(2, "0");
+  return `game-tracker-before-reset-${c.date.replaceAll("-", "")}-${hh}${mm}${ss}.json.gz`;
+};
+/** The yyyy-mm-dd of a daily or before-reset backup file name, or null if it isn't one. */
+export function backupFileDate(name: string): string | null {
+  const d = BACKUP_FILE_RE.exec(name);
+  if (d) return d[1]!;
+  const r = RESET_BACKUP_RE.exec(name);
+  return r ? `${r[1]}-${r[2]}-${r[3]}` : null;
+}
 export const backupFileName = (date: string) => `game-tracker-${date}.json.gz`;
 const CHECK_EVERY_MS = 10 * 60 * 1000;
 
@@ -71,8 +87,13 @@ const exists = (p: string) =>
 
 /** Write a gzipped backup atomically (tmp file + rename). Returns the path. */
 export async function writeBackupFile(db: Db, dir: string, date: string): Promise<string> {
+  return writeBackupAs(db, dir, backupFileName(date));
+}
+
+/** Same as {@link writeBackupFile} with an explicit file name. */
+export async function writeBackupAs(db: Db, dir: string, fileName: string): Promise<string> {
   await mkdir(dir, { recursive: true });
-  const file = join(dir, backupFileName(date));
+  const file = join(dir, fileName);
   const tmp = `${file}.tmp-${process.pid}-${Date.now()}`;
   const data = await gzip(Buffer.from(JSON.stringify(await exportBackup(db))));
   try {

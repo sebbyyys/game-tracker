@@ -83,6 +83,8 @@ export const actions = {
     }),
   deleteGame: (gameId: number) => tag(api<Mutation<Game>>(`/api/games/${gameId}`, { method: "DELETE" }), { skip: SKIP.lifecycle }),
   createGame: (body: Record<string, unknown>) => tag(api<Mutation<Game>>("/api/games", { method: "POST", json: body }), { skip: SKIP.lifecycle }),
+  bulkDelete: (ids: number[]) =>
+    tag(api<Mutation<{ count: number; ignored: number[] }>>("/api/games/bulk-delete", { method: "POST", json: { ids } }), { skip: SKIP.lifecycle }),
   bulkUpdate: (ids: number[], patch: Record<string, unknown>) =>
     tag(api<Mutation<Game[]>>("/api/games/bulk", { method: "POST", json: { ids, patch } }), { skip: SKIP.game }),
   updatePlaythrough: (id: number, patch: Record<string, unknown>) =>

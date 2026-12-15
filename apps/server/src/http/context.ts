@@ -15,6 +15,8 @@ export interface AppDeps {
   today: () => string;
   /** Write a backup file now (Settings → "Back up now"); returns the file name or null. */
   backupNow?: () => Promise<string | null>;
+  /** Writes the safety backup before "Start fresh" (file name given); tests inject a failing one. Default: the gzipped JSON backup writer. */
+  resetBackupWriter?: (dir: string, fileName: string) => Promise<string>;
   /** Background art + link lookup; absent when ENRICH=off (and in most tests). */
   enricher?: Enricher;
   /** Steam import; absent unless STEAM_API_KEY and STEAM_ID are set. */

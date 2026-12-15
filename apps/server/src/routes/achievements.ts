@@ -11,7 +11,7 @@ import { AchievementModel } from "../http/models.ts";
 import { errorResponses, IdParam, IsoDate, json, mutation } from "../http/schemas.ts";
 import { SteamError } from "../import/steam.ts";
 import { IconCache } from "../achievements/icons.ts";
-import { createAchievement, deleteAchievement, listAchievements, updateAchievement } from "../services/index.ts";
+import { bulkDeleteAchievements, createAchievement, deleteAchievement, listAchievements, updateAchievement } from "../services/index.ts";
 
 const TAG = "Achievements";
 
@@ -89,6 +89,11 @@ const AchievementSummaryModel = z
     rareCount: z.number().int().openapi({ description: "Achievements with rarity under 5%" }),
   })
   .openapi("AchievementSummary");
+
+const BulkDeleteBody = z.object({ ids: z.array(z.number().int().positive()).min(1).max(1000) }).openapi("BulkDeleteBody");
+const BulkDeleteResult = z
+  .object({ count: z.number().int(), ignored: z.array(z.number().int()).openapi({ description: "Ids that weren't found (or were already deleted)." }) })
+  .openapi("BulkDeleteResult");
 
 /** All achievements of non-deleted games, with the game title. */
 async function loadAll(db: Db): Promise<{ a: Achievement; title: string }[]> {
@@ -226,6 +231,19 @@ export function registerAchievementsRoutes(app: OpenAPIHono<AppEnv>) {
       const r = await deleteAchievement(c.get("deps").db, id, sourceOf(c.get("auth")));
       return c.json(r, 200);
     },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/api/achievements/bulk-delete",
+      tags: [TAG],
+      summary: "Delete several achievements",
+      description: "Deletes up to 1000 achievements in one undoable activity. Ids that don't exist are ignored and listed in `ignored`.",
+      request: { body: { content: { "application/json": { schema: BulkDeleteBody } }, required: true } },
+      responses: { 200: json(mutation(BulkDeleteResult)), ...errorResponses },
+    }),
+    async (c) => c.json(await bulkDeleteAchievements(c.get("deps").db, c.req.valid("json").ids, sourceOf(c.get("auth"))), 200),
   );
 
   app.openapi(

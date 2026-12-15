@@ -121,3 +121,10 @@
   .st-bar-in .btn { height: var(--hit); }
   .st-act th:nth-child(3), .st-act td:nth-child(3) { display: none; }
 }
+
+/* ── Start fresh: the destructive row at the bottom of Data ── */
+.st-danger { margin-top: var(--s-5); padding-top: var(--s-4); border-top: 1px solid color-mix(in srgb, var(--err) 30%, var(--line)); }
+.st-danger .st-srow-t h3 { color: var(--err); }
+.st-saved { margin: var(--s-2) 0 0; font-size: var(--fs-ui); }
+.st-confirm { display: grid; gap: var(--s-1); margin-top: var(--s-3); font-weight: 600; }
+.st-del { margin: var(--s-1) 0 var(--s-3); }

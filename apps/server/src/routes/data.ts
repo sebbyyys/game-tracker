@@ -1,17 +1,17 @@
-import { readdir, readFile, stat } from "node:fs/promises";
+import { readdir, readFile, stat, unlink } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
 import type { Context } from "hono";
 import { planSeedImport, type ImportPlan } from "@gt/core/server";
 import { exportBackup, restoreBackup } from "../backup/json.ts";
-import { BACKUP_FILE_RE } from "../backup/scheduler.ts";
+import { backupFileDate, BACKUP_FILE_RE, RESET_BACKUP_RE, resetBackupFileName, writeBackupAs } from "../backup/scheduler.ts";
 import { sourceOf, type AppEnv } from "../http/context.ts";
 import { apiError } from "../http/errors.ts";
 import { errorResponses, json, mutation } from "../http/schemas.ts";
 import { parseSheetExport, SheetImportError, type SheetExportFile, type SheetParseResult } from "../import/sheet.ts";
 import { applyImportPlan, type ImportMode } from "../import/write.ts";
-import { ValidationError } from "../services/index.ts";
+import { resetAllData, resetCounts, ValidationError } from "../services/index.ts";
 
 const TAG = "Data";
 
@@ -48,6 +48,23 @@ const BackupFileModel = z
     pricePoints: Rows.optional().openapi({ description: "Price history (absent in older backups)." }),
   })
   .openapi("BackupFile", { description: "Full export. Ids are kept; dates are yyyy-mm-dd, timestamps ISO strings." });
+
+const ResetBody = z.object({ confirm: z.literal("DELETE") }).openapi("ResetBody", { description: 'Must be exactly {"confirm":"DELETE"}.' });
+const ResetDeletedModel = z
+  .object({
+    games: z.number().int(),
+    completions: z.number().int(),
+    achievements: z.number().int(),
+    lookupItems: z.number().int(),
+    playthroughs: z.number().int(),
+    playSessions: z.number().int(),
+    suggestions: z.number().int(),
+    notifications: z.number().int(),
+    gamePrices: z.number().int(),
+    pricePoints: z.number().int(),
+    activity: z.number().int(),
+  })
+  .openapi("ResetDeleted");
 
 const NearDuplicate = z.object({ a: z.string(), b: z.string() });
 
@@ -320,8 +337,8 @@ export function registerDataRoutes(app: OpenAPIHono<AppEnv>) {
       method: "get",
       path: "/api/backups",
       tags: [TAG],
-      summary: "List the daily backup files",
-      description: "Gzipped daily backups in the data folder (`DATA_DIR/backups`), newest first.",
+      summary: "List the backup files",
+      description: "Gzipped daily backups and the safety backups saved by Start fresh, in the data folder (`DATA_DIR/backups`), newest first.",
       responses: { 200: json(z.object({ items: z.array(BackupFileInfo) })), 401: errorResponses[401] },
     }),
     async (c) => {
@@ -333,9 +350,9 @@ export function registerDataRoutes(app: OpenAPIHono<AppEnv>) {
         return c.json({ items: [] }, 200);
       }
       const items = [];
-      for (const name of names.filter((n) => BACKUP_FILE_RE.test(n)).sort().reverse()) {
+      for (const name of names.filter((n) => backupFileDate(n) !== null).sort().reverse()) {
         const s = await stat(join(dir, name)).catch(() => null);
-        if (s?.isFile()) items.push({ name, date: BACKUP_FILE_RE.exec(name)![1]!, size: s.size });
+        if (s?.isFile()) items.push({ name, date: backupFileDate(name)!, size: s.size });
       }
       return c.json({ items }, 200);
     },
@@ -363,7 +380,7 @@ export function registerDataRoutes(app: OpenAPIHono<AppEnv>) {
       method: "get",
       path: "/api/backups/{name}",
       tags: [TAG],
-      summary: "Download a daily backup file",
+      summary: "Download a backup file",
       description: "Downloads one file listed by GET /api/backups. Restore it by uploading it to POST /api/restore.",
       request: {
         params: z.object({
@@ -379,7 +396,7 @@ export function registerDataRoutes(app: OpenAPIHono<AppEnv>) {
     }),
     async (c) => {
       const { name } = c.req.valid("param");
-      if (!BACKUP_FILE_RE.test(name)) {
+      if (backupFileDate(name) === null) {
         return c.json(apiError("validation", "That isn't a backup file name (expected game-tracker-YYYY-MM-DD.json.gz)."), 400);
       }
       let data: Buffer;
@@ -392,6 +409,57 @@ export function registerDataRoutes(app: OpenAPIHono<AppEnv>) {
         status: 200,
         headers: { "content-type": "application/gzip", "content-disposition": `attachment; filename="${name}"` },
       });
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/api/data/reset",
+      tags: [TAG],
+      summary: "What Start fresh would delete",
+      description: "Row counts of everything POST /api/data/reset removes. Nothing is changed.",
+      responses: { 200: json(ResetDeletedModel), 401: errorResponses[401] },
+    }),
+    async (c) => c.json(await resetCounts(c.get("deps").db), 200),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/api/data/reset",
+      tags: [TAG],
+      summary: "Start fresh: delete every game and lookup item",
+      description:
+        "Send `{ \"confirm\": \"DELETE\" }`. First writes a full backup to `DATA_DIR/backups/game-tracker-before-reset-YYYYMMDD-HHMMSS.json.gz` " +
+        "and checks it; if that fails nothing is deleted (500). Then, in one transaction, deletes all games and everything attached to them " +
+        "(playthroughs, sessions, completions, achievements, wishlist prices, suggestions, notifications, lookup items) and the activity log. " +
+        "Settings and sign-in sessions stay. This can't be undone from the activity log; restore the backup file via POST /api/restore. " +
+        "Download the file with GET /api/backups/{name}.",
+      request: { body: { content: { "application/json": { schema: ResetBody } }, required: true } },
+      responses: {
+        200: json(z.object({ result: z.object({ backupFile: z.string(), deleted: ResetDeletedModel }) })),
+        400: errorResponses[400],
+        401: errorResponses[401],
+        500: { description: "The safety backup couldn't be saved; nothing was deleted", content: { "application/json": { schema: errorResponses[400].content["application/json"].schema } } },
+      },
+    }),
+    async (c) => {
+      const deps = c.get("deps");
+      const dir = backupDir(c);
+      const name = resetBackupFileName(new Date(), deps.env.TZ);
+      let file: string;
+      try {
+        file = await (deps.resetBackupWriter ?? ((d, n) => writeBackupAs(deps.db, d, n)))(dir, name);
+        const st = await stat(file);
+        if (!st.isFile() || st.size === 0) throw new Error("backup file is empty");
+      } catch (e) {
+        await unlink(join(dir, name)).catch(() => {});
+        console.error("[reset] backup failed, nothing deleted:", e);
+        return c.json(apiError("internal", "The safety backup couldn't be saved, so nothing was deleted."), 500);
+      }
+      const deleted = await resetAllData(deps.db, sourceOf(c.get("auth")));
+      return c.json({ result: { backupFile: basename(file), deleted } }, 200);
     },
   );
 }

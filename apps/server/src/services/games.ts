@@ -204,6 +204,41 @@ export async function deleteGame(db: Db, id: number, source: ActivitySource): Pr
   });
 }
 
+/**
+ * Soft-delete several games at once (same effect as {@link deleteGame} on each); one activity whose undo
+ * restores exactly the games deleted here. Unknown or already-deleted ids are ignored and reported.
+ */
+export async function bulkDeleteGames(
+  db: Db,
+  ids: number[],
+  source: ActivitySource,
+): Promise<Mutation<{ count: number; ignored: number[] }>> {
+  const unique = [...new Set(ids)];
+  if (unique.length === 0) throw new ValidationError("Select at least one game.");
+  return db.transaction(async (tx) => {
+    const rows = await tx
+      .select({ id: games.id, title: games.title })
+      .from(games)
+      .where(and(inArray(games.id, unique), isNull(games.deletedAt)))
+      .orderBy(asc(games.id))
+      .for("update");
+    const found = new Set(rows.map((r) => r.id));
+    const ignored = unique.filter((id) => !found.has(id));
+    if (rows.length === 0) throw new NotFoundError("None of the selected games exist any more.");
+    await tx
+      .update(games)
+      .set({ deletedAt: new Date() })
+      .where(inArray(games.id, rows.map((r) => r.id)));
+    const activityId = await record(tx, {
+      action: "game.bulkDelete",
+      summary: `Deleted ${rows.length} ${rows.length === 1 ? "game" : "games"}`,
+      undo: rows.map((r) => ({ op: "undelete" as const, table: "games" as const, id: r.id })),
+      source,
+    });
+    return { result: { count: rows.length, ignored }, activityId };
+  });
+}
+
 /** Apply the same patch to several games; one activity for the whole edit. */
 export async function bulkUpdateGames(
   db: Db,

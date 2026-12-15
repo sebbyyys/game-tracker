@@ -17,6 +17,7 @@ import {
 import { DurationInput, errorResponses, IdParam, IsoDate, json, mutation, NullableDurationInput } from "../http/schemas.ts";
 import {
   addSession,
+  bulkDeleteGames,
   bulkUpdateGames,
   createGame,
   deleteCompletion,
@@ -374,6 +375,29 @@ export function registerGamesRoutes(app: OpenAPIHono<AppEnv>) {
       const { ids, patch } = c.req.valid("json");
       return c.json(await bulkUpdateGames(c.get("deps").db, ids, patch, sourceOf(c.get("auth"))), 200);
     },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/api/games/bulk-delete",
+      tags: ["Games"],
+      summary: "Delete several games at once",
+      description:
+        "Soft-deletes up to 1000 games like DELETE /api/games/{id}, in one undoable activity. Ids that don't exist or are already deleted are ignored and listed in `ignored`.",
+      request: body(z.object({ ids: z.array(z.number().int().positive()).min(1).max(1000) }).openapi("GameBulkDeleteBody")),
+      responses: {
+        200: json(
+          mutation(
+            z
+              .object({ count: z.number().int(), ignored: z.array(z.number().int()) })
+              .openapi("GameBulkDeleteResult"),
+          ),
+        ),
+        ...errs,
+      },
+    }),
+    async (c) => c.json(await bulkDeleteGames(c.get("deps").db, c.req.valid("json").ids, sourceOf(c.get("auth"))), 200),
   );
 
   app.openapi(

@@ -7,6 +7,7 @@ import { api, BASE, type Mutation } from "../../lib/api.ts";
 import { keys } from "../../lib/queries.ts";
 import { toast } from "../../lib/undo.ts";
 import { PlayniteImport } from "../playnite/PlayniteImport.tsx";
+import { StartFresh } from "./StartFresh.tsx";
 import { fmtBytes, Section, SRow } from "./common.tsx";
 
 const dl = (path: string) => `${BASE}${path}`;
@@ -251,6 +252,7 @@ export function ImportSection() {
         <ImportCard title="Sheet export" help="One .xlsx file, or one .csv per tab (named after the tab)." endpoint="/api/import/sheet" field="files" multiple accept=".xlsx,.csv" />
       </div>
       <PlayniteImport />
+      <StartFresh />
     </Section>
   );
 }
