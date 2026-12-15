@@ -100,7 +100,7 @@ export function GamePicker({
     body = (
       <EmptyState
         icon={SearchX}
-        title="The search didn't work"
+        title={s.link ? "That link didn't work" : "The search didn't work"}
         action={
           <span className="gp-acts">
             <button type="button" className="btn" onClick={() => void s.query.refetch()}>
@@ -114,7 +114,11 @@ export function GamePicker({
       </EmptyState>
     );
   } else if (results.length === 0) {
-    body = (
+    body = s.link ? (
+      <EmptyState icon={SearchX} title="No game found for that link" action={manual}>
+        {s.note ?? "Try searching by name instead, or enter the details yourself."}
+      </EmptyState>
+    ) : (
       <EmptyState icon={SearchX} title={`No matches for "${s.term}"`} action={manual}>
         Try fewer words or another spelling, or enter the details yourself.
       </EmptyState>
@@ -127,7 +131,8 @@ export function GamePicker({
             <CandidateOption key={`${c.igdbId ?? "s"}-${c.steamAppId ?? i}-${i}`} c={c} id={`${uid}-o${i}`} active={i === active} onHover={() => setAct(i)} onPick={() => source && onPick(c, source)} />
           ))}
         </ul>
-        {source === "steam" ? <p className="gp-note">Results come from Steam and Wikipedia, so lengths and some details are filled in after you add the game. Add IGDB keys on the server for them up front (Settings, Sources, lists what to set).</p> : null}
+        {s.link && s.note ? <p className="gp-note" role="status">{s.note}</p> : null}
+        {!s.link && source === "steam" ? <p className="gp-note">Results come from Steam and Wikipedia, so lengths and some details are filled in after you add the game. Add IGDB keys on the server for them up front (Settings, Sources, lists what to set).</p> : null}
       </>
     );
   }
@@ -145,6 +150,7 @@ export function GamePicker({
           aria-controls={results.length > 0 ? listId : undefined}
           aria-activedescendant={active >= 0 ? `${uid}-o${active}` : undefined}
           aria-autocomplete="list"
+          aria-describedby={`${uid}-how`}
           autoComplete="off"
           spellCheck={false}
           autoFocus={autoFocus}
@@ -154,6 +160,7 @@ export function GamePicker({
           onKeyDown={(e) => (results.length ? key(e) : enterGuard(e))}
         />
       </div>
+      <p className="gp-note gp-how" id={`${uid}-how`}>Search by name, or paste a link from Steam, IGDB, GOG, Epic, Loaded or Wikipedia.</p>
       <div className="gp-out" aria-live="polite">
         {body}
       </div>

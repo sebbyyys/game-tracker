@@ -61,3 +61,4 @@ li.gp-card:active { translate: 0 1px; }
   .gp-list { max-height: 50dvh; }
 }
 @media (prefers-reduced-motion: reduce) { li.gp-card:active { translate: none; } }
+.gp-how { margin: var(--s-2) 0 0; }

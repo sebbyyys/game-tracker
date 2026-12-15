@@ -24,6 +24,8 @@ export interface RootSearch {
   game?: number;
   /** Opens the Add game dialog on the Backlog, or focuses the search on the Wishlist (used by the command palette). */
   add?: 1;
+  /** With `add`: the title or pasted link the Add game search starts with (the phone share target). */
+  addq?: string;
   /** Opens the Pick for tonight dialog (command palette). */
   pick?: 1;
   /** Backlog: start filtered by this tag (Settings → Tags "Show in backlog"). */
@@ -39,6 +41,7 @@ const rootRoute = createRootRoute({
     const n = Number(s.game);
     if (Number.isInteger(n) && n > 0) out.game = n;
     if (s.add === 1 || s.add === "1") out.add = 1;
+    if (typeof s.addq === "string" && s.addq.trim() && s.addq.length <= 2000) out.addq = s.addq.trim();
     if (s.pick === 1 || s.pick === "1") out.pick = 1;
     if (typeof s.tag === "string" && s.tag.trim() && s.tag.length <= 64) out.tag = s.tag.trim();
     return out;
@@ -63,6 +66,7 @@ const routeTree = rootRoute.addChildren([
       return Number.isInteger(y) && y >= 1970 && y <= 2100 ? { year: y } : {};
     },
   }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/share", component: lazyRouteComponent(() => import("./pages/Share.tsx"), "SharePage") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/activity", component: lazyRouteComponent(() => import("./pages/Activity.tsx"), "ActivityPage") }),
 ]);
 

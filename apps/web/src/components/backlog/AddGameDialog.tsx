@@ -11,7 +11,7 @@ import { GamePicker, PickedSummary, prefillFrom, type Candidate } from "../gamep
  * "Add game": search and pick a card to fill the form (title, year, platform, genre, type, Steam and IGDB ids, lengths),
  * or "Enter details by hand" for the plain form. Title is required, everything else optional. Saves with an Undo toast.
  */
-export function AddGameDialog({ onClose }: { onClose: () => void }) {
+export function AddGameDialog({ onClose, initialQuery = "" }: { onClose: () => void; /** A title or pasted link to search for straight away (the phone share target). */ initialQuery?: string }) {
   const settings = useSettings();
   const { run, busy } = useRunAction();
   const [step, setStep] = useState<"search" | "form">("search");
@@ -118,7 +118,7 @@ export function AddGameDialog({ onClose }: { onClose: () => void }) {
         </>
       }
     >
-      {step === "search" ? <GamePicker onPick={pick} onManual={byHand} /> : null}
+      {step === "search" ? <GamePicker initialQuery={initialQuery} onPick={pick} onManual={byHand} /> : null}
       {step === "form" ? (
         <div ref={formRef} className="gp-step">
           {picked ? (

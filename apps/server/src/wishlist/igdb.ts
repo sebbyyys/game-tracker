@@ -171,6 +171,13 @@ export class IgdbClient {
     return ids.length === 1 ? ids[0]! : null;
   }
 
+  /** The IGDB game id behind an igdb.com slug (letters, digits and hyphens only), or null. */
+  async idForSlug(slug: string): Promise<number | null> {
+    if (!/^[a-z0-9-]{1,150}$/.test(slug)) return null;
+    const rows = await this.post<{ id?: number }>("games", `fields id; where slug = "${slug}"; limit 1;`);
+    return typeof rows[0]?.id === "number" ? rows[0].id : null;
+  }
+
   async byId(id: number): Promise<IgdbGame | null> {
     const rows = await this.query(`fields ${FIELDS}; where id = ${Math.trunc(id)}; limit 1;`);
     return rows[0] ? toIgdbGame(rows[0]) : null;

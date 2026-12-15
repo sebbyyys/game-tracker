@@ -62,6 +62,7 @@ export function BacklogPage() {
   const [own, setOwn] = useState<Own>("all");
   const [tagSel, setTagSel] = useState<string[]>([]);
   const [adding, setAdding] = useState(false);
+  const [addQuery, setAddQuery] = useState("");
   const [starting, setStarting] = useState<ViewGame | null>(null);
   const [sheet, setSheet] = useState(false);
   const [view, setView, shownView] = useViewPref("backlog");
@@ -86,13 +87,16 @@ export function BacklogPage() {
   const startGame = useCallback((g: ViewGame) => setStarting(g), []);
 
   // `?add=1` (command palette) opens the Add game dialog, then tidies the URL.
+  // `?addq=` (the phone share target) also fills the search box with a title or a shared link.
   const addParam = (useSearch({ strict: false }) as RootSearch).add;
+  const addqParam = (useSearch({ strict: false }) as RootSearch).addq;
   useEffect(() => {
     if (addParam === 1) {
+      setAddQuery(addqParam ?? "");
       setAdding(true);
-      void navigate({ to: ".", replace: true, search: (prev: Record<string, unknown>) => ({ ...prev, add: undefined }) } as never);
+      void navigate({ to: ".", replace: true, search: (prev: Record<string, unknown>) => ({ ...prev, add: undefined, addq: undefined }) } as never);
     }
-  }, [addParam, navigate]);
+  }, [addParam, addqParam, navigate]);
 
   // `?tag=` (Settings → Tags "Show in backlog") starts the list filtered by that tag, then tidies the URL.
   const tagParam = (useSearch({ strict: false }) as RootSearch).tag;
@@ -383,7 +387,7 @@ export function BacklogPage() {
         />
       </div>
       <RowMenus pop={pop} open={popOpen} onClose={closePop} onStart={startGame} onEdit={openGame} />
-      {adding ? <AddGameDialog onClose={() => setAdding(false)} /> : null}
+      {adding ? <AddGameDialog initialQuery={addQuery} onClose={() => setAdding(false)} /> : null}
       {starting ? <StartPlayingDialog game={starting} onClose={() => setStarting(null)} /> : null}
     </>
   );

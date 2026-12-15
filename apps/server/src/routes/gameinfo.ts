@@ -4,7 +4,8 @@ import type { AppEnv } from "../http/context.ts";
 import { ErrorSchema, errorResponses, json } from "../http/schemas.ts";
 import { expandAbbreviations, normalizeTitle } from "../enrich/match.ts";
 import { downloadSteamArt, downloadSteamCover, fetchImage, HttpClient } from "../enrich/sources.ts";
-import { searchWikiGames, wikiImageUrl } from "../enrich/wikipedia.ts";
+import { LinkError, parseLink, type ParsedLink } from "../enrich/links.ts";
+import { searchWikiGames, splitDisambiguator, wikiImageUrl } from "../enrich/wikipedia.ts";
 import { AuthError, TransientError } from "../wishlist/http.ts";
 import { isDlcType, type IgdbRichGame, type IgdbTimes } from "../wishlist/igdb.ts";
 import { findInTracker } from "../wishlist/service.ts";
@@ -119,6 +120,144 @@ async function steamSearch(q: string): Promise<Result[]> {
     .map((i) => ({ igdbId: null, title: i.name, year: null, platforms: [], genres: [], isDlc: false, summary: null, rating: null, coverImageId: null, steamAppId: i.id, wikiPageId: null, times: null }));
 }
 
+type SearchValue = { source: "igdb" | "steam"; results: Result[] };
+
+/** Cached search shared by the picker's search box and the link route's slug path. Throws on upstream errors. */
+async function runSearch(deps: AppEnv["Variables"]["deps"], q: string): Promise<SearchValue> {
+  const key = q.toLowerCase();
+  const hit = searchCache.get(key);
+  if (hit && Date.now() - hit.at <= CACHE_MS) return hit.value;
+  const igdb = deps.wishlist?.igdb ?? null;
+  let value: SearchValue | null = null;
+  // "GTA VI" is searched as typed and as "Grand Theft Auto VI"; the results are merged.
+  const expanded = expandAbbreviations(q);
+  const queries = expanded === q ? [q] : [q, expanded];
+  if (igdb) {
+    try {
+      const lists = await Promise.all(queries.map((x) => igdb.searchRich(x, LIMIT)));
+      const found = lists.flat();
+      const times = await igdb.timeToBeat(found.map((g) => g.igdbId)).catch(() => new Map<number, IgdbTimes>());
+      const results = mergeResults(queries, lists.map((l) => l.map((g) => toCandidate(g, times.get(g.igdbId)))));
+      if (results.length > 0) value = { source: "igdb", results };
+    } catch (e) {
+      if (!(e instanceof AuthError)) throw e;
+    }
+  }
+  if (!value) {
+    // No IGDB (or nothing from it): Steam, plus Wikipedia for games no store lists yet. Steam wins a title tie.
+    const steamLists = await Promise.all(queries.map(steamSearch));
+    const taken = new Set(steamLists.flat().map((r) => normalizeTitle(r.title)));
+    const wiki: Result[] = await searchWikiGames(steam.http, expanded)
+      .then((ws) =>
+        ws
+          .filter((w) => !taken.has(normalizeTitle(w.title)))
+          .map((w) => ({ igdbId: null, title: w.title, year: w.year, platforms: [], genres: [], isDlc: false, summary: trimSummary(w.summary), rating: null, coverImageId: null, steamAppId: null, wikiPageId: w.pageId, times: null })),
+      )
+      .catch(() => []);
+    value = { source: "steam", results: mergeResults(queries, [...steamLists, wiki]) };
+  }
+  if (searchCache.size >= CACHE_MAX) searchCache.delete(searchCache.keys().next().value!);
+  searchCache.set(key, { at: Date.now(), value });
+  return value;
+}
+
+type Deps = AppEnv["Variables"]["deps"];
+type LinkOutcome = { candidate: Result | null; matchedBy: "steam" | "igdb" | "wikipedia" | "title"; note: string | null };
+
+const WIKI_SUMMARY = "https://en.wikipedia.org/api/rest_v1/page/summary";
+
+async function igdbCandidate(deps: Deps, igdbId: number, steamAppId: number | null): Promise<Result | null> {
+  const igdb = deps.wishlist?.igdb;
+  if (!igdb) return null;
+  const g = await igdb.richById(igdbId);
+  if (!g) return null;
+  const times = await igdb.timeToBeat([g.igdbId]).catch(() => new Map<number, IgdbTimes>());
+  const c = toCandidate(g, times.get(g.igdbId));
+  return c.steamAppId == null && steamAppId != null ? { ...c, steamAppId } : c;
+}
+
+/** Steam's own store data for one app (title, year, genres, DLC or not), for when IGDB isn't set up or doesn't list it. */
+async function steamAppCandidate(appId: number): Promise<Result | null> {
+  type Details = Record<string, { success?: boolean; data?: { type?: string; name?: string; genres?: { description?: string }[]; release_date?: { date?: string }; short_description?: string } }>;
+  const d = await steam.http.json<Details>(`https://store.steampowered.com/api/appdetails?appids=${appId}&filters=basic,genres,release_date&cc=GB&l=english`);
+  const data = d[String(appId)]?.success ? d[String(appId)]?.data : undefined;
+  if (!data?.name) return null;
+  const ym = /\b(19|20)\d{2}\b/.exec(data.release_date?.date ?? "");
+  return {
+    igdbId: null,
+    title: data.name,
+    year: ym ? Number(ym[0]) : null,
+    platforms: [],
+    genres: (data.genres ?? []).map((g) => g.description).filter((x): x is string => !!x),
+    isDlc: data.type === "dlc",
+    summary: trimSummary(data.short_description),
+    rating: null,
+    coverImageId: null,
+    steamAppId: appId,
+    wikiPageId: null,
+    times: null,
+  };
+}
+
+async function wikiCandidate(title: string): Promise<Result | null> {
+  type Sum = { type?: string; title?: string; pageid?: number; description?: string; extract?: string };
+  const s = await steam.http.json<Sum>(`${WIKI_SUMMARY}/${encodeURIComponent(title.replace(/ /g, "_"))}`).catch((e: unknown) => {
+    if (/answered 404/.test((e as Error).message)) return null;
+    throw e;
+  });
+  if (!s || s.type === "disambiguation" || typeof s.pageid !== "number" || typeof s.title !== "string" || !/video game/i.test(s.description ?? "")) return null;
+  const split = splitDisambiguator(s.title);
+  const ym = /\b(19|20)\d{2}\b/.exec(s.description ?? "");
+  return { igdbId: null, title: split.name, year: split.year ?? (ym ? Number(ym[0]) : null), platforms: [], genres: [], isDlc: false, summary: trimSummary(s.extract), rating: null, coverImageId: null, steamAppId: null, wikiPageId: s.pageid, times: null };
+}
+
+/** The best result for a title read from a link: the exact normalised title match, else the first result (with a note). */
+async function titleCandidate(deps: Deps, words: string): Promise<LinkOutcome> {
+  const { results } = await runSearch(deps, words);
+  const want = normalizeTitle(words);
+  const exact = results.find((r) => normalizeTitle(r.title) === want);
+  if (exact) return { candidate: exact, matchedBy: "title", note: null };
+  const first = results[0];
+  return first ? { candidate: first, matchedBy: "title", note: `Closest match for "${words}". Check it is the right game.` } : { candidate: null, matchedBy: "title", note: `Nothing matched "${words}".` };
+}
+
+async function resolveLink(deps: Deps, link: ParsedLink): Promise<LinkOutcome> {
+  const igdb = deps.wishlist?.igdb ?? null;
+  switch (link.kind) {
+    case "steam": {
+      if (igdb) {
+        try {
+          const id = await igdb.idForSteamApp(link.appId);
+          const c = id != null ? await igdbCandidate(deps, id, link.appId) : null;
+          if (c) return { candidate: c, matchedBy: "steam", note: null };
+        } catch (e) {
+          if (!(e instanceof AuthError)) throw e;
+        }
+      }
+      const c = await steamAppCandidate(link.appId);
+      return { candidate: c, matchedBy: "steam", note: c ? null : "Steam has no store page for that app." };
+    }
+    case "igdb": {
+      if (igdb) {
+        try {
+          const id = await igdb.idForSlug(link.slug);
+          const c = id != null ? await igdbCandidate(deps, id, null) : null;
+          if (c) return { candidate: c, matchedBy: "igdb", note: null };
+        } catch (e) {
+          if (!(e instanceof AuthError)) throw e;
+        }
+      }
+      return titleCandidate(deps, link.slug.replace(/-/g, " "));
+    }
+    case "wikipedia": {
+      const c = await wikiCandidate(link.title);
+      return { candidate: c, matchedBy: "wikipedia", note: c ? null : "That Wikipedia page isn't about a video game." };
+    }
+    case "slug":
+      return titleCandidate(deps, link.words);
+  }
+}
+
 export function registerGameInfoRoutes(app: OpenAPIHono<AppEnv>) {
   app.openapi(
     createRoute({
@@ -136,47 +275,14 @@ export function registerGameInfoRoutes(app: OpenAPIHono<AppEnv>) {
       const deps = c.get("deps");
       if (!deps.env.ENRICH) return c.json(apiError("unavailable", "Outside lookups are turned off on this server (ENRICH=off), so game search isn't available. You can still enter the details by hand."), 503) as never;
       const q = c.req.valid("query").q;
-      const key = q.toLowerCase();
-      let hit = searchCache.get(key);
-      if (!hit || Date.now() - hit.at > CACHE_MS) {
-        try {
-          const igdb = deps.wishlist?.igdb ?? null;
-          let value: NonNullable<typeof hit>["value"] | null = null;
-          // "GTA VI" is searched as typed and as "Grand Theft Auto VI"; the results are merged.
-          const expanded = expandAbbreviations(q);
-          const queries = expanded === q ? [q] : [q, expanded];
-          if (igdb) {
-            try {
-              const lists = await Promise.all(queries.map((x) => igdb.searchRich(x, LIMIT)));
-              const found = lists.flat();
-              const times = await igdb.timeToBeat(found.map((g) => g.igdbId)).catch(() => new Map<number, IgdbTimes>());
-              const results = mergeResults(queries, lists.map((l) => l.map((g) => toCandidate(g, times.get(g.igdbId)))));
-              if (results.length > 0) value = { source: "igdb", results };
-            } catch (e) {
-              if (!(e instanceof AuthError)) throw e;
-            }
-          }
-          if (!value) {
-            // No IGDB (or nothing from it): Steam, plus Wikipedia for games no store lists yet. Steam wins a title tie.
-            const steamLists = await Promise.all(queries.map(steamSearch));
-            const taken = new Set(steamLists.flat().map((r) => normalizeTitle(r.title)));
-            const wiki: Result[] = await searchWikiGames(steam.http, expanded)
-              .then((ws) =>
-                ws
-                  .filter((w) => !taken.has(normalizeTitle(w.title)))
-                  .map((w) => ({ igdbId: null, title: w.title, year: w.year, platforms: [], genres: [], isDlc: false, summary: trimSummary(w.summary), rating: null, coverImageId: null, steamAppId: null, wikiPageId: w.pageId, times: null })),
-              )
-              .catch(() => []);
-            value = { source: "steam", results: mergeResults(queries, [...steamLists, wiki]) };
-          }
-          hit = { at: Date.now(), value };
-          if (searchCache.size >= CACHE_MAX) searchCache.delete(searchCache.keys().next().value!);
-          searchCache.set(key, hit);
-        } catch (e) {
-          if (e instanceof TransientError) return c.json(apiError("upstream", `${e.message} Try again in a moment.`), 502) as never;
-          return c.json(apiError("upstream", `The lookup failed: ${(e as Error).message}`), 502) as never;
-        }
+      let value: SearchValue;
+      try {
+        value = await runSearch(deps, q);
+      } catch (e) {
+        if (e instanceof TransientError) return c.json(apiError("upstream", `${e.message} Try again in a moment.`), 502) as never;
+        return c.json(apiError("upstream", `The lookup failed: ${(e as Error).message}`), 502) as never;
       }
+      const hit = { value };
       // Tracker membership is never cached: it changes as games are added.
       const matches = await findInTracker(deps.db, hit.value.results.map((r) => ({ igdbId: r.igdbId, title: r.title })));
       return c.json(
@@ -186,6 +292,48 @@ export function registerGameInfoRoutes(app: OpenAPIHono<AppEnv>) {
         },
         200,
       );
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/api/gameinfo/from-link",
+      tags: [TAG],
+      summary: "Find the game behind a pasted link",
+      description:
+        "Reads a Steam, IGDB, Wikipedia, GOG, Epic, Loaded, GG.deals, IsThereAnyDeal, Backloggd or Xbox link and returns the same candidate as the search. " +
+        "The link is only parsed here, never fetched: Steam app ids and IGDB slugs are looked up through IGDB (or Steam's store API without IGDB), Wikipedia titles through Wikipedia, and store slugs become a title search. " +
+        "`candidate` is null when the link points at nothing that is a game. 400 for anything that is not a readable link, 503 when ENRICH=off.",
+      request: { query: z.object({ url: z.string().trim().min(1).max(2000).openapi({ param: { name: "url", in: "query" }, example: "https://store.steampowered.com/app/1145360/Hades/" }) }) },
+      responses: {
+        200: json(z.object({ candidate: CandidateModel.nullable(), matchedBy: z.enum(["steam", "igdb", "wikipedia", "title"]), note: z.string().nullable() })),
+        400: e400,
+        401: e401,
+        502: e502,
+        503: e503,
+      },
+    }),
+    async (c) => {
+      const deps = c.get("deps");
+      if (!deps.env.ENRICH) return c.json(apiError("unavailable", "Outside lookups are turned off on this server (ENRICH=off), so adding from a link isn't available. You can still enter the details by hand."), 503) as never;
+      let link: ParsedLink;
+      try {
+        link = parseLink(c.req.valid("query").url);
+      } catch (e) {
+        if (e instanceof LinkError) return c.json(apiError("bad_request", e.message), 400) as never;
+        throw e;
+      }
+      let out: LinkOutcome;
+      try {
+        out = await resolveLink(deps, link);
+      } catch (e) {
+        if (e instanceof TransientError) return c.json(apiError("upstream", `${e.message} Try again in a moment.`), 502) as never;
+        return c.json(apiError("upstream", `The lookup failed: ${(e as Error).message}`), 502) as never;
+      }
+      if (!out.candidate) return c.json({ candidate: null, matchedBy: out.matchedBy, note: out.note }, 200);
+      const [m] = await findInTracker(deps.db, [{ igdbId: out.candidate.igdbId, title: out.candidate.title }]);
+      return c.json({ candidate: { ...out.candidate, alreadyInTracker: m ? ({ ...m, status: m.status as "backlog" } as never) : null }, matchedBy: out.matchedBy, note: out.note }, 200);
     },
   );
 
