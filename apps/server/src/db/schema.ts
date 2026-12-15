@@ -255,6 +255,9 @@ export const achievements = pgTable(
     notes: text("notes"),
     /** Steam's achievement API name; matches Steam achievements reliably. */
     steamApiName: text("steam_api_name"),
+    /** Steam CDN icon URLs (unlocked colour, locked gray); never loaded by the browser, served via /api/achievements/{id}/icon. */
+    iconUrl: text("icon_url"),
+    iconGrayUrl: text("icon_gray_url"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

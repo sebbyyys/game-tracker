@@ -21,6 +21,8 @@ import { suggestCompletion } from "../steam/suggestions.ts";
 
 export const SYNC_INTERVAL_MS = 6 * 3600_000;
 const FIRST_RUN_DELAY_MS = 2 * 60_000;
+/** How soon a game whose achievements lack icons is read again (Steam may simply have none). */
+const ICON_RETRY_MS = 3600_000;
 
 export interface SyncConfig {
   apiKey: string;
@@ -176,6 +178,8 @@ export class AchievementSync {
             unlockedOn: s.unlockedOn,
             rarityPct: s.rarityPct,
             steamApiName: s.apiName,
+            iconUrl: s.iconUrl,
+            iconGrayUrl: s.iconGrayUrl,
           });
           added++;
           if (s.unlockedOn) {
@@ -192,6 +196,8 @@ export class AchievementSync {
         } else if (s.unlockedOn && row.status === "Unlocked" && !row.unlockedOn) changes.unlockedOn = s.unlockedOn;
         if (s.rarityPct != null && row.rarityPct !== s.rarityPct) changes.rarityPct = s.rarityPct;
         if (!row.description && s.description) changes.description = s.description;
+        if (s.iconUrl && row.iconUrl !== s.iconUrl) changes.iconUrl = s.iconUrl;
+        if (s.iconGrayUrl && row.iconGrayUrl !== s.iconGrayUrl) changes.iconGrayUrl = s.iconGrayUrl;
         if (Object.keys(changes).length === 0) continue;
         undo.push(restoreOp("achievements", row, changes));
         await tx.update(achievements).set(changes).where(eq(achievements.id, row.id));
@@ -199,7 +205,7 @@ export class AchievementSync {
           newlyUnlocked.push(s);
           unlocked++;
           unlockedTotal++;
-        } else if (changes.steamApiName || changes.rarityPct !== undefined || changes.description) updated++;
+        } else if (changes.steamApiName || changes.rarityPct !== undefined || changes.description || changes.iconUrl || changes.iconGrayUrl) updated++;
       }
       if (fresh.length) {
         const ids = await tx.insert(achievements).values(fresh).returning({ id: achievements.id });
@@ -231,9 +237,19 @@ export class AchievementSync {
         .from(games)
         .where(trackedWhere())
         .orderBy(sql`${games.achievementsSyncedAt} asc nulls first`, games.id);
+      // Games whose Steam-matched achievements have no icon yet get re-read (at most hourly) so older rows backfill.
+      const iconCutoff = new Date(this.now().getTime() - ICON_RETRY_MS);
+      const lacking = new Set(
+        (
+          await this.db
+            .selectDistinct({ gameId: achievements.gameId })
+            .from(achievements)
+            .where(and(sql`${achievements.steamApiName} is not null`, isNull(achievements.iconUrl)))
+        ).map((r) => r.gameId),
+      );
       const steamId = await this.steamIdOf();
       for (const g of due) {
-        if (g.at && g.at > cutoff) continue;
+        if (g.at && g.at > (lacking.has(g.id) ? iconCutoff : cutoff)) continue;
         try {
           const list = await this.api.fullList(steamId, g.appId!, this.cfg.timeZone);
           const { result } = await this.apply(g.id, list, "system");

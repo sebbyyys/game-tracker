@@ -145,6 +145,8 @@ export interface Achievement {
   notes: string | null;
   /** Steam's achievement API name, used to match Steam achievements (null for hand-added ones). */
   steamApiName: string | null;
+  /** Steam supplied an icon; the server serves it at /api/achievements/{id}/icon. */
+  hasIcon?: boolean;
 }
 
 export interface LookupItem {

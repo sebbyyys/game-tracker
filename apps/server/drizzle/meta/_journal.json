@@ -71,6 +71,13 @@
       "when": 1797340294590,
       "tag": "0009_compat",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797342682472,
+      "tag": "0010_achievement_icons",
+      "breakpoints": true
     }
   ]
 }

@@ -142,6 +142,7 @@ export const toAchievement = (r: AchievementRow): Achievement => ({
   rarityPct: r.rarityPct,
   notes: r.notes,
   steamApiName: r.steamApiName,
+  hasIcon: r.iconUrl != null,
 });
 
 export const toLookupItem = (r: LookupRow): LookupItem => ({

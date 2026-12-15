@@ -236,8 +236,6 @@ Backloggd has no export or public API, and its rules for automated clients forbi
 - Notifications always land in the bell in the sidebar. Set `NTFY_URL` and/or `DISCORD_WEBHOOK_URL` to also get them on your phone or in Discord; Settings → Notifications can send a test.
 - **Linux:** games with a Steam app get their ProtonDB rating and Steam Deck status (refreshed every two weeks), shown in the Backlog's *Linux* column and the game details. Pick for tonight can keep to games that run well on Linux.
 
-Loaded and CDKeys don't share prices with price sites, so wishlist games link to a Loaded search and to GG.deals' key-shop comparison instead.
-
 ---
 
 ## 5. API (for Hermes and scripts)

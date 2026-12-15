@@ -10,6 +10,7 @@ import { apiError } from "../http/errors.ts";
 import { AchievementModel } from "../http/models.ts";
 import { errorResponses, IdParam, IsoDate, json, mutation } from "../http/schemas.ts";
 import { SteamError } from "../import/steam.ts";
+import { IconCache } from "../achievements/icons.ts";
 import { createAchievement, deleteAchievement, listAchievements, updateAchievement } from "../services/index.ts";
 
 const TAG = "Achievements";
@@ -54,6 +55,13 @@ function syncOf(deps: AppDeps): AchievementSync | null {
   registerSync(deps.db, sync);
   return sync;
 }
+
+const iconCaches = new WeakMap<AppDeps, IconCache>();
+const iconCacheOf = (deps: AppDeps) => {
+  let c = iconCaches.get(deps);
+  if (!c) iconCaches.set(deps, (c = new IconCache(deps.env.DATA_DIR, deps.env.ENRICH, deps.iconFetch)));
+  return c;
+};
 
 const fields = {
   description: z.string().nullable().optional(),
@@ -136,6 +144,36 @@ export function registerAchievementsRoutes(app: OpenAPIHono<AppEnv>) {
       const { gameId } = c.req.valid("query");
       const list = gameId === undefined ? (await loadAll(db)).map((r) => r.a) : await listAchievements(db, gameId);
       return c.json(list, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/api/achievements/{id}/icon",
+      tags: [TAG],
+      summary: "An achievement's Steam icon",
+      description:
+        "The icon Steam gives the achievement, fetched by the server once and cached (the browser never contacts Steam). `gray=1` returns the locked version. " +
+        "404 when the achievement has no icon, or ENRICH=off and it isn't cached yet. Cached by the browser for a year.",
+      request: {
+        params: IdParam,
+        query: z.object({ gray: z.enum(["0", "1"]).optional().openapi({ param: { name: "gray", in: "query" }, description: "1 for the grayscale (locked) icon." }) }),
+      },
+      responses: { 200: { description: "JPEG image", content: { "image/jpeg": { schema: { type: "string", format: "binary" } } } }, 304: { description: "Not modified" }, 401: errorResponses[401], 404: errorResponses[404] },
+    }),
+    async (c) => {
+      const deps = c.get("deps");
+      const { id } = c.req.valid("param");
+      const { gray } = c.req.valid("query");
+      const [row] = await deps.db.select({ url: schema.achievements.iconUrl, grayUrl: schema.achievements.iconGrayUrl }).from(schema.achievements).where(eq(schema.achievements.id, id));
+      const url = gray === "1" ? (row?.grayUrl ?? row?.url) : (row?.url ?? row?.grayUrl);
+      const icon = url ? await iconCacheOf(deps).get(url) : null;
+      if (!icon) return c.json(apiError("not_found", "That achievement has no icon."), 404) as never;
+      const etag = `"${icon.hash}"`;
+      const headers = { etag, "cache-control": "private, max-age=31536000, immutable", "x-content-type-options": "nosniff" };
+      if (c.req.header("if-none-match") === etag) return c.body(null, 304, headers) as never;
+      return c.body(new Uint8Array(icon.bytes), 200, { ...headers, "content-type": "image/jpeg" }) as never;
     },
   );
 

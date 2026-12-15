@@ -226,6 +226,8 @@ const achievementRow = z.object({
   rarityPct: z.number().min(0).max(100).nullable(),
   notes: text,
   steamApiName: text.optional(),
+  iconUrl: text.optional(),
+  iconGrayUrl: text.optional(),
   ...stamps,
 });
 

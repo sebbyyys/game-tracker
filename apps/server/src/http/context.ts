@@ -21,6 +21,8 @@ export interface AppDeps {
   steam?: SteamImporter;
   /** Wishlist search + price tracking; absent in most tests (routes then answer 503). */
   wishlist?: Wishlist;
+  /** Fetch used for Steam achievement icons (tests inject a fake; default is the global fetch). */
+  iconFetch?: (url: string, init?: RequestInit) => Promise<Response>;
   /** Sends notifications and keeps the inbox; createApp builds one from the env when none is given (tests). */
   notifier?: Notifier;
   /** App version, shown in /healthz and the UI footer. */

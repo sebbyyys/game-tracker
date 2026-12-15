@@ -10,7 +10,7 @@
  */
 import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { and, asc, eq, inArray, isNotNull, isNull, lt, ne, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
 import { ART_KINDS, type ArtKind } from "@gt/core";
 import type { Db } from "../db/client.ts";
 import { games } from "../db/schema.ts";
@@ -18,7 +18,9 @@ import { AuthError, TransientError } from "../wishlist/http.ts";
 import type { IgdbClient } from "../wishlist/igdb.ts";
 import { downloadIgdbArt, findIgdbGame, igdbArtFile, igdbRoot, setIgdbLink, writeIgdbArt } from "./igdb-art.ts";
 import { findBaseGame } from "./match.ts";
-import { downloadWikiCover, findWikiCover, setWikiLink, wikiArtFile, writeWikiArt } from "./wikipedia.ts";
+import { downloadWikiCover, findWikiCover, setWikiLink, type WikiInfo, wikiArtFile, writeWikiArt } from "./wikipedia.ts";
+import { type ArtReport, httpFailure, writeArtReport } from "./art-report.ts";
+import { customArtFile } from "./custom-art.ts";
 import { downloadSgdbArt, findSgdbGame, sgdbArtFile, sgdbRoot, SgdbAuthError, setSgdbLink, writeSgdbArt } from "./steamgriddb.ts";
 import {
   downloadSteamArt,
@@ -61,6 +63,12 @@ export interface EnrichCounts {
 }
 
 const EXT_TYPES: Record<string, string> = { jpg: "image/jpeg", png: "image/png", webp: "image/webp" };
+
+/** Games worth another look when sources change or a week passes: no art found, marked not on Steam, failed, or "found" with nothing on disk. */
+const NEEDS_ART = or(
+  inArray(games.artStatus, ["not_found", "skipped", "error"]),
+  and(eq(games.artStatus, "found"), sql`cardinality(${games.artKinds}) = 0`),
+);
 
 /** A failure worth retrying later rather than recording against the game (offline, timeout, 5xx, 429). */
 function isTransient(e: unknown): boolean {
@@ -125,7 +133,7 @@ export class Enricher {
 
   /**
    * When the set of art sources differs from the last run (a key was added, or a new source shipped), queue every
-   * not_found game once: it may have art now. The last-seen set lives in DATA_DIR/art/sources.json. Returns how many.
+   * game without art (not found, not on Steam, failed, found with no files) once: it may have art now. The last-seen set lives in DATA_DIR/art/sources.json. Returns how many.
    */
   async checkSources(): Promise<number> {
     const file = path.join(this.dataDir, "art", "sources.json");
@@ -141,7 +149,7 @@ export class Enricher {
     const rows = await this.db
       .update(games)
       .set({ artStatus: null, enrichError: null })
-      .where(and(isNull(games.deletedAt), eq(games.artStatus, "not_found")))
+      .where(and(isNull(games.deletedAt), NEEDS_ART))
       .returning({ id: games.id });
     await mkdir(path.dirname(file), { recursive: true });
     const tmp = `${file}.${process.pid}.tmp`;
@@ -154,20 +162,20 @@ export class Enricher {
     return rows.length;
   }
 
-  /** Queue a gentle batch of not_found games whose last attempt is over 7 days old. Returns how many. */
+  /** Queue a gentle batch of games without art whose last attempt is over 7 days old. Returns how many. */
   async requeueStale(limit = 20): Promise<number> {
     const cutoff = new Date(Date.now() - 7 * 86_400_000);
     const ids = await this.db
       .select({ id: games.id })
       .from(games)
-      .where(and(isNull(games.deletedAt), eq(games.artStatus, "not_found"), lt(games.enrichedAt, cutoff)))
+      .where(and(isNull(games.deletedAt), NEEDS_ART, lt(games.enrichedAt, cutoff)))
       .orderBy(asc(games.enrichedAt))
       .limit(limit);
     if (ids.length === 0) return 0;
     await this.db
       .update(games)
       .set({ artStatus: null, enrichError: null })
-      .where(and(inArray(games.id, ids.map((r) => r.id)), eq(games.artStatus, "not_found")));
+      .where(and(inArray(games.id, ids.map((r) => r.id)), NEEDS_ART));
     this.kick();
     return ids.length;
   }
@@ -274,70 +282,103 @@ export class Enricher {
 
   private async enrichOne(row: typeof games.$inferSelect): Promise<void> {
     const isDlc = row.type === "DLC";
-    // Steam art
+    const report: ArtReport = { steam: "not checked", steamgriddb: "not checked", igdb: "not checked", wikipedia: "not checked", checkedAt: new Date().toISOString() };
+    // A cover you set yourself wins over every source; skip the art lookups (the Backloggd link below still runs).
+    const custom = (await customArtFile(this.dataDir, row.id, "header")) != null;
     let appId = row.notOnSteam ? null : row.steamAppId;
-    if (!row.notOnSteam && appId == null) appId = (await findSteamApp(this.http, row.title, row.releaseYear, { baseEdition: !isDlc }))?.appId ?? null;
-    // Add-ons use their base game's art; for DLC that comes before SteamGridDB.
-    if (appId == null && !row.notOnSteam && isDlc) appId = await this.baseGameAppId(row);
     let kinds: ArtKind[] = [];
-    if (appId != null) kinds = await this.ensureArt(appId);
-
-    // SteamGridDB, when Steam has nothing (or the game is marked not on Steam) and a key is set
     let sgdbId: number | null = null;
-    if (appId == null && this.sgdbKey && !this.sgdbDisabled) {
-      try {
-        sgdbId = (await findSgdbGame(this.http, this.sgdbKey, row.title, row.releaseYear, { baseEdition: !isDlc }))?.id ?? null;
-        if (sgdbId != null) {
-          kinds = await this.ensureSgdbArt(sgdbId);
-          if (kinds.length === 0) sgdbId = null;
-        }
-      } catch (e) {
-        if (!(e instanceof SgdbAuthError)) throw e;
-        this.sgdbDisabled = true;
-        this.log("SteamGridDB refused the API key; skipping it until the server restarts.");
-      }
-    }
-    // IGDB, when Steam and SteamGridDB have nothing and keys are set. Uses games.igdb_id when known, else a careful title search.
     let igdbId: number | null = null;
-    if (appId == null && sgdbId == null && this.igdb && !this.igdbDisabled) {
-      try {
-        let cover: string | null | undefined;
-        igdbId = row.igdbId;
-        if (igdbId == null) {
-          const m = await findIgdbGame(this.igdb, row.title, row.releaseYear, { isDlc });
-          igdbId = m?.igdbId ?? null;
-          cover = m?.coverImageId;
-        }
-        if (igdbId != null) {
-          kinds = await this.ensureIgdbArt(igdbId, cover);
-          if (kinds.length === 0) igdbId = null;
-        }
-      } catch (e) {
-        if (!(e instanceof AuthError)) throw e;
-        this.igdbDisabled = true;
-        this.log("IGDB refused the client id or secret; skipping it for art until the server restarts.");
-      }
-    }
-    // Wikipedia (keyless): the article's cover picture for games the sources above know nothing about.
     let wikiId: number | null = null;
-    if (appId == null && sgdbId == null && igdbId == null && !isDlc) {
-      try {
-        const m = await findWikiCover(this.http, row.title, row.releaseYear);
-        const img = m ? await downloadWikiCover(this.http, m) : null;
-        if (m && img) {
-          await writeWikiArt(this.dataDir, m.pageId, "header", img);
-          wikiId = m.pageId;
-          kinds = ["header"];
-        }
-      } catch (e) {
-        if (isTransient(e)) throw e;
-        this.log(`Wikipedia lookup for game ${row.id}: ${(e as Error).message}`);
-      }
-    }
-    // A subtitled title of a library game ("X: Y") borrows X's art as a last resort.
-    if (appId == null && sgdbId == null && igdbId == null && wikiId == null && !row.notOnSteam) {
-      appId = await this.baseGameAppId(row);
+    if (custom) {
+      kinds = ["hero", "header"];
+      for (const k of ["steam", "steamgriddb", "igdb", "wikipedia"] as const) report[k] = "not needed (custom cover)";
+    } else {
+      // Steam art
+      if (!row.notOnSteam && appId == null) appId = (await findSteamApp(this.http, row.title, row.releaseYear, { baseEdition: !isDlc }))?.appId ?? null;
+      // Add-ons use their base game's art; for DLC that comes before SteamGridDB.
+      if (appId == null && !row.notOnSteam && isDlc) appId = await this.baseGameAppId(row);
       if (appId != null) kinds = await this.ensureArt(appId);
+      report.steam = row.notOnSteam ? "not on Steam" : appId == null ? "no match" : kinds.length > 0 ? "found" : "no art";
+
+      // SteamGridDB, when Steam gave no art (or the game is marked not on Steam) and a key is set
+      if (kinds.length > 0) report.steamgriddb = "not needed";
+      else if (!this.sgdbKey) report.steamgriddb = "no key";
+      else if (this.sgdbDisabled) report.steamgriddb = "error (key refused)";
+      else {
+        try {
+          const id = (await findSgdbGame(this.http, this.sgdbKey, row.title, row.releaseYear, { baseEdition: !isDlc }))?.id ?? null;
+          const got = id != null ? await this.ensureSgdbArt(id) : [];
+          if (got.length > 0) (sgdbId = id, (kinds = got));
+          report.steamgriddb = sgdbId != null ? "found" : id != null ? "no art" : "no match";
+        } catch (e) {
+          if (isTransient(e)) throw e;
+          if (e instanceof SgdbAuthError) {
+            this.sgdbDisabled = true;
+            report.steamgriddb = "error (key refused)";
+            this.log("SteamGridDB refused the API key; skipping it until the server restarts.");
+          } else {
+            report.steamgriddb = httpFailure(e);
+            this.log(`SteamGridDB lookup for game ${row.id}: ${(e as Error).message}`);
+          }
+        }
+      }
+      // IGDB, when nothing above has art and keys are set. Uses games.igdb_id when known, else a careful title search.
+      if (kinds.length > 0) report.igdb = "not needed";
+      else if (!this.igdb) report.igdb = "no key";
+      else if (this.igdbDisabled) report.igdb = "error (keys refused)";
+      else {
+        try {
+          let cover: string | null | undefined;
+          let id = row.igdbId;
+          if (id == null) {
+            const m = await findIgdbGame(this.igdb, row.title, row.releaseYear, { isDlc });
+            id = m?.igdbId ?? null;
+            cover = m?.coverImageId;
+          }
+          const got = id != null ? await this.ensureIgdbArt(id, cover) : [];
+          if (got.length > 0) (igdbId = id, (kinds = got));
+          report.igdb = igdbId != null ? "found" : id != null ? "no art" : "no match";
+        } catch (e) {
+          if (isTransient(e)) throw e;
+          if (e instanceof AuthError) {
+            this.igdbDisabled = true;
+            report.igdb = "error (keys refused)";
+            this.log("IGDB refused the client id or secret; skipping it for art until the server restarts.");
+          } else {
+            report.igdb = httpFailure(e);
+            this.log(`IGDB lookup for game ${row.id}: ${(e as Error).message}`);
+          }
+        }
+      }
+      // Wikipedia (keyless; never needs Steam): the article's cover picture for games the sources above know nothing about.
+      if (kinds.length > 0) report.wikipedia = "not needed";
+      else if (isDlc) report.wikipedia = "not used for add-ons";
+      else {
+        try {
+          const seen: WikiInfo = {};
+          const m = await findWikiCover(this.http, row.title, row.releaseYear, seen);
+          const img = m ? await downloadWikiCover(this.http, m) : null;
+          if (m && img) {
+            await writeWikiArt(this.dataDir, m.pageId, "header", img);
+            wikiId = m.pageId;
+            kinds = ["header"];
+          }
+          report.wikipedia = wikiId != null ? "found" : m || seen.noPicture ? "no picture" : "no article";
+        } catch (e) {
+          if (isTransient(e)) throw e;
+          report.wikipedia = httpFailure(e);
+          this.log(`Wikipedia lookup for game ${row.id}: ${(e as Error).message}`);
+        }
+      }
+      // A subtitled title of a library game ("X: Y") borrows X's art as a last resort.
+      if (kinds.length === 0 && !row.notOnSteam) {
+        const base = await this.baseGameAppId(row);
+        if (base != null) {
+          const got = await this.ensureArt(base);
+          if (got.length > 0) (appId = base, (kinds = got), (report.steam = "found (base game)"));
+        }
+      }
     }
 
     // Backloggd link, only when the game has none (never overwrite one you entered)
@@ -352,16 +393,18 @@ export class Enricher {
       }
     }
 
-    const status = sgdbId != null || igdbId != null || wikiId != null || (appId != null && !row.notOnSteam) ? "found" : row.notOnSteam ? "skipped" : "not_found";
+    // Art from any source makes the game "found" (a not-on-Steam game keeps notOnSteam; Steam is never re-linked).
+    const status = kinds.length > 0 ? "found" : row.notOnSteam ? "skipped" : "not_found";
     await setSgdbLink(this.dataDir, row.id, sgdbId);
     await setIgdbLink(this.dataDir, row.id, igdbId);
     await setWikiLink(this.dataDir, row.id, wikiId);
+    await writeArtReport(this.dataDir, row.id, report).catch((e: unknown) => this.log(`art report for game ${row.id}: ${(e as Error).message}`));
     // Guarded on 'pending': if you pressed "Fetch again" or "Not on Steam" meanwhile, that wins and this result is dropped.
     await this.db
       .update(games)
       .set({
         artStatus: status,
-        steamAppId: row.notOnSteam ? row.steamAppId : appId,
+        steamAppId: row.notOnSteam ? row.steamAppId : appId ?? row.steamAppId,
         artKinds: kinds,
         artVersion: sql`${games.artVersion} + 1`,
         enrichedAt: new Date(),
@@ -445,7 +488,10 @@ export class Enricher {
   async refetch(gameId: number, opts: { steamAppId?: number | null; notOnSteam?: boolean } = {}): Promise<void> {
     const [row] = await this.db.select().from(games).where(and(eq(games.id, gameId), isNull(games.deletedAt)));
     if (!row) return;
-    if (row.steamAppId != null && !opts.notOnSteam) {
+    // "Fetch again" with no Steam instruction keeps a not-on-Steam mark (art then comes from SteamGridDB, IGDB or Wikipedia);
+    // pinning or searching Steam (steamAppId given) clears it.
+    const notOnSteam = opts.notOnSteam ?? (opts.steamAppId === undefined ? row.notOnSteam : false);
+    if (row.steamAppId != null && !notOnSteam) {
       // Keep the files when another game (a DLC using its base game's art) points at the same app.
       const [shared] = await this.db
         .select({ id: games.id })
@@ -462,8 +508,8 @@ export class Enricher {
       .set({
         artStatus: null,
         enrichError: null,
-        notOnSteam: opts.notOnSteam ?? false,
-        steamAppId: opts.notOnSteam ? null : opts.steamAppId === undefined ? row.steamAppId : opts.steamAppId,
+        notOnSteam,
+        steamAppId: notOnSteam ? null : opts.steamAppId === undefined ? row.steamAppId : opts.steamAppId,
         artKinds: opts.notOnSteam ? [] : row.artKinds,
       })
       .where(eq(games.id, gameId));
@@ -471,12 +517,12 @@ export class Enricher {
     this.kick();
   }
 
-  /** Queue every game without art (not found, failed) again. Returns how many. */
+  /** Queue every game without art (not found, not on Steam, failed) again. Returns how many. */
   async queueMissing(): Promise<number> {
     const rows = await this.db
       .update(games)
       .set({ artStatus: null, enrichError: null })
-      .where(and(isNull(games.deletedAt), inArray(games.artStatus, ["not_found", "error"])))
+      .where(and(isNull(games.deletedAt), NEEDS_ART))
       .returning({ id: games.id });
     this.pausedUntil = 0;
     this.kick();
@@ -558,6 +604,8 @@ export async function artFileForGame(
   g: { id: number; steamAppId: number | null },
   kind: ArtKind,
 ): Promise<{ file: string; type: string } | null> {
+  const mine = await customArtFile(dataDir, g.id, kind);
+  if (mine) return mine;
   if (g.steamAppId != null) {
     const f = await artFile(dataDir, g.steamAppId, kind);
     if (f) return f;

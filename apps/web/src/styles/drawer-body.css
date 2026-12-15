@@ -131,3 +131,6 @@
 
 .dw-srcfacts { margin-bottom: var(--s-3); }
 .dw-srcbtns { margin-bottom: var(--s-2); }
+.dw-art-report { font-size: var(--fs-sm); color: var(--text2); margin: calc(var(--s-3) * -0.5) 0 var(--s-3); }
+.dw-art-report-h { color: var(--text); }
+.cover-preview { display: block; width: 100%; max-height: 220px; object-fit: contain; border-radius: 8px; background: var(--inset); margin-top: var(--s-3); }

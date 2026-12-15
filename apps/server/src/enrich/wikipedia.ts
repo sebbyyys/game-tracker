@@ -57,7 +57,12 @@ const wikiImage = (u: unknown): string | null => {
 };
 
 /** The Wikipedia article for a video game title with a cover picture, or null. Network errors propagate (the caller decides). */
-export async function findWikiCover(http: HttpClient, title: string, year: number | null): Promise<WikiMatch | null> {
+export interface WikiInfo {
+  /** An article matched but had no usable picture. */
+  noPicture?: boolean;
+}
+
+export async function findWikiCover(http: HttpClient, title: string, year: number | null, info: WikiInfo = {}): Promise<WikiMatch | null> {
   const wanted = normalizeTitle(title);
   if (!wanted) return null;
   const q = new URLSearchParams({ action: "query", list: "search", srsearch: `${title} video game`, format: "json", srlimit: "5" });
@@ -75,7 +80,10 @@ export async function findWikiCover(http: HttpClient, title: string, year: numbe
     });
     if (!s || s.type === "disambiguation" || !/video game/i.test(s.description ?? "")) continue;
     const imageUrl = wikiImage(s.originalimage?.source) ?? wikiImage(s.thumbnail?.source);
-    if (!imageUrl) continue;
+    if (!imageUrl) {
+      info.noPicture = true;
+      continue;
+    }
     const pageId = typeof s.pageid === "number" ? s.pageid : h.pageid;
     if (typeof pageId !== "number") continue;
     return { pageId, title: h.title, imageUrl, thumbnailUrl: wikiImage(s.thumbnail?.source) };

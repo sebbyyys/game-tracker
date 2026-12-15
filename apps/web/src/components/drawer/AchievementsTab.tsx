@@ -1,4 +1,5 @@
 import { Check, Lock, Gem, RefreshCw } from "lucide-react";
+import { AchIcon } from "../achievements/AchIcon.tsx";
 import { useState } from "react";
 import { ACHIEVEMENT_TYPES, type AchievementType } from "@gt/core";
 import { api, type Mutation } from "../../lib/api.ts";
@@ -78,6 +79,7 @@ export function AchievementsTab({ d }: { d: DrawerData }) {
                 <button type="button" className="ach-tg" disabled={busy} aria-pressed={a.status === "Unlocked"} aria-label={`${a.name}: ${a.status}. ${a.status === "Locked" ? "Mark unlocked" : "Mark locked"}`} onClick={() => toggle(a)}>
                   <Icon icon={a.status === "Unlocked" ? Check : Lock} />
                 </button>
+                <AchIcon a={a} />
                 <div className="min-w-0">
                   <div className="ach-n">
                     {a.name}

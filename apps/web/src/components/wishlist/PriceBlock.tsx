@@ -1,7 +1,7 @@
 import { ExternalLink, Pencil, RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { Icon, Skel } from "../ui.tsx";
-import { KEYSHOP_NOTE, ggDealsUrl, loadedUrl } from "./links.ts";
+import { ggDealsUrl } from "./links.ts";
 import { TargetEditor } from "./TargetEditor.tsx";
 import { CheckedCell, CutChip, OfferCell, PriceCell } from "./cells.tsx";
 import { EditPriceDialog } from "./EditPriceDialog.tsx";
@@ -78,16 +78,11 @@ export function PriceBlock({ gameId }: { gameId: number }) {
         </p>
       ) : null}
       <div className="wl-links">
-        <a className="btn" href={loadedUrl(item.title)} target="_blank" rel="noopener noreferrer">
-          Search on Loaded
-          <Icon icon={ExternalLink} />
-        </a>
         <a className="btn" href={ggDealsUrl(item.title, item.steamAppId)} target="_blank" rel="noopener noreferrer">
           Compare key shops on GG.deals
           <Icon icon={ExternalLink} />
         </a>
       </div>
-      <p className="wl-attr">{KEYSHOP_NOTE}</p>
       <TargetEditor item={item} />
       <div className="wl-pb-hist">
         <h4>Price history</h4>

@@ -41,6 +41,10 @@
 .ach-pct { display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; min-width: 46px; }
 .ach-row.rare .ach-rbar i { background: var(--h-goal); }
 .ach-row.rare .ach-pct { color: var(--h-goal); font-weight: 600; background: var(--t-goal); border-radius: var(--r-sm); padding: 1px 6px; }
+.ach-ico { width: 36px; height: 36px; flex: none; border-radius: var(--r-sm); background: var(--inset); object-fit: cover; display: block; }
+.ach-row.has-ico { grid-template-columns: 28px 36px minmax(0, 1fr) auto 112px 30px; }
+.ach-row.locked .ach-ico { opacity: .8; }
+.dw-ach .ach-ico { width: 32px; height: 32px; }
 .gpick { position: relative; }
 .gpick-list { position: absolute; top: 100%; left: 0; right: 0; z-index: 5; margin: 4px 0 0; padding: 4px; list-style: none; background: var(--pop); border: 1px solid var(--line2); border-radius: var(--r-ctl); box-shadow: var(--shadow-pop); max-height: 280px; overflow: auto; }
 .gpick-list li { display: flex; align-items: center; gap: var(--s-2); padding: 6px var(--s-2); border-radius: var(--r-sm); font-size: var(--fs-ui); cursor: pointer; }
@@ -57,6 +61,8 @@
   .ach-ghead .ach-bar { grid-column: 1 / -1; order: 5; }
   .ach-list { padding: var(--s-1) 0; }
   .ach-row { grid-template-columns: 28px minmax(0, 1fr) 40px; grid-template-areas: "b n m" "b r m"; row-gap: 0; min-height: 56px; padding: var(--s-2) var(--s-2); }
+  .ach-row.has-ico { grid-template-columns: 28px 36px minmax(0, 1fr) 40px; grid-template-areas: "b i n m" "b i r m"; }
+  .ach-ico { grid-area: i; }
   .ach-badge { grid-area: b; }
   .ach-name { grid-area: n; }
   .ach-rar { grid-area: r; justify-content: flex-start; font-size: var(--fs-xs); }

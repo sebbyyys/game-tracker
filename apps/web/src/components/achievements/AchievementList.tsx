@@ -6,6 +6,7 @@ import { Icon } from "../ui.tsx";
 import { shortDate } from "../../lib/dates.ts";
 import type { Achievement } from "../../lib/types.ts";
 import { today } from "./AchievementDialog.tsx";
+import { AchIcon } from "./AchIcon.tsx";
 
 export interface AchGroup {
   gameId: number;
@@ -19,7 +20,7 @@ const Row = memo(function Row({ a, onToggle, onEdit, onMenu }: { a: Achievement;
   const on = a.status === "Unlocked";
   const rare = isRare(a);
   return (
-    <li className={`ach-row${on ? " on" : " locked"}${rare ? " rare" : ""}`}>
+    <li className={`ach-row${on ? " on" : " locked"}${rare ? " rare" : ""}${a.hasIcon ? " has-ico" : ""}`}>
       <button
         type="button"
         className="ach-badge"
@@ -29,6 +30,7 @@ const Row = memo(function Row({ a, onToggle, onEdit, onMenu }: { a: Achievement;
       >
         <Icon icon={on ? Check : Lock} />
       </button>
+      <AchIcon a={a} />
       <button type="button" className="ach-name" title={a.description ?? undefined} onClick={() => onEdit(a)}>
         <span className="t">
           {a.name}

@@ -1,11 +1,17 @@
 import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { GAME_TYPES, PRIORITIES, type GameType } from "@gt/core";
+import { api } from "../../lib/api.ts";
+import { invalidateData } from "../../lib/optimistic.ts";
+import { toast } from "../../lib/undo.ts";
+import type { Game } from "../../lib/types.ts";
 import { actions, useEnrichAction, useRunAction } from "../../lib/actions.ts";
 import { artLookingUp, parseSteamApp } from "../../lib/art.ts";
 import { useDurationField } from "../../lib/duration-field.ts";
 import { useEnrich, useSettings } from "../../lib/queries.ts";
 import { DurationField } from "../DurationField.tsx";
 import { TagEditor } from "../tags/TagEditor.tsx";
+import { CoverDialog, reportItems, useArtReport } from "./CoverDialog.tsx";
 import { emptyToNull, useDraft, type DrawerData } from "./shared.tsx";
 
 /** Every game field, edited in place and saved per field on blur or Enter. */
@@ -152,7 +158,7 @@ function DurationEdit({ label, minutes, onSave }: { label: string; minutes: numb
 function artStatusText(g: DrawerData["game"], lookupOn: boolean): string {
   switch (g.artStatus) {
     case "found":
-      return g.steamAppId != null ? `Art from Steam (app ${g.steamAppId})` : "Art from Steam";
+      return g.steamAppId != null ? `Art from Steam (app ${g.steamAppId})` : "Art found";
     case "not_found":
       return "No Steam match for this title";
     case "skipped":
@@ -178,6 +184,24 @@ function ArtGroup({ d }: { d: DrawerData }) {
   const err = trimmed !== "" && parsed == null ? "Use the app number or a store link like store.steampowered.com/app/367520." : null;
   const unchanged = parsed != null && parsed === g.steamAppId;
   const skipped = g.artStatus === "skipped";
+  const report = useArtReport(g);
+  const items = report.data?.report ? reportItems(report.data.report) : [];
+  const custom = report.data?.custom === true;
+  const [coverOpen, setCoverOpen] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const qc = useQueryClient();
+  const removeCover = async () => {
+    setRemoving(true);
+    try {
+      await api<Game>(`/api/games/${g.id}/art/custom`, { method: "DELETE" });
+      await invalidateData(qc);
+      toast(`Cover for ${g.title} removed. Looking for art again.`);
+    } catch (e) {
+      toast((e as Error).message, { tone: "error" });
+    } finally {
+      setRemoving(false);
+    }
+  };
   const pin = () => {
     setTouched(true);
     if (parsed == null || unchanged) return;
@@ -189,8 +213,14 @@ function ArtGroup({ d }: { d: DrawerData }) {
         Art
       </h3>
       <p className="dw-art-status" role="status">
-        {artStatusText(g, !off)}
+        {custom ? "Your own cover" : artStatusText(g, !off)}
       </p>
+      {items.length > 0 && !custom ? (
+        <p className="dw-art-report">
+          <span className="dw-art-report-h">Where the art came from: </span>
+          {items.map(([k, v]) => `${k}: ${v}`).join(", ")}
+        </p>
+      ) : null}
       <form
         className="dw-art-form"
         onSubmit={(e) => {
@@ -210,6 +240,14 @@ function ArtGroup({ d }: { d: DrawerData }) {
         </button>
       </form>
       <div className="dw-art-btns">
+        <button type="button" className="btn" onClick={() => setCoverOpen(true)}>
+          Set cover…
+        </button>
+        {custom ? (
+          <button type="button" className="btn ghost" disabled={removing} onClick={() => void removeCover()}>
+            Remove custom cover
+          </button>
+        ) : null}
         {skipped ? (
           <button type="button" className="btn" disabled={busy || off} onClick={() => void enrich(g.id, { steamAppId: null }, `Looking up ${g.title} on Steam.`)}>
             Look up on Steam
@@ -230,6 +268,7 @@ function ArtGroup({ d }: { d: DrawerData }) {
           </>
         )}
       </div>
+      <CoverDialog game={g} open={coverOpen} onClose={() => setCoverOpen(false)} />
     </div>
   );
 }

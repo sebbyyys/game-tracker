@@ -94,6 +94,22 @@ export interface FullAchievement {
   description: string | null;
   unlockedOn: string | null;
   rarityPct: number | null;
+  /** Steam CDN icon URLs (unlocked, locked), when the schema has them and they're on a Steam host. */
+  iconUrl: string | null;
+  iconGrayUrl: string | null;
+}
+
+/** Hosts Steam serves achievement icons from. Anything else is ignored (and never fetched). */
+export function isSteamCdnUrl(u: string | null | undefined): u is string {
+  if (!u) return false;
+  try {
+    const url = new URL(u);
+    if (url.protocol !== "https:") return false;
+    const h = url.hostname.toLowerCase();
+    return h === "steamcdn-a.akamaihd.net" || h === "steamstatic.com" || h.endsWith(".steamstatic.com");
+  } catch {
+    return false;
+  }
 }
 
 export class SteamApi {
@@ -154,7 +170,7 @@ export class SteamApi {
    * Null when the game has no achievements or the player's stats are hidden.
    */
   async fullList(steamId: string, appId: number, tz: string): Promise<FullAchievement[] | null> {
-    const schema = await this.get<{ game?: { availableGameStats?: { achievements?: { name: string; displayName?: string; description?: string }[] } } }>(
+    const schema = await this.get<{ game?: { availableGameStats?: { achievements?: { name: string; displayName?: string; description?: string; icon?: string; icongray?: string }[] } } }>(
       "/ISteamUserStats/GetSchemaForGame/v2/",
       { appid: String(appId), l: "english" },
     );
@@ -183,6 +199,8 @@ export class SteamApi {
         description: d.description?.trim() || null,
         unlockedOn: st?.achieved === 1 && st.unlocktime > 0 ? todayIn(tz, new Date(st.unlocktime * 1000)) : null,
         rarityPct: r !== undefined && Number.isFinite(r) ? Math.min(100, Math.max(0, r)) : null,
+        iconUrl: isSteamCdnUrl(d.icon) ? d.icon : null,
+        iconGrayUrl: isSteamCdnUrl(d.icongray) ? d.icongray : null,
       };
     });
   }

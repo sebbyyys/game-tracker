@@ -152,6 +152,7 @@ export const AchievementModel = z
     rarityPct: z.number().nullable(),
     notes: nStr,
     steamApiName: nStr.openapi({ description: "Steam's achievement name; null for ones added by hand. Read-only." }),
+    hasIcon: z.boolean().optional().openapi({ description: "Steam gave this achievement an icon; fetch it from GET /api/achievements/{id}/icon (add ?gray=1 for the locked version)." }),
   })
   .openapi("Achievement");
 

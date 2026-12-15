@@ -1,5 +1,5 @@
 /**
- * Round 4 wave 3: price alert targets, Loaded and GG.deals links, the notifications bell and settings, and the Coming soon card.
+ * Round 4 wave 3: price alert targets, GG.deals link, the notifications bell and settings, and the Coming soon card.
  * Every new endpoint is mocked with page.route, so nothing is changed. Needs AUTH_MODE=none, or E2E_PASSWORD.
  */
 import { expect, test, type Page } from "@playwright/test";
@@ -62,7 +62,7 @@ async function openWishlist(page: Page) {
   await page.waitForLoadState("networkidle");
 }
 
-test("price target: marker at or below target, set and clear from the drawer, Loaded and GG.deals links", async ({ page }) => {
+test("price target: marker at or below target, set and clear from the drawer and GG.deals link", async ({ page }) => {
   await signIn(page);
   const patches: unknown[] = [];
   const m = await mockWishlist(page, patches);
@@ -76,14 +76,10 @@ test("price target: marker at or below target, set and clear from the drawer, Lo
   const drawer = page.getByRole("dialog").or(page.locator("aside.dw, .dw")).first();
   await expect(page.getByText("Alert below").first()).toBeVisible();
   await expect(page.getByText("£15.00").first()).toBeVisible();
-  const loaded = page.getByRole("link", { name: "Search on Loaded" }).first();
-  await expect(loaded).toHaveAttribute("href", /^https:\/\/www\.loaded\.com\/#q=/);
-  await expect(loaded).toHaveAttribute("target", "_blank");
-  await expect(loaded).toHaveAttribute("rel", "noopener noreferrer");
   const gg = page.getByRole("link", { name: "Compare key shops on GG.deals" }).first();
   await expect(gg).toHaveAttribute("href", "https://gg.deals/steam/app/620/");
   await expect(gg).toHaveAttribute("rel", "noopener noreferrer");
-  await expect(page.getByText("Loaded and CDKeys don't share prices with price sites").first()).toBeVisible();
+  await expect(page.getByRole("link", { name: /Loaded/ })).toHaveCount(0);
   void drawer;
 
   await page.getByRole("button", { name: /^Clear price alert for/ }).click();
@@ -105,7 +101,7 @@ test("wishlist row menu: price alert and key shop links", async ({ page }) => {
   await openWishlist(page);
   await page.getByRole("button", { name: /^More actions for/ }).nth(1).click();
   const menu = page.getByRole("menu");
-  await expect(menu.getByRole("menuitem", { name: "Search on Loaded" })).toHaveAttribute("href", /loaded\.com\/#q=/);
+  await expect(menu.getByRole("menuitem", { name: /Loaded/ })).toHaveCount(0);
   await expect(menu.getByRole("menuitem", { name: "Compare key shops on GG.deals" })).toHaveAttribute("href", /^https:\/\/gg\.deals\/search\/\?title=/);
   await menu.getByRole("menuitem", { name: "Set price alert" }).click();
   const dlg = page.getByRole("dialog", { name: "Price alert" });

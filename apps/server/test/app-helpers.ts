@@ -11,7 +11,7 @@ export const TEST_PASSWORD = "correct horse battery staple";
 /** An app over a fresh PGlite DB with "today" frozen at 2026-12-12. */
 export async function testApp(
   overrides: Partial<Record<keyof Env, string>> = {},
-  extra: { enricher?: (db: Db, env: Env) => Enricher; steam?: (db: Db, env: Env) => SteamImporter } = {},
+  extra: { enricher?: (db: Db, env: Env) => Enricher; steam?: (db: Db, env: Env) => SteamImporter; iconFetch?: (url: string, init?: RequestInit) => Promise<Response> } = {},
 ) {
   const handle = await testDb();
   const env = loadEnv({
@@ -23,7 +23,7 @@ export async function testApp(
   } as NodeJS.ProcessEnv);
   const enricher = extra.enricher?.(handle.db, env);
   const steam = extra.steam?.(handle.db, env);
-  const app = createApp({ db: handle.db, env, ping: handle.ping, today: () => "2026-12-12", version: "test", enricher, steam });
+  const app = createApp({ db: handle.db, env, ping: handle.ping, today: () => "2026-12-12", version: "test", enricher, steam, iconFetch: extra.iconFetch });
   const base = env.BASE_PATH;
   /** Request as Hermes (bearer token). JSON bodies are stringified. */
   const api = (path: string, init: RequestInit & { json?: unknown } = {}) => {

@@ -4,7 +4,7 @@ import { api, type Mutation } from "../../lib/api.ts";
 import type { Game } from "../../lib/types.ts";
 import { Menu, MenuOpt } from "../Menu.tsx";
 import { Icon } from "../ui.tsx";
-import { ggDealsUrl, loadedUrl } from "./links.ts";
+import { ggDealsUrl } from "./links.ts";
 import { formatMinor, safeStoreUrl } from "./price.ts";
 import { setOverride, setTarget, type WishlistItem } from "./queries.ts";
 
@@ -86,9 +86,6 @@ export function RowMenu({
           <Icon icon={BellOff} /> Clear price alert
         </MenuOpt>
       ) : null}
-      <a className="opt" role="menuitem" href={loadedUrl(item.title)} target="_blank" rel="noopener noreferrer" onClick={onClose}>
-        <Icon icon={ExternalLink} /> Search on Loaded
-      </a>
       <a className="opt" role="menuitem" href={ggDealsUrl(item.title, item.steamAppId)} target="_blank" rel="noopener noreferrer" onClick={onClose}>
         <Icon icon={ExternalLink} /> Compare key shops on GG.deals
       </a>
