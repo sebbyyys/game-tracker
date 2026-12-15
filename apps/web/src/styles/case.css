@@ -1,5 +1,6 @@
 /* "Open a case" view in the Pick dialog: a reel of game cards that slows to a stop under a marker. Tokens only. */
 .cs { --cw: 200px; --cgap: 10px; display: flex; flex-direction: column; gap: var(--s-4); padding-bottom: var(--s-5); }
+.cs-opts { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); }
 .cs-opts .check { min-height: var(--s-7); }
 .cs-sum { margin: 0; color: var(--text2); font-size: var(--fs-body); }
 .cs-sum strong { color: var(--text); font-weight: 600; }

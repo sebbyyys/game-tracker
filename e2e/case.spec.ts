@@ -82,4 +82,30 @@ test.describe("open a case", () => {
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
   });
+  test("the sound button toggles and the choice survives a reload", async ({ page }) => {
+    await signIn(page);
+    await page.addInitScript(() => {
+      // No real audio in the test: a stub context that records nothing and never plays.
+      const node = () => ({ connect: () => node(), disconnect() {}, gain: { value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {} }, frequency: { setValueAtTime() {}, exponentialRampToValueAtTime() {} }, start() {}, stop() {}, type: "" });
+      (window as unknown as { AudioContext: unknown }).AudioContext = class { state = "running"; currentTime = 0; destination = {}; resume() { return Promise.resolve(); } createGain = node; createOscillator = node; };
+    });
+    await page.goto("./?pick=1");
+    const dialog = page.getByRole("dialog", { name: "Pick for tonight" });
+    await dialog.getByRole("button", { name: "No limit" }).click();
+    await dialog.getByRole("button", { name: "Open a case" }).click();
+    const mute = dialog.getByRole("button", { name: "Mute sounds" });
+    await expect(mute).toHaveAttribute("aria-pressed", "false");
+    await mute.click();
+    const on = dialog.getByRole("button", { name: "Turn sounds on" });
+    await expect(on).toHaveAttribute("aria-pressed", "true");
+    expect(await page.evaluate(() => localStorage.getItem("gt.caseSound"))).toBe("off");
+    await page.reload();
+    await dialog.getByRole("button", { name: "No limit" }).click();
+    await dialog.getByRole("button", { name: "Open a case" }).click();
+    await expect(dialog.getByRole("button", { name: "Turn sounds on" })).toBeVisible();
+    await dialog.getByRole("button", { name: "Turn sounds on" }).click();
+    await expect(dialog.getByRole("button", { name: "Mute sounds" })).toHaveAttribute("aria-pressed", "false");
+    await dialog.getByRole("button", { name: "Open case" }).click();
+    await expect(dialog.getByRole("region", { name: "Result" })).toBeVisible();
+  });
 });

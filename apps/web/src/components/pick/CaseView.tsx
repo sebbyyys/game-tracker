@@ -1,7 +1,8 @@
-import { Package } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { Package, Volume2, VolumeX } from "lucide-react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { formatDuration } from "@gt/core";
 import { actions, useRunAction } from "../../lib/actions.ts";
+import { playOpen, playReveal, playTick, setSoundEnabled, soundEnabled, stopSounds, subscribeSound, tickAllowed, unlockAudio } from "../../lib/caseSounds.ts";
 import { useGameIndex, useSettings } from "../../lib/queries.ts";
 import type { GameIndexItem } from "../../lib/types.ts";
 import type { DialogGame } from "../actions/shared.tsx";
@@ -9,7 +10,7 @@ import { StartPlayingDialog } from "../actions/StartPlayingDialog.tsx";
 import { bucketColor, shortBucket } from "../backlog/shared.tsx";
 import { GameArt } from "../GameArt.tsx";
 import { preloadGameDrawer } from "../GameDrawer.tsx";
-import { EmptyState, Icon, Skeleton } from "../ui.tsx";
+import { EmptyState, Icon, IconButton, Skeleton } from "../ui.tsx";
 import { bezierAt, buildReel, chanceText, secureRandom, weightedIndex, WIN_INDEX, type CaseGame } from "./case-logic.ts";
 import { useCasePool } from "./useCasePool.ts";
 import "../../styles/case.css";
@@ -30,6 +31,7 @@ export function CaseView({ minutes, tag, linux = false, onOpenGame, onClose }: {
   const indexQ = useGameIndex();
   const index = useMemo(() => new Map((indexQ.data ?? []).map((g) => [g.id, g])), [indexQ.data]);
   const { run, busy } = useRunAction();
+  const soundOn = useSyncExternalStore(subscribeSound, soundEnabled, () => true);
 
   const [phase, setPhase] = useState<Phase>("idle");
   const [reel, setReel] = useState<CaseGame[]>([]);
@@ -77,6 +79,8 @@ export function CaseView({ minutes, tag, linux = false, onOpenGame, onClose }: {
     if (games.length === 0 || phase === "preparing" || phase === "spinning") return;
     const winner = games[weightedIndex(games.map((g) => g.weight))]!;
     animRef.current?.cancel();
+    stopSounds();
+    unlockAudio();
     setSummary({ winner, total });
     setReel(buildReel(games, winner));
     setPhase("preparing");
@@ -104,6 +108,7 @@ export function CaseView({ minutes, tag, linux = false, onOpenGame, onClose }: {
       const to = centreX(win, landing.current);
       if (calm()) {
         track.style.transform = `translateX(${to}px)`;
+        playReveal();
         setPhase("done");
         return;
       }
@@ -113,6 +118,8 @@ export function CaseView({ minutes, tag, linux = false, onOpenGame, onClose }: {
       const anim = track.animate([{ transform: `translateX(${from}px)` }, { transform: `translateX(${to}px)` }], { duration: SPIN_MS, easing: EASE, fill: "forwards" });
       animRef.current = anim;
       setPhase("spinning");
+      playOpen();
+      let lastTick = -1;
       const step = cards[1]!.offsetLeft - cards[0]!.offsetLeft;
       let last = -1;
       let n = 0;
@@ -125,6 +132,10 @@ export function CaseView({ minutes, tag, linux = false, onOpenGame, onClose }: {
           const i = Math.max(0, Math.min(cards.length - 1, Math.floor((view.clientWidth / 2 - x) / step)));
           if (i !== last) {
             if (last >= 0) marker?.animate([{ scale: "2.4 1" }, { scale: "1 1" }], { duration: 110, easing: "ease-out" });
+            if (last >= 0 && tickAllowed(performance.now(), lastTick)) {
+              lastTick = performance.now();
+              playTick();
+            }
             last = i;
           }
         }
@@ -137,7 +148,10 @@ export function CaseView({ minutes, tag, linux = false, onOpenGame, onClose }: {
         track.style.willChange = "";
         anim.cancel();
         animRef.current = null;
-        if (!dead) setPhase("done");
+        if (!dead) {
+          playReveal();
+          setPhase("done");
+        }
       };
       anim.onfinish = finish;
     })();
@@ -148,7 +162,13 @@ export function CaseView({ minutes, tag, linux = false, onOpenGame, onClose }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [job]);
 
-  useEffect(() => () => animRef.current?.cancel(), []);
+  useEffect(
+    () => () => {
+      animRef.current?.cancel();
+      stopSounds();
+    },
+    [],
+  );
 
   const skip = useCallback(() => animRef.current?.finish(), []);
   // Space or Enter skips the spin, wherever focus is.
@@ -206,6 +226,7 @@ export function CaseView({ minutes, tag, linux = false, onOpenGame, onClose }: {
         <label className="check">
           <input type="checkbox" checked={wishlist} onChange={(e) => setWishlist(e.target.checked)} disabled={busyReel} /> Include wishlist
         </label>
+        <IconButton icon={soundOn ? Volume2 : VolumeX} label={soundOn ? "Mute sounds" : "Turn sounds on"} aria-pressed={!soundOn} onClick={() => setSoundEnabled(!soundOn)} />
       </div>
 
       {pool.isPending ? (
