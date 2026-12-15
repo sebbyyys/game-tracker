@@ -9,7 +9,7 @@ function mount() {
   bar.className = "demo-bar";
   bar.setAttribute("role", "region");
   bar.setAttribute("aria-label", "About this demo");
-  const text = Object.assign(document.createElement("p"), { textContent: "Demo: everything here is made up and stays in your browser." });
+  const text = Object.assign(document.createElement("p"), { textContent: "Demo: everything here is made up and stays in your browser.", title: "Game cover images are the property of their respective publishers, shown via Steam." });
   const extra = Object.assign(document.createElement("span"), { className: "demo-extra" });
   text.append(extra);
   const actions = document.createElement("div");

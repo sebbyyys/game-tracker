@@ -26,3 +26,13 @@ keyed by exact game title (the seed schema ignores unknown keys). Every field is
   "steamPlaytimeMin": 1290
 }
 ```
+
+## Covers
+
+`apps/demo/public/covers/` holds the games' Steam header and library hero images plus `manifest.json`
+(title to Steam app id and folder). They are fetched once by hand with `node apps/demo/scripts/fetch-covers.mjs`
+(not part of CI) and committed, so the demo never contacts Steam. Games Steam doesn't list under their title keep an
+initials tile. The seed loader marks each covered game's art as found and stores its manifest position in `artVersion`;
+the demo's art-URL resolver (`apps/demo/src/covers.ts`) turns that into `covers/<folder>/<kind>.jpg`.
+
+Game cover images are the property of their respective publishers, shown via Steam.

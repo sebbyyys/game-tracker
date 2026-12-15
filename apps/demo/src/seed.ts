@@ -3,6 +3,7 @@ import { DEFAULT_SETTINGS, planSeedImport, todayIn } from "@gt/core/server";
 import type { Db } from "../../server/src/db/client.ts";
 import { activity, gamePrices, games, meta, playSessions, playthroughs, pricePoints, settings } from "../../server/src/db/schema.ts";
 import { applyImportPlan } from "../../server/src/import/write.ts";
+import { COVER_ENTRIES } from "./covers-manifest.ts";
 
 /** The seed's dates are written as of this day; they are moved so the demo always looks current. */
 const SEED_DAY = "2026-12-15";
@@ -22,6 +23,13 @@ export interface DemoExtras {
   releaseDate?: string;
   tags?: string[];
   steamPlaytimeMin?: number;
+}
+
+/** Art columns for a game with a bundled cover; artVersion is its 1-based position in the manifest (see covers.ts). */
+function coverFields(title: string) {
+  const i = COVER_ENTRIES.findIndex((e) => e.title === title);
+  const e = COVER_ENTRIES[i];
+  return e ? { steamAppId: e.appId, artStatus: "found" as const, artKinds: e.kinds, artVersion: i + 1 } : { artStatus: "not_found" as const };
 }
 
 const real = import.meta.glob("../seed/demo-seed.json", { import: "default" });
@@ -80,7 +88,8 @@ async function seedAll(db: Db, tz: string): Promise<void> {
     await db
       .update(games)
       .set({
-        artStatus: "not_found", // no art lookup in the demo: every game gets an initials tile
+        // No art lookup in the demo: games with a bundled cover point at it (artVersion = position in the manifest), the rest get an initials tile.
+        ...coverFields(r.title),
         detailsCheckedAt: now,
         compatCheckedAt: now,
         ...(x?.tags ? { tags: x.tags } : {}),

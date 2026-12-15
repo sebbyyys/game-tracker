@@ -77,8 +77,15 @@ test("first load seeds the data and every page renders without errors or outside
     await expect(page.getByRole("heading", { name: heading, level: 1 })).toBeVisible();
     await page.waitForTimeout(400); // let the page's queries settle so a late error would show
   }
-  // Art and icons are never looked up: every game gets an initials tile, and no image is requested.
+  // Covers are bundled files from the site's own origin; the app's /api/.../art URLs are never used.
   expect(await page.locator("img[src*='/api/']").count()).toBe(0);
+  for (const [link, heading] of [[/^Backlog/, "Backlog"], [/^Dashboard/, "Dashboard"]] as const) {
+    await nav(page, link);
+    await expect(page.getByRole("heading", { name: heading, level: 1 })).toBeVisible();
+    await expect
+      .poll(() => page.evaluate(() => [...document.querySelectorAll<HTMLImageElement>("img[src*='covers/']")].filter((i) => i.naturalWidth > 0).length), { message: `${heading} covers loaded`, timeout: 15_000 })
+      .toBeGreaterThanOrEqual(heading === "Backlog" ? 5 : 3);
+  }
 
   expect(seen.errors).toEqual([]);
   expect(seen.external).toEqual([]);

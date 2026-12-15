@@ -4,7 +4,13 @@ import type { Game } from "./types.ts";
 export type ArtKind = Game["artKinds"][number];
 
 /** Same-origin URL of a cached image; `v` busts the cache when the art changes. */
-export const artUrl = (g: Pick<Game, "id" | "artVersion">, kind: ArtKind) => `${BASE}/api/games/${g.id}/art/${kind}?v=${g.artVersion}`;
+export const artUrl = (g: Pick<Game, "id" | "artVersion">, kind: ArtKind) => artUrlResolver(g, kind);
+
+type ArtUrlResolver = (g: Pick<Game, "id" | "artVersion">, kind: ArtKind) => string;
+let artUrlResolver: ArtUrlResolver = (g, kind) => `${BASE}/api/games/${g.id}/art/${kind}?v=${g.artVersion}`;
+
+/** Lets the browser demo (apps/demo) point art at its bundled files. The app itself never calls this. */
+export const setArtUrlResolver = (fn: ArtUrlResolver) => void (artUrlResolver = fn);
 
 export const hasArt = (g: Pick<Game, "artKinds">, kind: ArtKind) => g.artKinds.includes(kind);
 

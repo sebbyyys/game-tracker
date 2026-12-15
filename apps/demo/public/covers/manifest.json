@@ -1,0 +1,242 @@
+{
+  "A Plague Tale: Requiem": {
+    "appId": 1182900,
+    "slug": "a-plague-tale-requiem",
+    "kinds": [
+      "header",
+      "hero"
+    ]
+  },
+  "Balatro": {
+    "appId": 2379780,
+    "slug": "balatro",
+    "kinds": [
+      "header",
+      "hero"
+    ]
+  },
+  "Baldur's Gate 3": {
+    "appId": 1086940,
+    "slug": "baldur-s-gate-3",
+    "kinds": [
+      "header",
+      "hero"
+    ]
+  },
+  "Celeste": {
+    "appId": 504230,
+    "slug": "celeste",
+    "kinds": [
+      "header",
+      "hero"
+    ]
+  },
+  "Cocoon": {
+    "appId": 1497440,
+    "slug": "cocoon",
+    "kinds": [
+      "header",
+      "hero"
+    ]
+  },
+  "Cuphead": {
+    "appId": 268910,
+    "slug": "cuphead",
+    "kinds": [
+      "header",
+      "hero"
+    ]
+  },
+  "Cyberpunk 2077": {
+    "appId": 1091500,
+    "slug": "cyberpunk-2077",
+    "kinds": [
+      "header",
+      "hero"
+    ]
+  },
+  "Dead Cells": {
+    "appId": 588650,
+    "slug": "dead-cells",
+    "kinds": [
+      "header",
+      "hero"
+    ]
+  },
+  "Disco Elysium": {
+    "appId": 632470,
+    "slug": "disco-elysium",
+    "kinds": [
+      "header",
+      "hero"
+    ]
+  },
+  "Elden Ring": {
+    "appId": 1245620,
+    "slug": "elden-ring",
+    "kinds": [
+      "header",
+      "hero"
+    ]
+  },
+  "Elden Ring Nightreign": {
+    "appId": 2622380,
+    "slug": "elden-ring-nightreign",
+    "kinds": [
+      "header",
+      "hero"
+    ]
+  },
+  "Forza Horizon 5": {
+    "appId": 1551360,
+    "slug": "forza-horizon-5",
+    "kinds": [
+      "header",
+      "hero"
+    ]
+  },
+  "Hades": {
+    "appId": 1145360,
+    "slug": "hades",
+    "kinds": [
+      "header",
+      "hero"
+    ]
+  },
+  "Hades II": {
+    "appId": 1145350,
+    "slug": "hades-ii",
+    "kinds": [
+      "header",
+      "hero"
+    ]
+  },
+  "Halo Infinite": {
+    "appId": 1240440,
+    "slug": "halo-infinite",
+    "kinds": [
+      "header",
+      "hero"
+    ]
+  },
+  "Hi-Fi Rush": {
+    "appId": 1817230,
+    "slug": "hi-fi-rush",
+    "kinds": [
+      "header",
+      "hero"
+    ]
+  },
+  "Hogwarts Legacy": {
+    "appId": 990080,
+    "slug": "hogwarts-legacy",
+    "kinds": [
+      "header",
+      "hero"
+    ]
+  },
+  "Hollow Knight": {
+    "appId": 367520,
+    "slug": "hollow-knight",
+    "kinds": [
+      "header",
+      "hero"
+    ]
+  },
+  "Hollow Knight: Silksong": {
+    "appId": 1030300,
+    "slug": "hollow-knight-silksong",
+    "kinds": [
+      "header",
+      "hero"
+    ]
+  },
+  "Judas": {
+    "appId": 388860,
+    "slug": "judas",
+    "kinds": [
+      "header",
+      "hero"
+    ]
+  },
+  "Metaphor: ReFantazio": {
+    "appId": 2679460,
+    "slug": "metaphor-refantazio",
+    "kinds": [
+      "header",
+      "hero"
+    ]
+  },
+  "Outer Wilds": {
+    "appId": 753640,
+    "slug": "outer-wilds",
+    "kinds": [
+      "header",
+      "hero"
+    ]
+  },
+  "Persona 5 Royal": {
+    "appId": 1687950,
+    "slug": "persona-5-royal",
+    "kinds": [
+      "header",
+      "hero"
+    ]
+  },
+  "Portal 2": {
+    "appId": 620,
+    "slug": "portal-2",
+    "kinds": [
+      "header",
+      "hero"
+    ]
+  },
+  "Resident Evil 4": {
+    "appId": 2050650,
+    "slug": "resident-evil-4",
+    "kinds": [
+      "header",
+      "hero"
+    ]
+  },
+  "Return of the Obra Dinn": {
+    "appId": 653530,
+    "slug": "return-of-the-obra-dinn",
+    "kinds": [
+      "header",
+      "hero"
+    ]
+  },
+  "Sekiro: Shadows Die Twice": {
+    "appId": 814380,
+    "slug": "sekiro-shadows-die-twice",
+    "kinds": [
+      "header",
+      "hero"
+    ]
+  },
+  "Starfield": {
+    "appId": 1716740,
+    "slug": "starfield",
+    "kinds": [
+      "header",
+      "hero"
+    ]
+  },
+  "Stray": {
+    "appId": 1332010,
+    "slug": "stray",
+    "kinds": [
+      "header",
+      "hero"
+    ]
+  },
+  "Tunic": {
+    "appId": 553420,
+    "slug": "tunic",
+    "kinds": [
+      "header",
+      "hero"
+    ]
+  }
+}

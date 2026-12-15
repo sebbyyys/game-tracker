@@ -1,4 +1,4 @@
-import { copyFileSync, rmSync } from "node:fs";
+import { copyFileSync, cpSync, createReadStream, existsSync, rmSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
@@ -78,11 +78,34 @@ function pagesOutput(): Plugin {
   };
 }
 
+/** Bundled cover images (apps/demo/public/covers): copied into the build, and served under <base>covers/ in dev. */
+function covers(): Plugin {
+  const dir = resolve(here, "public/covers");
+  let base = "/";
+  let out = "";
+  return {
+    name: "gt-demo-covers",
+    configResolved: (cfg) => void ((base = cfg.base), (out = resolve(cfg.root, cfg.build.outDir))),
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const path = decodeURIComponent((req.url ?? "").split("?")[0]!);
+        const file = path.startsWith(`${base}covers/`) ? resolve(dir, path.slice(`${base}covers/`.length)) : "";
+        if (!file.startsWith(dir) || !existsSync(file) || !/\.jpg$/.test(file)) return next();
+        res.setHeader("content-type", "image/jpeg");
+        createReadStream(file).pipe(res);
+      });
+    },
+    closeBundle() {
+      if (out && existsSync(out) && existsSync(dir)) cpSync(dir, resolve(out, "covers"), { recursive: true, filter: (src) => !src.endsWith("manifest.json") });
+    },
+  };
+}
+
 const nm = (...pkgs: string[]) => new RegExp(`node_modules[\\\\/](?:\\.pnpm[\\\\/][^\\\\/]+[\\\\/]node_modules[\\\\/])?(?:${pkgs.join("|")})[\\\\/]`);
 
 export default defineConfig({
   base: BASE,
-  plugins: [scanWebSources(), react(), tailwind(), injectBase(), pagesOutput()],
+  plugins: [scanWebSources(), react(), tailwind(), injectBase(), pagesOutput(), covers()],
   publicDir: resolve(here, "../web/public"),
   resolve: { alias: NODE_SHIMS },
   optimizeDeps: { exclude: ["@electric-sql/pglite"] },
