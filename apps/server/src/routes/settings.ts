@@ -37,6 +37,12 @@ const fields = {
   details: z
     .object({ autoFill: z.boolean().openapi({ description: "Fill empty year, genre, type, lengths and ids automatically (IGDB, then the Steam store). Default on." }) })
     .openapi({ description: "Automatic game details." }),
+  steam: z
+    .object({
+      playtimeSync: z.enum(["ask", "auto", "off"]).openapi({ description: "When a backlog game gains play time on Steam: ask first (default), start it automatically, or do nothing." }),
+      wishlistSync: z.boolean().openapi({ description: "Add games from your Steam wishlist to the Wishlist tab. Default on." }),
+    })
+    .openapi({ description: "Steam sync (needs STEAM_API_KEY and STEAM_ID on the server)." }),
 };
 
 const SettingsModel = z
@@ -46,7 +52,7 @@ const SettingsModel = z
   })
   .openapi("Settings");
 
-const SettingsUpdate = z.object(fields).partial().openapi("SettingsUpdate", {
+const SettingsUpdate = z.object({ ...fields, steam: fields.steam.partial() }).partial().openapi("SettingsUpdate", {
   description: "Any subset of the settings; fields left out keep their current value. The merged result is validated as a whole.",
 });
 

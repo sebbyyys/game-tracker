@@ -15,15 +15,21 @@ export function MarkCompleteDialog({
   game,
   playthrough,
   today,
+  playedMin,
+  onCompleted,
   onClose,
 }: {
   game: DialogGame | null;
   playthrough?: Playthrough | null;
   today: string;
+  /** Pre-fill the hours (wins over the playthrough's own total). */
+  playedMin?: number;
+  /** Runs once the game is marked complete, before the dialog closes. */
+  onCompleted?: () => void;
   onClose: () => void;
 }) {
   const [date, setDate] = useState(today);
-  const played = useDurationField(playthrough?.playedMin ?? null);
+  const played = useDurationField(playedMin ?? playthrough?.playedMin ?? null);
   const [score, setScore] = useState<number | null>(null);
   const [hundred, setHundred] = useState(playthrough?.target === "100%");
   const [recommend, setRecommend] = useState<Recommend | null>(null);
@@ -55,6 +61,7 @@ export function MarkCompleteDialog({
           `${game.title} marked complete.`,
         );
         if (!r) return;
+        onCompleted?.();
         // One quick check over the form, once; people who prefer less motion just get the close.
         if (calm()) return onClose();
         setDone(true);

@@ -25,6 +25,7 @@ export const DEFAULT_SETTINGS: Settings = {
   platforms: ["Linux", "Windows", "Xbox Series X", "PS2", "Xbox 360", "Emulator", "Mobile"],
   prices: { excludedStores: [], region: "GB", shownStores: [] },
   details: { autoFill: true },
+  steam: { playtimeSync: "ask", wishlistSync: true },
 };
 
 const nonNeg = z.number().finite().min(0);
@@ -58,6 +59,9 @@ export const settingsSchema = z
       })
       .default({ excludedStores: [], region: "GB", shownStores: [] }),
     details: z.object({ autoFill: z.boolean().default(true) }).default({ autoFill: true }),
+    steam: z
+      .object({ playtimeSync: z.enum(["ask", "auto", "off"]).default("ask"), wishlistSync: z.boolean().default(true) })
+      .default({ playtimeSync: "ask", wishlistSync: true }),
   })
   .transform((s) => normalizeSettings(s));
 

@@ -6,6 +6,7 @@ import type { Dashboard } from "../lib/types.ts";
 import { GoalBar, HBarList, MonthBars, type HBarRow } from "../components/charts/index.ts";
 import { PickButton, PickRoute } from "../components/pick/PickRoute.tsx";
 import { Count, useFirstVisit } from "../components/playing/motion.tsx";
+import { Suggestions } from "../components/dashboard/Suggestions.tsx";
 import { NowPlayingBand } from "../components/playing/NowPlayingBand.tsx";
 import { SessionsPanel } from "../components/sessions/SessionsPanel.tsx";
 import { BigDuration, DotLabel, ErrorState, Icon, PageHead, Panel, Skeleton, Stars, Warn } from "../components/ui.tsx";
@@ -47,6 +48,7 @@ export function DashboardPage() {
         <PickButton primary />
       </PageHead>
       <PickRoute />
+      <Suggestions today={today} />
       <NowPlayingBand />
       {stats.isError ? (
         <ErrorState error={stats.error} retry={() => void stats.refetch()} />

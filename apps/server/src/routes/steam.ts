@@ -1,7 +1,9 @@
 import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
 import { sourceOf, type AppEnv } from "../http/context.ts";
+import { apiError } from "../http/errors.ts";
 import { errorResponses, json, mutation } from "../http/schemas.ts";
 import { ConflictError } from "../services/errors.ts";
+import { steamSyncFor } from "../steam/sync.ts";
 
 const TAG = "Import";
 const OFF = "Steam import isn't set up. Add STEAM_API_KEY and STEAM_ID to the server's .env and restart.";
@@ -49,6 +51,15 @@ const ApplyBody = z
       .default([]),
   })
   .openapi("SteamApply");
+
+const SyncStatusModel = z
+  .object({
+    configured: z.boolean(),
+    playtime: z.object({ lastRunAt: z.string().nullable(), lastError: z.string().nullable() }),
+    wishlist: z.object({ lastRunAt: z.string().nullable(), lastError: z.string().nullable(), added: z.number().int() }),
+  })
+  .openapi("SteamSyncStatus");
+const SYNC_OFF = "Steam sync isn't set up. Add STEAM_API_KEY and STEAM_ID to the server's .env (and leave ENRICH on), then restart.";
 
 const jobView = (j: { id: string; state: "running" | "done" | "failed"; progress: { done: number; total: number; step: string }; result: unknown; error: string | null }) => ({
   id: j.id,
@@ -119,6 +130,39 @@ export function registerSteamRoutes(app: OpenAPIHono<AppEnv>) {
       const { steam, today } = c.get("deps");
       if (!steam) throw new ConflictError(OFF);
       return c.json(await steam.apply(c.req.valid("json"), today(), sourceOf(c.get("auth"))), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/api/steam/sync/status",
+      tags: [TAG],
+      summary: "Steam sync status",
+      description: "Whether Steam sync is set up, and when play time and the wishlist were last read (with the last error, if any).",
+      responses: { 200: json(SyncStatusModel), 401: errorResponses[401] },
+    }),
+    async (c) => {
+      const { db, steam } = c.get("deps");
+      const sync = steamSyncFor(db);
+      if (!sync) return c.json({ configured: !!steam, playtime: { lastRunAt: null, lastError: null }, wishlist: { lastRunAt: null, lastError: null, added: 0 } }, 200);
+      return c.json(await sync.status(), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/api/steam/sync",
+      tags: [TAG],
+      summary: "Sync play time and the wishlist from Steam now",
+      description: "Reads your Steam library and wishlist and applies the same rules as the automatic sync. Returns the status. 503 when Steam sync isn't set up.",
+      responses: { 200: json(SyncStatusModel), 401: errorResponses[401], 503: { description: "Not set up", content: errorResponses[404].content } },
+    }),
+    async (c) => {
+      const sync = steamSyncFor(c.get("deps").db);
+      if (!sync) return c.json(apiError("unavailable", SYNC_OFF), 503);
+      return c.json(await sync.run(sourceOf(c.get("auth"))), 200);
     },
   );
 }

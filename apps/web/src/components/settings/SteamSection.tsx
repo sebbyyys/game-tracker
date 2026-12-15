@@ -7,6 +7,7 @@ import { toast } from "../../lib/undo.ts";
 import type { SteamApplyBody, SteamJob, SteamPreview } from "../../lib/types.ts";
 import "../../styles/steam.css";
 import { Section, SRow } from "./common.tsx";
+import { SteamSync } from "./SteamSync.tsx";
 
 interface Applied { added: number; linked: number; achievementsAdded: number; achievementsUpdated: number }
 type Done = Applied & { activityId: number; undone: boolean }
@@ -110,6 +111,7 @@ export function SteamSection() {
 
   return (
     <Section id="steam" title="Steam" help={help}>
+      <SteamSync />
       <SRow title="Library check" help="Checking only reads your Steam library. Nothing in your tracker changes until you select Apply.">
         <button type="button" className="btn primary" disabled={running || applying} onClick={() => void start()}>{preview ? "Check again" : "Check my Steam library"}</button>
       </SRow>

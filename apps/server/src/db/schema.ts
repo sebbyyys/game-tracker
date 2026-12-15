@@ -278,6 +278,34 @@ export const lookupItems = pgTable(
   ],
 );
 
+/**
+ * Things the tracker offers after reading Steam ("start playing this?", "mark it complete?"). Transient: not in backups.
+ * At most one open (unresolved) suggestion per game and kind.
+ */
+export const suggestions = pgTable(
+  "suggestions",
+  {
+    id: integer("id").primaryKey().generatedByDefaultAsIdentity(),
+    gameId: integer("game_id")
+      .notNull()
+      .references(() => games.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(),
+    /** Plain sentence shown to the user. */
+    reason: text("reason").notNull(),
+    /** Kind-specific numbers: { playedMin?, steamPlaytimeMin?, achievement? }. */
+    payload: jsonb("payload").notNull().default(sql`'{}'::jsonb`),
+    createdAt: createdAt(),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+    resolution: text("resolution"),
+  },
+  (t) => [
+    check("suggestions_kind_chk", inList("kind", ["start_playing", "mark_complete"])),
+    check("suggestions_resolution_chk", sql`resolution IS NULL OR ${inList("resolution", ["accepted", "dismissed"])}`),
+    uniqueIndex("suggestions_open_uq").on(t.gameId, t.kind).where(sql`resolved_at IS NULL`),
+    index("suggestions_game_idx").on(t.gameId),
+  ],
+);
+
 /** Single-row settings document (id is always 1). Validated by core/settingsSchema. */
 export const settings = pgTable("settings", {
   id: integer("id").primaryKey().default(1),

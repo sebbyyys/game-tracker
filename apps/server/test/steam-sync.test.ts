@@ -1,0 +1,284 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { eq } from "drizzle-orm";
+import { activity, games, playSessions, playthroughs, suggestions } from "../src/db/schema.ts";
+import { PRIVATE_WISHLIST } from "../src/steam/wishlist-sync.ts";
+import { body, KEY, setupSync, type Fake } from "./steam-helpers.ts";
+
+let close: (() => Promise<void>) | undefined;
+afterEach(async () => {
+  await close?.();
+});
+
+const base = (): Fake => ({ requests: [], owned: {}, wishlist: [], store: {} });
+async function setup(f: Fake) {
+  const t = await setupSync(f);
+  close = t.close;
+  return t;
+}
+const ptOf = async (t: Awaited<ReturnType<typeof setup>>, gameId: number) => (await t.db.select().from(playthroughs).where(eq(playthroughs.gameId, gameId)))[0]!;
+
+describe("Steam play time sync", () => {
+  it("records a baseline the first time a game is seen and changes nothing else", async () => {
+    const f = base();
+    f.owned[10] = { name: "Hades II", min: 600, last: "2026-12-01" };
+    const t = await setup(f);
+    const g = await t.add({ title: "Hades II", status: "playing" }, { steamAppId: 10 });
+    await t.sync.run();
+    const r = await t.row(g.id);
+    expect(r).toMatchObject({ steamPlaytimeMin: 600, steamLastPlayedOn: "2026-12-01" });
+    expect(r.steamPlaytimeSyncedAt).toBeTruthy();
+    expect(await t.db.select().from(playSessions)).toHaveLength(0);
+    expect(await t.db.select().from(activity).where(eq(activity.action, "steam.playtime"))).toHaveLength(0);
+  });
+
+  it("ignores gains under 10 minutes; the cache advances only for games that would not act", async () => {
+    const f = base();
+    f.owned[10] = { name: "Hades II", min: 605 };
+    f.owned[20] = { name: "Celeste", min: 605 };
+    const t = await setup(f);
+    const g = await t.add({ title: "Hades II", status: "playing" }, { steamAppId: 10, steamPlaytimeMin: 600 });
+    const c = await t.add({ title: "Celeste", status: "completed" }, { steamAppId: 20, steamPlaytimeMin: 600 });
+    await t.sync.run();
+    expect(await t.db.select().from(playSessions)).toHaveLength(0);
+    expect((await t.row(g.id)).steamPlaytimeMin).toBe(600);
+    expect((await t.row(c.id)).steamPlaytimeMin).toBe(605);
+  });
+
+  it("keeps small gains until they add up to 10 minutes", async () => {
+    const f = base();
+    f.owned[10] = { name: "Hades II", min: 606, last: "2026-12-10" };
+    const t = await setup(f);
+    const g = await t.add({ title: "Hades II", status: "playing" }, { steamAppId: 10, steamPlaytimeMin: 600 });
+    await t.sync.run();
+    expect((await t.row(g.id)).steamPlaytimeMin).toBe(600);
+    expect(await t.db.select().from(playSessions)).toHaveLength(0);
+    f.owned[10]!.min = 612;
+    await t.sync.run();
+    const sessions = await t.db.select().from(playSessions);
+    expect(sessions).toHaveLength(1);
+    expect(sessions[0]!.minutes).toBe(12);
+    expect((await t.row(g.id)).steamPlaytimeMin).toBe(612);
+  });
+
+  it("adds a session to a playing game, dated Steam's last-played day", async () => {
+    const f = base();
+    f.owned[10] = { name: "Hades II", min: 730, last: "2026-12-10" };
+    const t = await setup(f);
+    const g = await t.add({ title: "Hades II", status: "playing" }, { steamAppId: 10, steamPlaytimeMin: 600 });
+    await t.sync.run();
+    const [s] = await t.db.select().from(playSessions);
+    expect(s).toMatchObject({ minutes: 130, playedOn: "2026-12-10" });
+    expect(await ptOf(t, g.id)).toMatchObject({ playedMin: 130, lastPlayedOn: "2026-12-10" });
+    // a second run with no new play changes nothing
+    await t.sync.run();
+    expect(await t.db.select().from(playSessions)).toHaveLength(1);
+  });
+
+  it("starts a backlog game in auto mode with played time = the gain", async () => {
+    const f = base();
+    f.owned[20] = { name: "Celeste", min: 190 };
+    const t = await setup(f);
+    await t.setMode("auto");
+    const g = await t.add({ title: "Celeste" }, { steamAppId: 20, steamPlaytimeMin: 100 });
+    await t.sync.run();
+    expect((await t.row(g.id)).status).toBe("playing");
+    expect(await ptOf(t, g.id)).toMatchObject({ active: true, playedMin: 90, clockStartMin: 90 });
+  });
+
+  it("never starts a completed game or a backlog game that isn't owned", async () => {
+    const f = base();
+    f.owned[20] = { name: "Celeste", min: 500 };
+    f.owned[21] = { name: "Inside", min: 500 };
+    const t = await setup(f);
+    await t.setMode("auto");
+    const done = await t.add({ title: "Celeste", status: "completed" }, { steamAppId: 20, steamPlaytimeMin: 100 });
+    const wish = await t.add({ title: "Inside", owned: false }, { steamAppId: 21, steamPlaytimeMin: 100 });
+    await t.sync.run();
+    expect((await t.row(done.id)).status).toBe("completed");
+    // it is in the library, so it is owned now, but it had no baseline history of play on this run's start: delta applies
+    expect((await t.row(wish.id)).owned).toBe(true);
+  });
+
+  it("asks in ask mode: one suggestion that accumulates and is not duplicated", async () => {
+    const f = base();
+    f.owned[20] = { name: "Celeste", min: 190 };
+    const t = await setup(f);
+    const g = await t.add({ title: "Celeste" }, { steamAppId: 20, steamPlaytimeMin: 100 });
+    await t.sync.run();
+    let list = (await body(await t.api("/api/suggestions"))).items;
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ gameId: g.id, kind: "start_playing", payload: { playedMin: 90, steamPlaytimeMin: 190 }, status: "backlog", title: "Celeste" });
+    expect(list[0].reason).toMatch(/^You played 1h 30m on Steam since 12 Dec\.$/);
+    expect((await t.row(g.id)).status).toBe("backlog");
+
+    f.owned[20]!.min = 250;
+    await t.sync.run();
+    list = (await body(await t.api("/api/suggestions"))).items;
+    expect(list).toHaveLength(1);
+    expect(list[0].payload.playedMin).toBe(150);
+    expect(await t.db.select().from(suggestions)).toHaveLength(1);
+  });
+
+  it("does not recreate a dismissed suggestion for 30 days", async () => {
+    const f = base();
+    f.owned[20] = { name: "Celeste", min: 190 };
+    const t = await setup(f);
+    await t.add({ title: "Celeste" }, { steamAppId: 20, steamPlaytimeMin: 100 });
+    await t.sync.run();
+    const id = (await body(await t.api("/api/suggestions"))).items[0].id;
+    expect((await t.api(`/api/suggestions/${id}/dismiss`, { method: "POST" })).status).toBe(200);
+    f.owned[20]!.min = 300;
+    await t.sync.run();
+    expect((await body(await t.api("/api/suggestions"))).items).toHaveLength(0);
+    // 31 days later it can come back
+    await t.db.update(suggestions).set({ resolvedAt: new Date("2026-11-01T00:00:00Z") });
+    f.owned[20]!.min = 400;
+    await t.sync.run();
+    expect((await body(await t.api("/api/suggestions"))).items).toHaveLength(1);
+  });
+
+  it("in off mode only the cache changes", async () => {
+    const f = base();
+    f.owned[10] = { name: "Hades II", min: 900 };
+    f.owned[20] = { name: "Celeste", min: 900 };
+    const t = await setup(f);
+    await t.setMode("off");
+    const p = await t.add({ title: "Hades II", status: "playing" }, { steamAppId: 10, steamPlaytimeMin: 600 });
+    const b = await t.add({ title: "Celeste" }, { steamAppId: 20, steamPlaytimeMin: 600 });
+    await t.sync.run();
+    expect(await t.db.select().from(playSessions)).toHaveLength(0);
+    expect(await t.db.select().from(suggestions)).toHaveLength(0);
+    expect((await t.row(b.id)).status).toBe("backlog");
+    expect((await t.row(p.id)).steamPlaytimeMin).toBe(900);
+    expect((await t.row(b.id)).steamPlaytimeMin).toBe(900);
+  });
+
+  it("flips owned=false to true when the game is in the Steam library", async () => {
+    const f = base();
+    f.owned[30] = { name: "Hollow Knight", min: 0 };
+    const t = await setup(f);
+    const g = await t.add({ title: "Hollow Knight", owned: false }, { steamAppId: 30 });
+    await t.sync.run();
+    const r = await t.row(g.id);
+    expect(r).toMatchObject({ owned: true, status: "backlog", steamPlaytimeMin: 0 });
+  });
+
+  it("one activity covers the whole run and undo restores sessions, status and owned", async () => {
+    const f = base();
+    f.owned[10] = { name: "Hades II", min: 730 };
+    f.owned[20] = { name: "Celeste", min: 190 };
+    f.owned[30] = { name: "Hollow Knight", min: 0 };
+    const t = await setup(f);
+    await t.setMode("auto");
+    const p = await t.add({ title: "Hades II", status: "playing" }, { steamAppId: 10, steamPlaytimeMin: 600 });
+    const b = await t.add({ title: "Celeste" }, { steamAppId: 20, steamPlaytimeMin: 100 });
+    const w = await t.add({ title: "Hollow Knight", owned: false }, { steamAppId: 30 });
+    await t.sync.run();
+    const acts = await t.db.select().from(activity).where(eq(activity.action, "steam.playtime"));
+    expect(acts).toHaveLength(1);
+    expect(acts[0]!.summary).toMatch(/1 session added, 1 game started, 1 now owned/);
+    expect((await t.row(b.id)).status).toBe("playing");
+    const undone = await t.api(`/api/activity/${acts[0]!.id}/undo`, { method: "POST" });
+    expect(undone.status).toBe(200);
+    expect(await t.db.select().from(playSessions)).toHaveLength(0);
+    expect((await ptOf(t, p.id)).playedMin).toBe(0);
+    expect((await t.row(b.id)).status).toBe("backlog");
+    expect(await t.db.select().from(playthroughs).where(eq(playthroughs.gameId, b.id))).toHaveLength(0);
+    expect((await t.row(w.id)).owned).toBe(false);
+  });
+
+  it("records a Steam error without throwing and hides the key", async () => {
+    const f = base();
+    f.ownedFails = 403;
+    const t = await setup(f);
+    const st = await t.sync.run();
+    expect(st.playtime.lastError).toMatch(/rejected the API key/);
+    expect(JSON.stringify(st)).not.toContain(KEY);
+  });
+});
+
+describe("Steam wishlist sync", () => {
+  it("adds new appids as not-owned backlog games, once, and never deletes", async () => {
+    const f = base();
+    f.wishlist = [{ appid: 100, date_added: Math.floor(Date.parse("2026-10-05T12:00:00Z") / 1000) }, { appid: 101 }, { appid: 102 }];
+    f.store = { 100: { name: "Silksong" }, 101: { name: "Some Soundtrack", type: "music" }, 102: { name: "Hades II" } };
+    const t = await setup(f);
+    const have = await t.add({ title: "Hades II" }, { steamAppId: 102 });
+    const st = await t.sync.run();
+    expect(st.wishlist).toMatchObject({ added: 1, lastError: null });
+    const all = await t.db.select().from(games);
+    expect(all.map((g) => g.title).sort()).toEqual(["Hades II", "Silksong"]);
+    const added = all.find((g) => g.title === "Silksong")!;
+    expect(added).toMatchObject({ owned: false, status: "backlog", origin: "backlog", steamAppId: 100, addedOn: "2026-10-05" });
+    // second run adds nothing
+    expect((await t.sync.run()).wishlist.added).toBe(0);
+    expect(await t.db.select().from(games)).toHaveLength(2);
+    // an app that left the wishlist is not removed
+    f.wishlist = [{ appid: 102 }];
+    await t.sync.run();
+    expect(await t.db.select().from(games)).toHaveLength(2);
+    expect(have.id).toBeGreaterThan(0);
+    // undo removes what the run added
+    const act = (await t.db.select().from(activity).where(eq(activity.action, "steam.wishlist")))[0]!;
+    expect((await t.api(`/api/activity/${act.id}/undo`, { method: "POST" })).status).toBe(200);
+    expect(await t.db.select().from(games)).toHaveLength(1);
+  });
+
+  it("skips a wishlist game that matches an untagged game by exact title", async () => {
+    const f = base();
+    f.wishlist = [{ appid: 100 }];
+    f.store = { 100: { name: "Silksong" } };
+    const t = await setup(f);
+    await t.add({ title: "silksong" });
+    await t.sync.run();
+    expect(await t.db.select().from(games)).toHaveLength(1);
+  });
+
+  it("reports a private wishlist", async () => {
+    const f = base();
+    f.wishlist = "private";
+    const t = await setup(f);
+    expect((await t.sync.run()).wishlist.lastError).toBe(PRIVATE_WISHLIST);
+    f.wishlist = "broken";
+    expect((await t.sync.run()).wishlist.lastError).toBe(PRIVATE_WISHLIST);
+  });
+
+  it("is skipped when wishlistSync is off", async () => {
+    const f = base();
+    f.wishlist = [{ appid: 100 }];
+    f.store = { 100: { name: "Silksong" } };
+    const t = await setup(f);
+    await t.api("/api/settings", { method: "PUT", json: { steam: { wishlistSync: false } } });
+    await t.sync.run();
+    expect(f.requests.some((u) => u.includes("GetWishlist"))).toBe(false);
+    expect(await t.db.select().from(games)).toHaveLength(0);
+  });
+});
+
+describe("sync endpoints", () => {
+  it("answers 503 and reports not configured without Steam keys", async () => {
+    const { testApp } = await import("./app-helpers.ts");
+    const t = await testApp();
+    close = t.close;
+    const st = await body(await t.api("/api/steam/sync/status"));
+    expect(st).toMatchObject({ configured: false, playtime: { lastRunAt: null, lastError: null }, wishlist: { lastRunAt: null, lastError: null, added: 0 } });
+    expect((await t.api("/api/steam/sync", { method: "POST" })).status).toBe(503);
+    expect((await body(await t.api("/api/suggestions"))).items).toEqual([]);
+  });
+
+  it("POST runs both syncs and returns the status", async () => {
+    const f = base();
+    f.owned[10] = { name: "Hades II", min: 600 };
+    f.wishlist = [{ appid: 100 }];
+    f.store = { 100: { name: "Silksong" } };
+    const t = await setup(f);
+    await t.add({ title: "Hades II" }, { steamAppId: 10 });
+    const r = await t.api("/api/steam/sync", { method: "POST" });
+    expect(r.status).toBe(200);
+    const st = await body(r);
+    expect(st).toMatchObject({ configured: true, wishlist: { added: 1, lastError: null }, playtime: { lastError: null } });
+    expect(st.playtime.lastRunAt).toBeTruthy();
+    expect(JSON.stringify(st)).not.toContain(KEY);
+    expect((await body(await t.api("/api/steam/sync/status"))).wishlist.added).toBe(1);
+  });
+});

@@ -21,6 +21,7 @@ import { registerStatsRoutes } from "./routes/stats.ts";
 import { registerTagRoutes } from "./routes/tags.ts";
 import { registerInsightRoutes } from "./routes/insights.ts";
 import { registerSteamRoutes } from "./routes/steam.ts";
+import { registerSuggestionRoutes } from "./routes/suggestions.ts";
 import { registerWishlistRoutes } from "./routes/wishlist.ts";
 
 /**
@@ -92,6 +93,7 @@ export function createApp(deps: AppDeps) {
   registerActivityRoutes(api);
   registerDataRoutes(api);
   registerSteamRoutes(api);
+  registerSuggestionRoutes(api);
   registerEnrichRoutes(api);
   registerWishlistRoutes(api);
   registerGameInfoRoutes(api);

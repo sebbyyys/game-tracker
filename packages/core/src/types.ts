@@ -184,6 +184,30 @@ export interface Settings {
   prices: PriceSettings;
   /** Automatic game details. */
   details: DetailsSettings;
+  /** Steam keeps the tracker current (needs STEAM_API_KEY and STEAM_ID on the server). */
+  steam: SteamSettings;
+}
+
+export interface SteamSettings {
+  /** What to do when a backlog game gains play time on Steam: ask first, move it to Now playing, or nothing. */
+  playtimeSync: "ask" | "auto" | "off";
+  /** Add games from your Steam wishlist to the Wishlist tab. */
+  wishlistSync: boolean;
+}
+
+export type SuggestionKind = "start_playing" | "mark_complete";
+
+/** Something Steam data suggests; shown until you accept or dismiss it. */
+export interface Suggestion {
+  id: number;
+  gameId: number;
+  title: string;
+  status: GameStatus;
+  kind: SuggestionKind;
+  /** Plain sentence, e.g. "You played 2h 10m on Steam since 3 Dec." */
+  reason: string;
+  payload: { playedMin?: number; steamPlaytimeMin?: number; achievement?: string };
+  createdAt: string;
 }
 
 export interface PriceSettings {

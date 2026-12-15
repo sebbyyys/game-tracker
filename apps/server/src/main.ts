@@ -14,6 +14,7 @@ import { connect } from "./db/client.ts";
 import { Enricher } from "./enrich/enricher.ts";
 import { DetailsFiller, registerDetails } from "./enrich/details.ts";
 import { AchievementSync, registerSync } from "./achievements/steam-sync.ts";
+import { SteamSync, registerSteamSync } from "./steam/sync.ts";
 import { SteamImporter } from "./import/steam.ts";
 import { loadEnv } from "./env.ts";
 import { startPriceScheduler } from "./backup/price-scheduler.ts";
@@ -65,6 +66,7 @@ async function main() {
     log("Steam achievements sync automatically for playing and completed games (every 6 hours).");
   }
 
+  let steamSync: SteamSync | undefined;
   const wishlist = createWishlist({ db: handle.db, dataDir: env.DATA_DIR, enabled: env.ENRICH, log, ...keysFromEnv(env) });
   enricher?.setIgdb(wishlist.igdb);
   let details: DetailsFiller | undefined;
@@ -73,6 +75,12 @@ async function main() {
     registerDetails(handle.db, details);
     details.start();
     log(`Game details (year, genre, type, lengths, ids) fill in automatically from ${wishlist.igdb ? "IGDB, then " : ""}the Steam store; switch off in Settings.`);
+  }
+  if (steam && env.ENRICH) {
+    steamSync = new SteamSync(handle.db, { apiKey: env.STEAM_API_KEY!, steamId: env.STEAM_ID!, timeZone: env.TZ }, { log, onAdded: () => { enricher?.kick(); details?.kick(); } });
+    registerSteamSync(handle.db, steamSync);
+    steamSync.start();
+    log("Steam play time and wishlist sync automatically (every 3 hours); change what happens in Settings.");
   }
   const priceScheduler = env.ENRICH ? startPriceScheduler({ db: handle.db, refresher: wishlist.refresher, timeZone: env.TZ, log }) : null;
   if (env.ENRICH) {
@@ -103,6 +111,7 @@ async function main() {
     scheduler.stop();
     priceScheduler?.stop();
     achievementSync?.stop();
+    steamSync?.stop();
     details?.stop();
     void wishlist.refresher.stop();
     void enricher?.stop(); // don't wait for an in-flight download

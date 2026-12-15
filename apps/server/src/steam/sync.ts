@@ -1,0 +1,140 @@
+/**
+ * Keeps the tracker current from Steam: play time (every 3 hours, first run ~3 minutes after start) and the wishlist.
+ * Needs STEAM_API_KEY, STEAM_ID and ENRICH on; main.ts only creates it then. Keys never appear in status or errors.
+ */
+import { sql } from "drizzle-orm";
+import type { Db } from "../db/client.ts";
+import { games } from "../db/schema.ts";
+import type { FetchLike } from "../enrich/sources.ts";
+import { SteamApi, SteamError, SteamUnavailableError } from "../import/steam.ts";
+import { getSettings } from "../services/settings.ts";
+import { syncPlaytime } from "./playtime-sync.ts";
+import { syncWishlist, WishlistClient } from "./wishlist-sync.ts";
+
+export const SYNC_INTERVAL_MS = 3 * 3600_000;
+const FIRST_RUN_DELAY_MS = 3 * 60_000;
+
+export interface SteamSyncStatus {
+  configured: boolean;
+  playtime: { lastRunAt: string | null; lastError: string | null };
+  wishlist: { lastRunAt: string | null; lastError: string | null; added: number };
+}
+
+export interface SteamSyncConfig {
+  apiKey: string;
+  steamId: string;
+  timeZone: string;
+  fetch?: FetchLike;
+  gaps?: Record<string, number>;
+}
+
+export class SteamSync {
+  private api: SteamApi;
+  private wishlist: WishlistClient;
+  private steamId: string | null = null;
+  private running: Promise<SteamSyncStatus> | null = null;
+  private state: SteamSyncStatus = { configured: true, playtime: { lastRunAt: null, lastError: null }, wishlist: { lastRunAt: null, lastError: null, added: 0 } };
+  private timers: { first?: NodeJS.Timeout; every?: NodeJS.Timeout } = {};
+
+  private db: Db;
+  private cfg: SteamSyncConfig;
+  private opts: { now?: () => Date; log?: (m: string) => void; onAdded?: () => void };
+
+  constructor(db: Db, cfg: SteamSyncConfig, opts: { now?: () => Date; log?: (m: string) => void; onAdded?: () => void } = {}) {
+    this.db = db;
+    this.cfg = cfg;
+    this.opts = opts;
+    const gaps = cfg.gaps ?? { "api.steampowered.com": 1000, "store.steampowered.com": 1500 };
+    this.api = new SteamApi({ ...cfg, gaps });
+    this.wishlist = new WishlistClient({ apiKey: cfg.apiKey, fetch: cfg.fetch, gaps, timeZone: cfg.timeZone, log: opts.log });
+  }
+
+  private now() {
+    return (this.opts.now ?? (() => new Date()))();
+  }
+
+  /** Error text that is safe to store and show: never contains the API key. */
+  private safe(e: unknown): string {
+    const msg = e instanceof SteamError ? e.message : `Steam sync failed: ${(e as Error).message}`;
+    return msg.split(this.cfg.apiKey).join("***");
+  }
+
+  async status(): Promise<SteamSyncStatus> {
+    if (!this.state.playtime.lastRunAt) {
+      const [r] = await this.db.select({ at: sql<Date | null>`max(${games.steamPlaytimeSyncedAt})` }).from(games);
+      if (r?.at) return { ...this.state, playtime: { ...this.state.playtime, lastRunAt: new Date(r.at).toISOString() } };
+    }
+    return structuredClone(this.state);
+  }
+
+  /** Run play time and wishlist now. A run already in progress is joined, not repeated. */
+  run(source = "system"): Promise<SteamSyncStatus> {
+    this.running ??= this.runOnce(source).finally(() => {
+      this.running = null;
+    });
+    return this.running;
+  }
+
+  private async runOnce(source: string): Promise<SteamSyncStatus> {
+    const now = this.now();
+    let steamId: string | null = null;
+    let owned: Awaited<ReturnType<SteamApi["ownedGames"]>> | null = null;
+    try {
+      steamId = this.steamId ??= await this.api.resolveSteamId(this.cfg.steamId);
+      owned = await this.api.ownedGames(steamId, this.cfg.timeZone);
+    } catch (e) {
+      this.state.playtime = { lastRunAt: this.state.playtime.lastRunAt, lastError: this.safe(e) };
+    }
+    if (owned) {
+      try {
+        await syncPlaytime(this.db, owned, { timeZone: this.cfg.timeZone, now, source });
+        this.state.playtime = { lastRunAt: now.toISOString(), lastError: null };
+      } catch (e) {
+        this.state.playtime = { lastRunAt: this.state.playtime.lastRunAt, lastError: this.safe(e) };
+      }
+    }
+
+    let wishlistOn = true;
+    try {
+      wishlistOn = (await getSettings(this.db)).steam.wishlistSync;
+    } catch {
+      /* default on */
+    }
+    if (steamId && wishlistOn) {
+      try {
+        const r = await syncWishlist(this.db, this.wishlist, steamId, { timeZone: this.cfg.timeZone, now, source });
+        this.state.wishlist = { lastRunAt: now.toISOString(), lastError: null, added: r.added };
+        if (r.added) this.opts.onAdded?.();
+      } catch (e) {
+        this.state.wishlist = { ...this.state.wishlist, lastRunAt: this.state.wishlist.lastRunAt, lastError: this.safe(e), added: 0 };
+        if (e instanceof SteamUnavailableError) this.opts.log?.("Steam wishlist sync: Steam is busy; it will retry on the next run.");
+      }
+    }
+    const s = this.state;
+    if (s.playtime.lastError || s.wishlist.lastError) {
+      this.opts.log?.(`Steam sync: ${[s.playtime.lastError && `play time: ${s.playtime.lastError}`, s.wishlist.lastError && `wishlist: ${s.wishlist.lastError}`].filter(Boolean).join("; ")}`);
+    }
+    return structuredClone(this.state);
+  }
+
+  /** Never throws out of a timer. */
+  start() {
+    const tick = () => void this.run().catch((e) => this.opts.log?.(`Steam sync failed: ${this.safe(e)}`));
+    this.timers.first = setTimeout(() => {
+      tick();
+      this.timers.every = setInterval(tick, SYNC_INTERVAL_MS);
+      this.timers.every.unref();
+    }, FIRST_RUN_DELAY_MS);
+    this.timers.first.unref();
+  }
+
+  stop() {
+    clearTimeout(this.timers.first);
+    clearInterval(this.timers.every);
+  }
+}
+
+// One sync per database, shared by main.ts (which starts it) and the routes.
+const registry = new WeakMap<Db, SteamSync>();
+export const registerSteamSync = (db: Db, sync: SteamSync) => void registry.set(db, sync);
+export const steamSyncFor = (db: Db) => registry.get(db);

@@ -17,6 +17,7 @@ import { achievements, games } from "../db/schema.ts";
 import type { FetchLike } from "../enrich/sources.ts";
 import { SteamApi, SteamError, SteamUnavailableError, type FullAchievement } from "../import/steam.ts";
 import { ConflictError, NotFoundError } from "../services/errors.ts";
+import { suggestCompletion } from "../steam/suggestions.ts";
 
 export const SYNC_INTERVAL_MS = 6 * 3600_000;
 const FIRST_RUN_DELAY_MS = 2 * 60_000;
@@ -154,6 +155,7 @@ export class AchievementSync {
       let unlocked = 0;
       let updated = 0;
       let unlockedTotal = rows.filter((r) => r.status === "Unlocked").length;
+      const newlyUnlocked: FullAchievement[] = [];
 
       for (const s of list) {
         let row = byApi.get(s.apiName);
@@ -176,7 +178,10 @@ export class AchievementSync {
             steamApiName: s.apiName,
           });
           added++;
-          if (s.unlockedOn) unlocked++;
+          if (s.unlockedOn) {
+            unlocked++;
+            newlyUnlocked.push(s);
+          }
           continue;
         }
         const changes: Partial<typeof achievements.$inferInsert> = {};
@@ -191,6 +196,7 @@ export class AchievementSync {
         undo.push(restoreOp("achievements", row, changes));
         await tx.update(achievements).set(changes).where(eq(achievements.id, row.id));
         if (changes.status === "Unlocked") {
+          newlyUnlocked.push(s);
           unlocked++;
           unlockedTotal++;
         } else if (changes.steamApiName || changes.rarityPct !== undefined || changes.description) updated++;
@@ -201,6 +207,8 @@ export class AchievementSync {
         unlockedTotal += fresh.filter((f) => f.status === "Unlocked").length;
       }
       await tx.update(games).set({ achievementsSyncedAt: syncedAt }).where(eq(games.id, gameId));
+      // "Mark complete?" when every achievement is unlocked or the story's last one just was (playing and backlog games).
+      await suggestCompletion(tx, game, list, newlyUnlocked, { now: syncedAt });
       const result: GameSyncResult = { ...base, added, unlocked, updated, total: rows.length + fresh.length, unlockedTotal, skipped: null };
       if (undo.length === 0) return { result, activityId: null };
       const parts = [added && `${added} added`, unlocked && `${unlocked} unlocked`, updated && `${updated} updated`].filter(Boolean).join(", ");

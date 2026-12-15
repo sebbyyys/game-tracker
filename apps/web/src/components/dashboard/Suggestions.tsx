@@ -1,0 +1,89 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { MarkCompleteDialog } from "../actions/MarkCompleteDialog.tsx";
+import { GameArt } from "../GameArt.tsx";
+import { acceptSuggestion, dismissSuggestion, useSuggestions, type Suggestion } from "../../lib/suggestions.ts";
+import { useGameIndex } from "../../lib/queries.ts";
+import { toast } from "../../lib/undo.ts";
+import { useGameDrawer } from "../../router.tsx";
+import "../../styles/suggestions.css";
+
+/** Things Steam noticed: start a game you've been playing, or finish one you've cleared. Renders nothing when there are none. */
+export function Suggestions({ today }: { today: string }) {
+  const q = useSuggestions();
+  const index = useGameIndex();
+  const qc = useQueryClient();
+  const drawer = useGameDrawer();
+  const [completing, setCompleting] = useState<Suggestion | null>(null);
+  const [busy, setBusy] = useState<number | null>(null);
+  const items = q.data ?? [];
+  if (items.length === 0 && !completing) return null;
+  const refresh = () => qc.invalidateQueries({ queryKey: ["data"] });
+  const artOf = (s: Suggestion) => index.data?.find((g) => g.id === s.gameId) ?? { id: s.gameId, title: s.title };
+
+  const act = async (s: Suggestion, fn: () => Promise<void>) => {
+    setBusy(s.id);
+    try {
+      await fn();
+    } catch (e) {
+      toast((e as Error).message, { tone: "error" });
+    } finally {
+      setBusy(null);
+    }
+  };
+  const dismiss = (s: Suggestion) => act(s, async () => { await dismissSuggestion(s.id); await refresh(); });
+  const start = (s: Suggestion) =>
+    act(s, async () => {
+      const m = await acceptSuggestion(s.id);
+      await refresh();
+      toast(`Started ${s.title}`, { activityId: m.activityId ?? undefined });
+    });
+  const afterComplete = async (s: Suggestion) => {
+    try {
+      await acceptSuggestion(s.id);
+    } finally {
+      await refresh();
+    }
+  };
+
+  return (
+    <>
+      {items.length > 0 ? (
+        <section className="sug" aria-labelledby="h-sug">
+          <div className="sug-head">
+            <span className="mark" aria-hidden="true" />
+            <h2 id="h-sug">From Steam</h2>
+          </div>
+          <ul className="sug-list">
+            {items.map((s) => (
+              <li key={s.id} className="sug-row">
+                <GameArt game={artOf(s)} w={64} />
+                <div className="sug-text">
+                  <button type="button" className="sug-title" onClick={() => drawer.open(s.gameId)}>{s.title}</button>
+                  <p>{s.reason}</p>
+                </div>
+                <div className="sug-actions">
+                  {s.kind === "start_playing" ? (
+                    <button type="button" className="btn primary" disabled={busy === s.id} onClick={() => void start(s)}>Start playing</button>
+                  ) : (
+                    <button type="button" className="btn primary" disabled={busy === s.id} onClick={() => setCompleting(s)}>Mark complete</button>
+                  )}
+                  <button type="button" className="btn ghost" disabled={busy === s.id} onClick={() => void dismiss(s)}>{s.kind === "start_playing" ? "Not now" : "Not yet"}</button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+      {completing ? (
+        <MarkCompleteDialog
+          game={{ ...artOf(completing), id: completing.gameId, title: completing.title }}
+          playedMin={completing.payload.playedMin}
+          today={today}
+          onCompleted={() => void afterComplete(completing)}
+          onClose={() => setCompleting(null)}
+        />
+      ) : null}
+    </>
+  );
+}

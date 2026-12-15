@@ -20,6 +20,7 @@ export const SETTINGS_LABELS: Record<keyof Settings, string> = {
   platforms: "Platforms",
   prices: "Price tracking",
   details: "Automatic details",
+  steam: "Steam sync",
 };
 
 /**
@@ -50,7 +51,7 @@ export async function getSettings(db: Db | Tx): Promise<Settings> {
   return row ? coerceSettings(row.data) : coerceSettings(null);
 }
 
-export type SettingsInput = Partial<Omit<Settings, "prices" | "details">> & { prices?: Partial<Settings["prices"]>; details?: Partial<Settings["details"]> };
+export type SettingsInput = Partial<Omit<Settings, "prices" | "details" | "steam">> & { prices?: Partial<Settings["prices"]>; details?: Partial<Settings["details"]>; steam?: Partial<Settings["steam"]> };
 
 /** Save settings. `input` may be partial; missing keys keep their current values. */
 export async function saveSettings(
@@ -66,6 +67,7 @@ export async function saveSettings(
     // Price settings are merged field by field so a client that doesn't know every field doesn't reset the rest.
     if (known.prices && typeof known.prices === "object") known.prices = { ...current.prices, ...(known.prices as object) };
     if (known.details && typeof known.details === "object") known.details = { ...current.details, ...(known.details as object) };
+    if (known.steam && typeof known.steam === "object") known.steam = { ...current.steam, ...(known.steam as object) };
     const next = validateSettings({ ...current, ...known });
     const undo: UndoOp[] = row
       ? [{ op: "update", table: "settings", id: SETTINGS_ID, values: toJsonRow({ data: row.data }) }]

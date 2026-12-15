@@ -192,6 +192,22 @@ export const SessionResultModel = z
   .openapi("SessionResult");
 
 // ---------------------------------------------------------------------------------------------------------------
+// Steam suggestions
+
+export const SuggestionModel = z
+  .object({
+    id: z.number().int(),
+    gameId: z.number().int(),
+    title: z.string(),
+    status: z.enum(STATUSES),
+    kind: z.enum(["start_playing", "mark_complete"]),
+    reason: z.string().openapi({ description: "A plain sentence for the user." }),
+    payload: z.object({ playedMin: Minutes.optional(), steamPlaytimeMin: Minutes.optional(), achievement: z.string().optional() }),
+    createdAt: z.string(),
+  })
+  .openapi("Suggestion");
+
+// ---------------------------------------------------------------------------------------------------------------
 // View rows (packages/core/src/calc). Durations in minutes, ratios 0–1.
 
 const priorityKey = z.enum([...PRIORITIES, UNSET_PRIORITY]);
