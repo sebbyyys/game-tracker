@@ -1,0 +1,131 @@
+/**
+ * The browser demo (apps/demo) built and served the way GitHub Pages serves it, under a subpath.
+ * Skipped unless DEMO_URL is set, so the normal e2e run against the real app ignores it:
+ *
+ *   pnpm --filter demo build
+ *   node apps/demo/scripts/serve-pages.mjs 4173 /game-tracker/ &
+ *   DEMO_URL=http://127.0.0.1:4173/game-tracker/ pnpm exec playwright test e2e/demo.spec.ts
+ */
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+
+const DEMO_URL = process.env.DEMO_URL;
+test.skip(!DEMO_URL, "Set DEMO_URL to the served demo (for example http://127.0.0.1:4173/game-tracker/).");
+// A trailing slash, so relative paths stay under the subpath.
+test.use({ baseURL: DEMO_URL ? DEMO_URL.replace(/\/?$/, "/") : undefined });
+
+/** Collects console errors and every request that leaves the demo's own origin. */
+function watch(page: Page, context: BrowserContext) {
+  const errors: string[] = [];
+  const external: string[] = [];
+  const origin = new URL(DEMO_URL!).origin;
+  page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
+  page.on("console", (m) => {
+    if (m.type() !== "error") return;
+    // GitHub Pages answers a deep link with 404.html and status 404; the browser logs that document itself.
+    if (/Failed to load resource.*404/.test(m.text()) && m.location().url.startsWith(origin) && !/\/assets\//.test(m.location().url)) return;
+    errors.push(m.text());
+  });
+  context.on("request", (r) => {
+    const u = new URL(r.url());
+    if ((u.protocol === "http:" || u.protocol === "https:") && u.origin !== origin) external.push(r.url());
+  });
+  return { errors, external };
+}
+
+const ready = (page: Page) => expect(page.getByRole("link", { name: /^Backlog/ }).first()).toBeVisible({ timeout: 60_000 });
+const nav = (page: Page, name: RegExp) => page.getByRole("link", { name }).first().click();
+
+/** Calls the in-browser API the same way the app does (through the page's fetch). */
+const api = <T = unknown>(page: Page, path: string, init: { method?: string } = {}) =>
+  page.evaluate(
+    async ([p, i]) => {
+      const res = await fetch(document.baseURI + p.replace(/^\//, ""), { ...i, headers: { "x-gt-client": "web" } });
+      return { status: res.status, body: (await res.json().catch(() => null)) as T };
+    },
+    [path, init] as const,
+  );
+
+const sessionMinutes = async (page: Page) => {
+  const { body } = await api<{ minutes: number }[]>(page, "/api/sessions");
+  return body.reduce((n, s) => n + s.minutes, 0);
+};
+
+test("first load seeds the data and every page renders without errors or outside requests", async ({ page, context }) => {
+  const seen = watch(page, context);
+  await page.goto("");
+  await ready(page);
+  await expect(page.getByText("Demo: everything here is made up and stays in your browser.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Get Game Tracker" })).toHaveAttribute("href", /github\.com/);
+  await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
+
+  const counts = (await api<Record<string, number>>(page, "/api/counts")).body;
+  expect(counts.backlog).toBeGreaterThan(0);
+  expect(counts.playing).toBeGreaterThan(0);
+  expect(counts.completed).toBeGreaterThan(0);
+  expect(counts.wishlist).toBeGreaterThan(0);
+
+  for (const [link, heading] of [
+    [/^Backlog/, "Backlog"],
+    [/^Now playing/, "Now playing"],
+    [/^Completed/, "Completed"],
+    [/^Wishlist/, "Wishlist"],
+    [/^Achievements/, "Achievements"],
+    [/^Settings/, "Settings"],
+    [/^Dashboard/, "Dashboard"],
+  ] as const) {
+    await nav(page, link);
+    await expect(page.getByRole("heading", { name: heading, level: 1 })).toBeVisible();
+    await page.waitForTimeout(400); // let the page's queries settle so a late error would show
+  }
+  // Art and icons are never looked up: every game gets an initials tile, and no image is requested.
+  expect(await page.locator("img[src*='/api/']").count()).toBe(0);
+
+  expect(seen.errors).toEqual([]);
+  expect(seen.external).toEqual([]);
+});
+
+test("a deep link opens straight onto its page (via 404.html)", async ({ page, context }) => {
+  const seen = watch(page, context);
+  await page.goto("wishlist");
+  await expect(page.getByRole("heading", { name: "Wishlist", level: 1 })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole("row").nth(2)).toBeVisible({ timeout: 60_000 }); // seeded games load, not just the page
+  expect(seen.errors).toEqual([]);
+  expect(seen.external).toEqual([]);
+});
+
+test("30 minutes of play time persists across a reload, and Reset demo restores the seed", async ({ page, context }) => {
+  const seen = watch(page, context);
+  await page.goto("");
+  await ready(page);
+  const before = await sessionMinutes(page);
+  expect(before).toBeGreaterThan(0);
+
+  await page.getByRole("group", { name: /^Add time to / }).first().getByRole("button", { name: /^Add 30m to / }).click();
+  await expect.poll(() => sessionMinutes(page)).toBe(before + 30);
+
+  await page.reload();
+  await ready(page);
+  expect(await sessionMinutes(page)).toBe(before + 30);
+
+  await Promise.all([page.waitForEvent("load"), page.getByRole("button", { name: "Reset demo" }).click()]);
+  await ready(page);
+  await expect.poll(() => sessionMinutes(page), { timeout: 30_000 }).toBe(before);
+
+  expect(seen.errors).toEqual([]);
+  expect(seen.external).toEqual([]);
+});
+
+test("things that need a server say so instead of failing", async ({ page, context }) => {
+  const seen = watch(page, context);
+  await page.goto("");
+  await ready(page);
+  for (const path of ["/api/steam/sync", "/api/wishlist/prices/refresh", "/api/notifications/test", "/api/backups/run"]) {
+    const r = await api<{ error: { message: string } }>(page, path, { method: "POST" });
+    expect(r.status, path).toBe(503);
+    expect(r.body.error.message, path).toBe("Not available in the demo.");
+  }
+  await nav(page, /^Wishlist/);
+  await page.getByRole("button", { name: /Check prices/ }).click();
+  await expect(page.getByText("Not available in the demo.").first()).toBeVisible();
+  expect(seen.external).toEqual([]);
+});

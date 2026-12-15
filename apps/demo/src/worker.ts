@@ -1,0 +1,151 @@
+import "./polyfill.ts";
+import { PGlite } from "@electric-sql/pglite";
+import { drizzle } from "drizzle-orm/pglite";
+import { Hono } from "hono";
+import { todayIn } from "@gt/core";
+import { createApp } from "../../server/src/app.ts";
+import type { Db } from "../../server/src/db/client.ts";
+import * as schema from "../../server/src/db/schema.ts";
+import { loadEnv } from "../../server/src/env.ts";
+import { runMigrations } from "./migrate.ts";
+import { NOT_IN_DEMO, type FromWorker, type ToWorker } from "./protocol.ts";
+import { seedDemoIfEmpty } from "./seed.ts";
+
+/**
+ * The real Game Tracker server, in a worker: Hono routes over PGlite (Postgres compiled to WebAssembly), stored in
+ * this browser's IndexedDB. Nothing is sent anywhere; the page reaches it through the fetch bridge (bridge.ts).
+ */
+const DB_NAME = "game-tracker-demo";
+const LOCK = "game-tracker-demo-db";
+
+/** The few browser globals a worker uses (this file is type-checked without the DOM library, as the server code is). */
+interface IdbRequest { onsuccess: (() => void) | null; onerror: (() => void) | null; onblocked: (() => void) | null }
+const g = globalThis as unknown as {
+  postMessage(m: unknown, transfer?: ArrayBuffer[]): void;
+  onmessage: ((ev: { data: ToWorker }) => void | Promise<void>) | null;
+  indexedDB: { databases?: () => Promise<{ name?: string }[]>; deleteDatabase: (name: string) => IdbRequest };
+  navigator?: { locks?: { request: (name: string, opts: { signal: AbortSignal }, cb: () => Promise<never>) => Promise<unknown> } };
+};
+const send = (m: FromWorker, transfer: ArrayBuffer[] = []) => g.postMessage(m, transfer);
+
+/** Things that need the real server (other sites, files on a disk, a Postgres admin). They answer with a plain note. */
+const NOT_AVAILABLE: [method: RegExp, path: RegExp][] = [
+  [/^(GET|POST)$/, /^\/api\/import\/steam(\/|$)/],
+  [/^POST$/, /^\/api\/steam\/sync$/],
+  [/^POST$/, /^\/api\/games\/\d+\/achievements\/sync$/],
+  [/^POST$/, /^\/api\/wishlist\/prices\/refresh$/],
+  [/^POST$/, /^\/api\/games\/\d+\/price\/refresh$/],
+  [/^GET$/, /^\/api\/wishlist\/search$/],
+  [/^GET$/, /^\/api\/igdb\/cover\//],
+  [/^(GET|POST)$/, /^\/api\/gameinfo\//],
+  [/^(POST|PUT|PATCH|DELETE)$/, /^\/api\/enrich(\/|$)/],
+  [/^(POST|PUT|PATCH|DELETE)$/, /^\/api\/games\/\d+\/(enrich|art\/.+)$/],
+  [/^POST$/, /^\/api\/notifications\/test$/],
+  [/^.*$/, /^\/api\/(backup|backups|restore)(\/|$)/],
+  [/^POST$/, /^\/api\/import\/sheet$/],
+  [/^POST$/, /^\/api\/data\/reset$/],
+  [/^GET$/, /^\/api\/docs/],
+];
+
+function notAvailable(): Response {
+  return Response.json({ error: { code: "demo", message: NOT_IN_DEMO } }, { status: 503 });
+}
+
+async function openDatabase(): Promise<{ client: PGlite; persistent: boolean }> {
+  // Two tabs on one IndexedDB database would corrupt it: the second tab gets a throwaway in-memory copy instead.
+  let own = true;
+  const locks = g.navigator?.locks;
+  if (locks) {
+    own = await new Promise<boolean>((resolve) => {
+      locks
+        .request(LOCK, { signal: AbortSignal.timeout(2500) }, () => {
+          resolve(true);
+          return new Promise<never>(() => {}); // held until this worker is gone
+        })
+        .catch(() => resolve(false));
+    });
+  }
+  if (own) {
+    try {
+      const client = new PGlite(`idb://${DB_NAME}`);
+      await client.waitReady;
+      return { client, persistent: true };
+    } catch {
+      /* storage blocked (private window): fall through to memory */
+    }
+  }
+  const client = new PGlite();
+  await client.waitReady;
+  return { client, persistent: false };
+}
+
+async function start() {
+  const { client, persistent } = await openDatabase();
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/London";
+  const env = loadEnv({ DATABASE_URL: "pglite://memory", AUTH_MODE: "none", ENRICH: "off", TZ: tz, DATA_DIR: "/data" } as unknown as NodeJS.ProcessEnv);
+  const db = drizzle(client, { schema }) as unknown as Db;
+  await runMigrations(client);
+  await seedDemoIfEmpty(db, tz);
+
+  const api = createApp({
+    db,
+    env,
+    ping: async () => void (await client.query("select 1")),
+    today: () => todayIn(tz),
+    version: "demo",
+  });
+  const app = new Hono();
+  app.use("*", async (c, next) => {
+    const path = new URL(c.req.url).pathname;
+    if (NOT_AVAILABLE.some(([m, p]) => m.test(c.req.method) && p.test(path))) return notAvailable();
+    await next();
+  });
+  app.route("/", api as unknown as Hono);
+  return { app, client, persistent };
+}
+
+const booting = start().then(
+  (s) => {
+    send({ type: "ready", persistent: s.persistent });
+    return s;
+  },
+  (e: unknown) => {
+    const cause = (e as { cause?: unknown })?.cause;
+    const message = cause instanceof Error ? cause.message : e instanceof Error ? e.message : String(e);
+    console.error("[demo] start failed:", message, e);
+    send({ type: "failed", message });
+    return null;
+  },
+);
+
+/** Deletes this demo's IndexedDB database (PGlite names it after the data dir). */
+async function deleteStorage() {
+  const names = ((await g.indexedDB.databases?.().catch(() => [])) ?? []).map((d) => d.name ?? "").filter((n) => n.includes(DB_NAME));
+  for (const name of names.length ? names : [`/pglite/${DB_NAME}`]) {
+    await new Promise<void>((resolve) => {
+      const r = g.indexedDB.deleteDatabase(name);
+      r.onsuccess = r.onerror = r.onblocked = () => resolve();
+    });
+  }
+}
+
+g.onmessage = async (ev) => {
+  const msg = ev.data;
+  if (msg.type === "reset") {
+    const s = await booting;
+    await s?.client.close().catch(() => {});
+    await deleteStorage();
+    send({ type: "reset-done" });
+    return;
+  }
+  const s = await booting;
+  if (!s) {
+    const body = new TextEncoder().encode(JSON.stringify({ error: { code: "demo", message: "The demo couldn't start in this browser." } })).buffer as ArrayBuffer;
+    send({ type: "response", id: msg.id, status: 503, statusText: "Unavailable", headers: [["content-type", "application/json"]], body }, [body]);
+    return;
+  }
+  const hasBody = msg.method !== "GET" && msg.method !== "HEAD" && msg.body !== null;
+  const res = await s.app.fetch(new Request(`http://demo.local${msg.path}`, { method: msg.method, headers: msg.headers, body: hasBody ? msg.body : undefined }));
+  const body = res.status === 204 || res.status === 304 ? null : await res.arrayBuffer();
+  send({ type: "response", id: msg.id, status: res.status, statusText: res.statusText, headers: [...(res.headers as unknown as Iterable<[string, string]>)], body }, body ? [body] : []);
+};

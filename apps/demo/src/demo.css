@@ -1,0 +1,8 @@
+/* The demo notice. Uses the app's own tokens, so it follows the dark and light themes. */
+.demo-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 16px; min-height: 36px; padding: 6px 16px; background: var(--panel, #161616); color: var(--text2, #b5b5b5); border-bottom: 1px solid var(--line, #2a2a2a); font: 500 13px/1.3 var(--ui, system-ui, sans-serif); }
+.demo-bar p { margin: 0; text-align: center; }
+.demo-actions { display: flex; align-items: center; gap: 16px; }
+.demo-bar button, .demo-bar a { appearance: none; background: none; border: 0; padding: 4px 0; font: inherit; font-weight: 600; color: var(--text, #f2f2f2); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.demo-bar button:disabled { opacity: .6; cursor: default; }
+.demo-bar button:focus-visible, .demo-bar a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 4px; }
+html .side { height: calc(100dvh - var(--demo-bar, 0px)); }

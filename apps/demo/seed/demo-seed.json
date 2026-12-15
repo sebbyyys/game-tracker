@@ -1,0 +1,921 @@
+{
+  "meta": {
+    "source": "demo",
+    "note": "All data is made up for the demo"
+  },
+  "backlog": [
+    {
+      "title": "Hades II",
+      "releaseYear": 2025,
+      "playedBefore": false,
+      "owned": true,
+      "type": "Game",
+      "platform": "PC (Linux)",
+      "genre": "Roguelike",
+      "hltbMainMin": 1500,
+      "hltbExtraMin": 2700,
+      "hltbCompletionistMin": 4800,
+      "priority": "High",
+      "added": "2025-10-04",
+      "notes": "Heard the music alone is worth it."
+    },
+    {
+      "title": "Celeste",
+      "releaseYear": 2018,
+      "playedBefore": false,
+      "owned": true,
+      "type": "Game",
+      "platform": "Switch",
+      "genre": "Platformer",
+      "hltbMainMin": 480,
+      "hltbExtraMin": 780,
+      "hltbCompletionistMin": 2160,
+      "priority": "High",
+      "added": "2025-11-12",
+      "notes": "Quick win, short and sweet."
+    },
+    {
+      "title": "Outer Wilds",
+      "releaseYear": 2019,
+      "playedBefore": false,
+      "owned": true,
+      "type": "Game",
+      "platform": "PC (Linux)",
+      "genre": "Adventure",
+      "hltbMainMin": 900,
+      "hltbExtraMin": 1140,
+      "hltbCompletionistMin": 1800,
+      "priority": "High",
+      "added": "2025-10-20",
+      "notes": "Going in blind, no spoilers please."
+    },
+    {
+      "title": "Hollow Knight",
+      "releaseYear": 2017,
+      "playedBefore": false,
+      "owned": true,
+      "type": "Game",
+      "platform": "Switch",
+      "genre": "Metroidvania",
+      "hltbMainMin": 1620,
+      "hltbExtraMin": 2460,
+      "hltbCompletionistMin": 3840,
+      "priority": "Medium",
+      "added": "2025-12-26",
+      "notes": "Got it in a sale, been meaning to start."
+    },
+    {
+      "title": "Disco Elysium",
+      "releaseYear": 2019,
+      "playedBefore": false,
+      "owned": true,
+      "type": "Game",
+      "platform": "PC (Linux)",
+      "genre": "RPG",
+      "hltbMainMin": 1440,
+      "hltbExtraMin": 1860,
+      "hltbCompletionistMin": 2400,
+      "priority": "Medium",
+      "added": "2026-01-15",
+      "notes": "Lots of reading, save for a quiet week."
+    },
+    {
+      "title": "Persona 5 Royal",
+      "releaseYear": 2019,
+      "playedBefore": true,
+      "owned": true,
+      "type": "Game",
+      "platform": "PS5",
+      "genre": "JRPG",
+      "hltbMainMin": 6180,
+      "hltbExtraMin": 7560,
+      "hltbCompletionistMin": 9000,
+      "priority": "Low",
+      "added": "2026-02-02",
+      "notes": "Huge. Need a free month."
+    },
+    {
+      "title": "Baldur's Gate 3",
+      "releaseYear": 2023,
+      "playedBefore": false,
+      "owned": true,
+      "type": "Game",
+      "platform": "PC (Linux)",
+      "genre": "RPG",
+      "hltbMainMin": 4500,
+      "hltbExtraMin": 6420,
+      "hltbCompletionistMin": 10500,
+      "priority": "High",
+      "added": "2026-03-08",
+      "notes": "Do a co-op run with a mate."
+    },
+    {
+      "title": "Stray",
+      "releaseYear": 2022,
+      "playedBefore": false,
+      "owned": true,
+      "type": "Game",
+      "platform": "PS5",
+      "genre": "Adventure",
+      "hltbMainMin": 300,
+      "hltbExtraMin": 360,
+      "hltbCompletionistMin": 540,
+      "priority": "Medium",
+      "added": "2026-03-22",
+      "notes": "A cat. Short. Easy win."
+    },
+    {
+      "title": "Dead Cells",
+      "releaseYear": 2018,
+      "playedBefore": false,
+      "owned": true,
+      "type": "Game",
+      "platform": "Switch",
+      "genre": "Roguelike",
+      "hltbMainMin": 720,
+      "hltbExtraMin": 1200,
+      "hltbCompletionistMin": 2400,
+      "priority": "Low",
+      "added": "2026-04-09",
+      "notes": "Good for handheld sessions."
+    },
+    {
+      "title": "Halo Infinite",
+      "releaseYear": 2021,
+      "playedBefore": false,
+      "owned": true,
+      "type": "Game",
+      "platform": "Xbox Series X",
+      "genre": "Shooter",
+      "hltbMainMin": 720,
+      "hltbExtraMin": 960,
+      "hltbCompletionistMin": 1500,
+      "priority": "Low",
+      "added": "2026-05-17",
+      "notes": "Campaign only."
+    },
+    {
+      "title": "Forza Horizon 5",
+      "releaseYear": 2021,
+      "playedBefore": false,
+      "owned": true,
+      "type": "Game",
+      "platform": "Xbox Series X",
+      "genre": "Racing",
+      "hltbMainMin": 1020,
+      "hltbExtraMin": 1740,
+      "hltbCompletionistMin": 3600,
+      "priority": "Low",
+      "added": "2026-06-01",
+      "notes": "Chill driving in the evenings."
+    },
+    {
+      "title": "Resident Evil 4",
+      "releaseYear": 2023,
+      "playedBefore": false,
+      "owned": true,
+      "type": "Game",
+      "platform": "PS5",
+      "genre": "Horror",
+      "hltbMainMin": 960,
+      "hltbExtraMin": 1200,
+      "hltbCompletionistMin": 1860,
+      "priority": "Medium",
+      "added": "2026-07-14",
+      "notes": "Remake. Not too scary, hopefully."
+    },
+    {
+      "title": "Sekiro: Shadows Die Twice",
+      "releaseYear": 2019,
+      "playedBefore": true,
+      "owned": true,
+      "type": "Game",
+      "platform": "PC (Linux)",
+      "genre": "Action",
+      "hltbMainMin": 1800,
+      "hltbExtraMin": 2280,
+      "hltbCompletionistMin": 3300,
+      "priority": "Medium",
+      "added": "2026-08-03",
+      "notes": "Bit scared of the bosses."
+    },
+    {
+      "title": "Return of the Obra Dinn",
+      "releaseYear": 2018,
+      "playedBefore": false,
+      "owned": true,
+      "type": "Game",
+      "platform": "PC (Linux)",
+      "genre": "Puzzle",
+      "hltbMainMin": 540,
+      "hltbExtraMin": 600,
+      "hltbCompletionistMin": 840,
+      "priority": "Medium",
+      "added": "2026-09-19",
+      "notes": "Detective vibes, good for a weekend."
+    },
+    {
+      "title": "Cyberpunk 2077",
+      "releaseYear": 2020,
+      "playedBefore": false,
+      "owned": false,
+      "type": "Game",
+      "platform": "PC (Linux)",
+      "genre": "RPG",
+      "hltbMainMin": 1560,
+      "hltbExtraMin": 3780,
+      "hltbCompletionistMin": 6540,
+      "priority": "High",
+      "added": "2026-05-30",
+      "notes": "Waiting for a deeper discount."
+    },
+    {
+      "title": "Elden Ring",
+      "releaseYear": 2022,
+      "playedBefore": false,
+      "owned": false,
+      "type": "Game",
+      "platform": "PC (Linux)",
+      "genre": "Action RPG",
+      "hltbMainMin": 3600,
+      "hltbExtraMin": 6060,
+      "hltbCompletionistMin": 8100,
+      "priority": "Medium",
+      "added": "2026-06-20",
+      "notes": "On sale soon hopefully."
+    },
+    {
+      "title": "Hogwarts Legacy",
+      "releaseYear": 2023,
+      "playedBefore": false,
+      "owned": false,
+      "type": "Game",
+      "platform": "PS5",
+      "genre": "Action RPG",
+      "hltbMainMin": 1560,
+      "hltbExtraMin": 2760,
+      "hltbCompletionistMin": 4560,
+      "priority": "Low",
+      "added": "2026-07-02",
+      "notes": "Maybe for the winter holidays."
+    },
+    {
+      "title": "Tunic",
+      "releaseYear": 2022,
+      "playedBefore": false,
+      "owned": false,
+      "type": "Game",
+      "platform": "Switch",
+      "genre": "Adventure",
+      "hltbMainMin": 660,
+      "hltbExtraMin": 840,
+      "hltbCompletionistMin": 1200,
+      "priority": "Medium",
+      "added": "2026-08-21",
+      "notes": "Looks adorable."
+    },
+    {
+      "title": "Cocoon",
+      "releaseYear": 2023,
+      "playedBefore": false,
+      "owned": false,
+      "type": "Game",
+      "platform": "PC (Linux)",
+      "genre": "Puzzle",
+      "hltbMainMin": 300,
+      "hltbExtraMin": 360,
+      "hltbCompletionistMin": 480,
+      "priority": "Medium",
+      "added": "2026-09-05",
+      "notes": "Short puzzler, would be a quick win."
+    },
+    {
+      "title": "Starfield",
+      "releaseYear": 2023,
+      "playedBefore": false,
+      "owned": false,
+      "type": "Game",
+      "platform": "Xbox Series X",
+      "genre": "RPG",
+      "hltbMainMin": 1860,
+      "hltbExtraMin": 4200,
+      "hltbCompletionistMin": 8400,
+      "priority": "Low",
+      "added": "2026-10-11",
+      "notes": "Only if it goes really cheap."
+    },
+    {
+      "title": "The Witcher 4",
+      "releaseYear": null,
+      "playedBefore": false,
+      "owned": false,
+      "type": "Game",
+      "platform": "PC (Linux)",
+      "genre": "RPG",
+      "hltbMainMin": 0,
+      "hltbExtraMin": 0,
+      "hltbCompletionistMin": 0,
+      "priority": "High",
+      "added": "2026-11-03",
+      "notes": "Day one, probably."
+    },
+    {
+      "title": "Judas",
+      "releaseYear": null,
+      "playedBefore": false,
+      "owned": false,
+      "type": "Game",
+      "platform": "PC (Linux)",
+      "genre": "Shooter",
+      "hltbMainMin": 0,
+      "hltbExtraMin": 0,
+      "hltbCompletionistMin": 0,
+      "priority": "Medium",
+      "added": "2026-11-18",
+      "notes": "Curious about this one."
+    }
+  ],
+  "nowPlaying": [
+    {
+      "title": "Elden Ring Nightreign",
+      "platform": "PC (Linux)",
+      "target": "Main",
+      "started": "2026-11-20",
+      "hoursStartedAtMin": 0,
+      "hoursPlayedMin": 1290,
+      "hltbMainMin": 1500,
+      "hltbExtraMin": 1920,
+      "hltbCompletionistMin": 3000,
+      "currentArea": "Gravesite Plain",
+      "lastPlayed": "2026-12-14",
+      "notes": "Hit a wall at the first big boss, trying again with a different build."
+    },
+    {
+      "title": "Metaphor: ReFantazio",
+      "platform": "PS5",
+      "target": "Main",
+      "started": "2026-11-02",
+      "hoursStartedAtMin": 0,
+      "hoursPlayedMin": 2460,
+      "hltbMainMin": 4200,
+      "hltbExtraMin": 5160,
+      "hltbCompletionistMin": 6000,
+      "currentArea": "Chapter 5",
+      "lastPlayed": "2026-12-12",
+      "notes": "Loving the party. Slow burn but great."
+    },
+    {
+      "title": "Hollow Knight: Silksong",
+      "platform": "Switch",
+      "target": "Main",
+      "started": "2026-12-01",
+      "hoursStartedAtMin": 0,
+      "hoursPlayedMin": 750,
+      "hltbMainMin": 1800,
+      "hltbExtraMin": 2400,
+      "hltbCompletionistMin": 3300,
+      "currentArea": "Greymoor",
+      "lastPlayed": "2026-12-13",
+      "notes": "Brutal but fair. Mostly."
+    }
+  ],
+  "completed": [
+    {
+      "title": "Hades",
+      "platform": "PC (Linux)",
+      "completedOn": "2025-10-18",
+      "hoursPlayedMin": 2880,
+      "hltbMainMin": 1320,
+      "hltbExtraMin": 2400,
+      "hltbCompletionistMin": 5700,
+      "score": 10,
+      "hundredPercent": true,
+      "recommend": "Yes",
+      "notes": "Got all the weapon aspects. Still my favourite roguelike."
+    },
+    {
+      "title": "Portal 2",
+      "platform": "PC (Linux)",
+      "completedOn": "2025-11-29",
+      "hoursPlayedMin": 540,
+      "hltbMainMin": 480,
+      "hltbExtraMin": 600,
+      "hltbCompletionistMin": 780,
+      "score": 9,
+      "hundredPercent": false,
+      "recommend": "Yes",
+      "notes": "Co-op with a friend over a weekend."
+    },
+    {
+      "title": "God of War Ragnarok",
+      "platform": "PS5",
+      "completedOn": "2026-01-24",
+      "hoursPlayedMin": 2280,
+      "hltbMainMin": 1560,
+      "hltbExtraMin": 2220,
+      "hltbCompletionistMin": 3660,
+      "score": 9,
+      "hundredPercent": false,
+      "recommend": "Yes",
+      "notes": "Ending hit hard."
+    },
+    {
+      "title": "Hi-Fi Rush",
+      "platform": "Xbox Series X",
+      "completedOn": "2026-02-21",
+      "hoursPlayedMin": 840,
+      "hltbMainMin": 780,
+      "hltbExtraMin": 960,
+      "hltbCompletionistMin": 1140,
+      "score": 8,
+      "hundredPercent": false,
+      "recommend": "Yes",
+      "notes": "Everything moves to the beat, so fun."
+    },
+    {
+      "title": "The Legend of Zelda: Tears of the Kingdom",
+      "platform": "Switch",
+      "completedOn": "2026-04-05",
+      "hoursPlayedMin": 6720,
+      "hltbMainMin": 3600,
+      "hltbExtraMin": 7080,
+      "hltbCompletionistMin": 11400,
+      "score": 10,
+      "hundredPercent": false,
+      "recommend": "Yes",
+      "notes": "Lost a whole month to building silly vehicles."
+    },
+    {
+      "title": "Ghost of Tsushima",
+      "platform": "PS5",
+      "completedOn": "2026-05-17",
+      "hoursPlayedMin": 2520,
+      "hltbMainMin": 1440,
+      "hltbExtraMin": 2460,
+      "hltbCompletionistMin": 3720,
+      "score": 9,
+      "hundredPercent": false,
+      "recommend": "Yes",
+      "notes": "Gorgeous. Photo mode abuse."
+    },
+    {
+      "title": "Cuphead",
+      "platform": "PC (Linux)",
+      "completedOn": "2026-07-02",
+      "hoursPlayedMin": 1020,
+      "hltbMainMin": 300,
+      "hltbExtraMin": 420,
+      "hltbCompletionistMin": 720,
+      "score": 7,
+      "hundredPercent": false,
+      "recommend": "Maybe",
+      "notes": "Beautiful but I rage-quit a lot."
+    },
+    {
+      "title": "A Plague Tale: Requiem",
+      "platform": "Xbox Series X",
+      "completedOn": "2026-08-30",
+      "hoursPlayedMin": 1020,
+      "hltbMainMin": 1020,
+      "hltbExtraMin": 1200,
+      "hltbCompletionistMin": 1500,
+      "score": 8,
+      "hundredPercent": false,
+      "recommend": "Yes",
+      "notes": "Short and tense, wrapped it up in a week."
+    },
+    {
+      "title": "Balatro",
+      "platform": "Switch",
+      "completedOn": "2026-10-10",
+      "hoursPlayedMin": 2400,
+      "hltbMainMin": 1200,
+      "hltbExtraMin": 2280,
+      "hltbCompletionistMin": 3600,
+      "score": 9,
+      "hundredPercent": true,
+      "recommend": "Yes",
+      "notes": "Just one more run... gold stake done."
+    },
+    {
+      "title": "Astro Bot",
+      "platform": "PS5",
+      "completedOn": "2026-11-23",
+      "hoursPlayedMin": 840,
+      "hltbMainMin": 660,
+      "hltbExtraMin": 900,
+      "hltbCompletionistMin": 1320,
+      "score": 9,
+      "hundredPercent": false,
+      "recommend": "Yes",
+      "notes": "Pure joy. Gets a smile out of me every level."
+    }
+  ],
+  "achievements": [
+    {
+      "game": "Hollow Knight: Silksong",
+      "name": "Needle and Thread",
+      "description": "Reach the first bell.",
+      "type": "Base",
+      "status": "Unlocked",
+      "unlockedOn": "2026-12-03",
+      "rarityPct": 71.2,
+      "notes": null
+    },
+    {
+      "game": "Hollow Knight: Silksong",
+      "name": "Silk Weaver",
+      "description": "Collect the first silk spool.",
+      "type": "Base",
+      "status": "Unlocked",
+      "unlockedOn": "2026-12-06",
+      "rarityPct": 48.5,
+      "notes": null
+    },
+    {
+      "game": "Hollow Knight: Silksong",
+      "name": "Deep Descent",
+      "description": "Reach the lowest cavern.",
+      "type": "Base",
+      "status": "Locked",
+      "unlockedOn": null,
+      "rarityPct": 8.4,
+      "notes": "Soon."
+    },
+    {
+      "game": "Hollow Knight: Silksong",
+      "name": "Pilgrim's End",
+      "description": "Finish the final pilgrimage.",
+      "type": "Base",
+      "status": "Locked",
+      "unlockedOn": null,
+      "rarityPct": 2.1,
+      "notes": null
+    },
+    {
+      "game": "Elden Ring Nightreign",
+      "name": "First Night",
+      "description": "Survive the first night.",
+      "type": "Base",
+      "status": "Unlocked",
+      "unlockedOn": "2026-11-21",
+      "rarityPct": 82.3,
+      "notes": null
+    },
+    {
+      "game": "Elden Ring Nightreign",
+      "name": "Lone Wolf",
+      "description": "Win a run without help.",
+      "type": "Base",
+      "status": "Unlocked",
+      "unlockedOn": "2026-12-02",
+      "rarityPct": 19.7,
+      "notes": "Very proud of this one."
+    },
+    {
+      "game": "Elden Ring Nightreign",
+      "name": "Nightlord Slain",
+      "description": "Defeat a Nightlord.",
+      "type": "Base",
+      "status": "Locked",
+      "unlockedOn": null,
+      "rarityPct": 11.9,
+      "notes": null
+    },
+    {
+      "game": "Elden Ring Nightreign",
+      "name": "Everything Unlocked",
+      "description": "Unlock every relic.",
+      "type": "DLC",
+      "status": "Locked",
+      "unlockedOn": null,
+      "rarityPct": 0.9,
+      "notes": "Not happening, probably."
+    },
+    {
+      "game": "Balatro",
+      "name": "Gold Stake Master",
+      "description": "Win a run on the gold stake.",
+      "type": "Base",
+      "status": "Unlocked",
+      "unlockedOn": "2026-10-10",
+      "rarityPct": 3.6,
+      "notes": null
+    },
+    {
+      "game": "Balatro",
+      "name": "Joker Collector",
+      "description": "Discover 50 jokers.",
+      "type": "Base",
+      "status": "Unlocked",
+      "unlockedOn": "2026-09-27",
+      "rarityPct": 34.1,
+      "notes": null
+    },
+    {
+      "game": "Balatro",
+      "name": "High Roller",
+      "description": "Score a very large hand.",
+      "type": "Base",
+      "status": "Unlocked",
+      "unlockedOn": "2026-10-01",
+      "rarityPct": 14.8,
+      "notes": null
+    },
+    {
+      "game": "Balatro",
+      "name": "Perfect Deck",
+      "description": "Win with every deck.",
+      "type": "Base",
+      "status": "Locked",
+      "unlockedOn": null,
+      "rarityPct": 1.4,
+      "notes": "Almost there."
+    }
+  ],
+  "lookup": [
+    {
+      "name": "Lies of P",
+      "status": "Pending",
+      "notes": "Looks like a soulslike take on Pinocchio."
+    },
+    {
+      "name": "Sea of Stars",
+      "status": "Filled",
+      "hltbMainMin": 1980,
+      "hltbExtraMin": 2520,
+      "hltbCompletionistMin": 3300,
+      "matchedAs": "Sea of Stars",
+      "matchPct": 100,
+      "notes": null
+    },
+    {
+      "name": "Pizza Tower",
+      "status": "Not Found",
+      "notes": "Maybe the title is spelled differently?"
+    },
+    {
+      "name": "Alan Wake 2",
+      "status": "Added",
+      "hltbMainMin": 840,
+      "hltbExtraMin": 1080,
+      "hltbCompletionistMin": 1440,
+      "matchedAs": "Alan Wake 2",
+      "matchPct": 100
+    }
+  ],
+  "demoExtras": {
+    "Cyberpunk 2077": {
+      "price": {
+        "store": "Steam",
+        "priceMinor": 1499,
+        "regularMinor": 2999,
+        "currency": "GBP",
+        "history": [
+          {
+            "at": "2026-10-01",
+            "priceMinor": 2999
+          },
+          {
+            "at": "2026-10-20",
+            "priceMinor": 2999
+          },
+          {
+            "at": "2026-11-27",
+            "priceMinor": 1999
+          },
+          {
+            "at": "2026-12-10",
+            "priceMinor": 1499
+          }
+        ]
+      },
+      "priceTargetMinor": 1500,
+      "protondbTier": "gold",
+      "deckStatus": "verified",
+      "tags": [
+        "open-world",
+        "story"
+      ]
+    },
+    "Elden Ring": {
+      "price": {
+        "store": "Steam",
+        "priceMinor": 3999,
+        "regularMinor": 4999,
+        "currency": "GBP",
+        "history": [
+          {
+            "at": "2026-10-01",
+            "priceMinor": 4999
+          },
+          {
+            "at": "2026-11-27",
+            "priceMinor": 3999
+          },
+          {
+            "at": "2026-12-10",
+            "priceMinor": 3999
+          }
+        ]
+      },
+      "priceTargetMinor": 3000,
+      "protondbTier": "platinum",
+      "deckStatus": "playable",
+      "tags": [
+        "souls",
+        "open-world"
+      ]
+    },
+    "Hogwarts Legacy": {
+      "price": {
+        "store": "PlayStation Store",
+        "priceMinor": 2999,
+        "regularMinor": 4999,
+        "currency": "GBP",
+        "history": [
+          {
+            "at": "2026-10-05",
+            "priceMinor": 4999
+          },
+          {
+            "at": "2026-11-20",
+            "priceMinor": 3499
+          },
+          {
+            "at": "2026-12-08",
+            "priceMinor": 2999
+          }
+        ]
+      },
+      "priceTargetMinor": 2500,
+      "tags": [
+        "open-world"
+      ]
+    },
+    "Tunic": {
+      "price": {
+        "store": "Nintendo eShop",
+        "priceMinor": 2199,
+        "regularMinor": 2199,
+        "currency": "GBP",
+        "history": [
+          {
+            "at": "2026-10-01",
+            "priceMinor": 2199
+          },
+          {
+            "at": "2026-11-15",
+            "priceMinor": 2199
+          }
+        ]
+      },
+      "priceTargetMinor": 1500,
+      "tags": [
+        "cozy"
+      ]
+    },
+    "Cocoon": {
+      "price": {
+        "store": "Steam",
+        "priceMinor": 1999,
+        "regularMinor": 2399,
+        "currency": "GBP",
+        "history": [
+          {
+            "at": "2026-10-01",
+            "priceMinor": 2399
+          },
+          {
+            "at": "2026-11-27",
+            "priceMinor": 1999
+          }
+        ]
+      },
+      "priceTargetMinor": 1200,
+      "protondbTier": "platinum",
+      "deckStatus": "verified",
+      "tags": [
+        "short",
+        "puzzle"
+      ]
+    },
+    "Starfield": {
+      "price": {
+        "store": "Xbox Store",
+        "priceMinor": 3499,
+        "regularMinor": 6999,
+        "currency": "GBP",
+        "history": [
+          {
+            "at": "2026-10-01",
+            "priceMinor": 6999
+          },
+          {
+            "at": "2026-11-10",
+            "priceMinor": 4999
+          },
+          {
+            "at": "2026-12-01",
+            "priceMinor": 3499
+          }
+        ]
+      },
+      "priceTargetMinor": 2000,
+      "tags": [
+        "space"
+      ]
+    },
+    "The Witcher 4": {
+      "releaseDate": "2027-03-12",
+      "tags": [
+        "story",
+        "open-world"
+      ],
+      "protondbTier": "pending"
+    },
+    "Judas": {
+      "releaseDate": "2027-06-04",
+      "tags": [
+        "story"
+      ]
+    },
+    "Hades II": {
+      "protondbTier": "platinum",
+      "deckStatus": "verified",
+      "tags": [
+        "short-runs"
+      ]
+    },
+    "Outer Wilds": {
+      "protondbTier": "platinum",
+      "deckStatus": "verified",
+      "tags": [
+        "story",
+        "exploration"
+      ]
+    },
+    "Disco Elysium": {
+      "protondbTier": "gold",
+      "deckStatus": "playable",
+      "tags": [
+        "story"
+      ]
+    },
+    "Baldur's Gate 3": {
+      "protondbTier": "platinum",
+      "deckStatus": "verified",
+      "tags": [
+        "co-op",
+        "story"
+      ]
+    },
+    "Sekiro: Shadows Die Twice": {
+      "protondbTier": "gold",
+      "deckStatus": "playable",
+      "tags": [
+        "souls"
+      ]
+    },
+    "Return of the Obra Dinn": {
+      "protondbTier": "gold",
+      "deckStatus": "playable",
+      "tags": [
+        "short",
+        "puzzle"
+      ]
+    },
+    "Elden Ring Nightreign": {
+      "protondbTier": "gold",
+      "deckStatus": "playable",
+      "releaseDate": "2025-05-30",
+      "tags": [
+        "co-op",
+        "souls"
+      ],
+      "steamPlaytimeMin": 1290
+    },
+    "Portal 2": {
+      "protondbTier": "platinum",
+      "deckStatus": "verified",
+      "tags": [
+        "co-op",
+        "puzzle"
+      ]
+    },
+    "Cuphead": {
+      "protondbTier": "platinum",
+      "deckStatus": "verified",
+      "tags": [
+        "boss-rush"
+      ]
+    },
+    "Hades": {
+      "protondbTier": "platinum",
+      "deckStatus": "verified",
+      "tags": [
+        "roguelike"
+      ]
+    }
+  }
+}

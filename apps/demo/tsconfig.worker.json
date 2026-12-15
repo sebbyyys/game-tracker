@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "lib": ["ES2023"],
+    "types": ["vite/client", "node"]
+  },
+  "include": ["src/worker.ts", "src/polyfill.ts", "src/migrate.ts", "src/seed.ts", "src/shims"]
+}

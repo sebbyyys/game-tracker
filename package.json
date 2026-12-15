@@ -7,7 +7,7 @@
     "node": ">=24"
   },
   "scripts": {
-    "dev": "pnpm --parallel --filter ./apps/* dev",
+    "dev": "pnpm --parallel --filter @gt/server --filter @gt/web dev",
     "build": "pnpm --filter @gt/web build && pnpm --filter @gt/server build",
     "test": "vitest run",
     "test:watch": "vitest",

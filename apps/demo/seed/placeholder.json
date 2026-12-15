@@ -1,0 +1,12 @@
+{
+  "meta": { "source": "placeholder", "note": "Used only when demo-seed.json is missing" },
+  "backlog": [
+    { "title": "Hades II", "releaseYear": 2025, "platform": "PC", "genre": "Roguelike", "priority": "High", "added": "2026-10-04" }
+  ],
+  "nowPlaying": [
+    { "title": "Outer Wilds", "platform": "PC", "started": "2026-12-01", "hoursPlayedMin": 300, "lastPlayed": "2026-12-14" }
+  ],
+  "completed": [
+    { "title": "Portal 2", "platform": "PC", "completedOn": "2026-11-02", "hoursPlayedMin": 480, "score": 9, "recommend": "Yes" }
+  ]
+}
