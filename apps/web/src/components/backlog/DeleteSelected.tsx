@@ -11,15 +11,18 @@ const SHOWN = 5;
  * the delete is a soft delete, so the toast and the activity log can bring the games back.
  * Focus starts on Cancel.
  */
-export function DeleteSelected({ games, onDone }: { games: { id: number; title: string }[]; onDone: () => void }) {
+export function DeleteSelected({ games, onDone, kind = "game" }: { games: { id: number; title: string }[]; onDone: () => void; kind?: "game" | "achievement" }) {
   const { run, busy } = useRunAction();
   const [open, setOpen] = useState(false);
   const n = games.length;
-  const noun = n === 1 ? "game" : "games";
+  const noun = n === 1 ? kind : `${kind}s`;
   const shown = games.slice(0, SHOWN);
 
   const confirm = async () => {
-    const r = await run(() => actions.bulkDelete(games.map((g) => g.id)), (res) => `Deleted ${res.count} ${res.count === 1 ? "game" : "games"}.`);
+    const r = await run(
+      () => (kind === "game" ? actions.bulkDelete : actions.bulkDeleteAchievements)(games.map((g) => g.id)),
+      (res) => `Deleted ${res.count} ${res.count === 1 ? kind : `${kind}s`}.`,
+    );
     setOpen(false);
     if (r) onDone();
   };
@@ -62,9 +65,9 @@ export function DeleteSelected({ games, onDone }: { games: { id: number; title: 
 }
 
 /** A small selection bar for tables without bulk edits (Completed, Wishlist): the count, Clear and Delete. */
-export function DeleteBar({ games, onClear }: { games: { id: number; title: string }[]; onClear: () => void }) {
+export function DeleteBar({ games, onClear, kind = "game", className = "" }: { games: { id: number; title: string }[]; onClear: () => void; kind?: "game" | "achievement"; className?: string }) {
   return (
-    <div className="bbar" role="region" aria-label="Selected rows">
+    <div className={`bbar ${className}`.trim()} role="region" aria-label="Selected rows">
       <div className="bbar-head">
         <span className="count" aria-live="polite">
           <i aria-hidden="true" />
@@ -76,7 +79,7 @@ export function DeleteBar({ games, onClear }: { games: { id: number; title: stri
         </button>
       </div>
       <div className="bbar-acts">
-        <DeleteSelected games={games} onDone={onClear} />
+        <DeleteSelected games={games} onDone={onClear} kind={kind} />
       </div>
     </div>
   );

@@ -5,6 +5,7 @@ import { AchievementDialog, today } from "../components/achievements/Achievement
 import { RecentlyUnlocked } from "../components/achievements/RecentlyUnlocked.tsx";
 import { SyncLine } from "../components/achievements/sync.tsx";
 import { AchievementList, type AchGroup } from "../components/achievements/AchievementList.tsx";
+import { DeleteBar } from "../components/backlog/DeleteSelected.tsx";
 import { Menu, MenuOpt } from "../components/Menu.tsx";
 import { Button, EmptyState, ErrorState, PageHead, Panel, Skeleton } from "../components/ui.tsx";
 import { api, type Mutation } from "../lib/api.ts";
@@ -12,6 +13,7 @@ import { useRunAction } from "../lib/actions.ts";
 import { useAchievements, useAchievementSummary, useGameIndex } from "../lib/queries.ts";
 import type { Achievement } from "../lib/types.ts";
 import { useGameDrawer } from "../router.tsx";
+import "../styles/backlog.css";
 import "../styles/achievements.css";
 
 type Show = "all" | "unlocked" | "locked" | "rare";
@@ -27,6 +29,9 @@ export function AchievementsPage() {
   const [menu, setMenu] = useState<{ item: Achievement; anchor: HTMLElement } | null>(null);
   const [show, setShow] = useState<Show>("all");
   const [q, setQ] = useState("");
+  const [selected, setSelected] = useState<ReadonlySet<number>>(() => new Set());
+  const select = useCallback((id: number) => setSelected((s) => { const n = new Set(s); if (!n.delete(id)) n.add(id); return n; }), []);
+  const clearSelection = useCallback(() => setSelected(new Set()), []);
 
   const byId = useMemo(() => new Map((games.data ?? []).map((g) => [g.id, g])), [games.data]);
   const title = useCallback((id: number) => byId.get(id)?.title ?? summary.data?.find((s) => s.gameId === id)?.title ?? `Game ${id}`, [byId, summary.data]);
@@ -46,6 +51,8 @@ export function AchievementsPage() {
   const openGame = useCallback((id: number) => drawer.open(id), [drawer]);
 
   const all = list.data ?? [];
+  // Only rows that still exist count (a delete or an undo elsewhere can change the list under the selection).
+  const picked = useMemo(() => all.filter((a) => selected.has(a.id)).map((a) => ({ id: a.id, title: a.name })), [all, selected]);
   const counts = useMemo(() => ({ all: all.length, unlocked: all.filter((a) => a.status === "Unlocked").length, locked: all.filter((a) => a.status !== "Unlocked").length, rare: all.filter(isRare).length }), [all]);
 
   const groups = useMemo<AchGroup[]>(() => {
@@ -125,10 +132,11 @@ export function AchievementsPage() {
               </EmptyState>
             </Panel>
           ) : (
-            <AchievementList groups={groups} title={title} onOpenGame={openGame} onToggle={toggle} onEdit={edit} onMenu={openMenu} />
+            <AchievementList groups={groups} title={title} selected={selected} onSelect={select} onOpenGame={openGame} onToggle={toggle} onEdit={edit} onMenu={openMenu} />
           )}
         </>
       )}
+      {picked.length ? <DeleteBar kind="achievement" className="ach-bbar" games={picked} onClear={clearSelection} /> : null}
       <AchievementDialog open={dlg !== null} item={dlg?.item} onClose={() => setDlg(null)} />
       <Menu anchor={menu?.anchor ?? null} open={menu !== null} onClose={() => setMenu(null)} label="Achievement actions" align="end">
         <MenuOpt

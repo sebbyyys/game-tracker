@@ -18,7 +18,7 @@
 .ach-gpct { text-align: right; color: var(--text2); font-size: var(--fs-sm); }
 .ach-gpct svg.i { color: var(--h-done); }
 .ach-list { list-style: none; margin: 0; padding: var(--s-1) var(--s-2); }
-.ach-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto 112px 30px; align-items: center; gap: var(--s-3); min-height: 48px; padding: var(--s-1) var(--s-2); border-radius: var(--r-ctl); }
+.ach-row { display: grid; grid-template-columns: 20px 28px minmax(0, 1fr) auto 112px 30px; align-items: center; gap: var(--s-3); min-height: 48px; padding: var(--s-1) var(--s-2); border-radius: var(--r-ctl); }
 .ach-row:hover { background: var(--hover); }
 .ach-badge { position: relative; width: 24px; height: 24px; display: grid; place-items: center; padding: 0; border-radius: 50%; border: 1.5px solid var(--line3); background: none; color: var(--text3); }
 .ach-badge::after { content: ""; position: absolute; inset: -10px; }
@@ -42,7 +42,11 @@
 .ach-row.rare .ach-rbar i { background: var(--h-goal); }
 .ach-row.rare .ach-pct { color: var(--h-goal); font-weight: 600; background: var(--t-goal); border-radius: var(--r-sm); padding: 1px 6px; }
 .ach-ico { width: 36px; height: 36px; flex: none; border-radius: var(--r-sm); background: var(--inset); object-fit: cover; display: block; }
-.ach-row.has-ico { grid-template-columns: 28px 36px minmax(0, 1fr) auto 112px 30px; }
+.ach-row.has-ico { grid-template-columns: 20px 28px 36px minmax(0, 1fr) auto 112px 30px; }
+.ach-row.sel { background: var(--t-goal); }
+.ach-chk { cursor: pointer; }
+/* The selection bar sticks to the bottom of the page while rows are selected. */
+.bbar.ach-bbar { position: sticky; bottom: var(--s-4); margin-top: var(--s-4); }
 .ach-row.locked .ach-ico { opacity: .8; }
 .dw-ach .ach-ico { width: 32px; height: 32px; }
 .gpick { position: relative; }
@@ -57,11 +61,14 @@
   .ach-seg { width: 100%; }
   .ach-seg button { flex: 1; height: var(--hit); }
   .ach-groups { grid-template-columns: minmax(0, 1fr); }
+  .bbar.ach-bbar { position: fixed; margin-top: 0; bottom: calc(var(--tab-h) + env(safe-area-inset-bottom) + var(--s-2)); }
+  .ach-groups:has(~ .ach-bbar) { padding-bottom: 132px; }
   .ach-ghead { grid-template-columns: auto minmax(0, 1fr) 44px; }
   .ach-ghead .ach-bar { grid-column: 1 / -1; order: 5; }
   .ach-list { padding: var(--s-1) 0; }
-  .ach-row { grid-template-columns: 28px minmax(0, 1fr) 40px; grid-template-areas: "b n m" "b r m"; row-gap: 0; min-height: 56px; padding: var(--s-2) var(--s-2); }
-  .ach-row.has-ico { grid-template-columns: 28px 36px minmax(0, 1fr) 40px; grid-template-areas: "b i n m" "b i r m"; }
+  .ach-row { grid-template-columns: 20px 28px minmax(0, 1fr) 40px; grid-template-areas: "c b n m" "c b r m"; row-gap: 0; min-height: 56px; padding: var(--s-2) var(--s-2); }
+  .ach-row.has-ico { grid-template-columns: 20px 28px 36px minmax(0, 1fr) 40px; grid-template-areas: "c b i n m" "c b i r m"; }
+  .ach-chk { grid-area: c; }
   .ach-ico { grid-area: i; }
   .ach-badge { grid-area: b; }
   .ach-name { grid-area: n; }

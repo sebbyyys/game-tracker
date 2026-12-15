@@ -16,11 +16,20 @@ export interface AchGroup {
   rare: number;
 }
 
-const Row = memo(function Row({ a, onToggle, onEdit, onMenu }: { a: Achievement; onToggle: (a: Achievement) => void; onEdit: (a: Achievement) => void; onMenu: (a: Achievement, anchor: HTMLElement) => void }) {
+const Row = memo(function Row({ a, isSel, onSelect, onToggle, onEdit, onMenu }: { a: Achievement; isSel: boolean; onSelect: (id: number) => void; onToggle: (a: Achievement) => void; onEdit: (a: Achievement) => void; onMenu: (a: Achievement, anchor: HTMLElement) => void }) {
   const on = a.status === "Unlocked";
   const rare = isRare(a);
   return (
-    <li className={`ach-row${on ? " on" : " locked"}${rare ? " rare" : ""}${a.hasIcon ? " has-ico" : ""}`}>
+    <li
+      data-id={a.id}
+      onKeyDown={(e) => {
+        if (e.key === "x" && !e.metaKey && !e.ctrlKey && !e.altKey) {
+          e.preventDefault();
+          onSelect(a.id);
+        }
+      }}
+      className={`ach-row${isSel ? " sel" : ""}${on ? " on" : " locked"}${rare ? " rare" : ""}${a.hasIcon ? " has-ico" : ""}`}>
+      <input type="checkbox" className="cb ach-chk" checked={isSel} onChange={() => onSelect(a.id)} aria-label={`Select ${a.name}`} />
       <button
         type="button"
         className="ach-badge"
@@ -60,7 +69,7 @@ const Row = memo(function Row({ a, onToggle, onEdit, onMenu }: { a: Achievement;
 });
 
 /** One block per game: art, progress, then its achievements. Locked ones are dimmed with a lock; rare ones (under 5%) get a gem and a gold tint. */
-export function AchievementList({ groups, title, onOpenGame, onToggle, onEdit, onMenu }: { groups: AchGroup[]; title: (id: number) => string; onOpenGame: (id: number) => void; onToggle: (a: Achievement) => void; onEdit: (a: Achievement) => void; onMenu: (a: Achievement, anchor: HTMLElement) => void }) {
+export function AchievementList({ groups, title, selected, onSelect, onOpenGame, onToggle, onEdit, onMenu }: { selected: ReadonlySet<number>; onSelect: (id: number) => void; groups: AchGroup[]; title: (id: number) => string; onOpenGame: (id: number) => void; onToggle: (a: Achievement) => void; onEdit: (a: Achievement) => void; onMenu: (a: Achievement, anchor: HTMLElement) => void }) {
   return (
     <div className="ach-groups">
       {groups.map((g) => {
@@ -84,7 +93,7 @@ export function AchievementList({ groups, title, onOpenGame, onToggle, onEdit, o
             </header>
             <ul className="ach-list">
               {g.items.map((a) => (
-                <Row key={a.id} a={a} onToggle={onToggle} onEdit={onEdit} onMenu={onMenu} />
+                <Row key={a.id} a={a} isSel={selected.has(a.id)} onSelect={onSelect} onToggle={onToggle} onEdit={onEdit} onMenu={onMenu} />
               ))}
             </ul>
           </section>
