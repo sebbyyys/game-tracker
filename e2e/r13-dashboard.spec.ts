@@ -52,6 +52,7 @@ test.describe("Midnight dashboard", () => {
       if (route.request().method() !== "GET") return route.continue();
       const res = await route.fetch();
       const j = (await res.json()) as { items: { title: string; price: Record<string, unknown> }[] };
+      for (const it of j.items) it.price = { ...it.price, cutPct: null };
       const first = j.items[0];
       if (first) first.price = { ...first.price, currentMinor: 1799, regularMinor: 2999, cutPct: 40, currency: "GBP", store: "Steam" };
       await route.fulfill({ response: res, json: j });

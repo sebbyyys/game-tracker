@@ -1,7 +1,7 @@
 (function () {
   try {
     var d = document.documentElement;
-    var DEFAULT_STYLE = "midnight"; // keep in step with DEFAULT_STYLE in src/lib/theme.ts
+    var DEFAULT_STYLE = "classic"; // keep in step with DEFAULT_STYLE in src/lib/theme.ts
     var sp = new URLSearchParams(location.search);
     var q = sp.get("theme");
     var t = q === "light" || q === "dark" ? q : localStorage.getItem("gt-theme");

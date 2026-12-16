@@ -3,7 +3,7 @@ import { useSyncExternalStore } from "react";
 export type Theme = "dark" | "light";
 export type Style = "classic" | "midnight";
 /** The style a fresh browser gets. Keep in step with DEFAULT_STYLE in public/boot.js. */
-export const DEFAULT_STYLE: Style = "midnight";
+export const DEFAULT_STYLE: Style = "classic";
 const listeners = new Set<() => void>();
 const read = (): Theme => (document.documentElement.dataset.theme === "light" ? "light" : "dark");
 const readStyle = (): Style => (document.documentElement.dataset.style === "classic" ? "classic" : document.documentElement.dataset.style === "midnight" ? "midnight" : DEFAULT_STYLE);

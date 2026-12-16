@@ -5,8 +5,11 @@ const html = (page: Page) => page.locator("html");
 const bodyFont = (page: Page) => page.evaluate(() => getComputedStyle(document.body).fontFamily);
 
 test.describe("style switch", () => {
-  test("a fresh browser gets Midnight, with Geist as the UI font", async ({ page }) => {
+  test("a fresh browser gets Classic; choosing Midnight switches the UI font to Geist", async ({ page }) => {
     await page.goto("/settings");
+    await expect(html(page)).toHaveAttribute("data-style", "classic");
+    expect(await bodyFont(page)).toContain("Schibsted");
+    await page.getByRole("group", { name: "Style" }).getByRole("button", { name: "Midnight" }).click();
     await expect(html(page)).toHaveAttribute("data-style", "midnight");
     expect(await bodyFont(page)).toContain("Geist");
   });
@@ -33,6 +36,7 @@ test.describe("style switch", () => {
   test("style and theme are independent, and the theme-color meta follows both", async ({ page }) => {
     await page.goto("/settings");
     const meta = page.locator('meta[name="theme-color"]');
+    await page.getByRole("group", { name: "Style" }).getByRole("button", { name: "Midnight" }).click();
     await page.getByRole("group", { name: "Theme" }).getByRole("button", { name: "Light" }).click();
     await expect(html(page)).toHaveAttribute("data-theme", "light");
     await expect(html(page)).toHaveAttribute("data-style", "midnight");

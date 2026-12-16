@@ -99,9 +99,9 @@ test.describe("Linux compatibility", () => {
     const list = (await (await page.request.get("api/games")).json()) as { id: number; steamAppId: number | null }[];
     const id = list.find((g) => g.steamAppId != null)!.id;
     let posted = 0;
+    const g = await (await page.request.get(`api/games/${id}`)).json(); // read up front, not inside the route handler
     await page.route(`**/api/games/${id}/compat`, async (route) => {
       posted++;
-      const g = await (await page.request.get(`api/games/${id}`)).json();
       await route.fulfill({ json: { result: { ...(g.game ?? g), protondbTier: "gold", deckStatus: "playable", compatCheckedAt: new Date().toISOString() }, activityId: null } });
     });
     await page.goto(`./backlog?game=${id}`);
