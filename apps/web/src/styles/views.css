@@ -66,9 +66,9 @@
 .wishchip svg.i { width: 11px; height: 11px; color: var(--h-wish); }
 .gl-card.wish .gl-meta { box-shadow: inset 3px 0 0 var(--h-wish); }
 .gl-card.wish.is-sel .gl-meta { box-shadow: inset 3px 0 0 var(--h-wish); }
-.sheet tbody tr.wish:not(.sel) td.c0, .sheet tbody tr.wish:not(.sel) td:first-child { box-shadow: inset 3px 0 0 var(--h-wish); }
+.sheet tbody tr.wish:not(.is-sel) td.c0, .sheet tbody tr.wish:not(.is-sel) td:first-child { box-shadow: inset 3px 0 0 var(--h-wish); }
 .sheet tbody tr.wish.sel td.c0 { box-shadow: inset 3px 0 0 var(--h-backlog), inset 6px 0 0 var(--h-wish); }
-.cr.wish:not(.sel) { box-shadow: inset 3px 0 0 var(--h-wish); }
+.cr.wish:not(.is-sel) { box-shadow: inset 3px 0 0 var(--h-wish); }
 
 @media (max-width: 760px) {
   .vsw button { height: 40px; width: 44px; padding: 0; justify-content: center; }

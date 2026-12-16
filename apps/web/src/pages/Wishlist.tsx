@@ -1,12 +1,14 @@
-import { Bookmark, Plus, RefreshCw } from "lucide-react";
+import { Bookmark, ChevronDown, Plus, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { formatDuration } from "@gt/core";
-import { DataTable, type Column, type TableContext } from "../components/DataTable.tsx";
+import { DataTable, type Column, type TableContext, type TableGroups } from "../components/DataTable.tsx";
 import { DeleteBar } from "../components/backlog/DeleteSelected.tsx";
 import { useViewPref, ViewSwitcher, type GalleryConfig } from "../components/views/index.ts";
 import { AddSearch } from "../components/wishlist/AddSearch.tsx";
 import { CheckedCell, CutChip, LowestCell, OfferCell, PriceCell, ShownOffers, StoreCell } from "../components/wishlist/cells.tsx";
+import { StoreList } from "../components/wishlist/StoreList.tsx";
+import { decadeOf, GROUP_LABEL, isNotOutYet, releaseStatus, sortDecades, STATUS_ORDER, statusLabel, type GroupBy } from "../components/wishlist/release.ts";
 import { TargetDialog } from "../components/wishlist/TargetEditor.tsx";
 import { EditPriceDialog } from "../components/wishlist/EditPriceDialog.tsx";
 import { formatMinor, formatTotals, sumByCurrency } from "../components/wishlist/price.ts";
@@ -33,6 +35,32 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 
 const CROWDED_OUT = new Set(["platform", "main", "added"]);
 
+const GROUP_KEY = "gt.wishlist.group";
+const COLLAPSED_KEY = "gt.wishlist.collapsed";
+const readGroup = (): GroupBy => {
+  try {
+    const v = localStorage.getItem(GROUP_KEY);
+    return v === "decade" || v === "none" ? v : "status";
+  } catch {
+    return "status";
+  }
+};
+const readCollapsed = (): Set<string> => {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(COLLAPSED_KEY) ?? "[]");
+    return new Set(Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+  } catch {
+    return new Set();
+  }
+};
+const save = (k: string, v: string) => {
+  try {
+    localStorage.setItem(k, v);
+  } catch {
+    /* private mode: the choice lasts for this visit */
+  }
+};
+
 export function WishlistPage() {
   const wl = useWishlist();
   const openGame = useOpenGame();
@@ -47,8 +75,50 @@ export function WishlistPage() {
   const [editing, setEditing] = useState<number | null>(null);
   const [alerting, setAlerting] = useState<number | null>(null);
   const [history, setHistory] = useState<number | null>(null);
+  const [groupBy, setGroupByState] = useState<GroupBy>(readGroup);
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(readCollapsed);
+  const [decade, setDecade] = useState<string | null>(null);
+  const [openRows, setOpenRows] = useState<ReadonlySet<number>>(() => new Set());
+  const setGroupBy = useCallback((g: GroupBy) => {
+    setGroupByState(g);
+    save(GROUP_KEY, g);
+  }, []);
+  const toggleGroup = useCallback((key: string) => {
+    setCollapsed((c) => {
+      const n = new Set(c);
+      if (n.has(key)) n.delete(key);
+      else n.add(key);
+      save(COLLAPSED_KEY, JSON.stringify([...n]));
+      return n;
+    });
+  }, []);
+  const toggleRow = useCallback((id: number) => {
+    setOpenRows((c) => {
+      const n = new Set(c);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
+  }, []);
   const shown = useShownStores();
   const items = useMemo(() => wl.data ?? [], [wl.data]);
+  const decades = useMemo(() => sortDecades(items.map(decadeOf)), [items]);
+  // A chosen decade that no longer has games (the last one was removed) stops filtering.
+  const activeDecade = decade && decades.includes(decade) ? decade : null;
+  const decadeCounts = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const i of items) m.set(decadeOf(i), (m.get(decadeOf(i)) ?? 0) + 1);
+    return m;
+  }, [items]);
+  const search = useMemo(() => (activeDecade ? (r: WishlistItem) => decadeOf(r) === activeDecade : undefined), [activeDecade]);
+  const groupKey = useCallback((r: WishlistItem) => (groupBy === "decade" ? decadeOf(r) : statusLabel(releaseStatus(r))), [groupBy]);
+  const groups = useMemo<TableGroups<WishlistItem> | undefined>(
+    () =>
+      groupBy === "none"
+        ? undefined
+        : { key: groupKey, order: groupBy === "decade" ? decades : [...STATUS_ORDER], label: (k) => (k === "Unknown" ? "Release year unknown" : k), collapsed: new Set([...collapsed].filter((k) => k.startsWith(`${groupBy}:`)).map((k) => k.slice(groupBy.length + 1))), onToggle: (k) => toggleGroup(`${groupBy}:${k}`) },
+    [groupBy, groupKey, decades, collapsed, toggleGroup],
+  );
   const alertItem = alerting != null ? items.find((i) => i.id === alerting) : undefined;
   const editingItem = editing != null ? items.find((i) => i.id === editing) : undefined;
   const historyItem = history != null ? items.find((i) => i.id === history) : undefined;
@@ -109,7 +179,7 @@ export function WishlistPage() {
           cell: (r) => <OfferCell item={r} store={name} />,
         }),
       ),
-      { id: "cut", header: "Discount", align: "right", width: 68, sort: (r) => (r.price.overrideMinor != null ? null : r.price.cutPct), csv: (r) => (r.price.overrideMinor != null ? null : r.price.cutPct), cell: (r) => <CutChip item={r} /> },
+      { id: "cut", header: "Discount", align: "right", width: 96, sort: (r) => (r.price.overrideMinor != null ? null : r.price.cutPct), csv: (r) => (r.price.overrideMinor != null ? null : r.price.cutPct), cell: (r) => <CutChip item={r} /> },
       { id: "lowest", header: "Lowest ever", align: "right", width: 84, hideOnPhone: true, sort: (r) => r.price.lowestMinor, csv: (r) => minorCsv(r.price.lowestMinor, r.price.currency), cell: (r) => <LowestCell item={r} /> },
       ...(shown.length
         ? []
@@ -128,12 +198,26 @@ export function WishlistPage() {
       { id: "checked", header: "Last checked", sortLabel: "Last checked", width: 88, hideOnPhone: true, sort: (r) => r.price.checkedAt, csv: (r) => r.price.checkedAt, cell: (r) => <CheckedCell item={r} /> },
       { id: "main", header: "Main", sortLabel: "Main story length", align: "right", width: 72, hideOnPhone: true, sort: (r) => known(r.hltbMainMin), csv: (r) => (known(r.hltbMainMin) == null ? "" : formatDuration(r.hltbMainMin!)), cell: (r) => fmtLen(r.hltbMainMin) },
       { id: "added", header: "Added", sortLabel: "Date added", align: "right", width: 108, hideOnPhone: true, sort: (r) => r.addedOn, csv: (r) => r.addedOn, cell: (r) => niceDate(r.addedOn) ?? dash },
-      { id: "actions", header: "", width: 48, cell: (r) => <Kebab item={r} onOpen={openMenu} /> },
+      {
+        id: "actions",
+        header: "",
+        width: 84,
+        cell: (r) => (
+          <div className="wl-acts">
+            <button type="button" className="ibtn2 wl-more" aria-label={`Show every store price for ${r.title}`} aria-expanded={openRows.has(r.id)} title="Every store's price" onClick={() => toggleRow(r.id)}>
+              <Icon icon={ChevronDown} />
+            </button>
+            <Kebab item={r} onOpen={openMenu} />
+          </div>
+        ),
+      },
       // With store columns the table would outgrow a laptop screen and push the "..." button out of sight, so the
       // columns that matter least for prices (all in the drawer) step aside.
     ];
     return shown.length ? all.filter((c) => !CROWDED_OUT.has(c.id)) : all;
-  }, [openMenu, shown]);
+  }, [openMenu, shown, openRows, toggleRow]);
+
+  const expanded = useCallback((r: WishlistItem) => (openRows.has(r.id) ? <StoreList item={r} /> : null), [openRows]);
 
   const gallery = useMemo<GalleryConfig<WishlistItem>>(
     () => ({
@@ -141,14 +225,14 @@ export function WishlistPage() {
       title: (r) => r.title,
       facts: (r) => (
         <>
-          <PriceCell item={r} />
+          <PriceCell item={r} compact />
           <CutChip item={r} />
-          <ShownOffers item={r} stores={shown} />
+          {r.price.store && r.price.effectiveMinor != null && r.price.overrideMinor == null ? <span className="wl-gstore">{r.price.store}</span> : null}
         </>
       ),
       actions: (r) => <Kebab item={r} onOpen={openMenu} />,
     }),
-    [openMenu, shown],
+    [openMenu],
   );
 
   /** Phone card row: art, title, the price and the actions. */
@@ -189,6 +273,9 @@ export function WishlistPage() {
           density="comfortable"
           virtual={{ row: 48, head: 40 }}
           fill
+          groups={groups}
+          expanded={openRows.size ? expanded : undefined}
+          search={search}
           minWidth={phone ? 900 : (shown.length ? 732 : 960) + shown.length * 124}
           initialSort={{ id: "title", desc: false }}
           onOpen={onOpenRow}
@@ -213,7 +300,7 @@ export function WishlistPage() {
               Add games you want but don't own yet. The server checks their prices on IsThereAnyDeal or Steam, and you can set your own price by hand. Games you buy move to your backlog.
             </EmptyState>
           }
-          toolbar={(ctx) => <Toolbar ctx={ctx} phone={phone} total={items.length} loading={loading} inputRef={inputRef} view={view} setView={setView} all={all} />}
+          toolbar={(ctx) => <Toolbar ctx={ctx} phone={phone} total={items.length} loading={loading} inputRef={inputRef} view={view} setView={setView} all={all} groupBy={groupBy} setGroupBy={setGroupBy} decades={decades} decadeCounts={decadeCounts} decade={activeDecade} setDecade={setDecade} />}
           status={(ctx) => <Status ctx={ctx} total={items.length} />}
         />
       </div>
@@ -237,6 +324,12 @@ function Toolbar({
   view,
   setView,
   all,
+  groupBy,
+  setGroupBy,
+  decades,
+  decadeCounts,
+  decade,
+  setDecade,
 }: {
   ctx: TableContext<WishlistItem>;
   phone: boolean;
@@ -246,9 +339,16 @@ function Toolbar({
   view: ReturnType<typeof useViewPref>[0];
   setView: (v: ReturnType<typeof useViewPref>[0]) => void;
   all: ReturnType<typeof useCheckAll>;
+  groupBy: GroupBy;
+  setGroupBy: (g: GroupBy) => void;
+  decades: string[];
+  decadeCounts: ReadonlyMap<string, number>;
+  decade: string | null;
+  setDecade: (d: string | null) => void;
 }) {
   const totals = sumByCurrency(ctx.rows);
-  const unpriced = ctx.rows.length - totals.reduce((n, t) => n + t.count, 0);
+  const unreleased = ctx.rows.filter((r) => isNotOutYet(r)).length;
+  const unpriced = ctx.rows.length - unreleased - totals.reduce((n, t) => n + t.count, 0);
   const count = ctx.rows.length === total ? plural(total, "game", "games") : `${ctx.rows.length} of ${total} games`;
   const summary = loading
     ? ""
@@ -285,6 +385,36 @@ function Toolbar({
           </div>
         ) : null}
       </div>
+      {total > 1 ? (
+        <div className="wl-gbar">
+          <div className="wl-gb-set" role="group" aria-label="Group games by">
+            <span className="wl-gb-l">Group by</span>
+            <div className="wl-seg">
+              {(["status", "decade", "none"] as const).map((g) => (
+                <button key={g} type="button" aria-pressed={groupBy === g} onClick={() => setGroupBy(g)}>
+                  {GROUP_LABEL[g]}
+                </button>
+              ))}
+            </div>
+          </div>
+          {decades.length > 1 ? (
+            <div className="wl-gb-set" role="group" aria-label="Filter by decade">
+              <span className="wl-gb-l">Decade</span>
+              <div className="wl-chips">
+                <button type="button" className="wl-chip" aria-pressed={decade == null} onClick={() => setDecade(null)}>
+                  All
+                </button>
+                {decades.map((d) => (
+                  <button key={d} type="button" className="wl-chip" aria-pressed={decade === d} onClick={() => setDecade(decade === d ? null : d)}>
+                    {d}
+                    <span className="wl-chip-n">{decadeCounts.get(d) ?? 0}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
       <SteamWishlistBanner />
       <SteamSyncNote />
     </>
@@ -294,6 +424,7 @@ function Toolbar({
 function Status({ ctx, total }: { ctx: TableContext<WishlistItem>; total: number }) {
   const n = ctx.rows.length;
   const onSale = ctx.rows.filter((r) => r.price.overrideMinor == null && (r.price.cutPct ?? 0) > 0).length;
+  const soon = ctx.rows.filter((r) => isNotOutYet(r)).length;
   const mine = ctx.rows.filter((r) => r.price.overrideMinor != null).length;
   return (
     <>
@@ -303,6 +434,11 @@ function Status({ ctx, total }: { ctx: TableContext<WishlistItem>; total: number
       <span>
         <b>{onSale}</b> on sale
       </span>
+      {soon ? (
+        <span>
+          <b>{soon}</b> not out yet
+        </span>
+      ) : null}
       {mine ? (
         <span>
           <b>{mine}</b> with your own price

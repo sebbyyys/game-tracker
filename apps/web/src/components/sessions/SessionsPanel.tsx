@@ -66,6 +66,9 @@ export function SessionsPanel({ today = localToday() }: { today?: string }) {
     return { bars, total, days: dayset.size };
   }, [data, start]);
 
+  // No sessions yet (time is logged by Steam sync): the panel stays in the layout but draws nothing until there are some.
+  if (!q.isError && (q.isPending ? readHint().sessions === 0 : data.length === 0)) return null;
+
   return (
     <Panel
       title="Play sessions"

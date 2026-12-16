@@ -123,6 +123,7 @@ test("30 minutes of play time persists across a reload, and Reset demo restores 
   const before = await sessionMinutes(page);
   expect(before).toBeGreaterThan(0);
 
+  await page.getByRole("button", { name: /^Add time to / }).first().click();
   await page.getByRole("group", { name: /^Add time to / }).first().getByRole("button", { name: /^Add 30m to / }).click();
   await expect.poll(() => sessionMinutes(page)).toBe(before + 30);
 
@@ -144,6 +145,7 @@ test("a demo seeded by an older version starts over once, with a notice, and the
   await ready(page);
   await expect(page.getByText("The demo was updated, so it started over.")).toBeHidden();
   const before = await sessionMinutes(page);
+  await page.getByRole("button", { name: /^Add time to / }).first().click();
   await page.getByRole("group", { name: /^Add time to / }).first().getByRole("button", { name: /^Add 30m to / }).click();
   await expect.poll(() => sessionMinutes(page)).toBe(before + 30);
 

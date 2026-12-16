@@ -146,7 +146,7 @@ dialog.pal[open]::backdrop { transition-duration: var(--dur-fast); }
 .gart img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity var(--dur-base) var(--ease-out); }
 .gart img.on { opacity: 1; }
 .gart.hero img { object-position: center 20%; }
-.gart .gi { position: absolute; inset: 0; display: grid; place-items: center; font: 650 clamp(9px, 30cqw, 28px)/1 var(--display); font-stretch: 80%; letter-spacing: .03em; color: color-mix(in srgb, var(--h) 80%, var(--text)); user-select: none; }
+.gart .gi { position: absolute; inset: 0; display: grid; place-items: center; font: 650 clamp(9px, 30cqw, 28px)/1 var(--display); font-stretch: 80%; letter-spacing: .03em; color: color-mix(in srgb, var(--h) 80%, var(--text)); user-select: none; word-spacing: var(--display-ws); }
 .gart.hero .gi { display: none; }
 .gart::after { content: ""; position: absolute; inset: 0; z-index: 2; border-radius: inherit; box-shadow: inset 0 0 0 1px var(--art-ring); pointer-events: none; }
 .gart.hero::after { display: none; }
@@ -160,7 +160,7 @@ dialog.pal[open]::backdrop { transition-duration: var(--dur-fast); }
 .table.compact td { height: 32px; }
 .table tbody tr:last-child td { border-bottom: 0; }
 .table tbody tr:hover td { background: var(--hover); }
-.table tbody tr.sel td, .table tbody tr[aria-selected="true"] td { background: var(--sel); }
+.table tbody tr.is-sel td, .table tbody tr[aria-selected="true"] td { background: var(--sel); }
 .table th.n, .table td.n { text-align: right; }
 .table th:first-child, .table td:first-child { padding-left: 0; }
 .table th:last-child, .table td:last-child { padding-right: 0; }
@@ -266,7 +266,7 @@ input[type=checkbox]:focus-visible, input[type=radio]:focus-visible { outline: 2
    .state is compact: icon + title + one line + action, about 120px. .state.row is a single inline row (64px) for panels that must not grow. */
 .state { display: flex; flex-direction: column; align-items: center; gap: var(--s-1); padding: var(--s-5) var(--s-4); text-align: center; color: var(--text2); }
 .state .st-ico { width: 36px; height: 36px; display: grid; place-items: center; margin-bottom: var(--s-1); border-radius: var(--r-ctl); background: var(--inset); color: var(--text2); }
-.state h3 { font: 640 var(--fs-h3)/1.2 var(--display); font-stretch: 80%; color: var(--text); }
+.state h3 { font: 640 var(--fs-h3)/1.2 var(--display); font-stretch: 80%; color: var(--text); word-spacing: var(--display-ws); }
 .state p { max-width: 52ch; margin: 0; font-size: var(--fs-ui); text-wrap: pretty; }
 .state > .btn, .state > a, .state > div { margin-top: var(--s-2); }
 .state.row { flex-direction: row; justify-content: flex-start; flex-wrap: wrap; gap: var(--s-1) var(--s-3); min-height: 64px; padding: var(--s-3) 0; text-align: left; }

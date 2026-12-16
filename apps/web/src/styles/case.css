@@ -33,7 +33,7 @@
 .cs-main { min-width: 160px; }
 .cs-result { --rc: var(--text3); display: flex; flex-direction: column; gap: var(--s-2); padding: var(--s-4); border: 1px solid color-mix(in srgb, var(--rc) 55%, var(--line2)); border-radius: var(--r-panel); background: color-mix(in srgb, var(--rc) 9%, var(--inset)); box-shadow: 0 0 28px color-mix(in srgb, var(--rc) 22%, transparent); animation: cs-in var(--dur-expressive) var(--ease-out) both; }
 .cs-rtop { display: flex; align-items: center; gap: var(--s-3); flex-wrap: wrap; }
-.cs-rtitle { margin: 0; font: 640 var(--fs-h2)/var(--lh-tight) var(--display); font-stretch: 77%; letter-spacing: .01em; }
+.cs-rtitle { margin: 0; font: 640 var(--fs-h2)/var(--lh-tight) var(--display); font-stretch: 77%; letter-spacing: .01em; word-spacing: var(--display-ws); }
 .cs-wish { font-size: var(--fs-sm); font-weight: 600; color: var(--h-backlog); background: var(--t-backlog); padding: 1px var(--s-2); border-radius: var(--r-pill); }
 .cs-rmeta { margin: 0; color: var(--text); font-size: var(--fs-body); }
 .cs-dot { display: inline-block; width: 8px; height: 8px; margin-right: var(--s-2); border-radius: 50%; background: var(--rc); }

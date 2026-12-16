@@ -27,12 +27,12 @@
 /* Optional chart panels */
 .chart-card .chart-sub { margin: calc(-1 * var(--s-1)) 0 var(--s-3); color: var(--text3); font-size: var(--fs-xs); }
 .chart-card .ph { flex-wrap: wrap; }
-.chart-body, .chart-table { min-height: 214px; }
-.chart-card .cc-chart { height: 190px; }
-.chart-empty { margin: 0; min-height: 214px; display: flex; align-items: center; justify-content: center; text-align: center; padding: 0 var(--s-4); color: var(--text2); font-size: var(--fs-ui); }
+.chart-body, .chart-table { min-height: 170px; }
+.chart-card .cc-chart { height: 150px; }
+.chart-empty { margin: 0; min-height: 170px; display: flex; align-items: center; justify-content: center; text-align: center; padding: 0 var(--s-4); color: var(--text2); font-size: var(--fs-ui); }
 .ct-scroll { max-height: 262px; overflow: auto; }
 .ct-scroll thead th { position: sticky; top: 0; background: var(--panel); }
-.plat-list { min-height: 190px; }
+.plat-list { min-height: 150px; }
 .chart-card .plat-list .sm:not(.scores) { grid-template-columns: minmax(70px, 130px) minmax(0, 1fr) 30px 44px; }
 .plat-list .sm .lbl { overflow: hidden; text-overflow: ellipsis; display: block; line-height: 26px; }
 
@@ -56,3 +56,26 @@
 .heat-key span { margin: 0 var(--s-1); }
 .heat-key svg { display: block; }
 .chart-body:has(.heat) { min-height: 0; }
+
+/* Sizes and drag and drop */
+.grid3.flow { grid-auto-flow: row dense; }
+.grid3.flow.m3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.dc { display: flex; flex-direction: column; min-width: 0; }
+.dc > * { flex: 1; min-width: 0; }
+.dp-edit { position: relative; }
+.dp-grip { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 32px; margin-left: calc(-1 * var(--s-2)); color: var(--text3); cursor: grab; touch-action: none; user-select: none; }
+.dp-grip:hover { color: var(--text); }
+.dp-bar .dp-name { flex: 1 1 auto; }
+.dp-size { display: inline-flex; flex: none; padding: 2px; border: 1px solid var(--line2); border-radius: var(--r-sm); background: var(--panel); margin-right: var(--s-1); }
+.dp-bar .dp-size button { width: auto; height: 24px; padding: 0 var(--s-2); font-size: var(--fs-xs); font-weight: 600; border-radius: 4px; }
+.dp-bar .dp-size button[aria-pressed="true"] { background: var(--hover); color: var(--text); box-shadow: inset 0 0 0 1px var(--line3); }
+@media (pointer: coarse) { .dp-bar .dp-size button { height: 32px; } }
+.is-dragging, .is-dragging * { cursor: grabbing !important; user-select: none; }
+.dp-edit.dragging { opacity: .45; }
+.dp-edit[data-drop]::after { content: ""; position: absolute; z-index: 3; pointer-events: none; background: var(--focus); border-radius: 2px; left: 0; right: 0; height: 3px; }
+.dp-edit[data-drop="before"]::after { top: calc(-1 * var(--gap) / 2 - 2px); }
+.dp-edit[data-drop="after"]::after { bottom: calc(-1 * var(--gap) / 2 - 2px); }
+.grid3 .dp-edit[data-drop]::after, .home-mid > .dp-edit[data-drop]::after { top: 0; bottom: 0; height: auto; width: 3px; }
+.grid3 .dp-edit[data-drop="before"]::after, .home-mid > .dp-edit[data-drop="before"]::after { left: calc(-1 * var(--gap) / 2 - 2px); right: auto; }
+.grid3 .dp-edit[data-drop="after"]::after, .home-mid > .dp-edit[data-drop="after"]::after { right: calc(-1 * var(--gap) / 2 - 2px); left: auto; }
+@media (prefers-reduced-motion: no-preference) { .dp-edit { transition: opacity var(--dur-fast) linear; } }

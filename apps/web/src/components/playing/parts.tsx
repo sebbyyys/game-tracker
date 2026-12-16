@@ -25,12 +25,16 @@ export function noEstimateReason(r: PlayingRow): string {
   return "nothing logged yet";
 }
 
-/** The "not played for a while" note, or null. Counts from the last session, or from the start if nothing was ever logged. */
+/**
+ * The "not played for a while" note, or null. Counts from the most recent of the last played date (sessions or Steam,
+ * see `withSteamPlayed`) and the start date; with neither known there is no note.
+ */
 export function quietNote(r: PlayingRow): string | null {
   if (r.onHold) return null;
-  const days = r.daysSincePlayed ?? r.daysActive;
-  if (days == null || days < QUIET_AFTER_DAYS) return null;
-  return r.lastPlayedOn ? `Not played in ${pluralize(days, "day")}` : `No time logged in ${pluralize(days, "day")}`;
+  const known = [r.daysSincePlayed, r.daysActive].filter((d): d is number => d != null);
+  if (!known.length) return null;
+  const days = Math.min(...known);
+  return days < QUIET_AFTER_DAYS ? null : `Not played in ${pluralize(days, "day")}`;
 }
 
 /** Whether time-left numbers show (Settings, or the switch on Now playing). On until settings have loaded. */

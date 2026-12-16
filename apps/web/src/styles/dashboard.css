@@ -1,13 +1,13 @@
 /* Dashboard: Now playing band (playing.css) first, then the goal beside two stat panels, sessions, and the tables. Tokens only. */
-.home { display: grid; gap: var(--gap); min-width: 0; --bk-1: color-mix(in srgb, var(--h-backlog) 38%, transparent); --bk-2: color-mix(in srgb, var(--h-backlog) 58%, transparent); --bk-3: color-mix(in srgb, var(--h-backlog) 80%, transparent); --bk-4: var(--h-backlog); }
+.home { --gap: var(--s-3); --pad-panel: var(--s-4); --fs-hero: 44px; display: grid; gap: var(--gap); min-width: 0; --bk-1: color-mix(in srgb, var(--h-backlog) 38%, transparent); --bk-2: color-mix(in srgb, var(--h-backlog) 58%, transparent); --bk-3: color-mix(in srgb, var(--h-backlog) 80%, transparent); --bk-4: var(--h-backlog); }
 .home .page-head { margin-bottom: calc(var(--s-5) - var(--gap)); }
 .home .page-head + * { margin-top: 0; }
 
 .home-mid { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: var(--gap); align-items: stretch; }
 .home-side { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
 .home-side > .pn { flex: 1; }
-.goal-panel { min-height: 528px; }
-.goal .chart { min-height: 190px; }
+.goal-panel { min-height: 360px; }
+.goal .chart { min-height: 150px; }
 .goal .ph .mark { background: var(--h-goal); }
 @container main (max-width: 960px) {
   .home-mid { grid-template-columns: minmax(0, 1fr); }
@@ -24,20 +24,20 @@
 .goal-fig .big { display: inline-block; min-width: 0; }
 
 /* Finished and Backlog */
-.stat-panel { display: flex; flex-direction: column; min-height: 325px; }
-.stat-hero { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 var(--s-2); margin-bottom: var(--s-3); }
-.stat-hero .n { font: 640 var(--fs-hero)/1 var(--display); font-stretch: 72%; font-variant-numeric: proportional-nums; color: var(--h-backlog); }
+.stat-panel { display: flex; flex-direction: column; min-height: 0; }
+.stat-hero { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 var(--s-2); margin-bottom: var(--s-2); }
+.stat-hero .n { font: 640 var(--fs-hero)/1 var(--display); font-stretch: 72%; font-variant-numeric: proportional-nums; color: var(--h-backlog); word-spacing: var(--display-ws); }
 .stat-hero.score .n { color: var(--goal-ink); }
 .stat-hero .lbl { color: var(--text2); font-size: var(--fs-body); }
 .stat-hero .sub { margin-left: auto; color: var(--text3); font-size: var(--fs-xs); }
 .stat-list { margin: 0; }
-.stat-row { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-3); padding: var(--s-2) 0; border-top: 1px solid var(--line); }
+.stat-row { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-3); padding: 6px 0; border-top: 1px solid var(--line); }
 .stat-row dt { min-width: 0; color: var(--text2); font-size: var(--fs-ui); }
 .stat-row dt small { display: block; color: var(--text3); font-size: var(--fs-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .stat-row dt small button { all: unset; cursor: pointer; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: var(--r-sm); }
 .stat-row dt small button:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
 .stat-row dt small button:focus-visible { outline: 2px solid var(--focus); }
-.stat-row dd { margin: 0; flex: none; font: 620 20px/1.2 var(--display); font-stretch: 78%; font-variant-numeric: proportional-nums; white-space: nowrap; }
+.stat-row dd { margin: 0; flex: none; font: 620 18px/1.2 var(--display); font-stretch: 78%; font-variant-numeric: proportional-nums; white-space: nowrap; word-spacing: var(--display-ws); }
 .stat-row dd small { font-size: .62em; font-weight: 560; color: var(--text2); margin: 0 1px; }
 .stat-row dd .of { font-size: .7em; font-weight: 500; color: var(--text2); }
 
@@ -48,21 +48,30 @@
 .ph a.all { margin-left: auto; color: var(--text2); font-size: var(--fs-sm); text-decoration: none; }
 .ph a.all:hover { color: var(--text); text-decoration: underline; }
 .grid3, .col { gap: var(--gap); }
-.lower-sk { min-height: 640px; }
+.lower-sk { min-height: 480px; }
 .sm .row > .n { white-space: nowrap; }
 .sm:not(.scores) { grid-template-columns: 62px minmax(0, 1fr) 28px 88px 38px; }
 @media (max-width: 760px) { .sm:not(.scores) { grid-template-columns: 58px minmax(0, 1fr) 28px 88px 38px; } }
 
 /* Play sessions: the chart and the table sit side by side; when empty it is one line */
-.sess { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-5); min-height: 236px; }
+.sess { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-5); min-height: 190px; }
 @container main (min-width: 1000px) { .sess { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: var(--s-6); } }
 .sess-h { font-size: var(--fs-ui); font-weight: 600; margin: 0 0 var(--s-2); color: var(--text2); }
-.sess-chart { height: 190px; }
+.sess-chart { height: 150px; }
 .sess-note { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text2); }
-.sess-sk { min-height: 236px; }
+.sess-sk { min-height: 190px; }
 .sess-empty { min-height: 64px; }
 .pn:has(> .sess-empty), .pn:has(> .state.row) { padding-bottom: var(--s-2); }
 @media (max-width: 760px) {
-  .stat-panel { min-height: 318px; }
+  .stat-panel { min-height: 0; }
   .sess-empty { min-height: 87px; }
 }
+
+/* The timeline scrolls inside its panel sooner on the dashboard so it does not dominate the page */
+.home .tl-scroll { max-height: 300px; }
+
+/* Denser rows in the dashboard's small tables and lists */
+.home .ct td { height: 26px; }
+.home .ct th { height: 22px; }
+.home .sm .row > * { height: 22px; }
+.home .facts dt, .home .facts dd { padding: 4px 0; min-height: 27px; }

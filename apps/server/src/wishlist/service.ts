@@ -68,6 +68,7 @@ export async function listWishlist(db: Db) {
     id: g.id,
     title: g.title,
     year: g.releaseYear,
+    releaseDate: g.releaseDate,
     platform: g.platform,
     priority: g.priority as "High" | "Medium" | "Low" | null,
     addedOn: g.addedOn,

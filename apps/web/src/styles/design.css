@@ -83,6 +83,7 @@ VALIDATOR (dataviz/scripts/validate_palette.js), pasted results
 :root {
   --ui: "Schibsted Grotesk", "Schibsted Fallback", "Helvetica Neue", Arial, sans-serif;
   --display: "Archivo Cond", "Archivo Fallback", "Arial Narrow", sans-serif;
+  --display-ws: .16em; /* the condensed face draws a near-zero space, so every rule using --display adds word-spacing */
   /* radii: panel 12, control 8, chip/small 6, pill 999 */
   --r-panel: 12px; --r-ctl: 8px; --r-sm: 6px; --r-pill: 999px;
   /* spacing scale (4px base). Panel padding is --pad-panel; grid gap is --gap. */
@@ -221,7 +222,7 @@ body.fixed .app { height: 100dvh; overflow: hidden; }
    The column animates its width; .side keeps its open width and is clipped, so icons never move and labels never wrap. */
 .side-col { width: var(--sw); flex: none; background: var(--side); border-right: 1px solid var(--line); transition: width var(--dur-base) var(--ease-out-soft); z-index: 20; overflow-x: clip; }
 .side { position: sticky; top: 0; height: 100dvh; width: 220px; display: flex; flex-direction: column; gap: var(--s-1); padding: 14px var(--s-3) var(--s-3); overflow: hidden; }
-.brand { display: flex; align-items: center; gap: var(--s-3); height: 40px; padding: 0 6px; margin-bottom: 6px; text-decoration: none; white-space: nowrap; font: 650 19px/1 var(--display); font-stretch: 78%; letter-spacing: .005em; }
+.brand { display: flex; align-items: center; gap: var(--s-3); height: 40px; padding: 0 6px; margin-bottom: 6px; text-decoration: none; white-space: nowrap; font: 650 19px/1 var(--display); font-stretch: 78%; letter-spacing: .005em; word-spacing: var(--display-ws); }
 .brand .bt { transition: opacity var(--dur-fast) linear; }
 .brand-mark { flex: none; }
 .nv { position: relative; z-index: 1; display: flex; align-items: center; gap: var(--s-3); height: var(--nav-h); padding: 0 var(--s-3); border-radius: var(--r-ctl); color: var(--text2); text-decoration: none; white-space: nowrap; font-size: var(--fs-body); border: 0; background: none; width: 100%; text-align: left; transition: color var(--dur-fast) linear, background-color var(--dur-fast) linear; }
@@ -261,8 +262,8 @@ body.fixed main { display: flex; flex-direction: column; min-height: 0; padding-
 ::view-transition-old(content), ::view-transition-new(content) { animation-duration: var(--dur-base); }
 .page-head { display: flex; align-items: center; gap: var(--s-2) var(--s-4); flex-wrap: wrap; margin-bottom: var(--s-5); min-height: 36px; }
 .page-head p { color: var(--text2); font-size: var(--fs-ui); max-width: 64ch; text-wrap: pretty; }
-h1 { font: 650 var(--fs-h1)/1.1 var(--display); font-stretch: 74%; letter-spacing: .005em; }
-h2 { font: 640 var(--fs-h2)/var(--lh-tight) var(--display); font-stretch: 77%; letter-spacing: .01em; }
+h1 { font: 650 var(--fs-h1)/1.1 var(--display); font-stretch: 74%; letter-spacing: .005em; word-spacing: var(--display-ws); }
+h2 { font: 640 var(--fs-h2)/var(--lh-tight) var(--display); font-stretch: 77%; letter-spacing: .01em; word-spacing: var(--display-ws); }
 h3 { font: 600 var(--fs-h3)/1.25 var(--ui); }
 
 /* ── Panel: one surface (12px radius, 1px border, 1px top highlight) with an optional header row ── */
@@ -307,7 +308,7 @@ h3 { font: 600 var(--fs-h3)/1.25 var(--ui); }
 .goal { display: flex; flex-direction: column; }
 .goal .ph .mark { --c: var(--h-goal); }
 .goal-fig { display: flex; align-items: baseline; gap: 10px; margin: 2px 0 4px; }
-.goal-fig .big { font: 640 72px/.9 var(--display); font-stretch: 72%; color: var(--goal-ink); font-variant-numeric: proportional-nums; }
+.goal-fig .big { font: 640 72px/.9 var(--display); font-stretch: 72%; color: var(--goal-ink); font-variant-numeric: proportional-nums; word-spacing: var(--display-ws); }
 .goal-fig .of { color: var(--text2); font-size: 15px; }
 .goal-fig .pc { margin-left: auto; color: var(--text2); font-size: 13px; }
 .gbar { position: relative; height: 26px; margin-top: 44px; }
@@ -436,13 +437,13 @@ table.sheet { border-collapse: separate; border-spacing: 0; width: 100%; min-wid
 .funnel.on svg.i { fill: currentColor; }
 .sheet tbody tr:hover td { background: var(--hover); }
 .sheet tbody tr { transition: none; }
-.sheet tbody tr.sel td { background: var(--sel); }
-.sheet tbody tr.sel td.c0 { box-shadow: inset 3px 0 0 var(--h-backlog); }
+.sheet tbody tr.is-sel td { background: var(--sel); }
+.sheet tbody tr.is-sel td.c0 { box-shadow: inset 3px 0 0 var(--h-backlog); }
 /* Keyboard row: a quiet hover fill and a 2px marker; the selection tint stays the loudest thing. */
-.sheet tbody tr.kb td { background: var(--hover); }
-.sheet tbody tr.sel.kb td { background: var(--sel); }
-.sheet tbody tr.kb td.c0 { box-shadow: inset 2px 0 0 var(--focus); }
-.sheet tbody tr.sel.kb td.c0 { box-shadow: inset 3px 0 0 var(--h-backlog), inset 5px 0 0 var(--focus); }
+.sheet tbody tr.is-kb td { background: var(--hover); }
+.sheet tbody tr.is-sel.is-kb td { background: var(--sel); }
+.sheet tbody tr.is-kb td.c0 { box-shadow: inset 2px 0 0 var(--focus); }
+.sheet tbody tr.is-sel.is-kb td.c0 { box-shadow: inset 3px 0 0 var(--h-backlog), inset 5px 0 0 var(--focus); }
 .ttl { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .ttl .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; font-weight: 500; }
 .mk { display: inline-flex; align-items: center; gap: 4px; color: var(--text3); font-size: 12px; white-space: nowrap; flex: none; }

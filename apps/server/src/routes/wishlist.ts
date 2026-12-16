@@ -79,6 +79,7 @@ const WishlistItemModel = z
     id: z.number().int(),
     title: z.string(),
     year: z.number().int().nullable(),
+    releaseDate: z.string().nullable().openapi({ description: "Exact release date (yyyy-mm-dd) when a source knows it; null otherwise." }),
     platform: z.string().nullable(),
     priority: z.enum(PRIORITIES).nullable(),
     addedOn: z.string().nullable(),

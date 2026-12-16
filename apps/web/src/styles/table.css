@@ -14,7 +14,7 @@
 .cr.selectable .bc-facts { padding-left: var(--s-1); }
 .cr:last-child { border-bottom: 0; }
 .cr.clickable:active { background: var(--hover); }
-.cr.sel { background: var(--sel); box-shadow: inset 3px 0 0 var(--h-backlog); }
+.cr.is-sel { background: var(--sel); box-shadow: inset 3px 0 0 var(--h-backlog); }
 .cr-chk { grid-area: chk; align-self: start; position: relative; display: grid; place-items: center; width: var(--hit); height: var(--hit); flex: none; cursor: pointer; }
 .cr-chk .cb { width: 20px; height: 20px; }
 .cl-empty { padding: var(--s-5) var(--s-4); color: var(--text2); display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-2); }

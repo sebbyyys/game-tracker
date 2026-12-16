@@ -12,7 +12,7 @@
 .wr-step[aria-disabled="true"] { opacity: .35; pointer-events: none; }
 .wr-step:focus-visible, .wr-switch .sel:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .wr-switch .sel { width: auto; height: 36px; padding: 0 28px 0 var(--s-3); border: 0; background-color: transparent; box-shadow: none; font-size: var(--fs-body); font-weight: 600; color: var(--text); }
-.wr-year { font: 650 clamp(112px, 24vw, 264px)/.8 var(--display); font-stretch: 72%; letter-spacing: -.03em; color: var(--text); margin: var(--s-2) 0 0; padding-top: .04em; }
+.wr-year { font: 650 clamp(112px, 24vw, 264px)/.8 var(--display); font-stretch: 72%; letter-spacing: -.03em; color: var(--text); margin: var(--s-2) 0 0; padding-top: .04em; word-spacing: var(--display-ws); }
 .wr-year span { color: var(--h-done); }
 .wr-year span.b { color: var(--text); }
 .wr-hero.compact .wr-year { font-size: clamp(72px, 14vw, 140px); }
@@ -30,9 +30,9 @@
 /* Slides: flat hue tint, one big number or word */
 .wr-slide { --pad: clamp(var(--s-5), 4vw, var(--s-7)); display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: var(--s-5) var(--s-7); align-items: center; padding: var(--pad); min-height: clamp(220px, 30vw, 340px); border: 1px solid color-mix(in srgb, var(--h) 26%, var(--line)); border-radius: var(--r-panel); background: color-mix(in srgb, var(--h) 11%, var(--panel)); box-shadow: var(--hl); overflow: hidden; }
 .wr-bigblock { min-width: 0; }
-.wr-num { display: block; font: 650 clamp(104px, 21vw, 232px)/.8 var(--display); font-stretch: 72%; letter-spacing: -.03em; color: var(--h); padding-top: .05em; white-space: nowrap; }
-.wr-cap { display: block; margin-top: var(--s-3); font: 640 clamp(20px, 2.6vw, 30px)/1.1 var(--display); font-stretch: 78%; color: var(--text); max-width: 20ch; text-wrap: balance; }
-.wr-word { display: block; font: 650 clamp(52px, 9vw, 112px)/.88 var(--display); font-stretch: 72%; letter-spacing: -.02em; color: var(--h); overflow-wrap: anywhere; }
+.wr-num { display: block; font: 650 clamp(104px, 21vw, 232px)/.8 var(--display); font-stretch: 72%; letter-spacing: -.03em; color: var(--h); padding-top: .05em; white-space: nowrap; word-spacing: var(--display-ws); }
+.wr-cap { display: block; margin-top: var(--s-3); font: 640 clamp(20px, 2.6vw, 30px)/1.1 var(--display); font-stretch: 78%; color: var(--text); max-width: 20ch; text-wrap: balance; word-spacing: var(--display-ws); }
+.wr-word { display: block; font: 650 clamp(52px, 9vw, 112px)/.88 var(--display); font-stretch: 72%; letter-spacing: -.02em; color: var(--h); overflow-wrap: anywhere; word-spacing: var(--display-ws); }
 .wr-aside { margin-top: var(--s-3); font-size: clamp(15px, 1.6vw, 18px); line-height: 1.45; color: var(--text2); max-width: 44ch; text-wrap: pretty; }
 .wr-aside b { color: var(--text); font-weight: 600; }
 .wr-aside button { all: unset; cursor: pointer; color: var(--text); text-decoration: underline; text-underline-offset: 3px; border-radius: var(--r-sm); }
@@ -55,19 +55,19 @@
 .wr-fav { position: relative; display: flex; align-items: flex-end; min-height: clamp(300px, 36vw, 420px); border: 1px solid var(--line); border-radius: var(--r-panel); background: var(--panel); overflow: hidden; isolation: isolate; box-shadow: var(--hl); }
 .wr-fav-in { position: relative; z-index: 3; display: grid; gap: var(--s-2); padding: clamp(var(--s-5), 4vw, var(--s-7)); max-width: 880px; }
 .wr-fav-k { color: var(--h-goal); font-size: var(--fs-ui); font-weight: 600; }
-.wr-fav h2 { font: 650 clamp(40px, 6.4vw, 84px)/.92 var(--display); font-stretch: 72%; letter-spacing: -.015em; text-wrap: balance; }
+.wr-fav h2 { font: 650 clamp(40px, 6.4vw, 84px)/.92 var(--display); font-stretch: 72%; letter-spacing: -.015em; text-wrap: balance; word-spacing: var(--display-ws); }
 .wr-fav h2 button { all: unset; cursor: pointer; border-radius: var(--r-sm); }
 .wr-fav h2 button:hover { text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 3px; }
 .wr-fav h2 button:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; }
 .wr-fav p { color: var(--text2); font-size: var(--fs-body); }
-.wr-fav-sc { display: inline-flex; align-items: baseline; gap: var(--s-2); font: 650 clamp(56px, 8vw, 96px)/.85 var(--display); font-stretch: 72%; color: var(--h-goal); }
+.wr-fav-sc { display: inline-flex; align-items: baseline; gap: var(--s-2); font: 650 clamp(56px, 8vw, 96px)/.85 var(--display); font-stretch: 72%; color: var(--h-goal); word-spacing: var(--display-ws); }
 .wr-fav-sc small { font: 400 var(--fs-ui) var(--ui); color: var(--text2); }
 .wr-rank { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gap); }
 .wr-rank button { all: unset; box-sizing: border-box; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s-1) var(--s-3); align-items: center; width: 100%; cursor: pointer; border-radius: var(--r-ctl); }
 .wr-rank button:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
 .wr-rank .gart { grid-column: 1 / -1; transition: scale var(--dur-base) var(--ease-out); }
 .wr-rank button:hover .gart { scale: 1.02; }
-.wr-rank-n { font: 650 40px/1 var(--display); font-stretch: 72%; color: var(--text3); }
+.wr-rank-n { font: 650 40px/1 var(--display); font-stretch: 72%; color: var(--text3); word-spacing: var(--display-ws); }
 .wr-rank-t { font-weight: 600; font-size: var(--fs-body); line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .wr-rank-s { grid-column: 2; display: flex; gap: var(--s-3); color: var(--text2); font-size: var(--fs-sm); }
 .wr-rank-s b { color: var(--h-goal); font-weight: 650; }
@@ -89,7 +89,7 @@
 
 .wr-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-4) var(--s-5); margin: 0 0 var(--s-4); }
 .wr-facts dt { color: var(--text2); font-size: var(--fs-sm); }
-.wr-facts dd { margin: 2px 0 0; font: 650 var(--fs-kpi)/1.05 var(--display); font-stretch: 76%; color: var(--text); }
+.wr-facts dd { margin: 2px 0 0; font: 650 var(--fs-kpi)/1.05 var(--display); font-stretch: 76%; color: var(--text); word-spacing: var(--display-ws); }
 .wr-facts dd small { display: block; font: 400 var(--fs-xs)/1.3 var(--ui); color: var(--text2); margin-top: 3px; }
 .wr-sub { font-size: var(--fs-ui); font-weight: 600; color: var(--text); margin: var(--s-5) 0 var(--s-2); }
 

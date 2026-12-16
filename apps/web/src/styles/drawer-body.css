@@ -50,7 +50,7 @@
 .dw-keys { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-4); margin: 0; }
 .dw-key { min-width: 0; }
 .dw-key dt { color: var(--text2); font-size: var(--fs-sm); margin-bottom: var(--s-1); }
-.dw-key dd { margin: 0; font: 600 28px/1.1 var(--display); font-stretch: 85%; color: var(--text); overflow-wrap: anywhere; }
+.dw-key dd { margin: 0; font: 600 28px/1.1 var(--display); font-stretch: 85%; color: var(--text); overflow-wrap: anywhere; word-spacing: var(--display-ws); }
 .dw-key.lead dd { font-size: 40px; line-height: 1; }
 .dw-key dd small { font-size: var(--fs-ui); color: var(--text2); font-weight: 500; margin-left: 2px; }
 .dw-key .sub { color: var(--text3); font-size: var(--fs-xs); margin-top: var(--s-1); }

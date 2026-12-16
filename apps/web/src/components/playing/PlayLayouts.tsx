@@ -1,13 +1,13 @@
 import { AlertCircle, ArrowLeft, ChevronDown } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { actions, addedText, useRunAction } from "../../lib/actions.ts";
-import { lastPlayedText } from "../../lib/dates.ts";
+import { lastPlayedText, shortDate } from "../../lib/dates.ts";
 import { AddTime } from "../actions/AddTime.tsx";
 import { GameArt, Icon } from "../ui.tsx";
 import { PlaythroughEditor } from "./PlaythroughEditor.tsx";
 import { fromField, metaLine, ofLine, QuickAdd } from "./layoutBits.tsx";
 import { Bar, quietNote, TimeLeft, type PlayingItem } from "./parts.tsx";
-import { WeekStrip } from "./WeekStrip.tsx";
+import { FactList, genreYear, RowFacts, steamHours, useFacts } from "./facts.tsx";
 
 export interface LayoutProps {
   /** Games being played, then games on hold, each already sorted. */
@@ -19,8 +19,6 @@ export interface LayoutProps {
   setOpen: (id: number | null) => void;
   showLeft: boolean;
   enter: boolean;
-  /** Minutes per day over the last 7 days, by playthrough id. */
-  weeks: Map<number, number[]>;
 }
 
 const HoldTag = () => <span className="pl-tag">On hold</span>;
@@ -44,6 +42,7 @@ function ListRow({ item, props, focusMe, clearFocus }: { item: PlayingItem; prop
   const open = props.openId === id;
   const head = useRef<HTMLButtonElement>(null);
   const [quick, setQuick] = useState(false);
+  const f = useFacts(item);
   useEffect(() => {
     if (focusMe) {
       head.current?.focus();
@@ -60,14 +59,14 @@ function ListRow({ item, props, focusMe, clearFocus }: { item: PlayingItem; prop
               {r.title}
               {r.onHold ? <HoldTag /> : null}
             </span>
-            <span className="pl-meta">{metaLine(r, props.today, props.showLeft)}</span>
+            <span className="pl-meta">{[genreYear(f), metaLine(r, props.today, props.showLeft)].filter(Boolean).join(", ")}</span>
             {props.showLeft ? <Bar title={r.title} frac={r.progress ?? 0} pct={pct(item)} enter={props.enter} plain /> : null}
             <span className="pl-line">
               {props.showLeft ? ofLine(r) : `${ofLine(r, false)}, last played ${lastPlayedText(r, props.today)}`}
               <Note item={item} />
             </span>
           </span>
-          <WeekStrip days={props.weeks.get(id)} today={props.today} title={r.title} />
+          <RowFacts f={f} row={r} today={props.today} lastPlayed={props.showLeft} />
           {props.showLeft ? (
             <span className="pl-left">
               <TimeLeft minutes={r.hoursLeftMin} />
@@ -164,12 +163,13 @@ export function PanesLayout(props: LayoutProps) {
         {props.showLeft ? <Bar title={r.title} frac={r.progress ?? 0} pct={pct(i)} enter={props.enter} plain head={false} /> : null}
         <span className="pp-line">
           <span>{!props.showLeft ? `${shortHours(r.playedMin)} played` : r.targetMin == null ? ofLine(r) : `${shortHours(r.playedMin)} / ${shortHours(r.targetMin)}`}</span>
-          <WeekStrip days={props.weeks.get(r.playthroughId)} today={props.today} title={r.title} />
+          {i.game.steamPlaytimeMin != null ? <span title="Steam play time">{steamHours(i.game.steamPlaytimeMin)} on Steam</span> : null}
         </span>
       </button>
     );
   };
   const r = sel.row;
+  const sf = useFacts(sel);
   return (
     <div ref={root} className="pp" data-open={picked ? "yes" : "no"} onKeyDown={key}>
       <nav className="pp-list" aria-label="Games on the go">
@@ -193,6 +193,7 @@ export function PanesLayout(props: LayoutProps) {
             </p>
           </div>
         </header>
+        <FactList item={sel} f={sf} today={props.today} wide />
         <PlaythroughEditor key={r.playthroughId} item={sel} today={props.today} />
       </section>
     </div>
@@ -214,6 +215,7 @@ function Card({ item, props, open }: { item: PlayingItem; props: LayoutProps; op
   const r = item.row;
   const id = r.playthroughId;
   const { run, busy } = useRunAction();
+  const f = useFacts(item);
   const [phase, setPhase] = useState<Phase>(open ? "back" : "front");
   const animate = useRef(false);
   const face = useRef<HTMLButtonElement>(null);
@@ -259,6 +261,7 @@ function Card({ item, props, open }: { item: PlayingItem; props: LayoutProps; op
               {r.onHold ? <HoldTag /> : null}
             </span>
             {props.showLeft ? <Bar title={r.title} frac={r.progress ?? 0} pct={pct(item)} enter={props.enter} plain /> : null}
+            <span className="pc-sub">{[genreYear(f), r.platform].filter(Boolean).join(", ") || "\u00a0"}</span>
             <span className="pc-line">
               {props.showLeft ? (
                 r.hoursLeftMin == null ? (
@@ -271,7 +274,12 @@ function Card({ item, props, open }: { item: PlayingItem; props: LayoutProps; op
               ) : (
                 ofLine(r, false)
               )}
-              <WeekStrip days={props.weeks.get(id)} today={props.today} title={r.title} />
+            </span>
+            <span className="pc-facts">
+              {f.steam ? <span title={`Steam play time, read ${f.steam.ago}`}>{steamHours(f.steam.min)} on Steam</span> : null}
+              {f.ach ? <span>{f.ach.done} of {f.ach.total} achievements</span> : null}
+              {r.estFinish ? <span>Done by {shortDate(r.estFinish, props.today)}</span> : null}
+              <span>Last played {lastPlayedText(r, props.today)}</span>
             </span>
           </button>
           <div className="pc-quick">

@@ -67,7 +67,7 @@ test("price target: marker at or below target, set and clear from the drawer and
   const patches: unknown[] = [];
   const m = await mockWishlist(page, patches);
   await openWishlist(page);
-  const rows = page.locator("tbody tr");
+  const rows = page.locator("tbody tr[data-id]");
   await expect(rows.first().getByText("Target met")).toBeVisible();
   await expect(rows.nth(1).getByText("Target met")).toHaveCount(0);
 
@@ -76,8 +76,8 @@ test("price target: marker at or below target, set and clear from the drawer and
   const drawer = page.getByRole("dialog").or(page.locator("aside.dw, .dw")).first();
   await expect(page.getByText("Alert below").first()).toBeVisible();
   await expect(page.getByText("£15.00").first()).toBeVisible();
-  const gg = page.getByRole("link", { name: "Compare key shops on GG.deals" }).first();
-  await expect(gg).toHaveAttribute("href", "https://gg.deals/steam/app/620/");
+  const gg = page.getByRole("link", { name: /Compare key shops/ }).first();
+  await expect(gg).toHaveAttribute("href", "https://gg.deals/x"); // the GG.deals page the API returned for the game
   await expect(gg).toHaveAttribute("rel", "noopener noreferrer");
   await expect(page.getByRole("link", { name: /Loaded/ })).toHaveCount(0);
   void drawer;

@@ -373,7 +373,7 @@ export function BacklogPage() {
           // P starts the keyboard row (the highlighted one) playing.
           if (e.key.toLowerCase() !== "p" || e.metaKey || e.ctrlKey || e.altKey) return;
           if ((e.target as HTMLElement).closest("input, select, textarea, button, a, [contenteditable]")) return;
-          const id = Number(e.currentTarget.querySelector<HTMLElement>("tbody tr.kb")?.dataset.id);
+          const id = Number(e.currentTarget.querySelector<HTMLElement>("tbody tr.is-kb")?.dataset.id);
           const hit = rows.find((r) => r.game.id === id);
           if (hit) {
             e.preventDefault();

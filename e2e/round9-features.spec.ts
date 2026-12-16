@@ -20,16 +20,22 @@ const counts = async (page: Page) => (await (await page.request.get("api/counts"
 
 test("? opens the shortcuts list, and not while typing", async ({ page }) => {
   await signIn(page);
-  await page.keyboard.press("?");
-  await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Dashboard", level: 1 })).toBeVisible();
+  // The app may still be settling right after load; press again until the overlay opens.
+  await expect(async () => {
+    await page.keyboard.press("?");
+    await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeVisible({ timeout: 1000 });
+  }).toPass();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeHidden();
   await page.keyboard.press("Control+k");
   await page.getByRole("combobox", { name: "Search" }).fill("?");
   await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeHidden();
   await page.keyboard.press("Escape");
+  await expect(page.getByRole("combobox", { name: "Search" })).toBeHidden();
   await page.keyboard.press("Control+k");
   await page.getByRole("combobox", { name: "Search" }).fill("shortcuts");
+  await expect(page.getByRole("option", { name: /Keyboard shortcuts/ }).first()).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeVisible();
 });

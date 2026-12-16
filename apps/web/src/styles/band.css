@@ -1,0 +1,37 @@
+/* Dashboard Now playing band: one slim row per game. Overrides the grid rows in playing.css (which the Now playing page does not use). */
+.pband .pr.br { display: flex; align-items: center; gap: var(--s-4); min-height: 58px; padding: var(--s-2) 0; }
+.pband .pr.br .pr-art { flex: none; }
+.pband .pr.br .pr-main { flex: 0 1 280px; min-width: 0; }
+.pband .pr.br .pr-title { font-size: 16px; line-height: 20px; height: auto; display: block; white-space: nowrap; }
+.br-sub { display: flex; align-items: center; gap: var(--s-1); color: var(--np-muted); font-size: var(--fs-xs); line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.br-sub.quiet { color: var(--warn); }
+.br-sub svg.i { width: 13px; height: 13px; flex: none; }
+.pband .pr.br .pr-prog { flex: 1 1 140px; min-width: 80px; gap: var(--s-3); }
+.pband .pr.br .pr-prog .pct { min-width: 34px; }
+.pband .pr.br .pr-prog .pct.played { min-width: 0; }
+.pband .pr.br .pbar { height: 4px; }
+.pband .pr.br .pr-left { flex: none; min-width: 84px; display: flex; align-items: baseline; justify-content: flex-end; gap: var(--s-1); }
+.pband .pr.br .pr-left b { display: inline; font-size: 18px; line-height: 22px; }
+.pband .pr.br .pr-left span { display: inline; line-height: 16px; }
+.pband .pr.br .pr-act { flex: none; gap: var(--s-1); }
+.pband .pr.br.adding .pr-prog { flex-shrink: 1; }
+.br-plus { width: 32px; height: 32px; color: var(--text); border: 1px solid var(--np-chip); border-radius: var(--r-ctl); }
+.br-plus:hover { background: var(--np-chip-hover); }
+.pband .pr.br .pr-act .ibtn2 { display: inline-flex; align-items: center; justify-content: center; }
+/* Presets inside the row: always spread out (the phone "Add time" chip is not needed, the + already opened them). */
+.pband .pr.br .chips .addtime { display: none; }
+.pband .pr.br .chips .chip-set { display: flex; flex: none; }
+.pband .pr.br .chip { height: 32px; }
+.pband .pr.br.sk .pr-main { flex: 0 1 280px; }
+@container pband (max-width: 760px) {
+  .pband .pr.br { flex-wrap: wrap; row-gap: var(--s-2); }
+  .pband .pr.br .pr-main { flex: 1 1 0; }
+  .pband .pr.br .pr-prog { order: 5; flex: 1 0 100%; }
+  .pband .pr.br.adding .pr-act { flex: 1 0 100%; justify-content: flex-end; }
+}
+@media (max-width: 760px) {
+  .pband .pr.br { min-height: 0; padding: var(--s-3) 0; }
+  .pband .pr.br .pr-art .gart { width: 64px !important; }
+  .pband .pr.br .pr-kebab, .pband .pr.br .br-plus { width: 40px; height: 40px; }
+  .pband .pr.br .chip { height: 40px; }
+}

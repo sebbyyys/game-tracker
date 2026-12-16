@@ -1,26 +1,29 @@
-import { AlertCircle, Check, MoreHorizontal, Pencil } from "lucide-react";
+import { AlertCircle, Check, MoreHorizontal, Pencil, Plus, X } from "lucide-react";
 import { useState } from "react";
 import { formatDuration } from "@gt/core";
 import { actions, useRunAction } from "../../lib/actions.ts";
-import { lastPlayedText } from "../../lib/dates.ts";
 import { useGameDrawer } from "../../router.tsx";
 import { AddTime } from "../actions/AddTime.tsx";
 import { EditPlaythroughDialog } from "../actions/EditPlaythroughDialog.tsx";
 import { MarkCompleteDialog } from "../actions/MarkCompleteDialog.tsx";
 import { Menu, MenuOpt } from "../Menu.tsx";
 import { GameArt, Icon, Skel } from "../ui.tsx";
+import { withSteamPlayed } from "./order.ts";
 import { Bar, Pct, quietNote, TimeLeft, useShowTimeLeft, type PlayingItem } from "./parts.tsx";
+import "../../styles/band.css";
 
 /**
- * One game on the go, for the dashboard's Now playing band: art, title and meta, time left (unless hidden in Settings),
- * progress, then the "+ time" chips and a menu. `enter` grows the progress bar in on mount (first visit only).
- * Rows keep one height whatever the data, so lists don't jump. The Now playing page has its own layouts (PlayList, PlayPanes, PlayCards).
+ * One game on the go in the dashboard's Now playing band: a single slim row with small art, title and target,
+ * a thin progress bar, time left, and a "+" that opens the time presets in place. Time is mostly logged by Steam sync.
+ * The Now playing page has its own layouts (PlayList, PlayPanes, PlayCards).
  */
-export function PlayRow({ item, today, enter = false }: { item: PlayingItem; today: string; enter?: boolean }) {
+export function BandRow({ item: raw, today, enter = false }: { item: PlayingItem; today: string; enter?: boolean }) {
+  const item = withSteamPlayed(raw, today);
   const r = item.row;
   const drawer = useGameDrawer();
   const { run } = useRunAction();
   const showLeft = useShowTimeLeft();
+  const [adding, setAdding] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
   const [completing, setCompleting] = useState(false);
@@ -30,58 +33,44 @@ export function PlayRow({ item, today, enter = false }: { item: PlayingItem; tod
   const note = quietNote(r);
   const open = () => drawer.open(r.gameId);
   return (
-    <article className={`pr band${showLeft ? "" : " noleft"}${r.onHold ? " held" : ""}`} aria-label={r.title}>
+    <article className={`pr br${showLeft ? "" : " noleft"}${r.onHold ? " held" : ""}${adding ? " adding" : ""}`} aria-label={r.title}>
       <button type="button" className="pr-art" tabIndex={-1} aria-hidden="true" onClick={open}>
-        <GameArt game={item.game} w={112} />
+        <GameArt game={item.game} w={96} />
       </button>
       <div className="pr-main">
         <h3 className="pr-title" title={r.title}>
-          <button type="button" onClick={open}>
-            {r.title}
-          </button>
+          <button type="button" onClick={open}>{r.title}</button>
         </h3>
-        <dl className="pr-meta">
-          {showLeft ? (
-            <div>
-              <dt>Target</dt>
-              <dd>{r.target}</dd>
-            </div>
-          ) : null}
-          <div className="plat">
-            <dt>Platform</dt>
-            <dd>{r.platform ?? "—"}</dd>
-          </div>
-          <div className={note ? "quiet" : undefined} title={note ?? undefined}>
-            <dt>Last played</dt>
-            <dd>
-              {note ? <Icon icon={AlertCircle} /> : null}
-              {lastPlayedText(r, today)}
-            </dd>
-          </div>
-        </dl>
+        <span className={`br-sub${note ? " quiet" : ""}`} title={note ?? undefined}>
+          {note ? <Icon icon={AlertCircle} /> : null}
+          {showLeft ? r.target : r.platform ?? ""}
+        </span>
+      </div>
+      <div className="pr-prog">
+        {showLeft ? (
+          <>
+            <Bar title={r.title} frac={frac} pct={pct} enter={enter} head={false} />
+            <span className="pct"><Pct pct={pct} /></span>
+          </>
+        ) : (
+          <span className="pct played"><b>{formatDuration(r.playedMin)}</b> played</span>
+        )}
       </div>
       {showLeft ? (
         <div className="pr-left">
           <TimeLeft minutes={r.hoursLeftMin} />
-          <span>{r.hoursLeftMin == null ? "no target time" : "left"}</span>
+          <span>{r.hoursLeftMin == null ? "no target" : "left"}</span>
         </div>
       ) : null}
-      <div className="pr-prog">
-        {showLeft ? (
+      <div className="pr-act">
+        {adding ? (
           <>
-            <Bar title={r.title} frac={frac} pct={pct} enter={enter} />
-            <span className="pct">
-              <Pct pct={pct} /> of {r.targetMin == null ? "?" : formatDuration(r.targetMin)}
-            </span>
+            <AddTime playthroughId={r.playthroughId} title={r.title} compact startOpen onDone={() => setAdding(false)} />
+            <button type="button" className="ibtn2" aria-label={`Close add time for ${r.title}`} onClick={() => setAdding(false)}><Icon icon={X} /></button>
           </>
         ) : (
-          <span className="pct played">
-            <b>{formatDuration(r.playedMin)}</b> played
-          </span>
+          <button type="button" className="ibtn2 br-plus" aria-label={`Add time to ${r.title}`} title="Add time" onClick={() => setAdding(true)}><Icon icon={Plus} /></button>
         )}
-      </div>
-      <div className="pr-act">
-        <AddTime playthroughId={r.playthroughId} title={r.title} compact />
         <button ref={setAnchor} type="button" className="ibtn2 pr-kebab" aria-label={`More actions for ${r.title}`} aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((o) => !o)}>
           <Icon icon={MoreHorizontal} />
         </button>
@@ -97,33 +86,21 @@ export function PlayRow({ item, today, enter = false }: { item: PlayingItem; tod
           </MenuOpt>
         </Menu>
       </div>
-      {/* The dialogs read only id and title from the game, which a view row has. */}
       {completing ? <MarkCompleteDialog game={item.game} playthrough={item.playthrough} today={today} onClose={() => setCompleting(false)} /> : null}
       {editing ? <EditPlaythroughDialog game={item.game} playthrough={item.playthrough} today={today} onClose={() => setEditing(false)} /> : null}
     </article>
   );
 }
 
-/** The same grid with blanks, for loading: keeps the row's final height. */
-export function PlayRowSkeleton() {
+/** Blanks at the final row height, for loading. */
+export function BandRowSkeleton() {
   return (
-    <div className="pr band sk" aria-hidden="true">
-      <span className="pr-art">
-        <Skel w={112} h={52} r={4} />
-      </span>
-      <div className="pr-main">
-        <Skel w="55%" h={22} />
-        <Skel w="75%" h={14} style={{ marginTop: 10 }} />
-      </div>
-      <div className="pr-left">
-        <Skel w={88} h={26} style={{ marginLeft: "auto" }} />
-      </div>
-      <div className="pr-prog">
-        <Skel h={6} r={3} />
-      </div>
-      <div className="pr-act">
-        <Skel w={240} h={32} r={8} />
-      </div>
+    <div className="pr br sk" aria-hidden="true">
+      <span className="pr-art"><Skel w={96} h={45} r={4} /></span>
+      <div className="pr-main"><Skel w="50%" h={18} /></div>
+      <div className="pr-prog"><Skel h={5} r={3} /></div>
+      <div className="pr-left"><Skel w={70} h={22} style={{ marginLeft: "auto" }} /></div>
+      <div className="pr-act"><Skel w={72} h={32} r={8} /></div>
     </div>
   );
 }

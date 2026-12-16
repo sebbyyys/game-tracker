@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
-import { AlertCircle, ChevronDown, ChevronUp, EyeOff, Plus, RotateCcw, SlidersHorizontal } from "lucide-react";
-import { Fragment, useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { AlertCircle, ChevronDown, ChevronUp, EyeOff, GripVertical, Plus, RotateCcw, SlidersHorizontal } from "lucide-react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { formatDuration, formatNumber, formatPercent, formatYears, pluralize, yearOf } from "@gt/core";
 import type { Dashboard } from "../lib/types.ts";
 import { GoalBar, HBarList, MonthBars, type HBarRow } from "../components/charts/index.ts";
@@ -10,7 +10,7 @@ import { Suggestions } from "../components/dashboard/Suggestions.tsx";
 import { NowPlayingBand } from "../components/playing/NowPlayingBand.tsx";
 import { ComingSoon } from "../components/dashboard/ComingSoon.tsx";
 import { CHART_PANELS } from "../components/dashboard/ChartPanels.tsx";
-import { isVisible, useDashboardLayout } from "../components/dashboard/layout.ts";
+import { SIZES, SIZE_LABEL, isVisible, sizeOf, useDashboardLayout, type PanelSize } from "../components/dashboard/layout.ts";
 import { PANEL_BY_ID } from "../components/dashboard/panels.ts";
 import { Menu, MenuOpt } from "../components/Menu.tsx";
 import { SessionsPanel } from "../components/sessions/SessionsPanel.tsx";
@@ -45,6 +45,10 @@ interface EditCtx {
   shown: string[];
   move: (id: string, dir: -1 | 1) => void;
   hide: (id: string) => void;
+  sizeOf: (id: string) => PanelSize;
+  resize: (id: string, size: PanelSize) => void;
+  grab: (id: string, e: ReactPointerEvent) => void;
+  drag: { id: string; target: string | null; after: boolean } | null;
 }
 
 /** In edit mode every panel gets a strip above it with its name and the move up, move down and hide buttons. */
@@ -53,9 +57,22 @@ function Frame({ id, ctx, children }: { id: string; ctx: EditCtx; children: Reac
   const title = PANEL_BY_ID.get(id)?.title ?? id;
   const i = ctx.shown.indexOf(id);
   return (
-    <div className="dp-edit" id={`dp-${id}`}>
+    <div
+      className={`dp-edit${ctx.drag?.id === id ? " dragging" : ""}`}
+      id={`dp-${id}`}
+      data-pid={id}
+      data-drop={ctx.drag?.target === id ? (ctx.drag.after ? "after" : "before") : undefined}
+    >
       <div className="dp-bar" role="group" aria-label={`${title} panel`}>
+        <span className="dp-grip" title="Drag to move" aria-hidden="true" onPointerDown={(e) => ctx.grab(id, e)}><Icon icon={GripVertical} /></span>
         <span className="dp-name">{title}</span>
+        {PANEL_BY_ID.get(id)?.kind === "card" ? (
+          <span className="dp-size" role="group" aria-label={`${title} size`}>
+            {SIZES.map((z) => (
+              <button key={z} type="button" aria-pressed={ctx.sizeOf(id) === z} aria-label={`Make ${title} ${SIZE_LABEL[z].toLowerCase()}`} title={SIZE_LABEL[z]} onClick={() => ctx.resize(id, z)}>{SIZE_LABEL[z]}</button>
+            ))}
+          </span>
+        ) : null}
         <button type="button" data-act="up" aria-label={`Move ${title} up`} title="Move up" disabled={i <= 0} onClick={() => ctx.move(id, -1)}><Icon icon={ChevronUp} /></button>
         <button type="button" data-act="down" aria-label={`Move ${title} down`} title="Move down" disabled={i < 0 || i >= ctx.shown.length - 1} onClick={() => ctx.move(id, 1)}><Icon icon={ChevronDown} /></button>
         <button type="button" data-act="hide" aria-label={`Hide ${title}`} title="Hide" onClick={() => ctx.hide(id)}><Icon icon={EyeOff} /></button>
@@ -86,7 +103,8 @@ function segments(ids: string[]): Segment[] {
 export function DashboardPage() {
   const stats = useStats();
   const today = stats.data?.today ?? localToday();
-  const { layout, show, hide, move, reset } = useDashboardLayout();
+  const { layout, show, hide, move, moveTo, resize, reset } = useDashboardLayout();
+  const [drag, setDrag] = useState<{ id: string; target: string | null; after: boolean } | null>(null);
   const [editing, setEditing] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [said, setSaid] = useState("");
@@ -130,7 +148,67 @@ export function DashboardPage() {
     (want && !want.disabled ? want : root.querySelector<HTMLButtonElement>(".dp-bar button:not(:disabled)"))?.focus({ preventScroll: true });
   }, [layout]);
 
-  const ctx: EditCtx = { editing, shown, move: doMove, hide: doHide };
+  const doResize = useCallback((id: string, size: PanelSize) => {
+    resize(id, size);
+    setSaid(`${PANEL_BY_ID.get(id)?.title ?? id} set to ${SIZE_LABEL[size].toLowerCase()}`);
+  }, [resize]);
+  const grab = useCallback((id: string, e: ReactPointerEvent) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    setDrag({ id, target: null, after: false });
+  }, []);
+
+  // Dragging a panel by its grip: follow the pointer, mark where it would land, drop on release, Escape cancels.
+  const dragId = drag?.id;
+  useEffect(() => {
+    if (!dragId) return;
+    let y = -1;
+    let target: string | null = null;
+    let after = false;
+    let raf = 0;
+    const tick = () => {
+      if (y >= 0) {
+        if (y < 90) window.scrollBy(0, -Math.ceil((90 - y) / 5));
+        else if (y > innerHeight - 90) window.scrollBy(0, Math.ceil((y - (innerHeight - 90)) / 5));
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    const onMove = (e: PointerEvent) => {
+      y = e.clientY;
+      const el = document.elementsFromPoint(e.clientX, e.clientY).map((n) => n.closest<HTMLElement>("[data-pid]")).find((n) => n && n.dataset.pid !== dragId);
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      const kind = PANEL_BY_ID.get(el.dataset.pid!)?.kind;
+      target = el.dataset.pid!;
+      after = kind === "card" || kind === "mid" ? e.clientX > r.left + r.width / 2 : e.clientY > r.top + r.height / 2;
+      setDrag((d) => (d && (d.target !== target || d.after !== after) ? { ...d, target, after } : d));
+    };
+    const end = () => {
+      cancelAnimationFrame(raf);
+      removeEventListener("pointermove", onMove);
+      removeEventListener("pointerup", onUp);
+      removeEventListener("pointercancel", onCancel);
+      removeEventListener("keydown", onKey);
+    };
+    const onUp = () => {
+      end();
+      if (target) {
+        moveTo(dragId, target, after);
+        setSaid(`${PANEL_BY_ID.get(dragId)?.title ?? dragId} moved`);
+      }
+      setDrag(null);
+    };
+    const onCancel = () => { end(); setDrag(null); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onCancel(); };
+    addEventListener("pointermove", onMove);
+    addEventListener("pointerup", onUp);
+    addEventListener("pointercancel", onCancel);
+    addEventListener("keydown", onKey);
+    return end;
+  }, [dragId, moveTo]);
+
+  const ctx: EditCtx = { editing, shown, move: doMove, hide: doHide, sizeOf: (id) => sizeOf(layout, id), resize: doResize, grab, drag };
   const stat = stats.data;
   const renderBlock = (id: string): ReactNode => {
     switch (id) {
@@ -146,7 +224,7 @@ export function DashboardPage() {
   };
 
   return (
-    <div className="home">
+    <div className={`home${drag ? " is-dragging" : ""}`}>
       <PageHead title="Dashboard" sub={dayLong(today)}>
         {editing ? null : (
           <button type="button" className="btn ghost" onClick={() => setEditing(true)}>
@@ -160,7 +238,7 @@ export function DashboardPage() {
       <PickRoute />
       {editing ? (
         <div className="de-bar" role="region" aria-label="Edit dashboard">
-          <p>Move panels up or down, hide the ones you don't want, and add charts that are hidden. Changes save as you make them.</p>
+          <p>Drag a panel by its handle or use the arrows to move it, pick a size for the cards, hide what you don't want, and add charts that are hidden. Changes save as you make them.</p>
           <div className="de-acts">
             <button ref={addRef} type="button" className="btn" aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((o) => !o)}>
               <Icon icon={Plus} />
@@ -497,6 +575,21 @@ function CardRun({ ids, stats, ctx, renderExtra }: { ids: string[]; stats: Dashb
         facts: <Facts stats={stats} />,
       }
     : null;
+  const sized = ids.some((id) => ctx.sizeOf(id) !== "s");
+  if (sized)
+    return (
+      <div ref={ref} className={`grid3 m${mode} flow`}>
+        {ids.map((k) => {
+          const z = ctx.sizeOf(k);
+          const span = z === "w" ? mode : z === "m" ? Math.min(2, mode) : 1;
+          return (
+            <div key={k} className="dc" style={{ gridColumn: `span ${span}` }}>
+              <Frame id={k} ctx={ctx}>{panels?.[k as PanelKey] ?? renderExtra(k)}</Frame>
+            </div>
+          );
+        })}
+      </div>
+    );
   return (
     <div ref={ref} className={`grid3 m${mode}`}>
       {rowMajor(dealColumns(ids, mode)).map((k, i) =>

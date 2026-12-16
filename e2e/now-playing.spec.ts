@@ -242,11 +242,12 @@ test("with Show time left on, the target figures and the editor's target fields 
   await expect(editor(page, r.game.title).getByLabel("Target time")).toBeVisible();
 });
 
-test("the continue card and the last-7-days strips show on the page", async ({ page }) => {
+test("the continue card shows its details and no last-7-days text appears", async ({ page }) => {
   await page.evaluate(() => localStorage.setItem("gt.playing.view", "list"));
   await page.goto("playing");
   const hero = page.locator("section.hero");
   await expect(hero).toBeVisible();
   await expect(hero.getByRole("group", { name: /^Add time to / })).toBeVisible();
-  await expect(page.locator(".pl-head .wk").first()).toHaveAttribute("aria-label", /last 7 days/);
+  await expect(hero.getByRole("complementary", { name: /^About / })).toBeVisible();
+  await expect(page.getByText(/last 7 days|Nothing logged/)).toHaveCount(0);
 });

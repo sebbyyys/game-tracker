@@ -8,7 +8,7 @@ import { useFirstVisit } from "./motion.tsx";
 import { readHint, sortPlaying, usePlaySort, writeHint } from "./order.ts";
 import type { PlayingItem } from "./parts.tsx";
 import { useShowTimeLeft } from "./parts.tsx";
-import { PlayRow, PlayRowSkeleton } from "./PlayRow.tsx";
+import { BandRow, BandRowSkeleton } from "./BandRow.tsx";
 
 /**
  * The dashboard's hero: the games on the go, each with art, progress and "+ time".
@@ -42,7 +42,7 @@ export function NowPlayingBand() {
         ) : (
           <div className="pr-list">
             {Array.from({ length: Math.min(hint, 8) }, (_, i) => (
-              <PlayRowSkeleton key={i} />
+              <BandRowSkeleton key={i} />
             ))}
           </div>
         )
@@ -55,7 +55,7 @@ export function NowPlayingBand() {
       ) : (
         <div className={`pr-list${first ? " stagger" : ""}`}>
           {sorted.map((item) => (
-            <PlayRow key={item.playthrough.id} item={item} today={q.data!.today} enter={first} />
+            <BandRow key={item.playthrough.id} item={item} today={q.data!.today} enter={first} />
           ))}
         </div>
       )}

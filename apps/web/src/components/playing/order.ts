@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { daysBetween } from "@gt/core";
 import type { PlayingItem } from "./parts.tsx";
 
 /** One sort order for every Now playing list (the dashboard band and the page), kept for the session. */
@@ -78,4 +79,19 @@ export function writeHint(patch: Partial<HomeHint>) {
   } catch {
     /* ignore */
   }
+}
+
+/** The game's "keep going" pick: the most recently played one that isn't on hold, else the first active one. */
+export function continuePick<T extends { row: { lastPlayedOn: string | null } }>(active: readonly T[]): T | undefined {
+  return active.reduce<T | undefined>((best, i) => (!best || (i.row.lastPlayedOn ?? "") > (best.row.lastPlayedOn ?? "") ? i : best), undefined);
+}
+
+/**
+ * The item with "last played" taken from the most recent of its logged sessions and Steam's last-played date
+ * (when the game is Steam-linked), so a game played on Steam never reads as "never played".
+ */
+export function withSteamPlayed<T extends { game: { steamLastPlayedOn: string | null }; row: { lastPlayedOn: string | null; daysSincePlayed: number | null } }>(item: T, today: string): T {
+  const steam = item.game.steamLastPlayedOn;
+  if (!steam || !today || steam > today || (item.row.lastPlayedOn && item.row.lastPlayedOn >= steam)) return item;
+  return { ...item, row: { ...item.row, lastPlayedOn: steam, daysSincePlayed: daysBetween(steam, today) } };
 }

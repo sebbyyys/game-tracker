@@ -1,5 +1,5 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { Filter, X } from "lucide-react";
+import { ChevronDown, Filter, X } from "lucide-react";
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { preloadGameDrawer } from "./GameDrawer.tsx";
 import { Menu } from "./Menu.tsx";
@@ -57,6 +57,21 @@ export interface Column<T> {
 }
 
 export type { SortState, ViewMode };
+
+/**
+ * Sections: rows are put in the order of `order` (stable inside a section, so the sort still applies within each one) and a header
+ * row with a collapse button starts each non-empty section. Collapsed sections hide their rows but still count in `ctx.rows`.
+ * Sections turn windowing off, so use them for lists that stay modest.
+ */
+export interface TableGroups<T> {
+  key: (row: T) => string;
+  /** Section keys in display order; keys not listed come last, in first-seen order. */
+  order: string[];
+  /** The text of a section header (a count is added). */
+  label?: (key: string) => ReactNode;
+  collapsed: ReadonlySet<string>;
+  onToggle: (key: string) => void;
+}
 
 export interface TableContext<T> {
   rows: T[];
@@ -119,7 +134,7 @@ interface RowProps<T> {
 
 const Row = memo(function Row<T>({ r, id, isSel, isActive, ri, selectable, metas, className, onToggle, onRowClick, warm }: RowProps<T>) {
   return (
-    <tr data-id={id} aria-rowindex={ri} className={`${isSel ? "sel " : ""}${isActive ? "kb " : ""}${className}`} aria-selected={selectable ? isSel : undefined} onClick={(e) => onRowClick(r, e)} onPointerEnter={warm ? preloadGameDrawer : undefined} onFocus={warm ? preloadGameDrawer : undefined}>
+    <tr data-id={id} aria-rowindex={ri} className={`${isSel ? "is-sel " : ""}${isActive ? "is-kb " : ""}${className}`} aria-selected={selectable ? isSel : undefined} onClick={(e) => onRowClick(r, e)} onPointerEnter={warm ? preloadGameDrawer : undefined} onFocus={warm ? preloadGameDrawer : undefined}>
       {selectable ? (
         <td className="fz c0" style={C0_STYLE}>
           <input type="checkbox" className="cb" checked={isSel} onChange={() => onToggle(id)} aria-label="Select row" />
@@ -149,7 +164,7 @@ interface CardProps<T> {
 
 const CardRow = memo(function CardRow<T>({ r, id, isSel, selectable, card, className, onToggle, onRowClick, open, warm }: CardProps<T>) {
   return (
-    <li className={`cr${isSel ? " sel" : ""}${selectable ? " selectable" : ""} ${className}`} data-id={id} onClick={(e) => onRowClick(r, e)} onPointerEnter={warm ? preloadGameDrawer : undefined} onFocus={warm ? preloadGameDrawer : undefined}>
+    <li className={`cr${isSel ? " is-sel" : ""}${selectable ? " selectable" : ""} ${className}`} data-id={id} onClick={(e) => onRowClick(r, e)} onPointerEnter={warm ? preloadGameDrawer : undefined} onFocus={warm ? preloadGameDrawer : undefined}>
       {selectable ? (
         <label className="cr-chk">
           <input type="checkbox" className="cb" checked={isSel} onChange={() => onToggle(id)} aria-label="Select row" />
@@ -187,6 +202,8 @@ export function DataTable<T>({
   gallery,
   barEnd,
   tableId,
+  groups,
+  expanded,
 }: {
   rows: T[];
   columns: Column<T>[];
@@ -231,6 +248,10 @@ export function DataTable<T>({
   barEnd?: ReactNode;
   /** Short stable name ("backlog"). Turns on the Columns chooser (remembered as `gt.<tableId>.columns`) and Export CSV (`<tableId>-<date>.csv`). */
   tableId?: string;
+  /** Split the rows into collapsible sections (table and gallery). */
+  groups?: TableGroups<T>;
+  /** Extra content under a row (an expanded detail row). Return null for rows that are closed. Table view only. */
+  expanded?: (row: T) => ReactNode;
 }) {
   const phone = usePhone();
   const galleryOn = view === "gallery" && gallery != null;
@@ -268,7 +289,7 @@ export function DataTable<T>({
 
   // The header reflects a sort click at once; reordering the rows follows without blocking that paint.
   const rowSort = useDeferredValue(sort);
-  const visible = useMemo(() => {
+  const ordered = useMemo(() => {
     let out = search ? rows.filter(search) : rows;
     for (const [id, vals] of Object.entries(filters)) {
       const col = columns.find((c) => c.id === id);
@@ -295,11 +316,37 @@ export function DataTable<T>({
         out = keyed.map((k) => k[0]);
       }
     }
+    if (groups) {
+      const rank = new Map(groups.order.map((k, i) => [k, i] as const));
+      const first = new Map<string, number>();
+      const keyOf = out.map((r) => {
+        const k = groups.key(r);
+        if (!first.has(k)) first.set(k, first.size);
+        return k;
+      });
+      const pos = (k: string) => rank.get(k) ?? groups.order.length + (first.get(k) ?? 0);
+      out = out.map((r, i) => [r, pos(keyOf[i]!), i] as const).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map((x) => x[0]);
+    }
     return out;
-  }, [rows, columns, filters, rowSort, search]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows, columns, filters, rowSort, search, groups?.key, groups?.order]);
+  /** What is on screen: the ordered rows minus those in collapsed sections. */
+  const visible = useMemo(() => (groups && groups.collapsed.size ? ordered.filter((r) => !groups.collapsed.has(groups.key(r))) : ordered), [ordered, groups]);
+  /** The ordered rows cut into sections (only with `groups`). */
+  const sections = useMemo(() => {
+    if (!groups) return null;
+    const out: { key: string; rows: T[] }[] = [];
+    for (const r of ordered) {
+      const k = groups.key(r);
+      const last = out[out.length - 1];
+      if (last && last.key === k) last.rows.push(r);
+      else out.push({ key: k, rows: [r] });
+    }
+    return out;
+  }, [ordered, groups]);
   const visibleRef = useRef(visible);
   visibleRef.current = visible;
-  const windowed = virtual != null && !loading && !galleryOn && !(phone && card != null) && visible.length > 50;
+  const windowed = virtual != null && !groups && !expanded && !loading && !galleryOn && !(phone && card != null) && visible.length > 50;
   const virt = useVirtualizer({
     count: windowed ? visible.length : 0,
     getScrollElement: () => wrapRef.current,
@@ -330,7 +377,7 @@ export function DataTable<T>({
     if (!scrollToActive.current) return;
     scrollToActive.current = false;
     if (windowed) virtRef.current.scrollToIndex(active, { align: "auto" });
-    else wrapRef.current?.querySelector<HTMLElement>("tbody tr.kb")?.scrollIntoView({ block: "nearest" });
+    else wrapRef.current?.querySelector<HTMLElement>("tbody tr.is-kb")?.scrollIntoView({ block: "nearest" });
   }, [active, windowed]);
 
   const selected = useMemo(() => (selectedIds.size === 0 ? [] : rows.filter((r) => selectedIds.has(latest.current.getId(r)))), [rows, selectedIds]);
@@ -344,13 +391,13 @@ export function DataTable<T>({
       }),
     [],
   );
-  const allVisibleSelected = visible.length > 0 && visible.every((r) => selectedIds.has(getId(r)));
+  const allVisibleSelected = ordered.length > 0 && ordered.every((r) => selectedIds.has(getId(r)));
   const someSelected = selectedIds.size > 0 && !allVisibleSelected;
   const toggleAll = () =>
     setSelectedIds((s) => {
       const n = new Set(s);
-      if (allVisibleSelected) visible.forEach((r) => n.delete(getId(r)));
-      else visible.forEach((r) => n.add(getId(r)));
+      if (allVisibleSelected) ordered.forEach((r) => n.delete(getId(r)));
+      else ordered.forEach((r) => n.add(getId(r)));
       return n;
     });
 
@@ -403,13 +450,13 @@ export function DataTable<T>({
   const clearSelection = useCallback(() => setSelectedIds(new Set()), []);
   const setFilter = useCallback((id: string, values: string[]) => setFilters((f) => ({ ...f, [id]: values })), []);
   const clearFilters = useCallback(() => setFilters({}), []);
-  const exportCsv = () => downloadCsv(`${tableId}-${isoDay()}.csv`, csvText(shownColumns, visible));
+  const exportCsv = () => downloadCsv(`${tableId}-${isoDay()}.csv`, csvText(shownColumns, ordered));
   const tableTools = tableId ? (
-    <TableTools columns={columns} prefs={prefs} setPrefs={setPrefs} showColumns={!galleryOn && !cards} onExport={exportCsv} canExport={!loading && visible.length > 0} />
+    <TableTools columns={columns} prefs={prefs} setPrefs={setPrefs} showColumns={!galleryOn && !cards} onExport={exportCsv} canExport={!loading && ordered.length > 0} />
   ) : null;
   const ctx: TableContext<T> = {
     tableTools,
-    rows: visible,
+    rows: ordered,
     selected,
     clearSelection,
     chips: chips.length ? <>{chips}</> : null,
@@ -464,8 +511,29 @@ export function DataTable<T>({
     setSort((s) => (s?.id !== c.id ? { id: c.id, desc: c.align === "right" } : s.desc === (c.align === "right") ? { id: c.id, desc: !s.desc } : undefined));
 
   const rowKey = (r: T) => latest.current.getId(r);
+  const groupHead = (key: string, count: number, Tag: "th" | "div", span?: number) => {
+    const shut = groups!.collapsed.has(key);
+    const btn = (
+      <button type="button" className="grp-btn" aria-expanded={!shut} onClick={() => groups!.onToggle(key)}>
+        <Icon icon={ChevronDown} className="grp-chev" />
+        <span className="grp-t">{groups!.label ? groups!.label(key) : key}</span>
+        <span className="grp-n">{count}</span>
+      </button>
+    );
+    return Tag === "th" ? (
+      <tr className="grp" key={`g-${key}`}>
+        <th colSpan={span} scope="colgroup">
+          {btn}
+        </th>
+      </tr>
+    ) : (
+      <div className="grp gl-grp" key={`g-${key}`}>
+        {btn}
+      </div>
+    );
+  };
   const statusEl = loading ? <div className="status" /> : status ? <div className="status">{status(ctx)}</div> : null;
-  const panelCls = `tpanel${fill && !cards && !(galleryOn && phone) ? " fill" : ""}${cards || (galleryOn && phone) ? " cards" : ""}${loading ? " loading" : ""}`;
+  const panelCls = `tpanel${fill && !cards && !(galleryOn && phone) && !(galleryOn && groups) ? " fill" : ""}${cards || (galleryOn && (phone || groups)) ? " cards" : ""}${loading ? " loading" : ""}`;
   const warm = onOpen != null;
   const rowCls = (r: T) => `${onOpen ? "clickable " : ""}${rowClassName?.(r) ?? ""}`.trim();
 
@@ -497,7 +565,23 @@ export function DataTable<T>({
         {toolbar ? toolbar(ctx) : null}
         <div className={panelCls}>
           {bar}
-          {galleryOn ? (
+          {galleryOn && sections ? (
+            <div className="gl-groups">
+              {loading
+                ? null
+                : sections.length === 0
+                  ? <div className="gl-empty">{empty ?? "Nothing matches these filters."}</div>
+                  : sections.map((sec) => (
+                      <section key={sec.key} className="gl-sec" aria-label={String(sec.key)}>
+                        {groupHead(sec.key, sec.rows.length, "div")}
+                        {groups!.collapsed.has(sec.key) ? null : (
+                          <Gallery<T> {...gallery} items={sec.rows} getId={getId} label={`${label}: ${sec.key}`} onOpen={onOpen} selectable={selectable} selectedIds={selectedIds} onToggle={onToggle} scroll="page" />
+                        )}
+                      </section>
+                    ))}
+              {loading ? <Gallery<T> {...gallery} items={[]} getId={getId} label={label} loading skeletonCount={Math.min(skeletonRows, 24)} scroll="page" /> : null}
+            </div>
+          ) : galleryOn ? (
             <Gallery<T>
               {...gallery}
               items={visible}
@@ -524,7 +608,7 @@ export function DataTable<T>({
                       </span>
                     </li>
                   ))
-                : visible.length === 0
+                : ordered.length === 0
                   ? <li className="cl-empty">{empty ?? "Nothing matches these filters."}</li>
                   : visible.map((r) => {
                       const id = rowKey(r);
@@ -631,12 +715,30 @@ export function DataTable<T>({
                     ))}
                   </tr>
                 ))
-              ) : visible.length === 0 ? (
+              ) : ordered.length === 0 ? (
                 <tr className="empty-row">
                   <td colSpan={shownColumns.length + (selectable ? 1 : 0)}>{empty ?? "Nothing matches these filters."}</td>
                 </tr>
               ) : (
                 (() => {
+                  const span0 = shownColumns.length + (selectable ? 1 : 0);
+                  const rowOf = (r: T, i: number, ri?: number): ReactNode[] => {
+                    const id = rowKey(r);
+                    const node = <Row<T> key={id} r={r} id={id} ri={ri} isSel={selectedIds.has(id)} isActive={i === active} selectable={selectable} metas={metas} className={rowCls(r)} onToggle={onToggle} onRowClick={onRowClick} warm={warm} />;
+                    const more = expanded?.(r);
+                    return more ? [node, <tr className="xrow" key={`x-${id}`}><td colSpan={span0}>{more}</td></tr>] : [node];
+                  };
+                  if (sections) {
+                    const out: ReactNode[] = [];
+                    let at = 0;
+                    for (const sec of sections) {
+                      out.push(groupHead(sec.key, sec.rows.length, "th", span0));
+                      if (groups!.collapsed.has(sec.key)) continue;
+                      for (const r of sec.rows) out.push(...rowOf(r, at++));
+                    }
+                    return out;
+                  }
+                  if (expanded) return visible.flatMap((r, i) => rowOf(r, i));
                   const items = windowed ? virt.getVirtualItems() : null;
                   const from = items?.[0]?.index ?? 0;
                   const to = items ? (items[items.length - 1]?.index ?? -1) + 1 : visible.length;

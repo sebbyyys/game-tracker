@@ -39,6 +39,8 @@ export interface WishlistItem {
   id: number;
   title: string;
   year: number | null;
+  /** Exact release date (yyyy-mm-dd) when a source knows it. */
+  releaseDate?: string | null;
   platform: string | null;
   priority: "High" | "Medium" | "Low" | null;
   addedOn: string | null;

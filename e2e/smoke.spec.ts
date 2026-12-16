@@ -65,6 +65,7 @@ test("sign in, log time from the dashboard, complete a game, stats update", asyn
 
     // Log 1h from the Now playing panel on the dashboard (the phone "+ time" path is covered by screenshots).
     await page.reload();
+    await page.getByRole("button", { name: `Add time to ${title}` }).first().click();
     await page.getByRole("button", { name: `Add 1h to ${title}` }).first().click();
     await expect(page.getByText(/Added 1h/).first()).toBeVisible();
 

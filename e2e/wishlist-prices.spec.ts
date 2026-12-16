@@ -57,12 +57,12 @@ test("shown stores get their own columns, with a dash where a store has no offer
   await open(page);
   for (const name of SHOWN) await expect(page.getByRole("columnheader", { name: new RegExp(name) })).toBeVisible();
   await expect(page.getByRole("columnheader", { name: /^Price/ })).toBeVisible(); // the best price stays
-  const first = page.locator("tbody tr").first();
+  const first = page.locator("tbody tr[data-id]").first();
   await expect(first).toContainText("£17.49");
   await expect(first).toContainText("-50%");
   await expect(first).toContainText("£13.49");
   await page.getByRole("columnheader", { name: /GOG/ }).getByRole("button").first().click();
-  await expect(page.locator("tbody tr").first()).toContainText("£20.99");
+  await expect(page.locator("tbody tr[data-id]").first()).toContainText("£20.99");
 });
 
 test("the row menu opens a price history graph with a tooltip, legend and table view", async ({ page }) => {
@@ -112,10 +112,10 @@ test("an empty history says so", async ({ page }) => {
 test("the drawer shows the shown stores and the graph", async ({ page }) => {
   await mock(page);
   await open(page);
-  await page.locator("tbody tr").first().locator(".ttl .t").click();
+  await page.locator("tbody tr[data-id]").first().locator(".ttl .t").click();
   const block = page.locator(".wl-pb");
   await expect(block.getByRole("heading", { name: "Price history" })).toBeVisible();
-  await expect(block.getByRole("list", { name: "Prices at your shown stores" }).getByRole("listitem")).toHaveCount(3);
+  await expect(block.getByRole("list", { name: "Prices at every store" }).getByRole("listitem")).toHaveCount(3);
   await expect(block).toContainText("GG.deals");
   await expect(block.getByRole("group", { name: /Price history chart/ })).toBeVisible();
 });

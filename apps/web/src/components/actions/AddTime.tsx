@@ -15,9 +15,9 @@ const PRESETS = [
  * On phones the chips hide behind one "Add time" button, so logging is two taps.
  * Must sit inside a `.chips` grid area (np-row) or any flex container.
  */
-export function AddTime({ playthroughId, title, compact }: { playthroughId: number; title: string; compact?: boolean }) {
+export function AddTime({ playthroughId, title, compact, startOpen, onDone }: { playthroughId: number; title: string; compact?: boolean; startOpen?: boolean; onDone?: () => void }) {
   const { run, busy } = useRunAction();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(!!startOpen);
   const [custom, setCustom] = useState<string | null>(null);
   const parsed = custom ? parseDuration(custom) : null;
 
@@ -26,6 +26,7 @@ export function AddTime({ playthroughId, title, compact }: { playthroughId: numb
     if (r) {
       setOpen(false);
       setCustom(null);
+      onDone?.();
     }
   };
 

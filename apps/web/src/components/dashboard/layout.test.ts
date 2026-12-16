@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultLayout, isVisible, moveShown, parseLayout, setShown } from "./layout.ts";
+import { defaultLayout, isVisible, moveShown, moveTo, parseLayout, setShown, setSize, sizeOf } from "./layout.ts";
 import { PANELS } from "./panels.ts";
 
 describe("dashboard layout", () => {
@@ -29,5 +29,32 @@ describe("dashboard layout", () => {
     expect(l.order.indexOf("goal")).toBeLessThan(l.order.indexOf("suggestions") + 2);
     expect(moveShown(l, "goal", -1).order.indexOf("goal")).toBe(0);
     expect(moveShown(defaultLayout(), "suggestions", -1)).toEqual(defaultLayout());
+  });
+  it("loads layouts saved before sizes existed, with every card small", () => {
+    const l = parseLayout(JSON.stringify({ order: ["facts", "upnext"], vis: { goal: false } }));
+    expect(l.size).toEqual({});
+    expect(sizeOf(l, "facts")).toBe("s");
+    expect(l.vis).toEqual({ goal: false });
+  });
+  it("keeps valid sizes and drops bad ones", () => {
+    const l = parseLayout(JSON.stringify({ order: [], vis: {}, size: { facts: "w", upnext: "m", scores: "s", recent: "huge", nope: "w" } }));
+    expect(l.size).toEqual({ facts: "w", upnext: "m" });
+    expect(parseLayout(JSON.stringify({ size: [1] })).size).toEqual({});
+  });
+  it("sets a size and small clears it", () => {
+    let l = setSize(defaultLayout(), "facts", "w");
+    expect(sizeOf(l, "facts")).toBe("w");
+    l = setSize(l, "facts", "s");
+    expect(l).toEqual(defaultLayout());
+  });
+  it("drops a panel before or after another", () => {
+    const l = defaultLayout();
+    const a = moveTo(l, "facts", "upnext", false);
+    expect(a.order.indexOf("facts")).toBe(a.order.indexOf("upnext") - 1);
+    const b = moveTo(l, "suggestions", "recent", true);
+    expect(b.order.indexOf("suggestions")).toBe(b.order.indexOf("recent") + 1);
+    expect(b.order).toHaveLength(l.order.length);
+    expect(moveTo(l, "facts", "facts", true)).toBe(l);
+    expect(moveTo(l, "suggestions", "nowplaying", false)).toBe(l);
   });
 });

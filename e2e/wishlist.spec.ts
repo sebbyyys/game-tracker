@@ -63,7 +63,7 @@ test("nav reaches the wishlist and lists every wishlist game", async ({ page }) 
   await link.click();
   await expect(page).toHaveURL(/\/wishlist$/);
   await expect(page.getByRole("heading", { name: "Wishlist", level: 1 })).toBeVisible();
-  await expect(page.locator("tbody tr")).toHaveCount(items.length);
+  await expect(page.locator("tbody tr[data-id]")).toHaveCount(items.length);
   await expect(page.getByText(`${items.length} games`).first()).toBeVisible();
   await expect(page.getByRole("columnheader", { name: /Price/ })).toBeVisible();
 
@@ -110,14 +110,14 @@ test("add through a mocked search, then undo", async ({ page }) => {
     const toast = page.locator(".toast", { hasText: `Added ${title} to your wishlist.` });
     await expect(toast).toBeVisible();
     await expect(row(page, title)).toBeVisible();
-    await expect(page.locator("tbody tr")).toHaveCount(n + 1);
+    await expect(page.locator("tbody tr[data-id]")).toHaveCount(n + 1);
     expect((await counts(page)).backlog).toBe(112);
 
     await toast.getByRole("button", { name: "Undo" }).click();
     await expect(page.locator(".toast", { hasText: "Undone." })).toBeVisible();
     created = false;
     await expect(row(page, title)).toHaveCount(0);
-    await expect(page.locator("tbody tr")).toHaveCount(n);
+    await expect(page.locator("tbody tr[data-id]")).toHaveCount(n);
   } finally {
     if (created) {
       const found = (await (await page.request.get("api/games", { params: { q: title } })).json()) as { id: number; title: string }[];
@@ -187,7 +187,7 @@ test("gallery view shows a card per game with prices, and survives a reload", as
   await expect(page.locator(".gl-card").first()).toBeVisible();
   await expect(page.getByRole("group", { name: "View" }).getByRole("button", { name: "Gallery view" })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("group", { name: "View" }).getByRole("button", { name: "Table view" }).click();
-  await expect(page.locator("tbody tr").first()).toBeVisible();
+  await expect(page.locator("tbody tr[data-id]").first()).toBeVisible();
 });
 
 test.describe("phone", () => {

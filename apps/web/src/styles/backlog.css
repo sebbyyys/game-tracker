@@ -111,7 +111,7 @@
 /* Start playing on hover, next to the row menu. */
 .row-acts { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); }
 .bl-table .sheet .row-play { width: 30px; margin: -4px 0; height: 30px; color: var(--h-play); opacity: 0; transition: opacity var(--dur-1, .12s); }
-.bl-table .sheet tr:hover .row-play, .bl-table .sheet tr.kb .row-play, .bl-table .sheet .row-play:focus-visible { opacity: 1; }
+.bl-table .sheet tr:hover .row-play, .bl-table .sheet tr.is-kb .row-play, .bl-table .sheet .row-play:focus-visible { opacity: 1; }
 @media (pointer: coarse) { .bl-table .sheet .row-play { opacity: 1; } }
 .sv-list { display: grid; gap: var(--s-2); }
 .sv-row { display: grid; grid-template-columns: 1fr auto; gap: var(--s-2); align-items: center; }
