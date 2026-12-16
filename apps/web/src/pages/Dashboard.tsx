@@ -9,13 +9,15 @@ import { Count, useFirstVisit } from "../components/playing/motion.tsx";
 import { Suggestions } from "../components/dashboard/Suggestions.tsx";
 import { NowPlayingBand } from "../components/playing/NowPlayingBand.tsx";
 import { ComingSoon } from "../components/dashboard/ComingSoon.tsx";
+import { AchievementsPanel, ContinuePanel, DealPanel, KpiPanel, RhythmPanel } from "../components/dashboard/Hub.tsx";
 import { CHART_PANELS } from "../components/dashboard/ChartPanels.tsx";
-import { SIZES, SIZE_LABEL, isVisible, sizeOf, useDashboardLayout, type PanelSize } from "../components/dashboard/layout.ts";
+import { SIZES, SIZE_LABEL, isVisible, moveTarget, sizeOf, useDashboardLayout, type PanelSize } from "../components/dashboard/layout.ts";
 import { PANEL_BY_ID } from "../components/dashboard/panels.ts";
 import { Menu, MenuOpt } from "../components/Menu.tsx";
 import { SessionsPanel } from "../components/sessions/SessionsPanel.tsx";
 import { BigDuration, DotLabel, ErrorState, Icon, PageHead, Panel, Skeleton, Stars, Warn } from "../components/ui.tsx";
 import { useStats } from "../lib/queries.ts";
+import { useStyle } from "../lib/theme.ts";
 import { useGameDrawer } from "../router.tsx";
 import "../styles/dashboard.css";
 import "../styles/dashboard-edit.css";
@@ -44,6 +46,7 @@ interface EditCtx {
   editing: boolean;
   shown: string[];
   move: (id: string, dir: -1 | 1) => void;
+  canMove: (id: string, dir: -1 | 1) => boolean;
   hide: (id: string) => void;
   sizeOf: (id: string) => PanelSize;
   resize: (id: string, size: PanelSize) => void;
@@ -55,7 +58,6 @@ interface EditCtx {
 function Frame({ id, ctx, children }: { id: string; ctx: EditCtx; children: ReactNode }) {
   if (!ctx.editing) return <>{children}</>;
   const title = PANEL_BY_ID.get(id)?.title ?? id;
-  const i = ctx.shown.indexOf(id);
   return (
     <div
       className={`dp-edit${ctx.drag?.id === id ? " dragging" : ""}`}
@@ -73,8 +75,8 @@ function Frame({ id, ctx, children }: { id: string; ctx: EditCtx; children: Reac
             ))}
           </span>
         ) : null}
-        <button type="button" data-act="up" aria-label={`Move ${title} up`} title="Move up" disabled={i <= 0} onClick={() => ctx.move(id, -1)}><Icon icon={ChevronUp} /></button>
-        <button type="button" data-act="down" aria-label={`Move ${title} down`} title="Move down" disabled={i < 0 || i >= ctx.shown.length - 1} onClick={() => ctx.move(id, 1)}><Icon icon={ChevronDown} /></button>
+        <button type="button" data-act="up" aria-label={`Move ${title} up`} title="Move up" disabled={!ctx.canMove(id, -1)} onClick={() => ctx.move(id, -1)}><Icon icon={ChevronUp} /></button>
+        <button type="button" data-act="down" aria-label={`Move ${title} down`} title="Move down" disabled={!ctx.canMove(id, 1)} onClick={() => ctx.move(id, 1)}><Icon icon={ChevronDown} /></button>
         <button type="button" data-act="hide" aria-label={`Hide ${title}`} title="Hide" onClick={() => ctx.hide(id)}><Icon icon={EyeOff} /></button>
       </div>
       {children}
@@ -83,7 +85,7 @@ function Frame({ id, ctx, children }: { id: string; ctx: EditCtx; children: Reac
 }
 
 /** Visible panels in order, folded into runs: single full-width blocks, the goal row, and the column grid of cards. */
-type Segment = { kind: "block"; ids: string[] } | { kind: "mid"; ids: string[] } | { kind: "card"; ids: string[] };
+type Segment = { kind: "block"; ids: string[] } | { kind: "mid"; ids: string[] } | { kind: "card"; ids: string[] } | { kind: "hub"; ids: string[] };
 function segments(ids: string[]): Segment[] {
   const out: Segment[] = [];
   for (const id of ids) {
@@ -103,7 +105,8 @@ function segments(ids: string[]): Segment[] {
 export function DashboardPage() {
   const stats = useStats();
   const today = stats.data?.today ?? localToday();
-  const { layout, show, hide, move, moveTo, resize, reset } = useDashboardLayout();
+  const style = useStyle();
+  const { layout, show, hide, move, moveTo, resize, reset } = useDashboardLayout(style);
   const [drag, setDrag] = useState<{ id: string; target: string | null; after: boolean } | null>(null);
   const [editing, setEditing] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -114,13 +117,17 @@ export function DashboardPage() {
   const shown = layout.order.filter((id) => isVisible(layout, id));
   const hidden = layout.order.filter((id) => !isVisible(layout, id) && PANEL_BY_ID.has(id));
 
+  // Hub panels move within their own column; everything else moves among the other panels.
+  const group = useCallback((id: string) => { const d = PANEL_BY_ID.get(id); return d?.kind === "hub" ? `hub-${d.col}` : "flow"; }, []);
+  const canMove = useCallback((id: string, dir: -1 | 1) => moveTarget(layout, id, dir, group) !== undefined, [layout, group]);
   const doMove = useCallback((id: string, dir: -1 | 1) => {
     focusAfter.current = { id, act: dir < 0 ? "up" : "down" };
-    move(id, dir);
+    const other = moveTarget(layout, id, dir, group);
+    move(id, dir, group);
     const title = PANEL_BY_ID.get(id)?.title ?? id;
-    const at = shown.indexOf(id) + dir;
+    const at = other ? shown.indexOf(other) : shown.indexOf(id);
     setSaid(`${title} moved ${dir < 0 ? "up" : "down"}, position ${at + 1} of ${shown.length}`);
-  }, [move, shown]);
+  }, [move, shown, layout, group]);
   const doHide = useCallback((id: string) => {
     hide(id);
     setSaid(`${PANEL_BY_ID.get(id)?.title ?? id} hidden. Use Add chart to bring it back.`);
@@ -208,12 +215,17 @@ export function DashboardPage() {
     return end;
   }, [dragId, moveTo]);
 
-  const ctx: EditCtx = { editing, shown, move: doMove, hide: doHide, sizeOf: (id) => sizeOf(layout, id), resize: doResize, grab, drag };
+  const ctx: EditCtx = { editing, shown, move: doMove, canMove, hide: doHide, sizeOf: (id) => sizeOf(layout, id), resize: doResize, grab, drag };
   const stat = stats.data;
   const renderBlock = (id: string): ReactNode => {
     switch (id) {
       case "suggestions": return <Suggestions today={today} />;
       case "nowplaying": return <NowPlayingBand />;
+      case "continue": return <ContinuePanel today={today} />;
+      case "rhythm": return <RhythmPanel today={today} />;
+      case "kpis": return <KpiPanel />;
+      case "achievements": return <AchievementsPanel today={today} />;
+      case "deal": return <DealPanel />;
       case "sessions": return <SessionsPanel today={stats.data?.today} />;
       case "comingsoon": return <ComingSoon today={today} />;
       default: {
@@ -263,6 +275,10 @@ export function DashboardPage() {
       {segments(shown).map((seg) => {
         const key = seg.ids[0]!;
         if (seg.kind === "block") return <Fragment key={key}><Frame id={key} ctx={ctx}>{renderBlock(key)}</Frame></Fragment>;
+        if (seg.kind === "hub")
+          return (
+            <HubRun key={key} ids={seg.ids} ctx={ctx} render={renderBlock} />
+          );
         if (seg.kind === "mid")
           return stats.isError ? (
             <ErrorState key={key} error={stats.error} retry={() => void stats.refetch()} />
@@ -294,6 +310,19 @@ function MidRun({ ids, stats, year, ctx }: { ids: string[]; stats: Dashboard | u
       ) : null}
     </div>
   );
+}
+
+/** The hub: a wide column and a narrow one side by side (stacked on a narrow screen). */
+function HubRun({ ids, ctx, render }: { ids: string[]; ctx: EditCtx; render: (id: string) => ReactNode }) {
+  const main = ids.filter((id) => PANEL_BY_ID.get(id)?.col !== "side");
+  const side = ids.filter((id) => PANEL_BY_ID.get(id)?.col === "side");
+  const col = (name: string, list: string[]) =>
+    list.length ? (
+      <div className={`hub-col hub-${name}`}>
+        {list.map((id) => <Frame key={id} id={id} ctx={ctx}>{render(id)}</Frame>)}
+      </div>
+    ) : null;
+  return <div className={`home-hub${main.length && side.length ? "" : " one"}`}>{col("main", main)}{col("side", side)}</div>;
 }
 
 function LowerSkeleton() {

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ActivitySection, AboutSection } from "../components/settings/ActivityAbout.tsx";
 import { SourcesSection } from "../components/settings/SourcesSection.tsx";
+import { AppearanceSection } from "../components/settings/AppearanceSection.tsx";
 import { ArtSection } from "../components/settings/ArtSection.tsx";
 import { NotificationsSection } from "../components/settings/NotificationsSection.tsx";
 import { PricesSection } from "../components/settings/PricesSection.tsx";
@@ -14,6 +15,7 @@ import { useSettings } from "../lib/queries.ts";
 import "../styles/settings.css";
 
 const NAV = [
+  ["appearance", "Appearance"],
   ["goals", "Goals and pace"],
   ["pick", "Pick score"],
   ["bands", "Bands and eras"],
@@ -95,6 +97,7 @@ export function SettingsPage() {
               ))}
             </nav>
             <div className="st-body">
+              <AppearanceSection />
               <GoalsSection s={q.data!} />
               <PickScoreSection s={q.data!} />
               <BandsSection s={q.data!} />

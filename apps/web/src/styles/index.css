@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "./design.css";
 @import "./components.css";
+@import "./midnight.css";
 
 /* Let Tailwind utilities use the design tokens (e.g. text-text2, bg-panel). */
 @theme inline {

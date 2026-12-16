@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultLayout, isVisible, moveShown, moveTo, parseLayout, setShown, setSize, sizeOf } from "./layout.ts";
+import { defaultLayout, isVisible, layoutKey, moveShown, moveTarget, moveTo, parseLayout, setShown, setSize, sizeOf } from "./layout.ts";
 import { PANELS } from "./panels.ts";
 
 describe("dashboard layout", () => {
@@ -56,5 +56,35 @@ describe("dashboard layout", () => {
     expect(b.order).toHaveLength(l.order.length);
     expect(moveTo(l, "facts", "facts", true)).toBe(l);
     expect(moveTo(l, "suggestions", "nowplaying", false)).toBe(l);
+  });
+});
+
+describe("dashboard layout per style", () => {
+  it("keeps Classic's default exactly as it was, with the hub panels off", () => {
+    const l = defaultLayout();
+    expect(l.vis).toEqual({});
+    for (const id of ["continue", "rhythm", "kpis", "achievements", "deal"]) expect(isVisible(l, id)).toBe(false);
+    expect(isVisible(l, "nowplaying")).toBe(true);
+    expect(isVisible(l, "upnext")).toBe(true);
+  });
+  it("starts Midnight on the hub and leaves out what it replaces", () => {
+    const l = defaultLayout(PANELS, "midnight");
+    for (const id of ["continue", "rhythm", "kpis", "achievements", "deal"]) expect(isVisible(l, id)).toBe(true);
+    for (const id of ["nowplaying", "finished", "backlog", "upnext"]) expect(isVisible(l, id)).toBe(false);
+    expect(isVisible(l, "goal")).toBe(true);
+    expect(parseLayout(null, PANELS, "midnight")).toEqual(l);
+  });
+  it("keeps one key per style, and Classic's key is unchanged", () => {
+    expect(layoutKey("classic")).toBe("gt.dashboard.layout");
+    expect(layoutKey("midnight")).not.toBe(layoutKey("classic"));
+  });
+  it("moves a hub panel only within its own column", () => {
+    const l = defaultLayout(PANELS, "midnight");
+    const group = (id: string) => { const d = PANELS.find((p) => p.id === id); return d?.kind === "hub" ? `hub-${d.col}` : "flow"; };
+    expect(moveTarget(l, "rhythm", -1, group)).toBe("continue");
+    expect(moveTarget(l, "rhythm", 1, group)).toBeUndefined();
+    expect(moveTarget(l, "kpis", -1, group)).toBeUndefined();
+    expect(moveTarget(l, "kpis", 1, group)).toBe("achievements");
+    expect(moveShown(l, "kpis", 1, group).order.indexOf("kpis")).toBeGreaterThan(moveShown(l, "kpis", 1, group).order.indexOf("achievements"));
   });
 });

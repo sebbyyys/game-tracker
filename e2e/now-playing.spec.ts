@@ -24,6 +24,7 @@ const undo: number[] = [];
 
 test.beforeEach(async ({ page }) => {
   undo.length = 0;
+  await page.addInitScript(() => localStorage.setItem("gt-style", "classic")); // the dashboard band is Classic's
   page.on("response", async (r) => {
     if (r.request().method() === "GET" || !/\/api\//.test(r.url()) || /\/undo$/.test(r.url()) || !r.ok()) return;
     try {

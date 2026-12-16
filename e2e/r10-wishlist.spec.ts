@@ -20,28 +20,46 @@ const offer = (store: string, priceMinor: number, kind: "retail" | "keyshop" = "
 const MANY = [offer("Steam", 1749, "retail", 50), offer("GOG", 2099, "retail", 40), offer("CDKeys", 1399, "keyshop", null, "itad"), offer("GG.deals key shops", 1249, "keyshop")];
 
 type Patch = { year?: number | null; releaseDate?: string | null; releaseNote?: string | null; earlyAccess?: boolean; none?: boolean; stores?: ReturnType<typeof offer>[] };
-/** By game id (the dev data's wishlist): unreleased ones lose their price, a few get several stores. */
-const PATCH: Record<number, Patch> = {
-  91: { year: NEXT, releaseDate: `${NEXT}-03-27`, none: true }, // date announced
-  66: { year: NEXT, releaseDate: `${NEXT}-01-15`, none: true }, // date announced, sooner than 91
-  7: { year: NEXT, releaseDate: null, releaseNote: `Q2 ${NEXT}`, none: true }, // only a quarter: coming soon
-  105: { year: null, releaseDate: null, releaseNote: "To be announced", none: true }, // no year: coming soon, decade unknown
-  96: { year: new Date().getFullYear(), releaseDate: null, earlyAccess: true }, // early access, priced like any other game
-  115: { year: 2025, releaseDate: "2025-09-25", stores: MANY },
-  109: { year: 2008, releaseDate: null },
-  117: { year: 2010, releaseDate: null },
+/** Roles are handed to the real wishlist items by position (sorted by id), so the spec works on any dev data. */
+const ROLES = ["late", "soonest", "quarter", "tba", "early", "many", "y2008", "y2010"] as const;
+type Role = (typeof ROLES)[number];
+const PATCH: Record<Role, Patch> = {
+  late: { year: NEXT, releaseDate: `${NEXT}-03-27`, none: true }, // date announced
+  soonest: { year: NEXT, releaseDate: `${NEXT}-01-15`, none: true }, // date announced, sooner than "late"
+  quarter: { year: NEXT, releaseDate: null, releaseNote: `Q2 ${NEXT}`, none: true }, // only a quarter: coming soon
+  tba: { year: null, releaseDate: null, releaseNote: "To be announced", none: true }, // no year: coming soon, decade unknown
+  early: { year: new Date().getFullYear(), releaseDate: null, earlyAccess: true }, // early access, priced like any other game
+  many: { year: 2025, releaseDate: "2025-09-25", stores: MANY },
+  y2008: { year: 2008, releaseDate: null },
+  y2010: { year: 2010, releaseDate: null },
 };
+/** Filled in by the mock: the id (and title) of the item playing each role. */
+const ROLE = {} as Record<Role, number> & { manyTitle: string };
 
 async function mock(page: Page, keyshops = true) {
   await page.route("**/api/wishlist", async (route) => {
     if (route.request().method() !== "GET") return route.continue();
     const res = await route.fetch();
     const body = await res.json();
-    for (const it of body.items as { id: number; year: number | null; releaseDate: string | null; price: Record<string, unknown> }[]) {
-      const p = PATCH[it.id];
+    const items = (body.items as { id: number; title: string; year: number | null; releaseDate: string | null; price: Record<string, unknown> }[]).slice().sort((a, b) => a.id - b.id);
+    const byId = new Map<number, Patch>();
+    ROLES.forEach((r, i) => {
+      const it = items[i];
+      if (!it) return;
+      ROLE[r] = it.id;
+      if (r === "many") ROLE.manyTitle = it.title;
+      byId.set(it.id, PATCH[r]);
+    });
+    let k = 0;
+    for (const it of items) {
+      const p = byId.get(it.id);
       it.releaseDate = null;
       Object.assign(it, { releaseNote: null, earlyAccess: null });
-      if (!p) continue;
+      if (!p) {
+        // Everything else is plainly "out now": fixed years (one in the 2010s, the rest recent) and whatever real price it has.
+        it.year = k++ === 0 ? 2019 : 2023;
+        continue;
+      }
       if (p.releaseNote !== undefined) Object.assign(it, { releaseNote: p.releaseNote });
       if (p.earlyAccess !== undefined) Object.assign(it, { earlyAccess: p.earlyAccess });
       if (p.year !== undefined) it.year = p.year;
@@ -105,15 +123,15 @@ test("Date announced shows the date and how far away, soonest first; Coming soon
   await mock(page);
   await open(page);
   const cells = (id: number) => page.locator(`tr[data-id="${id}"] td.n`).first();
-  await expect(cells(66)).toContainText(`15 Jan ${NEXT}`);
-  await expect(cells(66)).toContainText(/in \d+ (days|weeks|months|years)|tomorrow|today/);
-  await expect(cells(7)).toHaveText(`Q2 ${NEXT}`);
-  await expect(cells(105)).toHaveText("TBA");
-  await expect(cells(96)).toHaveText(String(new Date().getFullYear()));
+  await expect(cells(ROLE.soonest)).toContainText(`15 Jan ${NEXT}`);
+  await expect(cells(ROLE.soonest)).toContainText(/in \d+ (days|weeks|months|years)|tomorrow|today/);
+  await expect(cells(ROLE.quarter)).toHaveText(`Q2 ${NEXT}`);
+  await expect(cells(ROLE.tba)).toHaveText("TBA");
+  await expect(cells(ROLE.early)).toHaveText(String(new Date().getFullYear()));
   // Default sort: the soonest announced date comes first inside its section.
   const ids = await rows(page).evaluateAll((trs) => trs.map((tr) => Number(tr.getAttribute("data-id"))));
-  expect(ids.indexOf(66)).toBeLessThan(ids.indexOf(91));
-  expect(ids.indexOf(66)).toBe(ids.indexOf(96) + 1);
+  expect(ids.indexOf(ROLE.soonest)).toBeLessThan(ids.indexOf(ROLE.late));
+  expect(ids.indexOf(ROLE.soonest)).toBe(ids.indexOf(ROLE.early) + 1);
   // An explicit sort by another column wins: sorting by title descending still keeps sections, ordered by that column.
   await page.getByRole("button", { name: /^Released/ }).click();
   await expect(page.locator("button.grp-btn")).toHaveCount(4);
@@ -122,8 +140,8 @@ test("Date announced shows the date and how far away, soonest first; Coming soon
 test("early access games are priced, not Not out yet", async ({ page }) => {
   await mock(page);
   await open(page, "table", "none");
-  await expect(page.locator('tr[data-id="96"]')).not.toContainText("Not out yet");
-  await expect(page.locator('tr[data-id="96"] .wl-price')).toBeVisible();
+  await expect(page.locator(`tr[data-id="${ROLE.early}"]`)).not.toContainText("Not out yet");
+  await expect(page.locator(`tr[data-id="${ROLE.early}"] .wl-price`)).toBeVisible();
 });
 
 test("sorting applies inside each section", async ({ page }) => {
@@ -157,7 +175,7 @@ test("the decade filter narrows the list", async ({ page }) => {
   await open(page, "table", "none");
   const chips = page.getByRole("group", { name: "Filter by decade" });
   await chips.getByRole("button", { name: /^2010s/ }).click();
-  await expect(rows(page)).toHaveCount(2); // Red Dead Redemption (2010) and Remnant: From the Ashes (2019)
+  await expect(rows(page)).toHaveCount(2); // the mocked 2010 and 2019 items
   await expect(page.locator("table.sheet tbody tr[data-id] .ttl .t").first()).toBeVisible();
   await chips.getByRole("button", { name: "All" }).click();
   await expect(rows(page)).toHaveCount(14);
@@ -176,16 +194,16 @@ test("a gallery card shows one price, and sections work there too", async ({ pag
   await mock(page);
   await open(page, "gallery");
   await expect(heads(page)).toHaveCount(4);
-  const card = page.locator('.gl-card[data-id="115"]');
+  const card = page.locator(`.gl-card[data-id="${ROLE.many}"]`);
   await expect(card.locator(".wl-price")).toHaveCount(1);
   await expect(card.locator(".wl-price")).toHaveText("£12.49");
   await expect(card.locator(".wl-cut")).toBeVisible();
   await expect(card.locator(".wl-gstore")).toHaveText("Steam");
   await expect(card.locator(".wl-shownoffer")).toHaveCount(0);
-  await expect(page.locator('.gl-card[data-id="91"]')).toContainText("Not out yet");
-  await expect(page.locator('.gl-card[data-id="91"]')).toContainText(`27 Mar ${NEXT}`);
-  await expect(page.locator('.gl-card[data-id="7"]')).toContainText(`Q2 ${NEXT}`);
-  await expect(page.locator('.gl-card[data-id="105"]')).toContainText("TBA");
+  await expect(page.locator(`.gl-card[data-id="${ROLE.late}"]`)).toContainText("Not out yet");
+  await expect(page.locator(`.gl-card[data-id="${ROLE.late}"]`)).toContainText(`27 Mar ${NEXT}`);
+  await expect(page.locator(`.gl-card[data-id="${ROLE.quarter}"]`)).toContainText(`Q2 ${NEXT}`);
+  await expect(page.locator(`.gl-card[data-id="${ROLE.tba}"]`)).toContainText("TBA");
   await heads(page).nth(0).click();
   await expect(page.locator(".gl-card")).toHaveCount(5);
 });
@@ -193,7 +211,7 @@ test("a gallery card shows one price, and sections work there too", async ({ pag
 test("the drawer lists every store, the key-shop line and a compare link", async ({ page }) => {
   await mock(page);
   await open(page, "table", "none");
-  await page.locator('tr[data-id="115"] .ttl .t').click();
+  await page.locator(`tr[data-id="${ROLE.many}"] .ttl .t`).click();
   const list = page.getByRole("list", { name: "Prices at every store" });
   await expect(list.getByRole("listitem")).toHaveCount(4);
   await expect(list).toContainText("Steam");
@@ -208,7 +226,7 @@ test("the drawer lists every store, the key-shop line and a compare link", async
 test("without a GG.deals key the drawer says how to add one", async ({ page }) => {
   await mock(page, false);
   await open(page, "table", "none");
-  await page.locator('tr[data-id="109"] .ttl .t').click();
+  await page.locator(`tr[data-id="${ROLE.y2008}"] .ttl .t`).click();
   const hint = page.locator(".wl-pb .wl-sl-hint");
   await expect(hint).toContainText("Add a GG.deals key to see key-shop prices");
   await expect(hint.getByRole("link", { name: "Add a GG.deals key" })).toHaveAttribute("href", /\/settings#sources$/);
@@ -217,7 +235,7 @@ test("without a GG.deals key the drawer says how to add one", async ({ page }) =
 test("a table row expands to list every store", async ({ page }) => {
   await mock(page);
   await open(page, "table", "none");
-  const btn = page.getByRole("button", { name: "Show every store price for Hades II" });
+  const btn = page.getByRole("button", { name: `Show every store price for ${ROLE.manyTitle}` });
   await expect(btn).toHaveAttribute("aria-expanded", "false");
   await btn.click();
   await expect(btn).toHaveAttribute("aria-expanded", "true");
