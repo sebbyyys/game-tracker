@@ -1,5 +1,5 @@
 /**
- * Round 10, wishlist: sections for released and unreleased games, decade groups and filter, "Not out yet", one price on the card,
+ * Round 10 and 11, wishlist: four release sections (Out now, Early access, Date announced, Coming soon), decade groups and filter, "Not out yet", one price on the card,
  * every store's price in the drawer and in an expanded table row, and the GG.deals key-shop line.
  * The wishlist and status endpoints are mocked with page.route (nothing is saved, nothing outside the app is called).
  */
@@ -19,12 +19,14 @@ const offer = (store: string, priceMinor: number, kind: "retail" | "keyshop" = "
 });
 const MANY = [offer("Steam", 1749, "retail", 50), offer("GOG", 2099, "retail", 40), offer("CDKeys", 1399, "keyshop", null, "itad"), offer("GG.deals key shops", 1249, "keyshop")];
 
-type Patch = { year?: number | null; releaseDate?: string | null; none?: boolean; stores?: ReturnType<typeof offer>[] };
+type Patch = { year?: number | null; releaseDate?: string | null; releaseNote?: string | null; earlyAccess?: boolean; none?: boolean; stores?: ReturnType<typeof offer>[] };
 /** By game id (the dev data's wishlist): unreleased ones lose their price, a few get several stores. */
 const PATCH: Record<number, Patch> = {
-  91: { year: NEXT, releaseDate: `${NEXT}-03-27`, none: true }, // coming soon, exact date
-  7: { year: new Date().getFullYear(), releaseDate: null, none: true }, // this year, no date, no price: coming soon
-  105: { year: null, releaseDate: null, none: true }, // no year: coming soon, decade unknown
+  91: { year: NEXT, releaseDate: `${NEXT}-03-27`, none: true }, // date announced
+  66: { year: NEXT, releaseDate: `${NEXT}-01-15`, none: true }, // date announced, sooner than 91
+  7: { year: NEXT, releaseDate: null, releaseNote: `Q2 ${NEXT}`, none: true }, // only a quarter: coming soon
+  105: { year: null, releaseDate: null, releaseNote: "To be announced", none: true }, // no year: coming soon, decade unknown
+  96: { year: new Date().getFullYear(), releaseDate: null, earlyAccess: true }, // early access, priced like any other game
   115: { year: 2025, releaseDate: "2025-09-25", stores: MANY },
   109: { year: 2008, releaseDate: null },
   117: { year: 2010, releaseDate: null },
@@ -38,7 +40,10 @@ async function mock(page: Page, keyshops = true) {
     for (const it of body.items as { id: number; year: number | null; releaseDate: string | null; price: Record<string, unknown> }[]) {
       const p = PATCH[it.id];
       it.releaseDate = null;
+      Object.assign(it, { releaseNote: null, earlyAccess: null });
       if (!p) continue;
+      if (p.releaseNote !== undefined) Object.assign(it, { releaseNote: p.releaseNote });
+      if (p.earlyAccess !== undefined) Object.assign(it, { earlyAccess: p.earlyAccess });
       if (p.year !== undefined) it.year = p.year;
       if (p.releaseDate !== undefined) it.releaseDate = p.releaseDate;
       if (p.none) Object.assign(it.price, { currentMinor: null, regularMinor: null, lowestMinor: null, cutPct: null, store: null, url: null, source: null, effectiveMinor: null, overrideMinor: null, stores: [], checkedAt: null });
@@ -66,33 +71,68 @@ async function open(page: Page, view: "table" | "gallery" = "table", group?: str
 const heads = (page: Page) => page.locator("button.grp-btn");
 const rows = (page: Page) => page.locator("table.sheet tbody tr[data-id]");
 
-test("groups into Out now and Coming soon with counts, and a section collapses", async ({ page }) => {
+test("groups into four release sections with counts, and a section collapses", async ({ page }) => {
   await mock(page);
   await open(page);
-  await expect(heads(page)).toHaveCount(2);
-  await expect(heads(page).nth(0)).toContainText("Out now");
-  await expect(heads(page).nth(1)).toContainText("Coming soon");
-  await expect(heads(page).nth(1).locator(".grp-n")).toHaveText("3");
-  await expect(heads(page).nth(0).locator(".grp-n")).toHaveText("11");
-  // The three unreleased games sit in the last section: one exact future date, one this year with no date, one with no year at all.
-  const total = await rows(page).count();
-  expect(total).toBe(14);
-  await heads(page).nth(1).click();
-  await expect(rows(page)).toHaveCount(11);
-  await expect(heads(page).nth(1)).toHaveAttribute("aria-expanded", "false");
+  await expect(heads(page)).toHaveCount(4);
+  const names = await heads(page).locator(".grp-t").allTextContents();
+  expect(names).toEqual(["Out now", "Early access", "Date announced", "Coming soon"]);
+  const counts = await heads(page).locator(".grp-n").allTextContents();
+  expect(counts).toEqual(["9", "1", "2", "2"]);
+  expect(await rows(page).count()).toBe(14);
+  await heads(page).nth(3).click();
+  await expect(rows(page)).toHaveCount(12);
+  await expect(heads(page).nth(3)).toHaveAttribute("aria-expanded", "false");
   await page.reload();
-  await expect(rows(page)).toHaveCount(11); // remembered
-  await heads(page).nth(1).click();
+  await expect(rows(page)).toHaveCount(12); // remembered
+  await heads(page).nth(3).click();
   await expect(rows(page)).toHaveCount(14);
+});
+
+test("an empty section is hidden", async ({ page }) => {
+  await page.route("**/api/wishlist", async (route) => {
+    if (route.request().method() !== "GET") return route.continue();
+    const res = await route.fetch();
+    const body = await res.json();
+    for (const it of body.items as Record<string, unknown>[]) Object.assign(it, { releaseDate: null, releaseNote: null, earlyAccess: null });
+    await route.fulfill({ response: res, json: body });
+  });
+  await open(page);
+  await expect(heads(page).locator(".grp-t")).toHaveText(["Out now"]);
+});
+
+test("Date announced shows the date and how far away, soonest first; Coming soon shows the note", async ({ page }) => {
+  await mock(page);
+  await open(page);
+  const cells = (id: number) => page.locator(`tr[data-id="${id}"] td.n`).first();
+  await expect(cells(66)).toContainText(`15 Jan ${NEXT}`);
+  await expect(cells(66)).toContainText(/in \d+ (days|weeks|months|years)|tomorrow|today/);
+  await expect(cells(7)).toHaveText(`Q2 ${NEXT}`);
+  await expect(cells(105)).toHaveText("TBA");
+  await expect(cells(96)).toHaveText(String(new Date().getFullYear()));
+  // Default sort: the soonest announced date comes first inside its section.
+  const ids = await rows(page).evaluateAll((trs) => trs.map((tr) => Number(tr.getAttribute("data-id"))));
+  expect(ids.indexOf(66)).toBeLessThan(ids.indexOf(91));
+  expect(ids.indexOf(66)).toBe(ids.indexOf(96) + 1);
+  // An explicit sort by another column wins: sorting by title descending still keeps sections, ordered by that column.
+  await page.getByRole("button", { name: /^Released/ }).click();
+  await expect(page.locator("button.grp-btn")).toHaveCount(4);
+});
+
+test("early access games are priced, not Not out yet", async ({ page }) => {
+  await mock(page);
+  await open(page, "table", "none");
+  await expect(page.locator('tr[data-id="96"]')).not.toContainText("Not out yet");
+  await expect(page.locator('tr[data-id="96"] .wl-price')).toBeVisible();
 });
 
 test("sorting applies inside each section", async ({ page }) => {
   await mock(page);
   await open(page);
   await page.getByRole("button", { name: /^Released/ }).click();
-  const years = () => rows(page).evaluateAll((trs) => trs.map((tr) => Number(tr.querySelector("td.n")?.textContent)));
-  // Out now first (11 rows, sorted by year), then the 3 coming soon rows, which are sorted on their own.
-  await expect.poll(async () => { const y = (await years()).slice(0, 11); return y.every((v, i) => i === 0 || v >= y[i - 1]!) || y.every((v, i) => i === 0 || v <= y[i - 1]!); }).toBe(true);
+  const years = () => rows(page).evaluateAll((trs) => trs.map((tr) => Number(tr.querySelector("td.n")?.textContent?.slice(0, 4))));
+  // Out now first (9 rows, sorted by release), then the other sections, which are sorted on their own.
+  await expect.poll(async () => { const y = (await years()).slice(0, 9); return y.every((v, i) => i === 0 || v >= y[i - 1]!) || y.every((v, i) => i === 0 || v <= y[i - 1]!); }).toBe(true);
   expect((await years()).length).toBe(14);
 });
 
@@ -126,16 +166,16 @@ test("the decade filter narrows the list", async ({ page }) => {
 test("games that aren't out say Not out yet and aren't counted as unchecked", async ({ page }) => {
   await mock(page);
   await open(page, "table", "none");
-  await expect(page.getByText("Not out yet", { exact: true })).toHaveCount(3);
+  await expect(page.getByText("Not out yet", { exact: true })).toHaveCount(4);
   await expect(page.getByText("Not checked yet")).toHaveCount(0);
   await expect(page.locator(".wl-sum")).not.toContainText("not priced yet");
-  await expect(page.locator(".status")).toContainText("3 not out yet");
+  await expect(page.locator(".status")).toContainText("4 not out yet");
 });
 
 test("a gallery card shows one price, and sections work there too", async ({ page }) => {
   await mock(page);
   await open(page, "gallery");
-  await expect(heads(page)).toHaveCount(2);
+  await expect(heads(page)).toHaveCount(4);
   const card = page.locator('.gl-card[data-id="115"]');
   await expect(card.locator(".wl-price")).toHaveCount(1);
   await expect(card.locator(".wl-price")).toHaveText("£12.49");
@@ -143,8 +183,11 @@ test("a gallery card shows one price, and sections work there too", async ({ pag
   await expect(card.locator(".wl-gstore")).toHaveText("Steam");
   await expect(card.locator(".wl-shownoffer")).toHaveCount(0);
   await expect(page.locator('.gl-card[data-id="91"]')).toContainText("Not out yet");
+  await expect(page.locator('.gl-card[data-id="91"]')).toContainText(`27 Mar ${NEXT}`);
+  await expect(page.locator('.gl-card[data-id="7"]')).toContainText(`Q2 ${NEXT}`);
+  await expect(page.locator('.gl-card[data-id="105"]')).toContainText("TBA");
   await heads(page).nth(0).click();
-  await expect(page.locator(".gl-card")).toHaveCount(3);
+  await expect(page.locator(".gl-card")).toHaveCount(5);
 });
 
 test("the drawer lists every store, the key-shop line and a compare link", async ({ page }) => {

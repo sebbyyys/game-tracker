@@ -1,0 +1,17 @@
+/* Ongoing games: badge, filter, suggestion line and dialog, drawer callout. */
+.mk.tag.ongoing { border-color: color-mix(in srgb, var(--h-play) 40%, transparent); background: var(--t-play); color: var(--text); }
+.kind-seg button { white-space: nowrap; }
+.ong-note { display: flex; align-items: center; gap: var(--s-2); margin: 0 0 var(--s-3); padding: var(--s-2) var(--s-3); border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--text2); font-size: var(--fs-sm); }
+.ong-note > span { min-width: 0; }
+.ong-note .ibtn2 { margin-left: auto; }
+.ong-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-2); }
+.ong-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: var(--s-2); padding: var(--s-2) 0; border-bottom: 1px solid var(--line); }
+.ong-list li:last-child { border-bottom: 0; }
+.ong-t { display: grid; gap: 2px; min-width: 0; }
+.ong-list .btn { white-space: nowrap; width: auto; }
+@media (max-width: 600px) { .ong-list li { grid-template-columns: 1fr 1fr; } .ong-t { grid-column: 1 / -1; } }
+.ong-t .muted { font-size: var(--fs-xs); }
+.dw-ongoing .hint { margin-left: 24px; }
+.dw-hint { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); flex-wrap: wrap; padding: var(--s-3); border: 1px solid var(--line); border-radius: 8px; background: var(--inset); font-size: var(--fs-sm); }
+.dw-hint p { margin: 0; display: flex; align-items: center; gap: var(--s-2); min-width: 0; }
+.dw-hint-acts { display: flex; gap: var(--s-2); }

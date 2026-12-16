@@ -11,6 +11,8 @@ export interface SavedView {
   name: string;
   q: string;
   own: "all" | "owned" | "wishlist";
+  /** All, finishable or ongoing games; older saved views have none (= all). */
+  kind?: "all" | "finishable" | "ongoing";
   tags: string[];
   filters: Record<string, string[]>;
   sort: { id: string; desc: boolean } | null;
@@ -110,7 +112,7 @@ export function SavedViewsButton({
         open={dlg === "save"}
         onClose={() => setDlg(null)}
         title="Save current view"
-        sub="Remembers the search, scope, tags, filters and sort. Using an existing name replaces that view."
+        sub="Remembers the search, scope, ongoing filter, tags, filters and sort. Using an existing name replaces that view."
         onSubmit={save}
         footer={
           <>

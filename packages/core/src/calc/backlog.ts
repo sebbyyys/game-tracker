@@ -32,8 +32,10 @@ export interface BacklogRow {
 export const isBacklog = (g: Game): boolean => g.status === "backlog";
 /** Backlog game the user doesn't own yet. */
 export const isWishlist = (g: Game): boolean => g.status === "backlog" && !g.owned;
-/** Owned backlog game: the only kind that gets a pick score. */
-export const isPickEligible = (g: Game): boolean => g.status === "backlog" && g.owned;
+/** Owned backlog game that can be finished: the only kind that gets a pick score. Ongoing games never finish, so they are left out. */
+export const isPickEligible = (g: Game): boolean => g.status === "backlog" && g.owned && !g.ongoing;
+/** A game you marked as never finishing; it stays out of totals, time to clear and picks. */
+export const isOngoing = (g: Pick<Game, "ongoing">): boolean => g.ongoing === true;
 
 /**
  * The bucket with the greatest `fromHours` ≤ main hours; null when main is null

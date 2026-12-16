@@ -236,3 +236,8 @@ a.wl-offer:hover .wl-price { text-decoration: underline; text-underline-offset: 
 }
 .wl-page .sheet tbody .xrow td { text-align: left; padding: var(--s-3) var(--s-4) var(--s-4) var(--s-5); }
 .gl-f .wl-cut { height: 18px; }
+
+/* Released cell: an announced date with how far away it is, and the date or note on gallery cards. */
+.wl-rel2 { display: inline-flex; flex-direction: column; align-items: flex-end; line-height: 1.25; }
+.wl-rel-sub { color: var(--text3); font-size: var(--fs-xs); }
+.wl-gdate { color: var(--text2); font-size: var(--fs-sm); }

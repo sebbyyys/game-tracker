@@ -97,6 +97,16 @@ export interface Game {
   deckStatus: "verified" | "playable" | "unsupported" | "unknown" | null;
   /** Last ProtonDB / Steam Deck lookup (ISO timestamp); null = never. */
   compatCheckedAt: string | null;
+  /** Your mark for a game that never ends (an online or live-service game). Ongoing games are left out of backlog totals and "time left". */
+  ongoing: boolean;
+  /** Why Steam suggests marking it ongoing (e.g. "Free to play, Online PvP"); null = no suggestion or not checked. */
+  ongoingHint: string | null;
+  /** You accepted or dismissed the suggestion; the hint is hidden afterwards. */
+  ongoingReviewed: boolean;
+  /** Steam lists it as Early Access; null = not checked. */
+  earlyAccess: boolean | null;
+  /** Steam's release text when there is no exact day ("Q2 2027", "Coming soon"); null otherwise. */
+  releaseNote: string | null;
 }
 
 export interface Playthrough {

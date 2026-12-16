@@ -8,7 +8,7 @@ import { useViewPref, ViewSwitcher, type GalleryConfig } from "../components/vie
 import { AddSearch } from "../components/wishlist/AddSearch.tsx";
 import { CheckedCell, CutChip, LowestCell, OfferCell, PriceCell, ShownOffers, StoreCell } from "../components/wishlist/cells.tsx";
 import { StoreList } from "../components/wishlist/StoreList.tsx";
-import { decadeOf, GROUP_LABEL, isNotOutYet, releaseStatus, sortDecades, STATUS_ORDER, statusLabel, type GroupBy } from "../components/wishlist/release.ts";
+import { decadeOf, GROUP_LABEL, isNotOutYet, releaseSection, releaseSortKey, releaseText, sectionLabel, sortDecades, STATUS_ORDER, titleSortKey, type GroupBy } from "../components/wishlist/release.ts";
 import { TargetDialog } from "../components/wishlist/TargetEditor.tsx";
 import { EditPriceDialog } from "../components/wishlist/EditPriceDialog.tsx";
 import { formatMinor, formatTotals, sumByCurrency } from "../components/wishlist/price.ts";
@@ -53,6 +53,30 @@ const readCollapsed = (): Set<string> => {
     return new Set();
   }
 };
+/** What the Released cell shows. */
+function ReleasedCell({ item }: { item: WishlistItem }) {
+  const { text, relative, full } = releaseText(item);
+  if (!text) return dash;
+  return relative ? (
+    <span className="wl-rel2" title={full ?? undefined}>
+      <span>{text}</span> <span className="wl-rel-sub">{relative}</span>
+    </span>
+  ) : (
+    <span title={full ?? undefined}>{text}</span>
+  );
+}
+
+/** Gallery and phone cards: the date or note for games that aren't plain "out" with a year. */
+function ReleaseNote({ item }: { item: WishlistItem }) {
+  if (releaseSection(item) === "out") return null;
+  const { text, relative, full } = releaseText(item);
+  return text ? (
+    <span className="wl-gdate" title={relative ? `Out ${relative}` : (full ?? undefined) /* the card is too narrow to print the distance */}>
+      {text}
+    </span>
+  ) : null;
+}
+
 const save = (k: string, v: string) => {
   try {
     localStorage.setItem(k, v);
@@ -111,7 +135,7 @@ export function WishlistPage() {
     return m;
   }, [items]);
   const search = useMemo(() => (activeDecade ? (r: WishlistItem) => decadeOf(r) === activeDecade : undefined), [activeDecade]);
-  const groupKey = useCallback((r: WishlistItem) => (groupBy === "decade" ? decadeOf(r) : statusLabel(releaseStatus(r))), [groupBy]);
+  const groupKey = useCallback((r: WishlistItem) => (groupBy === "decade" ? decadeOf(r) : sectionLabel(releaseSection(r))), [groupBy]);
   const groups = useMemo<TableGroups<WishlistItem> | undefined>(
     () =>
       groupBy === "none"
@@ -151,7 +175,7 @@ export function WishlistPage() {
         id: "title",
         header: "Title",
         frozen: true,
-        sort: (r) => r.title.toLowerCase(),
+        sort: (r) => titleSortKey(r),
         csv: (r) => r.title,
         cell: (r) => (
           <div className="ttl">
@@ -163,9 +187,9 @@ export function WishlistPage() {
           </div>
         ),
       },
-      { id: "year", header: "Released", sortLabel: "Release year", align: "right", width: 64, hideOnPhone: true, sort: (r) => r.year, csv: (r) => r.year, cell: (r) => r.year ?? dash },
-      { id: "platform", header: "Platform", width: 80, hideOnPhone: true, sort: (r) => r.platform ?? "", csv: (r) => r.platform ?? "", filter: { value: (r) => r.platform ?? "—" }, cell: (r) => r.platform ?? dash },
-      { id: "price", header: "Price", align: "right", width: 156, sort: (r) => r.price.effectiveMinor, csv: (r) => minorCsv(r.price.effectiveMinor, r.price.currency), cell: (r) => <PriceCell item={r} /> },
+      { id: "year", header: "Released", sortLabel: "Release date", align: "right", width: 96, hideOnPhone: true, sort: (r) => releaseSortKey(r), csv: (r) => releaseText(r).text, cell: (r) => <ReleasedCell item={r} /> },
+      { id: "platform", header: "Platform", width: 68, hideOnPhone: true, sort: (r) => r.platform ?? "", csv: (r) => r.platform ?? "", filter: { value: (r) => r.platform ?? "—" }, cell: (r) => r.platform ?? dash },
+      { id: "price", header: "Price", align: "right", width: 128, sort: (r) => r.price.effectiveMinor, csv: (r) => minorCsv(r.price.effectiveMinor, r.price.currency), cell: (r) => <PriceCell item={r} /> },
       ...shown.map(
         (name, i): Column<WishlistItem> => ({
           id: `shown-${i}`,
@@ -180,7 +204,7 @@ export function WishlistPage() {
         }),
       ),
       { id: "cut", header: "Discount", align: "right", width: 96, sort: (r) => (r.price.overrideMinor != null ? null : r.price.cutPct), csv: (r) => (r.price.overrideMinor != null ? null : r.price.cutPct), cell: (r) => <CutChip item={r} /> },
-      { id: "lowest", header: "Lowest ever", align: "right", width: 84, hideOnPhone: true, sort: (r) => r.price.lowestMinor, csv: (r) => minorCsv(r.price.lowestMinor, r.price.currency), cell: (r) => <LowestCell item={r} /> },
+      { id: "lowest", header: "Lowest ever", align: "right", width: 76, hideOnPhone: true, sort: (r) => r.price.lowestMinor, csv: (r) => minorCsv(r.price.lowestMinor, r.price.currency), cell: (r) => <LowestCell item={r} /> },
       ...(shown.length
         ? []
         : [
@@ -195,9 +219,9 @@ export function WishlistPage() {
               cell: (r: WishlistItem) => <StoreCell item={r} />,
             } satisfies Column<WishlistItem>,
           ]),
-      { id: "checked", header: "Last checked", sortLabel: "Last checked", width: 88, hideOnPhone: true, sort: (r) => r.price.checkedAt, csv: (r) => r.price.checkedAt, cell: (r) => <CheckedCell item={r} /> },
+      { id: "checked", header: "Last checked", sortLabel: "Last checked", width: 92, hideOnPhone: true, sort: (r) => r.price.checkedAt, csv: (r) => r.price.checkedAt, cell: (r) => <CheckedCell item={r} /> },
       { id: "main", header: "Main", sortLabel: "Main story length", align: "right", width: 72, hideOnPhone: true, sort: (r) => known(r.hltbMainMin), csv: (r) => (known(r.hltbMainMin) == null ? "" : formatDuration(r.hltbMainMin!)), cell: (r) => fmtLen(r.hltbMainMin) },
-      { id: "added", header: "Added", sortLabel: "Date added", align: "right", width: 108, hideOnPhone: true, sort: (r) => r.addedOn, csv: (r) => r.addedOn, cell: (r) => niceDate(r.addedOn) ?? dash },
+      { id: "added", header: "Added", sortLabel: "Date added", align: "right", width: 92, hideOnPhone: true, sort: (r) => r.addedOn, csv: (r) => r.addedOn, cell: (r) => niceDate(r.addedOn) ?? dash },
       {
         id: "actions",
         header: "",
@@ -225,6 +249,7 @@ export function WishlistPage() {
       title: (r) => r.title,
       facts: (r) => (
         <>
+          <ReleaseNote item={r} />
           <PriceCell item={r} compact />
           <CutChip item={r} />
           {r.price.store && r.price.effectiveMinor != null && r.price.overrideMinor == null ? <span className="wl-gstore">{r.price.store}</span> : null}
@@ -245,6 +270,7 @@ export function WishlistPage() {
         </button>
         <Kebab item={r} onOpen={openMenu} />
         <div className="bc-facts wl-facts">
+          <ReleaseNote item={r} />
           <PriceCell item={r} />
           <CutChip item={r} />
           {r.price.store && !shown.length ? <span>{r.price.store}</span> : null}

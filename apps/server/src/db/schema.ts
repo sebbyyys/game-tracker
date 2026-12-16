@@ -93,6 +93,18 @@ export const games = pgTable(
     deckStatus: text("deck_status"),
     /** Last ProtonDB / Steam Deck lookup; null = never. */
     compatCheckedAt: timestamp("compat_checked_at", { withTimezone: true }),
+    /** Your mark for a game that never finishes (online / live service). Left out of backlog totals and time left. */
+    ongoing: boolean("ongoing").notNull().default(false),
+    /** Why Steam suggests marking it ongoing (e.g. "Free to play, Online PvP"); null = no suggestion or not checked. */
+    ongoingHint: text("ongoing_hint"),
+    /** You accepted or dismissed the suggestion; the hint is hidden afterwards. */
+    ongoingReviewed: boolean("ongoing_reviewed").notNull().default(false),
+    /** Steam genre "Early Access" (id 70) is present; null = not checked. */
+    earlyAccess: boolean("early_access"),
+    /** Steam's release text when there is no exact day ("Q2 2027", "Coming soon"); null otherwise. */
+    releaseNote: text("release_note"),
+    /** When the Steam store extras (early access, release note, ongoing hint) were last read; null = never. */
+    steamExtrasCheckedAt: timestamp("steam_extras_checked_at", { withTimezone: true }),
     enrichedAt: timestamp("enriched_at", { withTimezone: true }),
     enrichError: text("enrich_error"),
     /** Where the game came from when it wasn't added by hand: 'steam_wishlist' (Steam wishlist sync). Null = added by you. */

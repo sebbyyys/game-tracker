@@ -665,6 +665,9 @@
     }
   ],
   "demoExtras": {
+    "Halo Infinite": {
+      "ongoing": true
+    },
     "Cyberpunk 2077": {
       "price": {
         "store": "Steam",

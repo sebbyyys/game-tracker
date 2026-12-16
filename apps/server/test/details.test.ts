@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { sql } from "drizzle-orm";
 import { undo } from "../src/activity.ts";
 import { exportBackup, restoreBackup } from "../src/backup/json.ts";
-import { DetailsBusyError, DetailsFiller, DetailsOffError, parseSteamDate, primaryGenre, registerDetails } from "../src/enrich/details.ts";
+import { DetailsBusyError, DetailsFiller, DetailsOffError, parseSteamDate, primaryGenre, registerDetails, steamExtras } from "../src/enrich/details.ts";
 import type { FetchLike } from "../src/enrich/sources.ts";
 import { games, activity } from "../src/db/schema.ts";
 import { SteamImporter } from "../src/import/steam.ts";
@@ -76,9 +76,14 @@ function fetcher(w: Web): FetchLike {
   };
 }
 
-const steamEntry = (o: { date?: string; soon?: boolean; genres?: string[]; type?: string }) => ({
+const steamEntry = (o: { date?: string; soon?: boolean; genres?: string[]; type?: string; genreIds?: number[]; categories?: number[] }) => ({
   success: true,
-  data: { type: o.type ?? "game", release_date: { coming_soon: o.soon ?? false, date: o.date ?? "" }, genres: (o.genres ?? []).map((description) => ({ description })) },
+  data: {
+    type: o.type ?? "game",
+    release_date: { coming_soon: o.soon ?? false, date: o.date ?? "" },
+    genres: (o.genres ?? []).map((description, i) => ({ id: String(o.genreIds?.[i] ?? 1), description })),
+    categories: (o.categories ?? []).map((id) => ({ id, description: "x" })),
+  },
 });
 
 const handles: DbHandle[] = [];
@@ -167,7 +172,7 @@ describe("DetailsFiller.fillOne", () => {
   it("skips the Steam store when IGDB filled what Steam would", async () => {
     const w = web({ igdb: [{ id: 12, name: "Celeste", date: "2018-01-25", genres: ["Platform"], steam: 504230 }] });
     const { db, filler } = await setup(w, { igdb: true });
-    const g = await add(db, { title: "Celeste", steamAppId: 504230 });
+    const g = await add(db, { title: "Celeste", steamAppId: 504230, steamExtrasCheckedAt: new Date("2026-01-01T00:00:00Z") });
     await filler.fillOne(g.id);
     expect(w.requests.some((u) => u.includes("appdetails"))).toBe(false);
     expect((await get(db, g.id)).genre).toBe("Platform");
@@ -500,5 +505,62 @@ describe("details_skip", () => {
     handles.push(t3);
     await restoreBackup(t3.db, backup, "ui");
     expect((await exportBackup(t3.db)).games[0]!.detailsSkip).toEqual([]);
+  });
+});
+
+describe("ongoing hint, early access and release note", () => {
+  const hint = (genres: [string, number][], categories: number[]) =>
+    steamExtras({ genres: genres.map(([description, id]) => ({ id: String(id), description })), categories: categories.map((id) => ({ id })) }).ongoingHint;
+
+  it("suggests ongoing for MMOs, online-only multiplayer and free-to-play multiplayer, never for single-player games", () => {
+    expect(hint([["Massively Multiplayer", 29]], [1])).toBe("Massively multiplayer");
+    expect(hint([["Action", 1]], [1, 36])).toBe("Online PvP");
+    expect(hint([["Action", 1]], [49, 38])).toBe("PvP, Online co-op");
+    expect(hint([["Action", 1]], [20])).toBe("Massively multiplayer");
+    expect(hint([["Action", 1]], [2, 1, 36])).toBeNull(); // has a single-player mode
+    expect(hint([["Free to Play", 37]], [2, 1, 9])).toBe("Free to play"); // F2P + multiplayer
+    expect(hint([["Free to Play", 37]], [2])).toBeNull();
+    expect(hint([["Action", 1]], [1, 9])).toBeNull(); // plain co-op
+    expect(hint([["Free to Play", 37], ["Action", 1]], [1, 36])).toBe("Free to play, Online PvP");
+  });
+
+  it("detects Early Access and keeps Steam's text when there is no exact day", () => {
+    expect(steamExtras({ genres: [{ id: "70", description: "Early Access" }] }).earlyAccess).toBe(true);
+    expect(steamExtras({ genres: [{ id: "1", description: "Action" }] }).earlyAccess).toBe(false);
+    expect(steamExtras({ release_date: { date: "Q2 2027" } }).releaseNote).toBe("Q2 2027");
+    expect(steamExtras({ release_date: { date: "Coming soon", coming_soon: true } }).releaseNote).toBe("Coming soon");
+    expect(steamExtras({ release_date: { date: "12 Mar, 2021" } })).toMatchObject({ releaseNote: null, exactDate: "2021-03-12" });
+  });
+
+  it("stores the extras once per Steam game, never sets ongoing, and clears the note when the date is known", async () => {
+    const w = web({
+      store: {
+        7: steamEntry({ date: "Q2 2027", soon: true, genres: ["Action", "Early Access", "Free To Play"], genreIds: [1, 70, 37], categories: [1, 36] }),
+      },
+    });
+    const { db, filler } = await setup(w);
+    const g = await add(db, { title: "Arena", steamAppId: 7, releaseYear: 2020, genre: "Action", hltbMainMin: 60, releaseDate: null });
+    expect(await filler.due()).toContain(g.id); // never checked: backfilled
+    const r = await filler.fillOne(g.id);
+    expect(r.activityId).toBeNull(); // the extras are not an undoable edit
+    expect(await get(db, g.id)).toMatchObject({ earlyAccess: true, releaseNote: "Q2 2027", ongoingHint: "Free to play, Online PvP", ongoing: false, ongoingReviewed: false });
+    expect((await get(db, g.id)).steamExtrasCheckedAt).not.toBeNull();
+    // Steam now gives the day: the note goes
+    w.store[7] = steamEntry({ date: "5 Jun, 2027", genres: ["Action"], categories: [1, 36] });
+    await db.update(games).set({ steamExtrasCheckedAt: null }).where(eq(games.id, g.id));
+    await filler.fillOne(g.id);
+    expect(await get(db, g.id)).toMatchObject({ releaseNote: null, earlyAccess: false, releaseDate: "2027-06-05" });
+  });
+
+  it("keeps a reviewed hint and does not look again at a released game that was checked", async () => {
+    const w = web({ store: { 8: steamEntry({ date: "1 Jan, 2020", genres: ["Action"], categories: [1, 36] }) } });
+    const { db, filler } = await setup(w);
+    const g = await add(db, { title: "Old", steamAppId: 8, releaseYear: 2020, releaseDate: "2020-01-01", genre: "Action", hltbMainMin: 60, ongoingHint: "mine", ongoingReviewed: true });
+    await filler.fillOne(g.id);
+    expect((await get(db, g.id)).ongoingHint).toBe("mine");
+    const n = w.requests.length;
+    await filler.fillOne(g.id);
+    expect(w.requests.length).toBe(n);
+    expect(await filler.due()).not.toContain(g.id);
   });
 });

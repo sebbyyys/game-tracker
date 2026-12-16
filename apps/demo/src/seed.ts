@@ -14,7 +14,7 @@ const SEEDED_KEY = "demo_seeded";
  * this value, the worker wipes that visitor's demo and seeds it again, so they get the new data without clicking
  * "Reset demo". Bump it whenever demo-seed.json, demoExtras handling or the covers change.
  */
-export const DEMO_SEED_VERSION = "2026-12-15.1";
+export const DEMO_SEED_VERSION = "2026-12-16.1";
 
 export interface DemoExtras {
   price?: {
@@ -30,6 +30,8 @@ export interface DemoExtras {
   releaseDate?: string;
   tags?: string[];
   steamPlaytimeMin?: number;
+  /** A multiplayer game that never ends: marked ongoing. */
+  ongoing?: boolean;
 }
 
 /** Art columns for a game with a bundled cover; artVersion is its 1-based position in the manifest (see covers.ts). */
@@ -99,6 +101,7 @@ async function seedAll(db: Db, tz: string): Promise<void> {
         ...coverFields(r.title),
         detailsCheckedAt: now,
         compatCheckedAt: now,
+        ...(x?.ongoing ? { ongoing: true } : {}),
         ...(x?.tags ? { tags: x.tags } : {}),
         ...(x?.protondbTier ? { protondbTier: x.protondbTier } : {}),
         ...(x?.deckStatus ? { deckStatus: x.deckStatus } : {}),

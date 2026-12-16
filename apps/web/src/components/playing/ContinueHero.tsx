@@ -17,6 +17,8 @@ export function ContinueHero({ item, today, showLeft, onEdit }: { item: PlayingI
   const drawer = useGameDrawer();
   const frac = r.progress ?? 0;
   const f = useFacts(item);
+  const ongoing = item.game.ongoing;
+  showLeft = showLeft && !ongoing;
   return (
     <section className="hero" aria-label={`Continue ${r.title}`}>
       <button type="button" className="hero-art" tabIndex={-1} aria-hidden="true" onClick={() => drawer.open(r.gameId)}>

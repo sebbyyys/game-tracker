@@ -68,7 +68,7 @@ export function PlaythroughEditor({ item, today, onBackToBacklog }: { item: Play
   const { row, playthrough: pt, game } = item;
   const { run } = useRunAction();
   const drawer = useGameDrawer();
-  const showLeft = useShowTimeLeft();
+  const showLeft = useShowTimeLeft() && !game.ongoing;
   const settings = useSettings();
   const [completing, setCompleting] = useState(false);
   const [startErr, setStartErr] = useState<string | null>(null);
@@ -84,7 +84,7 @@ export function PlaythroughEditor({ item, today, onBackToBacklog }: { item: Play
   const savePt = async (patch: Record<string, unknown>, message: string): Promise<SaveResult> => ((await run(() => actions.updatePlaythrough(pt.id, patch), message)) ? null : FAILED);
   const own = ownTime(item, row.target);
   const field = TARGET_OVERRIDE_FIELD[row.target];
-  const note = quietNote(row);
+  const note = quietNote(row, game.ongoing);
   const platforms = settings.data?.platforms ?? [];
 
   const commitPlatform = async () => {

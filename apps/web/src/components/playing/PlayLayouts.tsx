@@ -22,11 +22,12 @@ export interface LayoutProps {
 }
 
 const HoldTag = () => <span className="pl-tag">On hold</span>;
+const OngoingTag = () => <span className="pl-tag ongoing">Ongoing</span>;
 const pct = (i: PlayingItem) => Math.round((i.row.progress ?? 0) * 100);
 
 /** The line of text under a title: where it is, how far, and (unless hidden) how long is left. */
 function Note({ item }: { item: PlayingItem }) {
-  const n = quietNote(item.row);
+  const n = quietNote(item.row, item.game.ongoing);
   return n ? (
     <span className="pl-warn">
       <Icon icon={AlertCircle} /> {n}
@@ -43,6 +44,7 @@ function ListRow({ item, props, focusMe, clearFocus }: { item: PlayingItem; prop
   const head = useRef<HTMLButtonElement>(null);
   const [quick, setQuick] = useState(false);
   const f = useFacts(item);
+  const showLeft = props.showLeft && !item.game.ongoing;
   useEffect(() => {
     if (focusMe) {
       head.current?.focus();
@@ -52,22 +54,23 @@ function ListRow({ item, props, focusMe, clearFocus }: { item: PlayingItem; prop
   return (
     <article className={`pl-item${open ? " open" : ""}${r.onHold ? " held" : ""}`} aria-label={r.title} data-pt={id}>
       <div className="pl-row">
-        <button ref={head} type="button" className={`pl-head${props.showLeft ? "" : " nl"}`} aria-expanded={open} aria-controls={`pl-ed-${id}`} onClick={() => props.setOpen(open ? null : id)}>
+        <button ref={head} type="button" className={`pl-head${showLeft ? "" : " nl"}`} aria-expanded={open} aria-controls={`pl-ed-${id}`} onClick={() => props.setOpen(open ? null : id)}>
           <GameArt game={item.game} w={96} />
           <span className="pl-main">
             <span className="pl-title">
               {r.title}
+              {item.game.ongoing ? <OngoingTag /> : null}
               {r.onHold ? <HoldTag /> : null}
             </span>
-            <span className="pl-meta">{[genreYear(f), metaLine(r, props.today, props.showLeft)].filter(Boolean).join(", ")}</span>
-            {props.showLeft ? <Bar title={r.title} frac={r.progress ?? 0} pct={pct(item)} enter={props.enter} plain /> : null}
+            <span className="pl-meta">{[genreYear(f), metaLine(r, props.today, showLeft)].filter(Boolean).join(", ")}</span>
+            {showLeft ? <Bar title={r.title} frac={r.progress ?? 0} pct={pct(item)} enter={props.enter} plain /> : null}
             <span className="pl-line">
-              {props.showLeft ? ofLine(r) : `${ofLine(r, false)}, last played ${lastPlayedText(r, props.today)}`}
+              {showLeft ? ofLine(r) : `${ofLine(r, false)}, last played ${lastPlayedText(r, props.today)}`}
               <Note item={item} />
             </span>
           </span>
-          <RowFacts f={f} row={r} today={props.today} lastPlayed={props.showLeft} />
-          {props.showLeft ? (
+          <RowFacts f={f} row={r} today={props.today} lastPlayed={showLeft} />
+          {showLeft ? (
             <span className="pl-left">
               <TimeLeft minutes={r.hoursLeftMin} />
               <span>{r.hoursLeftMin == null ? "no target time" : "left"}</span>
@@ -154,15 +157,17 @@ export function PanesLayout(props: LayoutProps) {
   const item = (i: PlayingItem) => {
     const r = i.row;
     const on = sel.row.playthroughId === r.playthroughId;
+    const showLeft = props.showLeft && !i.game.ongoing;
     return (
       <button key={r.playthroughId} type="button" className={`pp-item${on ? " on" : ""}${r.onHold ? " held" : ""}`} data-pt={r.playthroughId} aria-current={on ? "true" : undefined} onClick={() => props.setOpen(r.playthroughId)}>
         <span className="pp-title">
           {r.title}
+          {i.game.ongoing ? <OngoingTag /> : null}
           {r.onHold ? <HoldTag /> : null}
         </span>
-        {props.showLeft ? <Bar title={r.title} frac={r.progress ?? 0} pct={pct(i)} enter={props.enter} plain head={false} /> : null}
+        {showLeft ? <Bar title={r.title} frac={r.progress ?? 0} pct={pct(i)} enter={props.enter} plain head={false} /> : null}
         <span className="pp-line">
-          <span>{!props.showLeft ? `${shortHours(r.playedMin)} played` : r.targetMin == null ? ofLine(r) : `${shortHours(r.playedMin)} / ${shortHours(r.targetMin)}`}</span>
+          <span>{!showLeft ? `${shortHours(r.playedMin)} played` : r.targetMin == null ? ofLine(r) : `${shortHours(r.playedMin)} / ${shortHours(r.targetMin)}`}</span>
           {i.game.steamPlaytimeMin != null ? <span title="Steam play time">{steamHours(i.game.steamPlaytimeMin)} on Steam</span> : null}
         </span>
       </button>
@@ -170,6 +175,7 @@ export function PanesLayout(props: LayoutProps) {
   };
   const r = sel.row;
   const sf = useFacts(sel);
+  const selLeft = props.showLeft && !sel.game.ongoing;
   return (
     <div ref={root} className="pp" data-open={picked ? "yes" : "no"} onKeyDown={key}>
       <nav className="pp-list" aria-label="Games on the go">
@@ -184,12 +190,13 @@ export function PanesLayout(props: LayoutProps) {
           <div>
             <h2>
               {r.title}
+              {sel.game.ongoing ? <OngoingTag /> : null}
               {r.onHold ? <HoldTag /> : null}
             </h2>
-            <p>{metaLine(r, props.today, props.showLeft)}</p>
+            <p>{metaLine(r, props.today, selLeft)}</p>
             <p className="pp-prog">
-              {ofLine(r, props.showLeft)}
-              {props.showLeft && r.hoursLeftMin != null ? <> · <b>{<TimeLeft minutes={r.hoursLeftMin} />}</b> left</> : null}
+              {ofLine(r, selLeft)}
+              {selLeft && r.hoursLeftMin != null ? <> · <b>{<TimeLeft minutes={r.hoursLeftMin} />}</b> left</> : null}
             </p>
           </div>
         </header>
@@ -216,6 +223,7 @@ function Card({ item, props, open }: { item: PlayingItem; props: LayoutProps; op
   const id = r.playthroughId;
   const { run, busy } = useRunAction();
   const f = useFacts(item);
+  const showLeft = props.showLeft && !item.game.ongoing;
   const [phase, setPhase] = useState<Phase>(open ? "back" : "front");
   const animate = useRef(false);
   const face = useRef<HTMLButtonElement>(null);
@@ -258,12 +266,13 @@ function Card({ item, props, open }: { item: PlayingItem; props: LayoutProps; op
             <GameArt game={item.game} w={460} style={{ width: "100%" }} />
             <span className="pc-title">
               {r.title}
+              {item.game.ongoing ? <OngoingTag /> : null}
               {r.onHold ? <HoldTag /> : null}
             </span>
-            {props.showLeft ? <Bar title={r.title} frac={r.progress ?? 0} pct={pct(item)} enter={props.enter} plain /> : null}
+            {showLeft ? <Bar title={r.title} frac={r.progress ?? 0} pct={pct(item)} enter={props.enter} plain /> : null}
             <span className="pc-sub">{[genreYear(f), r.platform].filter(Boolean).join(", ") || "\u00a0"}</span>
             <span className="pc-line">
-              {props.showLeft ? (
+              {showLeft ? (
                 r.hoursLeftMin == null ? (
                   "No target time"
                 ) : (

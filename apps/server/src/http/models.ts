@@ -65,6 +65,11 @@ export const GameModel = z
     protondbTier: z.string().nullable().openapi({ description: "ProtonDB rating (platinum, gold, silver, bronze, borked, pending); null: no reports or not checked." }),
     deckStatus: z.enum(["verified", "playable", "unsupported", "unknown"]).nullable().openapi({ description: "Steam Deck compatibility; null: not checked." }),
     compatCheckedAt: z.iso.datetime({ offset: true }).nullable().openapi({ description: "Last ProtonDB / Steam Deck lookup; null: never." }),
+    ongoing: z.boolean().openapi({ description: "Your mark for a game that never finishes (online / live service). Ongoing games are left out of backlog totals, time to clear, quick wins and picks, and have no time left or estimated finish." }),
+    ongoingHint: z.string().nullable().openapi({ description: "Why Steam suggests marking it ongoing, e.g. \"Free to play, Online PvP\"; null: no suggestion or not checked. Hide it when ongoingReviewed is true." }),
+    ongoingReviewed: z.boolean().openapi({ description: "You accepted or dismissed the ongoing suggestion." }),
+    earlyAccess: z.boolean().nullable().openapi({ description: "Steam lists it as Early Access; null: not checked." }),
+    releaseNote: z.string().nullable().openapi({ description: "Steam's release text when there is no exact day (\"Q2 2027\", \"Coming soon\"); null otherwise." }),
     priceTargetMinor: z.number().int().nullable().openapi({ description: "Price alert: notify when the lowest price drops to this (minor units, pence). null: no alert." }),
   })
   .openapi("Game");

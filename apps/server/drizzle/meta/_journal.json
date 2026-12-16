@@ -92,6 +92,13 @@
       "when": 1797379509051,
       "tag": "0012_wishlist_sync",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797425208644,
+      "tag": "0013_ongoing_release_info",
+      "breakpoints": true
     }
   ]
 }

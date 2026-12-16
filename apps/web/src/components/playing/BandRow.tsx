@@ -22,7 +22,8 @@ export function BandRow({ item: raw, today, enter = false }: { item: PlayingItem
   const r = item.row;
   const drawer = useGameDrawer();
   const { run } = useRunAction();
-  const showLeft = useShowTimeLeft();
+  const ongoing = item.game.ongoing;
+  const showLeft = useShowTimeLeft() && !ongoing;
   const [adding, setAdding] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
@@ -30,7 +31,7 @@ export function BandRow({ item: raw, today, enter = false }: { item: PlayingItem
   const [editing, setEditing] = useState(false);
   const frac = r.progress ?? 0;
   const pct = Math.round(frac * 100);
-  const note = quietNote(r);
+  const note = quietNote(r, ongoing);
   const open = () => drawer.open(r.gameId);
   return (
     <article className={`pr br${showLeft ? "" : " noleft"}${r.onHold ? " held" : ""}${adding ? " adding" : ""}`} aria-label={r.title}>
@@ -43,7 +44,7 @@ export function BandRow({ item: raw, today, enter = false }: { item: PlayingItem
         </h3>
         <span className={`br-sub${note ? " quiet" : ""}`} title={note ?? undefined}>
           {note ? <Icon icon={AlertCircle} /> : null}
-          {showLeft ? r.target : r.platform ?? ""}
+          {showLeft ? r.target : ongoing ? [r.platform, "Ongoing"].filter(Boolean).join(", ") : r.platform ?? ""}
         </span>
       </div>
       <div className="pr-prog">

@@ -41,6 +41,28 @@ export interface Found {
   hltbMainMin?: number;
   hltbExtraMin?: number;
   hltb100Min?: number;
+  /** Steam store extras, present when appdetails answered. Applied every time (not only into empty fields). */
+  steam?: SteamExtras;
+  /** Steam answered but has no data for the app: counts as checked. */
+  steamGone?: boolean;
+}
+
+interface SteamData {
+  type?: string;
+  release_date?: { coming_soon?: boolean; date?: string };
+  genres?: { id?: string | number; description?: string }[];
+  categories?: { id?: number | string; description?: string }[];
+}
+
+/** What Steam's appdetails says about early access, a vague release date and online play. */
+export interface SteamExtras {
+  earlyAccess: boolean;
+  /** Steam's release text when it is not an exact day; null otherwise. */
+  releaseNote: string | null;
+  /** Why the game may be "ongoing" (never finishes); null = no suggestion. */
+  ongoingHint: string | null;
+  /** The exact day Steam gave, if any. */
+  exactDate: string | null;
 }
 
 export interface DetailsResult {
@@ -112,6 +134,40 @@ export function parseSteamDate(text: string | null | undefined): { year: number;
   m = new RegExp(`^${YEAR}$`).exec(s);
   if (m) return { year: Number(m[1]), date: null };
   return null;
+}
+
+const MULTIPLAYER_CATEGORIES = new Set([1, 9, 20, 24, 27, 36, 37, 38, 39, 49]);
+
+/**
+ * Pure: derive the Steam extras from an appdetails `data` object.
+ * Ongoing hint (never sets `ongoing` itself): genre "Massively Multiplayer", or (Online PvP / PvP / Online Co-op / MMO
+ * category and no Single-player category), or (Free to Play genre and any multiplayer category).
+ */
+export function steamExtras(d: { release_date?: { coming_soon?: boolean; date?: string }; genres?: { id?: string | number; description?: string }[]; categories?: { id?: number | string; description?: string }[] }): SteamExtras {
+  const genreIds = new Set((d.genres ?? []).map((g) => Number(g.id)));
+  const genreNames = new Set((d.genres ?? []).map((g) => (g.description ?? "").trim().toLowerCase()));
+  const cats = new Set((d.categories ?? []).map((c) => Number(c.id)));
+  const earlyAccess = genreIds.has(70) || genreNames.has("early access");
+  const freeToPlay = genreIds.has(37) || genreNames.has("free to play");
+  const mmoGenre = genreIds.has(29) || genreNames.has("massively multiplayer");
+  const single = cats.has(2);
+  const onlineKind = cats.has(36) || cats.has(49) || cats.has(38) || cats.has(20);
+  const anyMulti = [...cats].some((c) => MULTIPLAYER_CATEGORIES.has(c));
+  let ongoingHint: string | null = null;
+  if (mmoGenre || (onlineKind && !single) || (freeToPlay && anyMulti)) {
+    const reasons: string[] = [];
+    if (freeToPlay) reasons.push("Free to play");
+    if (mmoGenre || cats.has(20)) reasons.push("Massively multiplayer");
+    if (cats.has(36)) reasons.push("Online PvP");
+    else if (cats.has(49)) reasons.push("PvP");
+    if (cats.has(38)) reasons.push("Online co-op");
+    if (reasons.length === 0) reasons.push("Multiplayer");
+    ongoingHint = reasons.join(", ");
+  }
+  const text = (d.release_date?.date ?? "").trim();
+  const parsed = parseSteamDate(text);
+  const releaseNote = text && !parsed?.date ? text.slice(0, 100) : null;
+  return { earlyAccess, releaseNote, ongoingHint, exactDate: parsed?.date ?? null };
 }
 
 /** Short genre names for IGDB's long ones. */
@@ -280,21 +336,40 @@ export class DetailsFiller {
     }
   }
 
+  /** Not out yet as far as we know (same test as the daily re-check in due()). */
+  private unreleased(g: typeof games.$inferSelect, f: Found): boolean {
+    const releaseDate = f.releaseDate ?? g.releaseDate;
+    const releaseYear = f.releaseYear ?? g.releaseYear;
+    const now = this.now();
+    const today = todayIn(this.opts.timeZone ?? "UTC", now);
+    const year = Number(today.slice(0, 4));
+    return (releaseYear == null && releaseDate == null) || (releaseDate != null && releaseDate > today) || (releaseYear != null && releaseYear > year);
+  }
+
   private async fromSteam(game: typeof games.$inferSelect, f: Found): Promise<void> {
     const appId = game.steamAppId ?? (game.notOnSteam ? null : (f.steamAppId ?? null));
     if (appId == null) return;
     const stillYear = game.releaseYear == null && f.releaseYear == null;
     const stillDate = game.releaseDate == null && f.releaseDate == null;
     const stillGenre = blank(game.genre) && f.genre == null;
-    if (!stillYear && !stillDate && !stillGenre) return;
+    // Early access, release note and the ongoing hint: read once for every Steam game, then kept fresh while unreleased.
+    const extrasDue = game.steamExtrasCheckedAt == null || this.unreleased(game, f);
+    if (!stillYear && !stillDate && !stillGenre && !extrasDue) return;
     try {
       const res = await this.http.get(`https://store.steampowered.com/api/appdetails?appids=${appId}&cc=GB&l=english`, "application/json");
       if (res.status === 403 || res.status >= 500) throw new TransientError(`store.steampowered.com answered ${res.status}.`);
-      if (!res.ok) return;
-      const body = (await res.json()) as Record<string, { success?: boolean; data?: { type?: string; release_date?: { coming_soon?: boolean; date?: string }; genres?: { description?: string }[] } } | undefined>;
+      if (!res.ok) {
+        if (res.status !== 429) f.steamGone = true; // a plain refusal (400/404): do not ask again for these extras
+        return;
+      }
+      const body = (await res.json()) as Record<string, { success?: boolean; data?: SteamData } | undefined>;
       const entry = body[String(appId)];
-      if (!entry?.success || !entry.data) return;
+      if (!entry?.success || !entry.data) {
+        f.steamGone = true; // removed or region-locked: checked, nothing to read
+        return;
+      }
       const d = entry.data;
+      f.steam = steamExtras(d);
       const parsed = parseSteamDate(d.release_date?.date);
       if (parsed && !(d.release_date?.coming_soon && !parsed.date)) {
         f.releaseYear ??= parsed.year;
@@ -349,6 +424,16 @@ export class DetailsFiller {
       const platform = blank(row.platform) && (row.steamAppId != null || f.steamAppId != null) ? await this.commonPlatform(tx) : null;
       const changes = planFill(row, f, platform, opts.manual);
       const filled = Object.keys(changes);
+      // Steam store extras are server-kept facts: refreshed every time, not undoable, never an activity.
+      const quiet: Partial<typeof games.$inferInsert> = {};
+      const exactDate = changes.releaseDate ?? row.releaseDate ?? f.steam?.exactDate ?? null;
+      if (f.steam) {
+        quiet.earlyAccess = f.steam.earlyAccess;
+        quiet.releaseNote = exactDate ? null : f.steam.releaseNote;
+        if (!row.ongoingReviewed) quiet.ongoingHint = f.steam.ongoingHint;
+        quiet.steamExtrasCheckedAt = checkedAt;
+      } else if (f.steamGone) quiet.steamExtrasCheckedAt = checkedAt;
+      else if (exactDate && row.releaseNote) quiet.releaseNote = null;
       const undo: UndoOp[] = [];
       let activityId: number | null = null;
       if (filled.length > 0) {
@@ -360,11 +445,11 @@ export class DetailsFiller {
         const reDate = changes.releaseDate !== undefined && row.releaseNotifiedAt ? { releaseNotifiedAt: null } : {};
         const all = { ...changes, ...extra, ...unskip, ...reDate };
         undo.push(restoreOp("games", row, all));
-        await tx.update(games).set({ ...all, detailsCheckedAt: checkedAt }).where(eq(games.id, gameId));
+        await tx.update(games).set({ ...all, ...quiet, detailsCheckedAt: checkedAt }).where(eq(games.id, gameId));
         const what = filled.map((k) => LABELS[k] ?? k).join(", ");
         activityId = await record(tx, { action: "details.fill", summary: `Filled in details for ${row.title}: ${what}`, undo, source, parents: [] });
       } else {
-        await tx.update(games).set({ detailsCheckedAt: checkedAt }).where(eq(games.id, gameId));
+        await tx.update(games).set({ ...quiet, detailsCheckedAt: checkedAt }).where(eq(games.id, gameId));
       }
       const [after] = await tx.select().from(games).where(eq(games.id, gameId));
       return { result: toGame(after!), activityId, filled };
@@ -391,7 +476,8 @@ export class DetailsFiller {
           sql`(${games.detailsCheckedAt} is null
             or (${missing} and ${games.detailsCheckedAt} < ${weekAgo})
             or (${missing} and ${games.enrichedAt} is not null and ${games.detailsCheckedAt} < ${games.enrichedAt})
-            or (${unreleased} and ${games.detailsCheckedAt} < ${dayAgo}))`,
+            or (${unreleased} and ${games.detailsCheckedAt} < ${dayAgo})
+            or (${games.steamAppId} is not null and ${games.steamExtrasCheckedAt} is null))`,
         ),
       )
       .orderBy(sql`${games.detailsCheckedAt} asc nulls first`, games.id)

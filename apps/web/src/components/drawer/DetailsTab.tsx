@@ -15,6 +15,7 @@ import { Combobox } from "../Combobox.tsx";
 import { CoverDialog, reportItems, useArtReport } from "./CoverDialog.tsx";
 import { emptyToNull, useDraft, type DrawerData } from "./shared.tsx";
 import { Select } from "../Select.tsx";
+import { OngoingSwitch } from "./OngoingField.tsx";
 
 /** Every game field, edited in place and saved per field on blur or Enter. */
 export function DetailsTab({ d }: { d: DrawerData }) {
@@ -41,6 +42,7 @@ export function DetailsTab({ d }: { d: DrawerData }) {
             <input type="checkbox" checked={g.playedBefore} onChange={(e) => void save({ playedBefore: e.target.checked }, "Played before")} /> Played before
           </label>
         </div>
+        <OngoingSwitch game={g} />
         <DurationEdit label="HLTB main story" minutes={g.hltbMainMin} onSave={(m) => save({ hltbMain: m }, "Main story time")} />
         <DurationEdit label="HLTB main + extra" minutes={g.hltbExtraMin} onSave={(m) => save({ hltbExtra: m }, "Main + extra time")} />
         <DurationEdit label="HLTB 100%" minutes={g.hltb100Min} onSave={(m) => save({ hltb100: m }, "100% time")} />

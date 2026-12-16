@@ -134,7 +134,7 @@ export function FactList({ item, f, today, wide = false }: { item: PlayingItem; 
           ))}
         </dl>
       ) : null}
-      <Lengths f={f} target={r.target} />
+      <Lengths f={f} target={item.game.ongoing ? "" : r.target} />
       {f.notes && !wide ? <p className="np-note" title={f.notes}>{f.notes}</p> : null}
     </div>
   );

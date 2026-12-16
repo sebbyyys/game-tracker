@@ -58,7 +58,7 @@ export function targetMinutes(pt: Playthrough, game: Game): number | null {
 export function playingRow(pt: Playthrough, game: Game, settings: Settings, today: string): PlayingRow {
   const targetMin = targetMinutes(pt, game);
   const progress = targetMin === null || targetMin <= 0 ? null : Math.min(1, Math.max(0, pt.playedMin / targetMin));
-  const hoursLeftMin = targetMin === null ? null : Math.max(0, targetMin - pt.playedMin);
+  const hoursLeftMin = targetMin === null || game.ongoing ? null : Math.max(0, targetMin - pt.playedMin);
   const daysActive = pt.startedOn === null ? null : daysBetween(pt.startedOn, today);
   const daysSincePlayed = pt.lastPlayedOn === null ? null : daysBetween(pt.lastPlayedOn, today);
   const idleDays = daysSincePlayed ?? daysActive;

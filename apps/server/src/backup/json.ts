@@ -170,6 +170,13 @@ const gameRow = z.object({
   protondbTier: z.string().max(20).nullable().optional(),
   deckStatus: z.enum(["verified", "playable", "unsupported", "unknown"]).nullable().optional(),
   compatCheckedAt: ts.nullable().optional(),
+  // Absent in backups made before ongoing games and release notes existed.
+  ongoing: z.boolean().optional(),
+  ongoingHint: z.string().max(200).nullable().optional(),
+  ongoingReviewed: z.boolean().optional(),
+  earlyAccess: z.boolean().nullable().optional(),
+  releaseNote: z.string().max(200).nullable().optional(),
+  steamExtrasCheckedAt: ts.nullable().optional(),
   priceAlertedMinor: z.number().int().nullable().optional(),
   releaseNotifiedAt: ts.nullable().optional(),
   tags: z.array(z.string().max(64)).max(50).optional(),

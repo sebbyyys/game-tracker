@@ -9,6 +9,8 @@ import { ContinueHero } from "../components/playing/ContinueHero.tsx";
 import { CardsLayout, ListLayout, PanesLayout } from "../components/playing/PlayLayouts.tsx";
 import { type PlayingItem, useShowTimeLeft } from "../components/playing/parts.tsx";
 import { PickButton, PickRoute } from "../components/pick/PickRoute.tsx";
+import { KindSeg } from "../components/backlog/OngoingBits.tsx";
+import { matchesKind, useKindPref } from "../lib/ongoing.ts";
 import { Select } from "../components/Select.tsx";
 import { EmptyState, ErrorState, PageHead, Skel } from "../components/ui.tsx";
 import { useRunAction } from "../lib/actions.ts";
@@ -30,6 +32,7 @@ export function PlayingPage() {
   const { run } = useRunAction();
   const [sort, setSort] = usePlaySort();
   const [layout, setLayout] = usePlayLayout();
+  const [kind, setKind] = useKindPref("gt.playing.kind");
   const [openId, setOpen] = useOpenParam();
   const first = useFirstVisit("playing");
   const rows = q.data?.rows;
@@ -38,14 +41,15 @@ export function PlayingPage() {
     if (rows) writeHint({ playing: rows.length });
   }, [rows?.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const sorted = useMemo(() => (rows ? sortPlaying((rows as PlayingItem[]).map((i) => withSteamPlayed(i, q.data?.today ?? "")), sort) : []), [rows, sort, q.data?.today]);
+  const shown = useMemo(() => (rows ? (rows as PlayingItem[]).filter((i) => matchesKind(kind, i.game.ongoing)) : []), [rows, kind]);
+  const sorted = useMemo(() => sortPlaying(shown.map((i) => withSteamPlayed(i, q.data?.today ?? "")), sort), [shown, sort, q.data?.today]);
   const active = useMemo(() => sorted.filter((i) => !i.row.onHold), [sorted]);
   const held = useMemo(() => sorted.filter((i) => i.row.onHold), [sorted]);
   const today = q.data?.today ?? "";
   const ready = !!rows && !settings.isPending;
 
   // While loading, an invisible line of the usual length keeps the header wrapping as it will once loaded.
-  const sub = !ready ? <span aria-hidden="true" style={{ visibility: "hidden" }}>{`${Math.max(hint, 1)} games, 00h 00m left between them`}</span> : playingSummary(rows.map((r) => r.row), showLeft);
+  const sub = !ready ? <span aria-hidden="true" style={{ visibility: "hidden" }}>{`${Math.max(hint, 1)} games, 00h 00m left between them`}</span> : playingSummary(shown.map((r) => r.row), showLeft && shown.some((i) => !i.game.ongoing && !i.row.onHold));
 
   if (q.isError)
     return (
@@ -65,6 +69,7 @@ export function PlayingPage() {
       <PageHead title="Now playing" sub={sub}>
         {rows && rows.length > 0 ? (
           <>
+            <KindSeg kind={kind} setKind={setKind} label="Show finishable or ongoing games" />
             <LayoutSwitcher value={layout} onChange={setLayout} />
             {rows.length > 1 ? (
               <label className="play-sort">
@@ -89,6 +94,19 @@ export function PlayingPage() {
             }
           >
             Start a game from the backlog and it will show up here.
+          </EmptyState>
+        </div>
+      ) : ready && sorted.length === 0 ? (
+        <div className="pn">
+          <EmptyState
+            title={kind === "ongoing" ? "No ongoing games on the go." : "No finishable games on the go."}
+            action={
+              <button type="button" className="btn" onClick={() => setKind("all")}>
+                Show all games
+              </button>
+            }
+          >
+            Mark a game as ongoing in its details, or change the filter above.
           </EmptyState>
         </div>
       ) : !ready ? (

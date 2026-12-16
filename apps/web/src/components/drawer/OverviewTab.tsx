@@ -8,6 +8,7 @@ import { Icon, Stars, Warn } from "../ui.tsx";
 import { PriceBlock } from "../wishlist/PriceBlock.tsx";
 import { Fact, Key, niceDate, type DrawerData } from "./shared.tsx";
 import { SourceFacts } from "./SourceFacts.tsx";
+import { OngoingHint } from "./OngoingField.tsx";
 
 const dash = <span className="dash">—</span>;
 const fmt = (m: number | null | undefined) => (m == null ? dash : formatDuration(m));
@@ -20,6 +21,7 @@ export function OverviewTab({ d }: { d: DrawerData }) {
 
   return (
     <div className="dw-sec">
+      <OngoingHint game={game} />
       {status === "backlog" && (
         <>
           <dl className="dw-keys">
@@ -27,7 +29,7 @@ export function OverviewTab({ d }: { d: DrawerData }) {
               hero
               label="Pick rank"
               title={backlog ? pickTip({ game, row: backlog }, d.pickTies, settings.data?.priorityPoints) : undefined}
-              sub={backlog?.pickRank == null ? (game.owned ? "No priority yet" : "Wishlist, not ranked") : d.pickTies > 1 ? `Tied with ${d.pickTies - 1} other${d.pickTies === 2 ? "" : "s"}` : undefined}
+              sub={game.ongoing ? "Ongoing, not ranked" : backlog?.pickRank == null ? (game.owned ? "No priority yet" : "Wishlist, not ranked") : d.pickTies > 1 ? `Tied with ${d.pickTies - 1} other${d.pickTies === 2 ? "" : "s"}` : undefined}
             >
               {backlog?.pickRank == null ? dash : `${d.pickTies > 1 ? "=" : "#"}${backlog.pickRank}`}
             </Key>
@@ -49,7 +51,7 @@ export function OverviewTab({ d }: { d: DrawerData }) {
           </dl>
         </>
       )}
-      {status === "playing" && playing && (
+      {status === "playing" && playing && !game.ongoing && (
         <>
           <dl className="dw-keys">
             <Key hero label="Progress" sub={`to ${playing.row.target}`}>
@@ -70,6 +72,21 @@ export function OverviewTab({ d }: { d: DrawerData }) {
             <Fact label="Last played" sub={playing.row.stale ? <Warn>{playing.row.daysSincePlayed == null ? "Not played yet" : `Not played for ${pluralize(playing.row.daysSincePlayed, "day")}`}</Warn> : undefined}>
               {niceDate(playing.row.lastPlayedOn)}
             </Fact>
+          </dl>
+        </>
+      )}
+      {status === "playing" && playing && game.ongoing && (
+        <>
+          <dl className="dw-keys">
+            <Key hero label="Played" sub="Ongoing, no end">
+              {fmt(playing.row.playedMin)}
+            </Key>
+            <Key label="Days active">{playing.row.daysActive ?? dash}</Key>
+            <Key label="Pace per week">{fmt(playing.row.paceMinPerWeek)}</Key>
+          </dl>
+          <dl className="dw-facts">
+            <Fact label="Started">{niceDate(d.playing?.playthrough.startedOn)}</Fact>
+            <Fact label="Last played">{niceDate(playing.row.lastPlayedOn)}</Fact>
           </dl>
         </>
       )}

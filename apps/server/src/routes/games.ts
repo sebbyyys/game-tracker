@@ -79,6 +79,8 @@ const GamePatchBody = z
     origin: z.enum(ORIGINS),
     priceTargetMinor: z.number().int().min(0).max(100_000_000).nullable().openapi({ description: "Price alert target in minor units (pence). Notifies when the lowest price reaches it; null clears the alert." }),
     trackAchievements: z.boolean().nullable().openapi({ description: "Steam achievement tracking: null = automatic (playing or completed), true = always, false = never." }),
+    ongoing: z.boolean().openapi({ description: "Mark the game as one that never finishes. It leaves backlog totals, time to clear and picks." }),
+    ongoingReviewed: z.boolean().openapi({ description: "You accepted or dismissed the ongoing suggestion (ongoingHint); hides the hint." }),
     tags: z.array(z.string()).max(50).openapi({ description: "Replaces the game's tags. Up to 20, each up to 32 characters; duplicates (any case) are dropped." }),
   })
   .partial()
@@ -107,6 +109,7 @@ const BulkBody = z
         owned: z.boolean(),
         type: z.enum(GAME_TYPES),
         genre: nText,
+        ongoing: z.boolean().openapi({ description: "Mark or unmark the selected games as ongoing (never finishing)." }),
         addTags: z.array(z.string()).max(20).openapi({ description: "Tags to add to every selected game." }),
         removeTags: z.array(z.string()).max(20).openapi({ description: "Tags to remove (any case)." }),
       })
@@ -177,6 +180,7 @@ const ListQuery = z.object({
     .optional()
     .openapi({ description: "Only games without this: a HowLongToBeat link, a Backloggd link, or art (not found or failed). For Hermes: ?missing=hltbUrl." }),
   tag: z.string().optional().openapi({ description: "Only games with this tag (any case)." }),
+  suggestOngoing: z.enum(["0", "1"]).optional().openapi({ description: "1: only games with an ongoingHint that you have not reviewed and have not marked ongoing." }),
 });
 
 const body = <T extends z.ZodType>(schema: T) => ({
@@ -201,11 +205,12 @@ export function registerGamesRoutes(app: OpenAPIHono<AppEnv>) {
       responses: { 200: json(z.array(GameModel)), 400: e400, 401: e401 },
     }),
     async (c) => {
-      const { status, q, missing, tag } = c.req.valid("query");
+      const { status, q, missing, tag, suggestOngoing } = c.req.valid("query");
       let list = await listGames(c.get("deps").db, { status });
       const needle = q?.trim().toLowerCase();
       if (needle) list = list.filter((g) => g.title.toLowerCase().includes(needle));
       if (tag?.trim()) list = list.filter((g) => g.tags.some((t) => tagKey(t) === tagKey(tag)));
+      if (suggestOngoing === "1") list = list.filter((g) => g.ongoingHint !== null && !g.ongoingReviewed && !g.ongoing);
       if (missing === "art") list = list.filter((g) => g.artStatus === "not_found" || g.artStatus === "error");
       else if (missing) list = list.filter((g) => !g[missing]);
       return c.json(list, 200);

@@ -3,7 +3,7 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useState, type CSSPr
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { usePhone } from "../lib/use-media.ts";
 import { pickTip } from "../lib/pickTip.ts";
-import { formatDuration, formatRatio } from "@gt/core";
+import { formatDuration, formatRatio, pluralize } from "@gt/core";
 import { Dialog } from "../components/Dialog.tsx";
 import { DataTable, type Column, type TableContext } from "../components/DataTable.tsx";
 import { useViewPref, ViewSwitcher, WishlistChip, type GalleryConfig, type ViewMode } from "../components/views/index.ts";
@@ -12,6 +12,8 @@ import { AddGameDialog } from "../components/backlog/AddGameDialog.tsx";
 import { SavedViewsButton, useSavedViews, type SavedView } from "../components/backlog/SavedViews.tsx";
 import { BulkBar } from "../components/backlog/BulkBar.tsx";
 import { KebabTrigger, PriorityTrigger, RowMenus, type OpenRowPop, type Row, type RowPop } from "../components/backlog/cells.tsx";
+import { KindSeg, OngoingBadge, OngoingSuggestions } from "../components/backlog/OngoingBits.tsx";
+import { matchesKind, useKindPref, type Kind } from "../lib/ongoing.ts";
 import { CompatBadge, compatRank } from "../components/CompatBadge.tsx";
 import { TagChips } from "../components/tags/TagChips.tsx";
 import { TagFilter, TagFilterGroup } from "../components/tags/TagFilter.tsx";
@@ -59,7 +61,8 @@ function readDensity(): Density {
 }
 
 /** One quiet length marker: a dot in the bucket's colour and its short name, drawn with one element. */
-function LengthMark({ bucket, color }: { bucket: string | null; color: string | undefined }) {
+function LengthMark({ bucket, color, ongoing = false }: { bucket: string | null; color: string | undefined; ongoing?: boolean }) {
+  if (ongoing) return <span className="lenp" title="Ongoing: no end, so no length">Ongoing</span>;
   if (!bucket) return dash;
   return (
     <span className="lenp" title={bucket} style={color ? ({ "--c": color } as CSSProperties) : undefined}>
@@ -86,6 +89,7 @@ export function BacklogPage() {
       /* private mode: the choice just lasts for this visit */
     }
   }, []);
+  const [kind, setKind] = useKindPref("gt.backlog.kind");
   const [tagSel, setTagSel] = useState<string[]>([]);
   const [adding, setAdding] = useState(false);
   const [addQuery, setAddQuery] = useState("");
@@ -137,7 +141,10 @@ export function BacklogPage() {
   const allRows: Row[] = useMemo(() => backlog.data?.rows ?? [], [backlog.data]);
   const ownedCount = useMemo(() => allRows.filter((r) => r.row.owned).length, [allRows]);
   // The scope picks which games are the list at all, so the counts, the status bar and Export CSV all follow it.
-  const rows: Row[] = useMemo(() => (own === "all" ? allRows : allRows.filter((r) => (own === "owned" ? r.row.owned : !r.row.owned))), [allRows, own]);
+  const rows: Row[] = useMemo(
+    () => allRows.filter((r) => (own === "all" || (own === "owned" ? r.row.owned : !r.row.owned)) && matchesKind(kind, r.game.ongoing)),
+    [allRows, own, kind],
+  );
 
   // Ties share a rank, shown as "=1".
   const tied = useMemo(() => {
@@ -215,6 +222,7 @@ export function BacklogPage() {
               {r.game.title}
             </span>
             {r.game.type === "DLC" ? <span className="mk tag">DLC</span> : null}
+            {r.game.ongoing ? <OngoingBadge /> : null}
             {r.row.wishlist ? <WishlistChip /> : null}
             {r.game.playedBefore ? (
               <span className="mk" title="Played before, this would be a replay" role="img" aria-label="Played before">
@@ -292,7 +300,7 @@ export function BacklogPage() {
         filter: { value: (r) => r.row.lengthBucket ?? "Unknown", order: buckets, label: (v) => shortBucket(v) },
         cell: (r) => (
           <span className="row-acts">
-            <LengthMark bucket={r.row.lengthBucket} color={bucketColor(settings.data, r.row.lengthBucket)} />
+            <LengthMark bucket={r.row.lengthBucket} color={bucketColor(settings.data, r.row.lengthBucket)} ongoing={r.game.ongoing} />
             <button type="button" className="ibtn2 row-play" aria-label={`Start playing ${r.game.title}`} title="Start playing (P)" onClick={() => startGame(r.game)}>
               <Icon icon={Play} />
             </button>
@@ -322,6 +330,7 @@ export function BacklogPage() {
       badges: (r) => (
         <>
           {r.game.type === "DLC" ? <span className="mk tag">DLC</span> : null}
+          {r.game.ongoing ? <OngoingBadge /> : null}
           {r.row.wishlist ? <WishlistChip /> : null}
         </>
       ),
@@ -350,10 +359,11 @@ export function BacklogPage() {
         <KebabTrigger game={r.game} onOpen={openPop} />
         <div className="bc-facts">
           <PriorityTrigger game={r.game} onOpen={openPop} />
-          <LengthMark bucket={r.row.lengthBucket} color={bucketColor(settings.data, r.row.lengthBucket)} />
+          <LengthMark bucket={r.row.lengthBucket} color={bucketColor(settings.data, r.row.lengthBucket)} ongoing={r.game.ongoing} />
           {known(r.game.hltbMainMin) != null ? <span>{formatDuration(r.game.hltbMainMin!)}</span> : null}
           {r.game.platform ? <span>{r.game.platform}</span> : null}
           {r.game.type === "DLC" ? <span className="mk tag">DLC</span> : null}
+          {r.game.ongoing ? <OngoingBadge /> : null}
           {r.row.wishlist ? <WishlistChip /> : null}
         </div>
       </>
@@ -367,6 +377,7 @@ export function BacklogPage() {
   const total = rows.length;
   return (
     <>
+      <OngoingSuggestions />
       <div
         className="bl-table"
         onKeyDown={(e) => {
@@ -416,6 +427,7 @@ export function BacklogPage() {
                   onClick={() => {
                     setQ("");
                     setOwn(DEFAULT_SCOPE);
+                    setKind("all");
                     setTagSel([]);
                   }}
                 >
@@ -435,6 +447,8 @@ export function BacklogPage() {
               setQ={setQ}
               own={own}
               setOwn={setOwn}
+              kind={kind}
+              setKind={setKind}
               tagOpts={tagOpts}
               tagSel={tagSel}
               setTagSel={setTagSel}
@@ -451,7 +465,7 @@ export function BacklogPage() {
           after={(ctx) => (
             <>
               {ctx.selected.length ? <BulkBar selected={ctx.selected} onClear={ctx.clearSelection} onStart={startGame} /> : null}
-              <FilterSheet open={sheet} onClose={() => setSheet(false)} ctx={ctx} q={q} setQ={setQ} own={own} setOwn={setOwn} tagOpts={tagOpts} tagSel={tagSel} setTagSel={setTagSel} />
+              <FilterSheet open={sheet} onClose={() => setSheet(false)} ctx={ctx} q={q} setQ={setQ} own={own} setOwn={setOwn} kind={kind} setKind={setKind} tagOpts={tagOpts} tagSel={tagSel} setTagSel={setTagSel} />
             </>
           )}
           status={(ctx) => <Status ctx={ctx} total={total} />}
@@ -515,6 +529,8 @@ function Toolbar({
   setQ,
   own,
   setOwn,
+  kind,
+  setKind,
   tagOpts,
   tagSel,
   setTagSel,
@@ -536,6 +552,8 @@ function Toolbar({
   setQ: (v: string) => void;
   own: Own;
   setOwn: (o: Own) => void;
+  kind: Kind;
+  setKind: (k: Kind) => void;
   tagOpts: { name: string; count: number }[];
   tagSel: string[];
   setTagSel: (v: string[]) => void;
@@ -551,16 +569,18 @@ function Toolbar({
   const applyView = (v: SavedView) => {
     setQ(v.q);
     setOwn(v.own);
+    setKind(v.kind ?? "all");
     setTagSel(v.tags);
     ctx.clearFilters();
     for (const [id, vals] of Object.entries(v.filters)) ctx.setFilter(id, vals);
     ctx.setSort(v.sort ?? undefined);
   };
-  const filterCount = (ctx.chips ? 1 : 0) + (q.trim() ? 1 : 0) + (own !== DEFAULT_SCOPE ? 1 : 0) + (tagSel.length ? 1 : 0);
+  const filterCount = (ctx.chips ? 1 : 0) + (q.trim() ? 1 : 0) + (own !== DEFAULT_SCOPE ? 1 : 0) + (kind !== "all" ? 1 : 0) + (tagSel.length ? 1 : 0);
   const anyFilter = filterCount > 0;
   const clearAll = () => {
     setQ("");
     setOwn(DEFAULT_SCOPE);
+    setKind("all");
     setTagSel([]);
     ctx.clearFilters();
   };
@@ -583,6 +603,7 @@ function Toolbar({
           <div className="bl-filters">
             <SearchBox q={q} setQ={setQ} />
             <OwnSeg own={own} setOwn={setOwn} counts={loading ? { all: null, owned: null, wishlist: null } : { all: all, owned, wishlist: all - owned }} />
+            <KindSeg kind={kind} setKind={setKind} />
             <TagFilter options={tagOpts} selected={tagSel} onChange={setTagSel} />
             {ctx.chips}
             {anyFilter ? (
@@ -593,12 +614,12 @@ function Toolbar({
           </div>
           <div className="bl-end">
             <span className="bl-count" aria-live="polite">
-              {loading ? "" : ctx.rows.length === total ? `${total} games` : `${ctx.rows.length} of ${total}`}
+              {loading ? "" : ctx.rows.length === total ? pluralize(total, "game") : `${ctx.rows.length} of ${total}`}
             </span>
             <SavedViewsButton
               views={saved.views}
               commit={saved.commit}
-              current={() => ({ q, own, tags: tagSel, filters: Object.fromEntries(Object.entries(ctx.filters).filter(([, v]) => v.length)), sort: ctx.sort ?? null })}
+              current={() => ({ q, own, kind, tags: tagSel, filters: Object.fromEntries(Object.entries(ctx.filters).filter(([, v]) => v.length)), sort: ctx.sort ?? null })}
               onApply={applyView}
             />
             {ctx.tableTools}
@@ -618,7 +639,8 @@ function Toolbar({
 
 function Status({ ctx, total }: { ctx: TableContext<Row>; total: number }) {
   const set = ctx.selected.length ? ctx.selected : ctx.rows;
-  const sum = (f: (g: ViewGame) => number | null) => set.reduce((a, r) => a + (f(r.game) ?? 0), 0);
+  // Ongoing games never finish, so their lengths stay out of the sums.
+  const sum = (f: (g: ViewGame) => number | null) => set.reduce((a, r) => a + (r.game.ongoing ? 0 : (f(r.game) ?? 0)), 0);
   const n = ctx.rows.length;
   return (
     <>
@@ -656,6 +678,8 @@ function FilterSheet({
   setQ,
   own,
   setOwn,
+  kind,
+  setKind,
   tagOpts,
   tagSel,
   setTagSel,
@@ -667,6 +691,8 @@ function FilterSheet({
   setQ: (q: string) => void;
   own: Own;
   setOwn: (o: Own) => void;
+  kind: Kind;
+  setKind: (k: Kind) => void;
   tagOpts: { name: string; count: number }[];
   tagSel: string[];
   setTagSel: (v: string[]) => void;
@@ -684,6 +710,7 @@ function FilterSheet({
             onClick={() => {
               setQ("");
               setOwn(DEFAULT_SCOPE);
+              setKind("all");
               setTagSel([]);
               for (const f of ctx.facets) ctx.setFilter(f.id, []);
             }}
@@ -699,6 +726,7 @@ function FilterSheet({
       <div className="form-grid">
         <SearchBox q={q} setQ={setQ} className="span2" />
         <OwnSeg own={own} setOwn={setOwn} className="span2" />
+        <KindSeg kind={kind} setKind={setKind} className="span2" />
       </div>
       <TagFilterGroup options={tagOpts} selected={tagSel} onChange={setTagSel} />
       {ctx.facets.map((f) => {

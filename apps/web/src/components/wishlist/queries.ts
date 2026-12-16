@@ -41,6 +41,10 @@ export interface WishlistItem {
   year: number | null;
   /** Exact release date (yyyy-mm-dd) when a source knows it. */
   releaseDate?: string | null;
+  /** Steam's text when there is no exact day ("Q2 2027", "To be announced"). */
+  releaseNote?: string | null;
+  /** Steam lists it as Early Access (null: not checked). */
+  earlyAccess?: boolean | null;
   platform: string | null;
   priority: "High" | "Medium" | "Low" | null;
   addedOn: string | null;

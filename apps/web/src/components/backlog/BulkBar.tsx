@@ -101,6 +101,29 @@ export function BulkBar({ selected, onClear, onStart }: { selected: Row[]; onCle
             </>
           )}
         </MenuButton>
+        <MenuButton label="Ongoing" menuLabel="Ongoing or not">
+          {(close) => (
+            <>
+              <div className="mh">Ongoing for {n}</div>
+              <MenuOpt
+                onSelect={() => {
+                  close();
+                  void bulk({ ongoing: true }, "Marked ongoing");
+                }}
+              >
+                Mark ongoing
+              </MenuOpt>
+              <MenuOpt
+                onSelect={() => {
+                  close();
+                  void bulk({ ongoing: false }, "Marked not ongoing");
+                }}
+              >
+                Not ongoing
+              </MenuOpt>
+            </>
+          )}
+        </MenuButton>
         <BulkTags games={selected.map((r) => r.game)} />
         <DeleteSelected games={selected.map((r) => ({ id: r.game.id, title: r.game.title }))} onDone={onClear} />
         {one ? (

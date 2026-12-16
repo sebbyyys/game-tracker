@@ -242,7 +242,9 @@ export function computeDashboard(data: TrackerData, settings: Settings, today: s
     );
 
   // --- tiles ------------------------------------------------------------------------------
-  const backlogMains = backlog.map((g) => g.hltbMainMin).filter(nonNull);
+  // Ongoing games never finish: they stay counted as backlog games but add no hours to the sums.
+  const sized = backlog.filter((g) => !g.ongoing);
+  const backlogMains = sized.map((g) => g.hltbMainMin).filter(nonNull);
   const backlogMainMin = sum(backlogMains);
   const ownedBacklog = backlog.filter(isPickEligible);
   const ownedMainMin = sum(ownedBacklog.map((g) => g.hltbMainMin).filter(nonNull));
@@ -303,7 +305,7 @@ export function computeDashboard(data: TrackerData, settings: Settings, today: s
       value: sum(completionMinutes) + sum(active.map(({ pt }) => pt.playedMin)),
       avgPerFinishedMin: mean(completionMinutes),
     },
-    backlogMainMin: { value: backlogMainMin, hltb100Min: sum(backlog.map((g) => g.hltb100Min).filter(nonNull)) },
+    backlogMainMin: { value: backlogMainMin, hltb100Min: sum(sized.map((g) => g.hltb100Min).filter(nonNull)) },
     timeToClearYears: {
       value: divide(backlogMainMin / 60, settings.hoursPerWeek * 52),
       hoursPerWeek: settings.hoursPerWeek,
@@ -476,7 +478,7 @@ export function computeDashboard(data: TrackerData, settings: Settings, today: s
     recentCompletions,
     quickFacts,
     completionsByMonth,
-    backlogBreakdowns: breakdownsOf(backlog),
+    backlogBreakdowns: breakdownsOf(sized),
     ownedBreakdowns: breakdownsOf(ownedBacklog),
     scoreDistribution,
     completedByPlatform: { rows: platformRows, noPlatformCount },

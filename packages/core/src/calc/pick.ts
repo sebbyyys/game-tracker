@@ -164,7 +164,7 @@ export function casePool(data: TrackerData, settings: Settings, _today: string, 
   const wantTag = opts.tag?.trim() ? tagKey(opts.tag) : null;
   const out: CaseEntry[] = [];
   for (const g of data.games) {
-    if (!isBacklog(g) || (!g.owned && !opts.includeWishlist)) continue;
+    if (!isBacklog(g) || g.ongoing || (!g.owned && !opts.includeWishlist)) continue;
     if (wantTag !== null && !g.tags.some((t) => tagKey(t) === wantTag)) continue;
     if (opts.linux && !runsWellOnLinux(g)) continue;
     if (minutes !== null && (g.hltbMainMin === null || g.hltbMainMin > minutes)) continue;

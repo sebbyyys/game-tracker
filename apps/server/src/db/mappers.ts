@@ -92,6 +92,11 @@ export const toGame = (r: GameRow): Game => ({
   protondbTier: r.protondbTier,
   deckStatus: (r.deckStatus as Game["deckStatus"]) ?? null,
   compatCheckedAt: r.compatCheckedAt ? r.compatCheckedAt.toISOString() : null,
+  ongoing: r.ongoing,
+  ongoingHint: r.ongoingHint,
+  ongoingReviewed: r.ongoingReviewed,
+  earlyAccess: r.earlyAccess,
+  releaseNote: r.releaseNote,
 });
 
 export const toPlaythrough = (r: PlaythroughRow): Playthrough => ({
@@ -284,6 +289,8 @@ const GAME_FIELDS: FieldSpec = {
   igdbId: ["IGDB id", v.optInt(1, 2_147_483_647)],
   steamAppId: ["Steam app id", v.optInt(1, 2_147_483_647)],
   priceTargetMinor: ["Price target", v.optInt(0, 100_000_000)],
+  ongoing: ["Ongoing", v.bool],
+  ongoingReviewed: ["Ongoing reviewed", v.bool],
 };
 /** Status changes go through the lifecycle services; the external ids can only be set when a game is created. */
 const { status: _s, igdbId: _i, steamAppId: _a, ...GAME_PATCH_FIELDS } = GAME_FIELDS;
@@ -339,11 +346,11 @@ const LOOKUP_FIELDS: FieldSpec = {
 // Input types and → insert/update values
 
 /** Fields the server fills in itself (sync, details lookup, Steam import); not part of create/update input. */
-type ServerManaged = "detailsSkip" | "achievementsSyncedAt" | "releaseDate" | "detailsCheckedAt" | "steamPlaytimeMin" | "steamLastPlayedOn" | "steamPlaytimeSyncedAt" | "protondbTier" | "deckStatus" | "compatCheckedAt";
+type ServerManaged = "detailsSkip" | "achievementsSyncedAt" | "releaseDate" | "detailsCheckedAt" | "steamPlaytimeMin" | "steamLastPlayedOn" | "steamPlaytimeSyncedAt" | "protondbTier" | "deckStatus" | "compatCheckedAt" | "ongoingHint" | "earlyAccess" | "releaseNote";
 export type GameInput = { title: string } & Partial<Omit<Game, "id" | "title" | ServerManaged>> & { igdbId?: number | null };
 /** Status changes go through the lifecycle services, not plain updates. */
 export type GamePatch = Partial<Omit<Game, "id" | "status" | "steamAppId" | "igdbId" | ServerManaged>>;
-export type BulkGamePatch = Partial<Pick<Game, "priority" | "platform" | "owned" | "type" | "genre">> & {
+export type BulkGamePatch = Partial<Pick<Game, "priority" | "platform" | "owned" | "type" | "genre" | "ongoing">> & {
   /** Tags to add to / remove from every selected game (case-insensitive). */
   addTags?: string[];
   removeTags?: string[];
@@ -389,7 +396,7 @@ export function gamePatchValues(patch: GamePatch): Partial<GameInsert> {
   return values;
 }
 
-const BULK_KEYS = ["priority", "platform", "owned", "type", "genre"] as const;
+const BULK_KEYS = ["priority", "platform", "owned", "type", "genre", "ongoing"] as const;
 export function bulkGamePatchValues(patch: BulkGamePatch): Partial<GameInsert> {
   const picked: Record<string, unknown> = {};
   for (const k of BULK_KEYS) if (patch[k] !== undefined) picked[k] = patch[k];
