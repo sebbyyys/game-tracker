@@ -1,13 +1,11 @@
 import { AlertCircle, ArrowLeft, ChevronDown } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { actions, addedText, useRunAction } from "../../lib/actions.ts";
-import { lastPlayedText, shortDate } from "../../lib/dates.ts";
-import { AddTime } from "../actions/AddTime.tsx";
+import { lastPlayedText } from "../../lib/dates.ts";
 import { GameArt, Icon } from "../ui.tsx";
 import { PlaythroughEditor } from "./PlaythroughEditor.tsx";
-import { fromField, metaLine, ofLine, QuickAdd } from "./layoutBits.tsx";
+import { fromField, metaLine, ofLine } from "./layoutBits.tsx";
 import { Bar, quietNote, TimeLeft, type PlayingItem } from "./parts.tsx";
-import { FactList, genreYear, RowFacts, steamHours, useFacts } from "./facts.tsx";
+import { FactList, genreYear, RowFacts, useFacts } from "./facts.tsx";
 
 export interface LayoutProps {
   /** Games being played, then games on hold, each already sorted. */
@@ -42,7 +40,6 @@ function ListRow({ item, props, focusMe, clearFocus }: { item: PlayingItem; prop
   const id = r.playthroughId;
   const open = props.openId === id;
   const head = useRef<HTMLButtonElement>(null);
-  const [quick, setQuick] = useState(false);
   const f = useFacts(item);
   const showLeft = props.showLeft && !item.game.ongoing;
   useEffect(() => {
@@ -69,7 +66,7 @@ function ListRow({ item, props, focusMe, clearFocus }: { item: PlayingItem; prop
               <Note item={item} />
             </span>
           </span>
-          <RowFacts f={f} row={r} today={props.today} lastPlayed={showLeft} />
+          <RowFacts f={f} row={r} lastPlayed={showLeft} />
           {showLeft ? (
             <span className="pl-left">
               <TimeLeft minutes={r.hoursLeftMin} />
@@ -78,13 +75,7 @@ function ListRow({ item, props, focusMe, clearFocus }: { item: PlayingItem; prop
           ) : null}
           <Icon icon={ChevronDown} className="pl-chev" />
         </button>
-        <QuickAdd item={item} open={quick} onToggle={() => setQuick((q) => !q)} />
       </div>
-      {quick ? (
-        <div className="pl-quick">
-          <AddTime playthroughId={id} title={r.title} compact />
-        </div>
-      ) : null}
       {open ? (
         <div id={`pl-ed-${id}`} className="pl-edit" role="region" aria-label={`Edit ${r.title}`}>
           <PlaythroughEditor item={item} today={props.today} />
@@ -168,7 +159,6 @@ export function PanesLayout(props: LayoutProps) {
         {showLeft ? <Bar title={r.title} frac={r.progress ?? 0} pct={pct(i)} enter={props.enter} plain head={false} /> : null}
         <span className="pp-line">
           <span>{!showLeft ? `${shortHours(r.playedMin)} played` : r.targetMin == null ? ofLine(r) : `${shortHours(r.playedMin)} / ${shortHours(r.targetMin)}`}</span>
-          {i.game.steamPlaytimeMin != null ? <span title="Steam play time">{steamHours(i.game.steamPlaytimeMin)} on Steam</span> : null}
         </span>
       </button>
     );
@@ -221,7 +211,6 @@ type Phase = "front" | "out" | "back" | "backout";
 function Card({ item, props, open }: { item: PlayingItem; props: LayoutProps; open: boolean }) {
   const r = item.row;
   const id = r.playthroughId;
-  const { run, busy } = useRunAction();
   const f = useFacts(item);
   const showLeft = props.showLeft && !item.game.ongoing;
   const [phase, setPhase] = useState<Phase>(open ? "back" : "front");
@@ -257,7 +246,6 @@ function Card({ item, props, open }: { item: PlayingItem; props: LayoutProps; op
     if (e.target === e.currentTarget) setPhase((p) => (p === "out" ? "back" : p === "backout" ? "front" : p));
   };
   const showBack = phase === "back" || phase === "backout";
-  const quick = (m: number) => void run(() => actions.addSession(id, m), addedText(m, r.title));
   return (
     <article className={`pc${showBack ? " flipped" : ""}${r.onHold ? " held" : ""}`} data-phase={phase} data-anim={animate.current ? "1" : undefined} data-pt={id} aria-label={r.title}>
       {!showBack ? (
@@ -285,20 +273,10 @@ function Card({ item, props, open }: { item: PlayingItem; props: LayoutProps; op
               )}
             </span>
             <span className="pc-facts">
-              {f.steam ? <span title={`Steam play time, read ${f.steam.ago}`}>{steamHours(f.steam.min)} on Steam</span> : null}
               {f.ach ? <span>{f.ach.done} of {f.ach.total} achievements</span> : null}
-              {r.estFinish ? <span>Done by {shortDate(r.estFinish, props.today)}</span> : null}
               <span>Last played {lastPlayedText(r, props.today)}</span>
             </span>
           </button>
-          <div className="pc-quick">
-            <button type="button" className="chip" disabled={busy} aria-label={`Add 30m to ${r.title}`} onClick={() => quick(30)}>
-              +30m
-            </button>
-            <button type="button" className="chip" disabled={busy} aria-label={`Add 1h to ${r.title}`} onClick={() => quick(60)}>
-              +1h
-            </button>
-          </div>
         </div>
       ) : (
         <div className="pc-back" onAnimationEnd={next}>

@@ -1,5 +1,5 @@
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { LayoutGrid, PanelLeft, Plus, Rows3 } from "lucide-react";
+import { LayoutGrid, PanelLeft, Rows3 } from "lucide-react";
 import { useCallback, useState } from "react";
 import { formatDuration } from "@gt/core";
 import { shortDate } from "../../lib/dates.ts";
@@ -77,19 +77,9 @@ export function metaLine(r: PlayingItem["row"], today: string, showTarget = true
   return [r.platform, showTarget ? r.target : null, r.startedOn ? `started ${shortDate(r.startedOn, today)}` : null].filter(Boolean).join(", ");
 }
 
-/** "3h 00m of 14h 25m", or the played time alone when there is no target or the target is hidden (Show time left off). */
+/** "3h 00m of 14h 25m" (game time, Steam-aware), or the played time alone when there is no target or the target is hidden (Show time left off). */
 export function ofLine(r: PlayingItem["row"], showTarget = true): string {
   return r.targetMin == null || !showTarget ? `${formatDuration(r.playedMin)} played` : `${formatDuration(r.playedMin)} of ${formatDuration(r.targetMin)}`;
-}
-
-/** The "+" on a row: opens a strip of +30m / +1h / +2h / Custom under the row (the same AddTime chips as everywhere else). */
-export function QuickAdd({ item, open, onToggle }: { item: PlayingItem; open: boolean; onToggle: () => void }) {
-  const t = item.row.title;
-  return (
-    <button type="button" className="ibtn2 pl-plus" aria-label={`Add time to ${t}`} title={`Add time to ${t}`} aria-expanded={open} onClick={onToggle}>
-      <Icon icon={Plus} />
-    </button>
-  );
 }
 
 /** True when the keyboard event came from something that types or has its own keys (inputs, selects, comboboxes, menus). */

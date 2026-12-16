@@ -256,6 +256,15 @@ describe("playing", () => {
     expect(row.estFinish).toBe("2026-12-21"); // ceil(300 / 240 × 7) = 9 days
   });
 
+  it("uses Steam's total as game time when it is higher than the logged time", () => {
+    const steam = playingRow(pt({ playedMin: 60 }), { ...g, steamPlaytimeMin: 300 }, S, TODAY);
+    expect(steam).toMatchObject({ playedMin: 300, playedSource: "steam", loggedMin: 60, progress: 0.5, hoursLeftMin: 300 });
+    const logged = playingRow(pt({ playedMin: 400 }), { ...g, steamPlaytimeMin: 300 }, S, TODAY);
+    expect(logged).toMatchObject({ playedMin: 400, playedSource: "logged", loggedMin: 400, hoursLeftMin: 200 });
+    const none = playingRow(pt({ playedMin: 0 }), { ...g, steamPlaytimeMin: null }, S, TODAY);
+    expect(none).toMatchObject({ playedMin: 0, playedSource: "logged" });
+  });
+
   it("caps progress at 1 and finishes today when nothing is left", () => {
     const row = playingRow(pt({ playedMin: 700 }), g, S, TODAY);
     expect(row.progress).toBe(1);

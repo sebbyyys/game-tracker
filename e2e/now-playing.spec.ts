@@ -161,14 +161,16 @@ test("On hold moves a game to the On hold group and out of the header total", as
   await expect(sub).not.toContainText("on hold");
 });
 
-test("a session can be added and deleted", async ({ page }) => {
+test("a session shows in the editor and can be deleted", async ({ page }) => {
   const { rows } = await view(page);
   const r = rows[0]!;
   const sessions = async () => ((await (await page.request.get(`api/sessions?gameId=${r.game.id}`)).json()) as { playthroughId: number }[]).filter((s) => s.playthroughId === r.playthrough.id).length;
   const n = await sessions();
+  const added = await page.request.post(`api/playthroughs/${r.playthrough.id}/sessions`, { headers: H, data: { duration: "30m" } });
+  expect(added.ok()).toBe(true);
+  undo.push(((await added.json()) as { activityId: number }).activityId);
   await openFirst(page, "Cards", r.game.title);
   const ed = editor(page, r.game.title);
-  await ed.getByRole("group", { name: `Add time to ${r.game.title}` }).getByRole("button", { name: `Add 30m to ${r.game.title}` }).click();
   await expect(ed.getByRole("list", { name: /^Sessions for / }).getByRole("listitem")).toHaveCount(n + 1);
   expect(await sessions()).toBe(n + 1);
   await ed.getByRole("button", { name: /^Delete 0h 30m session/ }).first().click();
@@ -247,7 +249,11 @@ test("the continue card shows its details and no last-7-days text appears", asyn
   await page.goto("playing");
   const hero = page.locator("section.hero");
   await expect(hero).toBeVisible();
-  await expect(hero.getByRole("group", { name: /^Add time to / })).toBeVisible();
+  await expect(hero.locator(".hero-stats")).toBeVisible();
+  await expect(hero.getByText("Game time")).toBeVisible();
+  await expect(hero.getByText("Last played")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Add time to / })).toHaveCount(0);
+  await expect(page.getByText(/Done by /)).toHaveCount(0);
   await expect(hero.getByRole("complementary", { name: /^About / })).toBeVisible();
   await expect(page.getByText(/last 7 days|Nothing logged/)).toHaveCount(0);
 });

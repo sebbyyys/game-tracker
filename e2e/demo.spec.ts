@@ -45,6 +45,15 @@ const api = <T = unknown>(page: Page, path: string, init: { method?: string } = 
     [path, init] as const,
   );
 
+/** Add time lives in the game drawer now: open the first Now playing game from the dashboard and log 30m. */
+async function addThirtyFromDrawer(page: Page) {
+  await page.locator(".pband .pr-title button").first().click();
+  const collapsed = page.locator(".chips .addtime").first();
+  if (await collapsed.isVisible()) await collapsed.click();
+  await page.getByRole("button", { name: /^Add 30m to / }).first().click();
+  await page.keyboard.press("Escape");
+}
+
 const sessionMinutes = async (page: Page) => {
   const { body } = await api<{ minutes: number }[]>(page, "/api/sessions");
   return body.reduce((n, s) => n + s.minutes, 0);
@@ -123,8 +132,7 @@ test("30 minutes of play time persists across a reload, and Reset demo restores 
   const before = await sessionMinutes(page);
   expect(before).toBeGreaterThan(0);
 
-  await page.getByRole("button", { name: /^Add time to / }).first().click();
-  await page.getByRole("group", { name: /^Add time to / }).first().getByRole("button", { name: /^Add 30m to / }).click();
+  await addThirtyFromDrawer(page);
   await expect.poll(() => sessionMinutes(page)).toBe(before + 30);
 
   await page.reload();
@@ -145,8 +153,7 @@ test("a demo seeded by an older version starts over once, with a notice, and the
   await ready(page);
   await expect(page.getByText("The demo was updated, so it started over.")).toBeHidden();
   const before = await sessionMinutes(page);
-  await page.getByRole("button", { name: /^Add time to / }).first().click();
-  await page.getByRole("group", { name: /^Add time to / }).first().getByRole("button", { name: /^Add 30m to / }).click();
+  await addThirtyFromDrawer(page);
   await expect.poll(() => sessionMinutes(page)).toBe(before + 30);
 
   // Pretend this browser holds data from an older seed (the demo's own endpoint), then come back.

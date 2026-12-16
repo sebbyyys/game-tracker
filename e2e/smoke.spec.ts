@@ -63,9 +63,10 @@ test("sign in, log time from the dashboard, complete a game, stats update", asyn
   try {
     await api(page.request, "POST", `api/games/${gameId}/start`, { target: "Main" });
 
-    // Log 1h from the Now playing panel on the dashboard (the phone "+ time" path is covered by screenshots).
-    await page.reload();
-    await page.getByRole("button", { name: `Add time to ${title}` }).first().click();
+    // Log 1h from the game drawer (Now playing no longer has add-time buttons).
+    await page.goto(`./?game=${gameId}`);
+    const collapsed = page.locator(".chips .addtime").first();
+    if (await collapsed.isVisible()) await collapsed.click();
     await page.getByRole("button", { name: `Add 1h to ${title}` }).first().click();
     await expect(page.getByText(/Added 1h/).first()).toBeVisible();
 

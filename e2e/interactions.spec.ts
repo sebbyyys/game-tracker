@@ -106,15 +106,14 @@ test.describe("phone", () => {
     expect(errors).toEqual([]);
   });
 
-  test("add time is two taps from Now playing", async ({ page }) => {
+  test("add time is two taps from the game drawer", async ({ page }) => {
     await signIn(page);
     const playing = await (await page.request.get("api/views/playing")).json();
     test.skip(playing.rows.length === 0, "Nothing in Now playing");
     const { game, playthrough } = playing.rows[0];
-    await page.goto("playing");
-    const card = page.locator("article", { hasText: game.title }).first();
-    await card.getByRole("button", { name: `Add time to ${game.title}` }).click(); // tap 1: the + on the row
-    await card.getByRole("button", { name: `Add 30m to ${game.title}` }).click(); // tap 2
+    await page.goto(`playing?game=${game.id}`);
+    await page.getByRole("button", { name: "Add time", exact: true }).first().click(); // tap 1
+    await page.getByRole("button", { name: `Add 30m to ${game.title}` }).first().click(); // tap 2
     const toast = page.locator(".toast", { hasText: `to ${game.title}` });
     await expect(toast).toBeVisible();
     const after = await (await page.request.get("api/views/playing")).json();

@@ -14,9 +14,6 @@
 .pband .pr.br .pr-left b { display: inline; font-size: 18px; line-height: 22px; }
 .pband .pr.br .pr-left span { display: inline; line-height: 16px; }
 .pband .pr.br .pr-act { flex: none; gap: var(--s-1); }
-.pband .pr.br.adding .pr-prog { flex-shrink: 1; }
-.br-plus { width: 32px; height: 32px; color: var(--text); border: 1px solid var(--np-chip); border-radius: var(--r-ctl); }
-.br-plus:hover { background: var(--np-chip-hover); }
 .pband .pr.br .pr-act .ibtn2 { display: inline-flex; align-items: center; justify-content: center; }
 /* Presets inside the row: always spread out (the phone "Add time" chip is not needed, the + already opened them). */
 .pband .pr.br .chips .addtime { display: none; }
@@ -27,11 +24,9 @@
   .pband .pr.br { flex-wrap: wrap; row-gap: var(--s-2); }
   .pband .pr.br .pr-main { flex: 1 1 0; }
   .pband .pr.br .pr-prog { order: 5; flex: 1 0 100%; }
-  .pband .pr.br.adding .pr-act { flex: 1 0 100%; justify-content: flex-end; }
 }
 @media (max-width: 760px) {
   .pband .pr.br { min-height: 0; padding: var(--s-3) 0; }
   .pband .pr.br .pr-art .gart { width: 64px !important; }
-  .pband .pr.br .pr-kebab, .pband .pr.br .br-plus { width: 40px; height: 40px; }
-  .pband .pr.br .chip { height: 40px; }
+  .pband .pr.br .pr-kebab, .pband .pr.br   .pband .pr.br .chip { height: 40px; }
 }

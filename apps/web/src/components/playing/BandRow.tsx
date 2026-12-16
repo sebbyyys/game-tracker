@@ -1,9 +1,8 @@
-import { AlertCircle, Check, MoreHorizontal, Pencil, Plus, X } from "lucide-react";
+import { AlertCircle, Check, MoreHorizontal, Pencil } from "lucide-react";
 import { useState } from "react";
 import { formatDuration } from "@gt/core";
 import { actions, useRunAction } from "../../lib/actions.ts";
 import { useGameDrawer } from "../../router.tsx";
-import { AddTime } from "../actions/AddTime.tsx";
 import { EditPlaythroughDialog } from "../actions/EditPlaythroughDialog.tsx";
 import { MarkCompleteDialog } from "../actions/MarkCompleteDialog.tsx";
 import { Menu, MenuOpt } from "../Menu.tsx";
@@ -14,7 +13,7 @@ import "../../styles/band.css";
 
 /**
  * One game on the go in the dashboard's Now playing band: a single slim row with small art, title and target,
- * a thin progress bar, time left, and a "+" that opens the time presets in place. Time is mostly logged by Steam sync.
+ * a thin progress bar and time left. Time comes from Steam.
  * The Now playing page has its own layouts (PlayList, PlayPanes, PlayCards).
  */
 export function BandRow({ item: raw, today, enter = false }: { item: PlayingItem; today: string; enter?: boolean }) {
@@ -24,7 +23,6 @@ export function BandRow({ item: raw, today, enter = false }: { item: PlayingItem
   const { run } = useRunAction();
   const ongoing = item.game.ongoing;
   const showLeft = useShowTimeLeft() && !ongoing;
-  const [adding, setAdding] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
   const [completing, setCompleting] = useState(false);
@@ -34,7 +32,7 @@ export function BandRow({ item: raw, today, enter = false }: { item: PlayingItem
   const note = quietNote(r, ongoing);
   const open = () => drawer.open(r.gameId);
   return (
-    <article className={`pr br${showLeft ? "" : " noleft"}${r.onHold ? " held" : ""}${adding ? " adding" : ""}`} aria-label={r.title}>
+    <article className={`pr br${showLeft ? "" : " noleft"}${r.onHold ? " held" : ""}`} aria-label={r.title}>
       <button type="button" className="pr-art" tabIndex={-1} aria-hidden="true" onClick={open}>
         <GameArt game={item.game} w={96} />
       </button>
@@ -64,14 +62,6 @@ export function BandRow({ item: raw, today, enter = false }: { item: PlayingItem
         </div>
       ) : null}
       <div className="pr-act">
-        {adding ? (
-          <>
-            <AddTime playthroughId={r.playthroughId} title={r.title} compact startOpen onDone={() => setAdding(false)} />
-            <button type="button" className="ibtn2" aria-label={`Close add time for ${r.title}`} onClick={() => setAdding(false)}><Icon icon={X} /></button>
-          </>
-        ) : (
-          <button type="button" className="ibtn2 br-plus" aria-label={`Add time to ${r.title}`} title="Add time" onClick={() => setAdding(true)}><Icon icon={Plus} /></button>
-        )}
         <button ref={setAnchor} type="button" className="ibtn2 pr-kebab" aria-label={`More actions for ${r.title}`} aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((o) => !o)}>
           <Icon icon={MoreHorizontal} />
         </button>

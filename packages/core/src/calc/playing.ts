@@ -14,7 +14,12 @@ export interface PlayingRow {
   lastPlayedOn: string | null;
   currentArea: string | null;
   clockStartMin: number;
+  /** Game time: the larger of the logged time and Steam's total (see `playedSource`). Drives progress and time left. */
   playedMin: number;
+  /** Where `playedMin` comes from: Steam's play time, or the time logged on the playthrough. */
+  playedSource: "steam" | "logged";
+  /** The time logged on the playthrough itself (the editor's Played field). */
+  loggedMin: number;
   targetMin: number | null;
   /** 0–1, capped at 1. */
   progress: number | null;
@@ -47,6 +52,7 @@ export function targetMinutes(pt: Playthrough, game: Game): number | null {
 
 /**
  * Computes one Now Playing row:
+ * - played (game time) = the larger of the logged time and Steam's total; progress and time left use it
  * - progress = played / target (≤ 1), null without a target > 0
  * - hoursLeftMin = max(0, target − played), null without a target
  * - daysActive = today − startedOn; daysSincePlayed = today − lastPlayedOn
@@ -56,9 +62,12 @@ export function targetMinutes(pt: Playthrough, game: Game): number | null {
  * - estFinish = today + ceil(hoursLeft / pace × 7) days; today when nothing is left; null when pace or target unknown
  */
 export function playingRow(pt: Playthrough, game: Game, settings: Settings, today: string): PlayingRow {
+  const steamMin = game.steamPlaytimeMin ?? 0;
+  const useSteam = steamMin > pt.playedMin;
+  const playedMin = useSteam ? steamMin : pt.playedMin;
   const targetMin = targetMinutes(pt, game);
-  const progress = targetMin === null || targetMin <= 0 ? null : Math.min(1, Math.max(0, pt.playedMin / targetMin));
-  const hoursLeftMin = targetMin === null || game.ongoing ? null : Math.max(0, targetMin - pt.playedMin);
+  const progress = targetMin === null || targetMin <= 0 ? null : Math.min(1, Math.max(0, playedMin / targetMin));
+  const hoursLeftMin = targetMin === null || game.ongoing ? null : Math.max(0, targetMin - playedMin);
   const daysActive = pt.startedOn === null ? null : daysBetween(pt.startedOn, today);
   const daysSincePlayed = pt.lastPlayedOn === null ? null : daysBetween(pt.lastPlayedOn, today);
   const idleDays = daysSincePlayed ?? daysActive;
@@ -84,7 +93,9 @@ export function playingRow(pt: Playthrough, game: Game, settings: Settings, toda
     lastPlayedOn: pt.lastPlayedOn,
     currentArea: pt.currentArea,
     clockStartMin: pt.clockStartMin,
-    playedMin: pt.playedMin,
+    playedMin,
+    playedSource: useSteam ? "steam" : "logged",
+    loggedMin: pt.playedMin,
     targetMin,
     progress,
     hoursLeftMin,

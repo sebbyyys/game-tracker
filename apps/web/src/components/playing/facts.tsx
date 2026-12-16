@@ -1,11 +1,11 @@
 import { ExternalLink } from "lucide-react";
 import { formatDuration } from "@gt/core";
 import { relativeTime } from "../../lib/suggestions.ts";
-import { ago, shortDate } from "../../lib/dates.ts";
+import { ago, lastPlayedText, shortDate } from "../../lib/dates.ts";
 import { useGame } from "../../lib/queries.ts";
 import { backloggdUrl, hltbUrl } from "../backlog/shared.tsx";
-import { Icon } from "../ui.tsx";
-import type { PlayingItem } from "./parts.tsx";
+import { BigDuration, Icon } from "../ui.tsx";
+import { Bar, Pct, TimeLeft, type PlayingItem } from "./parts.tsx";
 
 /** Everything extra Now playing shows about a game. The table view carries some of it; genre, the middle length, notes and achievements come from the game's own record (one cached request per game). */
 export interface Facts {
@@ -51,14 +51,11 @@ export const genreYear = (f: Facts) => [f.genre, f.year].filter(Boolean).join(",
 /** "Steam 120h": hours are enough for a total this big. */
 export const steamHours = (min: number) => (min < 60 ? `${min}m` : `${Math.round(min / 60).toLocaleString("en")}h`);
 
-/** The small right-hand facts of a list row: Steam time, achievements, estimated finish, last played. At most four short lines. */
-export function RowFacts({ f, row, today, lastPlayed }: { f: Facts; row: PlayingItem["row"]; today: string; lastPlayed: boolean }) {
-  const est = row.estFinish;
+/** The small right-hand facts of a list row: achievements and last played. */
+export function RowFacts({ f, row, lastPlayed }: { f: Facts; row: PlayingItem["row"]; lastPlayed: boolean }) {
   const lines: [string, string, string?][] = [];
-  if (f.steam) lines.push(["Steam", `${steamHours(f.steam.min)} on Steam`, `Steam play time, read ${f.steam.ago}`]);
   if (f.ach) lines.push(["Achievements", `${f.ach.done} of ${f.ach.total} achievements`]);
-  if (est) lines.push(["Estimated finish", `Done by ${shortDate(est, today)}`, "At your pace over the last weeks"]);
-  if (lastPlayed) lines.push(["Last played", row.lastPlayedOn ? `Played ${ago(row.daysSincePlayed)}` : "Not played yet"]);
+  if (lastPlayed) lines.push(["Last played", row.lastPlayedOn ? `Last played ${ago(row.daysSincePlayed)}` : "Not played yet"]);
   return (
     <span className="pl-facts">
       {lines.map(([k, t, title]) => (
@@ -117,10 +114,8 @@ export function FactList({ item, f, today, wide = false }: { item: PlayingItem; 
   const rows: [string, React.ReactNode][] = [];
   const gy = genreYear(f);
   if (gy) rows.push(["Genre and year", gy]);
-  if (f.steam) rows.push(["Steam play time", <>{formatDuration(f.steam.min)} <span className="sub">read {f.steam.ago}</span></>]);
-  if (f.ach) rows.push(["Achievements", <>{f.ach.done} of {f.ach.total} unlocked <span className="sub">{Math.round((f.ach.done / f.ach.total) * 100)}%</span></>]);
+  if (f.ach && wide) rows.push(["Achievements", <>{f.ach.done} of {f.ach.total} unlocked <span className="sub">{Math.round((f.ach.done / f.ach.total) * 100)}%</span></>]);
   if (r.startedOn && !wide) rows.push(["Started", <>{shortDate(r.startedOn, today)}{r.daysActive != null ? <span className="sub"> {r.daysActive === 0 ? "today" : `${r.daysActive} days ago`}</span> : null}</>]);
-  if (r.estFinish && !wide) rows.push(["Estimated finish", <>{shortDate(r.estFinish, today)}{r.paceMinPerWeek != null ? <span className="sub"> at {formatDuration(Math.round(r.paceMinPerWeek))} a week</span> : null}</>]);
   if (f.area && !wide) rows.push(["Where you are", f.area]);
   return (
     <div className={`np-facts${wide ? " wide" : ""}`}>
@@ -137,5 +132,54 @@ export function FactList({ item, f, today, wide = false }: { item: PlayingItem; 
       <Lengths f={f} target={item.game.ongoing ? "" : r.target} />
       {f.notes && !wide ? <p className="np-note" title={f.notes}>{f.notes}</p> : null}
     </div>
+  );
+}
+
+/** "from Steam, synced 2h ago" or "logged": where the game time comes from. */
+export function gameTimeSource(item: PlayingItem, f: Facts): string {
+  if (item.row.playedSource !== "steam") return "logged";
+  return f.steam ? `from Steam, synced ${f.steam.ago}` : "from Steam";
+}
+
+/** The hero's compact stat row: game time, progress, last played and achievements. Ongoing games have no progress. */
+export function HeroStats({ item, f, today, showLeft }: { item: PlayingItem; f: Facts; today: string; showLeft: boolean }) {
+  const r = item.row;
+  const pct = Math.round((r.progress ?? 0) * 100);
+  const hasProgress = showLeft && r.targetMin != null && r.progress != null;
+  return (
+    <dl className="hero-stats" aria-label={`Stats for ${r.title}`}>
+      <div>
+        <dt>Game time</dt>
+        <dd>
+          <b><BigDuration minutes={r.playedMin} /></b>
+          <span className="sub">{gameTimeSource(item, f)}</span>
+        </dd>
+      </div>
+      {hasProgress ? (
+        <div className="hs-prog">
+          <dt>Progress</dt>
+          <dd>
+            <b><Pct pct={pct} /></b>
+            <Bar title={r.title} frac={r.progress ?? 0} pct={pct} head={false} />
+            <span className="sub">{r.hoursLeftMin != null ? <><TimeLeft minutes={r.hoursLeftMin} /> left</> : null}</span>
+          </dd>
+        </div>
+      ) : null}
+      <div>
+        <dt>Last played</dt>
+        <dd>
+          <b>{lastPlayedText(r, today)}</b>
+        </dd>
+      </div>
+      {f.ach ? (
+        <div>
+          <dt>Achievements</dt>
+          <dd>
+            <b>{f.ach.done} / {f.ach.total}</b>
+            <span className="sub">{Math.round((f.ach.done / f.ach.total) * 100)}%</span>
+          </dd>
+        </div>
+      ) : null}
+    </dl>
   );
 }

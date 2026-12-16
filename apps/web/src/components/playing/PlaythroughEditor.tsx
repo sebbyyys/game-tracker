@@ -6,12 +6,11 @@ import { api, type Mutation } from "../../lib/api.ts";
 import { lastPlayedText, shortDate } from "../../lib/dates.ts";
 import { useSessions, useSettings } from "../../lib/queries.ts";
 import { useGameDrawer } from "../../router.tsx";
-import { AddTime } from "../actions/AddTime.tsx";
 import { MarkCompleteDialog } from "../actions/MarkCompleteDialog.tsx";
 import { Combobox } from "../Combobox.tsx";
 import { IconButton, Icon } from "../ui.tsx";
 import { DurationCommit, Switch, TextCommit, type SaveResult } from "./fields.tsx";
-import { noEstimateReason, paceText, quietNote, useShowTimeLeft, type PlayingItem } from "./parts.tsx";
+import { paceText, quietNote, useShowTimeLeft, type PlayingItem } from "./parts.tsx";
 
 const FAILED = "That didn't save. Check the message above and try again.";
 
@@ -160,9 +159,9 @@ export function PlaythroughEditor({ item, today, onBackToBacklog }: { item: Play
 
         <DurationCommit
           label="Played"
-          minutes={row.playedMin}
+          minutes={row.loggedMin}
           onSave={(m) => savePt({ played: m }, `Set the time played on ${row.title} to ${formatDuration(m)}.`)}
-          hint="The total, including time before you started tracking."
+          hint={row.playedSource === "steam" ? "Your own total. Steam's time is higher, so that is what shows." : "The total, including time before you started tracking."}
         />
 
         {showLeft ? (
@@ -199,9 +198,6 @@ export function PlaythroughEditor({ item, today, onBackToBacklog }: { item: Play
       <div className="ed-lower">
         <div>
           <Sessions item={item} today={today} />
-          <div className="ed-add">
-            <AddTime playthroughId={row.playthroughId} title={row.title} compact />
-          </div>
         </div>
         <dl className="ed-facts">
           <div>
@@ -215,12 +211,6 @@ export function PlaythroughEditor({ item, today, onBackToBacklog }: { item: Play
             <dt>Pace</dt>
             <dd>{paceText(row)}</dd>
           </div>
-          {showLeft ? (
-            <div>
-              <dt>Estimated finish</dt>
-              <dd>{row.estFinish ? shortDate(row.estFinish, today) : <span className="none">{noEstimateReason(row)}</span>}</dd>
-            </div>
-          ) : null}
         </dl>
       </div>
 
