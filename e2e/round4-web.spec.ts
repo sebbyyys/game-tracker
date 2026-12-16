@@ -40,7 +40,7 @@ test("add game: a Steam-only result tries the portrait capsule, then the header"
   await expect(card).toContainText("Hades");
   await expect(card.locator(".gp-cover img.on").last()).toHaveAttribute("src", /steam-header\/1145360/);
   expect(hits).toEqual(["cover", "header"]);
-  await expect(dlg.getByText(/Settings, Sources/)).toBeVisible();
+  await expect(dlg.getByText(/Settings, Integrations/)).toBeVisible();
 });
 
 test("drawer: Steam play time, release date, and the two lookups", async ({ page }) => {
@@ -82,21 +82,20 @@ test("drawer: Steam play time, release date, and the two lookups", async ({ page
   expect(calls).toEqual(["details", "details", "enrich"]);
 });
 
-test("settings: the Sources panel shows what is on and what to set for what is off", async ({ page }) => {
+test("settings: the Integrations table shows what is on and what to set for what is off", async ({ page }) => {
   await signIn(page);
   await page.route("**/api/enrich/sources", (route) =>
     route.fulfill({ status: 200, ...JSON_H, body: JSON.stringify({ enrich: true, steam: true, igdb: false, steamgriddb: false, itad: true, ggdeals: false, wikipedia: true }) }),
   );
   await page.goto("settings#sources");
   const sec = page.locator("#sources");
-  await expect(sec.getByRole("heading", { name: "Sources" })).toBeVisible();
+  await expect(sec.getByRole("heading", { name: "Integrations" })).toBeVisible();
   await expect(sec.locator('[data-source="steam"]')).toHaveText("On");
   await expect(sec.locator('[data-source="igdb"]')).toHaveText("Off");
   await expect(sec).toContainText("IGDB_CLIENT_ID");
   await expect(sec).toContainText("IGDB_CLIENT_SECRET");
   await expect(sec).toContainText("STEAMGRIDDB_API_KEY");
   await expect(sec).toContainText("GGDEALS_API_KEY");
-  await expect(sec).not.toContainText("STEAM_API_KEY and");
   await expect(sec).toContainText("restart");
 
   await page.route("**/api/enrich/sources", (route) =>

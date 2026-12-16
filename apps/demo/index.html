@@ -8,6 +8,15 @@
     <title>Game Tracker demo</title>
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <script>
+      // 404.html sent a deep link here as <base>?/<path>; put the real path back before the app reads it.
+      (function (l) {
+        if (l.search[1] === "/") {
+          var d = l.search.slice(1).split("&").map(function (x) { return x.replace(/~and~/g, "&"); }).join("?");
+          history.replaceState(null, "", l.pathname.slice(0, -1) + d + l.hash);
+        }
+      })(location);
+    </script>
     <script src="./boot.js"></script>
   </head>
   <body>

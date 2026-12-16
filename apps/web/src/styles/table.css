@@ -35,3 +35,9 @@
 .cr > .gart { grid-area: art; align-self: start; }
 .cr .kebab { grid-area: kebab; align-self: start; width: var(--hit); height: var(--hit); margin: -7px -8px 0 0; color: var(--text3); }
 
+
+/* ── Wide tables: a soft fade over the right edge while more columns wait off screen ── */
+.tw-box { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.tw-box::after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; width: 36px; pointer-events: none; z-index: 5; opacity: 0; transition: opacity var(--dur-fast) linear; background: linear-gradient(to right, transparent, color-mix(in srgb, var(--panel) 92%, #000 8%)); box-shadow: inset -1px 0 0 var(--line2); }
+.tw-box.more-r::after { opacity: 1; }
+.tpanel.cards .tw-box { display: block; }

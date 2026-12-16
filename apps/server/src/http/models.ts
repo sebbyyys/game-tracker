@@ -309,6 +309,11 @@ export const CompletedViewModel = z
 // Dashboard (computeDashboard)
 
 const breakdownRow = z.object({ label: z.string(), games: z.number().int(), minutes: Minutes, share: nNum });
+const backlogBreakdownsModel = z.object({
+  byLength: z.array(breakdownRow),
+  byPriority: z.array(breakdownRow.extend({ priority: priorityKey })),
+  byEra: z.array(breakdownRow),
+});
 const aggregate = z.object({ games: z.number().int(), minutes: Minutes, avgScore: nNum });
 const gameMinutesFact = z.object({ gameId: z.number().int(), title: z.string(), minutes: Minutes }).nullable();
 const gameYearFact = z.object({ gameId: z.number().int(), title: z.string(), releaseYear: z.number().int() }).nullable();
@@ -327,6 +332,7 @@ export const DashboardModel = z
       backlogMainMin: z.object({ value: Minutes, hltb100Min: Minutes }),
       timeToClearYears: z.object({ value: nNum, hoursPerWeek: z.number() }),
       avgBacklogMainMin: z.object({ value: nNum }),
+      ownedBacklog: z.object({ value: z.number().int(), mainMin: Minutes, hltb100Min: Minutes, timeToClearYears: nNum }),
       quickWins: z.object({ value: z.number().int(), underHours: z.number() }),
       daysSinceLastFinish: z.object({ value: nInt, gameId: nInt, title: nStr }),
       onPaceFor: z.object({ value: z.number(), gamesPerMonth: z.number() }),
@@ -376,11 +382,8 @@ export const DashboardModel = z
       months: z.array(aggregate.extend({ month: z.number().int().min(1).max(12) })),
       total: aggregate,
     }),
-    backlogBreakdowns: z.object({
-      byLength: z.array(breakdownRow),
-      byPriority: z.array(breakdownRow.extend({ priority: priorityKey })),
-      byEra: z.array(breakdownRow),
-    }),
+    backlogBreakdowns: backlogBreakdownsModel,
+    ownedBreakdowns: backlogBreakdownsModel,
     scoreDistribution: z.array(z.object({ score: z.number().int(), count: z.number().int(), share: nNum })),
     completedByPlatform: z.object({
       rows: z.array(z.object({ platform: z.string(), games: z.number().int(), minutes: Minutes, avgScore: nNum })),

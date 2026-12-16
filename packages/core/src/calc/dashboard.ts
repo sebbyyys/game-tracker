@@ -22,6 +22,8 @@ export interface DashboardTiles {
   backlogMainMin: { value: number; hltb100Min: number };
   timeToClearYears: { value: number | null; hoursPerWeek: number };
   avgBacklogMainMin: { value: number | null };
+  /** The owned part of the backlog (what the Backlog page shows by default): count, main story minutes and time to clear. */
+  ownedBacklog: { value: number; mainMin: number; hltb100Min: number; timeToClearYears: number | null };
   quickWins: { value: number; underHours: number };
   daysSinceLastFinish: { value: number | null; gameId: number | null; title: string | null };
   onPaceFor: { value: number; gamesPerMonth: number };
@@ -154,6 +156,8 @@ export interface Dashboard {
   quickFacts: QuickFacts;
   completionsByMonth: CompletionsByMonth;
   backlogBreakdowns: BacklogBreakdowns;
+  /** The same split over owned backlog games only; shares are of the owned count. */
+  ownedBreakdowns: BacklogBreakdowns;
   scoreDistribution: ScoreRow[];
   completedByPlatform: CompletedByPlatform;
 }
@@ -240,6 +244,8 @@ export function computeDashboard(data: TrackerData, settings: Settings, today: s
   // --- tiles ------------------------------------------------------------------------------
   const backlogMains = backlog.map((g) => g.hltbMainMin).filter(nonNull);
   const backlogMainMin = sum(backlogMains);
+  const ownedBacklog = backlog.filter(isPickEligible);
+  const ownedMainMin = sum(ownedBacklog.map((g) => g.hltbMainMin).filter(nonNull));
   const scores = completions.map((c) => c.score).filter(nonNull);
   const completionMinutes = completions.map((c) => c.playedMin).filter(nonNull);
   const latest = [...completions].sort(byCompletedDesc)[0];
@@ -303,6 +309,12 @@ export function computeDashboard(data: TrackerData, settings: Settings, today: s
       hoursPerWeek: settings.hoursPerWeek,
     },
     avgBacklogMainMin: { value: mean(backlogMains) },
+    ownedBacklog: {
+      value: ownedBacklog.length,
+      mainMin: ownedMainMin,
+      hltb100Min: sum(ownedBacklog.map((g) => g.hltb100Min).filter(nonNull)),
+      timeToClearYears: divide(ownedMainMin / 60, settings.hoursPerWeek * 52),
+    },
     quickWins: {
       value: data.games.filter((g) => isPickEligible(g) && g.hltbMainMin !== null && g.hltbMainMin < quickWinLimit)
         .length,
@@ -396,37 +408,40 @@ export function computeDashboard(data: TrackerData, settings: Settings, today: s
   };
 
   // --- backlog breakdowns -------------------------------------------------------------------
-  const n = backlog.length;
-  const byLength = settings.lengthBuckets.map((b) =>
-    breakdownRow(
-      b.label,
-      backlog.filter((g) => lengthBucket(g.hltbMainMin, settings) === b),
-      n,
-    ),
-  );
-  const unknownLength = backlog.filter((g) => lengthBucket(g.hltbMainMin, settings) === null);
-  if (unknownLength.length > 0) byLength.push(breakdownRow(UNKNOWN_LENGTH_LABEL, unknownLength, n));
-
-  const priorityKeys: PriorityKey[] = [...PRIORITIES, UNSET_PRIORITY];
-  const byPriority = priorityKeys.map((p) => ({
-    priority: p,
-    ...breakdownRow(p, backlog.filter((g) => (g.priority ?? UNSET_PRIORITY) === p), n),
-  }));
-
   const eras = [...settings.releaseEras].sort((a, b) => a - b);
   const eraOf = (year: number): number | null => {
     let found: number | null = null;
     for (const e of eras) if (e <= year) found = e;
     return found;
   };
-  const byEra: BreakdownRow[] = [];
-  const earlier = backlog.filter((g) => g.releaseYear !== null && eraOf(g.releaseYear) === null);
-  if (earlier.length > 0) byEra.push(breakdownRow(EARLIER_ERA_LABEL, earlier, n));
-  for (const e of eras) {
-    byEra.push(breakdownRow(`${e}s`, backlog.filter((g) => g.releaseYear !== null && eraOf(g.releaseYear) === e), n));
-  }
-  const unknownEra = backlog.filter((g) => g.releaseYear === null);
-  if (unknownEra.length > 0) byEra.push(breakdownRow(UNKNOWN_ERA_LABEL, unknownEra, n));
+  const breakdownsOf = (list: readonly Game[]): BacklogBreakdowns => {
+    const n = list.length;
+    const byLength = settings.lengthBuckets.map((b) =>
+      breakdownRow(
+        b.label,
+        list.filter((g) => lengthBucket(g.hltbMainMin, settings) === b),
+        n,
+      ),
+    );
+    const unknownLength = list.filter((g) => lengthBucket(g.hltbMainMin, settings) === null);
+    if (unknownLength.length > 0) byLength.push(breakdownRow(UNKNOWN_LENGTH_LABEL, unknownLength, n));
+
+    const priorityKeys: PriorityKey[] = [...PRIORITIES, UNSET_PRIORITY];
+    const byPriority = priorityKeys.map((p) => ({
+      priority: p,
+      ...breakdownRow(p, list.filter((g) => (g.priority ?? UNSET_PRIORITY) === p), n),
+    }));
+
+    const byEra: BreakdownRow[] = [];
+    const earlier = list.filter((g) => g.releaseYear !== null && eraOf(g.releaseYear) === null);
+    if (earlier.length > 0) byEra.push(breakdownRow(EARLIER_ERA_LABEL, earlier, n));
+    for (const e of eras) {
+      byEra.push(breakdownRow(`${e}s`, list.filter((g) => g.releaseYear !== null && eraOf(g.releaseYear) === e), n));
+    }
+    const unknownEra = list.filter((g) => g.releaseYear === null);
+    if (unknownEra.length > 0) byEra.push(breakdownRow(UNKNOWN_ERA_LABEL, unknownEra, n));
+    return { byLength, byPriority, byEra };
+  };
 
   // --- score distribution -------------------------------------------------------------------
   const scoreDistribution: ScoreRow[] = Array.from({ length: 10 }, (_, i) => {
@@ -461,7 +476,8 @@ export function computeDashboard(data: TrackerData, settings: Settings, today: s
     recentCompletions,
     quickFacts,
     completionsByMonth,
-    backlogBreakdowns: { byLength, byPriority, byEra },
+    backlogBreakdowns: breakdownsOf(backlog),
+    ownedBreakdowns: breakdownsOf(ownedBacklog),
     scoreDistribution,
     completedByPlatform: { rows: platformRows, noPlatformCount },
   };

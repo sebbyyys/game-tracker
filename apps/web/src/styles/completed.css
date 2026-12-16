@@ -31,7 +31,9 @@
 .score-btn.unset .stars svg.off { fill: none; stroke: var(--text3); stroke-width: 1.6; }
 .cp-table tr:hover .score-btn.unset .stars, .score-btn.unset:hover .stars, .score-btn.unset:focus-visible .stars { opacity: 1; }
 .score-btn.unset:hover .stars svg.off { stroke: var(--star); }
-.pace { display: inline-flex; align-items: center; justify-content: flex-end; gap: var(--s-2); }
+.pace { display: grid; grid-template-columns: 64px 34px; align-items: center; justify-content: end; column-gap: 6px; }
+.pace > b { font-weight: inherit; text-align: right; line-height: 20px; }
+.pace-slot { display: flex; justify-content: flex-end; min-height: 20px; align-items: center; }
 .pace-flag { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-xs); color: var(--text2); border: 1px solid var(--line2); border-radius: var(--r-sm); padding: 0 5px; line-height: 17px; }
 .pace-flag svg.i { width: 12px; height: 12px; }
 .pace-flag.slow { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 60%, transparent); }

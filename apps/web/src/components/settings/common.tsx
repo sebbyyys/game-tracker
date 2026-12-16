@@ -133,6 +133,22 @@ export function Section({ id, title, help, children }: { id: string; title: stri
   );
 }
 
+/** A link to another settings section. It scrolls in place, so it works under a <base href> (the demo) too. */
+export function SectionLink({ to, children }: { to: string; children: ReactNode }) {
+  return (
+    <a
+      className="st-link"
+      href={`#${to}`}
+      onClick={(e) => {
+        e.preventDefault();
+        document.getElementById(to)?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+      }}
+    >
+      {children}
+    </a>
+  );
+}
+
 /** One labelled row inside a section: what it is and what it does on the left, the control on the right. */
 export function SRow({ title, help, children }: { title: string; help?: ReactNode; children: ReactNode }) {
   return (

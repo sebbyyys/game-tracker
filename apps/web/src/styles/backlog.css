@@ -107,3 +107,11 @@
 /* ── Delete confirmation: the titles that will go ── */
 .del-list { list-style: none; margin: 0 0 var(--s-3); padding: 0; display: grid; gap: var(--s-1); }
 .del-list li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Start playing on hover, next to the row menu. */
+.row-acts { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); }
+.bl-table .sheet .row-play { width: 30px; margin: -4px 0; height: 30px; color: var(--h-play); opacity: 0; transition: opacity var(--dur-1, .12s); }
+.bl-table .sheet tr:hover .row-play, .bl-table .sheet tr.kb .row-play, .bl-table .sheet .row-play:focus-visible { opacity: 1; }
+@media (pointer: coarse) { .bl-table .sheet .row-play { opacity: 1; } }
+.sv-list { display: grid; gap: var(--s-2); }
+.sv-row { display: grid; grid-template-columns: 1fr auto; gap: var(--s-2); align-items: center; }

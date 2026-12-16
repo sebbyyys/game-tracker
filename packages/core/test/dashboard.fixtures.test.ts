@@ -40,7 +40,7 @@ describe("computeDashboard (seed-data.json, today 2026-12-12)", () => {
   it("backlog size and time to clear", () => {
     expect(t.backlogMainMin.value).toBe(127133);
     expect(formatDuration(t.backlogMainMin.value)).toBe("2,118h 53m");
-    expect(formatYears(t.timeToClearYears.value)).toBe("4.1 yrs");
+    expect(formatYears(t.timeToClearYears.value)).toBe("4.1 years");
   });
 
   it("scores and hours logged", () => {

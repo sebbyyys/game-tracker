@@ -99,7 +99,7 @@ export function CompletedPage() {
       {
         id: "date",
         header: "Completed on",
-        width: 108,
+        width: 100,
         sort: (r) => r.row?.completedOn ?? null,
         csv: (r) => r.row?.completedOn ?? "",
         cell: (r) => (r.row ? <span title={ago(r.row.daysAgo)}>{shortDate(r.row.completedOn, today)}</span> : <span className="muted">No completion record</span>),
@@ -107,7 +107,7 @@ export function CompletedPage() {
       ...(has.started
         ? [{ id: "days", header: "Days to finish", width: 104, align: "right", hideOnPhone: true, sort: (r: Item) => r.row?.daysToFinish ?? null, csv: (r: Item) => r.row?.daysToFinish ?? null, cell: (r: Item) => (r.row?.daysToFinish == null ? <span className="dash">—</span> : r.row.daysToFinish) } satisfies Column<Item>]
         : []),
-      { id: "platform", header: "Platform", hideOnPhone: true, width: 112, sort: (r) => r.game.platform, csv: (r) => r.game.platform ?? "", filter: { value: (r) => r.game.platform ?? "None" }, cell: (r) => r.game.platform ?? <span className="muted">—</span> },
+      { id: "platform", header: "Platform", hideOnPhone: true, width: 108, sort: (r) => r.game.platform, csv: (r) => r.game.platform ?? "", filter: { value: (r) => r.game.platform ?? "None" }, cell: (r) => r.game.platform ?? <span className="muted">—</span> },
       ...(has.played ? [{ id: "played", header: "Played", width: 76, align: "right", sort: (r: Item) => r.row?.playedMin, csv: (r: Item) => (r.row?.playedMin == null ? "" : formatDuration(r.row.playedMin)), cell: (r: Item) => (r.row?.playedMin == null ? <span className="dash">—</span> : formatDuration(r.row.playedMin)) } satisfies Column<Item>] : []),
       ...(has.hltb ? [{ id: "hltb", header: "HLTB main", width: 92, align: "right", hideOnPhone: true, sort: (r: Item) => r.row?.hltbMainUsed, csv: (r: Item) => (r.row?.hltbMainUsed == null ? "" : formatDuration(r.row.hltbMainUsed)), cell: (r: Item) => (r.row?.hltbMainUsed == null ? <span className="dash">—</span> : formatDuration(r.row.hltbMainUsed)) } satisfies Column<Item>] : []),
       ...(has.pace
@@ -115,7 +115,7 @@ export function CompletedPage() {
             {
               id: "pace",
               header: "Pace vs HLTB",
-              width: 132,
+              width: 128,
               align: "right",
               hideOnPhone: true,
               sort: (r: Item) => r.row?.paceVsHltb,
@@ -125,13 +125,15 @@ export function CompletedPage() {
                   <span className="dash">—</span>
                 ) : (
                   <span className="pace">
-                    {r.row.paceFlag ? (
-                      <span className={`pace-flag ${r.row.paceFlag}`}>
-                        <Icon icon={r.row.paceFlag === "slow" ? ArrowUp : ArrowDown} />
-                        {r.row.paceFlag === "slow" ? "slower" : "faster"}
-                      </span>
-                    ) : null}
-                    {formatRatio(r.row.paceVsHltb)}
+                    <span className="pace-slot">
+                      {r.row.paceFlag ? (
+                        <span className={`pace-flag ${r.row.paceFlag}`}>
+                          <Icon icon={r.row.paceFlag === "slow" ? ArrowUp : ArrowDown} />
+                          {r.row.paceFlag === "slow" ? "slower" : "faster"}
+                        </span>
+                      ) : null}
+                    </span>
+                    <b>{formatRatio(r.row.paceVsHltb)}</b>
                   </span>
                 ),
             } satisfies Column<Item>,
@@ -140,7 +142,7 @@ export function CompletedPage() {
       {
         id: "score",
         header: "Score",
-        width: 188,
+        width: 180,
         sort: (r) => r.row?.score,
         csv: (r) => (r.row?.score == null ? "" : `${r.row.score}${r.row.ratingLabel ? ` (${r.row.ratingLabel})` : ""}`),
         // Rating label shares the score cell; its facet filters by label.
@@ -156,9 +158,9 @@ export function CompletedPage() {
           ),
       },
       ...(anyTags ? [{ id: "tags", header: "Tags", width: 170, hideOnPhone: true, csv: (r: Item) => r.game.tags.join("; "), cell: (r: Item) => <TagChips tags={r.game.tags} /> } satisfies Column<Item>] : []),
-      ...(has.rec ? [{ id: "rec", header: "Recommend", width: 96, hideOnPhone: true, filter: { value: (r: Item) => r.row?.recommend ?? "Not set" }, sort: (r: Item) => r.row?.recommend, csv: (r: Item) => r.row?.recommend ?? "", cell: (r: Item) => r.row?.recommend ?? <span className="muted">—</span> } satisfies Column<Item>] : []),
+      ...(has.rec ? [{ id: "rec", header: "Recommend", width: 88, hideOnPhone: true, filter: { value: (r: Item) => r.row?.recommend ?? "Not set" }, sort: (r: Item) => r.row?.recommend, csv: (r: Item) => r.row?.recommend ?? "", cell: (r: Item) => r.row?.recommend ?? <span className="muted">—</span> } satisfies Column<Item>] : []),
       ...(has.ach
-        ? [{ id: "ach", header: "Achievements", width: 104, hideOnPhone: true, csv: (r: Item) => (r.row?.achievementsLabel && r.row.achievementsLabel !== "-" ? r.row.achievementsLabel : ""), cell: (r: Item) => (r.row?.achievementsLabel && r.row.achievementsLabel !== "-" ? r.row.achievementsLabel : <span className="muted">—</span>) } satisfies Column<Item>]
+        ? [{ id: "ach", header: "Achievements", width: 96, hideOnPhone: true, csv: (r: Item) => (r.row?.achievementsLabel && r.row.achievementsLabel !== "-" ? r.row.achievementsLabel : ""), cell: (r: Item) => (r.row?.achievementsLabel && r.row.achievementsLabel !== "-" ? r.row.achievementsLabel : <span className="muted">—</span>) } satisfies Column<Item>]
         : []),
     ],
     [today, anyTags, has],
@@ -219,12 +221,18 @@ export function CompletedPage() {
 
   const loading = !loaded;
   const totalMin = rows.reduce((s, r) => s + (r.row?.playedMin ?? 0), 0);
+  const yearMin = inYear.reduce((s, r) => s + (r.row?.playedMin ?? 0), 0);
+  const count = (n: number) => `${n} ${n === 1 ? "game" : "games"}`;
   const sub = loading ? (
     <span className="skel" aria-hidden="true" style={{ display: "inline-block", width: 190, height: 14, verticalAlign: "middle" }} />
   ) : rows.length === 0 ? (
     "Nothing finished yet."
+  ) : year === "all" ? (
+    `${count(rows.length)}, ${formatDuration(totalMin)} logged`
+  ) : inYear.length === rows.length ? (
+    `${count(rows.length)} in ${year}, ${formatDuration(totalMin)} logged`
   ) : (
-    `${rows.length} ${rows.length === 1 ? "game" : "games"}, ${formatDuration(totalMin)} logged`
+    `${count(inYear.length)} in ${year}, ${formatDuration(yearMin)} logged. ${rows.length} in total.`
   );
 
   if (!loading && rows.length === 0)

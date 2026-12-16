@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { GAME_TYPES, PRIORITIES, type GameType } from "@gt/core";
 import { actions, useRunAction } from "../../lib/actions.ts";
 import { useDurationField } from "../../lib/duration-field.ts";
@@ -13,7 +13,24 @@ import { Select, strOptions } from "../Select.tsx";
  * "Add game": search and pick a card to fill the form (title, year, platform, genre, type, Steam and IGDB ids, lengths),
  * or "Enter details by hand" for the plain form. Title is required, everything else optional. Saves with an Undo toast.
  */
-export function AddGameDialog({ onClose, initialQuery = "" }: { onClose: () => void; /** A title or pasted link to search for straight away (the phone share target). */ initialQuery?: string }) {
+type Dest = "backlog" | "playing" | "wishlist";
+const DESTS: { id: Dest; label: string; to: string; done: string }[] = [
+  { id: "backlog", label: "Backlog", to: "your backlog", done: "your backlog" },
+  { id: "playing", label: "Now playing", to: "now playing", done: "Now playing" },
+  { id: "wishlist", label: "Wishlist", to: "your wishlist", done: "your wishlist" },
+];
+
+export function AddGameDialog({
+  onClose,
+  initialQuery = "",
+  initialDest = "backlog",
+}: {
+  onClose: () => void;
+  /** A title or pasted link to search for straight away (the phone share target). */
+  initialQuery?: string;
+  /** Where the game goes to begin with. */
+  initialDest?: Dest;
+}) {
   const settings = useSettings();
   const { run, busy } = useRunAction();
   const [step, setStep] = useState<"search" | "form">("search");
@@ -25,7 +42,8 @@ export function AddGameDialog({ onClose, initialQuery = "" }: { onClose: () => v
   const [year, setYear] = useState("");
   const [platform, setPlatform] = useState("");
   const [type, setType] = useState<GameType>("Game");
-  const [owned, setOwned] = useState(true);
+  const [dest, setDest] = useState<Dest>(initialDest);
+  const where = DESTS.find((d) => d.id === dest)!;
   const [playedBefore, setPlayedBefore] = useState(false);
   const [priority, setPriority] = useState("");
   const [genre, setGenre] = useState("");
@@ -64,6 +82,11 @@ export function AddGameDialog({ onClose, initialQuery = "" }: { onClose: () => v
     requestAnimationFrame(() => formRef.current?.querySelector<HTMLInputElement>("#ag-title")?.focus());
   };
   const again = () => setStep("search");
+  // The "Add to" choice comes first in the dialog, so the dialog's own focus rule would stop on it: put the cursor in the search box.
+  const bodyRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (step === "search") requestAnimationFrame(() => bodyRef.current?.parentElement?.querySelector<HTMLInputElement>('input[type="search"]')?.focus());
+  }, [step]);
 
   return (
     <Dialog
@@ -72,8 +95,8 @@ export function AddGameDialog({ onClose, initialQuery = "" }: { onClose: () => v
       title="Add game"
       sub={
         step === "search"
-          ? "Search for the game and pick it to fill in the details. It goes to your backlog."
-          : "Goes to your backlog. Only the title is required."
+          ? `Search for the game and pick it to fill in the details. It goes to ${where.to}.`
+          : `It goes to ${where.to}. Only the title is required.`
       }
       width={step === "search" ? 680 : 640}
       onSubmit={async () => {
@@ -85,7 +108,9 @@ export function AddGameDialog({ onClose, initialQuery = "" }: { onClose: () => v
               releaseYear: yearNum,
               platform: platform.trim() || null,
               type,
-              owned,
+              owned: dest !== "wishlist",
+              // One request makes the game and, for now playing, its playthrough, so a single Undo takes both back.
+              ...(dest === "playing" ? { status: "playing" } : null),
               playedBefore,
               priority: priority || null,
               genre: genre.trim() || null,
@@ -98,7 +123,7 @@ export function AddGameDialog({ onClose, initialQuery = "" }: { onClose: () => v
               ...(igdbId != null ? { igdbId } : null),
               ...(steamAppId != null ? { steamAppId } : null),
             }),
-          (g) => `${g.title} added to your backlog.`,
+          (g) => `${g.title} added to ${where.done}.`,
         );
         if (r) onClose();
       }}
@@ -120,6 +145,18 @@ export function AddGameDialog({ onClose, initialQuery = "" }: { onClose: () => v
         </>
       }
     >
+      <div ref={bodyRef} className="field ag-dest">
+        <span className="lbl" id="ag-dest">
+          Add to
+        </span>
+        <div className="seg-ctl lg act-seg" role="group" aria-labelledby="ag-dest">
+          {DESTS.map((d) => (
+            <button type="button" key={d.id} aria-pressed={dest === d.id} onClick={() => setDest(d.id)}>
+              {d.label}
+            </button>
+          ))}
+        </div>
+      </div>
       {step === "search" ? <GamePicker initialQuery={initialQuery} onPick={pick} onManual={byHand} /> : null}
       {step === "form" ? (
         <div ref={formRef} className="gp-step">
@@ -169,11 +206,6 @@ export function AddGameDialog({ onClose, initialQuery = "" }: { onClose: () => v
             <div className="field">
               <label htmlFor="ag-pri">Priority</label>
               <Select id="ag-pri" value={priority} onChange={setPriority} options={[{ value: "", label: "Not set" }, ...strOptions(PRIORITIES)]} />
-            </div>
-            <div className="field">
-              <label className="check">
-                <input type="checkbox" checked={owned} onChange={(e) => setOwned(e.target.checked)} /> Owned (untick for wishlist)
-              </label>
             </div>
             <div className="field">
               <label className="check">

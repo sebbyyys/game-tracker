@@ -171,6 +171,15 @@ describe("backlog", () => {
     expect(rankPicks([], S)).toEqual([]);
   });
 
+  it("rankPicks treats a main length of 0 as unknown and falls back to id for identical games", () => {
+    const games = [
+      game({ id: 9, title: "Same", priority: "High", hltbMainMin: 300 }),
+      game({ id: 8, title: "Same", priority: "High", hltbMainMin: 300 }),
+      game({ id: 7, title: "Aardvark", priority: "High", hltbMainMin: 0 }), // 0 = unknown: after the known lengths
+    ];
+    expect(rankPicks(games, S).map((r) => r.gameId)).toEqual([8, 9, 7]);
+  });
+
   it("completionistRatio handles missing and zero main", () => {
     expect(completionistRatio(game({ hltbMainMin: 600, hltb100Min: 1500 }))).toBe(2.5);
     expect(completionistRatio(game({ hltbMainMin: null, hltb100Min: 1500 }))).toBeNull();

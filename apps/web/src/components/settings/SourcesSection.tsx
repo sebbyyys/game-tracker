@@ -1,34 +1,41 @@
 import { useEffect, useState } from "react";
 import { useSettings } from "../../lib/queries.ts";
+import { useChannels } from "../../lib/notifications.ts";
 import { useEnrichSources, type EnrichSources } from "../../lib/sources.ts";
 import { Section, SRow, useSettingsSlice } from "./common.tsx";
 
-interface Source {
-  id: keyof EnrichSources;
+type ServiceId = keyof EnrichSources | "ntfy" | "discord";
+
+interface Service {
+  id: ServiceId;
   name: string;
   adds: string;
   env: string[] | null;
 }
 
-const SOURCES: Source[] = [
+const SERVICES: Service[] = [
   { id: "igdb", name: "IGDB", adds: "Search results with covers, release dates, genres and lengths, and art for games not on Steam.", env: ["IGDB_CLIENT_ID", "IGDB_CLIENT_SECRET"] },
   { id: "steamgriddb", name: "SteamGridDB", adds: "Art for games that are not on Steam.", env: ["STEAMGRIDDB_API_KEY"] },
   { id: "steam", name: "Steam", adds: "Imports your library, and adds play time and achievements.", env: ["STEAM_API_KEY", "STEAM_ID"] },
   { id: "itad", name: "IsThereAnyDeal", adds: "Prices for games you want to buy.", env: ["ITAD_API_KEY"] },
   { id: "ggdeals", name: "GG.deals", adds: "Prices from key shops.", env: ["GGDEALS_API_KEY"] },
-  { id: "wikipedia", name: "Wikipedia", adds: "Box art when nothing else has a picture. No key needed.", env: null },
+  { id: "wikipedia", name: "Wikipedia", adds: "Box art when nothing else has a picture.", env: null },
+  { id: "ntfy", name: "ntfy", adds: "Sends price drops and release days to your phone.", env: ["NTFY_URL", "NTFY_TOKEN (only if your topic needs one)"] },
+  { id: "discord", name: "Discord", adds: "Sends price drops and release days to a Discord channel.", env: ["DISCORD_WEBHOOK_URL"] },
 ];
 
 const list = (names: string[]) => names.map((n, i) => (
   <span key={n}>
-    {i > 0 ? (i === names.length - 1 ? " and " : ", ") : null}
-    <code>{n}</code>
+    {i > 0 ? <br /> : null}
+    <code>{n.split(" ")[0]}</code>
+    {n.includes(" ") ? <span className="muted"> {n.slice(n.indexOf(" ") + 1)}</span> : null}
   </span>
 ));
 
-/** Which outside sources the server can use. Keys live in the server's .env and are never shown here. */
+/** Every outside service in one table: whether it is set up, what it adds, and which .env keys turn it on. Keys are never shown. */
 export function SourcesSection() {
   const q = useEnrichSources();
+  const channels = useChannels();
   const settings = useSettings();
   const saved = settings.data?.details?.autoFill ?? true;
   const [autoFill, setAutoFill] = useState(saved);
@@ -40,9 +47,13 @@ export function SourcesSection() {
     patch: () => ({ details: { autoFill } }),
   });
   const s = q.data;
-  const help = "Your browser only talks to this app. The server asks these sources, by game title only, and only when they are set up.";
+  const help = "Your browser only talks to this app. The server asks these services, by game title only, and only when they are set up.";
+  const on = (id: ServiceId): boolean | undefined => {
+    if (id === "ntfy" || id === "discord") return channels.isPending ? undefined : !!channels.data?.[id];
+    return s ? s.enrich && s[id] : undefined;
+  };
   return (
-    <Section id="sources" title="Sources" help={help}>
+    <Section id="sources" title="Integrations" help={help}>
       {q.isError ? (
         <p className="st-err" role="alert">
           {(q.error as Error).message}
@@ -53,7 +64,7 @@ export function SourcesSection() {
         <>
           {!s.enrich ? (
             <p role="status">
-              Lookups are turned off with <code>ENRICH=off</code>, so no source is contacted. Set <code>ENRICH=on</code> in the server's .env and restart it to use them.
+              Lookups are turned off with <code>ENRICH=off</code>, so no service is contacted. Set <code>ENRICH=on</code> in the server's .env and restart it to use them.
             </p>
           ) : null}
           <SRow title="Fill in missing details automatically" help="Adds missing release dates, genres and lengths from IGDB and Steam. It never changes what you've entered.">
@@ -62,31 +73,36 @@ export function SourcesSection() {
               {autoFill ? "On" : "Off"}
             </label>
           </SRow>
-          {SOURCES.map((src) => {
-            const on = s.enrich && s[src.id];
-            const needsKey = src.env != null && !s[src.id];
-            return (
-              <SRow
-                key={src.id}
-                title={src.name}
-                help={
-                  <>
-                    {src.adds}
-                    {s.enrich && needsKey && src.env ? (
-                      <>
-                        {" "}
-                        To turn it on, set {list(src.env)} in the server's .env and restart the server.
-                      </>
-                    ) : null}
-                  </>
-                }
-              >
-                <span className="muted" data-source={src.id} data-on={on ? "on" : "off"}>
-                  {on ? "On" : "Off"}
-                </span>
-              </SRow>
-            );
-          })}
+          <p className="st-int-how">To turn a service on, add its keys to the server's .env file and restart the server. The keys stay there and are never entered here.</p>
+          <div className="st-int-wrap">
+            <table className="st-int">
+              <thead>
+                <tr>
+                  <th scope="col">Service</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">What it does</th>
+                  <th scope="col">Keys in .env</th>
+                </tr>
+              </thead>
+              <tbody>
+                {SERVICES.map((svc) => {
+                  const v = on(svc.id);
+                  return (
+                    <tr key={svc.id}>
+                      <th scope="row">{svc.name}</th>
+                      <td data-label="Status">
+                        <span className={`st-int-st${v ? " is-on" : ""}`} data-source={svc.id} data-on={v ? "on" : "off"}>
+                          {v === undefined ? "Checking…" : v ? "On" : "Off"}
+                        </span>
+                      </td>
+                      <td data-label="What it does">{svc.adds}</td>
+                      <td data-label="Keys in .env">{svc.env ? list(svc.env) : <span className="muted">None needed</span>}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </>
       )}
     </Section>

@@ -27,7 +27,14 @@ export function formatPercent(fraction: number | null | undefined, dp = 0, empty
   return usable(fraction) ? `${fixed(dp).format(fraction * 100)}%` : empty;
 }
 
-/** Years with one decimal: 4.07 → "4.1 yrs". */
+/** Count with its noun, singular only for exactly 1: (1, "year") → "1 year", (3, "game") → "3 games", (2, "day ago", "days ago"). */
+export function pluralize(n: number, one: string, many = `${one}s`): string {
+  return `${formatNumber(n)} ${n === 1 ? one : many}`;
+}
+
+/** Years, one decimal unless whole: 4.07 → "4.1 years", 1 (or 1.04) → "1 year", 0 → "0 years". */
 export function formatYears(years: number | null | undefined, empty = EMPTY): string {
-  return usable(years) ? `${fixed(1).format(years)} yrs` : empty;
+  if (!usable(years)) return empty;
+  const rounded = Math.round(years * 10) / 10;
+  return Number.isInteger(rounded) ? pluralize(rounded, "year") : `${fixed(1).format(rounded)} years`;
 }

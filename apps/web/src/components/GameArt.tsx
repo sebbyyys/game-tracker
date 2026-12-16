@@ -1,6 +1,7 @@
 import { useCallback, useState, type CSSProperties } from "react";
 import { artUrl, hasArt, initials, titleHue, type ArtKind } from "../lib/art.ts";
 import { hueVars } from "../lib/nav.ts";
+import "../styles/gameart.css";
 
 /** The few Game fields the art needs, so lists can pass a slim row. Without `artKinds` it shows the initials tile. */
 export interface ArtGame {

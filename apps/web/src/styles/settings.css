@@ -130,3 +130,27 @@
 .st-saved { margin: var(--s-2) 0 0; font-size: var(--fs-ui); }
 .st-confirm { display: grid; gap: var(--s-1); margin-top: var(--s-3); font-weight: 600; }
 .st-del { margin: var(--s-1) 0 var(--s-3); }
+
+/* Integrations: one table for every outside service. Stacks into labelled blocks on phones. */
+.st-int-how { color: var(--text2); font-size: var(--fs-sm); margin: 0 0 var(--s-3); }
+.st-int-wrap { overflow-x: auto; }
+.st-int { width: 100%; border-collapse: collapse; font-size: var(--fs-ui); }
+.st-int th, .st-int td { text-align: left; vertical-align: top; padding: var(--s-3) var(--s-3) var(--s-3) 0; border-top: 1px solid var(--line); }
+.st-int thead th { color: var(--text3); font-size: var(--fs-xs); font-weight: 500; border-top: 0; padding-top: 0; padding-bottom: var(--s-2); }
+.st-int tbody th { font-weight: 600; white-space: nowrap; }
+.st-int td:nth-child(3) { color: var(--text2); max-width: 46ch; text-wrap: pretty; }
+.st-int td:nth-child(4) { white-space: nowrap; }
+.st-int code { background: var(--inset); border-radius: var(--r-sm); padding: 1px 5px; font-size: var(--fs-sm); }
+.st-int-st { display: inline-flex; align-items: center; gap: 6px; color: var(--text2); }
+.st-int-st::before { content: ""; width: 8px; height: 8px; border-radius: 999px; box-shadow: inset 0 0 0 1.5px var(--text3); }
+.st-int-st.is-on { color: var(--text); font-weight: 560; }
+.st-int-st.is-on::before { background: var(--h-done); box-shadow: none; }
+@media (max-width: 760px) {
+  .st-int thead { display: none; }
+  .st-int, .st-int tbody, .st-int tr, .st-int th, .st-int td { display: block; }
+  .st-int tr { padding: var(--s-3) 0; border-top: 1px solid var(--line); }
+  .st-int th, .st-int td { border: 0; padding: 2px 0; }
+  .st-int td[data-label]::before { content: attr(data-label) ": "; color: var(--text3); }
+  .st-int td:nth-child(3) { max-width: none; }
+  .st-int td:nth-child(4) { white-space: normal; }
+}

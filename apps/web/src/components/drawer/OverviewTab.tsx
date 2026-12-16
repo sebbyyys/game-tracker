@@ -1,7 +1,8 @@
 import { ExternalLink } from "lucide-react";
-import { formatDuration, formatPercent, formatRatio } from "@gt/core";
+import { formatDuration, formatPercent, formatRatio, pluralize } from "@gt/core";
 import { STATUS_HUE } from "../../lib/nav.ts";
 import { useSettings } from "../../lib/queries.ts";
+import { pickTip } from "../../lib/pickTip.ts";
 import { LengthLabel, PriorityLabel, backloggdUrl, hltbUrl } from "../backlog/shared.tsx";
 import { Icon, Stars, Warn } from "../ui.tsx";
 import { PriceBlock } from "../wishlist/PriceBlock.tsx";
@@ -25,6 +26,7 @@ export function OverviewTab({ d }: { d: DrawerData }) {
             <Key
               hero
               label="Pick rank"
+              title={backlog ? pickTip({ game, row: backlog }, d.pickTies, settings.data?.priorityPoints) : undefined}
               sub={backlog?.pickRank == null ? (game.owned ? "No priority yet" : "Wishlist, not ranked") : d.pickTies > 1 ? `Tied with ${d.pickTies - 1} other${d.pickTies === 2 ? "" : "s"}` : undefined}
             >
               {backlog?.pickRank == null ? dash : `${d.pickTies > 1 ? "=" : "#"}${backlog.pickRank}`}
@@ -42,7 +44,7 @@ export function OverviewTab({ d }: { d: DrawerData }) {
             <Fact label="Main + extra">{fmt(game.hltbExtraMin)}</Fact>
             <Fact label="100%">{fmt(game.hltb100Min)}</Fact>
             <Fact label="100% ÷ main">{formatRatio(backlog?.completionistRatio)}</Fact>
-            <Fact label="Age">{backlog?.releaseAge == null ? dash : `${backlog.releaseAge} years`}</Fact>
+            <Fact label="Age">{backlog?.releaseAge == null ? dash : pluralize(backlog.releaseAge, "year")}</Fact>
             <Fact label="Added">{niceDate(game.addedOn)}</Fact>
           </dl>
         </>
@@ -65,7 +67,7 @@ export function OverviewTab({ d }: { d: DrawerData }) {
             <Fact label="Days active">{playing.row.daysActive ?? dash}</Fact>
             <Fact label="Pace per week">{fmt(playing.row.paceMinPerWeek)}</Fact>
             <Fact label="Estimated finish">{niceDate(playing.row.estFinish)}</Fact>
-            <Fact label="Last played" sub={playing.row.stale ? <Warn>{playing.row.daysSincePlayed == null ? "Not played yet" : `Not played for ${playing.row.daysSincePlayed} days`}</Warn> : undefined}>
+            <Fact label="Last played" sub={playing.row.stale ? <Warn>{playing.row.daysSincePlayed == null ? "Not played yet" : `Not played for ${pluralize(playing.row.daysSincePlayed, "day")}`}</Warn> : undefined}>
               {niceDate(playing.row.lastPlayedOn)}
             </Fact>
           </dl>
@@ -85,7 +87,7 @@ export function OverviewTab({ d }: { d: DrawerData }) {
               )}
             </Key>
             <Key label="Played">{fmt(played)}</Key>
-            <Key label="Completed" sub={completed?.row ? `${completed.row.daysAgo} days ago` : undefined}>
+            <Key label="Completed" sub={completed?.row ? pluralize(completed.row.daysAgo, "day ago", "days ago") : undefined}>
               {niceDate(d.latest?.completedOn)}
             </Key>
           </dl>

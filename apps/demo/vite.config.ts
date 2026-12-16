@@ -1,4 +1,4 @@
-import { copyFileSync, cpSync, createReadStream, existsSync, rmSync } from "node:fs";
+import { cpSync, createReadStream, existsSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
@@ -65,16 +65,39 @@ function scanWebSources(): Plugin {
   };
 }
 
-/** The demo has no service worker or install manifest, and GitHub Pages serves 404.html for deep links. */
+/**
+ * The demo has no service worker or install manifest. GitHub Pages answers a deep link with 404.html and status 404, so 404.html
+ * is a tiny page that sends the visitor to <base>?/<path> (the "spa-github-pages" trick) and index.html puts the path back
+ * with history.replaceState before the app starts. The app itself is never served with a 404 status.
+ */
 function pagesOutput(): Plugin {
   let out = "";
+  let base = "/";
   return {
     name: "gt-demo-pages",
     apply: "build",
-    configResolved: (cfg) => void (out = resolve(cfg.root, cfg.build.outDir)),
+    configResolved: (cfg) => void ((out = resolve(cfg.root, cfg.build.outDir)), (base = cfg.base.replace(/\/?$/, "/"))),
     closeBundle() {
       for (const f of ["sw.js", "manifest.webmanifest"]) rmSync(resolve(out, f), { force: true });
-      copyFileSync(resolve(out, "index.html"), resolve(out, "404.html"));
+      const to = JSON.stringify(base);
+      writeFileSync(
+        resolve(out, "404.html"),
+        `<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <title>Game Tracker demo</title>
+    <script>
+      (function (l, base) {
+        var rest = l.pathname.indexOf(base) === 0 ? l.pathname.slice(base.length) : l.pathname.replace(/^\\//, "");
+        l.replace(l.origin + base + "?/" + rest.replace(/&/g, "~and~") + (l.search ? "&" + l.search.slice(1).replace(/&/g, "~and~") : "") + l.hash);
+      })(location, ${to});
+    </script>
+  </head>
+  <body><noscript><a href=${to}>Open the Game Tracker demo</a></noscript></body>
+</html>
+`,
+      );
     },
   };
 }

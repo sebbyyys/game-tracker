@@ -2,9 +2,38 @@ import { onStatus, resetDemo, status } from "./bridge.ts";
 import "./demo.css";
 
 const REPO = "https://github.com/sebbyyys/game-tracker";
+const DISMISSED = "gt-demo-banner-dismissed";
+
+// The app hides things that need a real server (such as the Steam sync notice) when this is set.
+document.documentElement.setAttribute("data-demo", "");
+
+const dismissed = () => {
+  try {
+    return localStorage.getItem(DISMISSED) === "1";
+  } catch {
+    return false;
+  }
+};
+
+/** After dismissing, a small corner pill brings the notice (and Reset demo) back. */
+function showPill() {
+  const pill = Object.assign(document.createElement("button"), { type: "button", className: "demo-pill", textContent: "Demo" });
+  pill.setAttribute("aria-label", "Show demo notice");
+  pill.addEventListener("click", () => {
+    try {
+      localStorage.removeItem(DISMISSED);
+    } catch {
+      /* private mode: nothing was stored */
+    }
+    pill.remove();
+    mount();
+  });
+  document.body.append(pill);
+}
 
 /** A slim notice above the app: what this is, a way to start over, and where to get the real thing. */
 function mount() {
+  if (dismissed()) return showPill();
   const bar = document.createElement("div");
   bar.className = "demo-bar";
   bar.setAttribute("role", "region");
@@ -24,7 +53,19 @@ function mount() {
     location.reload();
   });
   const get = Object.assign(document.createElement("a"), { href: REPO, textContent: "Get Game Tracker", target: "_blank", rel: "noopener" });
-  actions.append(reset, get);
+  const close = Object.assign(document.createElement("button"), { type: "button", className: "demo-close", textContent: "\u00d7", title: "Hide this notice" });
+  close.setAttribute("aria-label", "Dismiss demo notice");
+  close.addEventListener("click", () => {
+    try {
+      localStorage.setItem(DISMISSED, "1");
+    } catch {
+      /* private mode: it comes back next visit */
+    }
+    bar.remove();
+    document.documentElement.style.setProperty("--demo-bar", "0px");
+    showPill();
+  });
+  actions.append(reset, get, close);
   bar.append(text, actions);
   document.body.prepend(bar);
   // The sidebar is as tall as the window; shorten it by the notice so its footer links stay on screen.

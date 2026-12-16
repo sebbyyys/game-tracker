@@ -1,4 +1,4 @@
-import { formatDuration } from "@gt/core";
+import { formatDuration, pluralize } from "@gt/core";
 import type { PlayingRow } from "@gt/core";
 import { useSettings } from "../../lib/queries.ts";
 import type { Playthrough, ViewGame } from "../../lib/types.ts";
@@ -30,7 +30,7 @@ export function quietNote(r: PlayingRow): string | null {
   if (r.onHold) return null;
   const days = r.daysSincePlayed ?? r.daysActive;
   if (days == null || days < QUIET_AFTER_DAYS) return null;
-  return r.lastPlayedOn ? `Not played in ${days} days` : `No time logged in ${days} days`;
+  return r.lastPlayedOn ? `Not played in ${pluralize(days, "day")}` : `No time logged in ${pluralize(days, "day")}`;
 }
 
 /** Whether time-left numbers show (Settings, or the switch on Now playing). On until settings have loaded. */

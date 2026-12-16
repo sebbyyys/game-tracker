@@ -60,8 +60,9 @@ export function pickScore(game: Game, settings: Settings): number | null {
 }
 
 /**
- * Ranks eligible games by score desc, then hltbMainMin asc (nulls last), then title.
+ * Ranks eligible games by score desc, then hltbMainMin asc (unknown last; 0 counts as unknown), then title, then id.
  * Equal scores share a rank (competition ranking 1, 1, 3) even though their order is still deterministic.
+ * The Backlog table and the dashboard's Up next both list games in exactly this order.
  */
 export function rankPicks(games: readonly Game[], settings: Settings): PickRank[] {
   const scored: { game: Game; score: number }[] = [];
@@ -72,8 +73,9 @@ export function rankPicks(games: readonly Game[], settings: Settings): PickRank[
   scored.sort(
     (a, b) =>
       b.score - a.score ||
-      compareNullsLast(a.game.hltbMainMin, b.game.hltbMainMin) ||
-      a.game.title.localeCompare(b.game.title),
+      compareNullsLast(a.game.hltbMainMin || null, b.game.hltbMainMin || null) ||
+      a.game.title.localeCompare(b.game.title) ||
+      a.game.id - b.game.id,
   );
   const out: PickRank[] = [];
   scored.forEach(({ game, score }, i) => {

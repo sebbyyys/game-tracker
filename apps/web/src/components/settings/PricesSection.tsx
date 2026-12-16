@@ -6,7 +6,7 @@ import { MAX_SHOWN } from "../wishlist/history.ts";
 import { isRegion } from "../wishlist/price.ts";
 import { useStores, useWishlistStatus } from "../wishlist/queries.ts";
 import "../../styles/wishlist.css";
-import { Section, SRow, useSettingsSlice } from "./common.tsx";
+import { Section, SectionLink, SRow, useSettingsSlice } from "./common.tsx";
 
 const norm = (s: string) => s.trim().toLowerCase();
 
@@ -70,16 +70,16 @@ export function PricesSection({ s }: { s: Settings }) {
     status.data && !status.data.search
       ? status.data.prices === "off"
         ? "Outside lookups are turned off (ENRICH=off), so the wishlist can't search IGDB. You can still add games by title."
-        : "Add IGDB_CLIENT_ID and IGDB_CLIENT_SECRET (free Twitch app keys) to the server's .env to search IGDB from the wishlist. Adding by title works without them."
+        : "IGDB isn't set up, so the wishlist can't search it. Adding by title works without it."
       : "Searching for games to add uses IGDB, through the server.";
   const itad = status.data ? status.data.prices === "itad" : hasList;
   const priceSrc = status.isPending ? "Checking…" : status.isError ? "Not known" : status.data.prices === "off" ? "Off (ENRICH=off)" : itad ? "IsThereAnyDeal, with Steam as a fallback" : "Steam only";
-  const priceHelp = itad ? "Prices come from IsThereAnyDeal for your region, with Steam when it has nothing." : "Add ITAD_API_KEY (a free IsThereAnyDeal key) to the server's .env to compare stores. Until then prices come from Steam.";
+  const priceHelp = itad ? "Prices come from IsThereAnyDeal for your region, with Steam when it has nothing." : "IsThereAnyDeal isn't set up, so prices come from Steam only.";
 
   const keyshops = status.isPending ? "Checking…" : status.isError ? "Not known" : status.data.prices === "off" ? "Off (ENRICH=off)" : status.data.keyshops ? "GG.deals" : "Off";
   const keyshopsHelp = status.data?.keyshops
     ? "GG.deals gives one number per game: the best current price across its key shops (it includes CDKeys and Loaded, but doesn't say which shop). It's shown as \"Best key shop price via GG.deals\", next to store prices, and never counts as the best price. Key shops that IsThereAnyDeal names (CDKeys, Loaded, Kinguin and others) are listed by name."
-    : "Add GGDEALS_API_KEY (a free key from gg.deals/api, for personal use) to the server's .env to see key shop prices.";
+    : "GG.deals isn't set up, so key shop prices aren't shown.";
 
   return (
     <Section id="prices" title="Prices" help="Where wishlist prices are looked up. Your browser only talks to this app; the server makes the requests and sends only game titles.">
@@ -161,11 +161,6 @@ export function PricesSection({ s }: { s: Settings }) {
             </button>
           </div>
         )}
-        {status.data && !status.data.keyshops && status.data.prices !== "off" ? (
-          <p className="hint">
-            Key shops (CDKeys, Kinguin and similar) are off. Add GGDEALS_API_KEY, a free key from gg.deals/api, to the server's .env to list their prices as "GG.deals key shops".
-          </p>
-        ) : null}
 
         <label className="check" style={{ marginTop: 16 }}>
           <input type="checkbox" role="switch" checked={showKeys} onChange={(e) => setShowKeys(e.target.checked)} />
@@ -204,7 +199,7 @@ export function PricesSection({ s }: { s: Settings }) {
         ) : (
           <>
             <p className="hint" style={{ marginTop: 4 }}>
-              {stores.isPending ? "Loading the store list…" : "The store list comes from IsThereAnyDeal, which needs ITAD_API_KEY in the server's .env. Until then, type the names of stores to leave out, as IsThereAnyDeal spells them."}
+              {stores.isPending ? "Loading the store list…" : "The store list comes from IsThereAnyDeal, which isn't set up. Until then, type the names of stores to leave out, as IsThereAnyDeal spells them."}
             </p>
             <div className="st-addrow">
               <input
@@ -229,8 +224,9 @@ export function PricesSection({ s }: { s: Settings }) {
         )}
       </form>
 
-      <h3 className="st-sub">Sources</h3>
-      <div className="wl-st-src" role="group" aria-label="Sources">
+      <h3 className="st-sub">Price services</h3>
+      <p className="hint">To set one up, see <SectionLink to="sources">Integrations</SectionLink>.</p>
+      <div className="wl-st-src" role="group" aria-label="Price services">
         <SRow title="Game search" help={searchHelp}>
           <span className={search === "On" ? "wl-on" : "muted"}>{search}</span>
         </SRow>

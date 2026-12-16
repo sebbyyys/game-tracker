@@ -11,6 +11,8 @@ interface Fake {
   unlocked: Record<string, string>;
   status?: number;
   noSchema?: boolean;
+  /** The player's stats answer: 'none' = never launched (no stats), 'private' = hidden profile. */
+  stats?: "none" | "private";
 }
 function fakeSteam(f: Fake): FetchLike {
   return async (url) => {
@@ -25,6 +27,8 @@ function fakeSteam(f: Fake): FetchLike {
           { name: "A3", displayName: "Locked One" },
         ] } } });
       case "/ISteamUserStats/GetPlayerAchievements/v1/":
+        if (f.stats === "none") return Response.json({ playerstats: { error: "Requested app has no stats", success: false } }, { status: 400 });
+        if (f.stats === "private") return Response.json({ playerstats: { error: "Profile is not public", success: false } });
         return Response.json({ playerstats: { success: true, achievements: ["A1", "A2", "A3"].map((n) => ({ apiname: n, achieved: f.unlocked[n] ? 1 : 0, unlocktime: f.unlocked[n] ? ts(f.unlocked[n]!) : 0 })) } });
       case "/ISteamUserStats/GetGlobalAchievementPercentagesForApp/v2/":
         return Response.json({ achievementpercentages: { achievements: [{ name: "A1", percent: "61.234" }, { name: "A3", percent: 3.2 }] } });
@@ -151,6 +155,56 @@ describe("Steam achievement sync", () => {
     expect((await t.api(`/api/games/${a.id}/achievements/sync`, { method: "POST" })).status).toBe(503);
     const none = await t.game({ title: "No app" });
     expect((await t.api(`/api/games/${none.id}/achievements/sync`, { method: "POST" })).status).toBe(409);
+  });
+
+  it("a game never launched (Steam has no stats yet) still gets its full list, all locked; a private profile stores nothing", async () => {
+    const f: Fake = { requests: [], unlocked: {}, stats: "none" };
+    const t = await setup(f);
+    const { games } = await import("../src/db/schema.ts");
+    const { eq } = await import("drizzle-orm");
+    const g = await t.game({ title: "Unplayed" });
+    await t.db.update(games).set({ steamAppId: 5 }).where(eq(games.id, g.id));
+    const r = await body(await t.api(`/api/games/${g.id}/achievements/sync`, { method: "POST" }));
+    expect(r.result).toMatchObject({ added: 3, unlocked: 0, total: 3, skipped: null });
+    expect((await t.list(g.id)).map((x) => x.status)).toEqual(["Locked", "Locked", "Locked"]);
+    f.stats = undefined;
+    f.unlocked.A3 = "2026-12-10";
+    await t.api(`/api/games/${g.id}/achievements/sync`, { method: "POST" });
+    const rows = await t.list(g.id);
+    expect(rows).toHaveLength(3);
+    expect(rows[2]).toMatchObject({ status: "Unlocked", unlockedOn: "2026-12-10" });
+
+    const h = await t.game({ title: "Hidden" });
+    await t.db.update(games).set({ steamAppId: 6 }).where(eq(games.id, h.id));
+    f.stats = "private";
+    const hr = await body(await t.api(`/api/games/${h.id}/achievements/sync`, { method: "POST" }));
+    expect(hr.result.skipped).toBeTruthy();
+    expect(await t.list(h.id)).toHaveLength(0);
+  });
+
+  it("runPending() pulls the full list for new Steam-linked games of any status, once, and leaves switched-off ones alone", async () => {
+    const f: Fake = { requests: [], unlocked: { A1: "2026-11-02" } };
+    const t = await setup(f);
+    const { games } = await import("../src/db/schema.ts");
+    const { eq } = await import("drizzle-orm");
+    const mk = async (title: string, json: object, appId: number | null) => {
+      const g = await t.game({ title, ...json });
+      if (appId) await t.db.update(games).set({ steamAppId: appId }).where(eq(games.id, g.id));
+      return g;
+    };
+    const backlog = await mk("B", {}, 2);
+    const off = await mk("Off", { trackAchievements: false }, 3);
+    const noApp = await mk("X", {}, null);
+    const out = await t.sync.runPending();
+    expect(out).toMatchObject({ games: 1, added: 3, unlocked: 1 });
+    const rows = await t.list(backlog.id);
+    expect(rows.map((r) => r.status)).toEqual(["Unlocked", "Locked", "Locked"]);
+    for (const g of [off, noApp]) expect(await t.list(g.id)).toHaveLength(0);
+    // nothing pending now: no more Steam calls, no duplicates
+    const before = f.requests.length;
+    expect(await t.sync.runPending()).toBeNull();
+    expect(f.requests.length).toBe(before);
+    expect(await t.list(backlog.id)).toHaveLength(3);
   });
 
   it("answers 503 when Steam isn't configured", async () => {

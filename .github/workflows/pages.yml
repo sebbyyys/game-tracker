@@ -38,6 +38,19 @@ jobs:
         env:
           DEMO_BASE: /${{ github.event.repository.name }}/
 
+      # Serve the build the way Pages does (under a subpath, 404.html for unknown paths) and run the demo's e2e against it,
+      # so a broken demo can't be published.
+      - name: Install the test browser
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Test the built demo
+        env:
+          DEMO_BASE: /${{ github.event.repository.name }}/
+        run: |
+          node apps/demo/scripts/serve-pages.mjs 4173 "$DEMO_BASE" &
+          curl --retry 20 --retry-connrefused --retry-delay 1 -fsS -o /dev/null "http://127.0.0.1:4173$DEMO_BASE"
+          DEMO_URL="http://127.0.0.1:4173$DEMO_BASE" pnpm exec playwright test e2e/demo.spec.ts
+
       - uses: actions/upload-pages-artifact@v3
         with:
           path: apps/demo/dist

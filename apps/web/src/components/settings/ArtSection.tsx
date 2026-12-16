@@ -3,7 +3,7 @@ import { useState } from "react";
 import { api } from "../../lib/api.ts";
 import { keys, useEnrich } from "../../lib/queries.ts";
 import { toast } from "../../lib/undo.ts";
-import { Section, SRow } from "./common.tsx";
+import { Section, SectionLink, SRow } from "./common.tsx";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -35,7 +35,7 @@ export function ArtSection() {
       ) : !s ? (
         <p className="muted">Loading…</p>
       ) : !s.enabled ? (
-        <p>Art and link lookup is off. Set <code>ENRICH=on</code> in the server's .env to fetch Steam art and Backloggd links.</p>
+        <p>Art and link lookup is off. See <SectionLink to="sources">Integrations</SectionLink> to turn lookups on.</p>
       ) : (
         <>
           {s.paused ? (

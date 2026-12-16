@@ -167,6 +167,9 @@ describe("computeDashboard (handcrafted)", () => {
     expect(t.timeToClearYears.value).toBeCloseTo(85 / 10 / 52);
     expect(t.timeToClearYears.hoursPerWeek).toBe(10);
     expect(t.avgBacklogMainMin.value).toBe(1700);
+    // Owned only: the wishlist game (Gamma, 3600 main, 7200 for 100%) drops out of the length and time to clear.
+    expect(t.ownedBacklog).toMatchObject({ value: 3, mainMin: 1500, hltb100Min: 600 });
+    expect(t.ownedBacklog.timeToClearYears).toBeCloseTo(25 / 10 / 52);
     expect(t.quickWins).toEqual({ value: 1, underHours: 10 });
     expect(t.daysSinceLastFinish).toEqual({ value: 7, gameId: 7, title: "Done1" });
     expect(t.onPaceFor.value).toBeCloseTo((3 / 346) * 365);

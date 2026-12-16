@@ -20,7 +20,7 @@ const NAV = [
   ["platforms", "Platforms"],
   ["tags", "Tags"],
   ["art", "Art and links"],
-  ["sources", "Sources"],
+  ["sources", "Integrations"],
   ["prices", "Prices"],
   ["notifications", "Notifications"],
   ["backup", "Backup and restore"],

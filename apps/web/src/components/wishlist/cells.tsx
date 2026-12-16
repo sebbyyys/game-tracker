@@ -34,11 +34,13 @@ export function PriceCell({ item, block = false }: { item: Pick<WishlistItem, "p
       ) : null}
       {overridden ? <span className="wl-ovr">Override</span> : null}
       {atTarget(item) ? (
-        <span className="wl-hit" title={`At or below your alert price of ${formatMinor(item.priceTargetMinor, p.currency)}`}>
+        <span className={`wl-hit${block ? "" : " slot"}`} title={`Target met: at or below your alert price of ${formatMinor(item.priceTargetMinor, p.currency)}`}>
           <Icon icon={BellRing} size={12} />
-          Target met
+          {block ? "Target met" : <span className="vh">Target met</span>}
         </span>
-      ) : null}
+      ) : block ? null : (
+        <span className="wl-hit slot empty" aria-hidden="true" />
+      )}
     </span>
   );
 }

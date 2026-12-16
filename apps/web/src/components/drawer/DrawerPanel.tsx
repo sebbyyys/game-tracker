@@ -84,6 +84,10 @@ export default function DrawerPanel({ gameId, onClose, titleId }: { gameId: numb
     setTab(next);
     document.getElementById(`dwt-${next}`)?.focus();
   };
+  // The strip scrolls on narrow screens: keep the chosen tab in view.
+  useEffect(() => {
+    document.getElementById(`dwt-${tab}`)?.scrollIntoView({ block: "nearest", inline: "center" });
+  }, [tab]);
 
   if (gone)
     return (

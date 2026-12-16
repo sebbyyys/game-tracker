@@ -5,7 +5,7 @@
  *  - owned games you don't track yet → backlog (owned, Steam app linked so art follows);
  *  - tracked games matched by title → their Steam app id is filled in;
  *  - for games you choose: achievements unlocked on Steam are added, or tracked ones are marked unlocked
- *    with Steam's date. Locked achievements are never added (that would flood the list).
+ *    with Steam's date. The automatic achievement sync then reads each of these games' full list, locked ones included.
  *
  * Needs STEAM_API_KEY (https://steamcommunity.com/dev/apikey) and STEAM_ID in the server's .env, and the Steam
  * profile's "Game details" set to public. The key never leaves the server.
@@ -176,12 +176,15 @@ export class SteamApi {
     );
     const defs = schema.game?.availableGameStats?.achievements;
     if (!defs || defs.length === 0) return null;
-    const mine = await this.get<{ playerstats?: { success?: boolean; achievements?: { apiname: string; achieved: number; unlocktime: number }[] } }>(
+    const mine = await this.get<{ playerstats?: { success?: boolean; error?: string; achievements?: { apiname: string; achieved: number; unlocktime: number }[] } }>(
       "/ISteamUserStats/GetPlayerAchievements/v1/",
       { steamid: steamId, appid: String(appId) },
     );
-    if (!mine.playerstats?.success || !mine.playerstats.achievements) return null;
-    const state = new Map(mine.playerstats.achievements.map((a) => [a.apiname, a]));
+    // A game never launched has no stats yet ("Requested app has no stats"): everything is locked, and the full list still counts.
+    // Only a private profile hides the player's state, and then there is nothing trustworthy to store.
+    const err = mine.playerstats?.error ?? "";
+    if (/not public|private/i.test(err) || (!mine.playerstats?.success && !/no stats/i.test(err))) return null;
+    const state = new Map((mine.playerstats?.achievements ?? []).map((a) => [a.apiname, a]));
     const pct = await this.get<{ achievementpercentages?: { achievements?: { name: string; percent: number | string }[] } }>(
       "/ISteamUserStats/GetGlobalAchievementPercentagesForApp/v2/",
       { gameid: String(appId) },
@@ -418,6 +421,8 @@ export class SteamImporter {
             achievementsUpdated++;
           }
         }
+        // Steam's unlocked list alone is partial: have the full list (locked ones too) read next, adopting these rows by name.
+        await tx.update(games).set({ achievementsSyncedAt: null }).where(eq(games.id, a.gameId));
         if (s.addUnlocked) {
           for (const n of a.unlocked) {
             const [row] = await tx

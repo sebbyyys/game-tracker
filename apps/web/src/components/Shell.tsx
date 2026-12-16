@@ -1,7 +1,8 @@
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
 import { History, MoreHorizontal, Moon, PanelLeftClose, PanelLeftOpen, Search, Sparkles, Sun } from "lucide-react";
+import { pluralize } from "@gt/core";
 import { BrandMark } from "./BrandMark.tsx";
-import { useEffect, useState, type CSSProperties } from "react";
+import { Fragment, useEffect, useState, type CSSProperties } from "react";
 import { useGameDrawer } from "../router.tsx";
 import { SECTIONS, hueVars, type Section } from "../lib/nav.ts";
 import { useCounts } from "../lib/queries.ts";
@@ -10,6 +11,8 @@ import { CommandPalette, prefetchPaletteGames } from "./CommandPalette.tsx";
 import { GameDrawer } from "./GameDrawer.tsx";
 import { Menu } from "./Menu.tsx";
 import { NotificationBell } from "./NotificationBell.tsx";
+import { PhoneAdd } from "./PhoneAdd.tsx";
+import { ShortcutsOverlay } from "./ShortcutsOverlay.tsx";
 import { Toaster } from "./Toaster.tsx";
 import { Icon } from "./ui.tsx";
 
@@ -53,9 +56,10 @@ export function Shell() {
   const counts = useNavCounts();
   useEllipsisTitles();
   const [palette, setPalette] = useState(false);
+  const [shortcuts, setShortcuts] = useState(false);
   const { gameId, close } = useGameDrawer();
 
-  // Global keys: Ctrl/⌘K search, "/" search, "[" toggles the sidebar, 1–7 jump to sections (g-less, like the sheet tabs).
+  // Global keys: Ctrl/⌘K search, "/" search, "[" toggles the sidebar, "?" lists the shortcuts, 1–7 jump to sections (g-less, like the sheet tabs).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
@@ -69,6 +73,9 @@ export function Shell() {
         setPalette(true);
       } else if (e.key === "[") {
         setRail(!document.documentElement.classList.contains("rail"));
+      } else if (e.key === "?") {
+        e.preventDefault();
+        setShortcuts(true);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -116,7 +123,7 @@ export function Shell() {
               >
                 <Icon icon={s.icon} />
                 <span className="lb">{s.label}</span>
-                {counts[s.to] != null ? <span className="cnt" aria-label={`${counts[s.to]} games`}>{counts[s.to]}</span> : null}
+                {counts[s.to] != null ? <span className="cnt" aria-label={pluralize(counts[s.to]!, "game")}>{counts[s.to]}</span> : null}
               </Link>
             ))}
           </nav>
@@ -156,7 +163,8 @@ export function Shell() {
       </main>
 
       <PhoneTabs current={current?.to} />
-      <CommandPalette open={palette} onClose={() => setPalette(false)} />
+      <CommandPalette open={palette} onClose={() => setPalette(false)} onShortcuts={() => setShortcuts(true)} />
+      <ShortcutsOverlay open={shortcuts} onClose={() => setShortcuts(false)} />
       {gameId != null ? <GameDrawer gameId={gameId} onClose={close} /> : null}
       <Toaster />
     </div>
@@ -173,10 +181,13 @@ function PhoneTabs({ current }: { current?: Section["to"] }) {
   return (
     <nav className="tabbar" aria-label="Sections">
       {SECTIONS.filter((s) => PHONE_TABS.includes(s.to)).map((s) => (
-        <Link key={s.to} to={s.to} className="tb" style={hueVars(s.hue)} aria-current={current === s.to ? "page" : undefined}>
-          <Icon icon={s.icon} />
-          {s.short}
-        </Link>
+        <Fragment key={s.to}>
+          <Link to={s.to} className="tb" style={hueVars(s.hue)} aria-current={current === s.to ? "page" : undefined}>
+            <Icon icon={s.icon} />
+            {s.short}
+          </Link>
+          {s.to === "/playing" ? <PhoneAdd /> : null}
+        </Fragment>
       ))}
       <button ref={setAnchor} className="tb" style={hueVars("neutral")} aria-current={inMore ? "page" : undefined} aria-expanded={more} aria-haspopup="menu" onClick={() => setMore((m) => !m)}>
         <Icon icon={MoreHorizontal} />

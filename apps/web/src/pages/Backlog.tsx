@@ -1,13 +1,15 @@
-import { AlignJustify, Plus, RotateCcw, Search, SlidersHorizontal, StretchHorizontal } from "lucide-react";
+import { AlignJustify, Play, Plus, RotateCcw, Search, SlidersHorizontal, StretchHorizontal } from "lucide-react";
 import { useCallback, useDeferredValue, useEffect, useMemo, useState, type CSSProperties } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { usePhone } from "../lib/use-media.ts";
+import { pickTip } from "../lib/pickTip.ts";
 import { formatDuration, formatRatio } from "@gt/core";
 import { Dialog } from "../components/Dialog.tsx";
 import { DataTable, type Column, type TableContext } from "../components/DataTable.tsx";
 import { useViewPref, ViewSwitcher, WishlistChip, type GalleryConfig, type ViewMode } from "../components/views/index.ts";
 import { StartPlayingDialog } from "../components/actions/StartPlayingDialog.tsx";
 import { AddGameDialog } from "../components/backlog/AddGameDialog.tsx";
+import { SavedViewsButton, useSavedViews, type SavedView } from "../components/backlog/SavedViews.tsx";
 import { BulkBar } from "../components/backlog/BulkBar.tsx";
 import { KebabTrigger, PriorityTrigger, RowMenus, type OpenRowPop, type Row, type RowPop } from "../components/backlog/cells.tsx";
 import { CompatBadge, compatRank } from "../components/CompatBadge.tsx";
@@ -39,8 +41,10 @@ function readScope(): Own {
 }
 
 const dash = <span className="dash">—</span>;
-const fmt = (m: number | null | undefined) => (m == null ? dash : formatDuration(m));
-const csvDur = (m: number | null | undefined) => (m == null ? "" : formatDuration(m));
+/** A length of 0 means "no time known yet", so it shows as a dash and sorts with the unknowns, never as "0h 00m". */
+const known = (m: number | null | undefined) => (m ? m : null);
+const fmt = (m: number | null | undefined) => (known(m) == null ? dash : formatDuration(m!));
+const csvDur = (m: number | null | undefined) => (known(m) == null ? "" : formatDuration(m!));
 const getRowId = (r: Row) => r.game.id;
 
 /** True when a column carries nothing: no rows yet, or every row has the same value (e.g. every pick rank "=1"). */
@@ -85,6 +89,7 @@ export function BacklogPage() {
   const [tagSel, setTagSel] = useState<string[]>([]);
   const [adding, setAdding] = useState(false);
   const [addQuery, setAddQuery] = useState("");
+  const saved = useSavedViews();
   const [starting, setStarting] = useState<ViewGame | null>(null);
   const [sheet, setSheet] = useState(false);
   const [view, setView, shownView] = useViewPref("backlog");
@@ -138,7 +143,7 @@ export function BacklogPage() {
   const tied = useMemo(() => {
     const n = new Map<number, number>();
     for (const r of rows) if (r.row.pickRank != null) n.set(r.row.pickRank, (n.get(r.row.pickRank) ?? 0) + 1);
-    return new Set([...n].filter(([, c]) => c > 1).map(([k]) => k));
+    return new Map([...n].filter(([, c]) => c > 1));
   }, [rows]);
   // Pick rank and score only show once they tell rows apart (with no priorities set, every row is "=1" with the same score).
   const showPick = useMemo(() => !uniform(rows, (r) => r.row.pickRank), [rows]);
@@ -180,7 +185,7 @@ export function BacklogPage() {
               header: "Pick",
               align: "right",
               frozen: true,
-              width: 60,
+              width: 52,
               sort: (r: Row) => r.row.pickRank,
               csv: (r: Row) => r.row.pickRank,
               sortLabel: "Pick rank",
@@ -188,7 +193,7 @@ export function BacklogPage() {
                 r.row.pickRank == null ? (
                   dash
                 ) : (
-                  <span title={r.row.pickScore != null ? `Pick score ${r.row.pickScore}` : undefined}>
+                  <span title={pickTip(r, tied.get(r.row.pickRank) ?? 1, settings.data?.priorityPoints)}>
                     {tied.has(r.row.pickRank) ? "=" : ""}
                     {r.row.pickRank}
                   </span>
@@ -224,7 +229,7 @@ export function BacklogPage() {
         header: "Released",
         sortLabel: "Release year",
         align: "right",
-        width: 100,
+        width: 84,
         hideOnPhone: true,
         sort: (r) => r.game.releaseYear,
         csv: (r) => r.game.releaseYear,
@@ -240,7 +245,7 @@ export function BacklogPage() {
       {
         id: "platform",
         header: "Platform",
-        width: 104,
+        width: 88,
         hideOnPhone: true,
         sort: (r) => r.game.platform ?? "",
         filter: { value: (r) => r.game.platform ?? "—" },
@@ -250,7 +255,7 @@ export function BacklogPage() {
         id: "linux",
         header: "Linux",
         sortLabel: "Linux compatibility",
-        width: 168,
+        width: 150,
         hideOnPhone: true,
         sort: (r) => compatRank(r.game),
         csv: (r) => [r.game.protondbTier && `ProtonDB ${r.game.protondbTier}`, r.game.deckStatus && `Steam Deck ${r.game.deckStatus}`].filter(Boolean).join("; "),
@@ -259,20 +264,20 @@ export function BacklogPage() {
       {
         id: "priority",
         header: "Priority",
-        width: 118,
+        width: 92,
         sort: (r) => PRI_ORDER.indexOf(r.game.priority ?? "Not set"),
         csv: (r) => r.game.priority ?? "",
         filter: { value: (r) => r.game.priority ?? "Not set", order: PRI_ORDER },
         cell: (r) => <PriorityTrigger game={r.game} onOpen={openPop} />,
       },
-      { id: "main", header: "Main", sortLabel: "Main story hours", align: "right", width: 80, sort: (r) => r.game.hltbMainMin, csv: (r) => csvDur(r.game.hltbMainMin), cell: (r) => fmt(r.game.hltbMainMin) },
-      { id: "full", header: "100%", sortLabel: "100% hours", align: "right", width: 84, sort: (r) => r.game.hltb100Min, csv: (r) => csvDur(r.game.hltb100Min), cell: (r) => fmt(r.game.hltb100Min) },
+      { id: "main", header: "Main", sortLabel: "Main story hours", align: "right", width: 72, sort: (r) => known(r.game.hltbMainMin), csv: (r) => csvDur(r.game.hltbMainMin), cell: (r) => fmt(r.game.hltbMainMin) },
+      { id: "full", header: "100%", sortLabel: "100% hours", align: "right", width: 80, sort: (r) => known(r.game.hltb100Min), csv: (r) => csvDur(r.game.hltb100Min), cell: (r) => fmt(r.game.hltb100Min) },
       {
         id: "ratio",
         header: "100% ÷ main",
         sortLabel: "100% to main ratio",
         align: "right",
-        width: 108,
+        width: 96,
         sort: (r) => r.row.completionistRatio,
         csv: (r) => r.row.completionistRatio,
         cell: (r) => (r.row.completionistRatio == null ? dash : <span className="sub2">{formatRatio(r.row.completionistRatio)}</span>),
@@ -281,19 +286,31 @@ export function BacklogPage() {
         id: "length",
         header: "Length",
         sortLabel: "Length bucket",
-        width: 96,
+        width: 104,
         sort: (r) => (r.row.lengthBucket ? (buckets?.indexOf(r.row.lengthBucket) ?? 0) : null),
         csv: (r) => r.row.lengthBucket ?? "",
         filter: { value: (r) => r.row.lengthBucket ?? "Unknown", order: buckets, label: (v) => shortBucket(v) },
-        cell: (r) => <LengthMark bucket={r.row.lengthBucket} color={bucketColor(settings.data, r.row.lengthBucket)} />,
+        cell: (r) => (
+          <span className="row-acts">
+            <LengthMark bucket={r.row.lengthBucket} color={bucketColor(settings.data, r.row.lengthBucket)} />
+            <button type="button" className="ibtn2 row-play" aria-label={`Start playing ${r.game.title}`} title="Start playing (P)" onClick={() => startGame(r.game)}>
+              <Icon icon={Play} />
+            </button>
+          </span>
+        ),
       },
       ...(anyTags ? [{ id: "tags", header: "Tags", width: 190, hideOnPhone: true, csv: (r: Row) => r.game.tags.join("; "), cell: (r: Row) => <TagChips tags={r.game.tags} /> } satisfies Column<Row>] : []),
       ...(showScore
         ? [{ id: "score", header: "Pick score", align: "right", width: 90, sort: (r: Row) => r.row.pickScore, csv: (r: Row) => r.row.pickScore, cell: (r: Row) => (r.row.pickScore == null ? dash : r.row.pickScore) } satisfies Column<Row>]
         : []),
-      { id: "actions", header: "", width: 52, cell: (r) => <KebabTrigger game={r.game} onOpen={openPop} /> },
+      {
+        id: "actions",
+        header: "",
+        width: 44,
+        cell: (r) => <KebabTrigger game={r.game} onOpen={openPop} />,
+      },
     ],
-    [tied, buckets, settings.data, anyTags, showPick, showScore, art, openPop],
+    [tied, buckets, settings.data, anyTags, showPick, showScore, art, openPop, startGame],
   );
 
   const onOpenRow = useCallback((r: Row) => openGame(r.game.id), [openGame]);
@@ -312,7 +329,7 @@ export function BacklogPage() {
       accentLabel: (r) => (r.row.lengthBucket ? `Length: ${r.row.lengthBucket}` : undefined),
       facts: (r) => (
         <>
-          <span>{r.game.hltbMainMin != null ? `${formatDuration(r.game.hltbMainMin)} main` : "No length yet"}</span>
+          <span>{known(r.game.hltbMainMin) != null ? `${formatDuration(r.game.hltbMainMin!)} main` : "No length yet"}</span>
           <PriorityLabel priority={r.game.priority} />
         </>
       ),
@@ -334,7 +351,7 @@ export function BacklogPage() {
         <div className="bc-facts">
           <PriorityTrigger game={r.game} onOpen={openPop} />
           <LengthMark bucket={r.row.lengthBucket} color={bucketColor(settings.data, r.row.lengthBucket)} />
-          {r.game.hltbMainMin != null ? <span>{formatDuration(r.game.hltbMainMin)}</span> : null}
+          {known(r.game.hltbMainMin) != null ? <span>{formatDuration(r.game.hltbMainMin!)}</span> : null}
           {r.game.platform ? <span>{r.game.platform}</span> : null}
           {r.game.type === "DLC" ? <span className="mk tag">DLC</span> : null}
           {r.row.wishlist ? <WishlistChip /> : null}
@@ -350,7 +367,20 @@ export function BacklogPage() {
   const total = rows.length;
   return (
     <>
-      <div className="bl-table">
+      <div
+        className="bl-table"
+        onKeyDown={(e) => {
+          // P starts the keyboard row (the highlighted one) playing.
+          if (e.key.toLowerCase() !== "p" || e.metaKey || e.ctrlKey || e.altKey) return;
+          if ((e.target as HTMLElement).closest("input, select, textarea, button, a, [contenteditable]")) return;
+          const id = Number(e.currentTarget.querySelector<HTMLElement>("tbody tr.kb")?.dataset.id);
+          const hit = rows.find((r) => r.game.id === id);
+          if (hit) {
+            e.preventDefault();
+            startGame(hit.game);
+          }
+        }}
+      >
         <DataTable<Row>
           rows={rows}
           columns={columns}
@@ -412,6 +442,7 @@ export function BacklogPage() {
               setDensity={setDensity}
               view={view}
               setView={setView}
+              saved={saved}
               onAdd={() => setAdding(true)}
               onSheet={() => setSheet(true)}
               loading={loading}
@@ -491,6 +522,7 @@ function Toolbar({
   setDensity,
   view,
   setView,
+  saved,
   onAdd,
   onSheet,
   loading,
@@ -511,10 +543,19 @@ function Toolbar({
   setDensity: (d: Density) => void;
   view: ViewMode;
   setView: (v: ViewMode) => void;
+  saved: ReturnType<typeof useSavedViews>;
   onAdd: () => void;
   onSheet: () => void;
   loading: boolean;
 }) {
+  const applyView = (v: SavedView) => {
+    setQ(v.q);
+    setOwn(v.own);
+    setTagSel(v.tags);
+    ctx.clearFilters();
+    for (const [id, vals] of Object.entries(v.filters)) ctx.setFilter(id, vals);
+    ctx.setSort(v.sort ?? undefined);
+  };
   const filterCount = (ctx.chips ? 1 : 0) + (q.trim() ? 1 : 0) + (own !== DEFAULT_SCOPE ? 1 : 0) + (tagSel.length ? 1 : 0);
   const anyFilter = filterCount > 0;
   const clearAll = () => {
@@ -554,6 +595,12 @@ function Toolbar({
             <span className="bl-count" aria-live="polite">
               {loading ? "" : ctx.rows.length === total ? `${total} games` : `${ctx.rows.length} of ${total}`}
             </span>
+            <SavedViewsButton
+              views={saved.views}
+              commit={saved.commit}
+              current={() => ({ q, own, tags: tagSel, filters: Object.fromEntries(Object.entries(ctx.filters).filter(([, v]) => v.length)), sort: ctx.sort ?? null })}
+              onApply={applyView}
+            />
             {ctx.tableTools}
             {view === "table" ? <DensityToggle density={density} setDensity={setDensity} /> : null}
             <ViewSwitcher value={view} onChange={setView} />

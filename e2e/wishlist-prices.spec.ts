@@ -132,9 +132,10 @@ test("settings: choose up to three shown stores, and key shops are on offer", as
   await expect(group.getByLabel("Fanatical")).toBeEnabled();
 });
 
-test("settings: explains GGDEALS_API_KEY when key shops are off", async ({ page }) => {
+test("settings: key shops are off, and Integrations says which key turns them on", async ({ page }) => {
   await mock(page, []);
   await page.route("**/api/wishlist/status", (r) => r.fulfill({ json: { search: true, prices: "itad", keyshops: false } }));
   await page.goto("settings");
-  await expect(page.getByText(/Add GGDEALS_API_KEY/).first()).toBeVisible();
+  await expect(page.locator("#prices").getByText(/GG.deals isn't set up/)).toBeVisible();
+  await expect(page.locator("#sources")).toContainText("GGDEALS_API_KEY");
 });

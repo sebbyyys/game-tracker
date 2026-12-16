@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { AlertCircle, ChevronDown, ChevronUp, EyeOff, Plus, RotateCcw, SlidersHorizontal } from "lucide-react";
 import { Fragment, useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { formatDuration, formatNumber, formatPercent, yearOf } from "@gt/core";
+import { formatDuration, formatNumber, formatPercent, formatYears, pluralize, yearOf } from "@gt/core";
 import type { Dashboard } from "../lib/types.ts";
 import { GoalBar, HBarList, MonthBars, type HBarRow } from "../components/charts/index.ts";
 import { PickButton, PickRoute } from "../components/pick/PickRoute.tsx";
@@ -25,7 +25,6 @@ const MONTH_SHORT = MONTH_LONG.map((m) => m.slice(0, 3));
 const dayMonth = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 const dayLong = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 const localToday = () => new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 /** Wrap "." and "," in .pp so proportional digits don't leave gaps (the mockup's tn()). */
 const tn = (str: string): ReactNode => str.split(/([.,])/).map((part, i) => (i % 2 ? <span key={i} className="pp">{part}</span> : part));
 const dur = (m: number | null | undefined) => formatDuration(m);
@@ -393,7 +392,7 @@ function FinishedPanel({ stats }: { stats: Dashboard | undefined }) {
           label="Last finished"
           sub={last.gameId != null && last.title ? <button type="button" title={last.title} onClick={() => drawer.open(last.gameId!)}>{last.title}</button> : "Nothing finished yet"}
         >
-          {last.value == null ? "—" : last.value === 0 ? "Today" : plural(last.value, "day ago", "days ago")}
+          {last.value == null ? "—" : last.value === 0 ? "Today" : pluralize(last.value, "day ago", "days ago")}
         </StatRow>
         <StatRow label="Achievements" sub={f.achievements.pct != null ? `${formatPercent(f.achievements.pct)} unlocked` : undefined}>
           {f.achievements.unlocked} <span className="of">of {f.achievements.total}</span>
@@ -410,16 +409,16 @@ function BacklogPanel({ stats }: { stats: Dashboard | undefined }) {
   return (
     <Panel className={`stat stat-panel${first ? " reveal" : ""}`} hue="backlog" title="Backlog" actions={<Link to="/backlog" className="all">Open</Link>}>
       <div className="stat-hero">
-        <span className="n"><Count id="backlog" to={t.backlog.value} /></span>
-        <span className="lbl">games</span>
-        <span className="sub">{t.backlog.owned} owned, {t.backlog.wishlist} wishlist</span>
+        <span className="n"><Count id="backlog" to={t.ownedBacklog.value} /></span>
+        <span className="lbl">{t.ownedBacklog.value === 1 ? "game" : "games"} owned</span>
+        <span className="sub">{t.backlog.wishlist > 0 ? `plus ${t.backlog.wishlist} on your wishlist` : "nothing on your wishlist"}</span>
       </div>
       <dl className="stat-list">
-        <StatRow label="Main story length" sub={`${dur(t.backlogMainMin.hltb100Min)} for 100%`}>
-          <BigDuration minutes={t.backlogMainMin.value} />
+        <StatRow label="Main story length" sub={`${dur(t.ownedBacklog.hltb100Min)} for 100%`}>
+          <BigDuration minutes={t.ownedBacklog.mainMin} />
         </StatRow>
-        <StatRow label="Time to clear" sub={`at ${t.timeToClearYears.hoursPerWeek} hours a week`}>
-          {t.timeToClearYears.value != null ? <>{t.timeToClearYears.value.toFixed(1)}<small> years</small></> : "—"}
+        <StatRow label="Time to clear" sub={`at ${pluralize(t.timeToClearYears.hoursPerWeek, "hour")} a week`}>
+          {formatYears(t.ownedBacklog.timeToClearYears)}
         </StatRow>
         <StatRow label="Quick wins" sub={`owned, under ${t.quickWins.underHours}h`}>
           {t.quickWins.value}
@@ -462,6 +461,14 @@ function dealColumns(ids: string[], mode: 1 | 2 | 3): string[][] {
   return cols;
 }
 
+/** Cards laid out row by row (empty cells are null), so the cards in a row share one height. */
+function rowMajor(cols: string[][]): (string | null)[] {
+  const rows = Math.max(...cols.map((c) => c.length), 0);
+  const out: (string | null)[] = [];
+  for (let r = 0; r < rows; r++) for (const c of cols) out.push(c[r] ?? null);
+  return out;
+}
+
 /** A run of cards in a column grid that takes 3, 2 or 1 columns from its own width. */
 function CardRun({ ids, stats, ctx, renderExtra }: { ids: string[]; stats: Dashboard | undefined; ctx: EditCtx; renderExtra: (id: string) => ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -492,13 +499,13 @@ function CardRun({ ids, stats, ctx, renderExtra }: { ids: string[]; stats: Dashb
     : null;
   return (
     <div ref={ref} className={`grid3 m${mode}`}>
-      {dealColumns(ids, mode).map((col, i) => (
-        <div key={i} className="col">
-          {col.map((k) => (
-            <Frame key={k} id={k} ctx={ctx}>{panels?.[k as PanelKey] ?? renderExtra(k)}</Frame>
-          ))}
-        </div>
-      ))}
+      {rowMajor(dealColumns(ids, mode)).map((k, i) =>
+        k === null ? (
+          <div key={`gap-${i}`} aria-hidden="true" />
+        ) : (
+          <Frame key={k} id={k} ctx={ctx}>{panels?.[k as PanelKey] ?? renderExtra(k)}</Frame>
+        ),
+      )}
     </div>
   );
 }
@@ -567,21 +574,25 @@ function Recent({ stats }: { stats: Dashboard }) {
 
 function Breakdown({ stats }: { stats: Dashboard }) {
   const first = useFirstVisit("chart-breakdown");
-  const { byLength, byPriority, byEra } = stats.backlogBreakdowns;
-  const total = stats.tiles.backlog.value;
+  const { byLength: allLength, byPriority: allPriority, byEra: allEra } = stats.ownedBreakdowns;
+  const total = stats.tiles.ownedBacklog.value;
+  // Rows with no games only add noise, so they stay out.
+  const byLength = allLength.filter((r) => r.games > 0);
+  const byPriority = allPriority.filter((r) => r.games > 0);
+  const byEra = allEra.filter((r) => r.games > 0);
   const mk = (key: string, label: string, r: { games: number; minutes: number; share: number | null }, color: string, full = label): HBarRow => ({
     key,
     label,
     value: r.games,
     color,
     cells: [r.games, durT(r.minutes), formatPercent(r.share)],
-    tip: <><b>{full}</b><br />{plural(r.games, "game", "games")}, {dur(r.minutes)}<br />{formatPercent(r.share)} of the backlog</>,
+    tip: <><b>{full}</b><br />{pluralize(r.games, "game")}, {dur(r.minutes)}<br />{formatPercent(r.share)} of owned games</>,
   });
   const headers = ["Games", "Hours", "Share"];
   // A priority split with one used bucket tells you nothing yet, so it stays out until you set some.
   const prioritised = byPriority.filter((r) => r.games > 0 && PRI_VAR[r.priority]).length > 0;
   return (
-    <Panel title="Backlog breakdown" aside={`${total} games, main story`}>
+    <Panel title="Backlog breakdown" aside={`${pluralize(total, "owned game")}, main story`}>
       <div className="sub-h">By length</div>
       <HBarList animate={first} headers={headers} rows={byLength.map((r) => mk(r.label, r.label.split(" (")[0] ?? r.label, r, lenVar(r.label.split(" (")[0] ?? null), r.label))} />
       {prioritised ? (
@@ -618,7 +629,7 @@ function Scores({ stats }: { stats: Dashboard }) {
           value: s.count,
           color: "var(--score)",
           cells: [s.count, formatPercent(s.share)],
-          tip: <><b>Score {s.score}</b><br />{plural(s.count, "game", "games")}, {formatPercent(s.share)} of rated</>,
+          tip: <><b>Score {s.score}</b><br />{pluralize(s.count, "game")}, {formatPercent(s.share)} of rated</>,
         }))}
       />
     </Panel>
@@ -644,7 +655,7 @@ function Platforms({ stats }: { stats: Dashboard }) {
         </tbody>
       </table>
       {noPlatformCount > 0 ? (
-        <p className="foot-note warnish"><Icon icon={AlertCircle} />{plural(noPlatformCount, "finished game has", "finished games have")} no platform set.</p>
+        <p className="foot-note warnish"><Icon icon={AlertCircle} />{(noPlatformCount === 1 ? "1 finished game has" : `${noPlatformCount} finished games have`)} no platform set.</p>
       ) : null}
     </Panel>
   );

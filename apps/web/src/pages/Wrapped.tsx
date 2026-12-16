@@ -1,14 +1,16 @@
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
-import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useMemo, type CSSProperties, type ReactNode } from "react";
+import { ChevronLeft, ChevronRight, Download } from "lucide-react";
+import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { formatDuration, formatNumber } from "@gt/core";
 import type { Wrapped, WrappedCompletion } from "@gt/core";
 import { MonthBars, type MonthBar } from "../components/charts/index.ts";
 import { GameArt, type ArtGame } from "../components/GameArt.tsx";
 import { Reveal } from "../components/wrapped/Reveal.tsx";
 import { WBars } from "../components/wrapped/WBars.tsx";
+import { downloadShareCard } from "../components/wrapped/shareCard.ts";
 import { CountUp, EmptyState, ErrorState, Icon, Panel, Skeleton } from "../components/ui.tsx";
 import { hueVars, type Section } from "../lib/nav.ts";
+import { toast } from "../lib/undo.ts";
 import { useGameIndex, useWrapped, useWrappedYears } from "../lib/queries.ts";
 import { useGameDrawer } from "../router.tsx";
 import "../styles/wrapped.css";
@@ -48,7 +50,7 @@ function WrappedYear({ year, years, current }: { year: number; years: number[]; 
   const empty = q.data?.empty === true;
   return (
     <div className="wr">
-      <YearHead year={year} years={years} current={current} compact={empty || !years.includes(year)} />
+      <YearHead year={year} years={years} current={current} compact={empty || !years.includes(year)} action={q.data && !q.data.empty ? <ShareButton w={q.data} /> : null} />
       {q.isPending ? (
         <Panel><Skeleton rows={4} height={28} /></Panel>
       ) : q.isError ? (
@@ -66,7 +68,30 @@ function WrappedYear({ year, years, current }: { year: number; years: number[]; 
   );
 }
 
-function YearHead({ year, years, current, compact }: { year: number; years: number[]; current: number; compact: boolean }) {
+/** Draws the share card in the browser and saves it as a PNG. The cover is the favourite's cached art, when there is one. */
+function ShareButton({ w }: { w: Wrapped }) {
+  const idx = useGameIndex();
+  const [busy, setBusy] = useState(false);
+  const download = async () => {
+    setBusy(true);
+    try {
+      const cover = w.favourite ? (idx.data ?? []).find((g) => g.id === w.favourite!.gameId) ?? null : null;
+      await downloadShareCard(w, cover);
+    } catch (e) {
+      toast((e as Error).message || "Could not make the image. Try again.", { tone: "error" });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <button type="button" className="btn" onClick={() => void download()} disabled={busy}>
+      <Icon icon={Download} />
+      {busy ? "Making the image" : "Download image"}
+    </button>
+  );
+}
+
+function YearHead({ year, years, current, compact, action }: { year: number; years: number[]; current: number; compact: boolean; action?: ReactNode }) {
   const navigate = useNavigate();
   const list = years.includes(year) ? years : [...years, year].sort((a, b) => b - a);
   const i = list.indexOf(year);
@@ -75,6 +100,7 @@ function YearHead({ year, years, current, compact }: { year: number; years: numb
   const go = (y: number) => void navigate({ to: "/wrapped", search: { year: y } } as never);
   return (
     <header className={`wr-hero${compact ? " compact" : ""}`}>
+      <div className="wr-bar">
       <div className="wr-switch">
         <Link to="/wrapped" search={{ year: older ?? year } as never} className="wr-step" aria-label="Previous year" aria-disabled={older === undefined} tabIndex={older === undefined ? -1 : 0}>
           <Icon icon={ChevronLeft} />
@@ -84,6 +110,8 @@ function YearHead({ year, years, current, compact }: { year: number; years: numb
         <Link to="/wrapped" search={{ year: newer ?? year } as never} className="wr-step" aria-label="Next year" aria-disabled={newer === undefined} tabIndex={newer === undefined ? -1 : 0}>
           <Icon icon={ChevronRight} />
         </Link>
+      </div>
+      {action}
       </div>
       <h1 className="wr-year" aria-label={`Your ${year} in games`}>
         <span aria-hidden="true">{String(year).slice(0, 2)}</span>

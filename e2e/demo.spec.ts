@@ -93,11 +93,27 @@ test("first load seeds the data and every page renders without errors or outside
 
 test("a deep link opens straight onto its page (via 404.html)", async ({ page, context }) => {
   const seen = watch(page, context);
-  await page.goto("wishlist");
+  await page.goto("wishlist?x=1");
   await expect(page.getByRole("heading", { name: "Wishlist", level: 1 })).toBeVisible({ timeout: 60_000 });
+  expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe(new URL("wishlist?x=1", DEMO_URL!.replace(/\/?$/, "/")).pathname + "?x=1"); // the redirect left no "?/" behind
   await expect(page.getByRole("row").nth(2)).toBeVisible({ timeout: 60_000 }); // seeded games load, not just the page
   expect(seen.errors).toEqual([]);
   expect(seen.external).toEqual([]);
+});
+
+test("the demo notice can be dismissed and stays dismissed; Achievements has no Steam notice", async ({ page }) => {
+  await page.goto("");
+  await ready(page);
+  const notice = page.getByText("Demo: everything here is made up and stays in your browser.");
+  await expect(notice).toBeVisible();
+  await page.getByRole("button", { name: "Dismiss demo notice" }).click();
+  await expect(notice).toHaveCount(0);
+  await page.reload();
+  await ready(page);
+  await expect(notice).toHaveCount(0);
+  await nav(page, /^Achievements/);
+  await expect(page.getByRole("heading", { name: "Achievements", level: 1 })).toBeVisible();
+  await expect(page.getByText(/Steam sync is off/)).toHaveCount(0);
 });
 
 test("30 minutes of play time persists across a reload, and Reset demo restores the seed", async ({ page, context }) => {
@@ -164,4 +180,14 @@ test("things that need a server say so instead of failing", async ({ page, conte
   await page.getByRole("button", { name: /Check prices/ }).click();
   await expect(page.getByText("Not available in the demo.").first()).toBeVisible();
   expect(seen.external).toEqual([]);
+});
+
+test("after dismissing the notice, a Demo pill brings it back with Reset demo", async ({ page }) => {
+  await page.goto("./");
+  await ready(page);
+  await page.getByRole("button", { name: "Dismiss demo notice" }).click();
+  await expect(page.getByRole("button", { name: "Reset demo" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Show demo notice" }).click();
+  await expect(page.getByRole("button", { name: "Reset demo" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Show demo notice" })).toHaveCount(0);
 });

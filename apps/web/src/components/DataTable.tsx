@@ -69,6 +69,9 @@ export interface TableContext<T> {
   setFilter: (columnId: string, values: string[]) => void;
   /** Drop every column facet filter. */
   clearFilters: () => void;
+  /** The current sort and a way to set it (for saved views). */
+  sort: SortState | undefined;
+  setSort: (s: SortState | undefined) => void;
   /** Facet columns with their distinct values and counts, for building filter UI outside the header (phone sheet). */
   /** The "Columns" and "Export CSV" buttons (needs `tableId`); put them in the toolbar. Null without a `tableId`. */
   tableTools: ReactNode;
@@ -238,7 +241,25 @@ export function DataTable<T>({
   const [active, setActive] = useState(-1);
   const [menu, setMenu] = useState<{ col: Column<T>; anchor: HTMLElement } | null>(null);
   const [scrolled, setScrolled] = useState(false);
+  // More columns off the right edge: a soft fade over that edge says the table scrolls sideways.
+  const [moreRight, setMoreRight] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const measure = () => {
+      const m = el.scrollLeft + el.clientWidth < el.scrollWidth - 2;
+      setMoreRight((v) => (v === m ? v : m));
+    };
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    const tbl = el.querySelector("table");
+    if (tbl) ro.observe(tbl);
+    measure();
+    return () => ro.disconnect();
+    // shownColumns is declared further down, so key on the things that change the table's width.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, minWidth, phone]);
   const scrollToActive = useRef(false);
 
   // Latest props, read by stable callbacks so rows are not invalidated by inline lambdas.
@@ -396,6 +417,8 @@ export function DataTable<T>({
     filters,
     setFilter,
     clearFilters,
+    sort,
+    setSort,
     facets,
   };
 
@@ -434,7 +457,7 @@ export function DataTable<T>({
   const tableMin = useMemo(() => {
     const fixed = shownColumns.reduce((s, c) => s + (c.width ?? 0), selectable ? 40 : 0);
     const autos = shownColumns.filter((c) => c.width == null).length;
-    return Math.max(minWidth, fixed + autos * (phone ? 160 : 220));
+    return Math.max(minWidth, fixed + autos * (phone ? 160 : 240));
   }, [shownColumns, phone, selectable, minWidth]);
 
   const sortHeader = (c: Column<T>) => () =>
@@ -521,6 +544,7 @@ export function DataTable<T>({
     <>
       {toolbar ? toolbar(ctx) : null}
       <div className={panelCls}>
+        <div className={`tw-box${moreRight ? " more-r" : ""}`}>
         <div
           ref={wrapRef}
           className={`tw${scrolled ? " scrolled" : ""}`}
@@ -530,8 +554,11 @@ export function DataTable<T>({
           aria-busy={loading || undefined}
           onKeyDown={onKeyDown}
           onScroll={(e) => {
-            const s = (e.target as HTMLElement).scrollLeft > 0;
+            const el = e.target as HTMLElement;
+            const s = el.scrollLeft > 0;
             setScrolled((v) => (v === s ? v : s));
+            const m = el.scrollLeft + el.clientWidth < el.scrollWidth - 2;
+            setMoreRight((v) => (v === m ? v : m));
           }}
         >
           <table className={`sheet${dens === "comfortable" ? " roomy" : ""}${dens === "compact" ? " compact" : ""}`} style={{ minWidth: tableMin }} aria-rowcount={loading ? undefined : visible.length}>
@@ -629,6 +656,7 @@ export function DataTable<T>({
               )}
             </tbody>
           </table>
+        </div>
         </div>
         {statusEl}
       </div>

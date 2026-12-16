@@ -4,6 +4,7 @@
 /* Hero: the year */
 .wr-hero { display: grid; gap: var(--s-3); padding: var(--s-2) 0 var(--s-4); min-height: clamp(260px, 36vw, 360px); align-content: start; }
 .wr-hero.compact { min-height: 0; padding-bottom: var(--s-2); }
+.wr-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); }
 .wr-switch { display: inline-flex; align-items: center; justify-self: start; height: 40px; padding: 2px; border: 1px solid var(--line2); border-radius: var(--r-pill); background: var(--panel); }
 .wr-step { position: relative; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; color: var(--text2); }
 .wr-step::after { content: ""; position: absolute; inset: -4px; }

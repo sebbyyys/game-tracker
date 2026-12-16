@@ -25,7 +25,9 @@ const dash = <span className="dash">—</span>;
 const getRowId = (r: WishlistItem) => r.id;
 /** Prices go to CSV as the text the table shows, with the currency symbol ("£19.99"). */
 const minorCsv = (m: number | null | undefined, currency: string) => (m == null ? "" : formatMinor(m, currency));
-const fmtLen = (m: number | null) => (m == null ? dash : formatDuration(m));
+/** A length of 0 means HowLongToBeat has no time yet (an unreleased game), so it reads as unknown, never as "0h 00m". */
+const known = (m: number | null | undefined) => (m ? m : null);
+const fmtLen = (m: number | null) => (known(m) == null ? dash : formatDuration(m!));
 const niceDate = (d: string | null) => (d ? new Date(`${d}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : null);
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -91,9 +93,9 @@ export function WishlistPage() {
           </div>
         ),
       },
-      { id: "year", header: "Released", sortLabel: "Release year", align: "right", width: 72, hideOnPhone: true, sort: (r) => r.year, csv: (r) => r.year, cell: (r) => r.year ?? dash },
-      { id: "platform", header: "Platform", width: 96, hideOnPhone: true, sort: (r) => r.platform ?? "", csv: (r) => r.platform ?? "", filter: { value: (r) => r.platform ?? "—" }, cell: (r) => r.platform ?? dash },
-      { id: "price", header: "Price", align: "right", width: 212, sort: (r) => r.price.effectiveMinor, csv: (r) => minorCsv(r.price.effectiveMinor, r.price.currency), cell: (r) => <PriceCell item={r} /> },
+      { id: "year", header: "Released", sortLabel: "Release year", align: "right", width: 64, hideOnPhone: true, sort: (r) => r.year, csv: (r) => r.year, cell: (r) => r.year ?? dash },
+      { id: "platform", header: "Platform", width: 80, hideOnPhone: true, sort: (r) => r.platform ?? "", csv: (r) => r.platform ?? "", filter: { value: (r) => r.platform ?? "—" }, cell: (r) => r.platform ?? dash },
+      { id: "price", header: "Price", align: "right", width: 156, sort: (r) => r.price.effectiveMinor, csv: (r) => minorCsv(r.price.effectiveMinor, r.price.currency), cell: (r) => <PriceCell item={r} /> },
       ...shown.map(
         (name, i): Column<WishlistItem> => ({
           id: `shown-${i}`,
@@ -107,15 +109,15 @@ export function WishlistPage() {
           cell: (r) => <OfferCell item={r} store={name} />,
         }),
       ),
-      { id: "cut", header: "Discount", align: "right", width: 76, sort: (r) => (r.price.overrideMinor != null ? null : r.price.cutPct), csv: (r) => (r.price.overrideMinor != null ? null : r.price.cutPct), cell: (r) => <CutChip item={r} /> },
-      { id: "lowest", header: "Lowest ever", align: "right", width: 92, hideOnPhone: true, sort: (r) => r.price.lowestMinor, csv: (r) => minorCsv(r.price.lowestMinor, r.price.currency), cell: (r) => <LowestCell item={r} /> },
+      { id: "cut", header: "Discount", align: "right", width: 68, sort: (r) => (r.price.overrideMinor != null ? null : r.price.cutPct), csv: (r) => (r.price.overrideMinor != null ? null : r.price.cutPct), cell: (r) => <CutChip item={r} /> },
+      { id: "lowest", header: "Lowest ever", align: "right", width: 84, hideOnPhone: true, sort: (r) => r.price.lowestMinor, csv: (r) => minorCsv(r.price.lowestMinor, r.price.currency), cell: (r) => <LowestCell item={r} /> },
       ...(shown.length
         ? []
         : [
             {
               id: "store",
               header: "Store",
-              width: 104,
+              width: 84,
               hideOnPhone: true,
               sort: (r: WishlistItem) => r.price.store ?? "",
               csv: (r: WishlistItem) => r.price.store ?? "",
@@ -123,9 +125,9 @@ export function WishlistPage() {
               cell: (r: WishlistItem) => <StoreCell item={r} />,
             } satisfies Column<WishlistItem>,
           ]),
-      { id: "checked", header: "Last checked", sortLabel: "Last checked", width: 112, hideOnPhone: true, sort: (r) => r.price.checkedAt, csv: (r) => r.price.checkedAt, cell: (r) => <CheckedCell item={r} /> },
-      { id: "main", header: "Main", sortLabel: "Main story length", align: "right", width: 72, hideOnPhone: true, sort: (r) => r.hltbMainMin, csv: (r) => (r.hltbMainMin == null ? "" : formatDuration(r.hltbMainMin)), cell: (r) => fmtLen(r.hltbMainMin) },
-      { id: "added", header: "Added", sortLabel: "Date added", align: "right", width: 100, hideOnPhone: true, sort: (r) => r.addedOn, csv: (r) => r.addedOn, cell: (r) => niceDate(r.addedOn) ?? dash },
+      { id: "checked", header: "Last checked", sortLabel: "Last checked", width: 88, hideOnPhone: true, sort: (r) => r.price.checkedAt, csv: (r) => r.price.checkedAt, cell: (r) => <CheckedCell item={r} /> },
+      { id: "main", header: "Main", sortLabel: "Main story length", align: "right", width: 72, hideOnPhone: true, sort: (r) => known(r.hltbMainMin), csv: (r) => (known(r.hltbMainMin) == null ? "" : formatDuration(r.hltbMainMin!)), cell: (r) => fmtLen(r.hltbMainMin) },
+      { id: "added", header: "Added", sortLabel: "Date added", align: "right", width: 108, hideOnPhone: true, sort: (r) => r.addedOn, csv: (r) => r.addedOn, cell: (r) => niceDate(r.addedOn) ?? dash },
       { id: "actions", header: "", width: 48, cell: (r) => <Kebab item={r} onOpen={openMenu} /> },
       // With store columns the table would outgrow a laptop screen and push the "..." button out of sight, so the
       // columns that matter least for prices (all in the drawer) step aside.
@@ -163,7 +165,7 @@ export function WishlistPage() {
           <CutChip item={r} />
           {r.price.store && !shown.length ? <span>{r.price.store}</span> : null}
           <ShownOffers item={r} stores={shown} />
-          {r.hltbMainMin != null ? <span>{formatDuration(r.hltbMainMin)} main</span> : null}
+          {known(r.hltbMainMin) != null ? <span>{formatDuration(r.hltbMainMin!)} main</span> : null}
         </div>
       </>
     ),
@@ -187,7 +189,7 @@ export function WishlistPage() {
           density="comfortable"
           virtual={{ row: 48, head: 40 }}
           fill
-          minWidth={phone ? 900 : (shown.length ? 732 : 1000) + shown.length * 124}
+          minWidth={phone ? 900 : (shown.length ? 732 : 960) + shown.length * 124}
           initialSort={{ id: "title", desc: false }}
           onOpen={onOpenRow}
           card={card}

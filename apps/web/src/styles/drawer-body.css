@@ -22,7 +22,7 @@
 .dw-meta { display: flex; align-items: center; gap: var(--s-2) var(--s-3); flex-wrap: wrap; margin-top: var(--s-2); color: var(--text2); font-size: var(--fs-ui); }
 .dw-note { color: var(--text3); font-size: var(--fs-sm); }
 
-.dw-close { position: absolute; z-index: 5; top: 6px; right: var(--s-2); background: color-mix(in srgb, var(--panel) 72%, transparent); backdrop-filter: blur(6px); box-shadow: 0 0 0 1px var(--line2); }
+.dw-close { position: absolute; z-index: 5; top: 6px; right: var(--s-2); background: var(--panel); box-shadow: 0 0 0 1px var(--line2), 0 2px 8px rgb(0 0 0 / .25); }
 .dw-close:hover { background: var(--panel); }
 
 .dw-actions { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; padding: var(--s-1) var(--s-5) var(--s-4); }
@@ -32,7 +32,7 @@
 .dw-gone p { color: var(--text2); }
 
 /* Tabs stick under the top edge; the right gutter keeps the close button reachable while scrolled. */
-.dw-tabs, .dw-tabs-sk { position: sticky; top: 0; z-index: 4; display: flex; gap: var(--s-1); padding: 0 56px 0 var(--s-4); height: 44px; align-items: center; background: var(--panel); border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
+.dw-tabs, .dw-tabs-sk { position: sticky; top: 0; z-index: 4; display: flex; gap: var(--s-1); padding: 0 var(--s-6) 0 var(--s-4); height: 44px; align-items: center; background: var(--panel); border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); }
 .dw-tabs button { border: 0; background: none; height: 100%; padding: 0 var(--s-3); color: var(--text2); font-size: var(--fs-ui); white-space: nowrap; position: relative; display: inline-flex; align-items: center; gap: 6px; transition: color var(--dur-fast) var(--ease-linear); }
 .dw-tabs button:hover { color: var(--text); }
 .dw-tabs button[aria-selected="true"] { color: var(--text); font-weight: 600; }
@@ -120,7 +120,8 @@
   .dw-title { font-size: 26px; }
   .dw-close { top: 2px; right: 4px; }
   .dw-actions { padding: var(--s-1) var(--s-4) var(--s-4); }
-  .dw-tabs, .dw-tabs-sk { padding-left: var(--s-2); padding-right: 56px; }
+  .dw-tabs, .dw-tabs-sk { padding-left: var(--s-2); padding-right: var(--s-6); }
+  .dw-tabs button { padding: 0 10px; }
   .dw-pane { padding: var(--s-4) var(--s-4) var(--s-7); }
   .dw-key.lead dd { font-size: 32px; }
   .dw-key dd { font-size: 22px; }

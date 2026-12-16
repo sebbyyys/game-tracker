@@ -1,0 +1,18 @@
+/* Phone: the "+" button in the bottom bar and its Log time sheet. Tokens only. */
+.tb-add { display: none; }
+.pa-note { color: var(--text2); font-size: var(--fs-ui); }
+.pa-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-1); }
+.pa-list button { display: flex; align-items: center; gap: var(--s-3); width: 100%; min-height: 56px; padding: var(--s-2); border: 0; border-radius: var(--r-ctl); background: none; color: var(--text); text-align: left; }
+.pa-list button:hover, .pa-list button:active { background: var(--inset); }
+.pa-list button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.pa-t { min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pa-time { display: grid; gap: var(--s-4); }
+.pa-change { justify-self: start; }
+.pa-chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s-2); }
+.pa-chips .btn { height: 44px; }
+@media (max-width: 760px) {
+  .tabbar:has(.tb-add) { grid-template-columns: repeat(6, 1fr); }
+  .tb-add { display: flex; }
+  .tabbar .tb-add svg.i { background: var(--btn); color: var(--on-btn); }
+  .tabbar .tb-add[aria-expanded="true"] svg.i { background: var(--text2); }
+}

@@ -95,7 +95,10 @@ test("settings: Steam sync controls and Sync now", async ({ page }) => {
   await expect(sec.getByRole("group", { name: "Play time from Steam" }).getByRole("button", { name: "Ask before starting" })).toHaveAttribute("aria-pressed", "true");
   await sec.getByRole("button", { name: "Start automatically" }).click();
   await expect(sec.getByRole("button", { name: "Start automatically" })).toHaveAttribute("aria-pressed", "true");
-  await expect(sec.getByRole("group", { name: "New games on my Steam wishlist" }).getByRole("button", { name: "Add automatically" })).toHaveAttribute("aria-pressed", "true");
+  // The wishlist control shows whatever the server has saved (new installs: "Ask before adding"; upgraded ones: "Add automatically").
+  const wishlistMode = (await (await page.request.get("api/settings", { headers: { "x-gt-client": "1" } })).json()).steam?.wishlistSync ?? "ask";
+  const wishlistLabel = { ask: "Ask before adding", auto: "Add automatically", off: "Off" }[wishlistMode as "ask" | "auto" | "off"];
+  await expect(sec.getByRole("group", { name: "New games on my Steam wishlist" }).getByRole("button", { name: wishlistLabel })).toHaveAttribute("aria-pressed", "true");
   await expect(sec.getByText("Your Steam wishlist is private")).toBeVisible();
   await expect(sec.getByText(/4 games added/)).toBeVisible();
   await sec.getByRole("button", { name: "Sync now" }).click();

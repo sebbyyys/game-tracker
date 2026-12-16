@@ -2,6 +2,10 @@
 .ach-sync-line { display: flex; align-items: flex-start; gap: var(--s-2); margin: 0 0 var(--gap); color: var(--text2); font-size: var(--fs-sm); }
 .ach-sync-line svg.i { width: 14px; height: 14px; margin-top: 3px; flex: none; color: var(--text3); }
 
+.ach-sync-chip { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 var(--s-3); border-radius: 999px; background: var(--inset); color: var(--text2); text-decoration: none; }
+.ach-sync-chip:hover { color: var(--text); background: var(--hover); }
+.ach-sync-chip svg.i { margin-top: 0; }
+
 .ach-track { display: flex; flex-direction: column; gap: var(--s-3); padding: var(--s-3) var(--s-4); background: var(--inset); border-radius: var(--r-card, 12px); }
 .ach-track-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); flex-wrap: wrap; }
 .ach-track-head h3 { margin: 0; }

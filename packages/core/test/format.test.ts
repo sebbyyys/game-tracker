@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatNumber, formatPercent, formatRatio, formatYears } from "../src/index.ts";
+import { formatNumber, formatPercent, formatRatio, formatYears, pluralize } from "../src/index.ts";
 
 describe("format", () => {
   it("formatRatio always shows one decimal", () => {
@@ -18,9 +18,19 @@ describe("format", () => {
   });
 
   it("formatYears", () => {
-    expect(formatYears(4.07)).toBe("4.1 yrs");
-    expect(formatYears(0)).toBe("0.0 yrs");
+    expect(formatYears(4.07)).toBe("4.1 years");
+    expect(formatYears(1)).toBe("1 year");
+    expect(formatYears(1.04)).toBe("1 year");
+    expect(formatYears(2)).toBe("2 years");
+    expect(formatYears(0)).toBe("0 years");
     expect(formatYears(null)).toBe("—");
+  });
+
+  it("pluralize", () => {
+    expect(pluralize(1, "year")).toBe("1 year");
+    expect(pluralize(0, "game")).toBe("0 games");
+    expect(pluralize(2, "day ago", "days ago")).toBe("2 days ago");
+    expect(pluralize(1234, "game")).toBe("1,234 games");
   });
 
   it("formatNumber groups thousands en-GB style", () => {

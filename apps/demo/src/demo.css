@@ -3,6 +3,11 @@
 .demo-bar p { margin: 0; text-align: center; }
 .demo-actions { display: flex; align-items: center; gap: 16px; }
 .demo-bar button, .demo-bar a { appearance: none; background: none; border: 0; padding: 4px 0; font: inherit; font-weight: 600; color: var(--text, #f2f2f2); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.demo-bar .demo-close { text-decoration: none; font-size: 20px; line-height: 1; padding: 0 6px; margin-left: -4px; color: var(--text2, #b5b5b5); }
+.demo-bar .demo-close:hover { color: var(--text, #f2f2f2); }
 .demo-bar button:disabled { opacity: .6; cursor: default; }
 .demo-bar button:focus-visible, .demo-bar a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 4px; }
 html .side { height: calc(100dvh - var(--demo-bar, 0px)); }
+.demo-pill { position: fixed; left: 12px; bottom: 12px; z-index: 50; appearance: none; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line, #2a2a2a); background: var(--panel, #161616); color: var(--text2, #b5b5b5); font: 600 12px/1.2 var(--ui, system-ui, sans-serif); cursor: pointer; opacity: .85; }
+.demo-pill:hover { opacity: 1; color: var(--text, #f2f2f2); }
+.demo-pill:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; opacity: 1; }

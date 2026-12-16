@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { api } from "../../lib/api.ts";
@@ -81,8 +82,19 @@ export function SyncLine() {
   const s = q.data;
   if (!s) return null;
   let text: string;
-  if (!s.configured) text = "Steam sync is off. Add STEAM_API_KEY and STEAM_ID to the server's .env to fill achievements in automatically.";
-  else if (!s.enabled) text = "Steam sync is paused because ENRICH is off.";
+  if (!s.configured) {
+    // The demo has no Steam to connect, so it says nothing.
+    if (document.documentElement.hasAttribute("data-demo")) return null;
+    return (
+      <p className="ach-sync-line" role="status">
+        <Link to="/settings" hash="steam" className="ach-sync-chip">
+          <Icon icon={RefreshCw} />
+          Steam sync is off
+        </Link>
+      </p>
+    );
+  }
+  if (!s.enabled) text = "Steam sync is paused because ENRICH is off.";
   else {
     const next = inFuture(s.nextRunAt);
     text = `Syncing ${s.tracked} ${s.tracked === 1 ? "game" : "games"} from Steam. Last run ${ago(s.lastRunAt)}${next ? `, next ${next}` : ""}.`;

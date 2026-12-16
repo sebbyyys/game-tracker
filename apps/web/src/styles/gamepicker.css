@@ -18,6 +18,8 @@ li.gp-card:active { translate: 0 1px; }
 .gp-card.picked { background: var(--inset); }
 
 .gp-cover { --h: var(--h-backlog); display: block; position: relative; flex: none; width: 64px; aspect-ratio: 3 / 4; border-radius: var(--r-ctl); overflow: hidden; isolation: isolate; background: color-mix(in srgb, var(--h) 16%, var(--inset)); box-shadow: 0 0 0 1px var(--line); container-type: inline-size; }
+.gp-cover[data-kind="none"] { background: linear-gradient(135deg, color-mix(in srgb, var(--text) 8%, var(--inset)), var(--inset)); }
+.gp-cover[data-kind="none"] .gi { color: var(--text2); }
 .gp-cover.sm { width: 44px; border-radius: var(--r-sm); }
 .gp-cover.lg { width: 96px; }
 .gp-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity var(--dur-base) var(--ease-out); }
@@ -62,3 +64,6 @@ li.gp-card:active { translate: 0 1px; }
 }
 @media (prefers-reduced-motion: reduce) { li.gp-card:active { translate: none; } }
 .gp-how { margin: var(--s-2) 0 0; }
+
+/* Add game: where the new game goes (Backlog, Now playing, Wishlist). */
+.ag-dest { margin-bottom: var(--s-4); }

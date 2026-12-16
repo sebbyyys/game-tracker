@@ -6,7 +6,7 @@ import { undoActivity, useSettings, useSteamConfigured } from "../../lib/queries
 import { toast } from "../../lib/undo.ts";
 import type { SteamApplyBody, SteamJob, SteamPreview } from "../../lib/types.ts";
 import "../../styles/steam.css";
-import { Section, SRow } from "./common.tsx";
+import { Section, SectionLink, SRow } from "./common.tsx";
 import { SteamSync } from "./SteamSync.tsx";
 
 interface Applied { added: number; linked: number; achievementsAdded: number; achievementsUpdated: number }
@@ -95,10 +95,9 @@ export function SteamSection() {
         <h3 className="st-sub">Set up Steam first</h3>
         <ol className="sv-steps">
           <li>Get a Steam Web API key at <a className="st-link" href="https://steamcommunity.com/dev/apikey" target="_blank" rel="noreferrer">steamcommunity.com/dev/apikey</a>.</li>
-          <li>Add <code>STEAM_API_KEY</code> (the key) and <code>STEAM_ID</code> (your SteamID64, custom profile name or profile link) to the server's .env file, then restart the server.</li>
+          <li>Add <code>STEAM_API_KEY</code> (the key) and <code>STEAM_ID</code> (your SteamID64, custom profile name or profile link) to the server's .env file (see <SectionLink to="sources">Integrations</SectionLink>), then restart the server.</li>
           <li>On Steam, set your profile's "Game details" privacy to Public so the list can be read.</li>
         </ol>
-        <p className="muted">The key stays in the server's .env and is never entered here.</p>
       </Section>
     );
   }

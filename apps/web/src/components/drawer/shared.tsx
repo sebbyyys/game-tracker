@@ -35,9 +35,9 @@ export function niceDate(iso: string | null | undefined) {
 }
 
 /** One of the three headline figures at the top of Overview. */
-export function Key({ label, children, sub, hero }: { label: string; children: React.ReactNode; sub?: React.ReactNode; hero?: boolean }) {
+export function Key({ label, children, sub, hero, title }: { label: string; children: React.ReactNode; sub?: React.ReactNode; hero?: boolean; title?: string }) {
   return (
-    <div className={`dw-key${hero ? " lead" : ""}`}>
+    <div className={`dw-key${hero ? " lead" : ""}`} title={title}>
       <dt>{label}</dt>
       <dd className="num">{children}</dd>
       {sub ? <div className="sub">{sub}</div> : null}

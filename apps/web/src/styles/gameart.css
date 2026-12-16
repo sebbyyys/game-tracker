@@ -1,0 +1,4 @@
+/* The tile for a game with no picture: the same everywhere (lists, cards, gallery, drawer). Neutral surface, initials in normal text ink. */
+.gart[data-art="none"] { background: linear-gradient(135deg, color-mix(in srgb, var(--text) 8%, var(--inset)), var(--inset)); }
+.gart[data-art="none"] .gi { color: var(--text2); }
+.gart.hero[data-art="none"] { background: linear-gradient(180deg, color-mix(in srgb, var(--text) 6%, var(--inset)), var(--panel)); }

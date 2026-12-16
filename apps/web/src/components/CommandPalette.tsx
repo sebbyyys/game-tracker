@@ -25,7 +25,7 @@ interface Item {
 }
 
 /** Ctrl/⌘K: jump to a section, open any game, or run a command. The dialog is always mounted; its body (and the games fetch) only while open. */
-export function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function CommandPalette({ open, onClose, onShortcuts }: { open: boolean; onClose: () => void; onShortcuts?: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [mounted, setMounted] = useState(false);
   if (open && !mounted) setMounted(true);
@@ -43,12 +43,12 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
 
   return (
     <dialog ref={ref} className="pal" aria-label="Search" onClose={onClose} onClick={(e) => e.target === ref.current && onClose()}>
-      {mounted ? <PaletteBody onClose={onClose} /> : null}
+      {mounted ? <PaletteBody onClose={onClose} onShortcuts={onShortcuts} /> : null}
     </dialog>
   );
 }
 
-function PaletteBody({ onClose }: { onClose: () => void }) {
+function PaletteBody({ onClose, onShortcuts }: { onClose: () => void; onShortcuts?: () => void }) {
   const [q, setQ] = useState("");
   const [sel, setSel] = useState(0);
   const navigate = useNavigate();
@@ -73,6 +73,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
       { key: "c-backup", group: "Commands", label: "Download a backup", run: () => void navigate({ to: "/settings" }) },
       { key: "c-pick", group: "Commands", label: "Pick a game for tonight", run: () => void navigate({ to: "/", search: { pick: 1 } as never }) },
       { key: "c-wrapped", group: "Commands", label: "See your year in games (Wrapped)", run: () => void navigate({ to: "/wrapped" }) },
+      ...(onShortcuts ? [{ key: "c-keys", group: "Commands", label: "Keyboard shortcuts", hint: "?", run: onShortcuts }] : []),
       { key: "c-activity", group: "Commands", label: "Open the activity log", run: () => void navigate({ to: "/activity" }) },
     ];
     if (!needle) return [...sections, ...commands];
@@ -90,7 +91,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
         run: () => drawer.open(g.id),
       }));
     return [...sections.filter((i) => match(i.label)), ...gameItems, ...commands.filter((i) => match(i.label))];
-  }, [q, games.data, navigate, drawer]);
+  }, [q, games.data, navigate, drawer, onShortcuts]);
 
   // Keep the highlighted row in view; no animation (keyboard moves must feel instant).
   useEffect(() => {

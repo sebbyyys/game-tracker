@@ -1,0 +1,11 @@
+/* Keyboard shortcuts overlay. Tokens only. */
+.kb { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-5) var(--s-6); }
+.kb section { min-width: 0; }
+.kb h3 { font: 640 var(--fs-body)/1.2 var(--ui); color: var(--text); margin-bottom: var(--s-2); }
+.kb dl { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--s-2) var(--s-3); margin: 0; }
+.kb dt { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1); min-width: 84px; }
+.kb dd { margin: 0; color: var(--text2); font-size: var(--fs-ui); line-height: 1.35; }
+.kb .chord { display: inline-flex; gap: 3px; }
+.kb .or { color: var(--text3); font-size: var(--fs-2xs); padding: 0 2px; }
+.kb kbd { color: var(--text2); padding: 4px 6px; min-width: 24px; }
+@media (max-width: 760px) { .kb { grid-template-columns: 1fr; } }

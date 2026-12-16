@@ -5,6 +5,8 @@
  * or when the per-game switch is on (true). Never for games switched off (false). For each tracked game the full
  * Steam list is added (locked ones included) and unlocks are kept up to date, every few hours.
  *
+ * Any Steam-linked game never read before (backlog, newly added or imported) gets its full list within a minute or so.
+ *
  * Rules: rows match first by Steam's api name, then by exact name (older hand-entered rows adopt the api name);
  * a manually unlocked row is never locked again; nothing is deleted; each game's change is one undoable activity.
  * Steam being busy (429/5xx) or rejecting the key ends the run; the next run retries.
@@ -81,6 +83,14 @@ export async function countTracked(db: Db): Promise<number> {
   return r?.n ?? 0;
 }
 
+/** Steam-linked games whose achievements were never read (backlog games, newly added or linked ones), unless switched off. */
+export const pendingWhere = () =>
+  and(isNull(games.deletedAt), sql`${games.steamAppId} is not null`, isNull(games.achievementsSyncedAt), or(isNull(games.trackAchievements), eq(games.trackAchievements, true)));
+
+const PENDING_POLL_MS = 60_000;
+const PENDING_BACKOFF_MS = 15 * 60_000;
+const PENDING_BATCH = 20;
+
 const norm = (s: string) => s.trim().toLowerCase();
 
 export class AchievementSync {
@@ -89,7 +99,8 @@ export class AchievementSync {
   private running = false;
   private lastRun: RunResult | null = null;
   private nextRunAt: Date | null = null;
-  private timers: { first?: NodeJS.Timeout; every?: NodeJS.Timeout } = {};
+  private timers: { first?: NodeJS.Timeout; every?: NodeJS.Timeout; pending?: NodeJS.Timeout } = {};
+  private pendingPausedUntil = 0;
 
   private db: Db;
   private cfg: SyncConfig;
@@ -225,7 +236,20 @@ export class AchievementSync {
 
   // --- a run over every tracked game -------------------------------------------------------------------------
 
-  async run(): Promise<RunResult> {
+  /**
+   * First read for games that have a Steam app but no achievements yet (just added, linked or imported), so no manual sync is needed.
+   * Cheap when nothing is pending (one query). Backs off when Steam is busy.
+   */
+  async runPending(): Promise<RunResult | null> {
+    if (this.running || this.opts.enabled === false || Date.now() < this.pendingPausedUntil) return null;
+    const [r] = await this.db.select({ n: sql<number>`count(*)::int` }).from(games).where(pendingWhere());
+    if (!r?.n) return null;
+    const out = await this.run({ pendingOnly: true });
+    if (out.stoppedBecause) this.pendingPausedUntil = Date.now() + PENDING_BACKOFF_MS;
+    return out;
+  }
+
+  async run(only: { pendingOnly?: boolean } = {}): Promise<RunResult> {
     const out: RunResult = { at: this.now().toISOString(), games: 0, added: 0, unlocked: 0, skipped: 0, stoppedBecause: null };
     if (this.running) return { ...out, stoppedBecause: "A sync is already running." };
     if (this.opts.enabled === false) return { ...out, stoppedBecause: "Steam sync is off (ENRICH=off)." };
@@ -235,8 +259,9 @@ export class AchievementSync {
       const due = await this.db
         .select({ id: games.id, title: games.title, appId: games.steamAppId, at: games.achievementsSyncedAt })
         .from(games)
-        .where(trackedWhere())
-        .orderBy(sql`${games.achievementsSyncedAt} asc nulls first`, games.id);
+        .where(only.pendingOnly ? pendingWhere() : trackedWhere())
+        .orderBy(sql`${games.achievementsSyncedAt} asc nulls first`, games.id)
+        .limit(only.pendingOnly ? PENDING_BATCH : 100_000);
       // Games whose Steam-matched achievements have no icon yet get re-read (at most hourly) so older rows backfill.
       const iconCutoff = new Date(this.now().getTime() - ICON_RETRY_MS);
       const lacking = new Set(
@@ -269,7 +294,7 @@ export class AchievementSync {
       out.stoppedBecause = e instanceof SteamError ? e.message : `Sync failed: ${(e as Error).message}`;
     } finally {
       this.running = false;
-      this.lastRun = out;
+      if (!only.pendingOnly || out.games || out.stoppedBecause) this.lastRun = out;
     }
     if (out.games || out.stoppedBecause) {
       this.opts.log?.(`Achievement sync: ${out.games} game${out.games === 1 ? "" : "s"}, ${out.added} added, ${out.unlocked} unlocked${out.stoppedBecause ? `. Stopped: ${out.stoppedBecause}` : ""}`);
@@ -290,11 +315,14 @@ export class AchievementSync {
       this.timers.every.unref();
     }, FIRST_RUN_DELAY_MS);
     this.timers.first.unref();
+    this.timers.pending = setInterval(() => void this.runPending().catch((e) => this.opts.log?.(`Achievement sync failed: ${(e as Error).message}`)), PENDING_POLL_MS);
+    this.timers.pending.unref();
   }
 
   stop() {
     clearTimeout(this.timers.first);
     clearInterval(this.timers.every);
+    clearInterval(this.timers.pending);
     this.nextRunAt = null;
   }
 }
