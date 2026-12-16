@@ -1,11 +1,13 @@
 import { AlertCircle, ArrowLeft, ChevronDown } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { actions, addedText, useRunAction } from "../../lib/actions.ts";
+import { lastPlayedText } from "../../lib/dates.ts";
 import { AddTime } from "../actions/AddTime.tsx";
 import { GameArt, Icon } from "../ui.tsx";
 import { PlaythroughEditor } from "./PlaythroughEditor.tsx";
 import { fromField, metaLine, ofLine, QuickAdd } from "./layoutBits.tsx";
 import { Bar, quietNote, TimeLeft, type PlayingItem } from "./parts.tsx";
+import { WeekStrip } from "./WeekStrip.tsx";
 
 export interface LayoutProps {
   /** Games being played, then games on hold, each already sorted. */
@@ -17,6 +19,8 @@ export interface LayoutProps {
   setOpen: (id: number | null) => void;
   showLeft: boolean;
   enter: boolean;
+  /** Minutes per day over the last 7 days, by playthrough id. */
+  weeks: Map<number, number[]>;
 }
 
 const HoldTag = () => <span className="pl-tag">On hold</span>;
@@ -49,20 +53,21 @@ function ListRow({ item, props, focusMe, clearFocus }: { item: PlayingItem; prop
   return (
     <article className={`pl-item${open ? " open" : ""}${r.onHold ? " held" : ""}`} aria-label={r.title} data-pt={id}>
       <div className="pl-row">
-        <button ref={head} type="button" className="pl-head" aria-expanded={open} aria-controls={`pl-ed-${id}`} onClick={() => props.setOpen(open ? null : id)}>
+        <button ref={head} type="button" className={`pl-head${props.showLeft ? "" : " nl"}`} aria-expanded={open} aria-controls={`pl-ed-${id}`} onClick={() => props.setOpen(open ? null : id)}>
           <GameArt game={item.game} w={96} />
           <span className="pl-main">
             <span className="pl-title">
               {r.title}
               {r.onHold ? <HoldTag /> : null}
             </span>
-            <span className="pl-meta">{metaLine(r, props.today)}</span>
-            <Bar title={r.title} frac={r.progress ?? 0} pct={pct(item)} enter={props.enter} plain />
+            <span className="pl-meta">{metaLine(r, props.today, props.showLeft)}</span>
+            {props.showLeft ? <Bar title={r.title} frac={r.progress ?? 0} pct={pct(item)} enter={props.enter} plain /> : null}
             <span className="pl-line">
-              {ofLine(r)}
+              {props.showLeft ? ofLine(r) : `${ofLine(r, false)}, last played ${lastPlayedText(r, props.today)}`}
               <Note item={item} />
             </span>
           </span>
+          <WeekStrip days={props.weeks.get(id)} today={props.today} title={r.title} />
           {props.showLeft ? (
             <span className="pl-left">
               <TimeLeft minutes={r.hoursLeftMin} />
@@ -156,8 +161,11 @@ export function PanesLayout(props: LayoutProps) {
           {r.title}
           {r.onHold ? <HoldTag /> : null}
         </span>
-        <Bar title={r.title} frac={r.progress ?? 0} pct={pct(i)} enter={props.enter} plain head={false} />
-        <span className="pp-line">{r.targetMin == null ? `${ofLine(r)}` : `${shortHours(r.playedMin)} / ${shortHours(r.targetMin)}`}</span>
+        {props.showLeft ? <Bar title={r.title} frac={r.progress ?? 0} pct={pct(i)} enter={props.enter} plain head={false} /> : null}
+        <span className="pp-line">
+          <span>{!props.showLeft ? `${shortHours(r.playedMin)} played` : r.targetMin == null ? ofLine(r) : `${shortHours(r.playedMin)} / ${shortHours(r.targetMin)}`}</span>
+          <WeekStrip days={props.weeks.get(r.playthroughId)} today={props.today} title={r.title} />
+        </span>
       </button>
     );
   };
@@ -178,9 +186,9 @@ export function PanesLayout(props: LayoutProps) {
               {r.title}
               {r.onHold ? <HoldTag /> : null}
             </h2>
-            <p>{metaLine(r, props.today)}</p>
+            <p>{metaLine(r, props.today, props.showLeft)}</p>
             <p className="pp-prog">
-              {ofLine(r)}
+              {ofLine(r, props.showLeft)}
               {props.showLeft && r.hoursLeftMin != null ? <> · <b>{<TimeLeft minutes={r.hoursLeftMin} />}</b> left</> : null}
             </p>
           </div>
@@ -250,7 +258,7 @@ function Card({ item, props, open }: { item: PlayingItem; props: LayoutProps; op
               {r.title}
               {r.onHold ? <HoldTag /> : null}
             </span>
-            <Bar title={r.title} frac={r.progress ?? 0} pct={pct(item)} enter={props.enter} plain />
+            {props.showLeft ? <Bar title={r.title} frac={r.progress ?? 0} pct={pct(item)} enter={props.enter} plain /> : null}
             <span className="pc-line">
               {props.showLeft ? (
                 r.hoursLeftMin == null ? (
@@ -261,8 +269,9 @@ function Card({ item, props, open }: { item: PlayingItem; props: LayoutProps; op
                   </>
                 )
               ) : (
-                ofLine(r)
+                ofLine(r, false)
               )}
+              <WeekStrip days={props.weeks.get(id)} today={props.today} title={r.title} />
             </span>
           </button>
           <div className="pc-quick">

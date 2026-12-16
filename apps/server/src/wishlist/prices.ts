@@ -20,6 +20,14 @@ export interface StoreEntry {
   source: "itad" | "ggdeals" | "steam";
 }
 
+/**
+ * Shops that sell activation keys. GG.deals only returns one "best key shop" number with no shop name, so this list
+ * is used for IsThereAnyDeal offers, which do name their shop: a match is listed as a key shop (and hidden with the
+ * "Key shop prices" setting) and never counts as the best price.
+ */
+export const KEYSHOP_NAMES = ["cdkeys", "loaded", "kinguin", "g2a", "eneba", "gamivo", "instant gaming", "k4g", "driffle"];
+export const isKeyshopName = (name: string) => KEYSHOP_NAMES.includes(name.trim().toLowerCase());
+
 /** A past price from ITAD's history, ready to store as a price point. */
 export interface HistoryPoint {
   store: string;
@@ -68,7 +76,7 @@ export function chooseDeal(deals: ItadDeal[], excludedStores: string[]): ItadDea
   const out = new Set(excludedStores.map(norm));
   let best: ItadDeal | null = null;
   for (const d of deals) {
-    if (out.has(norm(d.shop.name))) continue;
+    if (out.has(norm(d.shop.name)) || isKeyshopName(d.shop.name)) continue;
     if (!Number.isInteger(d.price?.amountInt)) continue;
     if (!best || d.price.amountInt < best.price.amountInt || (d.price.amountInt === best.price.amountInt && (d.cut ?? 0) > (best.cut ?? 0))) best = d;
   }
@@ -85,7 +93,7 @@ export function dealsToStores(deals: ItadDeal[], excludedStores: string[]): Stor
     if (prev && prev.priceMinor <= d.price.amountInt) continue;
     byName.set(d.shop.name, {
       store: d.shop.name,
-      kind: "retail",
+      kind: isKeyshopName(d.shop.name) ? "keyshop" : "retail",
       priceMinor: d.price.amountInt,
       regularMinor: d.regular?.amountInt ?? d.price.amountInt,
       cutPct: d.cut ?? 0,

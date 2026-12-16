@@ -8,7 +8,7 @@ import type { DbHandle } from "../src/db/client.ts";
 import * as schema from "../src/db/schema.ts";
 import { loadEnv } from "../src/env.ts";
 import { createWishlist, keysFromEnv } from "../src/wishlist/index.ts";
-import { PriceSources, dealsToStores, KEYSHOPS_STORE } from "../src/wishlist/prices.ts";
+import { PriceSources, chooseDeal, dealsToStores, isKeyshopName, KEYSHOPS_STORE } from "../src/wishlist/prices.ts";
 import { savePriceCheck } from "../src/wishlist/service.ts";
 import { testDb } from "./helpers.ts";
 
@@ -29,6 +29,7 @@ interface Mock {
   gg: unknown;
   ggStatus: number;
   history: unknown;
+  deals?: unknown[];
 }
 
 function makeFetch(m: Mock) {
@@ -38,7 +39,7 @@ function makeFetch(m: Mock) {
     const j = (v: unknown, status = 200) => new Response(JSON.stringify(v), { status, headers: { "content-type": "application/json" } });
     if (u.hostname === "api.isthereanydeal.com") {
       if (u.pathname === "/games/lookup/v1") return j({ found: true, game: { id: "itad-1" } });
-      if (u.pathname === "/games/prices/v3") return j([{ id: "itad-1", historyLow: { all: money(499) }, deals: [deal("Steam", 1999), deal("GOG", 1499, 1999, 25), deal("GOG", 1599, 1999, 20), deal("Fanatical", 1299, 1999, 35)] }]);
+      if (u.pathname === "/games/prices/v3") return j([{ id: "itad-1", historyLow: { all: money(499) }, deals: m.deals ?? [deal("Steam", 1999), deal("GOG", 1499, 1999, 25), deal("GOG", 1599, 1999, 20), deal("Fanatical", 1299, 1999, 35)] }]);
       if (u.pathname === "/games/history/v2") return j(m.history);
       if (u.pathname === "/service/shops/v1") return j([{ id: 1, title: "Steam" }, { id: 2, title: "GOG" }]);
     }
@@ -188,6 +189,49 @@ describe("per-store prices", () => {
     item = (await (await api("/api/wishlist")).json()).items[0];
     expect(item.price.currentMinor).toBeNull();
     expect(item.price.stores.map((s: { store: string }) => s.store)).toEqual(["GG.deals official stores", KEYSHOPS_STORE]);
+  });
+});
+
+describe("key shops", () => {
+  const deals = [deal("Steam", 1999), deal("CDKeys", 799, 1999, 60), deal("Loaded", 849, 1999, 58), deal("GOG", 1499)];
+
+  it("recognises key shops by name, lists them as key shops and never picks one as the best price", () => {
+    expect(["CDKeys", "Loaded", "cdkeys "].every(isKeyshopName)).toBe(true);
+    expect(isKeyshopName("Steam")).toBe(false);
+    expect(dealsToStores(deals, []).map((s) => [s.store, s.kind])).toEqual([["CDKeys", "keyshop"], ["Loaded", "keyshop"], ["GOG", "retail"], ["Steam", "retail"]]);
+    expect(chooseDeal(deals, [])!.shop.name).toBe("GOG");
+    expect(dealsToStores(deals, ["loaded"]).map((s) => s.store)).not.toContain("Loaded");
+  });
+
+  it("GG.deals gives one anonymous best key shop price, saved under its own label", async () => {
+    const { api, wishlist, add } = await setup();
+    await add();
+    await wishlist.refresher.drain();
+    const stores = (await (await api("/api/wishlist")).json()).items[0].price.stores;
+    const keys = stores.filter((s: { kind: string }) => s.kind === "keyshop");
+    expect(keys).toEqual([expect.objectContaining({ store: KEYSHOPS_STORE, source: "ggdeals", priceMinor: 849, url: "https://gg.deals/game/tf2/" })]);
+  });
+
+  it("ITAD's named key shops show up with the shop name, and the best price stays official", async () => {
+    const { api, wishlist, add, mock } = await setup({ gg: false });
+    mock.deals = deals;
+    await add();
+    await wishlist.refresher.drain();
+    const price = (await (await api("/api/wishlist")).json()).items[0].price;
+    expect(price).toMatchObject({ currentMinor: 1499, store: "GOG" });
+    expect(price.stores.filter((s: { kind: string }) => s.kind === "keyshop").map((s: { store: string }) => s.store).sort()).toEqual(["CDKeys", "Loaded"]);
+  });
+
+  it("\"Show key shop prices\" off hides them and skips the GG.deals call", async () => {
+    const { api, wishlist, add, mock } = await setup();
+    mock.deals = deals;
+    await add();
+    expect((await (await api("/api/settings")).json()).prices.showKeyshops).toBe(true);
+    await api("/api/settings", { method: "PUT", json: { prices: { showKeyshops: false } } });
+    await wishlist.refresher.drain();
+    const price = (await (await api("/api/wishlist")).json()).items[0].price;
+    expect(price.stores.map((s: { kind: string }) => s.kind)).not.toContain("keyshop");
+    expect(mock.calls.some((c) => c.includes("api.gg.deals"))).toBe(false);
   });
 });
 

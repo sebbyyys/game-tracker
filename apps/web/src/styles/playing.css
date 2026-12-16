@@ -22,6 +22,9 @@
 .pr-meta { display: grid; margin: 0; }
 .pr-meta { grid-template-columns: 104px 104px minmax(0, 1fr); column-gap: var(--s-4); margin-top: var(--s-1); }
 .pr-meta > div { min-width: 0; }
+.pr.noleft .pr-meta { grid-template-columns: 104px minmax(0, 1fr); }
+.pr-prog .pct.played { min-width: 0; margin-right: auto; text-align: left; }
+.pr-prog .pct.played b { font-weight: 600; }
 .pr dt { color: var(--np-muted); font-size: var(--fs-2xs); line-height: 16px; }
 .pr dd { margin: 0; font-size: var(--fs-sm); line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pr dd .none { color: var(--np-muted); }
@@ -59,6 +62,14 @@
 
 .play-sort { display: inline-flex; align-items: center; gap: var(--s-2); color: var(--text2); font-size: var(--fs-sm); }
 
+/* Zoomed in or a narrow window with the sidebar open: the band is narrow while the viewport is not, so the actions drop under the row (fixed columns left no room for the title). */
+.pband { container: pband / inline-size; }
+@container pband (max-width: 960px) {
+  .pr, .pr.noleft { grid-template-columns: 112px minmax(0, 1fr) auto; grid-template-areas: "art main left" "art prog prog" "act act act"; min-height: 0; }
+  .pr.noleft { grid-template-columns: 112px minmax(0, 1fr); grid-template-areas: "art main" "art prog" "act act"; }
+  .pr-act { justify-content: flex-start; flex-wrap: wrap; }
+}
+
 @media (max-width: 760px) {
   .pband { padding: var(--s-4) var(--s-4) 0; }
     .pband-head .sum { display: none; }
@@ -67,7 +78,8 @@
   .pr-title { font-size: 18px; line-height: 22px; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; height: 44px; }
   .pr-main { min-height: 66px; }
   .pr-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--s-3); }
-  .pr-meta > div:nth-child(2) { display: none; }
+  .pr-meta > div.plat { display: none; }
+  .pr.noleft .pr-meta > div.plat { display: block; }
   .pr-left b { font-size: 24px; line-height: 26px; }
   .pr-prog .pct { min-width: 0; }
   .pr-act { justify-content: stretch; gap: var(--s-1); }

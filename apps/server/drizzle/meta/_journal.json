@@ -85,6 +85,13 @@
       "when": 1797375727248,
       "tag": "0011_start_dates",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797379509051,
+      "tag": "0012_wishlist_sync",
+      "breakpoints": true
     }
   ]
 }

@@ -106,7 +106,9 @@ test("pick a subset of a big Steam library: filters, ranges, keyboard, apply and
   await list.getByRole("checkbox").nth(0).focus();
   await page.keyboard.press("Space");
   await page.keyboard.press("ArrowDown");
+  await expect(list.getByRole("checkbox").nth(1)).toBeFocused();
   await page.keyboard.press("ArrowDown");
+  await expect(list.getByRole("checkbox").nth(2)).toBeFocused();
   await page.keyboard.press("Space");
   await expect(bar.getByText("2 selected")).toBeVisible();
   await expect(list.getByRole("checkbox").nth(2)).toBeFocused();

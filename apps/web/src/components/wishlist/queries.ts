@@ -51,6 +51,8 @@ export interface WishlistItem {
   price: WishlistPrice;
   /** Alert below this price, in minor units (null = no alert). */
   priceTargetMinor?: number | null;
+  /** Added by Steam wishlist sync. */
+  fromSteam?: boolean;
 }
 
 /** GET /api/wishlist/search */

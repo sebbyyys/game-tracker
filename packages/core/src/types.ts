@@ -212,8 +212,8 @@ export interface PlayingSettings {
 export interface SteamSettings {
   /** What to do when a backlog game gains play time on Steam: ask first, move it to Now playing, or nothing. */
   playtimeSync: "ask" | "auto" | "off";
-  /** Add games from your Steam wishlist to the Wishlist tab. */
-  wishlistSync: boolean;
+  /** New games on your Steam wishlist: ask before adding them, add them automatically, or ignore them. */
+  wishlistSync: "ask" | "auto" | "off";
 }
 
 export type SuggestionKind = "start_playing" | "mark_complete";
@@ -240,6 +240,8 @@ export interface PriceSettings {
   shownStores: string[];
   /** Price alerts also consider key-shop prices (GG.deals). Default on. */
   alertKeyshops: boolean;
+  /** Show key shop prices (GG.deals, and key shops IsThereAnyDeal lists). Default on. */
+  showKeyshops: boolean;
 }
 
 export interface DetailsSettings {

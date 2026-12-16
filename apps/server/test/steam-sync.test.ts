@@ -204,6 +204,7 @@ describe("Steam wishlist sync", () => {
     f.store = { 100: { name: "Silksong" }, 101: { name: "Some Soundtrack", type: "music" }, 102: { name: "Hades II" } };
     const t = await setup(f);
     const have = await t.add({ title: "Hades II" }, { steamAppId: 102 });
+    await t.setWishlist("auto");
     const st = await t.sync.run();
     expect(st.wishlist).toMatchObject({ added: 1, lastError: null });
     const all = await t.db.select().from(games);
@@ -229,6 +230,7 @@ describe("Steam wishlist sync", () => {
     f.wishlist = [{ appid: 100 }];
     f.store = { 100: { name: "Silksong" } };
     const t = await setup(f);
+    await t.setWishlist("auto");
     await t.add({ title: "silksong" });
     await t.sync.run();
     expect(await t.db.select().from(games)).toHaveLength(1);
@@ -248,7 +250,7 @@ describe("Steam wishlist sync", () => {
     f.wishlist = [{ appid: 100 }];
     f.store = { 100: { name: "Silksong" } };
     const t = await setup(f);
-    await t.api("/api/settings", { method: "PUT", json: { steam: { wishlistSync: false } } });
+    await t.api("/api/settings", { method: "PUT", json: { steam: { wishlistSync: "off" } } });
     await t.sync.run();
     expect(f.requests.some((u) => u.includes("GetWishlist"))).toBe(false);
     expect(await t.db.select().from(games)).toHaveLength(0);
@@ -272,6 +274,7 @@ describe("sync endpoints", () => {
     f.wishlist = [{ appid: 100 }];
     f.store = { 100: { name: "Silksong" } };
     const t = await setup(f);
+    await t.setWishlist("auto");
     await t.add({ title: "Hades II" }, { steamAppId: 10 });
     const r = await t.api("/api/steam/sync", { method: "POST" });
     expect(r.status).toBe(200);

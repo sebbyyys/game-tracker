@@ -1,6 +1,6 @@
-import { Bookmark, Gamepad2, LayoutGrid, Library, CircleCheck, Trophy, ScanSearch, Settings, type LucideIcon } from "lucide-react";
+import { Bookmark, Gamepad2, LayoutGrid, Library, CircleCheck, Trophy, Settings, type LucideIcon } from "lucide-react";
 
-/** The sections, in the brief's order. `hue` names the lifecycle colour token (--h-*, --t-*). */
+/** The sections, in the brief's order. Lookup is not listed: its page is still at /lookup but nothing links to it. `hue` names the lifecycle colour token (--h-*, --t-*). */
 export interface Section {
   to: "/" | "/playing" | "/backlog" | "/wishlist" | "/completed" | "/achievements" | "/lookup" | "/settings";
   label: string;
@@ -16,7 +16,6 @@ export const SECTIONS: Section[] = [
   { to: "/wishlist", label: "Wishlist", short: "Wishlist", icon: Bookmark, hue: "wish" },
   { to: "/completed", label: "Completed", short: "Completed", icon: CircleCheck, hue: "done" },
   { to: "/achievements", label: "Achievements", short: "Achievements", icon: Trophy, hue: "goal" },
-  { to: "/lookup", label: "Lookup", short: "Lookup", icon: ScanSearch, hue: "lookup" },
   { to: "/settings", label: "Settings", short: "Settings", icon: Settings, hue: "neutral" },
 ];
 

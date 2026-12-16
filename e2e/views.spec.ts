@@ -79,10 +79,10 @@ test("backlog: keyboard in the gallery and shared selection", async ({ page }) =
   await expect(page).not.toHaveURL(/game=/);
   await expect(page.locator(".gl-open:focus")).not.toHaveAttribute("data-index", "1");
   await page.keyboard.press("Space");
-  await expect(page.locator(".gl-card.sel")).toHaveCount(1);
+  await expect(page.locator(".gl-card.is-sel")).toHaveCount(1);
   await expect(page).not.toHaveURL(/game=/);
   await page.keyboard.press("Space");
-  await expect(page.locator(".gl-card.sel")).toHaveCount(0);
+  await expect(page.locator(".gl-card.is-sel")).toHaveCount(0);
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/[?&]game=\d+/);
   await page.keyboard.press("Escape");

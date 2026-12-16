@@ -21,6 +21,8 @@ import {
   saveSettings,
   startPlaying,
 } from "../src/services/index.ts";
+import { eq } from "drizzle-orm";
+import * as schema from "../src/db/schema.ts";
 import { testDb } from "./helpers.ts";
 
 const today = "2026-12-12";
@@ -77,6 +79,38 @@ describe("JSON backup", () => {
     // Sequences continue after the restored ids.
     const { result: next } = await createGame(target, { title: "New" }, "ui");
     expect(next.id).toBeGreaterThan(Math.max(...first.games.map((g) => Number(g.id))));
+  });
+
+  it("keeps game source and Steam wishlist items, and restores older backups without them", async () => {
+    const db = await fresh();
+    const { result: g } = await createGame(db, { title: "From Steam" }, "ui");
+    await db.update(schema.games).set({ source: "steam_wishlist" }).where(eq(schema.games.id, g.id));
+    await db.insert(schema.steamWishlistItems).values([
+      { appId: 111, title: "Added one", type: "Game", addedOn: "2026-11-01", state: "added", resolvedAt: new Date("2026-12-01T10:00:00Z") },
+      { appId: 222, title: "Maybe DLC", type: "DLC", state: "pending" },
+      { appId: 333, title: "No thanks", state: "ignored" },
+    ]);
+    const first = await exportBackup(db);
+    expect(first.games[0]!.source).toBe("steam_wishlist");
+    expect(first.steamWishlistItems.map((i) => i.appId)).toEqual([111, 222, 333]);
+
+    const target = await fresh();
+    await target.insert(schema.steamWishlistItems).values({ appId: 999, title: "Old", state: "pending" });
+    await restoreBackup(target, JSON.parse(JSON.stringify(first)), "ui");
+    expect(withoutStamp(await exportBackup(target))).toEqual(withoutStamp(first));
+
+    // An older backup has neither: source restores as null and the table ends up empty.
+    const old = JSON.parse(JSON.stringify(first)) as Record<string, unknown>;
+    delete old.steamWishlistItems;
+    for (const row of old.games as Record<string, unknown>[]) delete row.source;
+    await restoreBackup(target, old, "ui");
+    const after = await exportBackup(target);
+    expect(after.steamWishlistItems).toEqual([]);
+    expect(after.games[0]!.source).toBeNull();
+
+    const bad = JSON.parse(JSON.stringify(first)) as BackupFile;
+    bad.steamWishlistItems[0]!.state = "maybe";
+    await expect(restoreBackup(target, bad, "ui")).rejects.toThrow(/Steam wishlist items/);
   });
 
   it("starts a fresh activity log on restore", async () => {

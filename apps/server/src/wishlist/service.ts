@@ -78,6 +78,7 @@ export async function listWishlist(db: Db) {
     artVersion: g.artVersion,
     artKinds: g.artKinds as ArtKind[],
     priceTargetMinor: g.priceTargetMinor,
+    fromSteam: g.source === "steam_wishlist",
     price: toPriceView(p),
   }));
 }

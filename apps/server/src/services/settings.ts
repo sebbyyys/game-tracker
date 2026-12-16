@@ -37,6 +37,11 @@ export function coerceSettings(raw: unknown): Settings {
       if (settingsSchema.safeParse(candidate).success) merged[key] = candidate[key as keyof Settings];
     }
   }
+  // A stored document from before the three-way wishlist setting behaved as "auto" (the old default was on).
+  const stored = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as { steam?: { wishlistSync?: unknown } }) : null;
+  if (stored && Object.keys(stored).length > 0 && stored.steam?.wishlistSync === undefined) {
+    merged.steam = { ...DEFAULT_SETTINGS.steam, ...(merged.steam as object), wishlistSync: "auto" };
+  }
   return settingsSchema.parse(merged);
 }
 

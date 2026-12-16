@@ -54,5 +54,6 @@ export async function setupSync(f: Fake) {
   };
   const row = async (id: number) => (await t.db.select().from(games).where(eq(games.id, id)))[0]!;
   const setMode = (playtimeSync: "ask" | "auto" | "off") => t.api("/api/settings", { method: "PUT", json: { steam: { playtimeSync } } });
-  return { ...t, sync, add, row, setMode };
+  const setWishlist = (wishlistSync: "ask" | "auto" | "off" | boolean) => t.api("/api/settings", { method: "PUT", json: { steam: { wishlistSync } } });
+  return { ...t, sync, add, row, setMode, setWishlist };
 }

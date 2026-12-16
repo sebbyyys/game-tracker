@@ -22,7 +22,28 @@ export const isTyping = (e: KeyboardEvent) => {
 /** Sidebar numbers from the tiny /api/counts endpoint. */
 function useNavCounts(): Partial<Record<Section["to"], number>> {
   const c = useCounts().data;
-  return { "/playing": c?.playing, "/backlog": c?.backlog, "/wishlist": c?.wishlist, "/completed": c?.completed, "/lookup": c?.lookupPending || undefined };
+  return { "/playing": c?.playing, "/backlog": c ? c.backlog - c.wishlist : undefined, "/wishlist": c?.wishlist, "/completed": c?.completed };
+}
+
+/**
+ * Text cut off with an ellipsis (a long title in a narrow column, or anything at a larger zoom) gets its full text as a
+ * tooltip the first time the pointer is over it, so no truncated text is ever unreadable. Elements with their own title keep it.
+ */
+function useEllipsisTitles() {
+  useEffect(() => {
+    const over = (e: MouseEvent) => {
+      for (let el = e.target as HTMLElement | null, i = 0; el && el !== document.body && i < 4; el = el.parentElement, i++) {
+        if (el.hasAttribute("title") || el.querySelector("[title]")) return;
+        if (el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).textOverflow === "ellipsis") {
+          const t = el.textContent?.trim();
+          if (t) el.setAttribute("title", t);
+          return;
+        }
+      }
+    };
+    document.addEventListener("mouseover", over, { passive: true });
+    return () => document.removeEventListener("mouseover", over);
+  }, []);
 }
 
 export function Shell() {
@@ -30,6 +51,7 @@ export function Shell() {
   const theme = useTheme();
   const rail = useRail();
   const counts = useNavCounts();
+  useEllipsisTitles();
   const [palette, setPalette] = useState(false);
   const { gameId, close } = useGameDrawer();
 
@@ -55,7 +77,7 @@ export function Shell() {
 
   const current = SECTIONS.find((s) => (s.to === "/" ? path === "/" || path === "" : path.startsWith(s.to)));
   useEffect(() => {
-    const extra = path.startsWith("/wrapped") ? "Wrapped" : path.startsWith("/activity") ? "Activity log" : null;
+    const extra = path.startsWith("/wrapped") ? "Wrapped" : path.startsWith("/activity") ? "Activity log" : path.startsWith("/lookup") ? "Lookup" : null;
     document.title = extra ? `${extra} · Game Tracker` : current && current.to !== "/" ? `${current.label} · Game Tracker` : "Game Tracker";
   }, [current, path]);
 

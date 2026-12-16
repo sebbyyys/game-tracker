@@ -42,6 +42,8 @@ export interface BackupFile {
   gamePrices: JsonRow[];
   /** Price history (added in v1.2; older backups don't have it). */
   pricePoints: JsonRow[];
+  /** Steam wishlist sync state (added in v1.3; older backups don't have it). */
+  steamWishlistItems: JsonRow[];
 }
 
 export interface RestoreCounts {
@@ -55,7 +57,7 @@ export interface RestoreCounts {
   pricePoints: number;
 }
 
-const { games, playthroughs, playSessions, completions, achievements, lookupItems, gamePrices, pricePoints } = schema;
+const { games, playthroughs, playSessions, completions, achievements, lookupItems, gamePrices, pricePoints, steamWishlistItems } = schema;
 
 // ---------------------------------------------------------------------------------------------------------------
 // Export
@@ -102,6 +104,7 @@ export async function exportBackup(db: Db | Tx): Promise<BackupFile> {
     .innerJoin(games, eq(games.id, pricePoints.gameId))
     .where(live)
     .orderBy(asc(pricePoints.id));
+  const wishItemRows = await db.select().from(steamWishlistItems).orderBy(asc(steamWishlistItems.appId));
   const liveIds = new Set(gameRows.map((g) => g.id));
   return {
     format: BACKUP_FORMAT,
@@ -115,6 +118,7 @@ export async function exportBackup(db: Db | Tx): Promise<BackupFile> {
     achievements: achRows.map((x) => toJsonRow(x.r)),
     gamePrices: priceRows.map((x) => toJsonRow(x.r)),
     pricePoints: pointRows.map((x) => toJsonRow(x.r)),
+    steamWishlistItems: wishItemRows.map(toJsonRow),
     // A lookup item may point at a soft-deleted game, which isn't exported.
     lookupItems: lookupRows.map((r) => toJsonRow({ ...r, gameId: r.gameId != null && liveIds.has(r.gameId) ? r.gameId : null })),
   };
@@ -169,6 +173,7 @@ const gameRow = z.object({
   priceAlertedMinor: z.number().int().nullable().optional(),
   releaseNotifiedAt: ts.nullable().optional(),
   tags: z.array(z.string().max(64)).max(50).optional(),
+  source: z.string().max(40).nullable().optional(), // absent in backups made before wishlist sync
   status: z.enum(STATUSES),
   origin: z.enum(ORIGINS),
   statusChangedAt: optTs,
@@ -278,6 +283,16 @@ const pointRow = z.object({
   observedAt: ts,
 });
 
+const wishItemRow = z.object({
+  appId: z.number().int().positive(),
+  title: z.string().trim().min(1),
+  type: z.enum(["Game", "DLC"]),
+  addedOn: isoDate.nullable().optional(),
+  state: z.enum(["pending", "ignored", "added"]),
+  createdAt: optTs,
+  resolvedAt: ts.nullable().optional(),
+});
+
 const backupSchema = z.object({
   format: z.literal(BACKUP_FORMAT),
   version: z.literal(BACKUP_VERSION),
@@ -291,6 +306,7 @@ const backupSchema = z.object({
   lookupItems: z.array(lookupRow),
   gamePrices: z.array(priceRow).default([]),
   pricePoints: z.array(pointRow).default([]),
+  steamWishlistItems: z.array(wishItemRow).default([]),
 });
 type ParsedBackup = z.output<typeof backupSchema>;
 
@@ -304,6 +320,7 @@ const SECTION_LABELS: Record<string, string> = {
   lookupItems: "Lookup items",
   gamePrices: "Prices",
   pricePoints: "Price history",
+  steamWishlistItems: "Steam wishlist items",
 };
 
 /** Validate an uploaded backup; throws ValidationError with a plain message. */
@@ -371,6 +388,11 @@ function checkReferences(b: ParsedBackup) {
   for (const p of b.pricePoints) {
     if (!gameIds.has(p.gameId)) throw new ValidationError(`The backup file is damaged: a price point refers to game ${p.gameId}, which isn't in the file.`);
   }
+  const apps = new Set<number>();
+  for (const w of b.steamWishlistItems) {
+    if (apps.has(w.appId)) throw new ValidationError(`The backup file is damaged: Steam wishlist item ${w.appId} appears twice.`);
+    apps.add(w.appId);
+  }
   for (const l of b.lookupItems) if (l.gameId != null && !gameIds.has(l.gameId)) throw missing("lookup item", l.id, "game", l.gameId);
 }
 
@@ -396,7 +418,7 @@ export async function restoreBackup(
   const settings = coerceSettings(b.settings);
   return db.transaction(async (tx) => {
     // Children first; FK cascades would handle most of it, but be explicit.
-    for (const t of [pricePoints, gamePrices, schema.playSessions, completions, achievements, lookupItems, playthroughs, games, schema.settings, schema.activity]) {
+    for (const t of [steamWishlistItems, pricePoints, gamePrices, schema.playSessions, completions, achievements, lookupItems, playthroughs, games, schema.settings, schema.activity]) {
       await tx.delete(t);
     }
     try {
@@ -408,6 +430,7 @@ export async function restoreBackup(
       await insertAll(tx, lookupItems, b.lookupItems);
       await insertAll(tx, gamePrices, b.gamePrices);
       await insertAll(tx, pricePoints, b.pricePoints);
+      await insertAll(tx, steamWishlistItems, b.steamWishlistItems);
     } catch (e) {
       const detail = e instanceof Error ? e.message.split("\n")[0] : String(e);
       throw new ValidationError(`The backup couldn't be restored because some of its data isn't valid (${detail}).`);

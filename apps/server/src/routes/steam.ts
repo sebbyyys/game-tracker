@@ -4,6 +4,7 @@ import { apiError } from "../http/errors.ts";
 import { errorResponses, json, mutation } from "../http/schemas.ts";
 import { ConflictError } from "../services/errors.ts";
 import { steamSyncFor } from "../steam/sync.ts";
+import { addPendingWishlist, ignorePendingWishlist, listPendingWishlist } from "../steam/wishlist-sync.ts";
 
 const TAG = "Import";
 const OFF = "Steam import isn't set up. Add STEAM_API_KEY and STEAM_ID to the server's .env and restart.";
@@ -59,6 +60,8 @@ const SyncStatusModel = z
     wishlist: z.object({ lastRunAt: z.string().nullable(), lastError: z.string().nullable(), added: z.number().int() }),
   })
   .openapi("SteamSyncStatus");
+const PendingModel = z.object({ appId: z.number().int(), title: z.string(), type: z.enum(["Game", "DLC"]), addedOn: z.string().nullable() }).openapi("SteamWishlistSuggestion");
+const AppIdsBody = z.object({ appIds: z.array(z.number().int().positive()).min(1).max(500) });
 const SYNC_OFF = "Steam sync isn't set up. Add STEAM_API_KEY and STEAM_ID to the server's .env (and leave ENRICH on), then restart.";
 
 const jobView = (j: { id: string; state: "running" | "done" | "failed"; progress: { done: number; total: number; step: string }; result: unknown; error: string | null }) => ({
@@ -164,5 +167,46 @@ export function registerSteamRoutes(app: OpenAPIHono<AppEnv>) {
       if (!sync) return c.json(apiError("unavailable", SYNC_OFF), 503);
       return c.json(await sync.run(sourceOf(c.get("auth"))), 200);
     },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/api/steam/wishlist/pending",
+      tags: [TAG],
+      summary: "Steam wishlist games waiting for your decision",
+      description: "With Steam wishlist sync set to ask, new games on your Steam wishlist wait here instead of being added. Read from the database; no Steam call.",
+      responses: { 200: json(z.object({ items: z.array(PendingModel) })), 401: errorResponses[401] },
+    }),
+    async (c) => c.json({ items: await listPendingWishlist(c.get("deps").db) }, 200),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/api/steam/wishlist/add",
+      tags: [TAG],
+      summary: "Add Steam wishlist games to your Wishlist",
+      description: "Adds the chosen waiting games (not owned, backlog) as one undoable change, recorded as \"Added from your Steam wishlist\".",
+      request: { body: { content: { "application/json": { schema: AppIdsBody } }, required: true } },
+      responses: { 200: json(mutation(z.object({ added: z.number().int() }))), ...errorResponses },
+    }),
+    async (c) => {
+      const { db, today } = c.get("deps");
+      return c.json(await addPendingWishlist(db, c.req.valid("json").appIds, today(), sourceOf(c.get("auth"))), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/api/steam/wishlist/ignore",
+      tags: [TAG],
+      summary: "Ignore Steam wishlist games",
+      description: "The chosen waiting games are never suggested or added again.",
+      request: { body: { content: { "application/json": { schema: AppIdsBody } }, required: true } },
+      responses: { 200: json(z.object({ ignored: z.number().int() })), 401: errorResponses[401] },
+    }),
+    async (c) => c.json(await ignorePendingWishlist(c.get("deps").db, c.req.valid("json").appIds), 200),
   );
 }

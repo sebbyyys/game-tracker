@@ -5,6 +5,9 @@ import { Switch } from "../components/playing/fields.tsx";
 import { LayoutSwitcher, useOpenParam, usePlayLayout } from "../components/playing/layoutBits.tsx";
 import { useFirstVisit } from "../components/playing/motion.tsx";
 import { readHint, SORTS, sortPlaying, usePlaySort, writeHint, type PlaySort } from "../components/playing/order.ts";
+import { ContinueHero } from "../components/playing/ContinueHero.tsx";
+import { continuePick } from "../components/playing/week.ts";
+import { useWeeks } from "../components/playing/WeekStrip.tsx";
 import { CardsLayout, ListLayout, PanesLayout } from "../components/playing/PlayLayouts.tsx";
 import { type PlayingItem, useShowTimeLeft } from "../components/playing/parts.tsx";
 import { PickButton, PickRoute } from "../components/pick/PickRoute.tsx";
@@ -40,6 +43,8 @@ export function PlayingPage() {
   const sorted = useMemo(() => (rows ? sortPlaying(rows as PlayingItem[], sort) : []), [rows, sort]);
   const active = useMemo(() => sorted.filter((i) => !i.row.onHold), [sorted]);
   const held = useMemo(() => sorted.filter((i) => i.row.onHold), [sorted]);
+  const today = q.data?.today ?? "";
+  const weeks = useWeeks(today);
   const ready = !!rows && !settings.isPending;
 
   // While loading, an invisible line of the usual length keeps the header wrapping as it will once loaded.
@@ -56,7 +61,8 @@ export function PlayingPage() {
   const setShowLeft = (v: boolean) =>
     void run(() => api<Mutation<Settings>>("/api/settings", { method: "PUT", json: { playing: { showTimeLeft: v } } }), v ? "Time left is showing again." : "Time left is hidden.");
 
-  const props = { active, held, today: q.data?.today ?? "", openId, setOpen, showLeft, enter: first };
+  const props = { active, held, today, openId, setOpen, showLeft, enter: first, weeks };
+  const pick = active.length > 1 ? continuePick(active) : undefined;
   return (
     <>
       <PageHead title="Now playing" sub={sub}>
@@ -105,12 +111,11 @@ export function PlayingPage() {
             </div>
           ))}
         </div>
-      ) : layout === "panes" ? (
-        <PanesLayout {...props} />
-      ) : layout === "cards" ? (
-        <CardsLayout {...props} />
       ) : (
-        <ListLayout {...props} />
+        <>
+          {pick ? <ContinueHero item={pick} today={today} showLeft={showLeft} days={weeks.get(pick.row.playthroughId)} onEdit={() => setOpen(pick.row.playthroughId)} /> : null}
+          {layout === "panes" ? <PanesLayout {...props} /> : layout === "cards" ? <CardsLayout {...props} /> : <ListLayout {...props} />}
+        </>
       )}
     </>
   );

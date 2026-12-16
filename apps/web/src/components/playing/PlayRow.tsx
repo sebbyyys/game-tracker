@@ -41,11 +41,13 @@ export function PlayRow({ item, today, enter = false }: { item: PlayingItem; tod
           </button>
         </h3>
         <dl className="pr-meta">
-          <div>
-            <dt>Target</dt>
-            <dd>{r.target}</dd>
-          </div>
-          <div>
+          {showLeft ? (
+            <div>
+              <dt>Target</dt>
+              <dd>{r.target}</dd>
+            </div>
+          ) : null}
+          <div className="plat">
             <dt>Platform</dt>
             <dd>{r.platform ?? "—"}</dd>
           </div>
@@ -65,10 +67,18 @@ export function PlayRow({ item, today, enter = false }: { item: PlayingItem; tod
         </div>
       ) : null}
       <div className="pr-prog">
-        <Bar title={r.title} frac={frac} pct={pct} enter={enter} />
-        <span className="pct">
-          <Pct pct={pct} /> of {r.targetMin == null ? "?" : formatDuration(r.targetMin)}
-        </span>
+        {showLeft ? (
+          <>
+            <Bar title={r.title} frac={frac} pct={pct} enter={enter} />
+            <span className="pct">
+              <Pct pct={pct} /> of {r.targetMin == null ? "?" : formatDuration(r.targetMin)}
+            </span>
+          </>
+        ) : (
+          <span className="pct played">
+            <b>{formatDuration(r.playedMin)}</b> played
+          </span>
+        )}
       </div>
       <div className="pr-act">
         <AddTime playthroughId={r.playthroughId} title={r.title} compact />

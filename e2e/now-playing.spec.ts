@@ -196,3 +196,57 @@ test("hiding time left removes it from the page, the editor and the dashboard", 
   await page.getByRole("switch", { name: "Show time left" }).click();
   await expect(page.locator(".page-head p")).toContainText("left between them");
 });
+
+test("with Show time left off, no target figures show in any layout, the editor or the dashboard band", async ({ page }) => {
+  const { rows } = await view(page);
+  const r = rows.find((x) => x.row.targetMin != null)!;
+  await page.goto("playing");
+  await page.getByRole("switch", { name: "Show time left" }).click();
+  await expect(page.getByRole("switch", { name: "Show time left" })).not.toBeChecked();
+  const noTarget = async () => {
+    await expect(page.getByRole("progressbar")).toHaveCount(0);
+    await expect(page.locator(".pbar")).toHaveCount(0);
+    await expect(page.locator("main")).not.toContainText(/\d+h \d+m of \d+h \d+m/);
+    await expect(page.locator("main")).not.toContainText(/\d+h(?: \d+m)? \/ \d+h/);
+    await expect(page.locator("main")).not.toContainText(/\d+% of /);
+  };
+  for (const which of ["List", "Two panes", "Cards"] as const) {
+    await openFirst(page, which, r.game.title);
+    await page.getByRole("switch", { name: "Show time left" }).waitFor();
+    await noTarget();
+    const ed = editor(page, r.game.title);
+    await expect(ed.getByLabel("Target time")).toHaveCount(0);
+    await expect(ed.getByLabel("Time left")).toHaveCount(0);
+    await expect(ed.getByRole("button", { name: "100%" })).toHaveCount(0);
+    await expect(ed.getByText("Estimated finish")).toHaveCount(0);
+    await expect(ed.getByLabel("Played")).toBeVisible();
+    await expect(ed.getByText("Last played")).toBeVisible();
+  }
+  await page.goto("./");
+  await expect(page.locator(".pband .pr").first()).toBeVisible();
+  await expect(page.locator(".pband .pbar")).toHaveCount(0);
+  await expect(page.locator(".pband")).not.toContainText(/\d+% of /);
+  await expect(page.locator(".pband dt", { hasText: "Target" })).toHaveCount(0);
+  await expect(page.locator(".pband .pct.played").first()).toContainText("played");
+  await page.goto("playing");
+  await page.getByRole("switch", { name: "Show time left" }).click();
+  await expect(page.getByRole("switch", { name: "Show time left" })).toBeChecked();
+});
+
+test("with Show time left on, the target figures and the editor's target fields are back", async ({ page }) => {
+  const { rows } = await view(page);
+  const r = rows.find((x) => x.row.targetMin != null)!;
+  await openFirst(page, "List", r.game.title);
+  await expect(page.locator(".pbar").first()).toBeVisible();
+  await expect(page.locator("main")).toContainText(/\d+h \d+m of \d+h \d+m/);
+  await expect(editor(page, r.game.title).getByLabel("Target time")).toBeVisible();
+});
+
+test("the continue card and the last-7-days strips show on the page", async ({ page }) => {
+  await page.evaluate(() => localStorage.setItem("gt.playing.view", "list"));
+  await page.goto("playing");
+  const hero = page.locator("section.hero");
+  await expect(hero).toBeVisible();
+  await expect(hero.getByRole("group", { name: /^Add time to / })).toBeVisible();
+  await expect(page.locator(".pl-head .wk").first()).toHaveAttribute("aria-label", /last 7 days/);
+});

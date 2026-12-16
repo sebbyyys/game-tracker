@@ -14,6 +14,7 @@ import { PriceHistoryDialog } from "../components/wishlist/PriceHistory.tsx";
 import { findOffer } from "../components/wishlist/history.ts";
 import { useCheckAll, useCheckPrice, useShownStores, useWishlist, type WishlistItem } from "../components/wishlist/queries.ts";
 import { Kebab, RowMenu, type RowPop } from "../components/wishlist/RowMenu.tsx";
+import { FromSteam, SteamSyncNote, SteamWishlistBanner } from "../components/steam/wishlistSync.tsx";
 import { EmptyState, ErrorState, GameArt, Icon } from "../components/ui.tsx";
 import { usePhone } from "../lib/use-media.ts";
 import { useOpenGame, type RootSearch } from "../router.tsx";
@@ -86,6 +87,7 @@ export function WishlistPage() {
             <span className="t" title={r.title}>
               {r.title}
             </span>
+            {r.fromSteam ? <FromSteam /> : null}
           </div>
         ),
       },
@@ -258,28 +260,32 @@ function Toolbar({
     </button>
   );
   return (
-    <div className="bl-bar wl-bar">
-      <h1>Wishlist</h1>
-      <AddSearch inputRef={inputRef} />
-      {phone ? null : (
-        <div className="bl-end">
-          <span className="wl-sum" aria-live="polite">
-            {summary}
-          </span>
-          <ViewSwitcher value={view} onChange={setView} />
-          {ctx.tableTools}
-          {checkBtn}
-        </div>
-      )}
-      {phone ? (
-        <div className="wl-pbar">
-          <span className="wl-sum" aria-live="polite">
-            {summary}
-          </span>
-          {checkBtn}
-        </div>
-      ) : null}
-    </div>
+    <>
+      <div className="bl-bar wl-bar">
+        <h1>Wishlist</h1>
+        <AddSearch inputRef={inputRef} />
+        {phone ? null : (
+          <div className="bl-end">
+            <span className="wl-sum" aria-live="polite">
+              {summary}
+            </span>
+            <ViewSwitcher value={view} onChange={setView} />
+            {ctx.tableTools}
+            {checkBtn}
+          </div>
+        )}
+        {phone ? (
+          <div className="wl-pbar">
+            <span className="wl-sum" aria-live="polite">
+              {summary}
+            </span>
+            {checkBtn}
+          </div>
+        ) : null}
+      </div>
+      <SteamWishlistBanner />
+      <SteamSyncNote />
+    </>
   );
 }
 

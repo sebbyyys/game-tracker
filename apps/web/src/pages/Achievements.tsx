@@ -1,10 +1,13 @@
-import { ChevronsDownUp, ChevronsUpDown, Plus, Search, Trophy } from "lucide-react";
+import { ChevronsDownUp, ChevronsUpDown, Plus, Trophy } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { formatPercent, isRare } from "@gt/core";
 import { AchievementDialog, today } from "../components/achievements/AchievementDialog.tsx";
 import { RecentlyUnlocked } from "../components/achievements/RecentlyUnlocked.tsx";
 import { SyncLine } from "../components/achievements/sync.tsx";
 import { AchievementList, type AchGroup } from "../components/achievements/AchievementList.tsx";
+import { AchFilterBar } from "../components/achievements/AchFilters.tsx";
+import { AchGrid, AchTimeline, type ItemHandlers } from "../components/achievements/AchViews.tsx";
+import { DEFAULT_FILTERS, FILTERS_KEY, ORDER_KEY, SORT_KEY, VIEW_KEY, moveInOrder, rankOrder, readFilters, readOrder, readSort, readView, useStored, type AchFilters, type StatusFilter } from "../components/achievements/achViews.ts";
 import { useOpenGroups } from "../components/achievements/useOpenGroups.ts";
 import { DeleteBar } from "../components/backlog/DeleteSelected.tsx";
 import { Menu, MenuOpt } from "../components/Menu.tsx";
@@ -17,9 +20,6 @@ import { useGameDrawer } from "../router.tsx";
 import "../styles/backlog.css";
 import "../styles/achievements.css";
 
-type Show = "all" | "unlocked" | "locked" | "rare";
-const SHOWS: [Show, string][] = [["all", "All"], ["unlocked", "Unlocked"], ["locked", "Locked"], ["rare", "Rare"]];
-
 export function AchievementsPage() {
   const list = useAchievements();
   const summary = useAchievementSummary();
@@ -28,8 +28,12 @@ export function AchievementsPage() {
   const { run } = useRunAction();
   const [dlg, setDlg] = useState<{ item: Achievement | null } | null>(null);
   const [menu, setMenu] = useState<{ item: Achievement; anchor: HTMLElement } | null>(null);
-  const [show, setShow] = useState<Show>("all");
+  const [view, setView] = useStored(VIEW_KEY, readView);
+  const [sort, setSort] = useStored(SORT_KEY, readSort);
+  const [order, setOrder] = useStored(ORDER_KEY, readOrder);
+  const [filters, setFilters] = useStored<AchFilters>(FILTERS_KEY, readFilters);
   const [q, setQ] = useState("");
+  const [announce, setAnnounce] = useState("");
   const [selected, setSelected] = useState<ReadonlySet<number>>(() => new Set());
   const select = useCallback((id: number) => setSelected((s) => { const n = new Set(s); if (!n.delete(id)) n.add(id); return n; }), []);
   const clearSelection = useCallback(() => setSelected(new Set()), []);
@@ -54,37 +58,82 @@ export function AchievementsPage() {
   const all = list.data ?? [];
   // Only rows that still exist count (a delete or an undo elsewhere can change the list under the selection).
   const picked = useMemo(() => all.filter((a) => selected.has(a.id)).map((a) => ({ id: a.id, title: a.name })), [all, selected]);
-  const counts = useMemo(() => ({ all: all.length, unlocked: all.filter((a) => a.status === "Unlocked").length, locked: all.filter((a) => a.status !== "Unlocked").length, rare: all.filter(isRare).length }), [all]);
+  const counts = useMemo<Record<StatusFilter, number>>(() => ({ all: all.length, unlocked: all.filter((a) => a.status === "Unlocked").length, locked: all.filter((a) => a.status !== "Unlocked").length }), [all]);
 
-  const groups = useMemo<AchGroup[]>(() => {
+  const filtered = useMemo(() => {
     const needle = q.trim().toLowerCase();
-    const m = new Map<number, Achievement[]>();
-    for (const a of all) {
-      if (show === "unlocked" && a.status !== "Unlocked") continue;
-      if (show === "locked" && a.status === "Unlocked") continue;
-      if (show === "rare" && !isRare(a)) continue;
-      if (needle && !`${a.name} ${a.description ?? ""} ${title(a.gameId)}`.toLowerCase().includes(needle)) continue;
-      (m.get(a.gameId) ?? m.set(a.gameId, []).get(a.gameId)!).push(a);
-    }
-    return [...m.entries()]
-      .map(([gameId, items]) => {
-        const full = all.filter((a) => a.gameId === gameId);
-        const g = byId.get(gameId);
-        return {
-          gameId,
-          game: g ?? { id: gameId, title: title(gameId) },
-          items: items.sort((a, b) => Number(b.status === "Unlocked") - Number(a.status === "Unlocked") || a.name.localeCompare(b.name)),
-          unlocked: full.filter((a) => a.status === "Unlocked").length,
-          rare: full.filter(isRare).length,
-          total: full.length,
-        };
-      })
-      .sort((a, b) => title(a.gameId).localeCompare(title(b.gameId)));
-  }, [all, show, q, byId, title]);
+    const only = filters.games.length ? new Set(filters.games) : null;
+    return all.filter((a) => {
+      if (filters.status === "unlocked" && a.status !== "Unlocked") return false;
+      if (filters.status === "locked" && a.status === "Unlocked") return false;
+      if (filters.type !== "all" && a.type !== filters.type) return false;
+      if (filters.rare && !isRare(a)) return false;
+      if (only && !only.has(a.gameId)) return false;
+      return !needle || `${a.name} ${a.description ?? ""} ${title(a.gameId)}`.toLowerCase().includes(needle);
+    });
+  }, [all, filters, q, title]);
 
   const allIds = useMemo(() => [...new Set(all.map((a) => a.gameId))], [all]);
+  const fullOrder = useMemo(() => rankOrder(allIds, order, title), [allIds, order, title]);
+
+  const groups = useMemo<AchGroup[]>(() => {
+    const m = new Map<number, Achievement[]>();
+    for (const a of filtered) (m.get(a.gameId) ?? m.set(a.gameId, []).get(a.gameId)!).push(a);
+    const rank = new Map(fullOrder.map((id, i) => [id, i]));
+    const built = [...m.entries()].map(([gameId, items]) => {
+      const full = all.filter((a) => a.gameId === gameId);
+      const unlockedFull = full.filter((a) => a.status === "Unlocked");
+      return {
+        gameId,
+        game: byId.get(gameId) ?? { id: gameId, title: title(gameId) },
+        items: items.sort((a, b) => Number(b.status === "Unlocked") - Number(a.status === "Unlocked") || a.name.localeCompare(b.name)),
+        unlocked: items.filter((a) => a.status === "Unlocked").length,
+        rare: full.filter(isRare).length,
+        total: full.length,
+        lastUnlocked: unlockedFull.reduce<string | null>((m2, a) => (a.unlockedOn && (!m2 || a.unlockedOn > m2) ? a.unlockedOn : m2), null),
+        done: unlockedFull.length / Math.max(1, full.length),
+      };
+    });
+    const byTitle = (a: AchGroup, b: AchGroup) => title(a.gameId).localeCompare(title(b.gameId));
+    built.sort(
+      sort === "order"
+        ? (a, b) => (rank.get(a.gameId) ?? 0) - (rank.get(b.gameId) ?? 0)
+        : sort === "recent"
+          ? (a, b) => (a.lastUnlocked === b.lastUnlocked ? byTitle(a, b) : !a.lastUnlocked ? 1 : !b.lastUnlocked ? -1 : a.lastUnlocked < b.lastUnlocked ? 1 : -1)
+          : sort === "complete"
+            ? (a, b) => b.done - a.done || byTitle(a, b)
+            : byTitle,
+    );
+    return built;
+  }, [all, filtered, byId, title, sort, fullOrder]);
+
   const visibleIds = useMemo(() => groups.map((g) => g.gameId), [groups]);
   const open = useOpenGroups(allIds, visibleIds, q.trim());
+  const gameList = useMemo(() => fullOrder.map((id) => ({ id, title: title(id) })).sort((a, b) => a.title.localeCompare(b.title)), [fullOrder, title]);
+  const artGame = useCallback((id: number) => byId.get(id) ?? { id, title: title(id) }, [byId, title]);
+
+  const canReorder = view === "game" && sort === "order" && groups.length > 1;
+  const reorder = useMemo(
+    () =>
+      canReorder
+        ? {
+            onMove: (id: number, to: number) => {
+              const from = visibleIds.indexOf(id);
+              if (from < 0 || from === to) return;
+              setOrder(moveInOrder(fullOrder, visibleIds, from, to));
+              setAnnounce(`Moved ${title(id)} to position ${to + 1} of ${visibleIds.length}.`);
+            },
+          }
+        : undefined,
+    [canReorder, visibleIds, fullOrder, setOrder, title],
+  );
+
+  const handlers: ItemHandlers = { selected, title, onSelect: select, onOpenGame: openGame, onToggle: toggle, onEdit: edit, onMenu: openMenu };
+  const clearFilters = () => {
+    setFilters(DEFAULT_FILTERS);
+    setQ("");
+  };
+  const flat = useMemo(() => groups.flatMap((g) => g.items), [groups]);
 
   const addBtn = (
     <Button variant="primary" icon={Plus} onClick={() => setDlg({ item: null })}>
@@ -116,36 +165,31 @@ export function AchievementsPage() {
         </Panel>
       ) : (
         <>
-          <RecentlyUnlocked items={all} title={title} onOpenGame={openGame} />
-          <div className="ach-bar-row" role="search">
-            <div className="seg-ctl lg ach-seg" role="group" aria-label="Show achievements">
-              {SHOWS.map(([k, label]) => (
-                <button key={k} type="button" aria-pressed={show === k} onClick={() => setShow(k)}>
-                  {label} <span className="num muted">{counts[k]}</span>
-                </button>
-              ))}
-            </div>
-            <label className="ach-q">
-              <Search aria-hidden="true" className="i" />
-              <input type="search" className="inp" aria-label="Search achievements" placeholder="Search achievements" value={q} onChange={(e) => setQ(e.target.value)} />
-            </label>
-          </div>
+          {view !== "timeline" ? <RecentlyUnlocked items={all} game={artGame} title={title} onOpenGame={openGame} onSeeAll={() => setView("timeline")} /> : null}
+          <AchFilterBar filters={filters} onChange={setFilters} counts={counts} q={q} onQ={setQ} games={gameList} sort={sort} onSort={setSort} showSort={view === "game"} onClear={clearFilters} view={view} onView={setView} />
           <div className="ach-tools">
-            <span className="muted" aria-live="polite">{groups.length} {groups.length === 1 ? "game" : "games"}</span>
-            {groups.length > 0 ? (
+            <span className="muted" aria-live="polite">
+              {view === "game" ? `${groups.length} ${groups.length === 1 ? "game" : "games"}` : `${view === "timeline" ? filtered.filter((a) => a.status === "Unlocked").length : filtered.length} ${(view === "timeline" ? filtered.filter((a) => a.status === "Unlocked").length : filtered.length) === 1 ? "achievement" : "achievements"}`}
+            </span>
+            {view === "game" && groups.length > 0 ? (
               <Button variant="ghost" size="sm" icon={open.anyOpen ? ChevronsDownUp : ChevronsUpDown} onClick={() => open.setAll(!open.anyOpen)}>
                 {open.anyOpen ? "Collapse all" : "Expand all"}
               </Button>
             ) : null}
           </div>
-          {groups.length === 0 ? (
+          <div className="sr-only" role="status" aria-live="polite">{announce}</div>
+          {(view === "timeline" ? filtered.every((a) => a.status !== "Unlocked") : groups.length === 0) ? (
             <Panel>
               <EmptyState row title="Nothing matches">
-                Try another filter or search.
+                {view === "timeline" && filtered.length > 0 ? "The timeline shows unlocked achievements. Try another filter." : "Try another filter or search."}
               </EmptyState>
             </Panel>
+          ) : view === "grid" ? (
+            <AchGrid items={flat} h={handlers} />
+          ) : view === "timeline" ? (
+            <AchTimeline items={filtered} h={handlers} />
           ) : (
-            <AchievementList isOpen={open.isOpen} onToggleGroup={open.toggle} groups={groups} title={title} selected={selected} onSelect={select} onOpenGame={openGame} onToggle={toggle} onEdit={edit} onMenu={openMenu} />
+            <AchievementList isOpen={open.isOpen} onToggleGroup={open.toggle} groups={groups} title={title} selected={selected} onSelect={select} onOpenGame={openGame} onToggle={toggle} onEdit={edit} onMenu={openMenu} reorder={reorder} />
           )}
         </>
       )}

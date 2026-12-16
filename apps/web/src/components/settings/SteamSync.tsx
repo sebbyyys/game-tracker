@@ -9,13 +9,15 @@ import "../../styles/suggestions.css";
 import { SRow, useSettingsSlice } from "./common.tsx";
 
 type Mode = SteamSettings["playtimeSync"];
+type WMode = SteamSettings["wishlistSync"];
+const WISHLIST_MODES: [WMode, string][] = [["ask", "Ask before adding"], ["auto", "Add automatically"], ["off", "Off"]];
 const MODES: [Mode, string][] = [["ask", "Ask before starting"], ["auto", "Start automatically"], ["off", "Off"]];
 
 /** Automatic play time and wishlist sync: two settings (saved with the page's unsaved-changes bar) and a "Sync now" button. */
 export function SteamSync() {
   const qc = useQueryClient();
   const settings = useSettings();
-  const saved: SteamSettings = { playtimeSync: "ask", wishlistSync: true, ...settings.data?.steam };
+  const saved: SteamSettings = { playtimeSync: "ask", wishlistSync: "ask", ...settings.data?.steam };
   const [mode, setMode] = useState<Mode>(saved.playtimeSync);
   const [wishlist, setWishlist] = useState(saved.wishlistSync);
   useEffect(() => { setMode(saved.playtimeSync); setWishlist(saved.wishlistSync); }, [saved.playtimeSync, saved.wishlistSync]);
@@ -54,11 +56,15 @@ export function SteamSync() {
           ))}
         </div>
       </SRow>
-      <SRow title="Sync my Steam wishlist" help="Games on your Steam wishlist are added to your Wishlist, and become owned when they show up in your library. Nothing is removed.">
-        <label className="check">
-          <input type="checkbox" role="switch" checked={wishlist} onChange={(e) => setWishlist(e.target.checked)} />
-          Sync my Steam wishlist
-        </label>
+      <SRow
+        title="New games on my Steam wishlist"
+        help="Every few hours the server looks at your Steam wishlist. Ask: new games wait in a list on the Wishlist page until you add or ignore them. Add automatically: they go straight onto your Wishlist, marked From Steam. Nothing is ever removed."
+      >
+        <div className="seg-ctl lg ss-seg" role="group" aria-label="New games on my Steam wishlist" style={{ marginLeft: 0 }}>
+          {WISHLIST_MODES.map(([v, label]) => (
+            <button type="button" key={v} aria-pressed={wishlist === v} onClick={() => setWishlist(v)}>{label}</button>
+          ))}
+        </div>
       </SRow>
       <SRow
         title="Sync status"

@@ -95,7 +95,7 @@ test("settings: Steam sync controls and Sync now", async ({ page }) => {
   await expect(sec.getByRole("group", { name: "Play time from Steam" }).getByRole("button", { name: "Ask before starting" })).toHaveAttribute("aria-pressed", "true");
   await sec.getByRole("button", { name: "Start automatically" }).click();
   await expect(sec.getByRole("button", { name: "Start automatically" })).toHaveAttribute("aria-pressed", "true");
-  await expect(sec.getByRole("switch", { name: "Sync my Steam wishlist" })).toBeChecked();
+  await expect(sec.getByRole("group", { name: "New games on my Steam wishlist" }).getByRole("button", { name: "Add automatically" })).toHaveAttribute("aria-pressed", "true");
   await expect(sec.getByText("Your Steam wishlist is private")).toBeVisible();
   await expect(sec.getByText(/4 games added/)).toBeVisible();
   await sec.getByRole("button", { name: "Sync now" }).click();

@@ -23,11 +23,14 @@ export const DEFAULT_SETTINGS: Settings = {
   ],
   releaseEras: [1980, 1990, 2000, 2010, 2020],
   platforms: ["Linux", "Windows", "Xbox Series X", "PS2", "Xbox 360", "Emulator", "Mobile"],
-  prices: { excludedStores: [], region: "GB", shownStores: [], alertKeyshops: true },
+  prices: { excludedStores: [], region: "GB", shownStores: [], alertKeyshops: true, showKeyshops: true },
   details: { autoFill: true },
-  steam: { playtimeSync: "ask", wishlistSync: true },
+  steam: { playtimeSync: "ask", wishlistSync: "ask" },
   playing: { showTimeLeft: true },
 };
+
+/** Steam wishlist sync mode. Older settings stored a boolean: true meant "auto", false meant "off". */
+export const wishlistSyncSchema = z.preprocess((v) => (v === true ? "auto" : v === false ? "off" : v), z.enum(["ask", "auto", "off"])).default("ask");
 
 const nonNeg = z.number().finite().min(0);
 
@@ -58,12 +61,13 @@ export const settingsSchema = z
           .default("GB"),
         shownStores: z.array(z.string().trim().min(1).max(100)).max(3).default([]),
         alertKeyshops: z.boolean().default(true),
+        showKeyshops: z.boolean().default(true),
       })
-      .default({ excludedStores: [], region: "GB", shownStores: [], alertKeyshops: true }),
+      .default({ excludedStores: [], region: "GB", shownStores: [], alertKeyshops: true, showKeyshops: true }),
     details: z.object({ autoFill: z.boolean().default(true) }).default({ autoFill: true }),
     steam: z
-      .object({ playtimeSync: z.enum(["ask", "auto", "off"]).default("ask"), wishlistSync: z.boolean().default(true) })
-      .default({ playtimeSync: "ask", wishlistSync: true }),
+      .object({ playtimeSync: z.enum(["ask", "auto", "off"]).default("ask"), wishlistSync: wishlistSyncSchema })
+      .default({ playtimeSync: "ask", wishlistSync: "ask" }),
     playing: z.object({ showTimeLeft: z.boolean().default(true) }).default({ showTimeLeft: true }),
   })
   .transform((s) => normalizeSettings(s));

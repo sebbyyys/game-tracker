@@ -25,6 +25,18 @@ type Own = "all" | "owned" | "wishlist";
 type Density = "comfortable" | "compact";
 const PRI_ORDER = ["High", "Medium", "Low", "Not set"];
 const DENSITY_KEY = "gt.backlog.density";
+const SCOPE_KEY = "gt.backlog.scope";
+/** What the list starts with: games you own. Wishlist games are in the backlog too (not owned) and show under All or Wishlist only. */
+const DEFAULT_SCOPE: Own = "owned";
+
+function readScope(): Own {
+  try {
+    const v = localStorage.getItem(SCOPE_KEY);
+    return v === "all" || v === "owned" || v === "wishlist" ? v : DEFAULT_SCOPE;
+  } catch {
+    return DEFAULT_SCOPE;
+  }
+}
 
 const dash = <span className="dash">—</span>;
 const fmt = (m: number | null | undefined) => (m == null ? dash : formatDuration(m));
@@ -61,7 +73,15 @@ export function BacklogPage() {
   const phone = usePhone();
   const [q, setQ] = useState("");
   const dq = useDeferredValue(q);
-  const [own, setOwn] = useState<Own>("all");
+  const [own, setOwnState] = useState<Own>(readScope);
+  const setOwn = useCallback((o: Own) => {
+    setOwnState(o);
+    try {
+      localStorage.setItem(SCOPE_KEY, o);
+    } catch {
+      /* private mode: the choice just lasts for this visit */
+    }
+  }, []);
   const [tagSel, setTagSel] = useState<string[]>([]);
   const [adding, setAdding] = useState(false);
   const [addQuery, setAddQuery] = useState("");
@@ -109,8 +129,10 @@ export function BacklogPage() {
     }
   }, [tagParam, navigate]);
 
-  const rows: Row[] = useMemo(() => backlog.data?.rows ?? [], [backlog.data]);
-  const ownedCount = useMemo(() => rows.filter((r) => r.row.owned).length, [rows]);
+  const allRows: Row[] = useMemo(() => backlog.data?.rows ?? [], [backlog.data]);
+  const ownedCount = useMemo(() => allRows.filter((r) => r.row.owned).length, [allRows]);
+  // The scope picks which games are the list at all, so the counts, the status bar and Export CSV all follow it.
+  const rows: Row[] = useMemo(() => (own === "all" ? allRows : allRows.filter((r) => (own === "owned" ? r.row.owned : !r.row.owned))), [allRows, own]);
 
   // Ties share a rank, shown as "=1".
   const tied = useMemo(() => {
@@ -138,12 +160,10 @@ export function BacklogPage() {
   const needle = dq.trim().toLowerCase();
   const search = useCallback(
     (r: Row) => {
-      if (own === "owned" && !r.row.owned) return false;
-      if (own === "wishlist" && r.row.owned) return false;
       if (!hasAnyTag(r.game, tagSel)) return false;
       return !needle || r.game.title.toLowerCase().includes(needle);
     },
-    [needle, own, tagSel],
+    [needle, tagSel],
   );
   const tagOpts = useMemo(() => tagOptions(rows.map((r) => r.game)), [rows]);
   // The Tags column only appears once some game has a tag.
@@ -354,7 +374,7 @@ export function BacklogPage() {
           skeletonRows={Math.min(counts.data?.backlog ?? 24, 24)}
           skeletonArt={art}
           empty={
-            total === 0 ? (
+            allRows.length === 0 ? (
               <EmptyState title="Your backlog is empty" action={<button className="btn primary" onClick={() => setAdding(true)}>Add your first game</button>}>
                 Add the games you want to play. They get a pick rank once you've set a priority.
               </EmptyState>
@@ -365,7 +385,7 @@ export function BacklogPage() {
                   className="btn"
                   onClick={() => {
                     setQ("");
-                    setOwn("all");
+                    setOwn(DEFAULT_SCOPE);
                     setTagSel([]);
                   }}
                 >
@@ -379,6 +399,7 @@ export function BacklogPage() {
               ctx={ctx}
               phone={phone}
               total={total}
+              all={allRows.length}
               owned={ownedCount}
               q={q}
               setQ={setQ}
@@ -423,9 +444,9 @@ function SearchBox({ q, setQ, className = "" }: { q: string; setQ: (v: string) =
 
 function OwnSeg({ own, setOwn, counts, className = "" }: { own: Own; setOwn: (o: Own) => void; counts?: Record<Own, number | null>; className?: string }) {
   const opts: [Own, string][] = [
-    ["all", "All"],
     ["owned", "Owned"],
-    ["wishlist", "Wishlist"],
+    ["all", "All"],
+    ["wishlist", "Wishlist only"],
   ];
   return (
     <div className={`seg-ctl lg own-seg ${className}`} role="group" aria-label="Show owned or wishlist games">
@@ -457,6 +478,7 @@ function Toolbar({
   ctx,
   phone,
   total,
+  all,
   owned,
   q,
   setQ,
@@ -476,6 +498,7 @@ function Toolbar({
   ctx: TableContext<Row>;
   phone: boolean;
   total: number;
+  all: number;
   owned: number;
   q: string;
   setQ: (v: string) => void;
@@ -492,11 +515,11 @@ function Toolbar({
   onSheet: () => void;
   loading: boolean;
 }) {
-  const filterCount = (ctx.chips ? 1 : 0) + (q.trim() ? 1 : 0) + (own !== "all" ? 1 : 0) + (tagSel.length ? 1 : 0);
+  const filterCount = (ctx.chips ? 1 : 0) + (q.trim() ? 1 : 0) + (own !== DEFAULT_SCOPE ? 1 : 0) + (tagSel.length ? 1 : 0);
   const anyFilter = filterCount > 0;
   const clearAll = () => {
     setQ("");
-    setOwn("all");
+    setOwn(DEFAULT_SCOPE);
     setTagSel([]);
     ctx.clearFilters();
   };
@@ -518,7 +541,7 @@ function Toolbar({
         <>
           <div className="bl-filters">
             <SearchBox q={q} setQ={setQ} />
-            <OwnSeg own={own} setOwn={setOwn} counts={loading ? { all: null, owned: null, wishlist: null } : { all: total, owned, wishlist: total - owned }} />
+            <OwnSeg own={own} setOwn={setOwn} counts={loading ? { all: null, owned: null, wishlist: null } : { all: all, owned, wishlist: all - owned }} />
             <TagFilter options={tagOpts} selected={tagSel} onChange={setTagSel} />
             {ctx.chips}
             {anyFilter ? (
@@ -613,7 +636,7 @@ function FilterSheet({
             className="btn"
             onClick={() => {
               setQ("");
-              setOwn("all");
+              setOwn(DEFAULT_SCOPE);
               setTagSel([]);
               for (const f of ctx.facets) ctx.setFilter(f.id, []);
             }}

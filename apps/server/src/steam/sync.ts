@@ -94,15 +94,15 @@ export class SteamSync {
       }
     }
 
-    let wishlistOn = true;
+    let wishlistMode: "ask" | "auto" | "off" = "ask";
     try {
-      wishlistOn = (await getSettings(this.db)).steam.wishlistSync;
+      wishlistMode = (await getSettings(this.db)).steam.wishlistSync;
     } catch {
-      /* default on */
+      /* default: ask, which changes nothing without you */
     }
-    if (steamId && wishlistOn) {
+    if (steamId && wishlistMode !== "off") {
       try {
-        const r = await syncWishlist(this.db, this.wishlist, steamId, { timeZone: this.cfg.timeZone, now, source });
+        const r = await syncWishlist(this.db, this.wishlist, steamId, { timeZone: this.cfg.timeZone, now, source, mode: wishlistMode });
         this.state.wishlist = { lastRunAt: now.toISOString(), lastError: null, added: r.added };
         if (r.added) this.opts.onAdded?.();
       } catch (e) {

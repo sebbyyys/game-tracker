@@ -132,7 +132,7 @@ describe("migration and settings", () => {
     await cp(src, join(tmp, "drizzle"), { recursive: true });
     const journalPath = join(tmp, "drizzle/meta/_journal.json");
     const journal = JSON.parse(await readFile(journalPath, "utf8"));
-    journal.entries = journal.entries.filter((e: { tag: string }) => !/^00(0[3-9]|1[01])/.test(e.tag));
+    journal.entries = journal.entries.filter((e: { tag: string }) => !/^00(0[3-9]|1[0-2])/.test(e.tag));
     await writeFile(journalPath, JSON.stringify(journal));
     const dataDir = join(tmp, "pg");
     process.env.MIGRATIONS_DIR = join(tmp, "drizzle");
@@ -153,10 +153,10 @@ describe("migration and settings", () => {
 
   it("settings without prices still parse and default", () => {
     const old = coerceSettings({ yearlyGoal: 12 });
-    expect(old.prices).toEqual({ excludedStores: [], region: "GB", shownStores: [], alertKeyshops: true });
+    expect(old.prices).toEqual({ excludedStores: [], region: "GB", shownStores: [], alertKeyshops: true, showKeyshops: true });
     const { prices: _p, ...rest } = old;
-    expect(settingsSchema.parse(rest).prices).toEqual({ excludedStores: [], region: "GB", shownStores: [], alertKeyshops: true });
-    expect(settingsSchema.parse({ ...rest, prices: { excludedStores: ["GOG"], region: "us" } }).prices).toEqual({ excludedStores: ["GOG"], region: "US", shownStores: [], alertKeyshops: true });
+    expect(settingsSchema.parse(rest).prices).toEqual({ excludedStores: [], region: "GB", shownStores: [], alertKeyshops: true, showKeyshops: true });
+    expect(settingsSchema.parse({ ...rest, prices: { excludedStores: ["GOG"], region: "us" } }).prices).toEqual({ excludedStores: ["GOG"], region: "US", shownStores: [], alertKeyshops: true, showKeyshops: true });
   });
 });
 

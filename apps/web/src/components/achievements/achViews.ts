@@ -1,0 +1,125 @@
+import { useCallback, useState } from "react";
+import { daysBetween } from "@gt/core";
+
+/** Pure helpers and remembered choices for the Achievements page views (layout, filters, order, sort). */
+
+export type AchView = "game" | "grid" | "timeline";
+export type AchSort = "order" | "recent" | "complete" | "title";
+export type StatusFilter = "all" | "unlocked" | "locked";
+export type TypeFilter = "all" | "Base" | "DLC";
+
+export interface AchFilters {
+  status: StatusFilter;
+  /** Game ids; empty means every game. */
+  games: number[];
+  type: TypeFilter;
+  /** Only rare ones (under 5%). */
+  rare: boolean;
+}
+
+export const DEFAULT_FILTERS: AchFilters = { status: "all", games: [], type: "all", rare: false };
+
+export const VIEW_KEY = "gt.achievements.view";
+export const SORT_KEY = "gt.achievements.sort";
+export const ORDER_KEY = "gt.achievements.order";
+export const FILTERS_KEY = "gt.achievements.filters";
+
+function load(key: string): unknown {
+  try {
+    return JSON.parse(localStorage.getItem(key) ?? "null");
+  } catch {
+    return null;
+  }
+}
+function save(key: string, v: unknown) {
+  try {
+    localStorage.setItem(key, JSON.stringify(v));
+  } catch {
+    /* storage unavailable: the choice lasts for this visit only */
+  }
+}
+
+const ids = (v: unknown): number[] => (Array.isArray(v) ? [...new Set(v.filter((n): n is number => Number.isInteger(n)))] : []);
+
+export const readView = (): AchView => {
+  const v = load(VIEW_KEY);
+  return v === "grid" || v === "timeline" ? v : "game";
+};
+export const readSort = (): AchSort => {
+  const v = load(SORT_KEY);
+  return v === "recent" || v === "complete" || v === "title" ? v : "order";
+};
+export const readOrder = (): number[] => ids(load(ORDER_KEY));
+export const readFilters = (): AchFilters => {
+  const v = load(FILTERS_KEY) as Partial<AchFilters> | null;
+  if (!v || typeof v !== "object") return DEFAULT_FILTERS;
+  return {
+    status: v.status === "unlocked" || v.status === "locked" ? v.status : "all",
+    games: ids(v.games),
+    type: v.type === "Base" || v.type === "DLC" ? v.type : "all",
+    rare: v.rare === true,
+  };
+};
+
+/** A value remembered in localStorage under `key` (read once, written on every change). */
+export function useStored<T>(key: string, read: () => T): [T, (v: T) => void] {
+  const [value, setValue] = useState<T>(read);
+  const set = useCallback(
+    (v: T) => {
+      setValue(v);
+      save(key, v);
+    },
+    [key],
+  );
+  return [value, set];
+}
+
+/** Game ids in the user's order: remembered ids first (those that still exist), then new games at the end, by title. */
+export function rankOrder(all: readonly number[], order: readonly number[], titleOf: (id: number) => string): number[] {
+  const have = new Set(all);
+  const seen = new Set<number>();
+  const out: number[] = [];
+  for (const id of order) if (have.has(id) && !seen.has(id)) (seen.add(id), out.push(id));
+  const rest = all.filter((id) => !seen.has(id)).sort((a, b) => titleOf(a).localeCompare(titleOf(b)));
+  return [...out, ...rest];
+}
+
+/**
+ * Move the game at `from` to `to` within the games that are showing (`visible`, in shown order) and give back the new full order.
+ * Games hidden by a filter keep their places; the shown ones swap into the slots the shown ones held.
+ */
+export function moveInOrder(full: readonly number[], visible: readonly number[], from: number, to: number): number[] {
+  if (from === to || from < 0 || to < 0 || from >= visible.length || to >= visible.length) return [...full];
+  const next = [...visible];
+  const [moved] = next.splice(from, 1);
+  next.splice(to, 0, moved!);
+  const shown = new Set(visible);
+  let i = 0;
+  return full.map((id) => (shown.has(id) ? next[i++]! : id));
+}
+
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+/** "12 December 2026" */
+export function longDate(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  return y && m && d ? `${d} ${MONTHS[m - 1]} ${y}` : iso;
+}
+
+/** "December 2026" for a month key "2026-12". */
+export function monthLabel(key: string): string {
+  const [y, m] = key.split("-").map(Number);
+  return y && m ? `${MONTHS[m - 1]} ${y}` : key;
+}
+
+/** "today", "yesterday", "3 days ago", "2 weeks ago", "5 months ago", "2 years ago". */
+export function relativeDay(iso: string, today: string): string {
+  const d = daysBetween(iso, today);
+  if (d <= 0) return d === 0 ? "today" : longDate(iso);
+  if (d === 1) return "yesterday";
+  const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"} ago`;
+  if (d < 14) return plural(d, "day");
+  if (d < 60) return plural(Math.floor(d / 7), "week");
+  if (d < 730) return plural(Math.floor(d / 30.4), "month");
+  return plural(Math.floor(d / 365.25), "year");
+}

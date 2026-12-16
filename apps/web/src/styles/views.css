@@ -40,13 +40,14 @@
 .gl-f b { font-weight: 600; color: var(--text); }
 .gl-open:hover .gl-t .t { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line3); }
 .gl-open:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.gl-card.sel .gl-meta { background: var(--sel); border-color: color-mix(in srgb, var(--h-backlog) 55%, transparent); }
-.gl-card.sel .gl-art::after { content: ""; position: absolute; inset: 0; z-index: 4; box-shadow: inset 0 0 0 2px var(--h-backlog); border-radius: inherit; pointer-events: none; }
+.gl-card.is-sel .gl-meta { background: var(--sel); border-color: color-mix(in srgb, var(--h-backlog) 55%, transparent); }
+.gl-card.is-sel .gl-art::after { content: ""; position: absolute; inset: 0; z-index: 4; box-shadow: inset 0 0 0 2px var(--h-backlog); border-radius: inherit; pointer-events: none; }
 
 /* Checkbox over the art, top left; the actions button top right. Both on a scrim so they read on any picture. */
-.gl-chk, .gl-act { position: absolute; top: var(--s-2); z-index: 5; }
-.gl-chk { left: var(--s-2); width: 18px; height: 18px; border-radius: 4px; box-shadow: 0 0 0 5px rgb(0 0 0 / .45); opacity: 0; transition: opacity var(--dur-fast) linear; cursor: pointer; }
-.gl-card:hover .gl-chk, .gl-card:focus-within .gl-chk, .gl-card.sel .gl-chk, .gl.any-sel .gl-chk { opacity: 1; }
+/* .gl-card prefix: the global input[type=checkbox] rule (position: relative) is more specific than a lone class and used to put the checkbox in the card's flow. */
+.gl-card .gl-chk, .gl-card .gl-act { position: absolute; top: var(--s-2); z-index: 5; }
+.gl-card .gl-chk { left: var(--s-2); width: 18px; height: 18px; border-radius: 4px; box-shadow: 0 0 0 5px rgb(0 0 0 / .45); opacity: 0; transition: opacity var(--dur-fast) linear; cursor: pointer; }
+.gl-card:hover .gl-chk, .gl-card:focus-within .gl-chk, .gl-card.is-sel .gl-chk, .gl.any-sel .gl-chk { opacity: 1; }
 .gl-act { right: var(--s-2); opacity: 0; transition: opacity var(--dur-fast) linear; }
 .gl-act .ibtn2 { background: rgb(0 0 0 / .55); color: #fff; width: 28px; height: 28px; }
 .gl-act .ibtn2:hover { background: rgb(0 0 0 / .75); color: #fff; }
@@ -64,7 +65,7 @@
 .wishchip { display: inline-flex; align-items: center; gap: 4px; height: 18px; padding: 0 6px; border: 1px solid color-mix(in srgb, var(--h-wish) 55%, transparent); border-radius: var(--r-sm); background: var(--t-wish); color: var(--text); font-size: 11.5px; font-weight: 560; line-height: 1; white-space: nowrap; flex: none; }
 .wishchip svg.i { width: 11px; height: 11px; color: var(--h-wish); }
 .gl-card.wish .gl-meta { box-shadow: inset 3px 0 0 var(--h-wish); }
-.gl-card.wish.sel .gl-meta { box-shadow: inset 3px 0 0 var(--h-wish); }
+.gl-card.wish.is-sel .gl-meta { box-shadow: inset 3px 0 0 var(--h-wish); }
 .sheet tbody tr.wish:not(.sel) td.c0, .sheet tbody tr.wish:not(.sel) td:first-child { box-shadow: inset 3px 0 0 var(--h-wish); }
 .sheet tbody tr.wish.sel td.c0 { box-shadow: inset 3px 0 0 var(--h-backlog), inset 6px 0 0 var(--h-wish); }
 .cr.wish:not(.sel) { box-shadow: inset 3px 0 0 var(--h-wish); }
@@ -81,3 +82,6 @@
   .sortc-f .sel { min-width: 120px; height: 40px; font-size: 16px; }
   .sortc-dir { width: var(--hit); height: var(--hit); }
 }
+
+/* Zoomed in: the status line wraps onto a second line instead of hiding its last items behind a scroll. */
+.status { height: auto; min-height: 38px; flex-wrap: wrap; row-gap: var(--s-1); padding-block: var(--s-1); }

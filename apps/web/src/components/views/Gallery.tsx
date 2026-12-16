@@ -78,7 +78,7 @@ const Card = memo(function Card<T>({ item, id, index, size, isSel, isActive, cfg
   const actions = cfg.actions?.(item);
   const extra = cfg.className?.(item);
   return (
-    <div role="listitem" aria-setsize={size} aria-posinset={index + 1} data-id={id} className={`gl-card${isSel ? " sel" : ""}${extra ? ` ${extra}` : ""}`}>
+    <div role="listitem" aria-setsize={size} aria-posinset={index + 1} data-id={id} className={`gl-card${isSel ? " is-sel" : ""}${extra ? ` ${extra}` : ""}`}>
       <button
         type="button"
         className="gl-open"

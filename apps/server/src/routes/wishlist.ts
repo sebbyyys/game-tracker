@@ -89,6 +89,7 @@ const WishlistItemModel = z
     artVersion: z.number().int(),
     artKinds: z.array(z.enum(ART_KINDS)),
     priceTargetMinor: z.number().int().nullable().openapi({ description: "Price alert target in minor units; null: no alert." }),
+    fromSteam: z.boolean().openapi({ description: "Added by Steam wishlist sync." }),
     price: PriceModel,
   })
   .openapi("WishlistItem", { description: "A game with status backlog and owned = false, plus its price." });

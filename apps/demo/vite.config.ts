@@ -28,6 +28,7 @@ const NODE_SHIMS: Record<string, string> = {
   "drizzle-orm/node-postgres/migrator": shim("empty"),
   "drizzle-orm/pglite/migrator": shim("empty"),
   "read-excel-file/node": shim("empty"),
+  "write-excel-file/node": shim("empty"),
 };
 
 /** Site base: the demo lives at https://<user>.github.io/game-tracker/. Override with DEMO_BASE or `--base`. */

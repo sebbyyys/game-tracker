@@ -95,7 +95,7 @@ export function PlaythroughEditor({ item, today, onBackToBacklog }: { item: Play
   };
 
   return (
-    <div className="ed" role="group" aria-label={`Edit ${row.title}`}>
+    <div className={`ed${showLeft ? "" : " nl"}`} role="group" aria-label={`Edit ${row.title}`}>
       <div className="ed-grid">
         <div className="field ed-start">
           <label htmlFor={`${platformId}-start`}>Started on</label>
@@ -120,6 +120,8 @@ export function PlaythroughEditor({ item, today, onBackToBacklog }: { item: Play
           </span>
         </div>
 
+        {showLeft ? (
+          <>
         <div className="field ed-t">
           <span className="lbl" id={`${platformId}-t`}>
             Target
@@ -153,6 +155,8 @@ export function PlaythroughEditor({ item, today, onBackToBacklog }: { item: Play
             )
           }
         />
+          </>
+        ) : null}
 
         <DurationCommit
           label="Played"
@@ -188,7 +192,7 @@ export function PlaythroughEditor({ item, today, onBackToBacklog }: { item: Play
 
         <div className="ed-full ed-hold">
           <Switch label="On hold" checked={row.onHold} onChange={(v) => void savePt({ onHold: v }, v ? `${row.title} is on hold.` : `${row.title} is back on the go.`)} />
-          <span className="hint">Games on hold sit at the bottom and are left out of the time-left total.</span>
+          <span className="hint">{showLeft ? "Games on hold sit at the bottom and are left out of the time-left total." : "Games on hold sit at the bottom of the list."}</span>
         </div>
       </div>
 
@@ -211,10 +215,12 @@ export function PlaythroughEditor({ item, today, onBackToBacklog }: { item: Play
             <dt>Pace</dt>
             <dd>{paceText(row)}</dd>
           </div>
-          <div>
-            <dt>Estimated finish</dt>
-            <dd>{row.estFinish ? shortDate(row.estFinish, today) : <span className="none">{noEstimateReason(row)}</span>}</dd>
-          </div>
+          {showLeft ? (
+            <div>
+              <dt>Estimated finish</dt>
+              <dd>{row.estFinish ? shortDate(row.estFinish, today) : <span className="none">{noEstimateReason(row)}</span>}</dd>
+            </div>
+          ) : null}
         </dl>
       </div>
 

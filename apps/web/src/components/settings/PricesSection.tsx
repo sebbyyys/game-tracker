@@ -12,10 +12,11 @@ const norm = (s: string) => s.trim().toLowerCase();
 
 /** Where wishlist prices are looked for: the region, the stores to leave out, and which outside sources the server can use. */
 export function PricesSection({ s }: { s: Settings }) {
-  const saved = { region: s.prices.region, excluded: s.prices.excludedStores, shown: s.prices.shownStores };
+  const saved = { region: s.prices.region, excluded: s.prices.excludedStores, shown: s.prices.shownStores, showKeys: s.prices.showKeyshops ?? true };
   const [region, setRegion] = useState(saved.region);
   const [excluded, setExcluded] = useState<string[]>(saved.excluded);
   const [shownStores, setShownStores] = useState<string[]>(saved.shown);
+  const [showKeys, setShowKeys] = useState(saved.showKeys);
   const [filter, setFilter] = useState("");
   const [shownTyped, setShownTyped] = useState("");
   const [typed, setTyped] = useState("");
@@ -24,9 +25,10 @@ export function PricesSection({ s }: { s: Settings }) {
     setRegion(saved.region);
     setExcluded(saved.excluded);
     setShownStores(saved.shown);
+    setShowKeys(saved.showKeys);
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
-  const draftKey = JSON.stringify({ region: region.trim().toUpperCase(), excluded, shown: shownStores });
-  const dirty = draftKey !== JSON.stringify({ region: saved.region.trim().toUpperCase(), excluded: saved.excluded, shown: saved.shown });
+  const draftKey = JSON.stringify({ region: region.trim().toUpperCase(), excluded, shown: shownStores, showKeys });
+  const dirty = draftKey !== JSON.stringify({ region: saved.region.trim().toUpperCase(), excluded: saved.excluded, shown: saved.shown, showKeys: saved.showKeys });
 
   const { save } = useSettingsSlice("prices", {
     label: "Prices",
@@ -35,8 +37,9 @@ export function PricesSection({ s }: { s: Settings }) {
       setRegion(saved.region);
       setExcluded(saved.excluded);
       setShownStores(saved.shown);
+      setShowKeys(saved.showKeys);
     },
-    patch: () => (isRegion(region) ? { prices: { region: region.trim().toUpperCase(), excludedStores: excluded, shownStores } as Settings["prices"] } : "Region must be a two-letter country code, like GB."),
+    patch: () => (isRegion(region) ? { prices: { region: region.trim().toUpperCase(), excludedStores: excluded, shownStores, showKeyshops: showKeys } as Settings["prices"] } : "Region must be a two-letter country code, like GB."),
   });
 
   const stores = useStores(saved.region);
@@ -75,7 +78,7 @@ export function PricesSection({ s }: { s: Settings }) {
 
   const keyshops = status.isPending ? "Checking…" : status.isError ? "Not known" : status.data.prices === "off" ? "Off (ENRICH=off)" : status.data.keyshops ? "GG.deals" : "Off";
   const keyshopsHelp = status.data?.keyshops
-    ? "Lowest key shop prices (CDKeys, Kinguin and similar) come from GG.deals by Steam app id. They're shown next to store prices and never count as the best price."
+    ? "GG.deals gives one number per game: the best current price across its key shops (it includes CDKeys and Loaded, but doesn't say which shop). It's shown as \"Best key shop price via GG.deals\", next to store prices, and never counts as the best price. Key shops that IsThereAnyDeal names (CDKeys, Loaded, Kinguin and others) are listed by name."
     : "Add GGDEALS_API_KEY (a free key from gg.deals/api, for personal use) to the server's .env to see key shop prices.";
 
   return (
@@ -163,6 +166,12 @@ export function PricesSection({ s }: { s: Settings }) {
             Key shops (CDKeys, Kinguin and similar) are off. Add GGDEALS_API_KEY, a free key from gg.deals/api, to the server's .env to list their prices as "GG.deals key shops".
           </p>
         ) : null}
+
+        <label className="check" style={{ marginTop: 16 }}>
+          <input type="checkbox" role="switch" checked={showKeys} onChange={(e) => setShowKeys(e.target.checked)} />
+          Show key shop prices
+        </label>
+        <p className="hint">Key shops sell activation keys, so check the seller before you buy. Turn this off to hide their prices and skip the GG.deals lookup.</p>
 
         <h3 className="st-sub">Stores to leave out</h3>
         {excluded.length ? (

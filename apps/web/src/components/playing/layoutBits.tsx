@@ -73,13 +73,13 @@ export function useOpenParam(): [number | null, (id: number | null) => void] {
 }
 
 /** "Linux, 100%, started 12 Dec": plain words, no separators beyond commas. */
-export function metaLine(r: PlayingItem["row"], today: string): string {
-  return [r.platform, r.target, r.startedOn ? `started ${shortDate(r.startedOn, today)}` : null].filter(Boolean).join(", ");
+export function metaLine(r: PlayingItem["row"], today: string, showTarget = true): string {
+  return [r.platform, showTarget ? r.target : null, r.startedOn ? `started ${shortDate(r.startedOn, today)}` : null].filter(Boolean).join(", ");
 }
 
-/** "3h 00m of 14h 25m", or the played time alone when there is no target. */
-export function ofLine(r: PlayingItem["row"]): string {
-  return r.targetMin == null ? `${formatDuration(r.playedMin)} played` : `${formatDuration(r.playedMin)} of ${formatDuration(r.targetMin)}`;
+/** "3h 00m of 14h 25m", or the played time alone when there is no target or the target is hidden (Show time left off). */
+export function ofLine(r: PlayingItem["row"], showTarget = true): string {
+  return r.targetMin == null || !showTarget ? `${formatDuration(r.playedMin)} played` : `${formatDuration(r.playedMin)} of ${formatDuration(r.targetMin)}`;
 }
 
 /** The "+" on a row: opens a strip of +30m / +1h / +2h / Custom under the row (the same AddTime chips as everywhere else). */

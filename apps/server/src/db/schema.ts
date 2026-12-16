@@ -95,6 +95,8 @@ export const games = pgTable(
     compatCheckedAt: timestamp("compat_checked_at", { withTimezone: true }),
     enrichedAt: timestamp("enriched_at", { withTimezone: true }),
     enrichError: text("enrich_error"),
+    /** Where the game came from when it wasn't added by hand: 'steam_wishlist' (Steam wishlist sync). Null = added by you. */
+    source: text("source"),
     status: text("status").notNull().default("backlog"),
     origin: text("origin").notNull().default("backlog"),
     statusChangedAt: timestamp("status_changed_at", { withTimezone: true }).notNull().defaultNow(),
@@ -321,6 +323,30 @@ export const suggestions = pgTable(
     check("suggestions_resolution_chk", sql`resolution IS NULL OR ${inList("resolution", ["accepted", "dismissed"])}`),
     uniqueIndex("suggestions_open_uq").on(t.gameId, t.kind).where(sql`resolved_at IS NULL`),
     index("suggestions_game_idx").on(t.gameId),
+  ],
+);
+
+/**
+ * What Steam wishlist sync has seen: 'pending' = suggested, waiting for you (ask mode); 'ignored' = you said no, never
+ * suggested or added again; 'added' = became a game (stays after the game is deleted or the add undone, so it never returns).
+ * Included in JSON backups (steamWishlistItems).
+ */
+export const steamWishlistItems = pgTable(
+  "steam_wishlist_items",
+  {
+    appId: integer("app_id").primaryKey(),
+    title: text("title").notNull(),
+    type: text("type").notNull().default("Game"),
+    /** When Steam says it was added to the wishlist. */
+    addedOn: isoDate("added_on"),
+    state: text("state").notNull().default("pending"),
+    createdAt: createdAt(),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+  },
+  (t) => [
+    check("steam_wishlist_items_state_chk", inList("state", ["pending", "ignored", "added"])),
+    check("steam_wishlist_items_type_chk", inList("type", ["Game", "DLC"])),
+    index("steam_wishlist_items_state_idx").on(t.state),
   ],
 );
 

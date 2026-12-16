@@ -32,6 +32,7 @@ const fields = {
       excludedStores: z.array(z.string()).openapi({ description: "Store names (see GET /api/prices/stores) ignored when picking the lowest price." }),
       region: z.string().openapi({ description: "Two-letter country code for prices.", example: "GB" }),
       shownStores: z.array(z.string()).max(3).optional().openapi({ description: "Up to 3 store names shown side by side on the wishlist. Left out: keeps the current value." }),
+      showKeyshops: z.boolean().optional().openapi({ description: "Look up and show key shop prices (GG.deals, and key shops IsThereAnyDeal lists). Default on. Left out: keeps the current value." }),
       alertKeyshops: z.boolean().optional().openapi({ description: "Price alerts also count key-shop prices (GG.deals). Default on. Left out: keeps the current value." }),
     })
     .openapi({ description: "Wishlist price tracking." }),
@@ -41,7 +42,9 @@ const fields = {
   steam: z
     .object({
       playtimeSync: z.enum(["ask", "auto", "off"]).openapi({ description: "When a backlog game gains play time on Steam: ask first (default), start it automatically, or do nothing." }),
-      wishlistSync: z.boolean().openapi({ description: "Add games from your Steam wishlist to the Wishlist tab. Default on." }),
+      wishlistSync: z
+        .preprocess((v) => (v === true ? "auto" : v === false ? "off" : v), z.enum(["ask", "auto", "off"]))
+        .openapi({ description: "New games on your Steam wishlist: ask first (default for new installs; they wait in a list on the Wishlist page), add them automatically, or do nothing. Older clients may send true (auto) or false (off)." }),
     })
     .openapi({ description: "Steam sync (needs STEAM_API_KEY and STEAM_ID on the server)." }),
   playing: z

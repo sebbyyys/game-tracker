@@ -178,9 +178,11 @@ export class PriceRefresher {
       const steam = await this.sources.steamQuote(g.steamAppId, prices.region, prices.excludedStores);
       if (steam) quote = { ...steam, lowestMinor: quote?.lowestMinor ?? null };
     }
-    // Key-shop prices (GG.deals) by Steam app id. A failure here never fails the check.
+    // "Key shop prices: hide" drops key shops IsThereAnyDeal listed and skips GG.deals.
+    if (!prices.showKeyshops && quote) quote = { ...quote, stores: quote.stores.filter((e) => e.kind !== "keyshop") };
+    // Key-shop prices (GG.deals) by Steam app id: one best-price number, no shop name. A failure here never fails the check.
     let extra: { entries: StoreEntry[]; currency: string | null } = { entries: [], currency: null };
-    if (this.sources.hasKeyshops && g.steamAppId != null) {
+    if (prices.showKeyshops && this.sources.hasKeyshops && g.steamAppId != null) {
       try {
         const gg = await this.sources.ggDealsQuote(g.steamAppId, prices.region);
         if (gg) extra = { entries: gg.entries.filter((e) => !prices.excludedStores.some((x) => x.trim().toLowerCase() === e.store.toLowerCase())), currency: gg.currency };
