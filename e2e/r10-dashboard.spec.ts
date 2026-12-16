@@ -3,6 +3,11 @@ import { expect, test, type Page } from "@playwright/test";
 
 const KEY = "gt.dashboard.layout";
 
+// These tests drive Classic's dashboard layout (Midnight has its own, see r13-dashboard.spec.ts).
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("gt-style", "classic"));
+});
+
 async function open(page: Page) {
   await page.goto("./");
   const status = await (await page.request.get("api/auth/status")).json();

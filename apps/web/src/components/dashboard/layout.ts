@@ -1,7 +1,10 @@
-import { useCallback, useState } from "react";
-import { PANELS, PANEL_BY_ID, type PanelDef } from "./panels.ts";
+import { useCallback, useMemo, useState } from "react";
+import type { Style } from "../../lib/theme.ts";
+import { MIDNIGHT_VISIBLE, PANELS, PANEL_BY_ID, type PanelDef } from "./panels.ts";
 
 export const LAYOUT_KEY = "gt.dashboard.layout";
+/** Each style keeps its own arrangement, so switching style never scrambles the other one. Classic keeps the original key. */
+export const layoutKey = (style: Style = "classic") => (style === "midnight" ? `${LAYOUT_KEY}.midnight` : LAYOUT_KEY);
 
 /** order: every known panel id once. vis: explicit show/hide choices; a panel with no choice follows its default. */
 export interface Layout {
@@ -16,7 +19,11 @@ export type PanelSize = "s" | "m" | "w";
 export const SIZES: readonly PanelSize[] = ["s", "m", "w"];
 export const SIZE_LABEL: Record<PanelSize, string> = { s: "Small", m: "Medium", w: "Wide" };
 
-export const defaultLayout = (defs: readonly PanelDef[] = PANELS): Layout => ({ order: defs.map((p) => p.id), vis: {}, size: {} });
+export const defaultLayout = (defs: readonly PanelDef[] = PANELS, style: Style = "classic"): Layout => ({
+  order: defs.map((p) => p.id),
+  vis: style === "midnight" ? Object.fromEntries(Object.entries(MIDNIGHT_VISIBLE).filter(([id]) => defs.some((p) => p.id === id))) : {},
+  size: {},
+});
 
 export const sizeOf = (l: Layout, id: string): PanelSize => l.size[id] ?? "s";
 
@@ -26,9 +33,9 @@ export const isVisible = (l: Layout, id: string, defs: ReadonlyMap<string, Panel
  * Read a saved layout. Anything odd (bad JSON, wrong shapes, ids that no longer exist, repeats) is dropped, and panels the
  * save has never seen go back in at their default spot (after the panel that precedes them in the default order).
  */
-export function parseLayout(raw: string | null, defs: readonly PanelDef[] = PANELS): Layout {
+export function parseLayout(raw: string | null, defs: readonly PanelDef[] = PANELS, style: Style = "classic"): Layout {
   const known = new Map(defs.map((p) => [p.id, p]));
-  const fresh = defaultLayout(defs);
+  const fresh = defaultLayout(defs, style);
   let parsed: unknown;
   try {
     parsed = raw ? JSON.parse(raw) : null;
@@ -81,12 +88,19 @@ export function moveTo(l: Layout, id: string, target: string, after: boolean): L
   return rest.every((x, i) => x === l.order[i]) ? l : { ...l, order: rest };
 }
 
-/** Swap a panel with the next shown panel above or below it. No change at either end. */
-export function moveShown(l: Layout, id: string, dir: -1 | 1): Layout {
+/** The panel a move would swap with: the next shown panel above or below that is in the same group (everything is one group unless `group` says otherwise). */
+export function moveTarget(l: Layout, id: string, dir: -1 | 1, group: (id: string) => string = () => ""): string | undefined {
   const shown = l.order.filter((x) => isVisible(l, x));
   const i = shown.indexOf(id);
-  const other = shown[i + dir];
-  if (i < 0 || other === undefined) return l;
+  if (i < 0) return undefined;
+  for (let j = i + dir; j >= 0 && j < shown.length; j += dir) if (group(shown[j]!) === group(id)) return shown[j];
+  return undefined;
+}
+
+/** Swap a panel with the next shown panel above or below it. No change at either end. */
+export function moveShown(l: Layout, id: string, dir: -1 | 1, group?: (id: string) => string): Layout {
+  const other = moveTarget(l, id, dir, group);
+  if (other === undefined) return l;
   const order = [...l.order];
   const a = order.indexOf(id);
   const b = order.indexOf(other);
@@ -95,45 +109,52 @@ export function moveShown(l: Layout, id: string, dir: -1 | 1): Layout {
   return { ...l, order };
 }
 
-function read(): Layout {
+function read(style: Style): Layout {
   try {
-    return parseLayout(localStorage.getItem(LAYOUT_KEY));
+    return parseLayout(localStorage.getItem(layoutKey(style)), PANELS, style);
   } catch {
-    return defaultLayout();
+    return defaultLayout(PANELS, style);
   }
 }
 
-function write(l: Layout) {
+function write(style: Style, l: Layout) {
   try {
-    localStorage.setItem(LAYOUT_KEY, JSON.stringify(l));
+    localStorage.setItem(layoutKey(style), JSON.stringify(l));
   } catch {
     /* storage full or blocked: the layout still works for this visit */
   }
 }
 
-/** The saved dashboard layout and the ways to change it. Every change is saved straight away. */
-export function useDashboardLayout() {
-  const [layout, setLayout] = useState<Layout>(read);
-  const change = useCallback((fn: (l: Layout) => Layout) => {
-    setLayout((prev) => {
-      const next = fn(prev);
-      if (next !== prev) write(next);
-      return next;
-    });
-  }, []);
+/** The saved dashboard layout for a style and the ways to change it. Every change is saved straight away. */
+export function useDashboardLayout(style: Style = "classic") {
+  const [saved, setSaved] = useState<Partial<Record<Style, Layout>>>({});
+  const stored = useMemo(() => read(style), [style]);
+  const layout = saved[style] ?? stored;
+  const change = useCallback(
+    (fn: (l: Layout) => Layout) => {
+      setSaved((prev) => {
+        const cur = prev[style] ?? stored;
+        const next = fn(cur);
+        if (next === cur) return prev;
+        write(style, next);
+        return { ...prev, [style]: next };
+      });
+    },
+    [style, stored],
+  );
   const reset = useCallback(() => {
     try {
-      localStorage.removeItem(LAYOUT_KEY);
+      localStorage.removeItem(layoutKey(style));
     } catch {
       /* ignore */
     }
-    setLayout(defaultLayout());
-  }, []);
+    setSaved((prev) => ({ ...prev, [style]: defaultLayout(PANELS, style) }));
+  }, [style]);
   return {
     layout,
     show: useCallback((id: string) => change((l) => setShown(l, id, true)), [change]),
     hide: useCallback((id: string) => change((l) => setShown(l, id, false)), [change]),
-    move: useCallback((id: string, dir: -1 | 1) => change((l) => moveShown(l, id, dir)), [change]),
+    move: useCallback((id: string, dir: -1 | 1, group?: (id: string) => string) => change((l) => moveShown(l, id, dir, group)), [change]),
     moveTo: useCallback((id: string, target: string, after: boolean) => change((l) => moveTo(l, id, target, after)), [change]),
     resize: useCallback((id: string, size: PanelSize) => change((l) => setSize(l, id, size)), [change]),
     reset,

@@ -12,18 +12,27 @@ export type PanelKind =
   /** Part of the goal row: the goal on the left, the others stacked beside it. */
   | "mid"
   /** A card in the column grid under the sessions. */
-  | "card";
+  | "card"
+  /** A panel in the two-column hub (a wide column and a narrow one): the Midnight home. */
+  | "hub";
 
 export interface PanelDef {
   id: string;
   title: string;
   kind: PanelKind;
   defaultVisible: boolean;
+  /** Hub panels only: which column they sit in. */
+  col?: "main" | "side";
 }
 
 export const PANELS: readonly PanelDef[] = [
   { id: "suggestions", title: "Suggestions", kind: "block", defaultVisible: true },
   { id: "nowplaying", title: "Now playing", kind: "block", defaultVisible: true },
+  { id: "continue", title: "Continue playing", kind: "hub", col: "main", defaultVisible: false },
+  { id: "rhythm", title: "Play rhythm", kind: "hub", col: "main", defaultVisible: false },
+  { id: "kpis", title: "Key numbers", kind: "hub", col: "side", defaultVisible: false },
+  { id: "achievements", title: "Achievements and up next", kind: "hub", col: "side", defaultVisible: false },
+  { id: "deal", title: "Wishlist deal", kind: "hub", col: "side", defaultVisible: false },
   { id: "goal", title: "Yearly goal", kind: "mid", defaultVisible: true },
   { id: "finished", title: "Finished", kind: "mid", defaultVisible: true },
   { id: "backlog", title: "Backlog", kind: "mid", defaultVisible: true },
@@ -46,3 +55,19 @@ export const PANELS: readonly PanelDef[] = [
 ];
 
 export const PANEL_BY_ID: ReadonlyMap<string, PanelDef> = new Map(PANELS.map((p) => [p.id, p]));
+
+/**
+ * Midnight's own starting layout: the hub panels on, and the panels they replace (the Now playing band, the Finished and
+ * Backlog stats, the Up next table) off. Classic keeps `defaultVisible` as it always was.
+ */
+export const MIDNIGHT_VISIBLE: Readonly<Record<string, boolean>> = {
+  continue: true,
+  rhythm: true,
+  kpis: true,
+  achievements: true,
+  deal: true,
+  nowplaying: false,
+  finished: false,
+  backlog: false,
+  upnext: false,
+};

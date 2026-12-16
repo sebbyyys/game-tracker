@@ -47,7 +47,8 @@ const api = <T = unknown>(page: Page, path: string, init: { method?: string } = 
 
 /** Add time lives in the game drawer now: open the first Now playing game from the dashboard and log 30m. */
 async function addThirtyFromDrawer(page: Page) {
-  await page.locator(".pband .pr-title button").first().click();
+  // Classic shows the Now playing band, Midnight the Continue playing panel with a Details button.
+  await page.locator(".pband .pr-title button").or(page.getByRole("button", { name: "Details", exact: true })).first().click();
   const collapsed = page.locator(".chips .addtime").first();
   if (await collapsed.isVisible()) await collapsed.click();
   await page.getByRole("button", { name: /^Add 30m to / }).first().click();
