@@ -11,6 +11,7 @@ import { EmptyState, ErrorState, GameArt, Icon, Skel } from "../ui.tsx";
 import { useWishlist } from "../wishlist/queries.ts";
 import { formatMinor, relativeTime } from "../wishlist/price.ts";
 import { agoWords, buildRhythm, dayTitle, lastWeek, rhythmStart, RHYTHM_WEEKS, type RhythmLevel } from "./rhythm.ts";
+import { joinMeta, PlatformLabel } from "../platforms/PlatformIcon.tsx";
 
 /**
  * The Midnight home: Continue playing, Play rhythm, key numbers, achievements with up next, and a wishlist deal.
@@ -111,7 +112,7 @@ export function ContinuePanel({ today: fallbackToday }: { today: string }) {
       ? { label: "Last played", value: agoWords(r.lastPlayedOn, today), note: lastDayMin > 0 ? `${dur(lastDayMin)} that day` : dayMonth(r.lastPlayedOn) }
       : { label: "Last played", value: "Not yet" },
     ach.length ? { label: "Achievements", value: `${unlocked} / ${ach.length}`, note: `${Math.round((unlocked / ach.length) * 100)}% unlocked` } : { label: "Achievements", value: "None", note: "not tracked" },
-    { label: "This week", value: week.count ? dur(week.minutes) : "None", note: week.count ? pluralize(week.count, "session") : "last 7 days" },
+    { label: "This week", value: week.count ? dur(week.minutes) : "None", note: week.count ? pluralize(week.count, "day") : "last 7 days" },
     main.playthrough.startedOn
       ? { label: "Started", value: dayMonth(main.playthrough.startedOn), note: startedDays == null ? undefined : startedDays < 14 ? (startedDays === 0 ? "today" : `${startedDays} days ago`) : `${Math.floor(startedDays / 7)} weeks ago` }
       : { label: "Started", value: "—" },
@@ -130,7 +131,7 @@ export function ContinuePanel({ today: fallbackToday }: { today: string }) {
         .map((m) => ({ ...m, at: Math.min(1, m.min / target) }))
         .filter((m, i, all) => all.findIndex((o) => Math.abs(o.at - m.at) < 0.06) === i)
     : [];
-  const meta = [g.platform, g.releaseYear, main.playthrough.target === "100%" ? "aiming for 100%" : main.playthrough.target === "Main+Extra" ? "main and extras" : ongoing ? "ongoing" : "main story"].filter(Boolean).join(", ");
+  const meta = joinMeta([g.platform ? <PlatformLabel name={g.platform} size={20} /> : null, g.releaseYear, main.playthrough.target === "100%" ? "aiming for 100%" : main.playthrough.target === "Main+Extra" ? "main and extras" : ongoing ? "ongoing" : "main story"]);
   const sync = g.steamPlaytimeSyncedAt ? `synced from Steam ${relativeTime(g.steamPlaytimeSyncedAt)}` : undefined;
   const open = () => drawer.open(r.gameId);
 
@@ -261,7 +262,7 @@ export function RhythmPanel({ today }: { today: string }) {
             <dd>{rhythm.favourite?.weekday ?? "—"}{rhythm.favourite ? <small> {dur(rhythm.favourite.avgMin)} avg</small> : null}</dd>
           </div>
           <div>
-            <dt>Typical session</dt>
+            <dt>Typical day</dt>
             <dd>{dur(rhythm.typicalMin)}</dd>
           </div>
         </dl>

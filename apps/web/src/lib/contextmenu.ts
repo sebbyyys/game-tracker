@@ -55,7 +55,7 @@ export function moveItems(g: Pick<GameInfo, "status" | "owned">): MenuItem[] {
 
 export function buildGameMenu(g: GameInfo, o: { pinned: number | null }): MenuItem[] {
   const out: MenuItem[] = [item("open", "Open details", { icon: "open", shortcut: "Enter" }), item("edit", "Edit…", { icon: "edit" }), sep];
-  if (g.status === "playing") out.push(item("complete", "Mark complete", { icon: "completed" }));
+  if (g.status === "playing") out.push(item("logtime", "Log time…", { icon: "clock" }), item("complete", "Mark complete", { icon: "completed" }));
   else out.push(item("start", g.status === "completed" ? "Play again" : "Start playing", { icon: "playing" }));
   out.push(item("move", "Move to", { icon: "move", children: moveItems(g) }));
   if (g.status === "playing") {

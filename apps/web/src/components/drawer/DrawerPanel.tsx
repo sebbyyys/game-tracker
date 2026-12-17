@@ -17,15 +17,17 @@ import { useArtAccent } from "./accent.ts";
 import { OverviewTab } from "./OverviewTab.tsx";
 import type { DrawerData } from "./shared.tsx";
 import { CloseBtn, DrawerSkeleton } from "./Skeleton.tsx";
+import { PlatformLabel } from "../platforms/PlatformIcon.tsx";
 
 type TabProps = { d: DrawerData };
 // Everything but Overview loads on demand, so opening a game only pays for the tab you look at.
 const loaders = {
   edit: () => import("../editor/GameEditor.tsx").then((m) => ({ default: m.GameEditor as ComponentType<EditProps> })),
   history: () => import("./HistoryTab.tsx").then((m) => ({ default: m.HistoryTab as ComponentType<TabProps> })),
+  calendar: () => import("../calendar/GameCalendar.tsx").then((m) => ({ default: m.GameCalendar as ComponentType<TabProps> })),
   achievements: () => import("./AchievementsTab.tsx").then((m) => ({ default: m.AchievementsTab as ComponentType<TabProps> })),
 };
-const LazyTabs = { history: lazy(loaders.history), achievements: lazy(loaders.achievements) };
+const LazyTabs = { history: lazy(loaders.history), calendar: lazy(loaders.calendar), achievements: lazy(loaders.achievements) };
 const LazyEdit = lazy(loaders.edit);
 type EditProps = { d: DrawerData; section: EditorSection | null; nonce?: number; onOpenAchievements: () => void };
 
@@ -33,6 +35,7 @@ const TABS = [
   ["overview", "Overview"],
   ["edit", "Edit"],
   ["history", "Play history"],
+  ["calendar", "Calendar"],
   ["achievements", "Achievements"],
 ] as const;
 type TabId = (typeof TABS)[number][0];
@@ -208,7 +211,7 @@ function Meta({ d }: { d: DrawerData }) {
     <div className="dw-meta">
       <Pill hue={STATUS_HUE[g.status]}>{STATUS_LABEL[g.status]}</Pill>
       {meta.map((m, i) => (
-        <span key={i}>{m}</span>
+        <span key={i}>{m === g.platform ? <PlatformLabel name={g.platform} /> : m}</span>
       ))}
       {!g.owned ? <span className="mk">Wishlist</span> : null}
       {artLookingUp(g) && g.artKinds.length === 0 ? <span className="dw-note">Looking for art…</span> : null}

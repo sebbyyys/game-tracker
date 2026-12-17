@@ -78,6 +78,8 @@ export const games = pgTable(
     /** Steam's total play time (playtime_forever) in minutes, with the last-played date and when it was read. */
     steamPlaytimeMin: integer("steam_playtime_min"),
     steamLastPlayedOn: isoDate("steam_last_played_on"),
+    /** The exact time of Steam's rtime_last_played (steam_last_played_on is its local day). */
+    steamLastPlayedAt: timestamp("steam_last_played_at", { withTimezone: true }),
     steamPlaytimeSyncedAt: timestamp("steam_playtime_synced_at", { withTimezone: true }),
     /** Fields the automatic details lookup must not fill again (you undid or cleared them). */
     detailsSkip: text("details_skip").array().notNull().default(sql`'{}'::text[]`),
@@ -223,9 +225,15 @@ export const playSessions = pgTable(
     playedOn: isoDate("played_on").notNull(),
     minutes: integer("minutes").notNull(),
     note: text("note"),
+    /** 'manual' = logged by you (one row per entry); 'steam' = Steam sync (one row per playthrough per day). */
+    source: text("source").notNull().default("manual"),
     createdAt: createdAt(),
   },
-  (t) => [index("play_sessions_pt_idx").on(t.playthroughId, t.playedOn)],
+  (t) => [
+    index("play_sessions_pt_idx").on(t.playthroughId, t.playedOn),
+    check("play_sessions_source_chk", inList("source", ["manual", "steam"])),
+    uniqueIndex("play_sessions_steam_day_idx").on(t.playthroughId, t.playedOn).where(sql`source = 'steam'`),
+  ],
 );
 
 export const completions = pgTable(
@@ -394,6 +402,45 @@ export const settings = pgTable("settings", {
   updatedAt: updatedAt(),
 });
 
+/**
+ * Sign-in accounts. One today; built so more can be added later (new ones start as admins only).
+ * `username_key` is the lower-cased username and is what's unique, so "Sam" and "sam" are the same account.
+ * `password_hash` uses the scrypt format of auth/password.ts; it is null only for an account made before a password was set (AUTH_MODE=none).
+ */
+export const users = pgTable(
+  "users",
+  {
+    id: integer("id").primaryKey().generatedByDefaultAsIdentity(),
+    username: text("username").notNull(),
+    usernameKey: text("username_key").notNull(),
+    displayName: text("display_name").notNull(),
+    passwordHash: text("password_hash"),
+    /** File name under DATA_DIR/profile, or null for no avatar. */
+    avatarPath: text("avatar_path"),
+    isAdmin: boolean("is_admin").notNull().default(true),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
+  },
+  (t) => [uniqueIndex("users_username_key_idx").on(t.usernameKey)],
+);
+
+/**
+ * A platform's own icon, uploaded in Settings. Rows exist only for platforms with an uploaded icon (made on demand).
+ * `name_key` is the canonical key from core/platforms (so "PS5" and "PlayStation 5" share a row); `icon_path` is the file under DATA_DIR/platforms.
+ */
+export const platforms = pgTable(
+  "platforms",
+  {
+    id: integer("id").primaryKey().generatedByDefaultAsIdentity(),
+    name: text("name").notNull(),
+    nameKey: text("name_key").notNull(),
+    iconPath: text("icon_path"),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("platforms_name_key_idx").on(t.nameKey)],
+);
+
 /** Change log: powers undo toasts and the activity log. */
 export const activity = pgTable(
   "activity",
@@ -406,6 +453,8 @@ export const activity = pgTable(
     undo: jsonb("undo"),
     undoneAt: timestamp("undone_at", { withTimezone: true }),
     source: text("source").notNull().default("ui"),
+    /** Who did it: null for the API token, Steam sync, imports and other background work. */
+    userId: integer("user_id").references(() => users.id, { onDelete: "set null" }),
   },
   (t) => [index("activity_at_idx").on(t.at)],
 );
@@ -415,6 +464,8 @@ export const authSessions = pgTable("auth_sessions", {
   createdAt: createdAt(),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   userAgent: text("user_agent"),
+  /** Whose session this is. Sessions from before accounts existed have none and no longer sign in. */
+  userId: integer("user_id").references(() => users.id, { onDelete: "cascade" }),
 });
 
 /** Key/value app metadata, e.g. `examples_seeded`. */

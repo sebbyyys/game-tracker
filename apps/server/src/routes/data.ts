@@ -3,6 +3,7 @@ import { basename, join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
 import type { Context } from "hono";
+import { HTTPException } from "hono/http-exception";
 import { planSeedImport, type ImportPlan } from "@gt/core/server";
 import { exportBackup, restoreBackup } from "../backup/json.ts";
 import { backupFileDate, BACKUP_FILE_RE, RESET_BACKUP_RE, resetBackupFileName, writeBackupAs } from "../backup/scheduler.ts";
@@ -170,7 +171,12 @@ async function uploadedFiles(c: Context, fields: string[]): Promise<SheetExportF
 
 /** JSON body, or the JSON (optionally gzipped) file in multipart field `file`. */
 async function jsonUpload(c: Context): Promise<{ json: unknown; label: string }> {
-  if (!isMultipart(c)) return { json: await c.req.json(), label: "uploaded data" };
+  if (!isMultipart(c)) {
+    if (!(c.req.header("content-type") ?? "").toLowerCase().startsWith("application/json")) {
+      throw new HTTPException(415);
+    }
+    return { json: await c.req.json(), label: "uploaded data" };
+  }
   const [file] = await uploadedFiles(c, ["file"]);
   if (!file) throw new ValidationError('Attach the file in a form field named "file".');
   let bytes = file.data;
@@ -237,7 +243,7 @@ export function registerDataRoutes(app: OpenAPIHono<AppEnv>) {
       description:
         "Replaces all games, lookup items, settings and the activity log with the backup's contents. Send the backup as the JSON body, " +
         "or upload it as multipart field `file` (`.json`, or a daily `.json.gz` backup). Returns how many rows of each kind were restored. " +
-        "A restore can't be undone, so download a backup first.",
+        "Accounts are never touched: a backup lists them (username, display name) for reference only, without passwords, avatars or sessions. A restore can't be undone, so download a backup first.",
       request: { body: JSON_OR_FILE("A backup from GET /api/backup or a daily backup file.") },
       responses: { 200: json(mutation(RestoreCountsModel)), 400: errorResponses[400], 401: errorResponses[401] },
     }),

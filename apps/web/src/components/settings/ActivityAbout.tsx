@@ -1,10 +1,10 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ExternalLink, LogOut } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 import { useState } from "react";
 import { Icon } from "../ui.tsx";
-import { api, BASE } from "../../lib/api.ts";
-import { keys, undoActivity, useActivity, useAuthStatus } from "../../lib/queries.ts";
+import { BASE } from "../../lib/api.ts";
+import { undoActivity, useActivity, useAuthStatus } from "../../lib/queries.ts";
 import { toast } from "../../lib/undo.ts";
 import type { ActivityItem } from "../../lib/types.ts";
 import { Section } from "./common.tsx";
@@ -41,7 +41,7 @@ export function ActivitySection() {
               <tr key={it.id} className={it.undoneAt ? "st-undone" : undefined}>
                 <td className="muted st-when">{when(it.at)}</td>
                 <td className="st-what" title={it.summary}>{it.summary}</td>
-                <td className="muted">{SOURCE[it.source] ?? it.source}</td>
+                <td className="muted">{it.by && it.source === "ui" ? it.by : (SOURCE[it.source] ?? it.source)}</td>
                 <td className="n">
                   {it.undoneAt ? <span className="muted">Undone</span> : it.undoable ? <button type="button" className="btn" disabled={busyId === it.id} onClick={() => void undo(it)}>Undo</button> : null}
                 </td>
@@ -58,22 +58,14 @@ export function ActivitySection() {
 }
 
 export function AboutSection() {
-  const qc = useQueryClient();
   const auth = useAuthStatus();
-  const logout = async () => {
-    try {
-      await api("/api/auth/logout", { method: "POST" });
-    } finally {
-      await qc.invalidateQueries({ queryKey: keys.auth });
-    }
-  };
   return (
     <Section id="api" title="API and about">
       <dl className="st-dl">
         <dt>Version</dt>
         <dd>{auth.data?.version ?? "…"}</dd>
         <dt>Sign-in</dt>
-        <dd>{auth.data ? (auth.data.authMode === "password" ? "Password" : "None (open on your network)") : "…"}</dd>
+        <dd>{auth.data ? (auth.data.authMode === "password" ? "Username and password" : "None (open on your network)") : "…"}</dd>
         <dt>API docs</dt>
         <dd>
           <a href={`${BASE}/api/docs`} target="_blank" rel="noreferrer" className="st-link">
@@ -85,13 +77,6 @@ export function AboutSection() {
           Set <code>API_TOKEN</code> in the server's .env, then send <code>Authorization: Bearer &lt;token&gt;</code> with each request.
         </dd>
       </dl>
-      {auth.data?.authMode === "password" ? (
-        <div className="st-foot">
-          <button type="button" className="btn" onClick={() => void logout()}>
-            <Icon icon={LogOut} />Sign out
-          </button>
-        </div>
-      ) : null}
     </Section>
   );
 }

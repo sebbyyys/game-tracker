@@ -35,6 +35,8 @@ export interface AuthInfo {
   /** How this request was authenticated. */
   via: "none" | "session" | "token";
   sessionId?: string;
+  /** The account this request acts as (the first admin for the API token and AUTH_MODE=none). */
+  userId?: number;
 }
 
 export type AppEnv = {

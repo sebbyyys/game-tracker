@@ -15,6 +15,8 @@ describe("game menu", () => {
     expect(ids(buildGameMenu(g({ status: "playing" }), { pinned: 7 }))).toContain("unpin");
     expect(ids(buildGameMenu(g({ status: "playing" }), { pinned: 3 }))).toContain("pin");
     expect(ids(buildGameMenu(g({ status: "playing" }), { pinned: null }))).toContain("complete");
+    expect(ids(buildGameMenu(g({ status: "playing" }), { pinned: null }))).toContain("logtime");
+    expect(ids(buildGameMenu(g({ status: "backlog" }), { pinned: null }))).not.toContain("logtime");
     expect(ids(buildGameMenu(g({ status: "playing" }), { pinned: null }))).not.toContain("start");
   });
   it("completed: play again", () => {

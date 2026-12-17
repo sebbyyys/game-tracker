@@ -29,6 +29,8 @@ export interface SessionItem {
   playedOn: string;
   minutes: number;
   note: string | null;
+  /** steam: one row per playthrough per day from Steam sync; manual: logged by you. */
+  source: "manual" | "steam";
   playthroughId: number;
   gameId: number;
   title: string;
@@ -86,6 +88,7 @@ export interface PlaySession {
   playedOn: string;
   minutes: number;
   note: string | null;
+  source: "manual" | "steam";
 }
 
 export interface GameDetail {
@@ -145,14 +148,40 @@ export interface ActivityItem {
   action: string;
   summary: string;
   source: string;
+  /** Display name of the person who did it, or null (API token, Steam sync, imports, older entries). */
+  by?: string | null;
   undoneAt: string | null;
   undoable: boolean;
+}
+
+export interface SessionUser {
+  id: number;
+  username: string;
+  displayName: string;
+  avatarUrl: string | null;
 }
 
 export interface AuthStatus {
   authMode: "password" | "none";
   signedIn: boolean;
+  user: SessionUser | null;
   version: string;
+}
+
+export interface ProfileSession {
+  id: string;
+  current: boolean;
+  createdAt: string;
+  expiresAt: string;
+  userAgent: string | null;
+}
+
+export interface Profile extends SessionUser {
+  isAdmin: boolean;
+  createdAt: string;
+  lastLoginAt: string | null;
+  hasPassword: boolean;
+  sessions: ProfileSession[];
 }
 
 export type SettingsWithEffective = Settings & { effectiveStatsYear?: number };

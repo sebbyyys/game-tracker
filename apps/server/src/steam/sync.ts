@@ -1,5 +1,5 @@
 /**
- * Keeps the tracker current from Steam: play time (every 3 hours, first run ~3 minutes after start) and the wishlist.
+ * Keeps the tracker current from Steam: play time (hourly, first run ~3 minutes after start) and the wishlist (when 3 hours have passed since its last run).
  * Needs STEAM_API_KEY, STEAM_ID and ENRICH on; main.ts only creates it then. Keys never appear in status or errors.
  */
 import { sql } from "drizzle-orm";
@@ -11,7 +11,9 @@ import { getSettings } from "../services/settings.ts";
 import { syncPlaytime } from "./playtime-sync.ts";
 import { syncWishlist, WishlistClient } from "./wishlist-sync.ts";
 
-export const SYNC_INTERVAL_MS = 3 * 3600_000;
+export const SYNC_INTERVAL_MS = 3600_000;
+/** The wishlist is read at most this often by the timer (a manual run always reads it). */
+export const WISHLIST_INTERVAL_MS = 3 * 3600_000;
 const FIRST_RUN_DELAY_MS = 3 * 60_000;
 
 export interface SteamSyncStatus {
@@ -68,14 +70,14 @@ export class SteamSync {
   }
 
   /** Run play time and wishlist now. A run already in progress is joined, not repeated. */
-  run(source = "system"): Promise<SteamSyncStatus> {
-    this.running ??= this.runOnce(source).finally(() => {
+  run(source = "system", opts: { throttleWishlist?: boolean } = {}): Promise<SteamSyncStatus> {
+    this.running ??= this.runOnce(source, opts.throttleWishlist ?? false).finally(() => {
       this.running = null;
     });
     return this.running;
   }
 
-  private async runOnce(source: string): Promise<SteamSyncStatus> {
+  private async runOnce(source: string, throttleWishlist: boolean): Promise<SteamSyncStatus> {
     const now = this.now();
     let steamId: string | null = null;
     let owned: Awaited<ReturnType<SteamApi["ownedGames"]>> | null = null;
@@ -100,7 +102,9 @@ export class SteamSync {
     } catch {
       /* default: ask, which changes nothing without you */
     }
-    if (steamId && wishlistMode !== "off") {
+    const last = this.state.wishlist.lastRunAt ? Date.parse(this.state.wishlist.lastRunAt) : null;
+    const wishlistDue = !throttleWishlist || last == null || now.getTime() - last >= WISHLIST_INTERVAL_MS - 60_000;
+    if (steamId && wishlistMode !== "off" && wishlistDue) {
       try {
         const r = await syncWishlist(this.db, this.wishlist, steamId, { timeZone: this.cfg.timeZone, now, source, mode: wishlistMode });
         this.state.wishlist = { lastRunAt: now.toISOString(), lastError: null, added: r.added };
@@ -119,7 +123,7 @@ export class SteamSync {
 
   /** Never throws out of a timer. */
   start() {
-    const tick = () => void this.run().catch((e) => this.opts.log?.(`Steam sync failed: ${this.safe(e)}`));
+    const tick = () => void this.run("system", { throttleWishlist: true }).catch((e) => this.opts.log?.(`Steam sync failed: ${this.safe(e)}`));
     this.timers.first = setTimeout(() => {
       tick();
       this.timers.every = setInterval(tick, SYNC_INTERVAL_MS);

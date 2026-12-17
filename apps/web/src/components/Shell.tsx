@@ -1,11 +1,12 @@
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
 import { History, MoreHorizontal, Moon, PanelLeftClose, PanelLeftOpen, Search, Sparkles, Sun } from "lucide-react";
 import { pluralize } from "@gt/core";
+import { Avatar } from "./Avatar.tsx";
 import { BrandMark } from "./BrandMark.tsx";
 import { Fragment, useEffect, useState, type CSSProperties } from "react";
 import { useGameDrawer } from "../router.tsx";
 import { SECTIONS, hueVars, type Section } from "../lib/nav.ts";
-import { useCounts } from "../lib/queries.ts";
+import { useCounts, useCurrentUser } from "../lib/queries.ts";
 import { setRail, toggleTheme, useRail, useTheme } from "../lib/theme.ts";
 import { CommandPalette, prefetchPaletteGames } from "./CommandPalette.tsx";
 import { ContextMenuHost } from "./contextmenu/ContextMenu.tsx";
@@ -16,6 +17,7 @@ import { NotificationBell } from "./NotificationBell.tsx";
 import { PhoneAdd } from "./PhoneAdd.tsx";
 import { ShortcutsOverlay } from "./ShortcutsOverlay.tsx";
 import { Toaster } from "./Toaster.tsx";
+import "../styles/profile.css";
 import { Icon } from "./ui.tsx";
 
 /** Is the user typing somewhere (so global single-key shortcuts must not fire)? */
@@ -56,6 +58,7 @@ export function Shell() {
   const theme = useTheme();
   const rail = useRail();
   const counts = useNavCounts();
+  const me = useCurrentUser();
   useEllipsisTitles();
   const [palette, setPalette] = useState(false);
   const [shortcuts, setShortcuts] = useState(false);
@@ -131,6 +134,12 @@ export function Shell() {
           </nav>
           <div className="side-gap" />
           <div className="side-foot">
+            {me ? (
+              <Link to="/settings" hash="profile" className="nv side-user" title={rail ? `${me.displayName}: your profile` : "Your profile"} aria-label={`${me.displayName}, your profile`}>
+                <Avatar user={me} size={24} />
+                <span className="lb">{me.displayName}</span>
+              </Link>
+            ) : null}
             <NotificationBell variant="side" />
             <button className="nv" onClick={toggleTheme} title={rail ? "Switch theme" : undefined}>
               <Icon icon={theme === "dark" ? Sun : Moon} />
@@ -152,6 +161,11 @@ export function Shell() {
           <span className="bt">Game Tracker</span>
         </Link>
         <NotificationBell variant="top" />
+        {me ? (
+          <Link to="/settings" hash="profile" className="ibtn me" aria-label={`${me.displayName}, your profile`}>
+            <Avatar user={me} size={26} />
+          </Link>
+        ) : null}
         <button className="ibtn" aria-label="Search" onClick={() => setPalette(true)} onPointerDown={prefetchPaletteGames}>
           <Icon icon={Search} />
         </button>

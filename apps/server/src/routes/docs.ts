@@ -18,7 +18,7 @@ Send the API token from the server's \`.env\` on every request:
 Authorization: Bearer <API_TOKEN>
 \`\`\`
 
-The web UI uses a session cookie (\`gt_session\`, from \`POST /api/auth/login\`) instead; cookie-authenticated writes must also send an \`x-gt-client\` header. Changes made with the token are logged with source \`api\`.
+The web UI uses a session cookie (\`gt_session\`, from \`POST /api/auth/login\`) instead; cookie-authenticated writes must also send an \`x-gt-client\` header. With \`AUTH_MODE=none\` there is no sign-in, but writes still need either an \`x-gt-client\` header or the bearer token (this stops other websites from writing to the app). Changes made with the token are logged with source \`api\`.
 
 ## Durations
 
@@ -133,7 +133,7 @@ export function registerDocsRoutes(app: OpenAPIHono<AppEnv>) {
     type: "apiKey",
     in: "cookie",
     name: "gt_session",
-    description: "Session cookie set by POST /api/auth/login (web UI). Writes also need the x-gt-client header.",
+    description: "Session cookie set by POST /api/auth/login (web UI). Writes also need the x-gt-client header (also in AUTH_MODE=none unless a bearer token is sent).",
   });
 
   app.get("/api/openapi.json", (c) => {

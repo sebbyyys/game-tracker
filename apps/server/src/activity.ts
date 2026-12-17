@@ -10,6 +10,7 @@ import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import type { Db, Tx } from "./db/client.ts";
 import * as schema from "./db/schema.ts";
 import { mergeSkip, SKIPPABLE } from "./db/skip.ts";
+import { currentUserId } from "./auth/context.ts";
 import { ConflictError, NotFoundError } from "./services/errors.ts";
 
 /** Whitelist of tables undo may touch: logical name → drizzle table. Never built from user input. */
@@ -74,6 +75,8 @@ export interface ActivityEntry {
   action: string;
   summary: string;
   source: string;
+  /** Display name of the person who did it, or null (API token, Steam sync, imports, older entries). */
+  by: string | null;
   undoneAt: string | null;
   /** True if the activity has undo operations and has not been undone yet (later changes may still block it). */
   undoable: boolean;
@@ -98,7 +101,7 @@ export async function record(tx: Tx | Db, input: RecordInput): Promise<number> {
       : null;
   const [row] = await tx
     .insert(schema.activity)
-    .values({ action: input.action, summary: input.summary, undo: stored, source: input.source })
+    .values({ action: input.action, summary: input.summary, undo: stored, source: input.source, userId: currentUserId() })
     .returning({ id: schema.activity.id });
   return row!.id;
 }
@@ -275,20 +278,21 @@ export async function undo(db: Db, activityId: number, source: ActivitySource): 
 // ---------------------------------------------------------------------------------------------------------------
 // Reading
 
-function toEntry(r: typeof schema.activity.$inferSelect): ActivityEntry {
+function toEntry(r: typeof schema.activity.$inferSelect, by: string | null = null): ActivityEntry {
   return {
     id: r.id,
     at: r.at.toISOString(),
     action: r.action,
     summary: r.summary,
     source: r.source,
+    by,
     undoneAt: r.undoneAt ? r.undoneAt.toISOString() : null,
     undoable: !r.undoneAt && parseStored(r.undo) !== null,
   };
 }
 
 /** Kinds of change, by the first part of the action name ("game.update" → "game"). */
-export const ACTIVITY_AREAS = ["game", "session", "playthrough", "completion", "achievement", "lookup", "settings", "import", "backup", "undo"] as const;
+export const ACTIVITY_AREAS = ["game", "session", "playthrough", "completion", "achievement", "lookup", "settings", "profile", "import", "backup", "undo"] as const;
 export type ActivityArea = (typeof ACTIVITY_AREAS)[number];
 
 export interface ActivityFilter {
@@ -321,12 +325,13 @@ export async function listActivity(db: Db, opts: ActivityFilter = {}, all = fals
     opts.to ? sql`${localDate} <= ${opts.to}::date` : undefined,
   ].filter(Boolean);
   const rows = await db
-    .select()
+    .select({ r: a, by: schema.users.displayName })
     .from(a)
+    .leftJoin(schema.users, eq(schema.users.id, a.userId))
     .where(conds.length ? and(...conds) : undefined)
     .orderBy(desc(a.id))
     .limit(limit);
-  return rows.map(toEntry);
+  return rows.map((x) => toEntry(x.r, x.by));
 }
 
 /** RFC 4180 CSV of activity entries (header row; CRLF; formula-looking cells defused for spreadsheets). */
@@ -347,7 +352,11 @@ export function activityCsv(items: ActivityEntry[], timeZone: string): string {
 }
 
 export async function getActivity(db: Db, id: number): Promise<ActivityEntry> {
-  const [r] = await db.select().from(schema.activity).where(eq(schema.activity.id, id));
+  const [r] = await db
+    .select({ r: schema.activity, by: schema.users.displayName })
+    .from(schema.activity)
+    .leftJoin(schema.users, eq(schema.users.id, schema.activity.userId))
+    .where(eq(schema.activity.id, id));
   if (!r) throw new NotFoundError("That change isn't in the activity log.");
-  return toEntry(r);
+  return toEntry(r.r, r.by);
 }

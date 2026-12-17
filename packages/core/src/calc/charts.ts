@@ -29,6 +29,7 @@ export interface WeekHours {
   /** Monday of the week. */
   weekStart: string;
   minutes: number;
+  /** Days with play that week (Steam and logged rows of one day count once). */
   sessions: number;
 }
 
@@ -36,13 +37,17 @@ export interface WeekHours {
 export function hoursPerWeek(sessions: SessionPoint[], today: string, weeks = WEEKLY_HOURS_WEEKS): WeekHours[] {
   const first = addDays(mondayOf(today), -(weeks - 1) * 7);
   const out: WeekHours[] = Array.from({ length: weeks }, (_, i) => ({ weekStart: addDays(first, i * 7), minutes: 0, sessions: 0 }));
+  const seen = new Set<string>();
   for (const s of sessions) {
     if (s.playedOn > today) continue;
     const w = Math.floor(daysBetween(first, s.playedOn) / 7);
     const row = out[w];
     if (w < 0 || !row) continue;
     row.minutes += s.minutes;
-    row.sessions += 1;
+    if (s.minutes > 0 && !seen.has(s.playedOn)) {
+      seen.add(s.playedOn);
+      row.sessions += 1;
+    }
   }
   return out;
 }

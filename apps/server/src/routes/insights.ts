@@ -13,6 +13,7 @@ const SessionModel = z
     playedOn: z.string().openapi({ format: "date" }),
     minutes: z.number().int(),
     note: z.string().nullable(),
+    source: z.enum(["manual", "steam"]),
     playthroughId: z.number().int(),
     gameId: z.number().int(),
     title: z.string(),

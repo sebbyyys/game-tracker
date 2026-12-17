@@ -1,4 +1,4 @@
-import { AlertCircle, Trash2 } from "lucide-react";
+import { AlertCircle, Pencil, Trash2 } from "lucide-react";
 import { useId, useMemo, useState } from "react";
 import { formatDuration, TARGET_OVERRIDE_FIELD, targetFromTimeLeft, type Target } from "@gt/core";
 import { actions, useRunAction } from "../../lib/actions.ts";
@@ -8,6 +8,7 @@ import { useSessions } from "../../lib/queries.ts";
 import { DurationCommit, Switch, TextCommit, type SaveResult } from "../playing/fields.tsx";
 import { paceText, quietNote, useShowTimeLeft, type PlayingItem } from "../playing/parts.tsx";
 import { IconButton, Icon } from "../ui.tsx";
+import { LogTimeDialog } from "../actions/LogTimeDialog.tsx";
 import { TargetPicker } from "./controls.tsx";
 
 const FAILED = "That didn't save. Check the message above and try again.";
@@ -23,9 +24,18 @@ function Sessions({ item, today }: { item: PlayingItem; today: string }) {
   const q = useSessions({ gameId: item.row.gameId });
   const { run } = useRunAction();
   const mine = useMemo(() => (q.data ?? []).filter((s) => s.playthroughId === item.row.playthroughId), [q.data, item.row.playthroughId]);
+  const [logging, setLogging] = useState(false);
+  const [editing, setEditing] = useState<null | { id: number; minutes: number; playedOn: string }>(null);
   return (
     <div className="ed-sessions">
-      <h4 className="ed-h">Sessions</h4>
+      <div className="ed-sessions-h">
+        <h4 className="ed-h">Sessions</h4>
+        <button type="button" className="btn sm" onClick={() => setLogging(true)}>
+          Log time
+        </button>
+      </div>
+      {logging ? <LogTimeDialog playthroughId={item.row.playthroughId} title={item.row.title} onClose={() => setLogging(false)} /> : null}
+      {editing ? <LogTimeDialog playthroughId={item.row.playthroughId} title={item.row.title} edit={editing} onClose={() => setEditing(null)} /> : null}
       {q.isError ? (
         <p className="hint bad" role="alert">
           Couldn't load the sessions. Reload the page to try again.
@@ -33,7 +43,7 @@ function Sessions({ item, today }: { item: PlayingItem; today: string }) {
       ) : !q.data ? (
         <p className="hint">Loading sessions…</p>
       ) : mine.length === 0 ? (
-        <p className="hint">No sessions yet. Add time from Now playing, and each time you log shows up here.</p>
+        <p className="hint">No time yet. Steam adds one row per day, and time you log shows up here too.</p>
       ) : (
         <ul className="ed-slist" aria-label={`Sessions for ${item.row.title}`}>
           {mine.map((s) => (
@@ -41,8 +51,10 @@ function Sessions({ item, today }: { item: PlayingItem; today: string }) {
               <span className="d">{shortDate(s.playedOn, today)}</span>
               <span className="m">{formatDuration(s.minutes)}</span>
               <span className="n" title={s.note ?? undefined}>
-                {s.note ?? ""}
+                <span className={`src-tag ${s.source}`}>{s.source === "steam" ? "Steam" : "Logged"}</span>
+                {s.source === "manual" && s.note ? ` ${s.note}` : ""}
               </span>
+              {s.source === "manual" ? <IconButton icon={Pencil} label={`Edit ${formatDuration(s.minutes)} session from ${shortDate(s.playedOn, today)}`} onClick={() => setEditing({ id: s.id, minutes: s.minutes, playedOn: s.playedOn })} /> : null}
               <IconButton
                 icon={Trash2}
                 label={`Delete ${formatDuration(s.minutes)} session from ${shortDate(s.playedOn, today)}`}

@@ -34,6 +34,7 @@ test.beforeEach(async ({ page }) => {
   const status = await (await page.request.get("api/auth/status")).json();
   if (status.authMode === "password" && !status.signedIn) {
     test.skip(!process.env.E2E_PASSWORD, "Instance needs a password: set E2E_PASSWORD");
+    await page.getByLabel("Username").fill(process.env.E2E_USERNAME ?? "admin");
     await page.getByLabel("Password").fill(process.env.E2E_PASSWORD!);
     await page.getByRole("button", { name: "Sign in" }).click();
     await expect(page.getByRole("heading", { name: "Dashboard", level: 1 })).toBeVisible();

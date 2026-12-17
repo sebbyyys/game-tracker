@@ -9,6 +9,7 @@ import { createApp } from "./app.ts";
 import { compression } from "./http/compress.ts";
 import { serveWebApp } from "./http/static.ts";
 import { purgeExpiredSessions } from "./auth/sessions.ts";
+import { ensureUsers } from "./auth/users.ts";
 import { startBackupScheduler } from "./backup/scheduler.ts";
 import { connect } from "./db/client.ts";
 import { Enricher } from "./enrich/enricher.ts";
@@ -40,6 +41,7 @@ async function main() {
   const handle = await connect(env.DATABASE_URL);
   log("Database connected and migrations applied.");
   if (await seedExamplesIfEmpty(handle.db)) log("First start: added a few example games. Import your data from Settings.");
+  await ensureUsers(handle.db, env, log);
   await purgeExpiredSessions(handle.db);
 
   const backupDir = join(env.DATA_DIR, "backups");

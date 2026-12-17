@@ -1,7 +1,8 @@
-import { ChevronLeft, ChevronRight, Check, Pencil, Pin, Play } from "lucide-react";
+import { ChevronLeft, ChevronRight, Check, Clock, Pencil, Pin, Play } from "lucide-react";
 import { useRef, useState } from "react";
 import { useGameDrawer } from "../../router.tsx";
 import { setPinned, usePinned } from "../../lib/pin.ts";
+import { LogTimeDialog } from "../actions/LogTimeDialog.tsx";
 import { MarkCompleteDialog } from "../actions/MarkCompleteDialog.tsx";
 import { TargetsPreview } from "../achievements/TargetsPreview.tsx";
 import { openAchievementsTab } from "../achievements/targetActions.ts";
@@ -99,6 +100,7 @@ function Slide({ item, today, showLeft, dir, pinned, label }: { item: PlayingIte
   const edit = useEditGame();
   const f = useFacts(item);
   const [completing, setCompleting] = useState(false);
+  const [logging, setLogging] = useState(false);
   const left = showLeft && !item.game.ongoing;
   return (
     <div className={`hero-slide${dir ? ` from-${dir}` : ""}`} role="group" aria-roledescription="slide" aria-label={`${r.title}, ${label}`} data-game-id={r.gameId}>
@@ -121,6 +123,9 @@ function Slide({ item, today, showLeft, dir, pinned, label }: { item: PlayingIte
           <button type="button" className="btn" onClick={() => edit(r.gameId, "play")}>
             <Icon icon={Pencil} /> Edit
           </button>
+          <button type="button" className="btn" onClick={() => setLogging(true)}>
+            <Icon icon={Clock} /> Log time
+          </button>
           <button type="button" className="btn ghost" onClick={() => drawer.open(r.gameId)}>
             Details
           </button>
@@ -137,6 +142,7 @@ function Slide({ item, today, showLeft, dir, pinned, label }: { item: PlayingIte
         <TargetsPreview gameId={r.gameId} onOpenAll={() => openAchievementsTab(drawer.open, r.gameId)} />
         <LinkIcons f={f} title={r.title} />
       </aside>
+      {logging ? <LogTimeDialog playthroughId={item.playthrough.id} title={r.title} onClose={() => setLogging(false)} /> : null}
       {completing ? <MarkCompleteDialog game={item.game} playthrough={item.playthrough} today={today} onClose={() => setCompleting(false)} /> : null}
     </div>
   );

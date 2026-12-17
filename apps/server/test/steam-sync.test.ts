@@ -10,8 +10,8 @@ afterEach(async () => {
 });
 
 const base = (): Fake => ({ requests: [], owned: {}, wishlist: [], store: {} });
-async function setup(f: Fake) {
-  const t = await setupSync(f);
+async function setup(f: Fake, clock?: { now: Date }) {
+  const t = await setupSync(f, clock);
   close = t.close;
   return t;
 }
@@ -31,33 +31,40 @@ describe("Steam play time sync", () => {
     expect(await t.db.select().from(activity).where(eq(activity.action, "steam.playtime"))).toHaveLength(0);
   });
 
-  it("ignores gains under 10 minutes; the cache advances only for games that would not act", async () => {
+  it("ignores gains under 10 minutes for a backlog game; a playing game takes every gain", async () => {
     const f = base();
     f.owned[10] = { name: "Hades II", min: 605 };
     f.owned[20] = { name: "Celeste", min: 605 };
+    f.owned[30] = { name: "Inside", min: 605 };
     const t = await setup(f);
     const g = await t.add({ title: "Hades II", status: "playing" }, { steamAppId: 10, steamPlaytimeMin: 600 });
     const c = await t.add({ title: "Celeste", status: "completed" }, { steamAppId: 20, steamPlaytimeMin: 600 });
-    await t.sync.run();
-    expect(await t.db.select().from(playSessions)).toHaveLength(0);
-    expect((await t.row(g.id)).steamPlaytimeMin).toBe(600);
-    expect((await t.row(c.id)).steamPlaytimeMin).toBe(605);
-  });
-
-  it("keeps small gains until they add up to 10 minutes", async () => {
-    const f = base();
-    f.owned[10] = { name: "Hades II", min: 606, last: "2026-12-10" };
-    const t = await setup(f);
-    const g = await t.add({ title: "Hades II", status: "playing" }, { steamAppId: 10, steamPlaytimeMin: 600 });
-    await t.sync.run();
-    expect((await t.row(g.id)).steamPlaytimeMin).toBe(600);
-    expect(await t.db.select().from(playSessions)).toHaveLength(0);
-    f.owned[10]!.min = 612;
+    const b = await t.add({ title: "Inside" }, { steamAppId: 30, steamPlaytimeMin: 600 });
     await t.sync.run();
     const sessions = await t.db.select().from(playSessions);
     expect(sessions).toHaveLength(1);
+    expect(sessions[0]).toMatchObject({ minutes: 5, source: "steam" });
+    expect((await t.row(g.id)).steamPlaytimeMin).toBe(605);
+    expect((await t.row(c.id)).steamPlaytimeMin).toBe(605);
+    expect((await t.row(b.id)).steamPlaytimeMin).toBe(600);
+  });
+
+  it("keeps small backlog gains until they add up to 10 minutes", async () => {
+    const f = base();
+    f.owned[10] = { name: "Hades II", min: 606, last: "2026-12-10" };
+    const t = await setup(f);
+    await t.setMode("auto");
+    const g = await t.add({ title: "Hades II" }, { steamAppId: 10, steamPlaytimeMin: 600 });
+    await t.sync.run();
+    expect((await t.row(g.id)).steamPlaytimeMin).toBe(600);
+    expect((await t.row(g.id)).status).toBe("backlog");
+    f.owned[10]!.min = 612;
+    await t.sync.run();
+    expect((await t.row(g.id)).status).toBe("playing");
+    const sessions = await t.db.select().from(playSessions);
+    expect(sessions).toHaveLength(1);
     expect(sessions[0]!.minutes).toBe(12);
-    expect((await t.row(g.id)).steamPlaytimeMin).toBe(612);
+    expect(await ptOf(t, g.id)).toMatchObject({ playedMin: 12, lastPlayedOn: "2026-12-12" });
   });
 
   it("adds a session to a playing game, dated Steam's last-played day", async () => {
@@ -67,7 +74,7 @@ describe("Steam play time sync", () => {
     const g = await t.add({ title: "Hades II", status: "playing" }, { steamAppId: 10, steamPlaytimeMin: 600 });
     await t.sync.run();
     const [s] = await t.db.select().from(playSessions);
-    expect(s).toMatchObject({ minutes: 130, playedOn: "2026-12-10" });
+    expect(s).toMatchObject({ minutes: 130, playedOn: "2026-12-10", source: "steam" });
     expect(await ptOf(t, g.id)).toMatchObject({ playedMin: 130, lastPlayedOn: "2026-12-10" });
     // a second run with no new play changes nothing
     await t.sync.run();
@@ -283,5 +290,164 @@ describe("sync endpoints", () => {
     expect(st.playtime.lastRunAt).toBeTruthy();
     expect(JSON.stringify(st)).not.toContain(KEY);
     expect((await body(await t.api("/api/steam/sync/status"))).wishlist.added).toBe(1);
+  });
+});
+
+describe("Steam play time per day", () => {
+  const owned = (f: Fake, min: number, lastAt?: string) => (f.owned[10] = { name: "Hades II", min, ...(lastAt ? { lastAt } : {}) });
+  const steamRows = (t: Awaited<ReturnType<typeof setup>>) => t.db.select().from(playSessions).orderBy(playSessions.playedOn);
+
+  it("splits a play that crosses midnight and keeps one Steam row per day", async () => {
+    const f = base();
+    const clock = { now: new Date("2026-12-17T01:30:00Z") };
+    owned(f, 1200, "2026-12-17T01:14:00Z"); // 600 minutes ending 01:14 (London is UTC in December)
+    const t = await setup(f, clock);
+    const g = await t.add({ title: "Hades II", status: "playing" }, { steamAppId: 10, steamPlaytimeMin: 600 });
+    await t.sync.run();
+    expect((await steamRows(t)).map((s) => [s.playedOn, s.minutes, s.source])).toEqual([["2026-12-16", 526, "steam"], ["2026-12-17", 74, "steam"]]);
+    expect(await ptOf(t, g.id)).toMatchObject({ playedMin: 600, lastPlayedOn: "2026-12-17" });
+    expect(await t.row(g.id)).toMatchObject({ steamPlaytimeMin: 1200 });
+    expect((await t.row(g.id)).steamLastPlayedAt?.toISOString()).toBe("2026-12-17T01:14:00.000Z");
+
+    // an hour later: 20 more minutes the same day add to that day's row
+    clock.now = new Date("2026-12-17T02:30:00Z");
+    owned(f, 1220, "2026-12-17T02:20:00Z");
+    await t.sync.run();
+    expect((await steamRows(t)).map((s) => [s.playedOn, s.minutes])).toEqual([["2026-12-16", 526], ["2026-12-17", 94]]);
+    expect(await ptOf(t, g.id)).toMatchObject({ playedMin: 620 });
+  });
+
+  it("uses now when Steam's last-played time is not new, and spreads an offline catch-up over days", async () => {
+    const f = base();
+    const clock = { now: new Date("2026-12-17T10:00:00Z") };
+    owned(f, 600 + 3000, "2026-12-01T10:00:00Z");
+    const t = await setup(f, clock);
+    await t.add({ title: "Hades II", status: "playing" }, { steamAppId: 10, steamPlaytimeMin: 600, steamPlaytimeSyncedAt: new Date("2026-12-10T00:00:00Z") });
+    await t.sync.run();
+    const rows = await steamRows(t);
+    // 3000 minutes (50 h) ending at 10:00 on the 17th: 600 that day, 1440 on the 16th, 960 on the 15th
+    expect(rows.map((s) => [s.playedOn, s.minutes])).toEqual([["2026-12-15", 960], ["2026-12-16", 1440], ["2026-12-17", 600]]);
+  });
+
+  it("undo takes a run's minutes back off a row that already existed, and deletes rows it inserted", async () => {
+    const f = base();
+    const clock = { now: new Date("2026-12-17T12:00:00Z") };
+    owned(f, 660, "2026-12-17T11:50:00Z");
+    const t = await setup(f, clock);
+    const g = await t.add({ title: "Hades II", status: "playing" }, { steamAppId: 10, steamPlaytimeMin: 600 });
+    await t.sync.run();
+    clock.now = new Date("2026-12-17T13:00:00Z");
+    owned(f, 690, "2026-12-17T12:55:00Z");
+    await t.sync.run();
+    expect((await steamRows(t)).map((s) => s.minutes)).toEqual([90]);
+    const acts = await t.db.select().from(activity).where(eq(activity.action, "steam.playtime"));
+    expect(acts).toHaveLength(2);
+    const second = acts.sort((a, b) => b.id - a.id)[0]!;
+    expect((await t.api(`/api/activity/${second.id}/undo`, { method: "POST" })).status).toBe(200);
+    expect((await steamRows(t)).map((s) => s.minutes)).toEqual([60]);
+    expect(await ptOf(t, g.id)).toMatchObject({ playedMin: 60 });
+  });
+
+  it("manual time is a separate row and the Steam row is untouched", async () => {
+    const f = base();
+    const clock = { now: new Date("2026-12-17T12:00:00Z") };
+    owned(f, 660, "2026-12-17T11:50:00Z");
+    const t = await setup(f, clock);
+    const g = await t.add({ title: "Hades II", status: "playing" }, { steamAppId: 10, steamPlaytimeMin: 600 });
+    await t.sync.run();
+    const pt = await ptOf(t, g.id);
+    const r = await t.api(`/api/playthroughs/${pt.id}/sessions`, { method: "POST", json: { duration: 30, playedOn: "2026-12-17" } });
+    expect(r.status).toBe(200);
+    expect((await body(r)).result.session.source).toBe("manual");
+    expect((await steamRows(t)).map((s) => [s.source, s.minutes]).sort()).toEqual([["manual", 30], ["steam", 60]]);
+    clock.now = new Date("2026-12-17T13:00:00Z");
+    owned(f, 670, "2026-12-17T12:55:00Z");
+    await t.sync.run();
+    expect((await steamRows(t)).map((s) => [s.source, s.minutes]).sort()).toEqual([["manual", 30], ["steam", 70]]);
+    const list = await body(await t.api("/api/sessions"));
+    expect(list.map((s: { source: string }) => s.source).sort()).toEqual(["manual", "steam"]);
+  });
+
+  it("hand-logged time can be edited, moved and deleted with undo; Steam rows are read-only", async () => {
+    const f = base();
+    const clock = { now: new Date("2026-12-17T12:00:00Z") };
+    owned(f, 660, "2026-12-17T11:50:00Z");
+    const t = await setup(f, clock);
+    const g = await t.add({ title: "Hades II", status: "playing" }, { steamAppId: 10, steamPlaytimeMin: 600 });
+    await t.sync.run();
+    const pt = await ptOf(t, g.id);
+    const add = await body(await t.api(`/api/playthroughs/${pt.id}/sessions`, { method: "POST", json: { duration: 30, playedOn: "2026-12-10" } }));
+    const sid = add.result.session.id;
+    const edit = await t.api(`/api/sessions/${sid}`, { method: "PATCH", json: { duration: 45, playedOn: "2026-12-09" } });
+    expect(edit.status).toBe(200);
+    const eb = await body(edit);
+    expect(eb.result.session).toMatchObject({ minutes: 45, playedOn: "2026-12-09", source: "manual" });
+    expect((await ptOf(t, g.id)).playedMin).toBe(60 + 45);
+    expect((await t.api(`/api/activity/${eb.activityId}/undo`, { method: "POST" })).status).toBe(200);
+    expect((await ptOf(t, g.id)).playedMin).toBe(60 + 30);
+    const [back] = await t.db.select().from(playSessions).where(eq(playSessions.id, sid));
+    expect(back).toMatchObject({ minutes: 30, playedOn: "2026-12-10" });
+    const steam = (await steamRows(t)).find((s) => s.source === "steam")!;
+    expect((await t.api(`/api/sessions/${steam.id}`, { method: "PATCH", json: { duration: 5 } })).status).toBe(409);
+    expect((await t.api(`/api/sessions/${sid}`, { method: "PATCH", json: { duration: 0 } })).status).toBe(400);
+    const del = await body(await t.api(`/api/sessions/${sid}`, { method: "DELETE" }));
+    expect((await ptOf(t, g.id)).playedMin).toBe(60);
+    await t.api(`/api/activity/${del.activityId}/undo`, { method: "POST" });
+    expect((await ptOf(t, g.id)).playedMin).toBe(90);
+  });
+
+  it("auto start writes the same per-day rows", async () => {
+    const f = base();
+    const clock = { now: new Date("2026-12-17T01:30:00Z") };
+    f.owned[20] = { name: "Celeste", min: 700, lastAt: "2026-12-17T01:14:00Z" };
+    const t = await setup(f, clock);
+    await t.setMode("auto");
+    const g = await t.add({ title: "Celeste" }, { steamAppId: 20, steamPlaytimeMin: 100 });
+    await t.sync.run();
+    expect((await steamRows(t)).map((s) => [s.playedOn, s.minutes])).toEqual([["2026-12-16", 526], ["2026-12-17", 74]]);
+    expect(await ptOf(t, g.id)).toMatchObject({ playedMin: 600, lastPlayedOn: "2026-12-17" });
+  });
+
+  it("writes one daily note for yesterday after midnight, with no undo, and never twice", async () => {
+    const f = base();
+    const clock = { now: new Date("2026-12-17T01:30:00Z") };
+    owned(f, 1200, "2026-12-17T01:14:00Z");
+    f.owned[20] = { name: "Balatro", min: 170, lastAt: "2026-12-16T20:00:00Z" };
+    const t = await setup(f, clock);
+    await t.add({ title: "Hades II", status: "playing" }, { steamAppId: 10, steamPlaytimeMin: 600 });
+    await t.add({ title: "Balatro", status: "playing" }, { steamAppId: 20, steamPlaytimeMin: 100 });
+    await t.sync.run();
+    const notes = () => t.db.select().from(activity).where(eq(activity.action, "steam.daily"));
+    const first = await notes();
+    expect(first).toHaveLength(1);
+    expect(first[0]!.summary).toBe("Wed 16 Dec: Hades II 8h 46m, Balatro 1h 10m");
+    expect(first[0]!.undo).toBeNull();
+    clock.now = new Date("2026-12-17T09:00:00Z");
+    owned(f, 1210);
+    await t.sync.run();
+    expect(await notes()).toHaveLength(1);
+    // a quiet day writes nothing
+    clock.now = new Date("2026-12-19T09:00:00Z");
+    await t.sync.run();
+    expect(await notes()).toHaveLength(1);
+  });
+
+  it("the timer path reads the wishlist at most every 3 hours; a manual run always does", async () => {
+    const f = base();
+    f.wishlist = [{ appid: 100 }];
+    f.store = { 100: { name: "Silksong" } };
+    const clock = { now: new Date("2026-12-17T10:00:00Z") };
+    const t = await setup(f, clock);
+    const calls = () => f.requests.filter((u) => u.includes("GetWishlist")).length;
+    await t.sync.run("system", { throttleWishlist: true });
+    expect(calls()).toBe(1);
+    clock.now = new Date("2026-12-17T11:00:00Z");
+    await t.sync.run("system", { throttleWishlist: true });
+    expect(calls()).toBe(1);
+    clock.now = new Date("2026-12-17T13:00:00Z");
+    await t.sync.run("system", { throttleWishlist: true });
+    expect(calls()).toBe(2);
+    await t.sync.run("ui");
+    expect(calls()).toBe(3);
   });
 });

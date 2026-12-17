@@ -6,6 +6,7 @@ import { useGame } from "../../lib/queries.ts";
 import { backloggdUrl, hltbUrl } from "../backlog/shared.tsx";
 import { BigDuration, Icon } from "../ui.tsx";
 import { Bar, Pct, TimeLeft, type PlayingItem } from "./parts.tsx";
+import { PlatformLabel } from "../platforms/PlatformIcon.tsx";
 
 /** Everything extra Now playing shows about a game. The table view carries some of it; genre, the middle length, notes and achievements come from the game's own record (one cached request per game). */
 export interface Facts {
@@ -114,6 +115,7 @@ export function FactList({ item, f, today, wide = false }: { item: PlayingItem; 
   const rows: [string, React.ReactNode][] = [];
   const gy = genreYear(f);
   if (gy) rows.push(["Genre and year", gy]);
+  if (r.platform) rows.push(["Platform", <PlatformLabel name={r.platform} size={20} />]);
   if (f.ach && wide) rows.push(["Achievements", <>{f.ach.done} of {f.ach.total} unlocked <span className="sub">{Math.round((f.ach.done / f.ach.total) * 100)}%</span></>]);
   if (r.startedOn && !wide) rows.push(["Started", <>{shortDate(r.startedOn, today)}{r.daysActive != null ? <span className="sub"> {r.daysActive === 0 ? "today" : `${r.daysActive} days ago`}</span> : null}</>]);
   if (f.area && !wide) rows.push(["Where you are", f.area]);

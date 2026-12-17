@@ -1,0 +1,23 @@
+/* Platform icons (components/platforms) and the Platform icons settings section. */
+.pi { --pi: 16px; flex: none; width: var(--pi); height: var(--pi); display: inline-grid; place-items: center; opacity: .9; vertical-align: -0.2em; line-height: 1; }
+.pi svg { display: block; }
+.pi-img img { width: 100%; height: 100%; object-fit: contain; display: block; border-radius: 3px; }
+.pi-mono { border-radius: 4px; background: var(--inset); box-shadow: inset 0 0 0 1px var(--line2); font-size: calc(var(--pi) * .5); font-weight: 650; letter-spacing: .01em; }
+.pi-l { display: inline-flex; align-items: center; vertical-align: middle; gap: 6px; line-height: 1.2; min-width: 0; max-width: 100%; }
+.pi-l .pi-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html[data-platform-icons="off"] .pi { display: none; }
+
+/* Settings > Platform icons */
+.pic-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.pic-list li { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-2) var(--s-3); border-radius: var(--r-ctl); background: var(--inset); min-height: 48px; }
+.pic-list .pic-ico { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 8px; background: var(--page); color: var(--text); }
+html[data-platform-icons="off"] .pic-list .pi { display: inline-grid; }
+.pic-name { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.pic-name b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pic-name small { color: var(--text2); font-size: var(--fs-sm); }
+.pic-acts { display: flex; gap: var(--s-2); flex-wrap: wrap; justify-content: flex-end; }
+.pic-spec { margin: 0 0 var(--s-3); color: var(--text2); font-size: var(--fs-sm); }
+@media (max-width: 760px) {
+  .pic-list li { flex-wrap: wrap; }
+  .pic-acts { width: 100%; justify-content: flex-start; }
+}

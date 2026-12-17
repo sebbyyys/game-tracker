@@ -10,6 +10,7 @@ import { onError, validationHook, apiError } from "./http/errors.ts";
 import { registerAchievementsRoutes } from "./routes/achievements.ts";
 import { registerActivityRoutes } from "./routes/activity.ts";
 import { registerAuthRoutes } from "./routes/auth.ts";
+import { registerCalendarRoutes } from "./routes/calendar.ts";
 import { registerDataRoutes } from "./routes/data.ts";
 import { registerImportTemplateRoutes } from "./import/template.ts";
 import { registerDocsRoutes } from "./routes/docs.ts";
@@ -21,6 +22,8 @@ import { registerSettingsRoutes } from "./routes/settings.ts";
 import { registerStatsRoutes } from "./routes/stats.ts";
 import { registerTagRoutes } from "./routes/tags.ts";
 import { registerInsightRoutes } from "./routes/insights.ts";
+import { registerProfileRoutes } from "./routes/profile.ts";
+import { registerPlatformRoutes } from "./routes/platforms.ts";
 import { registerPlayniteRoutes } from "./routes/playnite.ts";
 import { registerSteamRoutes } from "./routes/steam.ts";
 import { registerSuggestionRoutes } from "./routes/suggestions.ts";
@@ -69,7 +72,8 @@ export function createApp(given: AppDeps) {
       await deps.ping();
       return c.json({ status: "ok", version: deps.version, today: deps.today() });
     } catch (e) {
-      return c.json({ status: "error", message: `Database unreachable: ${(e as Error).message}` }, 503);
+      console.error(`healthz: database unreachable: ${(e as Error).message}`);
+      return c.json({ status: "error", message: "Database unreachable" }, 503);
     }
   });
 
@@ -89,10 +93,13 @@ export function createApp(given: AppDeps) {
   });
 
   registerAuthRoutes(api);
+  registerProfileRoutes(api);
+  registerPlatformRoutes(api);
   registerGamesRoutes(api);
   registerTagRoutes(api);
   registerStatsRoutes(api);
   registerInsightRoutes(api);
+  registerCalendarRoutes(api);
   registerAchievementsRoutes(api);
   registerLookupRoutes(api);
   registerSettingsRoutes(api);

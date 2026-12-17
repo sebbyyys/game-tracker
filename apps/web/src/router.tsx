@@ -55,6 +55,17 @@ const rootRoute = createRootRoute({
 const routeTree = rootRoute.addChildren([
   createRoute({ getParentRoute: () => rootRoute, path: "/", loader: () => prefetchDashboard(queryClient), component: DashboardPage }),
   createRoute({ getParentRoute: () => rootRoute, path: "/playing", loader: () => prefetchPlaying(queryClient), component: lazyRouteComponent(() => import("./pages/Playing.tsx"), "PlayingPage") }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/calendar",
+    component: lazyRouteComponent(() => import("./pages/Calendar.tsx"), "CalendarPage"),
+    validateSearch: (s: Record<string, unknown>): { view?: "month" | "week" | "day"; date?: string } => {
+      const out: { view?: "month" | "week" | "day"; date?: string } = {};
+      if (s.view === "month" || s.view === "week" || s.view === "day") out.view = s.view;
+      if (typeof s.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s.date) && !Number.isNaN(Date.parse(`${s.date}T00:00:00Z`))) out.date = s.date;
+      return out;
+    },
+  }),
   createRoute({ getParentRoute: () => rootRoute, path: "/backlog", loader: () => prefetchBacklog(queryClient), component: lazyRouteComponent(() => import("./pages/Backlog.tsx"), "BacklogPage") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/wishlist", loader: () => prefetchWishlist(queryClient), component: lazyRouteComponent(() => import("./pages/Wishlist.tsx"), "WishlistPage") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/completed", loader: () => prefetchCompleted(queryClient), component: lazyRouteComponent(() => import("./pages/Completed.tsx"), "CompletedPage") }),

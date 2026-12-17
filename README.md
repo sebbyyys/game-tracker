@@ -108,15 +108,21 @@ On first start with an empty database the app adds 2–3 example games per secti
 **No Postgres of your own?** `docker compose --profile bundled-db up -d --build` also starts a Postgres 18 container. Use the `db` lines in `.env.example` for `DATABASE_URL` and `BUNDLED_DB_PASSWORD`. Its files live in `./pgdata` (owned by the container's postgres user; leave its ownership alone), separate from the app's `./data`. The app waits for it to accept connections, so the start order doesn't matter.
 
 ### Sign-in
-`AUTH_MODE=password` (the default) shows a sign-in page. Set **either** `APP_PASSWORD` (plain text) **or**, better, `APP_PASSWORD_HASH`. Generate the hash with:
+`AUTH_MODE=password` (the default) shows a sign-in page with a username and a password. On the first start the app creates your account from `APP_USERNAME` (default `admin`) and **either** `APP_PASSWORD` (plain text) **or**, better, `APP_PASSWORD_HASH`. Generate the hash with:
 
 ```bash
 docker compose run --rm app node cli.js hash-password
 ```
 
-It prints a line like `APP_PASSWORD_HASH=scrypt$32768$8$1$…`. Put it in `.env` with the value in single quotes (`APP_PASSWORD_HASH='scrypt$…'`) so compose keeps the `$` signs, clear `APP_PASSWORD`, then run `docker compose up -d`. Sign-ins last `SESSION_DAYS` (30) and extend while you use the app. Failed sign-ins are limited to 10 per 15 minutes per IP.
+It prints a line like `APP_PASSWORD_HASH=scrypt$32768$8$1$…`. Put it in `.env` with the value in single quotes (`APP_PASSWORD_HASH='scrypt$…'`) so compose keeps the `$` signs, clear `APP_PASSWORD`, then run `docker compose up -d`. Sign-ins last `SESSION_DAYS` (30) and extend while you use the app. Failed sign-ins are limited to 10 per 15 minutes per IP and per username.
 
-`AUTH_MODE=none` turns sign-in off. Only use it on a network you trust.
+After that first start the database is the source of truth: accounts and passwords live in the `users` table and the password in `.env` is ignored (the log says so if it no longer matches). Change your display name, username, avatar and password in **Settings, Profile**, where you can also see your signed-in devices and sign out the other ones. Changing the password signs out every other device. Everyone who was signed in before this version has to sign in once more.
+
+Forgot the password? `docker compose exec app node cli.js reset-password <username>` (it asks for the new password, or reads it from stdin) sets it and signs that account out everywhere. `node cli.js create-user <username>` adds another account for later; every account is an admin and sees the same library for now. The API token (`API_TOKEN`) keeps working unchanged and acts as the first account; its changes show as "api" in the activity log.
+
+Backups list your accounts (username, display name) for reference only: never password hashes, avatars or sessions, and a restore never creates, changes or removes an account or password. The avatar is kept in `DATA_DIR/profile`.
+
+`AUTH_MODE=none` turns sign-in off. Only use it on a network you trust. Writes (anything but GET) still need an `x-gt-client` header or `Authorization: Bearer <API_TOKEN>`, so a web page you visit can't post to the app from your browser. Scripts and automation in this mode should send one of them.
 
 ### Reverse proxy (subdomain)
 Point a subdomain (e.g. `games.home.lan`) at `http://game-tracker:8080` (the container name on the `proxy` network; see `deploy/HANDOVER.md`) and set `TRUST_PROXY=true`, so the app trusts `X-Forwarded-Proto/For`. The session cookie is then marked Secure over HTTPS, and rate limits see the real client IP. No other proxy settings are needed: no websockets, and uploads (restores and imports) are up to 25 MB. If your proxy limits body size, allow that.
@@ -250,7 +256,7 @@ Backloggd has no export or public API, and its rules for automated clients forbi
 |---|---|
 | Games | `GET/POST /api/games`, `GET/PATCH/DELETE /api/games/{id}`, `POST /api/games/bulk`, `GET /api/games/index` (slim list of every game for search and pickers: `id`, `title`, `status`, `hltbMainMin`, `steamAppId`, `artStatus`, `artVersion`, `artKinds`) |
 | Lifecycle | `POST /api/games/{id}/start` (`target`, `platform`, `startedOn`, `clockStart`), `POST /api/games/{id}/complete`, `POST /api/games/{id}/backlog` |
-| Play time | `POST /api/playthroughs/{id}/sessions` (`duration`, `playedOn`, `note`), `PATCH/DELETE /api/playthroughs/{id}`, `DELETE /api/sessions/{id}` |
+| Play time | `POST /api/playthroughs/{id}/sessions` (`duration`, `playedOn`, `note`), `PATCH/DELETE /api/playthroughs/{id}`, `PATCH/DELETE /api/sessions/{id}` (hand-logged time only) |
 | Completions | `GET /api/completions`, `PATCH/DELETE /api/completions/{id}` |
 | Tables | `GET /api/views/backlog`, `/api/views/playing`, `/api/views/completed` (rows with every computed column) |
 | Stats | `GET /api/stats` (every dashboard number), `GET /api/counts` (`{backlog, playing, completed, lookupPending, wishlist}`: games per status, pending lookup items and wishlist games, the sidebar numbers) |
@@ -296,7 +302,9 @@ curl -X POST https://games.home.lan/api/playthroughs/7/sessions \
   -d '{"duration":"1h 30m"}'
 ```
 
-The active playthrough ids come from `GET /api/views/playing`.
+The active playthrough ids come from `GET /api/views/playing`. In the app, **Log time** (Now playing, the game's Edit and Play history tabs, and the right-click menu) adds time for a day you pick; in Play history you can edit or delete what you logged.
+
+**Steam play time per day.** With a Steam key, the server reads your play time every hour. Steam only reports a running total and the last time you played, so the gain since the last read is placed on the days it was played: a 10-hour session that ends at 01:14 counts 8h 46m on the first day and 1h 14m on the next (split at local midnight in your `TZ`). Each game gets one Steam row per day, shown as "Steam" in Play history; Steam rows can't be edited, but time you log by hand sits beside them as a separate "Logged" row. The first run after midnight adds one note to the Activity log with the day's Steam time per game. Every hourly change can be undone from Activity. The wishlist is still read every three hours.
 
 ---
 
@@ -309,7 +317,8 @@ The active playthrough ids come from `GET /api/views/playing`.
 | `TZ` | `Europe/London` | Time zone for "today", stats and the backup time |
 | `DATA_DIR` | `/data` | Data folder in the container; backups go to `$DATA_DIR/backups` |
 | `AUTH_MODE` | `password` | `password` or `none` |
-| `APP_PASSWORD` / `APP_PASSWORD_HASH` | | The sign-in password, plain or scrypt hash (hash preferred) |
+| `APP_USERNAME` | `admin` | Username of the first account (only used while there are no accounts) |
+| `APP_PASSWORD` / `APP_PASSWORD_HASH` | | Password of the first account, plain or scrypt hash (hash preferred); ignored once the account exists |
 | `SESSION_DAYS` | `30` | How long a sign-in lasts |
 | `API_TOKEN` | | Bearer token for the API; empty means the API needs a browser session |
 | `TRUST_PROXY` | `false` | Trust `X-Forwarded-*` from your reverse proxy |

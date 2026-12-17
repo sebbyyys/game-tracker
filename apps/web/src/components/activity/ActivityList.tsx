@@ -63,7 +63,7 @@ export function ActivityList({ items, busyId, undone, onUndo }: { items: Activit
                   <span className="act-what">{it.summary}</span>
                   <span className="act-meta">
                     <time className="act-time" dateTime={it.at}>{time(it.at)}</time>
-                    <span className="act-by">{SOURCE[it.source] ?? it.source}</span>
+                    <span className="act-by">{it.by && it.source === "ui" ? it.by : (SOURCE[it.source] ?? it.source)}</span>
                   </span>
                   <span className="act-act">
                     {isUndone ? (
