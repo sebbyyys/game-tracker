@@ -24,6 +24,8 @@ export interface GalleryConfig<T> {
   className?: (item: T) => string | undefined;
   /** Narrowest a card gets on desktop, in px. Default 200. Phones always use 2 columns. */
   minCardWidth?: number;
+  /** The game a card is about (data-game-id, for the right-click menu). */
+  gameId?: (item: T) => number | undefined;
 }
 
 export interface GalleryProps<T> extends GalleryConfig<T> {
@@ -78,7 +80,7 @@ const Card = memo(function Card<T>({ item, id, index, size, isSel, isActive, cfg
   const actions = cfg.actions?.(item);
   const extra = cfg.className?.(item);
   return (
-    <div role="listitem" aria-setsize={size} aria-posinset={index + 1} data-id={id} className={`gl-card${isSel ? " is-sel" : ""}${extra ? ` ${extra}` : ""}`}>
+    <div role="listitem" aria-setsize={size} aria-posinset={index + 1} data-id={id} data-game-id={cfg.gameId?.(item)} className={`gl-card${isSel ? " is-sel" : ""}${extra ? ` ${extra}` : ""}`}>
       <button
         type="button"
         className="gl-open"
@@ -210,9 +212,9 @@ export function Gallery<T>({
   const open = useCallback((item: T) => latest.current.onOpen?.(item), []);
   const toggle = useCallback((id: number | string) => latest.current.onToggle?.(id), []);
   const cfg = useMemo<GalleryConfig<T>>(
-    () => ({ art: cfgParts.art, title: cfgParts.title, badges: cfgParts.badges, facts: cfgParts.facts, accent: cfgParts.accent, accentLabel: cfgParts.accentLabel, actions: cfgParts.actions, className: cfgParts.className }),
+    () => ({ art: cfgParts.art, title: cfgParts.title, badges: cfgParts.badges, facts: cfgParts.facts, accent: cfgParts.accent, accentLabel: cfgParts.accentLabel, actions: cfgParts.actions, className: cfgParts.className, gameId: cfgParts.gameId }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [cfgParts.art, cfgParts.title, cfgParts.badges, cfgParts.facts, cfgParts.accent, cfgParts.accentLabel, cfgParts.actions, cfgParts.className],
+    [cfgParts.art, cfgParts.title, cfgParts.badges, cfgParts.facts, cfgParts.accent, cfgParts.accentLabel, cfgParts.actions, cfgParts.className, cfgParts.gameId],
   );
 
   const focusIndex = (i: number) => {

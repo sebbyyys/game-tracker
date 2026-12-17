@@ -8,7 +8,7 @@ import { Dialog } from "../components/Dialog.tsx";
 import { DataTable, type Column, type TableContext } from "../components/DataTable.tsx";
 import { useViewPref, ViewSwitcher, WishlistChip, type GalleryConfig, type ViewMode } from "../components/views/index.ts";
 import { StartPlayingDialog } from "../components/actions/StartPlayingDialog.tsx";
-import { AddGameDialog } from "../components/backlog/AddGameDialog.tsx";
+import { openAddGame } from "../components/editor/store.ts";
 import { SavedViewsButton, useSavedViews, type SavedView } from "../components/backlog/SavedViews.tsx";
 import { BulkBar } from "../components/backlog/BulkBar.tsx";
 import { KebabTrigger, PriorityTrigger, RowMenus, type OpenRowPop, type Row, type RowPop } from "../components/backlog/cells.tsx";
@@ -91,8 +91,6 @@ export function BacklogPage() {
   }, []);
   const [kind, setKind] = useKindPref("gt.backlog.kind");
   const [tagSel, setTagSel] = useState<string[]>([]);
-  const [adding, setAdding] = useState(false);
-  const [addQuery, setAddQuery] = useState("");
   const saved = useSavedViews();
   const [starting, setStarting] = useState<ViewGame | null>(null);
   const [sheet, setSheet] = useState(false);
@@ -123,8 +121,7 @@ export function BacklogPage() {
   const addqParam = (useSearch({ strict: false }) as RootSearch).addq;
   useEffect(() => {
     if (addParam === 1) {
-      setAddQuery(addqParam ?? "");
-      setAdding(true);
+      openAddGame({ status: "backlog", query: addqParam ?? "" });
       void navigate({ to: ".", replace: true, search: (prev: Record<string, unknown>) => ({ ...prev, add: undefined, addq: undefined }) } as never);
     }
   }, [addParam, addqParam, navigate]);
@@ -396,6 +393,7 @@ export function BacklogPage() {
           rows={rows}
           columns={columns}
           getId={getRowId}
+          gameId={getRowId}
           label="Backlog table"
           tableId="backlog"
           selectable
@@ -416,7 +414,7 @@ export function BacklogPage() {
           skeletonArt={art}
           empty={
             allRows.length === 0 ? (
-              <EmptyState title="Your backlog is empty" action={<button className="btn primary" onClick={() => setAdding(true)}>Add your first game</button>}>
+              <EmptyState title="Your backlog is empty" action={<button className="btn primary" onClick={() => openAddGame({ status: "backlog" })}>Add your first game</button>}>
                 Add the games you want to play. They get a pick rank once you've set a priority.
               </EmptyState>
             ) : (
@@ -457,7 +455,7 @@ export function BacklogPage() {
               view={view}
               setView={setView}
               saved={saved}
-              onAdd={() => setAdding(true)}
+              onAdd={() => openAddGame({ status: "backlog" })}
               onSheet={() => setSheet(true)}
               loading={loading}
             />
@@ -472,7 +470,6 @@ export function BacklogPage() {
         />
       </div>
       <RowMenus pop={pop} open={popOpen} onClose={closePop} onStart={startGame} onEdit={openGame} />
-      {adding ? <AddGameDialog initialQuery={addQuery} onClose={() => setAdding(false)} /> : null}
       {starting ? <StartPlayingDialog game={starting} onClose={() => setStarting(null)} /> : null}
     </>
   );

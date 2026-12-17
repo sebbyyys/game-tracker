@@ -1,0 +1,114 @@
+/**
+ * What the right-click menus offer, as plain data (no React), so it can be unit tested.
+ * The ContextMenu component turns `id`s into actions and `icon` names into icons.
+ */
+export type GameStatusKey = "backlog" | "playing" | "completed";
+
+export interface MenuEntry {
+  kind: "item";
+  /** Action id, e.g. "open", "move:playing". Submenu parents have none that matters. */
+  id: string;
+  label: string;
+  icon?: string;
+  /** Hint on the right (a key), shown only when it is real. */
+  shortcut?: string;
+  disabled?: boolean;
+  danger?: boolean;
+  checked?: boolean;
+  children?: MenuItem[];
+}
+export type MenuItem = MenuEntry | { kind: "sep" } | { kind: "header"; label: string };
+
+/** What the menu needs to know about one game. */
+export interface GameInfo {
+  id: number;
+  title: string;
+  status: GameStatusKey;
+  owned: boolean;
+  steamAppId: number | null;
+  backloggdUrl: string | null;
+  hltbUrl: string | null;
+}
+
+const sep: MenuItem = { kind: "sep" };
+const item = (id: string, label: string, o: Partial<Omit<MenuEntry, "kind" | "id" | "label">> = {}): MenuEntry => ({ kind: "item", id, label, ...o });
+const isWishlist = (g: Pick<GameInfo, "status" | "owned">) => g.status === "backlog" && !g.owned;
+const webLink = (u: string | null) => (u && /^https?:\/\//i.test(u.trim()) ? u.trim() : null);
+
+/** Steam store page for an app id. */
+export const steamUrl = (appId: number) => `https://store.steampowered.com/app/${appId}`;
+export const externalLinks = (g: GameInfo) => ({
+  steam: g.steamAppId != null ? steamUrl(g.steamAppId) : null,
+  backloggd: webLink(g.backloggdUrl),
+  hltb: webLink(g.hltbUrl),
+});
+
+export function moveItems(g: Pick<GameInfo, "status" | "owned">): MenuItem[] {
+  const wish = isWishlist(g);
+  return [
+    item("move:backlog", "Backlog", { icon: "backlog", disabled: g.status === "backlog" && g.owned, checked: g.status === "backlog" && g.owned }),
+    item("move:wishlist", "Wishlist", { icon: "wishlist", disabled: wish || g.status !== "backlog", checked: wish }),
+    item("move:playing", "Now playing", { icon: "playing", disabled: g.status === "playing", checked: g.status === "playing" }),
+    item("move:completed", "Completed", { icon: "completed", disabled: g.status === "completed", checked: g.status === "completed" }),
+  ];
+}
+
+export function buildGameMenu(g: GameInfo, o: { pinned: number | null }): MenuItem[] {
+  const out: MenuItem[] = [item("open", "Open details", { icon: "open", shortcut: "Enter" }), item("edit", "Edit…", { icon: "edit" }), sep];
+  if (g.status === "playing") out.push(item("complete", "Mark complete", { icon: "completed" }));
+  else out.push(item("start", g.status === "completed" ? "Play again" : "Start playing", { icon: "playing" }));
+  out.push(item("move", "Move to", { icon: "move", children: moveItems(g) }));
+  if (g.status === "playing") {
+    out.push(o.pinned === g.id ? item("unpin", "Unpin from top of Now playing", { icon: "pin" }) : item("pin", "Pin to top of Now playing", { icon: "pin" }));
+  }
+  out.push(item("achievements", "Go for achievements…", { icon: "trophy" }), sep);
+  const l = externalLinks(g);
+  const links: MenuItem[] = [];
+  if (l.steam) links.push(item("link:steam", "Open on Steam", { icon: "external" }));
+  if (l.backloggd) links.push(item("link:backloggd", "Open on Backloggd", { icon: "external" }));
+  if (l.hltb) links.push(item("link:hltb", "Open on HowLongToBeat", { icon: "external" }));
+  if (links.length) out.push(...links);
+  out.push(item("copy", "Copy title", { icon: "copy" }), sep, item("delete", "Delete…", { icon: "trash", danger: true }));
+  return out;
+}
+
+/** Several selected games: the bulk actions the tables already have. */
+export function buildBulkMenu(n: number): MenuItem[] {
+  const games = `${n} games`;
+  return [
+    { kind: "header", label: games },
+    item("bulk:priority", "Set priority", {
+      icon: "flag",
+      children: [item("bulk:priority:High", "High"), item("bulk:priority:Medium", "Medium"), item("bulk:priority:Low", "Low"), item("bulk:priority:none", "Not set")],
+    }),
+    item("bulk:status", "Mark as", { icon: "move", children: [item("bulk:owned:true", "Owned (backlog)", { icon: "backlog" }), item("bulk:owned:false", "Wishlist", { icon: "wishlist" })] }),
+    item("bulk:copy", "Copy titles", { icon: "copy" }),
+    sep,
+    item("bulk:delete", `Delete ${games}…`, { icon: "trash", danger: true }),
+  ];
+}
+
+export interface AchInfo {
+  id: number;
+  name: string;
+  target: boolean;
+  unlocked: boolean;
+  manual: boolean;
+}
+
+export function buildAchievementMenu(a: AchInfo): MenuItem[] {
+  const out: MenuItem[] = [item(a.target ? "ach:untarget" : "ach:target", a.target ? "Stop going for" : "Go for", { icon: "star" })];
+  if (a.manual) out.push(item(a.unlocked ? "ach:lock" : "ach:unlock", a.unlocked ? "Mark locked" : "Mark unlocked", { icon: a.unlocked ? "lock" : "check" }));
+  out.push(sep, item("ach:copy", "Copy name", { icon: "copy" }));
+  return out;
+}
+
+export const PAGE_STATUS: Record<string, string> = { "/backlog": "backlog", "/wishlist": "wishlist", "/playing": "playing", "/completed": "completed" };
+
+/** Right-click on the page background of a list page. */
+export function buildAreaMenu(): MenuItem[] {
+  return [item("area:add", "Add game…", { icon: "plus" })];
+}
+
+/** The items that can take focus (not separators, headers or disabled ones). */
+export const focusable = (items: MenuItem[]): MenuEntry[] => items.filter((i): i is MenuEntry => i.kind === "item" && !i.disabled);

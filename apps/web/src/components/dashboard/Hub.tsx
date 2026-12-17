@@ -1,10 +1,11 @@
 import { Link } from "@tanstack/react-router";
-import { CalendarDays, Play, Trophy } from "lucide-react";
+import { CalendarDays, Pin, Play, Trophy } from "lucide-react";
 import { useMemo } from "react";
 import { formatDuration, formatNumber, formatYears, pluralize } from "@gt/core";
 import { useGame, usePlaying, useSessions, useStats } from "../../lib/queries.ts";
+import { setPinned, usePinCleanup, usePinned } from "../../lib/pin.ts";
 import { useGameDrawer } from "../../router.tsx";
-import { continuePick, sortPlaying, withSteamPlayed } from "../playing/order.ts";
+import { defaultPick, sortPlaying, withSteamPlayed } from "../playing/order.ts";
 import { isOngoing, useShowTimeLeft, type PlayingItem } from "../playing/parts.tsx";
 import { EmptyState, ErrorState, GameArt, Icon, Skel } from "../ui.tsx";
 import { useWishlist } from "../wishlist/queries.ts";
@@ -35,14 +36,16 @@ export function useContinue() {
   const q = usePlaying();
   const rows = q.data?.rows;
   const today = q.data?.today ?? "";
+  const pinned = usePinned();
+  usePinCleanup(rows?.map((r) => r.game.id));
   const items = useMemo(() => {
     if (!rows) return undefined;
     const withPlayed = (rows as PlayingItem[]).map((i) => withSteamPlayed(i, today));
     const live = withPlayed.filter((i) => !i.row.onHold);
-    const main = continuePick(live.length ? live : withPlayed);
+    const main = defaultPick(live.length ? live : withPlayed, pinned);
     const rest = sortPlaying(withPlayed.filter((i) => i !== main), "recent");
     return { main, rest };
-  }, [rows, today]);
+  }, [rows, today, pinned]);
   return { q, items, today };
 }
 
@@ -71,6 +74,7 @@ export function ContinuePanel({ today: fallbackToday }: { today: string }) {
   const today = viewToday || fallbackToday;
   const drawer = useGameDrawer();
   const showLeft = useShowTimeLeft();
+  const pinned = usePinned();
   const main = items?.main;
   const gameId = main?.row.gameId ?? null;
   const detail = useGame(gameId);
@@ -171,6 +175,7 @@ export function ContinuePanel({ today: fallbackToday }: { today: string }) {
           <div className="hc-acts">
             {g.steamAppId ? <a className="btn primary" href={`steam://run/${g.steamAppId}`}>Play on Steam</a> : null}
             <button type="button" className="btn" onClick={open}>Details</button>
+            <button type="button" className="btn ghost hero-pin" aria-pressed={r.gameId === pinned} onClick={() => setPinned(r.gameId === pinned ? null : r.gameId)} title={r.gameId === pinned ? "Pinned. Click to unpin." : "Show this game first every time"}><Icon icon={Pin} /> Pin to top</button>
           </div>
         </div>
       </div>

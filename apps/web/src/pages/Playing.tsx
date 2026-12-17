@@ -4,14 +4,16 @@ import { playingSummary } from "@gt/core";
 import { Switch } from "../components/playing/fields.tsx";
 import { LayoutSwitcher, useOpenParam, usePlayLayout } from "../components/playing/layoutBits.tsx";
 import { useFirstVisit } from "../components/playing/motion.tsx";
-import { continuePick, readHint, withSteamPlayed, SORTS, sortPlaying, usePlaySort, writeHint, type PlaySort } from "../components/playing/order.ts";
+import { readHint, withSteamPlayed, SORTS, sortPlaying, usePlaySort, writeHint, type PlaySort } from "../components/playing/order.ts";
 import { ContinueHero } from "../components/playing/ContinueHero.tsx";
 import { CardsLayout, ListLayout, PanesLayout } from "../components/playing/PlayLayouts.tsx";
 import { type PlayingItem, useShowTimeLeft } from "../components/playing/parts.tsx";
 import { PickButton, PickRoute } from "../components/pick/PickRoute.tsx";
 import { KindSeg } from "../components/backlog/OngoingBits.tsx";
+import { usePinCleanup } from "../lib/pin.ts";
 import { matchesKind, useKindPref } from "../lib/ongoing.ts";
 import { Select } from "../components/Select.tsx";
+import { AddGameButton } from "../components/editor/AddGameButton.tsx";
 import { EmptyState, ErrorState, PageHead, Skel } from "../components/ui.tsx";
 import { useRunAction } from "../lib/actions.ts";
 import { api, type Mutation } from "../lib/api.ts";
@@ -47,6 +49,7 @@ export function PlayingPage() {
   const held = useMemo(() => sorted.filter((i) => i.row.onHold), [sorted]);
   const today = q.data?.today ?? "";
   const ready = !!rows && !settings.isPending;
+  usePinCleanup(rows?.map((r) => r.game.id));
 
   // While loading, an invisible line of the usual length keeps the header wrapping as it will once loaded.
   const sub = !ready ? <span aria-hidden="true" style={{ visibility: "hidden" }}>{`${Math.max(hint, 1)} games, 00h 00m left between them`}</span> : playingSummary(shown.map((r) => r.row), showLeft && shown.some((i) => !i.game.ongoing && !i.row.onHold));
@@ -63,7 +66,6 @@ export function PlayingPage() {
     void run(() => api<Mutation<Settings>>("/api/settings", { method: "PUT", json: { playing: { showTimeLeft: v } } }), v ? "Time left is showing again." : "Time left is hidden.");
 
   const props = { active, held, today, openId, setOpen, showLeft, enter: first };
-  const pick = active.length > 1 ? continuePick(active) : undefined;
   return (
     <>
       <PageHead title="Now playing" sub={sub}>
@@ -80,6 +82,7 @@ export function PlayingPage() {
             <Switch label="Show time left" checked={showLeft} onChange={setShowLeft} />
           </>
         ) : null}
+        <AddGameButton status="playing" />
         <PickButton primary />
       </PageHead>
       <PickRoute />
@@ -128,7 +131,7 @@ export function PlayingPage() {
         </div>
       ) : (
         <>
-          {pick ? <ContinueHero item={pick} today={today} showLeft={showLeft} onEdit={() => setOpen(pick.row.playthroughId)} /> : null}
+          {active.length > 1 ? <ContinueHero items={active} today={today} showLeft={showLeft} /> : null}
           {layout === "panes" ? <PanesLayout {...props} /> : layout === "cards" ? <CardsLayout {...props} /> : <ListLayout {...props} />}
         </>
       )}

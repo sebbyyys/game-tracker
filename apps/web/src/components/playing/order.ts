@@ -86,6 +86,11 @@ export function continuePick<T extends { row: { lastPlayedOn: string | null } }>
   return active.reduce<T | undefined>((best, i) => (!best || (i.row.lastPlayedOn ?? "") > (best.row.lastPlayedOn ?? "") ? i : best), undefined);
 }
 
+/** The game the top section starts on: the pinned one if it is among the items, else the most recently played. */
+export function defaultPick<T extends { row: { lastPlayedOn: string | null; gameId: number } }>(active: readonly T[], pinnedId: number | null): T | undefined {
+  return (pinnedId != null ? active.find((i) => i.row.gameId === pinnedId) : undefined) ?? continuePick(active);
+}
+
 /**
  * The item with "last played" taken from the most recent of its logged sessions and Steam's last-played date
  * (when the game is Steam-linked), so a game played on Steam never reads as "never played".

@@ -150,6 +150,8 @@ export const toAchievement = (r: AchievementRow): Achievement => ({
   notes: r.notes,
   steamApiName: r.steamApiName,
   hasIcon: r.iconUrl != null,
+  target: r.target,
+  targetedAt: r.targetedAt ? r.targetedAt.toISOString() : null,
 });
 
 export const toLookupItem = (r: LookupRow): LookupItem => ({
@@ -328,6 +330,7 @@ const ACHIEVEMENT_FIELDS: FieldSpec = {
   unlockedOn: ["Unlocked on", v.optDate],
   rarityPct: ["Rarity", v.optReal(0, 100)],
   notes: ["Notes", v.optText],
+  target: ["Target", v.bool],
 };
 
 const LOOKUP_FIELDS: FieldSpec = {

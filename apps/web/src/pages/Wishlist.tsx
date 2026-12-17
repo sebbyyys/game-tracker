@@ -5,6 +5,8 @@ import { formatDuration } from "@gt/core";
 import { DataTable, type Column, type TableContext, type TableGroups } from "../components/DataTable.tsx";
 import { DeleteBar } from "../components/backlog/DeleteSelected.tsx";
 import { useViewPref, ViewSwitcher, type GalleryConfig } from "../components/views/index.ts";
+import { AddGameButton } from "../components/editor/AddGameButton.tsx";
+import { openAddGame } from "../components/editor/store.ts";
 import { AddSearch } from "../components/wishlist/AddSearch.tsx";
 import { CheckedCell, CutChip, LowestCell, OfferCell, PriceCell, ShownOffers, StoreCell } from "../components/wishlist/cells.tsx";
 import { StoreList } from "../components/wishlist/StoreList.tsx";
@@ -147,11 +149,11 @@ export function WishlistPage() {
   const editingItem = editing != null ? items.find((i) => i.id === editing) : undefined;
   const historyItem = history != null ? items.find((i) => i.id === history) : undefined;
 
-  // `?add=1` (command palette, "Add to wishlist") focuses the search, then tidies the URL.
+  // `?add=1` opens the Add game sheet on Wishlist, then tidies the URL.
   const addParam = (useSearch({ strict: false }) as RootSearch).add;
   useEffect(() => {
     if (addParam === 1) {
-      inputRef.current?.focus();
+      openAddGame({ status: "wishlist" });
       void navigate({ to: ".", replace: true, search: (prev: Record<string, unknown>) => ({ ...prev, add: undefined }) } as never);
     }
   }, [addParam, navigate]);
@@ -292,6 +294,7 @@ export function WishlistPage() {
           rows={items}
           columns={columns}
           getId={getRowId}
+          gameId={getRowId}
           selectable
           after={(ctx) => (ctx.selected.length ? <DeleteBar games={ctx.selected.map((r) => ({ id: r.id, title: r.title }))} onClear={ctx.clearSelection} /> : null)}
           label="Wishlist table"
@@ -400,6 +403,7 @@ function Toolbar({
             <ViewSwitcher value={view} onChange={setView} />
             {ctx.tableTools}
             {checkBtn}
+            <AddGameButton status="wishlist" primary />
           </div>
         )}
         {phone ? (
@@ -408,6 +412,7 @@ function Toolbar({
               {summary}
             </span>
             {checkBtn}
+            <AddGameButton status="wishlist" primary />
           </div>
         ) : null}
       </div>

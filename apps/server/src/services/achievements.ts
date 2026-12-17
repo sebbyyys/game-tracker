@@ -41,6 +41,7 @@ export async function createAchievement(
   source: ActivitySource,
 ): Promise<Mutation<Achievement>> {
   const values = achievementInsertValues(gameId, input);
+  if (values.target) values.targetedAt = new Date();
   return db.transaction(async (tx) => {
     const game = await requireGameRow(tx, gameId);
     const [row] = await tx.insert(achievements).values(values).returning();
@@ -64,6 +65,7 @@ export async function updateAchievement(
   const values = achievementPatchValues(patch);
   return db.transaction(async (tx) => {
     const { a, game } = await requireAchievement(tx, id);
+    if (values.target !== undefined && values.target !== a.target) values.targetedAt = values.target ? new Date() : null;
     const changes = changedValues(a, values);
     const undo: UndoOp[] = [];
     let updated = a;
@@ -74,9 +76,14 @@ export async function updateAchievement(
       ];
     }
     const unlocked = changes.status === "Unlocked";
+    const onlyTarget = changes.target !== undefined && !unlocked && Object.keys(changes).every((k) => k === "target" || k === "targetedAt");
     const activityId = await record(tx, {
       action: "achievement.update",
-      summary: unlocked ? `Unlocked "${updated.name}" in ${game.title}` : `Edited achievement "${updated.name}" in ${game.title}`,
+      summary: unlocked
+        ? `Unlocked "${updated.name}" in ${game.title}`
+        : onlyTarget
+          ? `${changes.target ? "Going for" : "No longer going for"} "${updated.name}" in ${game.title}`
+          : `Edited achievement "${updated.name}" in ${game.title}`,
       undo,
       source,
     });
@@ -127,5 +134,41 @@ export async function bulkDeleteAchievements(
       parents: [...new Set(rows.map((r) => rowKey("games", r.a.gameId)))],
     });
     return { result: { count: rows.length, ignored }, activityId };
+  });
+}
+
+/**
+ * Mark (or clear) every achievement of a game as a target. `ids` limits it to some of the game's achievements;
+ * `onlyLocked` skips already unlocked ones when setting. One undoable activity.
+ */
+export async function setGameTargets(
+  db: Db,
+  gameId: number,
+  input: { target: boolean; ids?: number[]; onlyLocked?: boolean },
+  source: ActivitySource,
+): Promise<Mutation<{ count: number }>> {
+  return db.transaction(async (tx) => {
+    const game = await requireGameRow(tx, gameId);
+    const rows = await tx.select().from(achievements).where(eq(achievements.gameId, gameId)).orderBy(asc(achievements.id)).for("update");
+    const only = input.ids ? new Set(input.ids) : null;
+    const hit = rows.filter(
+      (r) => r.target !== input.target && (!only || only.has(r.id)) && !(input.target && input.onlyLocked && r.status === "Unlocked"),
+    );
+    if (hit.length === 0) {
+      const activityId = await record(tx, { action: "achievement.targets", summary: `No target changes in ${game.title}`, undo: [], source });
+      return { result: { count: 0 }, activityId };
+    }
+    const values = { target: input.target, targetedAt: input.target ? new Date() : null };
+    await tx.update(achievements).set(values).where(inArray(achievements.id, hit.map((r) => r.id)));
+    const activityId = await record(tx, {
+      action: "achievement.targets",
+      summary: input.target
+        ? `Going for ${hit.length} ${hit.length === 1 ? "achievement" : "achievements"} in ${game.title}`
+        : `Cleared ${hit.length} ${hit.length === 1 ? "target" : "targets"} in ${game.title}`,
+      undo: hit.map((r) => restoreOp("achievements", r, values)),
+      source,
+      parents: [rowKey("games", gameId)],
+    });
+    return { result: { count: hit.length }, activityId };
   });
 }

@@ -7,8 +7,10 @@ import { SyncLine } from "../components/achievements/sync.tsx";
 import { AchievementList, type AchGroup } from "../components/achievements/AchievementList.tsx";
 import { AchFilterBar } from "../components/achievements/AchFilters.tsx";
 import { AchGrid, AchTimeline, type ItemHandlers } from "../components/achievements/AchViews.tsx";
-import { DEFAULT_FILTERS, FILTERS_KEY, ORDER_KEY, SORT_KEY, VIEW_KEY, moveInOrder, rankOrder, readFilters, readOrder, readSort, readView, useStored, type AchFilters, type StatusFilter } from "../components/achievements/achViews.ts";
+import { DEFAULT_FILTERS, FILTERS_KEY, ORDER_KEY, SORT_KEY, VIEW_KEY, type AchView, moveInOrder, rankOrder, readFilters, readOrder, readSort, readView, useStored, type AchFilters, type StatusFilter } from "../components/achievements/achViews.ts";
 import { useOpenGroups } from "../components/achievements/useOpenGroups.ts";
+import { HuntingView } from "../components/achievements/HuntingView.tsx";
+import { huntGroups } from "../components/achievements/targets.ts";
 import { DeleteBar } from "../components/backlog/DeleteSelected.tsx";
 import { Menu, MenuOpt } from "../components/Menu.tsx";
 import { Button, EmptyState, ErrorState, PageHead, Panel, Skeleton } from "../components/ui.tsx";
@@ -28,7 +30,7 @@ export function AchievementsPage() {
   const { run } = useRunAction();
   const [dlg, setDlg] = useState<{ item: Achievement | null } | null>(null);
   const [menu, setMenu] = useState<{ item: Achievement; anchor: HTMLElement } | null>(null);
-  const [view, setView] = useStored(VIEW_KEY, readView);
+  const [viewPick, setView] = useStored<AchView | null>(VIEW_KEY, readView);
   const [sort, setSort] = useStored(SORT_KEY, readSort);
   const [order, setOrder] = useStored(ORDER_KEY, readOrder);
   const [filters, setFilters] = useStored<AchFilters>(FILTERS_KEY, readFilters);
@@ -56,6 +58,8 @@ export function AchievementsPage() {
   const openGame = useCallback((id: number) => drawer.open(id), [drawer]);
 
   const all = list.data ?? [];
+  // Never picked a view: open on Hunting when there are targets.
+  const view: AchView = viewPick ?? (all.some((a) => a.target) ? "hunting" : "game");
   // Only rows that still exist count (a delete or an undo elsewhere can change the list under the selection).
   const picked = useMemo(() => all.filter((a) => selected.has(a.id)).map((a) => ({ id: a.id, title: a.name })), [all, selected]);
   const counts = useMemo<Record<StatusFilter, number>>(() => ({ all: all.length, unlocked: all.filter((a) => a.status === "Unlocked").length, locked: all.filter((a) => a.status !== "Unlocked").length }), [all]);
@@ -133,6 +137,7 @@ export function AchievementsPage() {
     setFilters(DEFAULT_FILTERS);
     setQ("");
   };
+  const hunt = useMemo(() => huntGroups(filtered, title), [filtered, title]);
   const flat = useMemo(() => groups.flatMap((g) => g.items), [groups]);
 
   const addBtn = (
@@ -165,11 +170,11 @@ export function AchievementsPage() {
         </Panel>
       ) : (
         <>
-          {view !== "timeline" ? <RecentlyUnlocked items={all} game={artGame} title={title} onOpenGame={openGame} onSeeAll={() => setView("timeline")} /> : null}
+          {view === "game" || view === "grid" ? <RecentlyUnlocked items={all} game={artGame} title={title} onOpenGame={openGame} onSeeAll={() => setView("timeline")} /> : null}
           <AchFilterBar filters={filters} onChange={setFilters} counts={counts} q={q} onQ={setQ} games={gameList} sort={sort} onSort={setSort} showSort={view === "game"} onClear={clearFilters} view={view} onView={setView} />
           <div className="ach-tools">
             <span className="muted" aria-live="polite">
-              {view === "game" ? `${groups.length} ${groups.length === 1 ? "game" : "games"}` : `${view === "timeline" ? filtered.filter((a) => a.status === "Unlocked").length : filtered.length} ${(view === "timeline" ? filtered.filter((a) => a.status === "Unlocked").length : filtered.length) === 1 ? "achievement" : "achievements"}`}
+              {view === "hunting" ? `${hunt.reduce((n, g) => n + g.total, 0)} targets in ${hunt.length} ${hunt.length === 1 ? "game" : "games"}` : view === "game" ? `${groups.length} ${groups.length === 1 ? "game" : "games"}` : `${view === "timeline" ? filtered.filter((a) => a.status === "Unlocked").length : filtered.length} ${(view === "timeline" ? filtered.filter((a) => a.status === "Unlocked").length : filtered.length) === 1 ? "achievement" : "achievements"}`}
             </span>
             {view === "game" && groups.length > 0 ? (
               <Button variant="ghost" size="sm" icon={open.anyOpen ? ChevronsDownUp : ChevronsUpDown} onClick={() => open.setAll(!open.anyOpen)}>
@@ -178,7 +183,9 @@ export function AchievementsPage() {
             ) : null}
           </div>
           <div className="sr-only" role="status" aria-live="polite">{announce}</div>
-          {(view === "timeline" ? filtered.every((a) => a.status !== "Unlocked") : groups.length === 0) ? (
+          {view === "hunting" ? (
+            <HuntingView groups={hunt} game={artGame} today={today()} onOpenGame={openGame} />
+          ) : (view === "timeline" ? filtered.every((a) => a.status !== "Unlocked") : groups.length === 0) ? (
             <Panel>
               <EmptyState row title="Nothing matches">
                 {view === "timeline" && filtered.length > 0 ? "The timeline shows unlocked achievements. Try another filter." : "Try another filter or search."}

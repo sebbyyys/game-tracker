@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useId, useRef, type KeyboardEvent, type PointerEvent } from "react";
+import { lazy, Suspense, useEffect, useId, useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import "../styles/drawer.css";
 import { DrawerSkeleton } from "./drawer/Skeleton.tsx";
 
@@ -29,6 +29,19 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([t
  * the exit: when it unmounts it leaves an inert copy behind that plays the exit animation, then removes itself.
  */
 export function GameDrawer({ gameId, onClose }: { gameId: number; onClose: () => void }) {
+  return (
+    <DrawerShell onClose={onClose}>
+      {(titleId) => (
+        <Suspense fallback={<DrawerSkeleton titleId={titleId} onClose={onClose} />}>
+          <DrawerPanel gameId={gameId} onClose={onClose} titleId={titleId} />
+        </Suspense>
+      )}
+    </DrawerShell>
+  );
+}
+
+/** The drawer's frame, shared with the Add game sheet so both open the same way. `children` gets the id the dialog is named by. */
+export function DrawerShell({ onClose, children }: { onClose: () => void; children: (titleId: string) => ReactNode }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const ref = useRef<HTMLElement>(null);
   const titleId = useId();
@@ -112,9 +125,7 @@ export function GameDrawer({ gameId, onClose }: { gameId: number; onClose: () =>
       <div className="drawer-back" onClick={onClose} aria-hidden="true" />
       <aside ref={ref} className="drawer dw" role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} onKeyDown={trap}>
         <div className="dw-grab" aria-hidden="true" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} />
-        <Suspense fallback={<DrawerSkeleton titleId={titleId} onClose={onClose} />}>
-          <DrawerPanel gameId={gameId} onClose={onClose} titleId={titleId} />
-        </Suspense>
+        {children(titleId)}
       </aside>
     </div>
   );

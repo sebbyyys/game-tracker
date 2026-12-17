@@ -139,7 +139,7 @@ test("art: pin a Steam app by store link, mark not on Steam, look it up again", 
     await expect.poll(async () => (await game()).artStatus, { timeout: 120_000 }).toBe("not_found");
     await page.goto(`backlog?game=${id}`);
     const drawer = page.getByRole("dialog", { name: title });
-    await drawer.getByRole("tab", { name: "Details" }).click();
+    await drawer.getByRole("tab", { name: "Edit" }).click();
     const art = drawer.getByRole("group", { name: "Art" });
     await expect(art.getByText("No Steam match for this title")).toBeVisible();
 

@@ -31,6 +31,11 @@ const Row = memo(function Row({ a, isSel, onSelect, onToggle, onEdit, onMenu }: 
   return (
     <li
       data-id={a.id}
+      data-achievement-id={a.id}
+      data-ach-name={a.name}
+      data-ach-target={a.target ? "1" : "0"}
+      data-ach-manual={a.steamApiName == null ? "1" : "0"}
+      data-state={on ? "unlocked" : "locked"}
       onKeyDown={(e) => {
         if (e.key === "x" && !e.metaKey && !e.ctrlKey && !e.altKey) {
           e.preventDefault();

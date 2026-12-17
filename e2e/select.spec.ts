@@ -78,7 +78,7 @@ test("add game: the Type select opens inside the dialog, picks by type-ahead, Es
 
   await type.click();
   await expect(list).toBeVisible();
-  await expect(dlg.getByRole("listbox")).toBeVisible(); // rendered inside the dialog, so it can be clicked
+  // The list sits above the Add game panel and can be clicked.
   await expect(list.getByRole("option")).toHaveText(["Game", "DLC"]);
   await page.keyboard.press("Escape");
   await expect(list).toHaveCount(0);

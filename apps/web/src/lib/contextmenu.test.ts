@@ -1,0 +1,60 @@
+import { describe, expect, it } from "vitest";
+import { buildAchievementMenu, buildAreaMenu, buildBulkMenu, buildGameMenu, externalLinks, focusable, type GameInfo, type MenuItem } from "./contextmenu.ts";
+
+const g = (o: Partial<GameInfo> = {}): GameInfo => ({ id: 7, title: "Hades", status: "backlog", owned: true, steamAppId: null, backloggdUrl: null, hltbUrl: null, ...o });
+const ids = (m: MenuItem[]) => m.flatMap((i) => (i.kind === "item" ? [i.id] : []));
+const find = (m: MenuItem[], id: string) => m.find((i) => i.kind === "item" && i.id === id);
+
+describe("game menu", () => {
+  it("backlog: start playing, no pin, no links without data", () => {
+    const m = buildGameMenu(g(), { pinned: null });
+    expect(ids(m)).toEqual(["open", "edit", "start", "move", "achievements", "copy", "delete"]);
+  });
+  it("playing: mark complete and pin; unpin when pinned", () => {
+    expect(ids(buildGameMenu(g({ status: "playing" }), { pinned: null }))).toContain("pin");
+    expect(ids(buildGameMenu(g({ status: "playing" }), { pinned: 7 }))).toContain("unpin");
+    expect(ids(buildGameMenu(g({ status: "playing" }), { pinned: 3 }))).toContain("pin");
+    expect(ids(buildGameMenu(g({ status: "playing" }), { pinned: null }))).toContain("complete");
+    expect(ids(buildGameMenu(g({ status: "playing" }), { pinned: null }))).not.toContain("start");
+  });
+  it("completed: play again", () => {
+    const m = buildGameMenu(g({ status: "completed" }), { pinned: null });
+    expect((find(m, "start") as { label: string }).label).toBe("Play again");
+    expect(ids(m)).not.toContain("pin");
+  });
+  it("links only when they exist", () => {
+    const m = buildGameMenu(g({ steamAppId: 10, backloggdUrl: "https://backloggd.com/games/x", hltbUrl: "javascript:1" }), { pinned: null });
+    expect(ids(m)).toContain("link:steam");
+    expect(ids(m)).toContain("link:backloggd");
+    expect(ids(m)).not.toContain("link:hltb");
+    expect(externalLinks(g({ steamAppId: 10 })).steam).toBe("https://store.steampowered.com/app/10");
+  });
+  it("move submenu disables the current place", () => {
+    const sub = (s: Partial<GameInfo>) => ((find(buildGameMenu(g(s), { pinned: null }), "move") as { children: MenuItem[] }).children);
+    expect(focusable(sub({})).map((i) => i.id)).toEqual(["move:wishlist", "move:playing", "move:completed"]);
+    expect(focusable(sub({ owned: false })).map((i) => i.id)).toEqual(["move:backlog", "move:playing", "move:completed"]);
+    expect(focusable(sub({ status: "playing" })).map((i) => i.id)).toEqual(["move:backlog", "move:completed"]);
+    expect(focusable(sub({ status: "completed" })).map((i) => i.id)).toEqual(["move:backlog", "move:playing"]);
+  });
+  it("delete is last and dangerous", () => {
+    const m = buildGameMenu(g(), { pinned: null });
+    const last = m[m.length - 1] as { id: string; danger?: boolean };
+    expect(last).toMatchObject({ id: "delete", danger: true });
+  });
+});
+
+describe("other menus", () => {
+  it("bulk menu names the count", () => {
+    const m = buildBulkMenu(3);
+    expect(m[0]).toEqual({ kind: "header", label: "3 games" });
+    expect(ids(m)).toContain("bulk:delete");
+  });
+  it("achievement menu: manual toggles only for hand-added ones", () => {
+    expect(ids(buildAchievementMenu({ id: 1, name: "A", target: false, unlocked: false, manual: false }))).toEqual(["ach:target", "ach:copy"]);
+    expect(ids(buildAchievementMenu({ id: 1, name: "A", target: true, unlocked: false, manual: true }))).toEqual(["ach:untarget", "ach:unlock", "ach:copy"]);
+    expect(ids(buildAchievementMenu({ id: 1, name: "A", target: true, unlocked: true, manual: true }))).toContain("ach:lock");
+  });
+  it("area menu adds a game", () => {
+    expect(ids(buildAreaMenu())).toEqual(["area:add"]);
+  });
+});

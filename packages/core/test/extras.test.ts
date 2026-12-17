@@ -98,9 +98,9 @@ describe("wrapped", () => {
       comp({ id: 3, gameId: 3, completedOn: "2025-07-01", score: 10 }),
     ],
     achievements: [
-      { id: 1, gameId: 1, name: "Rare", description: null, type: "Base", status: "Unlocked", unlockedOn: "2026-03-09", rarityPct: 1.2, notes: null, steamApiName: null },
-      { id: 2, gameId: 1, name: "Common", description: null, type: "Base", status: "Unlocked", unlockedOn: "2026-03-01", rarityPct: 50, notes: null, steamApiName: null },
-      { id: 3, gameId: 2, name: "Locked", description: null, type: "Base", status: "Locked", unlockedOn: null, rarityPct: 0.1, notes: null, steamApiName: null },
+      { id: 1, gameId: 1, name: "Rare", description: null, type: "Base", status: "Unlocked", unlockedOn: "2026-03-09", rarityPct: 1.2, notes: null, steamApiName: null, target: false, targetedAt: null },
+      { id: 2, gameId: 1, name: "Common", description: null, type: "Base", status: "Unlocked", unlockedOn: "2026-03-01", rarityPct: 50, notes: null, steamApiName: null, target: false, targetedAt: null },
+      { id: 3, gameId: 2, name: "Locked", description: null, type: "Base", status: "Locked", unlockedOn: null, rarityPct: 0.1, notes: null, steamApiName: null, target: false, targetedAt: null },
     ],
   };
   const sessions = [

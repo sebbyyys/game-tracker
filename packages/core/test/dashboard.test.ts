@@ -100,6 +100,8 @@ function ach(over: Partial<Achievement> & Pick<Achievement, "id" | "gameId">): A
     rarityPct: null,
     notes: null,
     steamApiName: null,
+    target: false,
+    targetedAt: null,
     ...over,
   };
 }

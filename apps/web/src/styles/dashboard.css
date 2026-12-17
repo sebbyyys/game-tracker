@@ -215,3 +215,5 @@ html[data-style="midnight"] .dl .btn.primary { box-shadow: 0 0 20px rgb(109 94 2
 html[data-style="midnight"][data-theme="light"] .dl .btn.primary { box-shadow: none; }
 html[data-style="midnight"] .hub-pn { border-radius: var(--r-panel); }
 html[data-style="midnight"] .home { --gap: 18px; }
+.hc-acts .hero-pin[aria-pressed="true"] { background: var(--hover); border-color: var(--line3); }
+.hc-acts .hero-pin[aria-pressed="true"] svg { fill: currentColor; }

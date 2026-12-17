@@ -274,6 +274,9 @@ export const achievements = pgTable(
     /** Steam CDN icon URLs (unlocked colour, locked gray); never loaded by the browser, served via /api/achievements/{id}/icon. */
     iconUrl: text("icon_url"),
     iconGrayUrl: text("icon_gray_url"),
+    /** An achievement the user is going for; kept when it unlocks (it then reads as done). */
+    target: boolean("target").notNull().default(false),
+    targetedAt: timestamp("targeted_at", { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

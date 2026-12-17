@@ -25,7 +25,7 @@ async function openArt(page: Page) {
   const g = games[0]!;
   await page.goto(`backlog?game=${g.id}`);
   const drawer = page.getByRole("dialog", { name: g.title });
-  await drawer.getByRole("tab", { name: "Details" }).click();
+  await drawer.getByRole("tab", { name: "Edit" }).click();
   return { drawer, art: drawer.getByRole("group", { name: "Art" }), g };
 }
 

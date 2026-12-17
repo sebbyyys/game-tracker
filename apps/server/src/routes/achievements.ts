@@ -11,7 +11,7 @@ import { AchievementModel } from "../http/models.ts";
 import { errorResponses, IdParam, IsoDate, json, mutation } from "../http/schemas.ts";
 import { SteamError } from "../import/steam.ts";
 import { IconCache } from "../achievements/icons.ts";
-import { bulkDeleteAchievements, createAchievement, deleteAchievement, listAchievements, updateAchievement } from "../services/index.ts";
+import { bulkDeleteAchievements, createAchievement, deleteAchievement, listAchievements, setGameTargets, updateAchievement } from "../services/index.ts";
 
 const TAG = "Achievements";
 
@@ -70,6 +70,7 @@ const fields = {
   unlockedOn: IsoDate.nullable().optional(),
   rarityPct: z.number().min(0).max(100).nullable().optional().openapi({ description: "Share of players who unlocked it, 0–100. Under 5 counts as rare." }),
   notes: z.string().nullable().optional(),
+  target: z.boolean().optional().openapi({ description: "Going for this achievement. Defaults to false; stays true after it unlocks." }),
 };
 
 const AchievementCreate = z
@@ -94,6 +95,14 @@ const BulkDeleteBody = z.object({ ids: z.array(z.number().int().positive()).min(
 const BulkDeleteResult = z
   .object({ count: z.number().int(), ignored: z.array(z.number().int()).openapi({ description: "Ids that weren't found (or were already deleted)." }) })
   .openapi("BulkDeleteResult");
+
+const TargetsBody = z
+  .object({
+    target: z.boolean().openapi({ description: "true marks them as targets, false clears them." }),
+    ids: z.array(z.number().int().positive()).max(5000).optional().openapi({ description: "Only these achievements of the game. Leave out for all of them." }),
+    onlyLocked: z.boolean().optional().openapi({ description: "When marking, skip achievements that are already unlocked." }),
+  })
+  .openapi("AchievementTargetsBody");
 
 /** All achievements of non-deleted games, with the game title. */
 async function loadAll(db: Db): Promise<{ a: Achievement; title: string }[]> {
@@ -231,6 +240,19 @@ export function registerAchievementsRoutes(app: OpenAPIHono<AppEnv>) {
       const r = await deleteAchievement(c.get("deps").db, id, sourceOf(c.get("auth")));
       return c.json(r, 200);
     },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/api/games/{id}/achievements/targets",
+      tags: [TAG],
+      summary: "Set or clear targets for a game",
+      description: "Marks all of the game's achievements (or the listed `ids`) as targets, or clears them, in one undoable activity. Returns how many changed.",
+      request: { params: IdParam, body: { required: true, content: { "application/json": { schema: TargetsBody } } } },
+      responses: { 200: json(mutation(z.object({ count: z.number().int() }))), ...errorResponses },
+    }),
+    async (c) => c.json(await setGameTargets(c.get("deps").db, c.req.valid("param").id, c.req.valid("json"), sourceOf(c.get("auth"))), 200),
   );
 
   app.openapi(

@@ -3,7 +3,7 @@ import { useState } from "react";
 import { actions, addedText, useRunAction } from "../lib/actions.ts";
 import { useDurationField } from "../lib/duration-field.ts";
 import { usePlaying } from "../lib/queries.ts";
-import { AddGameDialog } from "./backlog/AddGameDialog.tsx";
+import { openAddGame } from "./editor/store.ts";
 import { Dialog } from "./Dialog.tsx";
 import { DurationField } from "./DurationField.tsx";
 import { GameArt } from "./GameArt.tsx";
@@ -21,7 +21,7 @@ const PRESETS = [
 export function PhoneAdd() {
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
   const [menu, setMenu] = useState(false);
-  const [dialog, setDialog] = useState<"add" | "time" | null>(null);
+  const [dialog, setDialog] = useState<"time" | null>(null);
   return (
     <>
       <button ref={setAnchor} type="button" className="tb tb-add" aria-label="Add" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((m) => !m)}>
@@ -29,7 +29,7 @@ export function PhoneAdd() {
         Add
       </button>
       <Menu anchor={anchor} open={menu} onClose={() => setMenu(false)} label="Add" align="start">
-        <button type="button" className="opt" role="menuitem" onClick={() => (setMenu(false), setDialog("add"))}>
+        <button type="button" className="opt" role="menuitem" onClick={() => (setMenu(false), openAddGame())}>
           <Icon icon={Gamepad2} />
           Add game
         </button>
@@ -38,7 +38,6 @@ export function PhoneAdd() {
           Log time
         </button>
       </Menu>
-      {dialog === "add" ? <AddGameDialog onClose={() => setDialog(null)} /> : null}
       {dialog === "time" ? <LogTimeDialog onClose={() => setDialog(null)} /> : null}
     </>
   );

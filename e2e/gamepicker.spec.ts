@@ -91,10 +91,10 @@ test("add game: search, pick a card, the form is pre-filled, and the right ids a
   await expect(dlg.getByLabel("Release year")).toHaveValue("2017");
   await expect(dlg.getByLabel("Platform")).toHaveValue("Linux");
   await expect(dlg.getByLabel("Genre")).toHaveValue("Platform");
-  await expect(dlg.getByLabel("Main story")).toHaveValue("25h 00m");
-  await expect(dlg.getByLabel("Completionist (100%)")).toHaveValue("65h 00m");
+  await expect(dlg.getByLabel("HLTB main story")).toHaveValue("25h 00m");
+  await expect(dlg.getByLabel("HLTB 100%")).toHaveValue("65h 00m");
   await expect(dlg.getByRole("group", { name: "Chosen game: Hollow Knight" })).toContainText("hostile civilisation");
-  await dlg.getByLabel("Main + extras").fill("42h");
+  await dlg.getByLabel("HLTB main + extra").fill("42h");
   await dlg.getByRole("button", { name: "Add game" }).click();
   await expect(page.locator(".toast", { hasText: "Hollow Knight added" })).toBeVisible();
   expect(created).toMatchObject({ title: "Hollow Knight", releaseYear: 2017, platform: "Linux", genre: "Platform", type: "Game", igdbId: 14593, steamAppId: 367520, hltbMain: 1500, hltbExtra: 2520, hltb100: 3900 });

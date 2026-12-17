@@ -11,6 +11,7 @@ import { hasAnyTag, tagOptions } from "../components/tags/helpers.ts";
 import { DataTable, type Column } from "../components/DataTable.tsx";
 import { DeleteBar } from "../components/backlog/DeleteSelected.tsx";
 import { useViewPref, ViewSwitcher, type GalleryConfig } from "../components/views/index.ts";
+import { AddGameButton } from "../components/editor/AddGameButton.tsx";
 import { EmptyState, ErrorState, GameArt, Icon, PageHead, Panel, Stars } from "../components/ui.tsx";
 import { useCompleted, useCounts, useSettings } from "../lib/queries.ts";
 import type { CompletedView } from "../lib/types.ts";
@@ -21,6 +22,7 @@ import "../styles/completed.css";
 type Item = CompletedView["rows"][number];
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const getItemId = (r: Item) => r.completion?.id ?? `g${r.game.id}`;
+const getGameId = (r: Item) => r.game.id;
 const NO_ROWS: Item[] = [];
 
 /** A column is worth showing only when some row has a value for it. */
@@ -238,7 +240,9 @@ export function CompletedPage() {
   if (!loading && rows.length === 0)
     return (
       <>
-        <PageHead title="Completed" sub={sub} />
+        <PageHead title="Completed" sub={sub}>
+          <AddGameButton status="completed" primary />
+        </PageHead>
         <div className="pn">
           <EmptyState title="No finished games yet." action={<Link to="/playing" className="btn primary">Go to now playing</Link>}>
             Mark a game complete from Now playing and it will appear here.
@@ -271,7 +275,9 @@ export function CompletedPage() {
 
   return (
     <>
-      <PageHead title="Completed" sub={sub} />
+      <PageHead title="Completed" sub={sub}>
+        <AddGameButton status="completed" primary />
+      </PageHead>
       <Panel title="Finished per month" hue="done" actions={yearSeg} className="cp-chart">
         <MonthBars bars={bars} ariaLabel={`Games finished per month in ${chartYear}`} />
       </Panel>
@@ -280,6 +286,7 @@ export function CompletedPage() {
           rows={inYear}
           columns={columns}
           getId={getItemId}
+          gameId={getGameId}
           selectable
           after={(ctx) => {
             const byId = new Map(ctx.selected.map((r) => [r.game.id, { id: r.game.id, title: r.game.title }]));

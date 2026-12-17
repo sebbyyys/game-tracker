@@ -37,7 +37,7 @@ test("tags: add in the drawer, rename in Settings, show in backlog", async ({ pa
   try {
     await page.goto(`backlog?game=${id}`);
     const drawer = page.getByRole("dialog", { name: title });
-    await drawer.getByRole("tab", { name: "Details" }).click();
+    await drawer.getByRole("tab", { name: "Edit" }).click();
     const input = drawer.getByLabel("Tags", { exact: true });
     await input.fill(tag);
     await input.press("Enter");

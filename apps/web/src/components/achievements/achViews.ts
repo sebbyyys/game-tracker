@@ -3,7 +3,7 @@ import { daysBetween } from "@gt/core";
 
 /** Pure helpers and remembered choices for the Achievements page views (layout, filters, order, sort). */
 
-export type AchView = "game" | "grid" | "timeline";
+export type AchView = "hunting" | "game" | "grid" | "timeline";
 export type AchSort = "order" | "recent" | "complete" | "title";
 export type StatusFilter = "all" | "unlocked" | "locked";
 export type TypeFilter = "all" | "Base" | "DLC";
@@ -41,9 +41,10 @@ function save(key: string, v: unknown) {
 
 const ids = (v: unknown): number[] => (Array.isArray(v) ? [...new Set(v.filter((n): n is number => Number.isInteger(n)))] : []);
 
-export const readView = (): AchView => {
+/** The remembered view, or null when the person never picked one (the page then opens on Hunting if there are targets). */
+export const readView = (): AchView | null => {
   const v = load(VIEW_KEY);
-  return v === "grid" || v === "timeline" ? v : "game";
+  return v === "grid" || v === "timeline" || v === "game" || v === "hunting" ? v : null;
 };
 export const readSort = (): AchSort => {
   const v = load(SORT_KEY);

@@ -161,6 +161,10 @@ export interface Achievement {
   steamApiName: string | null;
   /** Steam supplied an icon; the server serves it at /api/achievements/{id}/icon. */
   hasIcon?: boolean;
+  /** The user is going for this one. Stays true after it unlocks. */
+  target: boolean;
+  /** When it was marked as a target (ISO timestamp), null when it isn't one. */
+  targetedAt: string | null;
 }
 
 export interface LookupItem {

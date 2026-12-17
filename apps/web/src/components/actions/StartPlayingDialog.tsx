@@ -1,9 +1,11 @@
 import { useState } from "react";
-import { TARGETS, type Target } from "@gt/core";
+import type { Target } from "@gt/core";
 import { actions, useRunAction } from "../../lib/actions.ts";
 import { useDurationField } from "../../lib/duration-field.ts";
 import { useGame, useSettings } from "../../lib/queries.ts";
 import { Combobox } from "../Combobox.tsx";
+import { TargetPicker } from "../editor/controls.tsx";
+import { useEditGame } from "../editor/store.ts";
 import { Dialog } from "../Dialog.tsx";
 import { DurationField } from "../DurationField.tsx";
 import { GameSub, type DialogGame } from "./shared.tsx";
@@ -11,6 +13,7 @@ import { GameSub, type DialogGame } from "./shared.tsx";
 /** Backlog → Now playing. Asks for the target and platform (the brief's "Start playing"). */
 export function StartPlayingDialog({ game, onClose, onDone }: { game: DialogGame | null; onClose: () => void; onDone?: () => void }) {
   const settings = useSettings();
+  const editGame = useEditGame();
   // A slim row (no `platform`) fetches the full game so the platform can be pre-filled.
   const full = useGame(game && game.platform === undefined ? game.id : null);
   const [target, setTarget] = useState<Target>("Main");
@@ -41,6 +44,16 @@ export function StartPlayingDialog({ game, onClose, onDone }: { game: DialogGame
       }}
       footer={
         <>
+          <button
+            type="button"
+            className="btn left"
+            onClick={() => {
+              onClose();
+              editGame(game.id, "game");
+            }}
+          >
+            More details
+          </button>
           <button type="button" className="btn" onClick={onClose}>
             Cancel
           </button>
@@ -52,17 +65,7 @@ export function StartPlayingDialog({ game, onClose, onDone }: { game: DialogGame
     >
       <div className="form-grid">
         <div className="field span2">
-          <span className="lbl" id="tgt">
-            Target
-          </span>
-          <div className="seg-ctl lg act-seg" role="group" aria-labelledby="tgt">
-            {TARGETS.map((t) => (
-              <button type="button" key={t} aria-pressed={target === t} onClick={() => setTarget(t)}>
-                {t}
-              </button>
-            ))}
-          </div>
-          <span className="hint">How far you plan to go. It sets the time-left and progress figures.</span>
+          <TargetPicker value={target} onChange={setTarget} labelId="tgt" hint="How far you plan to go. It sets the time-left and progress figures." />
         </div>
         <div className="field">
           <label htmlFor="plat">Platform</label>

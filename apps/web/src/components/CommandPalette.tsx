@@ -1,5 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
-import { Search } from "lucide-react";
+import { Plus, Search } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { formatDuration } from "@gt/core";
 import { SECTIONS, STATUS_HUE, STATUS_LABEL, hueVars } from "../lib/nav.ts";
@@ -7,6 +7,7 @@ import { prefetchGameIndex, useGameIndex } from "../lib/queries.ts";
 import { toggleTheme } from "../lib/theme.ts";
 import type { GameIndexItem } from "../lib/types.ts";
 import { useGameDrawer } from "../router.tsx";
+import { openAddGame } from "./editor/store.ts";
 import { GameArt } from "./GameArt.tsx";
 import { Icon, Kbd } from "./ui.tsx";
 
@@ -68,8 +69,7 @@ function PaletteBody({ onClose, onShortcuts }: { onClose: () => void; onShortcut
     }));
     const commands: Item[] = [
       { key: "c-theme", group: "Commands", label: "Switch light / dark mode", run: toggleTheme },
-      { key: "c-add", group: "Commands", label: "Add a game to the backlog", run: () => void navigate({ to: "/backlog", search: { add: 1 } as never }) },
-      { key: "c-wish", group: "Commands", label: "Add to wishlist", run: () => void navigate({ to: "/wishlist", search: { add: 1 } as never }) },
+      { key: "c-add", group: "Commands", label: "Add game", run: () => openAddGame() },
       { key: "c-backup", group: "Commands", label: "Download a backup", run: () => void navigate({ to: "/settings" }) },
       { key: "c-pick", group: "Commands", label: "Pick a game for tonight", run: () => void navigate({ to: "/", search: { pick: 1 } as never }) },
       { key: "c-wrapped", group: "Commands", label: "See your year in games (Wrapped)", run: () => void navigate({ to: "/wrapped" }) },
@@ -90,7 +90,10 @@ function PaletteBody({ onClose, onShortcuts }: { onClose: () => void; onShortcut
         game: g,
         run: () => drawer.open(g.id),
       }));
-    return [...sections.filter((i) => match(i.label)), ...gameItems, ...commands.filter((i) => match(i.label))];
+    const exact = (games.data ?? []).some((g) => g.title.toLowerCase() === needle);
+    // Nothing by that exact name: offer to add it, with the title already filled in.
+    const addIt: Item[] = exact ? [] : [{ key: "c-add-q", group: "Commands", label: `Add “${q.trim()}” as a new game`, icon: Plus, run: () => openAddGame({ query: q.trim() }) }];
+    return [...sections.filter((i) => match(i.label)), ...gameItems, ...commands.filter((i) => match(i.label)), ...addIt];
   }, [q, games.data, navigate, drawer, onShortcuts]);
 
   // Keep the highlighted row in view; no animation (keyboard moves must feel instant).

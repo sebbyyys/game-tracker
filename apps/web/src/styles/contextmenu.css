@@ -1,0 +1,32 @@
+/* App-wide right-click menu (components/contextmenu). Looks like the other .menu popovers, tighter and with icons and key hints. */
+[data-game-id], [data-achievement-id] { -webkit-touch-callout: none; }
+
+.menu.cm { min-width: 232px; max-width: 320px; padding: 4px; outline: none; font-size: 13.5px; }
+.cm-list { display: flex; flex-direction: column; }
+.cm-it { position: relative; }
+.cm .opt.cm-opt { min-height: 30px; padding: 4px 8px 4px 6px; gap: 8px; cursor: default; }
+.cm .opt.cm-opt:focus { outline: none; }
+.cm .opt.cm-opt:hover, .cm .opt.cm-opt:focus-visible, .cm .opt.cm-opt[aria-expanded="true"] { background: var(--inset); }
+.cm .opt.cm-opt:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.cm .cm-ic { width: 16px; height: 16px; flex: none; display: grid; place-items: center; color: var(--text2); }
+.cm .cm-ic .i { width: 15px; height: 15px; }
+.cm .cm-l { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cm .cm-k { margin-left: auto; padding: 0 0 0 16px; border: 0; background: none; box-shadow: none; min-width: 0; height: auto; color: var(--text3); font: inherit; font-size: 12px; }
+.cm .cm-ch, .cm .cm-ck { width: 14px; height: 14px; flex: none; color: var(--text3); margin-left: auto; }
+.cm .cm-l + .cm-ck, .cm .cm-l + .cm-ch { margin-left: 12px; }
+.cm .opt[aria-disabled="true"] { color: var(--text3); opacity: .6; pointer-events: none; }
+.cm .opt[aria-disabled="true"][aria-checked="true"] { opacity: 1; color: var(--text2); }
+.cm .opt.danger, .cm .opt.danger .cm-ic { color: var(--err); }
+.cm .opt.danger:hover, .cm .opt.danger:focus-visible { background: color-mix(in srgb, var(--err) 14%, transparent); }
+.cm-sep { height: 1px; margin: 4px 6px; background: var(--line); }
+.cm-head { padding: 6px 8px 4px; font-weight: 600; color: var(--text2); }
+
+.cm-sub { position: absolute; top: -5px; left: calc(100% + 2px); z-index: 1; min-width: 190px; padding: 4px; color: var(--text); background: var(--pop); border: 1px solid var(--line2); border-radius: 10px; box-shadow: var(--shadow-pop), var(--hl); }
+.cm-sub[hidden] { display: none; }
+.cm-sub.flip { left: auto; right: calc(100% + 2px); }
+
+html[data-style="midnight"] .cm-sub { border-radius: 14px; border-color: var(--line3); }
+html[data-style="midnight"] .menu.cm { border-radius: 14px; }
+
+@media (max-width: 700px) { .menu.cm { min-width: 220px; } .cm .opt.cm-opt { min-height: 40px; } }
+@media (prefers-reduced-motion: reduce) { .menu.cm { transition: none; } }
