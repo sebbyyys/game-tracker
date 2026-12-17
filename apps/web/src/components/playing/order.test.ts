@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { quietNote } from "./parts.tsx";
-import { continuePick, withSteamPlayed } from "./order.ts";
+import { continuePick, defaultPick, withSteamPlayed } from "./order.ts";
 
 describe("continuePick", () => {
   it("takes the most recently played, else the first", () => {
@@ -8,6 +8,20 @@ describe("continuePick", () => {
     expect(continuePick([a, b, c])).toBe(b);
     expect(continuePick([c, { row: { lastPlayedOn: null } }])).toBe(c);
     expect(continuePick([])).toBeUndefined();
+  });
+});
+
+describe("defaultPick", () => {
+  const mk = (gameId: number, lastPlayedOn: string | null) => ({ row: { gameId, lastPlayedOn } });
+  const a = mk(1, "2026-12-01"), b = mk(2, "2026-12-10"), c = mk(3, null);
+  it("takes the pinned game when it is on the list", () => {
+    expect(defaultPick([a, b, c], 3)).toBe(c);
+    expect(defaultPick([a, b, c], 1)).toBe(a);
+  });
+  it("falls back to the most recently played when nothing is pinned or the pin is gone", () => {
+    expect(defaultPick([a, b, c], null)).toBe(b);
+    expect(defaultPick([a, b, c], 99)).toBe(b);
+    expect(defaultPick([], 1)).toBeUndefined();
   });
 });
 

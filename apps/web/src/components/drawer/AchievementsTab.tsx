@@ -1,22 +1,42 @@
-import { Check, Lock, Gem, RefreshCw } from "lucide-react";
-import { AchIcon } from "../achievements/AchIcon.tsx";
-import { useState } from "react";
+import { RefreshCw, Search } from "lucide-react";
+import { useMemo, useState, type ReactNode } from "react";
 import { ACHIEVEMENT_TYPES, type AchievementType } from "@gt/core";
 import { api, type Mutation } from "../../lib/api.ts";
 import { actions, useRunAction } from "../../lib/actions.ts";
 import { ago, useSyncGame } from "../achievements/sync.tsx";
+import { TargetRow } from "../achievements/TargetRow.tsx";
+import { useTargetActions } from "../achievements/targetActions.ts";
+import { drawerSections, filterList, progressLine, targetCounts, type TargetFilter } from "../achievements/targets.ts";
 import type { Achievement } from "../../lib/types.ts";
 import { Button, EmptyState, Icon } from "../ui.tsx";
-import { niceDate, type DrawerData } from "./shared.tsx";
+import type { DrawerData } from "./shared.tsx";
 import { Select, strOptions } from "../Select.tsx";
+import "../../styles/ach-targets.css";
 
-/** The API doesn't expose the rarity threshold; the server counts under 5% as rare. */
-const RARE_UNDER = 5;
+const CHIPS: [TargetFilter, string][] = [["going", "Going for"], ["locked", "Locked"], ["unlocked", "Unlocked"], ["all", "All"]];
+
+function Section({ id, title, count, note, action, children }: { id: string; title: string; count: number; note?: string; action?: ReactNode; children: ReactNode }) {
+  return (
+    <section className={`tg-sec tg-sec-${id}`} aria-labelledby={`tg-h-${id}`}>
+      <div className="tg-sec-head">
+        <h3 className="dw-h3" id={`tg-h-${id}`}>{title} <span className="num tg-count">{count}</span></h3>
+        {note ? <span className="dw-note">{note}</span> : null}
+        {action ? <span className="tg-sec-act">{action}</span> : null}
+      </div>
+      {children}
+    </section>
+  );
+}
 
 export function AchievementsTab({ d }: { d: DrawerData }) {
   const { run, busy } = useRunAction();
   const list = d.achievements;
-  const unlocked = list.filter((a) => a.status === "Unlocked").length;
+  const tg = useTargetActions();
+  const [filter, setFilter] = useState<TargetFilter>("all");
+  const [q, setQ] = useState("");
+  const counts = useMemo(() => targetCounts(list), [list]);
+  const sections = useMemo(() => drawerSections(list), [list]);
+  const shown = useMemo(() => filterList(list, filter, q), [list, filter, q]);
   const [name, setName] = useState("");
   const [type, setType] = useState<AchievementType>("Base");
   const [rarity, setRarity] = useState("");
@@ -38,12 +58,11 @@ export function AchievementsTab({ d }: { d: DrawerData }) {
     : automaticOn ? "Synced from Steam every few hours while the game is playing or completed."
     : "Synced from Steam once the game is playing or completed.";
 
-  const toggle = (a: Achievement) => {
-    const on = a.status === "Locked";
-    void run(
-      () => api<Mutation<Achievement>>(`/api/achievements/${a.id}`, { method: "PATCH", json: { status: on ? "Unlocked" : "Locked", unlockedOn: on ? d.today : null } }),
-      `${a.name} ${on ? "unlocked" : "locked again"}.`,
-    );
+  const rows = (items: Achievement[], wrap = true) => {
+    const li = items.map((a) => (
+      <TargetRow key={a.id} a={a} today={d.today} busy={busy || tg.busy} onTarget={(x) => void tg.setTarget(x, !x.target)} onUnlock={(x) => void tg.setUnlocked(x, x.status === "Locked", d.today)} />
+    ));
+    return wrap ? <ul className="dw-ach tg-list">{li}</ul> : li;
   };
 
   return (
@@ -71,37 +90,39 @@ export function AchievementsTab({ d }: { d: DrawerData }) {
       </section>
       {list.length ? (
         <>
-          <p className="dw-note">
-            <b className="num">{unlocked}</b> of <b className="num">{list.length}</b> unlocked.
-          </p>
-          <ul className="dw-ach">
-            {list.map((a) => (
-              <li key={a.id} className={a.status === "Unlocked" ? "on" : ""}>
-                <button type="button" className="ach-tg" disabled={busy} aria-pressed={a.status === "Unlocked"} aria-label={`${a.name}: ${a.status}. ${a.status === "Locked" ? "Mark unlocked" : "Mark locked"}`} onClick={() => toggle(a)}>
-                  <Icon icon={a.status === "Unlocked" ? Check : Lock} />
+          <p className="dw-note tg-progress" aria-live="polite">{progressLine(counts)}</p>
+          <div className="tg-bar">
+            <div className="tg-chips" role="group" aria-label="Show achievements">
+              {CHIPS.map(([k, label]) => (
+                <button key={k} type="button" className="tg-chip" aria-pressed={filter === k} onClick={() => setFilter(k)}>
+                  {label} <b className="num">{counts[k]}</b>
                 </button>
-                <AchIcon a={a} />
-                <div className="min-w-0">
-                  <div className="ach-n">
-                    {a.name}
-                    {a.type === "DLC" ? <span className="mk tag">DLC</span> : null}
-                    {a.rarityPct != null && a.rarityPct < RARE_UNDER ? (
-                      <span className="mk rare" title={`Under ${RARE_UNDER}% of players have it`}>
-                        <Icon icon={Gem} />
-                        Rare
-                      </span>
-                    ) : null}
-                  </div>
-                  <div className="dw-note">
-                    {a.status}
-                    {a.unlockedOn ? ` on ${niceDate(a.unlockedOn)}` : ""}
-                    {a.rarityPct != null ? ` · ${a.rarityPct}% of players` : ""}
-                    {a.description ? ` · ${a.description}` : ""}
-                  </div>
-                </div>
-              </li>
-            ))}
-          </ul>
+              ))}
+            </div>
+            <label className="tg-q">
+              <Icon icon={Search} />
+              <input className="inp" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search achievements" aria-label="Search achievements" autoComplete="off" />
+            </label>
+          </div>
+          {filter === "all" && !q.trim() ? (
+            <>
+              <Section id="going" title="Going for" count={sections.going.length} note={counts.going ? `${counts.targetsDone} of ${counts.going} done` : undefined}
+                action={counts.going ? <button type="button" className="btn ghost sm" disabled={tg.busy} onClick={() => void tg.setGameTargets(g.id, { target: false }, "Cleared {n} targets.")}>Clear targets</button> : undefined}>
+                {sections.going.length ? rows(sections.going) : <p className="dw-note tg-empty">Nothing yet. Press the star on an achievement to go for it.</p>}
+              </Section>
+              <Section id="locked" title="Locked" count={sections.locked.length}
+                action={sections.locked.length ? <button type="button" className="btn ghost sm" disabled={tg.busy} onClick={() => void tg.setGameTargets(g.id, { target: true, onlyLocked: true }, "Going for {n} more.")}>Go for all locked</button> : undefined}>
+                {sections.locked.length ? rows(sections.locked) : <p className="dw-note tg-empty">No other locked achievements.</p>}
+              </Section>
+              <Section id="unlocked" title="Unlocked" count={sections.unlocked.length}>
+                {sections.unlocked.length ? rows(sections.unlocked) : <p className="dw-note tg-empty">Nothing unlocked yet.</p>}
+              </Section>
+            </>
+          ) : shown.length ? (
+            rows(shown)
+          ) : (
+            <p className="dw-note tg-empty">{q.trim() ? "Nothing matches that search." : filter === "going" ? "No targets yet. Press the star on an achievement to go for it." : "Nothing here."}</p>
+          )}
         </>
       ) : (
         <EmptyState title="No achievements tracked">Add the ones you're chasing below.</EmptyState>

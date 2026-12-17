@@ -242,6 +242,8 @@ const achievementRow = z.object({
   steamApiName: text.optional(),
   iconUrl: text.optional(),
   iconGrayUrl: text.optional(),
+  target: z.boolean().optional(),
+  targetedAt: ts.nullable().optional(),
   ...stamps,
 });
 

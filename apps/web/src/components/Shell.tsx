@@ -8,6 +8,8 @@ import { SECTIONS, hueVars, type Section } from "../lib/nav.ts";
 import { useCounts } from "../lib/queries.ts";
 import { setRail, toggleTheme, useRail, useTheme } from "../lib/theme.ts";
 import { CommandPalette, prefetchPaletteGames } from "./CommandPalette.tsx";
+import { ContextMenuHost } from "./contextmenu/ContextMenu.tsx";
+import { AddGameHost } from "./editor/AddGameHost.tsx";
 import { GameDrawer } from "./GameDrawer.tsx";
 import { Menu } from "./Menu.tsx";
 import { NotificationBell } from "./NotificationBell.tsx";
@@ -166,6 +168,8 @@ export function Shell() {
       <CommandPalette open={palette} onClose={() => setPalette(false)} onShortcuts={() => setShortcuts(true)} />
       <ShortcutsOverlay open={shortcuts} onClose={() => setShortcuts(false)} />
       {gameId != null ? <GameDrawer gameId={gameId} onClose={close} /> : null}
+      <AddGameHost />
+      <ContextMenuHost />
       <Toaster />
     </div>
   );

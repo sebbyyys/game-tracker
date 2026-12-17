@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { RECOMMEND, type Recommend } from "@gt/core";
+import type { Recommend } from "@gt/core";
 import { actions, useRunAction } from "../../lib/actions.ts";
 import { useDurationField } from "../../lib/duration-field.ts";
 import type { Playthrough } from "../../lib/types.ts";
 import { Dialog } from "../Dialog.tsx";
 import { DurationField } from "../DurationField.tsx";
+import { RecommendPicker, ScorePicker } from "../editor/controls.tsx";
+import { useEditGame } from "../editor/store.ts";
 import { GameSub, type DialogGame } from "./shared.tsx";
 
 const FLOURISH_MS = 560;
@@ -36,6 +38,7 @@ export function MarkCompleteDialog({
   const [recommend, setRecommend] = useState<Recommend | null>(null);
   const [notes, setNotes] = useState("");
   const { run, busy } = useRunAction();
+  const editGame = useEditGame();
   const [done, setDone] = useState(false);
   const timer = useRef<number>(0);
   useEffect(() => () => window.clearTimeout(timer.current), []);
@@ -71,6 +74,17 @@ export function MarkCompleteDialog({
       }}
       footer={
         <>
+          <button
+            type="button"
+            className="btn left"
+            disabled={done}
+            onClick={() => {
+              onClose();
+              editGame(game.id, "play");
+            }}
+          >
+            More details
+          </button>
           <button type="button" className="btn" onClick={onClose}>
             Cancel
           </button>
@@ -92,29 +106,10 @@ export function MarkCompleteDialog({
         </div>
         <DurationField label="Hours played" field={played} />
         <div className="field span2">
-          <span className="lbl" id="score-l">
-            Score
-          </span>
-          <div className="seg-ctl lg act-seg act-score" role="group" aria-labelledby="score-l">
-            {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
-              <button type="button" key={n} aria-pressed={score === n} onClick={() => setScore(score === n ? null : n)} className="num">
-                {n}
-              </button>
-            ))}
-          </div>
-          <span className="hint">Out of 10. Leave empty if you'd rather not score it.</span>
+          <ScorePicker labelId="score-l" value={score} onChange={setScore} />
         </div>
         <div className="field">
-          <span className="lbl" id="rec-l">
-            Recommend
-          </span>
-          <div className="seg-ctl lg act-seg" role="group" aria-labelledby="rec-l">
-            {RECOMMEND.map((r) => (
-              <button type="button" key={r} aria-pressed={recommend === r} onClick={() => setRecommend(recommend === r ? null : r)}>
-                {r}
-              </button>
-            ))}
-          </div>
+          <RecommendPicker labelId="rec-l" value={recommend} onChange={setRecommend} />
         </div>
         <div className="field act-check">
           <label className="check">

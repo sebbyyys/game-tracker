@@ -1,5 +1,5 @@
 /**
- * The Platform combobox (Add game dialog, drawer Details): click opens the whole list, typing filters, the keyboard picks,
+ * The Platform combobox (Add game dialog, drawer Edit tab): click opens the whole list, typing filters, the keyboard picks,
  * free text is kept, Escape closes the list but not the dialog. Nothing is saved: dialogs are cancelled, the drawer is left unchanged.
  */
 import { expect, test } from "@playwright/test";
@@ -63,12 +63,12 @@ test("Add game: platform list opens, filters, picks by keyboard, keeps custom te
   await expect(dlg).toBeHidden();
 });
 
-test("Drawer Details: platform list opens", async ({ page }) => {
+test("Drawer Edit tab: platform list opens", async ({ page }) => {
   const games = await (await page.request.get("api/games?status=backlog&limit=1")).json();
   const g = games[0] ?? games.items?.[0];
   await page.goto(`backlog?game=${g.id}`);
   const drawer = page.getByRole("dialog").last();
-  await drawer.getByRole("tab", { name: "Details" }).click();
+  await drawer.getByRole("tab", { name: "Edit" }).click();
   const plat = drawer.getByLabel("Platform");
   await plat.click();
   const list = page.getByRole("listbox", { name: "Options" });

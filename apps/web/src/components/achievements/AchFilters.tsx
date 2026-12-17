@@ -1,10 +1,11 @@
-import { History, LayoutGrid, LayoutList, Search, X } from "lucide-react";
+import { Crosshair, History, LayoutGrid, LayoutList, Search, X } from "lucide-react";
 import { Select } from "../Select.tsx";
 import { Button, Icon } from "../ui.tsx";
 import "../../styles/views.css";
 import type { AchFilters, AchSort, AchView, StatusFilter, TypeFilter } from "./achViews.ts";
 
 const VIEWS: [AchView, string, typeof LayoutList][] = [
+  ["hunting", "Hunting", Crosshair],
   ["game", "By game", LayoutList],
   ["grid", "Grid", LayoutGrid],
   ["timeline", "Timeline", History],

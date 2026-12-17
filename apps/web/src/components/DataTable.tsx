@@ -130,11 +130,13 @@ interface RowProps<T> {
   onRowClick: (row: T, e: MouseEvent<HTMLElement>) => void;
   /** Rows that open something start loading it on hover or focus. */
   warm: boolean;
+  /** The game this row is about (for the right-click menu). */
+  gid?: number;
 }
 
-const Row = memo(function Row<T>({ r, id, isSel, isActive, ri, selectable, metas, className, onToggle, onRowClick, warm }: RowProps<T>) {
+const Row = memo(function Row<T>({ r, id, isSel, isActive, ri, selectable, metas, className, onToggle, onRowClick, warm, gid }: RowProps<T>) {
   return (
-    <tr data-id={id} aria-rowindex={ri} className={`${isSel ? "is-sel " : ""}${isActive ? "is-kb " : ""}${className}`} aria-selected={selectable ? isSel : undefined} onClick={(e) => onRowClick(r, e)} onPointerEnter={warm ? preloadGameDrawer : undefined} onFocus={warm ? preloadGameDrawer : undefined}>
+    <tr data-id={id} data-game-id={gid} aria-rowindex={ri} className={`${isSel ? "is-sel " : ""}${isActive ? "is-kb " : ""}${className}`} aria-selected={selectable ? isSel : undefined} onClick={(e) => onRowClick(r, e)} onPointerEnter={warm ? preloadGameDrawer : undefined} onFocus={warm ? preloadGameDrawer : undefined}>
       {selectable ? (
         <td className="fz c0" style={C0_STYLE}>
           <input type="checkbox" className="cb" checked={isSel} onChange={() => onToggle(id)} aria-label="Select row" />
@@ -160,11 +162,12 @@ interface CardProps<T> {
   onRowClick: (row: T, e: MouseEvent<HTMLElement>) => void;
   open: (row: T) => void;
   warm: boolean;
+  gid?: number;
 }
 
-const CardRow = memo(function CardRow<T>({ r, id, isSel, selectable, card, className, onToggle, onRowClick, open, warm }: CardProps<T>) {
+const CardRow = memo(function CardRow<T>({ r, id, isSel, selectable, card, className, onToggle, onRowClick, open, warm, gid }: CardProps<T>) {
   return (
-    <li className={`cr${isSel ? " is-sel" : ""}${selectable ? " selectable" : ""} ${className}`} data-id={id} onClick={(e) => onRowClick(r, e)} onPointerEnter={warm ? preloadGameDrawer : undefined} onFocus={warm ? preloadGameDrawer : undefined}>
+    <li className={`cr${isSel ? " is-sel" : ""}${selectable ? " selectable" : ""} ${className}`} data-id={id} data-game-id={gid} onClick={(e) => onRowClick(r, e)} onPointerEnter={warm ? preloadGameDrawer : undefined} onFocus={warm ? preloadGameDrawer : undefined}>
       {selectable ? (
         <label className="cr-chk">
           <input type="checkbox" className="cb" checked={isSel} onChange={() => onToggle(id)} aria-label="Select row" />
@@ -179,6 +182,7 @@ export function DataTable<T>({
   rows,
   columns,
   getId,
+  gameId,
   label,
   selectable = false,
   onOpen,
@@ -208,6 +212,8 @@ export function DataTable<T>({
   rows: T[];
   columns: Column<T>[];
   getId: (row: T) => number | string;
+  /** The game each row is about, when `getId` is not the game id. Rows carry it as data-game-id for the right-click menu. */
+  gameId?: (row: T) => number | undefined;
   label: string;
   selectable?: boolean;
   onOpen?: (row: T) => void;
@@ -511,6 +517,7 @@ export function DataTable<T>({
     setSort((s) => (s?.id !== c.id ? { id: c.id, desc: c.align === "right" } : s.desc === (c.align === "right") ? { id: c.id, desc: !s.desc } : undefined));
 
   const rowKey = (r: T) => latest.current.getId(r);
+  const gidOf = (r: T) => gameId?.(r);
   const groupHead = (key: string, count: number, Tag: "th" | "div", span?: number) => {
     const shut = groups!.collapsed.has(key);
     const btn = (
@@ -575,15 +582,16 @@ export function DataTable<T>({
                       <section key={sec.key} className="gl-sec" aria-label={String(sec.key)}>
                         {groupHead(sec.key, sec.rows.length, "div")}
                         {groups!.collapsed.has(sec.key) ? null : (
-                          <Gallery<T> {...gallery} items={sec.rows} getId={getId} label={`${label}: ${sec.key}`} onOpen={onOpen} selectable={selectable} selectedIds={selectedIds} onToggle={onToggle} scroll="page" />
+                          <Gallery<T> {...gallery} gameId={gameId} items={sec.rows} getId={getId} label={`${label}: ${sec.key}`} onOpen={onOpen} selectable={selectable} selectedIds={selectedIds} onToggle={onToggle} scroll="page" />
                         )}
                       </section>
                     ))}
-              {loading ? <Gallery<T> {...gallery} items={[]} getId={getId} label={label} loading skeletonCount={Math.min(skeletonRows, 24)} scroll="page" /> : null}
+              {loading ? <Gallery<T> {...gallery} gameId={gameId} items={[]} getId={getId} label={label} loading skeletonCount={Math.min(skeletonRows, 24)} scroll="page" /> : null}
             </div>
           ) : galleryOn ? (
             <Gallery<T>
               {...gallery}
+              gameId={gameId}
               items={visible}
               getId={getId}
               label={label}
@@ -612,7 +620,7 @@ export function DataTable<T>({
                   ? <li className="cl-empty">{empty ?? "Nothing matches these filters."}</li>
                   : visible.map((r) => {
                       const id = rowKey(r);
-                      return <CardRow<T> key={id} r={r} id={id} isSel={selectedIds.has(id)} selectable={selectable} card={card!} className={rowCls(r)} onToggle={onToggle} onRowClick={onRowClick} open={open} warm={warm} />;
+                      return <CardRow<T> key={id} r={r} id={id} isSel={selectedIds.has(id)} selectable={selectable} card={card!} className={rowCls(r)} onToggle={onToggle} onRowClick={onRowClick} open={open} warm={warm} gid={gidOf(r)} />;
                     })}
             </ul>
           )}
@@ -724,7 +732,7 @@ export function DataTable<T>({
                   const span0 = shownColumns.length + (selectable ? 1 : 0);
                   const rowOf = (r: T, i: number, ri?: number): ReactNode[] => {
                     const id = rowKey(r);
-                    const node = <Row<T> key={id} r={r} id={id} ri={ri} isSel={selectedIds.has(id)} isActive={i === active} selectable={selectable} metas={metas} className={rowCls(r)} onToggle={onToggle} onRowClick={onRowClick} warm={warm} />;
+                    const node = <Row<T> key={id} r={r} id={id} ri={ri} isSel={selectedIds.has(id)} isActive={i === active} selectable={selectable} metas={metas} className={rowCls(r)} onToggle={onToggle} onRowClick={onRowClick} warm={warm} gid={gidOf(r)} />;
                     const more = expanded?.(r);
                     return more ? [node, <tr className="xrow" key={`x-${id}`}><td colSpan={span0}>{more}</td></tr>] : [node];
                   };
@@ -750,7 +758,7 @@ export function DataTable<T>({
                   for (let i = from; i < to; i++) {
                     const r = visible[i]!;
                     const id = rowKey(r);
-                    out.push(<Row<T> key={id} r={r} id={id} ri={windowed ? i + 2 : undefined} isSel={selectedIds.has(id)} isActive={i === active} selectable={selectable} metas={metas} className={rowCls(r)} onToggle={onToggle} onRowClick={onRowClick} warm={warm} />);
+                    out.push(<Row<T> key={id} r={r} id={id} ri={windowed ? i + 2 : undefined} isSel={selectedIds.has(id)} isActive={i === active} selectable={selectable} metas={metas} className={rowCls(r)} onToggle={onToggle} onRowClick={onRowClick} warm={warm} gid={gidOf(r)} />);
                   }
                   if (bottom > 0) out.push(<tr className="vs" key="vs-bottom" aria-hidden="true"><td colSpan={span} style={{ height: bottom }} /></tr>);
                   return out;

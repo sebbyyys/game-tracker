@@ -7,9 +7,9 @@ import { STATUS_HUE, STATUS_LABEL } from "../../lib/nav.ts";
 import { useBacklog, useCompleted, useEnrich, useGame, usePlaying } from "../../lib/queries.ts";
 import "../../styles/drawer-body.css";
 import { AddTime } from "../actions/AddTime.tsx";
-import { EditPlaythroughDialog } from "../actions/EditPlaythroughDialog.tsx";
 import { MarkCompleteDialog } from "../actions/MarkCompleteDialog.tsx";
 import { StartPlayingDialog } from "../actions/StartPlayingDialog.tsx";
+import { clearEditIntent, useEditIntent, type EditorSection } from "../editor/store.ts";
 import { GameArt } from "../GameArt.tsx";
 import { Menu, MenuOpt } from "../Menu.tsx";
 import { Icon, Pill, Skeleton } from "../ui.tsx";
@@ -21,19 +21,19 @@ import { CloseBtn, DrawerSkeleton } from "./Skeleton.tsx";
 type TabProps = { d: DrawerData };
 // Everything but Overview loads on demand, so opening a game only pays for the tab you look at.
 const loaders = {
-  review: () => import("./ReviewTab.tsx").then((m) => ({ default: m.ReviewTab as ComponentType<TabProps> })),
+  edit: () => import("../editor/GameEditor.tsx").then((m) => ({ default: m.GameEditor as ComponentType<EditProps> })),
   history: () => import("./HistoryTab.tsx").then((m) => ({ default: m.HistoryTab as ComponentType<TabProps> })),
   achievements: () => import("./AchievementsTab.tsx").then((m) => ({ default: m.AchievementsTab as ComponentType<TabProps> })),
-  details: () => import("./DetailsTab.tsx").then((m) => ({ default: m.DetailsTab as ComponentType<TabProps> })),
 };
-const LazyTabs = { review: lazy(loaders.review), history: lazy(loaders.history), achievements: lazy(loaders.achievements), details: lazy(loaders.details) };
+const LazyTabs = { history: lazy(loaders.history), achievements: lazy(loaders.achievements) };
+const LazyEdit = lazy(loaders.edit);
+type EditProps = { d: DrawerData; section: EditorSection | null; nonce?: number; onOpenAchievements: () => void };
 
 const TABS = [
   ["overview", "Overview"],
-  ["review", "Your review"],
+  ["edit", "Edit"],
   ["history", "Play history"],
   ["achievements", "Achievements"],
-  ["details", "Details"],
 ] as const;
 type TabId = (typeof TABS)[number][0];
 
@@ -48,6 +48,23 @@ export default function DrawerPanel({ gameId, onClose, titleId }: { gameId: numb
 
   // Reset to Overview when another game is opened.
   useEffect(() => setTab("overview"), [gameId]);
+
+  // An "Edit" button elsewhere (Now playing, the editor links) asks for the Edit tab at a section.
+  const intent = useEditIntent(gameId);
+  const [editAt, setEditAt] = useState<{ section: EditorSection | null; n: number }>({ section: null, n: 0 });
+  useEffect(() => {
+    if (!intent) return;
+    if (intent.section === "achievements") setTab("achievements");
+    else {
+      setEditAt({ section: intent.section, n: intent.n });
+      setTab("edit");
+    }
+    clearEditIntent();
+  }, [intent]);
+  const editSection = (section: EditorSection) => {
+    setEditAt((a) => ({ section, n: a.n + 1 }));
+    setTab("edit");
+  };
 
   const data: DrawerData | null = useMemo(() => {
     const detail = game.data;
@@ -114,7 +131,7 @@ export default function DrawerPanel({ gameId, onClose, titleId }: { gameId: numb
 
   const g = data.game;
   const hasArt = g.artKinds.length > 0;
-  const Tab = tab === "overview" ? null : LazyTabs[tab];
+  const Tab = tab === "overview" || tab === "edit" ? null : LazyTabs[tab];
   return (
     <ArtScope game={g}>
       <div className="dw-scroll">
@@ -127,7 +144,7 @@ export default function DrawerPanel({ gameId, onClose, titleId }: { gameId: numb
             <Meta d={data} />
           </div>
         </div>
-        <Actions d={data} onClose={onClose} />
+        <Actions d={data} onClose={onClose} onEdit={editSection} />
         <div className="dw-tabs" role="tablist" aria-label="Game details" onKeyDown={onTabKey}>
           {TABS.map(([id, label]) => (
             <button
@@ -149,7 +166,11 @@ export default function DrawerPanel({ gameId, onClose, titleId }: { gameId: numb
         <div className="dw-body">
           <Backdrop game={g} />
           <div className="dw-pane" role="tabpanel" id={`dwp-${tab}`} aria-labelledby={`dwt-${tab}`} tabIndex={0} aria-busy={viewsLoading} key={tab}>
-            {Tab ? (
+            {tab === "edit" ? (
+              <Suspense fallback={<Skeleton rows={5} height={40} />}>
+                <LazyEdit d={data} section={editAt.section} nonce={editAt.n} onOpenAchievements={() => setTab("achievements")} />
+              </Suspense>
+            ) : Tab ? (
               <Suspense fallback={<Skeleton rows={5} height={40} />}>
                 <Tab d={data} />
               </Suspense>
@@ -196,10 +217,10 @@ function Meta({ d }: { d: DrawerData }) {
 }
 
 /** The primary action for the game's status, then the secondary ones. */
-function Actions({ d, onClose }: { d: DrawerData; onClose: () => void }) {
+function Actions({ d, onClose, onEdit }: { d: DrawerData; onClose: () => void; onEdit: (s: EditorSection) => void }) {
   const g = d.game;
   const { run } = useRunAction();
-  const [dlg, setDlg] = useState<"start" | "complete" | "edit" | null>(null);
+  const [dlg, setDlg] = useState<"start" | "complete" | null>(null);
   const [more, setMore] = useState(false);
   const moreRef = useRef<HTMLButtonElement>(null);
   const play = d.playing?.playthrough ?? d.active;
@@ -231,16 +252,16 @@ function Actions({ d, onClose }: { d: DrawerData; onClose: () => void }) {
         More
       </button>
       <Menu anchor={moreRef.current} open={more} onClose={() => setMore(false)} label="More actions" align="end">
+        <MenuOpt
+          onSelect={() => {
+            setMore(false);
+            onEdit(g.status === "playing" ? "play" : "game");
+          }}
+        >
+          <Icon icon={Pencil} /> {g.status === "playing" ? "Edit play details" : "Edit game"}
+        </MenuOpt>
         {g.status === "playing" && play ? (
           <>
-            <MenuOpt
-              onSelect={() => {
-                setMore(false);
-                setDlg("edit");
-              }}
-            >
-              <Icon icon={Pencil} /> Edit playthrough
-            </MenuOpt>
             <MenuOpt
               onSelect={() => {
                 setMore(false);
@@ -262,7 +283,6 @@ function Actions({ d, onClose }: { d: DrawerData; onClose: () => void }) {
       </Menu>
       {dlg === "start" ? <StartPlayingDialog game={g} onClose={() => setDlg(null)} /> : null}
       {dlg === "complete" ? <MarkCompleteDialog game={g} playthrough={play} today={d.today} onClose={() => setDlg(null)} /> : null}
-      {dlg === "edit" && play ? <EditPlaythroughDialog game={g} playthrough={play} today={d.today} onClose={() => setDlg(null)} /> : null}
     </div>
   );
 }

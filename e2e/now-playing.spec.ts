@@ -19,6 +19,13 @@ const view = async (page: Page) => (await (await page.request.get("api/views/pla
 const counts = async (page: Page) => (await (await page.request.get("api/counts")).json()) as { backlog: number; playing: number; completed: number };
 const playedKey = (r: Row) => JSON.stringify([r.playthrough.id, r.playthrough.startedOn, r.playthrough.onHold, r.playthrough.playedMin, r.playthrough.hltbMainMin, r.playthrough.hltbExtraMin, r.playthrough.hltb100Min, r.playthrough.target]);
 
+/** Other spec files save the whole settings document in parallel and can write back a stale "Show time left: off"; start each test from on. */
+async function timeLeftOn(page: Page) {
+  const s = (await (await page.request.get("api/settings")).json()) as { playing?: { showTimeLeft?: boolean } };
+  if (s.playing?.showTimeLeft === true) return;
+  await page.request.put("api/settings", { headers: { "x-gt-client": "1", "content-type": "application/json" }, data: { ...s, playing: { ...s.playing, showTimeLeft: true } } });
+}
+
 let before: { counts: Awaited<ReturnType<typeof counts>>; playing: string[]; settings: unknown };
 const undo: number[] = [];
 
@@ -42,6 +49,7 @@ test.beforeEach(async ({ page }) => {
     await page.getByRole("button", { name: "Sign in" }).click();
     await expect(page.getByRole("heading", { name: "Dashboard", level: 1 })).toBeVisible();
   }
+  await timeLeftOn(page);
   if (!before) before = { counts: await counts(page), playing: (await view(page)).rows.map(playedKey), settings: (await (await page.request.get("api/settings")).json()).playing };
 });
 

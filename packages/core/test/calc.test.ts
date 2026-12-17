@@ -124,6 +124,8 @@ function ach(over: Partial<Achievement> = {}): Achievement {
     rarityPct: null,
     notes: null,
     steamApiName: null,
+    target: false,
+    targetedAt: null,
     ...over,
   };
 }

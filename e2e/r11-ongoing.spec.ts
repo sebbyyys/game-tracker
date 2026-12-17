@@ -9,6 +9,13 @@ test.describe.configure({ mode: "serial" });
 
 const H = { "x-gt-client": "1" };
 const undo: number[] = [];
+
+/** Other spec files save the whole settings document in parallel and can write back a stale "Show time left: off"; start each test from on. */
+async function timeLeftOn(page: Page) {
+  const s = (await (await page.request.get("api/settings")).json()) as { playing?: { showTimeLeft?: boolean } };
+  if (s.playing?.showTimeLeft === true) return;
+  await page.request.put("api/settings", { headers: { "x-gt-client": "1", "content-type": "application/json" }, data: { ...s, playing: { ...s.playing, showTimeLeft: true } } });
+}
 let before: { backlog: number; playing: number; completed: number };
 
 test.beforeEach(async ({ page }) => {
@@ -22,6 +29,7 @@ test.beforeEach(async ({ page }) => {
       /* not JSON */
     }
   });
+  await timeLeftOn(page);
   await page.goto("./");
   const status = await (await page.request.get("api/auth/status")).json();
   if (status.authMode === "password" && !status.signedIn) {
@@ -52,7 +60,7 @@ test("mark a backlog game ongoing from the drawer, see the badge and the filter,
   const g = (await backlog(page)).rows.find((r) => !r.game.ongoing)!.game;
   await page.goto(`backlog?game=${g.id}`);
   const drawer = page.getByRole("dialog").or(page.getByRole("complementary")).first();
-  await page.getByRole("tab", { name: "Details" }).click();
+  await page.getByRole("tab", { name: "Edit" }).click();
   const sw = page.getByRole("switch", { name: "Ongoing game" });
   await expect(page.getByText("Games you play without an end, like Overwatch. Left out of backlog totals and Pick for tonight.")).toBeVisible();
   await expect(sw).not.toBeChecked();
@@ -75,7 +83,7 @@ test("mark a backlog game ongoing from the drawer, see the badge and the filter,
 
   // Undo through the toast on the page, then the badge is gone.
   await page.goto(`backlog?game=${g.id}`);
-  await page.getByRole("tab", { name: "Details" }).click();
+  await page.getByRole("tab", { name: "Edit" }).click();
   await page.getByRole("switch", { name: "Ongoing game" }).click();
   await expect(page.getByRole("switch", { name: "Ongoing game" })).not.toBeChecked();
   expect((await backlog(page)).rows.find((r) => r.game.id === g.id)!.game.ongoing).toBe(false);

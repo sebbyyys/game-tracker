@@ -67,14 +67,20 @@ test("nav reaches the wishlist and lists every wishlist game", async ({ page }) 
   await expect(page.getByText(`${items.length} games`).first()).toBeVisible();
   await expect(page.getByRole("columnheader", { name: /Price/ })).toBeVisible();
 
-  // The search palette: "Add to wishlist" lands here with the search focused.
+  // The search palette's "Add game" opens the Add game editor; on the Wishlist page it starts on Wishlist.
+  await page.getByRole("combobox", { name: "Search for a game to add" }).waitFor();
+  await page.getByRole("button", { name: "Add game", exact: true }).first().click();
+  const addSheet = page.getByRole("dialog", { name: "Add game" });
+  await expect(addSheet.getByRole("button", { name: "Wishlist", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Escape");
+  await expect(addSheet).toBeHidden();
   await page.goto("backlog");
   await expect(page.getByRole("heading", { name: "Backlog", level: 1 })).toBeVisible();
   await page.locator("aside").getByRole("button", { name: /^Search/ }).click();
-  await page.getByRole("combobox", { name: "Search", exact: true }).fill("add to wish");
-  await page.getByRole("option", { name: /Add to wishlist/ }).click();
-  await expect(page).toHaveURL(/\/wishlist/);
-  await expect(searchBox(page)).toBeFocused();
+  await page.getByRole("combobox", { name: "Search", exact: true }).fill("add game");
+  await page.getByRole("option", { name: "Add game", exact: true }).click();
+  await expect(addSheet).toBeVisible();
+  await page.keyboard.press("Escape");
 
   // A wishlist game's drawer carries its price.
   await page.goto(`wishlist?game=${items[0]!.id}`);

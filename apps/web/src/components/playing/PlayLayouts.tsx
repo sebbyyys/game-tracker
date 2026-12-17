@@ -49,7 +49,7 @@ function ListRow({ item, props, focusMe, clearFocus }: { item: PlayingItem; prop
     }
   }, [focusMe, clearFocus]);
   return (
-    <article className={`pl-item${open ? " open" : ""}${r.onHold ? " held" : ""}`} aria-label={r.title} data-pt={id}>
+    <article className={`pl-item${open ? " open" : ""}${r.onHold ? " held" : ""}`} aria-label={r.title} data-pt={id} data-game-id={r.gameId}>
       <div className="pl-row">
         <button ref={head} type="button" className={`pl-head${showLeft ? "" : " nl"}`} aria-expanded={open} aria-controls={`pl-ed-${id}`} onClick={() => props.setOpen(open ? null : id)}>
           <GameArt game={item.game} w={96} />
@@ -150,7 +150,7 @@ export function PanesLayout(props: LayoutProps) {
     const on = sel.row.playthroughId === r.playthroughId;
     const showLeft = props.showLeft && !i.game.ongoing;
     return (
-      <button key={r.playthroughId} type="button" className={`pp-item${on ? " on" : ""}${r.onHold ? " held" : ""}`} data-pt={r.playthroughId} aria-current={on ? "true" : undefined} onClick={() => props.setOpen(r.playthroughId)}>
+      <button key={r.playthroughId} type="button" className={`pp-item${on ? " on" : ""}${r.onHold ? " held" : ""}`} data-pt={r.playthroughId} data-game-id={r.gameId} aria-current={on ? "true" : undefined} onClick={() => props.setOpen(r.playthroughId)}>
         <span className="pp-title">
           {r.title}
           {i.game.ongoing ? <OngoingTag /> : null}
@@ -247,7 +247,7 @@ function Card({ item, props, open }: { item: PlayingItem; props: LayoutProps; op
   };
   const showBack = phase === "back" || phase === "backout";
   return (
-    <article className={`pc${showBack ? " flipped" : ""}${r.onHold ? " held" : ""}`} data-phase={phase} data-anim={animate.current ? "1" : undefined} data-pt={id} aria-label={r.title}>
+    <article className={`pc${showBack ? " flipped" : ""}${r.onHold ? " held" : ""}`} data-phase={phase} data-anim={animate.current ? "1" : undefined} data-pt={id} data-game-id={r.gameId} aria-label={r.title}>
       {!showBack ? (
         <div className="pc-front" onAnimationEnd={next}>
           <button ref={face} type="button" className="pc-face" aria-label={`Edit ${r.title}`} aria-expanded={open} onClick={() => props.setOpen(id)}>

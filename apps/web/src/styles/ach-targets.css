@@ -1,0 +1,96 @@
+/* Achievement targets ("Going for"): the drawer list, the Hunting view and the targets preview.
+   Unlocked = filled accent badge with a check; locked = outlined badge with a lock and a muted icon. Never colour alone. */
+
+/* Rows */
+.dw-ach.tg-list { gap: 0; align-items: stretch; }
+.dw-ach.tg-list li.tg-row { display: grid; grid-template-columns: 28px auto minmax(0, 1fr) 36px; align-items: center; gap: var(--s-3); padding: var(--s-2) var(--s-1); border-top: 1px solid var(--line); }
+.dw-ach.tg-list li.tg-row:first-child { border-top: 0; }
+.tg-row .ach-ico, .tg-row .tg-ph { width: 36px; height: 36px; }
+.tg-row .tg-ph svg.i { width: 18px; height: 18px; }
+.tg-row.compact .ach-ico, .tg-row.compact .tg-ph { width: 28px; height: 28px; }
+.tg-state { width: 26px; height: 26px; flex: none; display: grid; place-items: center; border-radius: 50%; border: 1.5px solid var(--line3); background: none; color: var(--text3); padding: 0; }
+.tg-state svg.i { width: 14px; height: 14px; }
+button.tg-state:hover { background: var(--inset); color: var(--text); border-color: var(--text2); }
+button.tg-state:focus-visible, .tg-star:focus-visible, .tg-chip:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.dw-ach li.tg-row.on .tg-state, .tg-row.on .tg-state { background: var(--h-goal); border-color: var(--h-goal); color: var(--on-btn, #171717); }
+.tg-row.on .tg-state svg.i { stroke-width: 3; }
+.tg-row.locked .ach-ico, .tg-row.locked .tg-ph { opacity: .55; filter: grayscale(1); }
+.tg-row.locked .tg-t { color: var(--text2); }
+.tg-body { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.tg-name { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-2); font-weight: 500; font-size: var(--fs-body); line-height: 1.3; }
+.tg-meta { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-3); font-size: var(--fs-xs); color: var(--text2); }
+.tg-st { font-weight: 600; color: var(--text); }
+.tg-row.locked .tg-st { color: var(--text2); }
+.tg-desc { font-size: var(--fs-xs); color: var(--text3); line-height: 1.4; }
+.mk.tg-done { background: var(--t-done, var(--t-goal)); color: var(--text); }
+.tg-star { position: relative; width: 32px; height: 32px; flex: none; display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--r-ctl); background: none; color: var(--text3); cursor: pointer; }
+.tg-star::after { content: ""; position: absolute; inset: -6px; }
+.tg-star:hover { background: var(--hover); color: var(--text); }
+.tg-star svg.i { width: 18px; height: 18px; }
+.tg-star[aria-pressed="true"] { color: var(--star, var(--h-goal)); }
+.tg-star[aria-pressed="true"] svg.i { fill: currentColor; }
+.tg-row.target { background: color-mix(in srgb, var(--h-goal) 7%, transparent); border-radius: var(--r-ctl); }
+
+/* Drawer: progress, chips, search, sections */
+.tg-progress { margin: 0; }
+.tg-bar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-3); }
+.tg-chips { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.tg-chip { height: 30px; display: inline-flex; align-items: center; gap: var(--s-2); padding: 0 var(--s-3); border: 1px solid var(--line3); border-radius: 999px; background: none; color: var(--text2); font: inherit; font-size: var(--fs-sm); cursor: pointer; }
+.tg-chip b { font-weight: 600; color: var(--text); }
+.tg-chip:hover { background: var(--hover); color: var(--text); }
+.tg-chip[aria-pressed="true"] { background: var(--t-goal); border-color: var(--h-goal); color: var(--text); }
+.tg-q { position: relative; flex: 1 1 160px; min-width: 140px; display: block; }
+.tg-q svg.i { position: absolute; left: var(--s-3); top: 50%; translate: 0 -50%; color: var(--text3); pointer-events: none; width: 16px; height: 16px; }
+.tg-q .inp { padding-left: 34px; width: 100%; }
+.tg-sec { display: flex; flex-direction: column; gap: var(--s-1); }
+.tg-sec-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-2) var(--s-3); min-height: 32px; }
+.tg-sec-head .dw-h3 { margin: 0; color: var(--text); font-size: var(--fs-body); }
+.tg-count { color: var(--text3); font-weight: 500; margin-left: 2px; }
+.tg-sec-act { margin-left: auto; }
+.tg-sec-act .btn, .tgp .btn { display: inline-flex; grid-template-columns: none; column-gap: 0; align-items: center; justify-content: center; gap: var(--s-2); }
+.tg-sec-going .dw-h3 { display: inline-flex; align-items: center; }
+.tg-empty { margin: 0; padding: var(--s-2) 0; }
+
+/* Hunting view */
+.tg-hunt { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(520px, 100%), 1fr)); gap: var(--gap); align-items: start; }
+.tg-hhead { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(80px, 140px); align-items: center; gap: var(--s-3); padding: var(--s-3) var(--pad-panel); border-bottom: 1px solid var(--line); }
+.tg-hart { width: 64px; aspect-ratio: 460 / 215; border-radius: var(--r-sm); overflow: hidden; flex: none; }
+.tg-htitle { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tg-htitle .rowlink { font: 600 var(--fs-h3)/1.25 var(--ui); text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tg-hgroup .tg-list { padding: var(--s-1) var(--s-3); }
+
+.tg-hunt .tg-row.target { background: none; }
+
+/* Targets preview */
+.tgp { display: flex; flex-direction: column; gap: var(--s-2); }
+.tgp p { margin: 0; }
+.tgp-top { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-3); }
+.tgp-head { font-size: var(--fs-body); }
+.tgp-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.tgp-row { display: flex; align-items: center; gap: var(--s-3); min-height: 40px; padding: var(--s-1) 0; border-top: 1px solid var(--line); }
+.tgp-row:first-child { border-top: 0; }
+.tgp-n { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
+.tgp-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-ui); font-weight: 500; }
+.tgp-r { font-size: var(--fs-xs); color: var(--text3); }
+.tgp-empty { align-items: flex-start; }
+
+@media (max-width: 760px) {
+  .dw-ach.tg-list li.tg-row { grid-template-columns: 28px auto minmax(0, 1fr) 40px; }
+  .tg-hunt { grid-template-columns: minmax(0, 1fr); }
+  .tg-hhead { grid-template-columns: auto minmax(0, 1fr); }
+  .tg-hhead .tg-hbar { grid-column: 1 / -1; }
+  .tg-hgroup .tg-list { padding: var(--s-1) var(--s-2); }
+  .tg-star { width: 40px; height: 40px; }
+  .tg-chip { height: 36px; }
+  .tg-q { flex-basis: 100%; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tg-star svg.i { transition: scale var(--dur-fast, 120ms) var(--ease-out); }
+  .tg-star:active svg.i { scale: .85; }
+}
+
+/* Midnight style: glassy rows and chips to match its panels. */
+html[data-style="midnight"] .tg-chip { border-color: var(--line2); }
+html[data-style="midnight"] .tg-chip[aria-pressed="true"] { background: color-mix(in srgb, var(--h-goal) 18%, transparent); }
+html[data-style="midnight"] .tg-row.target { background: color-mix(in srgb, var(--h-goal) 10%, transparent); }
+html[data-style="midnight"] .tg-hunt .tg-row.target { background: none; }

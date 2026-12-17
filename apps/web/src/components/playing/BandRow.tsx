@@ -3,7 +3,7 @@ import { useState } from "react";
 import { formatDuration } from "@gt/core";
 import { actions, useRunAction } from "../../lib/actions.ts";
 import { useGameDrawer } from "../../router.tsx";
-import { EditPlaythroughDialog } from "../actions/EditPlaythroughDialog.tsx";
+import { useEditGame } from "../editor/store.ts";
 import { MarkCompleteDialog } from "../actions/MarkCompleteDialog.tsx";
 import { Menu, MenuOpt } from "../Menu.tsx";
 import { GameArt, Icon, Skel } from "../ui.tsx";
@@ -26,13 +26,13 @@ export function BandRow({ item: raw, today, enter = false }: { item: PlayingItem
   const [menuOpen, setMenuOpen] = useState(false);
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
   const [completing, setCompleting] = useState(false);
-  const [editing, setEditing] = useState(false);
+  const editGame = useEditGame();
   const frac = r.progress ?? 0;
   const pct = Math.round(frac * 100);
   const note = quietNote(r, ongoing);
   const open = () => drawer.open(r.gameId);
   return (
-    <article className={`pr br${showLeft ? "" : " noleft"}${r.onHold ? " held" : ""}`} aria-label={r.title}>
+    <article className={`pr br${showLeft ? "" : " noleft"}${r.onHold ? " held" : ""}`} aria-label={r.title} data-game-id={r.gameId}>
       <button type="button" className="pr-art" tabIndex={-1} aria-hidden="true" onClick={open}>
         <GameArt game={item.game} w={96} />
       </button>
@@ -69,8 +69,8 @@ export function BandRow({ item: raw, today, enter = false }: { item: PlayingItem
           <MenuOpt onSelect={() => { setMenuOpen(false); setCompleting(true); }}>
             <Icon icon={Check} /> Mark complete
           </MenuOpt>
-          <MenuOpt onSelect={() => { setMenuOpen(false); setEditing(true); }}>
-            <Icon icon={Pencil} /> Edit playthrough
+          <MenuOpt onSelect={() => { setMenuOpen(false); editGame(r.gameId, "play"); }}>
+            <Icon icon={Pencil} /> Edit details
           </MenuOpt>
           <MenuOpt onSelect={() => { setMenuOpen(false); void run(() => actions.toBacklog(r.gameId), `${r.title} moved back to the backlog.`); }}>
             Move back to backlog
@@ -78,7 +78,6 @@ export function BandRow({ item: raw, today, enter = false }: { item: PlayingItem
         </Menu>
       </div>
       {completing ? <MarkCompleteDialog game={item.game} playthrough={item.playthrough} today={today} onClose={() => setCompleting(false)} /> : null}
-      {editing ? <EditPlaythroughDialog game={item.game} playthrough={item.playthrough} today={today} onClose={() => setEditing(false)} /> : null}
     </article>
   );
 }
