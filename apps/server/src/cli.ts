@@ -4,6 +4,8 @@
  *   DATABASE_URL=postgres://… node apps/server/src/cli.ts import-seed fixtures/seed-data.json [--replace] [--settings]
  *   DATABASE_URL=pglite://./data node apps/server/src/cli.ts import-sheet "Game Tracker.xlsx" [--replace]
  *   node apps/server/src/cli.ts hash-password            (reads the password from stdin, or prompts)
+ *   DATABASE_URL=postgres://… node apps/server/src/cli.ts reset-password <username>   (password from stdin, or prompts)
+ *   DATABASE_URL=postgres://… node apps/server/src/cli.ts create-user <username> [--display-name "Name"]
  *   node apps/server/src/cli.ts help
  */
 import { readFile } from "node:fs/promises";
@@ -12,6 +14,10 @@ import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { planSeedImport, SeedParseError, type ImportPlan } from "@gt/core/server";
 import { hashPassword } from "./auth/password.ts";
+import { checkNewPassword, checkUsername, findUserByName, usernameKey } from "./auth/users.ts";
+import { authSessions, users } from "./db/schema.ts";
+import { eq } from "drizzle-orm";
+import { ValidationError } from "./services/errors.ts";
 import { connect } from "./db/client.ts";
 import { parseSheetExport, SheetImportError, type SheetParseResult } from "./import/sheet.ts";
 import { applyImportPlan, type ImportResult } from "./import/write.ts";
@@ -36,6 +42,13 @@ Commands:
       Print an APP_PASSWORD_HASH line for the .env file, so the plain password doesn't have to be stored.
       Reads the password from stdin (echo 'secret' | … hash-password), or asks for it when run in a terminal.
       Doesn't need DATABASE_URL.
+
+  reset-password <username>
+      Set a new password for an account (also the way back in if you forgot yours) and sign it out everywhere.
+      Reads the password from stdin (echo 'secret' | … reset-password sam), or asks for it when run in a terminal.
+
+  create-user <username> [--display-name "Name"]
+      Add another account (it's an admin; every account sees the same library for now). Password from stdin or asked for.
 
   help
       Show this text.
@@ -157,6 +170,44 @@ async function readInput(path: string): Promise<Uint8Array> {
   }
 }
 
+async function userCommand(command: "reset-password" | "create-user", rest: string[], displayName: string | undefined, out: (s: string) => void, read: () => Promise<string>): Promise<number> {
+  if (rest.length !== 1) throw new CliError(`${command} takes exactly one username.`);
+  const url = process.env.DATABASE_URL;
+  if (!url) throw new CliError("Set DATABASE_URL (postgres://… or pglite://path) to the app's database.");
+  let username: string;
+  try {
+    username = checkUsername(rest[0]!);
+  } catch (e) {
+    if (e instanceof ValidationError) throw new CliError(e.message);
+    throw e;
+  }
+  const handle = await connect(url);
+  try {
+    const existing = await findUserByName(handle.db, username);
+    if (command === "reset-password" && !existing) throw new CliError(`There's no account named "${username}".`);
+    if (command === "create-user" && existing) throw new CliError(`The username "${username}" is already taken.`);
+    const password = await read();
+    try {
+      checkNewPassword(password);
+    } catch (e) {
+      if (e instanceof ValidationError) throw new CliError(e.message);
+      throw e;
+    }
+    const hash = await hashPassword(password);
+    if (existing) {
+      await handle.db.update(users).set({ passwordHash: hash }).where(eq(users.id, existing.id));
+      const gone = await handle.db.delete(authSessions).where(eq(authSessions.userId, existing.id)).returning({ id: authSessions.id });
+      out(`Password changed for "${existing.username}". ${gone.length} signed-in device${gone.length === 1 ? " was" : "s were"} signed out.`);
+    } else {
+      await handle.db.insert(users).values({ username, usernameKey: usernameKey(username), displayName: displayName?.trim().slice(0, 40) || username, passwordHash: hash, isAdmin: true });
+      out(`Created the account "${username}".`);
+    }
+  } finally {
+    await handle.close();
+  }
+  return 0;
+}
+
 export async function main(
   argv: string[],
   out: (s: string) => void = console.log,
@@ -169,6 +220,7 @@ export async function main(
     options: {
       replace: { type: "boolean", default: false },
       settings: { type: "boolean", default: false },
+      "display-name": { type: "string" },
       help: { type: "boolean", short: "h", default: false },
     },
   });
@@ -181,6 +233,7 @@ export async function main(
     if (rest.length > 0) throw new CliError("hash-password takes no arguments; pipe the password in or type it when asked.");
     return hashPasswordCommand(out, read);
   }
+  if (command === "reset-password" || command === "create-user") return userCommand(command, rest, values["display-name"], out, read);
   if (command !== "import-seed" && command !== "import-sheet") {
     throw new CliError(`Unknown command "${command}". Run "help" to see the commands.`);
   }

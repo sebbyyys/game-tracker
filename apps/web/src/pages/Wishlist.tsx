@@ -24,6 +24,7 @@ import { usePhone } from "../lib/use-media.ts";
 import { useOpenGame, type RootSearch } from "../router.tsx";
 import "../styles/backlog.css";
 import "../styles/wishlist.css";
+import { PlatformLabel, platformFacet } from "../components/platforms/PlatformIcon.tsx";
 
 const dash = <span className="dash">—</span>;
 const getRowId = (r: WishlistItem) => r.id;
@@ -190,7 +191,7 @@ export function WishlistPage() {
         ),
       },
       { id: "year", header: "Released", sortLabel: "Release date", align: "right", width: 96, hideOnPhone: true, sort: (r) => releaseSortKey(r), csv: (r) => releaseText(r).text, cell: (r) => <ReleasedCell item={r} /> },
-      { id: "platform", header: "Platform", width: 68, hideOnPhone: true, sort: (r) => r.platform ?? "", csv: (r) => r.platform ?? "", filter: { value: (r) => r.platform ?? "—" }, cell: (r) => r.platform ?? dash },
+      { id: "platform", header: "Platform", width: 92, hideOnPhone: true, sort: (r) => r.platform ?? "", csv: (r) => r.platform ?? "", filter: { value: (r) => r.platform ?? "—", label: platformFacet }, cell: (r) => (r.platform ? <PlatformLabel name={r.platform} /> : dash) },
       { id: "price", header: "Price", align: "right", width: 128, sort: (r) => r.price.effectiveMinor, csv: (r) => minorCsv(r.price.effectiveMinor, r.price.currency), cell: (r) => <PriceCell item={r} /> },
       ...shown.map(
         (name, i): Column<WishlistItem> => ({

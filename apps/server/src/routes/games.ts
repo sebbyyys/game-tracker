@@ -24,6 +24,7 @@ import {
   deleteGame,
   deletePlaythrough,
   deleteSession,
+  updateSession,
   getCounts,
   getGame,
   listGames,
@@ -171,6 +172,8 @@ const SessionBody = z
     note: nText.optional(),
   })
   .openapi("AddSession");
+
+const SessionPatchBody = SessionBody.openapi("SessionPatch");
 
 const ListQuery = z.object({
   status: z.enum(STATUSES).optional(),
@@ -517,6 +520,24 @@ export function registerGamesRoutes(app: OpenAPIHono<AppEnv>) {
       if (minutes === undefined) throw new ValidationError("duration is missing.");
       const input = { minutes, playedOn: b.playedOn, note: b.note, today: today() };
       return c.json(await addSession(db, c.req.valid("param").id, input, sourceOf(c.get("auth"))), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "patch",
+      path: "/api/sessions/{id}",
+      tags: ["Now playing"],
+      summary: "Edit a hand-logged play session",
+      description: "Changes the minutes and/or day (and note) of a session you logged. Steam rows can't be edited (409). The playthrough's total follows.",
+      request: { params: IdParam, ...body(SessionPatchBody) },
+      responses: { 200: json(mutation(SessionResultModel)), ...errs },
+    }),
+    async (c) => {
+      const { db, today } = c.get("deps");
+      const b = c.req.valid("json");
+      const minutes = b.duration === undefined && b.minutes === undefined ? undefined : either(b.duration, b.minutes);
+      return c.json(await updateSession(db, c.req.valid("param").id, { minutes, playedOn: b.playedOn, note: b.note }, today(), sourceOf(c.get("auth"))), 200);
     },
   );
 

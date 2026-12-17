@@ -6,6 +6,7 @@ import { PlaythroughEditor } from "./PlaythroughEditor.tsx";
 import { fromField, metaLine, ofLine } from "./layoutBits.tsx";
 import { Bar, quietNote, TimeLeft, type PlayingItem } from "./parts.tsx";
 import { FactList, genreYear, RowFacts, useFacts } from "./facts.tsx";
+import { joinMeta, PlatformLabel } from "../platforms/PlatformIcon.tsx";
 
 export interface LayoutProps {
   /** Games being played, then games on hold, each already sorted. */
@@ -59,7 +60,7 @@ function ListRow({ item, props, focusMe, clearFocus }: { item: PlayingItem; prop
               {item.game.ongoing ? <OngoingTag /> : null}
               {r.onHold ? <HoldTag /> : null}
             </span>
-            <span className="pl-meta">{[genreYear(f), metaLine(r, props.today, showLeft)].filter(Boolean).join(", ")}</span>
+            <span className="pl-meta">{joinMeta([genreYear(f), metaLine(r, props.today, showLeft)])}</span>
             {showLeft ? <Bar title={r.title} frac={r.progress ?? 0} pct={pct(item)} enter={props.enter} plain /> : null}
             <span className="pl-line">
               {showLeft ? ofLine(r) : `${ofLine(r, false)}, last played ${lastPlayedText(r, props.today)}`}
@@ -258,7 +259,7 @@ function Card({ item, props, open }: { item: PlayingItem; props: LayoutProps; op
               {r.onHold ? <HoldTag /> : null}
             </span>
             {showLeft ? <Bar title={r.title} frac={r.progress ?? 0} pct={pct(item)} enter={props.enter} plain /> : null}
-            <span className="pc-sub">{[genreYear(f), r.platform].filter(Boolean).join(", ") || "\u00a0"}</span>
+            <span className="pc-sub">{joinMeta([genreYear(f), r.platform ? <PlatformLabel name={r.platform} /> : null]) ?? "\u00a0"}</span>
             <span className="pc-line">
               {showLeft ? (
                 r.hoursLeftMin == null ? (

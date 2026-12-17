@@ -48,7 +48,7 @@ export function SessionsPanel({ today = localToday() }: { today?: string }) {
       const w = Math.floor((mondayOf(s.playedOn) - start) / (7 * DAY));
       if (w < 0 || w >= WEEKS) continue;
       mins[w]! += s.minutes;
-      counts[w]! += 1;
+      if (!dayset.has(s.playedOn)) counts[w]! += 1; // a day counts once however many rows it has
       total += s.minutes;
       dayset.add(s.playedOn);
     }
@@ -60,7 +60,7 @@ export function SessionsPanel({ today = localToday() }: { today?: string }) {
         fullLabel: full,
         minutes: m,
         current: i === WEEKS - 1,
-        tip: <><b>{full}: {m ? formatDuration(m) : "nothing logged"}</b>{m ? <><br />{counts[i]} {counts[i] === 1 ? "session" : "sessions"}</> : null}</>,
+        tip: <><b>{full}: {m ? formatDuration(m) : "nothing logged"}</b>{m ? <><br />{counts[i]} {counts[i] === 1 ? "day played" : "days played"}</> : null}</>,
       };
     });
     return { bars, total, days: dayset.size };
@@ -99,7 +99,7 @@ export function SessionsPanel({ today = localToday() }: { today?: string }) {
             <h3 className="sess-h">Recent sessions</h3>
             <table className="ct">
               <colgroup><col style={{ width: 56 }} /><col /><col style={{ width: 70 }} /><col className="hide-sm" /></colgroup>
-              <thead><tr><th>Date</th><th>Game</th><th className="n">Time</th><th className="hide-sm">Note</th></tr></thead>
+              <thead><tr><th>Date</th><th>Game</th><th className="n">Time</th><th className="hide-sm">Source</th></tr></thead>
               <tbody>
                 {data.slice(0, 6).map((s) => (
                   <tr key={s.id} className="clickable" onClick={() => drawer.open(s.gameId)}>
@@ -108,7 +108,7 @@ export function SessionsPanel({ today = localToday() }: { today?: string }) {
                       <button type="button" className="rowlink" title={s.title} onClick={() => drawer.open(s.gameId)}>{s.title}</button>
                     </td>
                     <td className="n">{formatDuration(s.minutes)}</td>
-                    <td className="hide-sm sess-note" title={s.note ?? undefined}>{s.note ?? <span className="dash">—</span>}</td>
+                    <td className="hide-sm sess-note" title={s.note ?? undefined}>{s.source === "steam" ? "Steam" : (s.note ?? "Logged")}</td>
                   </tr>
                 ))}
               </tbody>

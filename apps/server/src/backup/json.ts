@@ -44,6 +44,10 @@ export interface BackupFile {
   pricePoints: JsonRow[];
   /** Steam wishlist sync state (added in v1.3; older backups don't have it). */
   steamWishlistItems: JsonRow[];
+  /** Accounts, for reference only (added in v1.4): username, display name and admin flag. Never password hashes, avatars or sessions. */
+  users: JsonRow[];
+  /** Platforms with an uploaded icon, for reference (added in v1.5): name, key and whether a file existed. The icon files are not in the backup (like avatars), and a restore never touches them. */
+  platforms: JsonRow[];
 }
 
 export interface RestoreCounts {
@@ -119,6 +123,8 @@ export async function exportBackup(db: Db | Tx): Promise<BackupFile> {
     gamePrices: priceRows.map((x) => toJsonRow(x.r)),
     pricePoints: pointRows.map((x) => toJsonRow(x.r)),
     steamWishlistItems: wishItemRows.map(toJsonRow),
+    users: (await db.select().from(schema.users).orderBy(asc(schema.users.id))).map((u) => ({ username: u.username, displayName: u.displayName, isAdmin: u.isAdmin })),
+    platforms: (await db.select().from(schema.platforms).orderBy(asc(schema.platforms.id))).map((p) => ({ name: p.name, key: p.nameKey, hasIcon: p.iconPath != null })),
     // A lookup item may point at a soft-deleted game, which isn't exported.
     lookupItems: lookupRows.map((r) => toJsonRow({ ...r, gameId: r.gameId != null && liveIds.has(r.gameId) ? r.gameId : null })),
   };
@@ -165,6 +171,7 @@ const gameRow = z.object({
   detailsCheckedAt: ts.nullable().optional(),
   steamPlaytimeMin: z.number().int().nullable().optional(),
   steamLastPlayedOn: isoDate.nullable().optional(),
+  steamLastPlayedAt: ts.nullable().optional(),
   steamPlaytimeSyncedAt: ts.nullable().optional(),
   priceTargetMinor: z.number().int().nullable().optional(),
   protondbTier: z.string().max(20).nullable().optional(),
@@ -211,6 +218,8 @@ const sessionRow = z.object({
   playedOn: isoDate,
   minutes: z.number().int(),
   note: text,
+  /** Missing in backups from before Steam days: inferred from the note when restoring. */
+  source: z.enum(["manual", "steam"]).optional(),
   createdAt: optTs,
 });
 
@@ -302,6 +311,12 @@ const wishItemRow = z.object({
   resolvedAt: ts.nullable().optional(),
 });
 
+// Accounts are listed in a backup for reference. Restoring never creates, changes or removes an account or password.
+const userRow = z.object({ username: z.string(), displayName: z.string(), isAdmin: z.boolean() });
+
+// Platform icons are listed for reference. The picture files stay on the server's disk; a restore never changes them.
+const platformRow = z.object({ name: z.string(), key: z.string(), hasIcon: z.boolean() });
+
 const backupSchema = z.object({
   format: z.literal(BACKUP_FORMAT),
   version: z.literal(BACKUP_VERSION),
@@ -316,6 +331,8 @@ const backupSchema = z.object({
   gamePrices: z.array(priceRow).default([]),
   pricePoints: z.array(pointRow).default([]),
   steamWishlistItems: z.array(wishItemRow).default([]),
+  users: z.array(userRow).default([]),
+  platforms: z.array(platformRow).default([]),
 });
 type ParsedBackup = z.output<typeof backupSchema>;
 
@@ -351,7 +368,31 @@ export function parseBackup(json: unknown): ParsedBackup {
     throw new ValidationError(`The backup file is damaged: ${describeZodIssue(r.error.issues as never, SECTION_LABELS)}`);
   }
   checkReferences(r.data);
-  return r.data;
+  return { ...r.data, playSessions: normalizeSessions(r.data.playSessions) };
+}
+
+/**
+ * Steam rows are one per playthrough per day. Older backups have no `source` (the Steam sync wrote note "From Steam") and
+ * may hold several Steam rows for one day: those are added into the lowest id so the unique index holds. Totals stay.
+ */
+function normalizeSessions(rows: ParsedBackup["playSessions"]): (ParsedBackup["playSessions"][number] & { source: "manual" | "steam" })[] {
+  const out: (ParsedBackup["playSessions"][number] & { source: "manual" | "steam" })[] = [];
+  const steamByDay = new Map<string, (typeof out)[number]>();
+  for (const r of [...rows].sort((a, b) => a.id - b.id)) {
+    const source = r.source ?? (r.note === "From Steam" ? "steam" : "manual");
+    if (source === "steam") {
+      const key = `${r.playthroughId}:${r.playedOn}`;
+      const kept = steamByDay.get(key);
+      if (kept) {
+        kept.minutes += r.minutes;
+        continue;
+      }
+      const row = { ...r, source } as (typeof out)[number];
+      steamByDay.set(key, row);
+      out.push(row);
+    } else out.push({ ...r, source });
+  }
+  return out;
 }
 
 function checkReferences(b: ParsedBackup) {
@@ -417,7 +458,7 @@ async function insertAll(tx: Tx, table: PgTable, rows: JsonRow[]) {
   }
 }
 
-/** Replace all data with the backup's contents (auth sessions and app metadata are kept). */
+/** Replace all data with the backup's contents (accounts, auth sessions and app metadata are kept). */
 export async function restoreBackup(
   db: Db,
   json: unknown,

@@ -18,6 +18,7 @@ import type { CompletedView } from "../lib/types.ts";
 import { usePhone } from "../lib/use-media.ts";
 import { useOpenGame } from "../router.tsx";
 import "../styles/completed.css";
+import { PlatformLabel, platformFacet } from "../components/platforms/PlatformIcon.tsx";
 
 type Item = CompletedView["rows"][number];
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -109,7 +110,7 @@ export function CompletedPage() {
       ...(has.started
         ? [{ id: "days", header: "Days to finish", width: 104, align: "right", hideOnPhone: true, sort: (r: Item) => r.row?.daysToFinish ?? null, csv: (r: Item) => r.row?.daysToFinish ?? null, cell: (r: Item) => (r.row?.daysToFinish == null ? <span className="dash">—</span> : r.row.daysToFinish) } satisfies Column<Item>]
         : []),
-      { id: "platform", header: "Platform", hideOnPhone: true, width: 108, sort: (r) => r.game.platform, csv: (r) => r.game.platform ?? "", filter: { value: (r) => r.game.platform ?? "None" }, cell: (r) => r.game.platform ?? <span className="muted">—</span> },
+      { id: "platform", header: "Platform", hideOnPhone: true, width: 130, sort: (r) => r.game.platform, csv: (r) => r.game.platform ?? "", filter: { value: (r) => r.game.platform ?? "None", label: platformFacet }, cell: (r) => (r.game.platform ? <PlatformLabel name={r.game.platform} /> : <span className="muted">—</span>) },
       ...(has.played ? [{ id: "played", header: "Played", width: 76, align: "right", sort: (r: Item) => r.row?.playedMin, csv: (r: Item) => (r.row?.playedMin == null ? "" : formatDuration(r.row.playedMin)), cell: (r: Item) => (r.row?.playedMin == null ? <span className="dash">—</span> : formatDuration(r.row.playedMin)) } satisfies Column<Item>] : []),
       ...(has.hltb ? [{ id: "hltb", header: "HLTB main", width: 92, align: "right", hideOnPhone: true, sort: (r: Item) => r.row?.hltbMainUsed, csv: (r: Item) => (r.row?.hltbMainUsed == null ? "" : formatDuration(r.row.hltbMainUsed)), cell: (r: Item) => (r.row?.hltbMainUsed == null ? <span className="dash">—</span> : formatDuration(r.row.hltbMainUsed)) } satisfies Column<Item>] : []),
       ...(has.pace
@@ -204,7 +205,7 @@ export function CompletedPage() {
         <div className="bc-facts">
           {r.row ? <span>{shortDate(r.row.completedOn, today)}</span> : null}
           {r.completion ? <ScoreCell completionId={r.completion.id} title={r.game.title} score={r.row?.score ?? null} stars={r.row?.stars ?? null} /> : null}
-          {r.game.platform ? <span>{r.game.platform}</span> : null}
+          {r.game.platform ? <PlatformLabel name={r.game.platform} /> : null}
           {r.row?.playedMin != null ? <span>{formatDuration(r.row.playedMin)}</span> : null}
           {r.row?.hundredPercent ? <span className="badge100">100%</span> : null}
         </div>

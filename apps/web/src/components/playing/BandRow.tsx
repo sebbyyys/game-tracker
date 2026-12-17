@@ -10,6 +10,7 @@ import { GameArt, Icon, Skel } from "../ui.tsx";
 import { withSteamPlayed } from "./order.ts";
 import { Bar, Pct, quietNote, TimeLeft, useShowTimeLeft, type PlayingItem } from "./parts.tsx";
 import "../../styles/band.css";
+import { joinMeta, PlatformLabel } from "../platforms/PlatformIcon.tsx";
 
 /**
  * One game on the go in the dashboard's Now playing band: a single slim row with small art, title and target,
@@ -42,7 +43,7 @@ export function BandRow({ item: raw, today, enter = false }: { item: PlayingItem
         </h3>
         <span className={`br-sub${note ? " quiet" : ""}`} title={note ?? undefined}>
           {note ? <Icon icon={AlertCircle} /> : null}
-          {showLeft ? r.target : ongoing ? [r.platform, "Ongoing"].filter(Boolean).join(", ") : r.platform ?? ""}
+          {showLeft ? r.target : joinMeta([r.platform ? <PlatformLabel name={r.platform} /> : null, ongoing ? "Ongoing" : null])}
         </span>
       </div>
       <div className="pr-prog">

@@ -1,0 +1,8 @@
+/* The "Steam" / "Logged" label on a play session row, and the Log time button beside the Sessions heading. */
+.src-tag { display: inline-flex; align-items: center; height: 20px; padding: 0 var(--s-2); border-radius: 999px; font-size: var(--fs-sm); line-height: 1; color: var(--text2); background: var(--surface2, transparent); box-shadow: inset 0 0 0 1px var(--line); white-space: nowrap; }
+.src-tag.steam { color: var(--text); }
+.ed-sessions-h { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); margin-bottom: var(--s-2); }
+.ed-sessions-h .ed-h { margin: 0; }
+.sess-note-cell { display: flex; align-items: center; gap: var(--s-2); min-width: 0; }
+.dw-sess-act { display: inline-flex; align-items: center; gap: var(--s-1, 4px); justify-self: end; }
+.dw-pt > .btn.sm { width: auto; justify-self: start; align-self: flex-start; display: inline-flex; margin: var(--s-2) 0; }

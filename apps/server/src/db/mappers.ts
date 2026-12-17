@@ -50,6 +50,8 @@ export interface PlaySession {
   playedOn: ISODate;
   minutes: number;
   note: string | null;
+  /** 'steam' = one row per playthrough per day written by the Steam sync; 'manual' = logged by you. */
+  source: "manual" | "steam";
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -122,6 +124,7 @@ export const toPlaySession = (r: PlaySessionRow): PlaySession => ({
   playedOn: r.playedOn,
   minutes: r.minutes,
   note: r.note,
+  source: r.source === "steam" ? "steam" : "manual",
 });
 
 export const toCompletion = (r: CompletionRow): Completion => ({

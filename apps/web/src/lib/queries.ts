@@ -4,6 +4,7 @@ import type {
   AchievementSummaryRow,
   ActivityItem,
   AuthStatus,
+  Profile,
   BacklogView,
   CompletedView,
   Counts,
@@ -32,6 +33,7 @@ export const queryClient = new QueryClient({
 /** Query keys. Unless a mutation says which parts it touches (see lib/actions.ts), it invalidates all of ["data"]. */
 export const keys = {
   auth: ["auth"] as const,
+  profile: ["auth", "profile"] as const,
   stats: (year?: number) => ["data", "stats", year ?? "default"] as const,
   backlog: ["data", "views", "backlog"] as const,
   playing: ["data", "views", "playing"] as const,
@@ -76,6 +78,9 @@ export const queryOptions = {
 };
 
 export const useAuthStatus = () => useQuery(queryOptions.auth());
+/** The signed-in person (name, avatar), or null while loading or when nobody is. */
+export const useCurrentUser = () => useAuthStatus().data?.user ?? null;
+export const useProfile = () => useQuery({ queryKey: keys.profile, queryFn: () => api<Profile>("/api/profile") });
 export const useStats = (year?: number) => useQuery(queryOptions.stats(year));
 /** The sidebar numbers (`/api/counts`): `{ backlog, playing, completed, lookupPending }`. Tiny, so it is fine on every page. */
 export const useCounts = () => useQuery(queryOptions.counts());

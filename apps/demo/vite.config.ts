@@ -20,6 +20,7 @@ const NODE_SHIMS: Record<string, string> = {
   "node:url": shim("url"),
   "node:util": shim("util"),
   "node:zlib": shim("zlib"),
+  "node:async_hooks": shim("async_hooks"),
   "node:crypto": shim("crypto"),
   "node:dns/promises": shim("dns"),
   "node:net": shim("net"),

@@ -37,6 +37,8 @@ export interface OwnedGame {
   name: string;
   playtimeMin: number;
   lastPlayedOn: string | null;
+  /** The exact time (rtime_last_played). */
+  lastPlayedAt?: Date | null;
 }
 
 export interface SteamAchievement {
@@ -162,6 +164,7 @@ export class SteamApi {
         name: g.name!,
         playtimeMin: g.playtime_forever ?? 0,
         lastPlayedOn: g.rtime_last_played ? todayIn(tz, new Date(g.rtime_last_played * 1000)) : null,
+        lastPlayedAt: g.rtime_last_played ? new Date(g.rtime_last_played * 1000) : null,
       }));
   }
 

@@ -112,7 +112,7 @@ function HoursPerWeek() {
             fullLabel: name,
             values: [w.minutes],
             current: i === weeks.length - 1,
-            tip: <><b>{name}: {w.minutes ? formatDuration(w.minutes) : "nothing logged"}</b>{w.sessions ? <><br />{plural(w.sessions, "session", "sessions")}</> : null}</>,
+            tip: <><b>{name}: {w.minutes ? formatDuration(w.minutes) : "nothing logged"}</b>{w.sessions ? <><br />{plural(w.sessions, "day played", "days played")}</> : null}</>,
           };
         });
         return (
@@ -122,7 +122,7 @@ function HoursPerWeek() {
             sub={total ? `Last ${weeks.length} weeks: ${formatDuration(total)}` : undefined}
             empty={total ? undefined : `No play time logged in the last ${weeks.length} weeks. Add time to a game and its weeks fill in here.`}
             chart={<GroupedBars className="cc-chart" unit="minutes" labelW={44} groups={groups} series={[{ name: "Time played", color: "var(--h-play)" }]} ariaLabel={`Time played per week over the last ${weeks.length} weeks, ${formatDuration(total)} in all.`} />}
-            table={<Table head={["Week of", "Time", "Sessions"]} rows={[...weeks].reverse().map((w) => [dayMonth(w.weekStart), w.minutes ? formatDuration(w.minutes) : "—", w.sessions || "—"])} />}
+            table={<Table head={["Week of", "Time", "Days played"]} rows={[...weeks].reverse().map((w) => [dayMonth(w.weekStart), w.minutes ? formatDuration(w.minutes) : "—", w.sessions || "—"])} />}
           />
         );
       }}

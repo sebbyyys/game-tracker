@@ -1,10 +1,12 @@
-import { Trash2 } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { formatDuration } from "@gt/core";
 import { api, type Mutation } from "../../lib/api.ts";
 import { useRunAction } from "../../lib/actions.ts";
 import type { PlaySession, Playthrough } from "../../lib/types.ts";
+import { LogTimeDialog } from "../actions/LogTimeDialog.tsx";
 import { EmptyState, Icon } from "../ui.tsx";
+import "../../styles/log-time.css";
 import { niceDate, type DrawerData } from "./shared.tsx";
 
 export function HistoryTab({ d }: { d: DrawerData }) {
@@ -22,6 +24,7 @@ export function HistoryTab({ d }: { d: DrawerData }) {
 function Playthrough({ p, title, number }: { p: Playthrough & { sessions: PlaySession[] }; title: string; number: number }) {
   const { run, busy } = useRunAction();
   const [all, setAll] = useState(false);
+  const [dialog, setDialog] = useState<null | "add" | PlaySession>(null);
   const sessions = [...p.sessions].sort((a, b) => b.playedOn.localeCompare(a.playedOn) || b.id - a.id);
   const shown = all ? sessions : sessions.slice(0, 6);
   return (
@@ -37,22 +40,39 @@ function Playthrough({ p, title, number }: { p: Playthrough & { sessions: PlaySe
         {p.lastPlayedOn ? `, last played ${niceDate(p.lastPlayedOn)}` : ""}
         {p.clockStartMin ? `. ${formatDuration(p.clockStartMin)} was already on the clock.` : ""}
       </p>
+      {p.active ? (
+        <button type="button" className="btn sm" onClick={() => setDialog("add")}>
+          Log time
+        </button>
+      ) : null}
+      {dialog ? <LogTimeDialog playthroughId={p.id} title={title} edit={dialog === "add" ? undefined : dialog} onClose={() => setDialog(null)} /> : null}
+      {sessions.some((s) => s.source === "steam") ? <p className="dw-note">Steam's days can't be edited. Use Log time to add your own on top.</p> : null}
       {sessions.length ? (
         <ul className="dw-sessions">
           {shown.map((s) => (
             <li key={s.id}>
               <span className="num">{niceDate(s.playedOn)}</span>
               <span className="num">{formatDuration(s.minutes)}</span>
-              <span className="note">{s.note ?? ""}</span>
-              <button
-                type="button"
-                className="ibtn2"
-                disabled={busy}
-                aria-label={`Delete the ${formatDuration(s.minutes)} session on ${niceDate(s.playedOn)}`}
-                onClick={() => void run(() => api<Mutation<Playthrough>>(`/api/sessions/${s.id}`, { method: "DELETE" }), `Removed ${formatDuration(s.minutes)} from ${title}.`)}
-              >
-                <Icon icon={Trash2} />
-              </button>
+              <span className="note">
+                <span className={`src-tag ${s.source}`}>{s.source === "steam" ? "Steam" : "Logged"}</span>
+                {s.source === "manual" && s.note ? ` ${s.note}` : ""}
+              </span>
+              <span className="dw-sess-act">
+                {s.source === "manual" ? (
+                  <button type="button" className="ibtn2" aria-label={`Edit the ${formatDuration(s.minutes)} session on ${niceDate(s.playedOn)}`} onClick={() => setDialog(s)}>
+                    <Icon icon={Pencil} />
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  className="ibtn2"
+                  disabled={busy}
+                  aria-label={`Delete the ${formatDuration(s.minutes)} session on ${niceDate(s.playedOn)}`}
+                  onClick={() => void run(() => api<Mutation<Playthrough>>(`/api/sessions/${s.id}`, { method: "DELETE" }), `Removed ${formatDuration(s.minutes)} from ${title}.`)}
+                >
+                  <Icon icon={Trash2} />
+                </button>
+              </span>
             </li>
           ))}
         </ul>
@@ -61,7 +81,7 @@ function Playthrough({ p, title, number }: { p: Playthrough & { sessions: PlaySe
       )}
       {sessions.length > 6 ? (
         <button type="button" className="btn ghost" onClick={() => setAll((a) => !a)}>
-          {all ? "Show fewer" : `Show all ${sessions.length} sessions`}
+          {all ? "Show fewer" : `Show all ${sessions.length} days`}
         </button>
       ) : null}
     </section>

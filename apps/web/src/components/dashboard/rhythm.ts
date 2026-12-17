@@ -59,12 +59,12 @@ export function buildRhythm(sessions: readonly RhythmSession[], today: string, w
   const from = rhythmStart(today, weeks);
   const to = addDays(from, weeks * 7 - 1);
   const byDay = new Map<string, number>();
-  const lengths: number[] = [];
   for (const s of sessions) {
     if (s.playedOn < from || s.playedOn > today || !(s.minutes > 0)) continue;
     byDay.set(s.playedOn, (byDay.get(s.playedOn) ?? 0) + s.minutes);
-    lengths.push(s.minutes);
   }
+  // A day can hold several rows (Steam and logged time, several games): the day's total is what counts once.
+  const lengths = [...byDay.values()];
   const days: RhythmDay[] = [];
   for (let i = 0; i < weeks * 7; i++) {
     const date = addDays(from, i);
@@ -110,18 +110,18 @@ const DAY_FMT = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString
 /** "Sat 12 Dec, 2h 40m", or "Sat 12 Dec, no play". */
 export const dayTitle = (d: Pick<RhythmDay, "date" | "minutes">): string => `${DAY_FMT(d.date)}, ${d.minutes > 0 ? formatDuration(d.minutes) : "no play"}`;
 
-/** Play time in the 7 days ending today, for one game (or all), and how many sessions made it. */
+/** Play time in the 7 days ending today, for one game (or all), and on how many days. */
 export function lastWeek(sessions: readonly (RhythmSession & { gameId?: number })[], today: string, gameId?: number): { minutes: number; count: number } {
   const from = addDays(today, -6);
   let minutes = 0;
-  let count = 0;
+  const days = new Set<string>();
   for (const s of sessions) {
     if (gameId != null && s.gameId !== gameId) continue;
     if (s.playedOn < from || s.playedOn > today || !(s.minutes > 0)) continue;
     minutes += s.minutes;
-    count++;
+    days.add(s.playedOn);
   }
-  return { minutes, count };
+  return { minutes, count: days.size };
 }
 
 /** "Today", "Yesterday", "5 days ago", "3 weeks ago", for a date on or before today. */

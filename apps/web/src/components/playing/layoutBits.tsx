@@ -1,12 +1,13 @@
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { LayoutGrid, PanelLeft, Rows3 } from "lucide-react";
-import { useCallback, useState } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import { formatDuration } from "@gt/core";
 import { shortDate } from "../../lib/dates.ts";
 import type { RootSearch } from "../../router.tsx";
 import { Icon } from "../ui.tsx";
 import type { PlayingItem } from "./parts.tsx";
 import "../../styles/views.css";
+import { joinMeta, PlatformLabel } from "../platforms/PlatformIcon.tsx";
 
 export type PlayLayout = "list" | "panes" | "cards";
 const KEY = "gt.playing.view";
@@ -73,8 +74,8 @@ export function useOpenParam(): [number | null, (id: number | null) => void] {
 }
 
 /** "Linux, 100%, started 12 Dec": plain words, no separators beyond commas. */
-export function metaLine(r: PlayingItem["row"], today: string, showTarget = true): string {
-  return [r.platform, showTarget ? r.target : null, r.startedOn ? `started ${shortDate(r.startedOn, today)}` : null].filter(Boolean).join(", ");
+export function metaLine(r: PlayingItem["row"], today: string, showTarget = true): ReactNode {
+  return joinMeta([r.platform ? <PlatformLabel name={r.platform} /> : null, showTarget ? r.target : null, r.startedOn ? `started ${shortDate(r.startedOn, today)}` : null]);
 }
 
 /** "3h 00m of 14h 25m" (game time, Steam-aware), or the played time alone when there is no target or the target is hidden (Show time left off). */

@@ -1,10 +1,11 @@
 import { useQueryClient } from "@tanstack/react-query";
 import {
-  Archive, BookmarkPlus, Check, ChevronRight, CircleCheck, Copy, ExternalLink, Flag, FolderInput, Gamepad2, Heart, Lock, Pencil, Pin, PinOff, Plus, Star, Trash2, Trophy, Unlock, X, type LucideIcon,
+  Archive, BookmarkPlus, Check, ChevronRight, CircleCheck, Clock, Copy, ExternalLink, Flag, FolderInput, Gamepad2, Heart, Lock, Pencil, Pin, PinOff, Plus, Star, Trash2, Trophy, Unlock, X, type LucideIcon,
 } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Dialog } from "../Dialog.tsx";
 import { Icon } from "../ui.tsx";
+import { LogTimeDialog } from "../actions/LogTimeDialog.tsx";
 import { MarkCompleteDialog } from "../actions/MarkCompleteDialog.tsx";
 import { StartPlayingDialog } from "../actions/StartPlayingDialog.tsx";
 import { openAchievementsTab, useTargetActions } from "../achievements/targetActions.ts";
@@ -22,7 +23,7 @@ import { useOpenGame } from "../../router.tsx";
 import "../../styles/contextmenu.css";
 
 const ICONS: Record<string, LucideIcon> = {
-  open: Gamepad2, edit: Pencil, playing: Gamepad2, completed: CircleCheck, backlog: Archive, wishlist: Heart, move: FolderInput, pin: Pin, trophy: Trophy,
+  open: Gamepad2, edit: Pencil, playing: Gamepad2, completed: CircleCheck, backlog: Archive, wishlist: Heart, move: FolderInput, pin: Pin, trophy: Trophy, clock: Clock,
   external: ExternalLink, copy: Copy, trash: Trash2, flag: Flag, star: Star, lock: Lock, check: Unlock, plus: Plus, add: BookmarkPlus,
 };
 
@@ -87,6 +88,7 @@ export function ContextMenuHost() {
   const editGame = useEditGame();
   const [menu, setMenu] = useState<OpenMenu | null>(null);
   const [starting, setStarting] = useState<Game | null>(null);
+  const [logging, setLogging] = useState<{ ptId: number; title: string } | null>(null);
   const [completing, setCompleting] = useState<{ game: Game; playthrough: Playthrough | null } | null>(null);
   const [deleting, setDeleting] = useState<{ ids: number[]; title: string } | null>(null);
   const seq = useRef(0);
@@ -250,6 +252,9 @@ export function ContextMenuHost() {
           case "open": return openGame(g.id);
           case "edit": return editGame(g.id, "game");
           case "start": return setStarting(g);
+          case "logtime":
+            if (!src.playthrough) return toast("Couldn't find the current playthrough. Open the game and try again.", { tone: "error" });
+            return setLogging({ ptId: src.playthrough.id, title: g.title });
           case "complete":
           case "move:completed": return setCompleting({ game: g, playthrough: src.playthrough });
           case "move:playing": return setStarting(g);
@@ -312,6 +317,7 @@ export function ContextMenuHost() {
   return (
     <>
       {menu ? <MenuView key={`${menu.x}:${menu.y}:${lastOpen.current}`} menu={menu} onClose={close} onPick={(id) => { const src = menu.src; close(false); void act(id, src); }} /> : null}
+      {logging ? <LogTimeDialog playthroughId={logging.ptId} title={logging.title} onClose={() => setLogging(null)} /> : null}
       {starting ? <StartPlayingDialog game={starting} onClose={() => setStarting(null)} /> : null}
       {completing ? <MarkCompleteDialog game={completing.game} playthrough={completing.playthrough} today={new Date().toLocaleDateString("sv")} onClose={() => setCompleting(null)} /> : null}
       <Dialog

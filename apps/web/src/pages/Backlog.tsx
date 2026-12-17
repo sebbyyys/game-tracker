@@ -24,6 +24,7 @@ import { useBacklog, useCounts, useSettings } from "../lib/queries.ts";
 import type { ViewGame } from "../lib/types.ts";
 import { useOpenGame, type RootSearch } from "../router.tsx";
 import "../styles/backlog.css";
+import { PlatformLabel, platformFacet } from "../components/platforms/PlatformIcon.tsx";
 
 type Own = "all" | "owned" | "wishlist";
 type Density = "comfortable" | "compact";
@@ -250,11 +251,11 @@ export function BacklogPage() {
       {
         id: "platform",
         header: "Platform",
-        width: 88,
+        width: 112,
         hideOnPhone: true,
         sort: (r) => r.game.platform ?? "",
-        filter: { value: (r) => r.game.platform ?? "—" },
-        cell: (r) => r.game.platform ?? dash,
+        filter: { value: (r) => r.game.platform ?? "—", label: platformFacet },
+        cell: (r) => (r.game.platform ? <PlatformLabel name={r.game.platform} /> : dash),
       },
       {
         id: "linux",
@@ -358,7 +359,7 @@ export function BacklogPage() {
           <PriorityTrigger game={r.game} onOpen={openPop} />
           <LengthMark bucket={r.row.lengthBucket} color={bucketColor(settings.data, r.row.lengthBucket)} ongoing={r.game.ongoing} />
           {known(r.game.hltbMainMin) != null ? <span>{formatDuration(r.game.hltbMainMin!)}</span> : null}
-          {r.game.platform ? <span>{r.game.platform}</span> : null}
+          {r.game.platform ? <PlatformLabel name={r.game.platform} /> : null}
           {r.game.type === "DLC" ? <span className="mk tag">DLC</span> : null}
           {r.game.ongoing ? <OngoingBadge /> : null}
           {r.row.wishlist ? <WishlistChip /> : null}

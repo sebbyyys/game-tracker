@@ -4,6 +4,8 @@ import { SourcesSection } from "../components/settings/SourcesSection.tsx";
 import { AppearanceSection } from "../components/settings/AppearanceSection.tsx";
 import { ArtSection } from "../components/settings/ArtSection.tsx";
 import { NotificationsSection } from "../components/settings/NotificationsSection.tsx";
+import { ProfileSection } from "../components/settings/ProfileSection.tsx";
+import { PlatformIconsSection } from "../components/platforms/PlatformsSection.tsx";
 import { PricesSection } from "../components/settings/PricesSection.tsx";
 import { SteamSection } from "../components/settings/SteamSection.tsx";
 import { TagsSection } from "../components/settings/TagsSection.tsx";
@@ -15,11 +17,13 @@ import { useSettings } from "../lib/queries.ts";
 import "../styles/settings.css";
 
 const NAV = [
+  ["profile", "Profile"],
   ["appearance", "Appearance"],
   ["goals", "Goals and pace"],
   ["pick", "Pick score"],
   ["bands", "Bands and eras"],
   ["platforms", "Platforms"],
+  ["platform-icons", "Platform icons"],
   ["tags", "Tags"],
   ["art", "Art and links"],
   ["sources", "Integrations"],
@@ -67,6 +71,11 @@ export function SettingsPage() {
   const ready = !q.isLoading && !!q.data;
   const { cur, jump } = useScrollSpy(IDS, ready);
   const navRef = useRef<HTMLElement>(null);
+  // A link such as /settings#profile (the name in the sidebar) scrolls to its section once the page has loaded.
+  useEffect(() => {
+    const id = window.location.hash.slice(1);
+    if (ready && id && IDS.includes(id as never)) document.getElementById(id)?.scrollIntoView({ block: "start" });
+  }, [ready]);
   // On phones the nav is a horizontal scroller: keep the current chip in view.
   useEffect(() => {
     const a = navRef.current?.querySelector<HTMLElement>('[aria-current="true"]');
@@ -97,11 +106,13 @@ export function SettingsPage() {
               ))}
             </nav>
             <div className="st-body">
+              <ProfileSection />
               <AppearanceSection />
               <GoalsSection s={q.data!} />
               <PickScoreSection s={q.data!} />
               <BandsSection s={q.data!} />
               <PlatformsSection s={q.data!} />
+              <PlatformIconsSection />
               <TagsSection />
               <ArtSection />
               <SourcesSection />

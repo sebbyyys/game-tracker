@@ -46,6 +46,7 @@ export interface SessionListItem {
   playedOn: string;
   minutes: number;
   note: string | null;
+  source: "manual" | "steam";
   playthroughId: number;
   gameId: number;
   title: string;
@@ -69,6 +70,7 @@ export async function listSessions(db: Db | Tx, f: { from?: string; to?: string;
       playedOn: playSessions.playedOn,
       minutes: playSessions.minutes,
       note: playSessions.note,
+      source: playSessions.source,
       playthroughId: playSessions.playthroughId,
       gameId: games.id,
       title: games.title,

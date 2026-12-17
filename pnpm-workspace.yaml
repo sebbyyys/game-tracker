@@ -7,3 +7,6 @@ minimumReleaseAgeExclude:
 allowBuilds:
   esbuild: true
   vue-demi: false
+overrides:
+  "@esbuild-kit/core-utils>esbuild": "0.28.2"
+  "minimatch@>=7.0.0 <11.0.8": "^11.0.8"

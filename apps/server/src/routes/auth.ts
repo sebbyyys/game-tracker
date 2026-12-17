@@ -1,21 +1,29 @@
 import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
-import { passwordProvider } from "../auth/password.ts";
+import { clearFails, blockedMinutes, recordFail, resetLimiter } from "../auth/limiter.ts";
 import { clientIp, isSecureRequest, SESSION_COOKIE } from "../auth/middleware.ts";
 import { createSession, deleteSession, validateSession } from "../auth/sessions.ts";
+import { checkPassword, ensureUsers, findUserById, findUserByName, primaryUser, usernameKey, type UserRow } from "../auth/users.ts";
+import { users } from "../db/schema.ts";
+import { eq } from "drizzle-orm";
 import type { AppEnv } from "../http/context.ts";
 import { apiError } from "../http/errors.ts";
 import { errorResponses, json } from "../http/schemas.ts";
 
-/** Simple in-memory limiter: 10 failed sign-ins per IP per 15 minutes (single process, single user). */
-const WINDOW_MS = 15 * 60_000;
-const MAX_FAILS = 10;
-const fails = new Map<string, { count: number; first: number }>();
+export const SessionUser = z
+  .object({
+    id: z.number().int(),
+    username: z.string(),
+    displayName: z.string(),
+    avatarUrl: z.string().nullable().openapi({ description: "Same-origin address of the avatar picture, or null for none." }),
+  })
+  .openapi("SessionUser");
 
 const Status = z
   .object({
     authMode: z.enum(["password", "none"]),
     signedIn: z.boolean(),
+    user: SessionUser.nullable().openapi({ description: "Who is signed in; null when nobody is." }),
     version: z.string(),
   })
   .openapi("AuthStatus");
@@ -31,9 +39,15 @@ export function registerAuthRoutes(app: OpenAPIHono<AppEnv>) {
     }),
     async (c) => {
       const { env, db, version } = c.get("deps");
-      const cookie = getCookie(c, SESSION_COOKIE);
-      const signedIn = env.AUTH_MODE === "none" || (!!cookie && (await validateSession(db, cookie, env.SESSION_DAYS)) !== null);
-      return c.json({ authMode: env.AUTH_MODE, signedIn, version }, 200);
+      await ensureUsers(db, env);
+      let user: UserRow | null = null;
+      if (env.AUTH_MODE === "none") user = await primaryUser(db);
+      else {
+        const cookie = getCookie(c, SESSION_COOKIE);
+        const session = cookie ? await validateSession(db, cookie, env.SESSION_DAYS) : null;
+        if (session) user = await findUserById(db, session.userId);
+      }
+      return c.json({ authMode: env.AUTH_MODE, signedIn: user !== null, user: user ? sessionUser(user, env.BASE_PATH) : null, version }, 200);
     },
   );
 
@@ -42,29 +56,29 @@ export function registerAuthRoutes(app: OpenAPIHono<AppEnv>) {
       method: "post",
       path: "/api/auth/login",
       tags: ["Auth"],
-      summary: "Sign in with the app password (sets an httpOnly session cookie)",
-      request: { body: { content: { "application/json": { schema: z.object({ password: z.string().min(1, "Enter the password.") }) } } } },
+      summary: "Sign in with a username and password (sets an httpOnly session cookie)",
+      request: { body: { content: { "application/json": { schema: z.object({ username: z.string().min(1, "Enter your username.").max(100), password: z.string().min(1, "Enter the password.").max(1000) }) } } } },
       responses: { 200: json(z.object({ ok: z.literal(true) })), 401: errorResponses[401], 429: errorResponses[400] },
     }),
     async (c) => {
       const { env, db } = c.get("deps");
       if (env.AUTH_MODE === "none") return c.json({ ok: true as const }, 200);
-      const ip = clientIp(c);
-      const now = Date.now();
-      const f = fails.get(ip);
-      if (f && now - f.first < WINDOW_MS && f.count >= MAX_FAILS) {
-        const mins = Math.ceil((WINDOW_MS - (now - f.first)) / 60_000);
-        return c.json(apiError("rate_limited", `Too many wrong passwords. Try again in ${mins} minute${mins === 1 ? "" : "s"}.`), 429);
+      await ensureUsers(db, env);
+      const { username, password } = c.req.valid("json");
+      const ipKey = `ip:${clientIp(c)}`;
+      const nameKey = `user:${usernameKey(username)}`;
+      const wait = Math.max(blockedMinutes(ipKey), blockedMinutes(nameKey));
+      if (wait > 0) return c.json(apiError("rate_limited", `Too many wrong attempts. Try again in ${wait} minute${wait === 1 ? "" : "s"}.`), 429);
+      const user = await findUserByName(db, username);
+      if (!user || !(await checkPassword(user, password))) {
+        recordFail(ipKey);
+        recordFail(nameKey);
+        return c.json(apiError("unauthorized", "Wrong username or password."), 401);
       }
-      const { password } = c.req.valid("json");
-      const provider = passwordProvider({ password: env.APP_PASSWORD, passwordHash: env.APP_PASSWORD_HASH });
-      if (!(await provider.verify({ password }))) {
-        if (!f || now - f.first >= WINDOW_MS) fails.set(ip, { count: 1, first: now });
-        else f.count++;
-        return c.json(apiError("unauthorized", "That password isn't right."), 401);
-      }
-      fails.delete(ip);
-      const { token, expiresAt } = await createSession(db, env.SESSION_DAYS, c.req.header("user-agent") ?? null);
+      clearFails(ipKey);
+      clearFails(nameKey);
+      await db.update(users).set({ lastLoginAt: new Date() }).where(eq(users.id, user.id));
+      const { token, expiresAt } = await createSession(db, env.SESSION_DAYS, c.req.header("user-agent") ?? null, user.id);
       setCookie(c, SESSION_COOKIE, token, {
         httpOnly: true,
         sameSite: "Lax",
@@ -95,4 +109,9 @@ export function registerAuthRoutes(app: OpenAPIHono<AppEnv>) {
 }
 
 /** Test helper: clear the limiter between tests. */
-export const resetLoginLimiter = () => fails.clear();
+export const resetLoginLimiter = resetLimiter;
+
+/** How a user is shown to the browser. */
+export function sessionUser(u: UserRow, basePath: string) {
+  return { id: u.id, username: u.username, displayName: u.displayName, avatarUrl: u.avatarPath ? `${basePath}/api/profile/avatar?v=${u.updatedAt.getTime()}` : null };
+}

@@ -48,6 +48,12 @@ describe("play rhythm", () => {
     // 11 Saturdays have happened by 16 Dec in the window (28 Sep + 5 .. 12 Dec).
     expect(r.favourite?.avgMin).toBe(Math.round(240 / 11));
   });
+  it("counts a day once however many rows it has", () => {
+    const r = buildRhythm([{ playedOn: "2026-12-12", minutes: 60 }, { playedOn: "2026-12-12", minutes: 30 }, { playedOn: "2026-12-13", minutes: 90 }], TODAY);
+    expect(r.sessionCount).toBe(2);
+    expect(r.typicalMin).toBe(90);
+    expect(lastWeek([{ playedOn: "2026-12-12", minutes: 60 }, { playedOn: "2026-12-12", minutes: 30 }], TODAY)).toEqual({ minutes: 90, count: 1 });
+  });
   it("takes the median session", () => {
     expect(median([])).toBeNull();
     expect(median([30, 90, 60])).toBe(60);

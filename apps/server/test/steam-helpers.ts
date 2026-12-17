@@ -11,7 +11,7 @@ export const body = async <B = any>(r: Response) => (await r.json()) as B; // es
 
 export interface Fake {
   requests: string[];
-  owned: Record<number, { name: string; min: number; last?: string }>;
+  owned: Record<number, { name: string; min: number; last?: string; lastAt?: string }>;
   /** undefined = GetWishlist answers 403. */
   wishlist?: { appid: number; date_added?: number }[] | "private" | "broken";
   store: Record<number, { name: string; type?: string }>;
@@ -26,7 +26,7 @@ export function fakeSteam(f: Fake): FetchLike {
     switch (u.pathname) {
       case "/IPlayerService/GetOwnedGames/v1/":
         return Response.json({
-          response: { games: Object.entries(f.owned).map(([id, g]) => ({ appid: Number(id), name: g.name, playtime_forever: g.min, ...(g.last ? { rtime_last_played: ts(g.last) } : {}) })) },
+          response: { games: Object.entries(f.owned).map(([id, g]) => ({ appid: Number(id), name: g.name, playtime_forever: g.min, ...(g.lastAt ? { rtime_last_played: Math.floor(Date.parse(g.lastAt) / 1000) } : g.last ? { rtime_last_played: ts(g.last) } : {}) })) },
         });
       case "/IWishlistService/GetWishlist/v1/":
         if (f.wishlist === "private") return new Response("Forbidden", { status: 403 });
@@ -43,9 +43,9 @@ export function fakeSteam(f: Fake): FetchLike {
   };
 }
 
-export async function setupSync(f: Fake) {
+export async function setupSync(f: Fake, clock: { now: Date } = { now: new Date("2026-12-12T12:00:00Z") }) {
   const t = await testApp();
-  const sync = new SteamSync(t.db, { apiKey: KEY, steamId: STEAM_ID, timeZone: "Europe/London", fetch: fakeSteam(f), gaps: { "*": 0 } }, { now: () => new Date("2026-12-12T12:00:00Z") });
+  const sync = new SteamSync(t.db, { apiKey: KEY, steamId: STEAM_ID, timeZone: "Europe/London", fetch: fakeSteam(f), gaps: { "*": 0 } }, { now: () => clock.now });
   registerSteamSync(t.db, sync);
   const add = async (json: object, extra: Partial<typeof games.$inferInsert> = {}) => {
     const g = (await body(await t.api("/api/games", { method: "POST", json }))).result;
@@ -55,5 +55,5 @@ export async function setupSync(f: Fake) {
   const row = async (id: number) => (await t.db.select().from(games).where(eq(games.id, id)))[0]!;
   const setMode = (playtimeSync: "ask" | "auto" | "off") => t.api("/api/settings", { method: "PUT", json: { steam: { playtimeSync } } });
   const setWishlist = (wishlistSync: "ask" | "auto" | "off" | boolean) => t.api("/api/settings", { method: "PUT", json: { steam: { wishlistSync } } });
-  return { ...t, sync, add, row, setMode, setWishlist };
+  return { ...t, sync, add, row, setMode, setWishlist, clock };
 }

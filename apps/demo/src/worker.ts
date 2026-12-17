@@ -6,6 +6,7 @@ import { todayIn } from "@gt/core";
 import { createApp } from "../../server/src/app.ts";
 import type { Db } from "../../server/src/db/client.ts";
 import * as schema from "../../server/src/db/schema.ts";
+import { ensureUsers } from "../../server/src/auth/users.ts";
 import { loadEnv } from "../../server/src/env.ts";
 import { runMigrations } from "./migrate.ts";
 import { NOT_IN_DEMO, type FromWorker, type ToWorker } from "./protocol.ts";
@@ -45,6 +46,10 @@ const NOT_AVAILABLE: [method: RegExp, path: RegExp][] = [
   [/^.*$/, /^\/api\/(backup|backups|restore)(\/|$)/],
   [/^POST$/, /^\/api\/import\/sheet$/],
   [/^POST$/, /^\/api\/data\/reset$/],
+  // The demo has no sign-in and no disk: the profile can change the names, but not the password or the picture.
+  [/^(POST|DELETE)$/, /^\/api\/profile\/(avatar|password|sessions\/.*)$/],
+  // Uploaded platform icons need a disk; the built-in icons work as usual.
+  [/^(PUT|DELETE)$/, /^\/api\/platforms\/icon$/],
   [/^GET$/, /^\/api\/docs/],
 ];
 
@@ -114,6 +119,9 @@ async function start() {
   const db = drizzle(client, { schema }) as unknown as Db;
   await runMigrations(client);
   const updated = await ensureSeedVersion(client, db, tz);
+  // The profile shows a made-up demo person (their own edits are kept).
+  await ensureUsers(db, env);
+  await client.query(`update users set display_name = 'Demo player', username = 'demo', username_key = 'demo' where id = (select min(id) from users) and display_name = 'Player' and username = 'admin'`);
 
   const api = createApp({
     db,

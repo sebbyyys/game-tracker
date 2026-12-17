@@ -13,6 +13,7 @@ const ActivityEntryModel = z
     action: z.string().openapi({ example: "lookup.promote" }),
     summary: z.string().openapi({ example: "Added Hollow Knight to the backlog" }),
     source: z.string().openapi({ description: '"ui", "api" (bearer token), "cli", "import", …' }),
+    by: z.string().nullable().openapi({ description: "Display name of the person who made the change, when known." }),
     undoneAt: z.string().nullable(),
     undoable: z.boolean().openapi({ description: "Has undo operations and isn't undone yet. Later changes can still block the undo (409)." }),
   })

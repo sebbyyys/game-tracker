@@ -19,6 +19,8 @@ const envSchema = z
     DATA_DIR: z.string().default("/data"),
     DATABASE_URL: z.string({ error: DB_URL_REQUIRED }).min(1, DB_URL_REQUIRED),
     AUTH_MODE: z.enum(["password", "none"]).default("password"),
+    /** Creates the first account (only while there are no users). After that, accounts live in the database. */
+    APP_USERNAME: z.string().trim().default("admin"),
     APP_PASSWORD: z.string().optional(),
     APP_PASSWORD_HASH: z.string().optional(),
     SESSION_DAYS: z.coerce.number().int().min(1).max(365).default(30),
@@ -63,13 +65,6 @@ const envSchema = z
       .transform((v) => ["on", "true", "1", "yes"].includes(v)),
   })
   .superRefine((e, ctx) => {
-    if (e.AUTH_MODE === "password" && !e.APP_PASSWORD && !e.APP_PASSWORD_HASH) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["APP_PASSWORD"],
-        message: "AUTH_MODE=password needs APP_PASSWORD or APP_PASSWORD_HASH. Set one, or set AUTH_MODE=none for a LAN-only setup without a login.",
-      });
-    }
     if (e.API_TOKEN !== undefined && e.API_TOKEN.length > 0 && e.API_TOKEN.length < 16) {
       ctx.addIssue({ code: "custom", path: ["API_TOKEN"], message: "API_TOKEN must be at least 16 characters (try: openssl rand -hex 32)." });
     }

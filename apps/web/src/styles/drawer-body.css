@@ -87,7 +87,7 @@
 .dw-pt-h h3 { font: 600 var(--fs-body)/1.2 var(--ui); }
 .badge-active { display: inline-flex; align-items: center; height: 20px; padding: 0 var(--s-2); border-radius: 999px; background: var(--t-play); font-size: var(--fs-xs); font-weight: 500; }
 .dw-sessions { list-style: none; margin: 0; padding: 0; font-size: var(--fs-ui); }
-.dw-sessions li { display: grid; grid-template-columns: 96px 76px minmax(0, 1fr) 28px; gap: var(--s-3); align-items: center; height: 36px; border-top: 1px solid var(--line); }
+.dw-sessions li { display: grid; grid-template-columns: 96px 76px minmax(0, 1fr) auto; gap: var(--s-3); align-items: center; height: 36px; border-top: 1px solid var(--line); }
 .dw-sessions .note { color: var(--text2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dw-sessions .ibtn2 { width: 28px; height: 28px; }
 
@@ -127,7 +127,7 @@
   .dw-key dd { font-size: 22px; }
   .dw-facts { grid-template-columns: minmax(0, 1fr); }
   .hb-row { grid-template-columns: 78px minmax(0, 1fr) 68px; gap: var(--s-2); }
-  .dw-sessions li { grid-template-columns: 86px 66px minmax(0, 1fr) 28px; gap: 6px; }
+  .dw-sessions li { grid-template-columns: 86px 66px minmax(0, 1fr) auto; gap: 6px; }
 }
 
 .dw-srcfacts { margin-bottom: var(--s-3); }

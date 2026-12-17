@@ -203,6 +203,37 @@ export async function deleteSession(db: Db, sessionId: number, source: ActivityS
   });
 }
 
+/** Change the minutes and/or day of a hand-logged session. Steam rows are read-only. */
+export async function updateSession(
+  db: Db,
+  sessionId: number,
+  patch: { minutes?: number; playedOn?: string; note?: string | null },
+  today: string,
+  source: ActivitySource,
+): Promise<Mutation<SessionResult>> {
+  const minutes = patch.minutes === undefined ? undefined : (v.minutes(patch.minutes, "Time played") as number);
+  if (minutes !== undefined && minutes <= 0) throw new ValidationError("A session must be longer than 0 minutes.");
+  const playedOn = patch.playedOn === undefined ? undefined : (v.date(patch.playedOn, "Played on") as string);
+  if (playedOn && playedOn > today) throw new ValidationError("Played on can't be in the future.");
+  const note = patch.note === undefined ? undefined : v.optText(patch.note, "Note");
+  return db.transaction(async (tx) => {
+    const [s] = await tx.select().from(playSessions).where(eq(playSessions.id, sessionId)).for("update");
+    if (!s) throw new NotFoundError("That session doesn't exist.");
+    if (s.source === "steam") throw new ConflictError("Steam's time can't be edited. Log your own time on top of it instead.");
+    const { pt, game } = await requirePlaythrough(tx, s.playthroughId);
+    const next = { minutes: minutes ?? s.minutes, playedOn: playedOn ?? s.playedOn, note: note === undefined ? s.note : note };
+    const undo: UndoOp[] = [{ op: "update", table: "playSessions", id: s.id, values: { minutes: s.minutes, playedOn: s.playedOn, note: s.note } }];
+    await tx.update(playSessions).set(next).where(eq(playSessions.id, s.id));
+    const [latest] = await tx.select({ playedOn: playSessions.playedOn }).from(playSessions).where(eq(playSessions.playthroughId, pt.id)).orderBy(desc(playSessions.playedOn)).limit(1);
+    let lastPlayedOn = pt.lastPlayedOn === s.playedOn && latest ? latest.playedOn : pt.lastPlayedOn;
+    if (!lastPlayedOn || lastPlayedOn < next.playedOn) lastPlayedOn = next.playedOn;
+    const updated = await setPlaythrough(tx, pt, { playedMin: Math.max(0, pt.playedMin - s.minutes + next.minutes), lastPlayedOn }, undo);
+    const [row] = await tx.select().from(playSessions).where(eq(playSessions.id, s.id));
+    const activityId = await record(tx, { action: "session.update", summary: `Changed a logged session of ${game.title} to ${formatDuration(next.minutes)}`, undo, source });
+    return { result: { session: toPlaySession(row!), playthrough: toPlaythrough(updated) }, activityId };
+  });
+}
+
 export async function updatePlaythrough(
   db: Db,
   id: number,
