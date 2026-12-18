@@ -19,6 +19,11 @@ describe("game menu", () => {
     expect(ids(buildGameMenu(g({ status: "backlog" }), { pinned: null }))).not.toContain("logtime");
     expect(ids(buildGameMenu(g({ status: "playing" }), { pinned: null }))).not.toContain("start");
   });
+  it("playing: shelve and drop the run; not offered on other statuses", () => {
+    expect(ids(buildGameMenu(g({ status: "playing" }), { pinned: null }))).toEqual(expect.arrayContaining(["shelve", "drop"]));
+    expect(ids(buildGameMenu(g({ status: "backlog" }), { pinned: null }))).not.toContain("drop");
+    expect(ids(buildGameMenu(g({ status: "completed" }), { pinned: null }))).not.toContain("shelve");
+  });
   it("completed: play again", () => {
     const m = buildGameMenu(g({ status: "completed" }), { pinned: null });
     expect((find(m, "start") as { label: string }).label).toBe("Play again");

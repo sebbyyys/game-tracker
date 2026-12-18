@@ -1,5 +1,6 @@
 import { addDays, daysBetween } from "../dates.ts";
 import { formatDuration } from "../durations.ts";
+import { runTime } from "./runs.ts";
 import type { Game, Playthrough, Settings, Target } from "../types.ts";
 
 /** Now Playing table row for one active playthrough. All durations in minutes. */
@@ -14,8 +15,10 @@ export interface PlayingRow {
   lastPlayedOn: string | null;
   currentArea: string | null;
   clockStartMin: number;
-  /** Game time: the larger of the logged time and Steam's total (see `playedSource`). Drives progress and time left. */
+  /** This run's time: the game's clock (the larger of the logged time and Steam's total, see `playedSource`) minus `clockStartMin`. Drives progress and time left. */
   playedMin: number;
+  /** The game's whole clock, earlier runs included ("Xh total"). */
+  totalMin: number;
   /** Where `playedMin` comes from: Steam's play time, or the time logged on the playthrough. */
   playedSource: "steam" | "logged";
   /** The time logged on the playthrough itself (the editor's Played field). */
@@ -52,7 +55,8 @@ export function targetMinutes(pt: Playthrough, game: Game): number | null {
 
 /**
  * Computes one Now Playing row:
- * - played (game time) = the larger of the logged time and Steam's total; progress and time left use it
+ * - played (this run's time) = the larger of the logged time and Steam's total, minus the clock at the start; progress and time left use it
+ *   (Steam's total only lifts a first run, or a run that started with a clock; see `runTime`)
  * - progress = played / target (≤ 1), null without a target > 0
  * - hoursLeftMin = max(0, target − played), null without a target
  * - daysActive = today − startedOn; daysSincePlayed = today − lastPlayedOn
@@ -61,10 +65,10 @@ export function targetMinutes(pt: Playthrough, game: Game): number | null {
  * - paceMinPerWeek = (played − clockStart) / daysActive × 7; null when daysActive ≤ 0 or nothing played since start
  * - estFinish = today + ceil(hoursLeft / pace × 7) days; today when nothing is left; null when pace or target unknown
  */
-export function playingRow(pt: Playthrough, game: Game, settings: Settings, today: string): PlayingRow {
-  const steamMin = game.steamPlaytimeMin ?? 0;
-  const useSteam = steamMin > pt.playedMin;
-  const playedMin = useSteam ? steamMin : pt.playedMin;
+export function playingRow(pt: Playthrough, game: Game, settings: Settings, today: string, firstRun = true): PlayingRow {
+  const time = runTime(pt, game.steamPlaytimeMin, firstRun);
+  const useSteam = time.source === "steam";
+  const playedMin = time.runMin;
   const targetMin = targetMinutes(pt, game);
   const progress = targetMin === null || targetMin <= 0 ? null : Math.min(1, Math.max(0, playedMin / targetMin));
   const hoursLeftMin = targetMin === null || game.ongoing ? null : Math.max(0, targetMin - playedMin);
@@ -73,8 +77,7 @@ export function playingRow(pt: Playthrough, game: Game, settings: Settings, toda
   const idleDays = daysSincePlayed ?? daysActive;
   const stale = !pt.onHold && idleDays !== null && idleDays >= settings.staleAfterDays;
 
-  const trackedMin = pt.playedMin - pt.clockStartMin;
-  const paceMinPerWeek = daysActive === null || daysActive <= 0 || trackedMin <= 0 ? null : (trackedMin / daysActive) * 7;
+  const paceMinPerWeek = daysActive === null || daysActive <= 0 || playedMin <= 0 ? null : (playedMin / daysActive) * 7;
 
   let estFinish: string | null = null;
   if (hoursLeftMin === 0) estFinish = today;
@@ -94,6 +97,7 @@ export function playingRow(pt: Playthrough, game: Game, settings: Settings, toda
     currentArea: pt.currentArea,
     clockStartMin: pt.clockStartMin,
     playedMin,
+    totalMin: time.totalMin,
     playedSource: useSteam ? "steam" : "logged",
     loggedMin: pt.playedMin,
     targetMin,

@@ -14,7 +14,7 @@ export function materializePlan(plan: ImportPlan): TrackerData {
     let playthroughId: number | null = null;
     if (p.playthrough) {
       playthroughId = ++ptId;
-      data.playthroughs.push({ id: playthroughId, gameId: id, ...p.playthrough });
+      data.playthroughs.push({ id: playthroughId, gameId: id, name: null, result: null, endedOn: null, review: null, ...p.playthrough });
     }
     for (const c of p.completions) {
       data.completions.push({ id: ++compId, gameId: id, playthroughId: p.playthrough?.active ? null : playthroughId, ...c });

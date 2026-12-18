@@ -5,6 +5,7 @@ import { achievementTotals, type AchievementTotals } from "./achievements.ts";
 import { isBacklog, isPickEligible, isWishlist, lengthBucket, rankPicks } from "./backlog.ts";
 import { paceVsHltb, stars } from "./completed.ts";
 import { playingRow, type PlayingRow } from "./playing.ts";
+import { isFirstRun } from "./runs.ts";
 
 // ---------------------------------------------------------------------------------------------
 // Result types. Durations are minutes, ratios/shares are 0–1 numbers; the UI does all formatting.
@@ -13,7 +14,8 @@ import { playingRow, type PlayingRow } from "./playing.ts";
 export interface DashboardTiles {
   backlog: { value: number; owned: number; wishlist: number };
   nowPlaying: { value: number; hoursLeftMin: number };
-  completedAllTime: { value: number; hundredPercent: number; fromBacklog: number };
+  /** value = games completed; completions = completion records (one per run); uniqueGames = distinct games among them. */
+  completedAllTime: { value: number; hundredPercent: number; fromBacklog: number; completions: number; uniqueGames: number };
   /** pct = value / goal, uncapped. */
   doneInStatsYear: { value: number; goal: number; pct: number | null };
   avgScore: { value: number | null; rated: number; nineOrMore: number };
@@ -233,7 +235,7 @@ export function computeDashboard(data: TrackerData, settings: Settings, today: s
   const statsYearCompletions = completions.filter((c) => yearOf(c.completedOn) === statsYear);
 
   const nowPlaying = active
-    .map(({ pt, game }) => playingRow(pt, game, settings, today))
+    .map(({ pt, game }) => playingRow(pt, game, settings, today, isFirstRun(pt, data.playthroughs, data.completions)))
     .sort(
       (a, b) =>
         dateDescNullsLast(a.lastPlayedOn, b.lastPlayedOn) ||
@@ -298,11 +300,13 @@ export function computeDashboard(data: TrackerData, settings: Settings, today: s
       value: completedGames.length,
       hundredPercent: completedGames.filter((g) => hundredPercentGames.has(g.id)).length,
       fromBacklog: completedGames.filter((g) => g.origin === "backlog").length,
+      completions: completions.length,
+      uniqueGames: new Set(completions.map((c) => c.gameId)).size,
     },
     doneInStatsYear: { value: done, goal: goal.goal, pct: goal.pct },
     avgScore: { value: mean(scores), rated: scores.length, nineOrMore: scores.filter((s) => s >= 9).length },
     hoursLogged: {
-      value: sum(completionMinutes) + sum(active.map(({ pt }) => pt.playedMin)),
+      value: sum(completionMinutes) + sum(nowPlaying.map((r) => r.playedMin)),
       avgPerFinishedMin: mean(completionMinutes),
     },
     backlogMainMin: { value: backlogMainMin, hltb100Min: sum(sized.map((g) => g.hltb100Min).filter(nonNull)) },

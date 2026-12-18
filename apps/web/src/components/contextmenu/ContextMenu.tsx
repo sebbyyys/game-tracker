@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import {
-  Archive, BookmarkPlus, Check, ChevronRight, CircleCheck, Clock, Copy, ExternalLink, Flag, FolderInput, Gamepad2, Heart, Lock, Pencil, Pin, PinOff, Plus, Star, Trash2, Trophy, Unlock, X, type LucideIcon,
+  Archive, BookmarkPlus, Check, ChevronRight, CircleCheck, CircleX, Clock, Copy, ExternalLink, Flag, FolderInput, Gamepad2, Heart, Lock, Pause, Pencil, Pin, PinOff, Plus, Star, Trash2, Trophy, Unlock, X, type LucideIcon,
 } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Dialog } from "../Dialog.tsx";
@@ -23,7 +23,7 @@ import { useOpenGame } from "../../router.tsx";
 import "../../styles/contextmenu.css";
 
 const ICONS: Record<string, LucideIcon> = {
-  open: Gamepad2, edit: Pencil, playing: Gamepad2, completed: CircleCheck, backlog: Archive, wishlist: Heart, move: FolderInput, pin: Pin, trophy: Trophy, clock: Clock,
+  open: Gamepad2, edit: Pencil, playing: Gamepad2, completed: CircleCheck, backlog: Archive, wishlist: Heart, move: FolderInput, pin: Pin, trophy: Trophy, clock: Clock, pause: Pause, drop: CircleX,
   external: ExternalLink, copy: Copy, trash: Trash2, flag: Flag, star: Star, lock: Lock, check: Unlock, plus: Plus, add: BookmarkPlus,
 };
 
@@ -257,6 +257,8 @@ export function ContextMenuHost() {
             return setLogging({ ptId: src.playthrough.id, title: g.title });
           case "complete":
           case "move:completed": return setCompleting({ game: g, playthrough: src.playthrough });
+          case "shelve": return void run(() => actions.endRun(g.id, "shelved"), `${g.title} shelved. Start it again to continue the run.`);
+          case "drop": return void run(() => actions.endRun(g.id, "dropped"), `${g.title} dropped. Start it again to continue the run.`);
           case "move:playing": return setStarting(g);
           case "move:backlog":
             if (g.status === "backlog") return void run(() => actions.bulkUpdate([g.id], { owned: true }), `${g.title} moved to the backlog.`);

@@ -36,6 +36,8 @@ export interface Wrapped {
   empty: boolean;
   completions: WrappedCompletion[];
   completedCount: number;
+  /** Distinct games among the year's completions (a game finished twice counts once). */
+  uniqueGames: number;
   goal: { goal: number; done: number; reached: boolean };
   hundredPercentCount: number;
   /** Mean score of rated completions, 1 dp; null when none rated. */
@@ -148,6 +150,7 @@ export function computeWrapped(data: TrackerData, sessions: readonly SessionReco
     empty: completions.length === 0 && yearSessions.length === 0 && unlocked.length === 0,
     completions,
     completedCount: completions.length,
+    uniqueGames: new Set(completions.map((c) => c.gameId)).size,
     goal: { goal: settings.yearlyGoal, done: completions.length, reached: completions.length >= settings.yearlyGoal },
     hundredPercentCount: completions.filter((c) => c.hundredPercent).length,
     avgScore,

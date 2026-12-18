@@ -40,9 +40,9 @@ export function registerSuggestionRoutes(app: OpenAPIHono<AppEnv>) {
       tags: [TAG],
       summary: "Accept a suggestion",
       description:
-        "start_playing: starts the game (undoable) with the Steam minutes gained so far on its clock, and returns the game. " +
+        "start_playing: starts the game (undoable) and puts the pending Steam minutes (with their per-day split) on the run: `mode=continue` reopens the latest run, `mode=new` starts a run holding exactly those minutes. Returns the game. " +
         "mark_complete: only resolves the suggestion (activityId null); the client completes the game through the normal Mark complete call.",
-      request: { params: IdParam },
+      request: { params: IdParam, query: z.object({ mode: z.enum(["continue", "new"]).optional().openapi({ description: "start_playing: continue the latest run, or start a new run. Default: the Start playing dialog's default." }) }) },
       responses: {
         200: json(z.object({ result: z.union([GameModel, IdOnly]), activityId: z.number().int().nullable() })),
         ...errorResponses,
@@ -50,7 +50,7 @@ export function registerSuggestionRoutes(app: OpenAPIHono<AppEnv>) {
     }),
     async (c) => {
       const { db, today } = c.get("deps");
-      return c.json(await acceptSuggestion(db, c.req.valid("param").id, { today: today(), source: sourceOf(c.get("auth")) }), 200);
+      return c.json(await acceptSuggestion(db, c.req.valid("param").id, { today: today(), source: sourceOf(c.get("auth")), mode: c.req.valid("query").mode }), 200);
     },
   );
 }

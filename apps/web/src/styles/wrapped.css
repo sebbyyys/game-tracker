@@ -118,3 +118,4 @@
   .wr-bars li { grid-template-columns: minmax(70px, 34%) minmax(0, 1fr) auto; }
   .wr-list button { grid-template-columns: 46px minmax(0, 1fr) auto; min-height: var(--hit); }
 }
+.wr-uniq { display: block; margin-top: var(--s-1); color: var(--text2); font-size: clamp(14px, 1.6vw, 18px); }

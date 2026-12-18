@@ -14,39 +14,19 @@
  * midnight also writes one plain note ("steam.daily", no undo) listing yesterday's Steam time per game.
  */
 import { and, eq, isNull, sql } from "drizzle-orm";
-import { addDays, formatDuration, splitPlayByDay, todayIn, type DayMinutes, type Settings } from "@gt/core";
+import { addDays, formatDuration, splitPlayByDay, todayIn, type Settings } from "@gt/core";
 import { record, restoreOp, type UndoOp } from "../activity.ts";
 import type { Db, Tx } from "../db/client.ts";
 import { activity, games, playSessions, playthroughs } from "../db/schema.ts";
 import type { OwnedGame } from "../import/steam.ts";
 import { getSettings } from "../services/settings.ts";
+import { startContext, startFromSteam } from "../services/lifecycle.ts";
+import { addSteamDays } from "./steam-days.ts";
 import { suggestStartPlaying } from "./suggestions.ts";
 
-export const MIN_DELTA_MIN = 10;
+export { addSteamDays };
 
-/**
- * Add `parts` to the playthrough's Steam rows (one per day): bumps the day's row or inserts it. Returns the playthrough's
- * new last-played date. Undo ops are appended to `undo`.
- */
-export async function addSteamDays(tx: Tx, ptId: number, parts: DayMinutes[], undo: UndoOp[]): Promise<void> {
-  for (const part of parts) {
-    const [row] = await tx
-      .select()
-      .from(playSessions)
-      .where(and(eq(playSessions.playthroughId, ptId), eq(playSessions.playedOn, part.date), eq(playSessions.source, "steam")))
-      .for("update");
-    if (row) {
-      undo.push(restoreOp("playSessions", row, { minutes: row.minutes + part.minutes }));
-      await tx.update(playSessions).set({ minutes: row.minutes + part.minutes }).where(eq(playSessions.id, row.id));
-    } else {
-      const [s] = await tx
-        .insert(playSessions)
-        .values({ playthroughId: ptId, playedOn: part.date, minutes: part.minutes, note: "From Steam", source: "steam" })
-        .returning({ id: playSessions.id });
-      undo.push({ op: "delete", table: "playSessions", id: s!.id });
-    }
-  }
-}
+export const MIN_DELTA_MIN = 10;
 
 /** When the minutes gained since the last read were played: Steam's last-played time if it is new, else now. */
 export const playEnd = (lastPlayedAt: Date | null | undefined, previousSync: Date | null, now: Date): Date =>
@@ -130,25 +110,14 @@ export async function syncPlaytime(
         addedMin += delta;
       } else if (g.status === "backlog" && owned) {
         if (delta < MIN_DELTA_MIN) continue;
-        if (mode === "auto") {
-          const statusChangedAt = opts.now;
-          undo.push(restoreOp("games", g, { status: "playing", statusChangedAt }));
-          await tx.update(games).set({ status: "playing", statusChangedAt }).where(eq(games.id, g.id));
-          const [stray] = await tx.select().from(playthroughs).where(and(eq(playthroughs.gameId, g.id), eq(playthroughs.active, true))).for("update");
-          if (stray) {
-            undo.push(restoreOp("playthroughs", stray, { active: false }));
-            await tx.update(playthroughs).set({ active: false }).where(eq(playthroughs.id, stray.id));
-          }
-          const [pt] = await tx
-            .insert(playthroughs)
-            .values({ gameId: g.id, active: true, target: "Main", startedOn: today, clockStartMin: delta, playedMin: delta, lastPlayedOn: latest })
-            .returning({ id: playthroughs.id });
-          undo.push({ op: "delete", table: "playthroughs", id: pt!.id });
-          await addSteamDays(tx, pt!.id, parts, undo);
+        // Auto only starts a game with no earlier runs; one with runs asks (continue or new run).
+        const sc = await startContext(tx, g.id, today);
+        if (mode === "auto" && !sc.hasRuns) {
+          await startFromSteam(tx, g.id, { today, gainMin: delta, steamBeforeMin: g.steamPlaytimeMin, parts, mode: "new" }, undo);
           out.started++;
           addedMin += delta;
         } else {
-          const r = await suggestStartPlaying(tx, g, { delta, steamPlaytimeMin: o.playtimeMin }, { now: opts.now, timeZone: opts.timeZone });
+          const r = await suggestStartPlaying(tx, g, { delta, steamPlaytimeMin: o.playtimeMin, beforeMin: g.steamPlaytimeMin, parts, ctx: sc }, { now: opts.now, timeZone: opts.timeZone });
           if (r === "created") out.suggested++;
         }
       }

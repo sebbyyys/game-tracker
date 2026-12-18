@@ -119,7 +119,7 @@ describe("suggestion endpoints", () => {
     expect(b.result).toMatchObject({ id: t.g.id, status: "playing" });
     expect(b.activityId).toBeGreaterThan(0);
     const [pt] = await t.db.select().from(playthroughs).where(eq(playthroughs.gameId, t.g.id));
-    expect(pt).toMatchObject({ active: true, playedMin: 90, clockStartMin: 90, target: "Main" });
+    expect(pt).toMatchObject({ active: true, playedMin: 90, clockStartMin: 0, target: "Main" });
     expect((await body(await t.api("/api/suggestions"))).items).toHaveLength(0);
     // second accept is a conflict
     expect((await t.api(`/api/suggestions/${t.s.id}/accept`, { method: "POST" })).status).toBe(409);

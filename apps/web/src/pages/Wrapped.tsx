@@ -171,7 +171,9 @@ function Finished({ w }: { w: Wrapped }) {
   const pct = goal.goal > 0 ? Math.min(1, goal.done / goal.goal) : 0;
   return (
     <Slide hue="done" className="wr-finished" label="Games finished">
-      <Big to={w.completedCount} caption={w.completedCount === 1 ? "game finished" : "games finished"} />
+      <Big to={w.completedCount} caption={w.completedCount === 1 ? "game finished" : "games finished"}>
+        <span className="wr-uniq">{w.uniqueGames === 1 ? "1 unique game" : `${w.uniqueGames} unique games`}</span>
+      </Big>
       <div className="wr-goal wr-st">
         {goal.goal > 0 ? (
           <>

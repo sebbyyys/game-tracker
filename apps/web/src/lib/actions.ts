@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
-import { formatDuration, type Recommend, type Target } from "@gt/core";
+import { formatDuration, type Recommend, type RunResult, type Target } from "@gt/core";
 import { api, type Mutation } from "./api.ts";
 import { canPatchOptimistically, invalidateData, optimisticAddSession, optimisticUpdateGame, SKIP, type Optimistic, type Skip } from "./optimistic.ts";
 import { keys } from "./queries.ts";
@@ -68,12 +68,15 @@ export const actions = {
       // Only a log for today can be shown early; a backdated one moves "last played" differently.
       optimistic: playedOn === undefined ? optimisticAddSession(playthroughId, minutes) : undefined,
     }),
-  start: (gameId: number, body: { target: Target; platform?: string | null; startedOn?: string; clockStart?: number }) =>
+  start: (gameId: number, body: { target: Target; platform?: string | null; startedOn?: string; clockStart?: number; mode?: "new" | "continue"; name?: string | null }) =>
     tag(api<Mutation<{ game: Game; playthrough: Playthrough }>>(`/api/games/${gameId}/start`, { method: "POST", json: body }), { skip: SKIP.lifecycle }),
   complete: (
     gameId: number,
     body: { startedOn?: string | null; completedOn?: string; played?: number; score?: number | null; hundredPercent?: boolean; recommend?: Recommend | null; notes?: string | null },
   ) => tag(api<Mutation<{ game: Game; completion: Completion }>>(`/api/games/${gameId}/complete`, { method: "POST", json: body }), { skip: SKIP.lifecycle }),
+  /** Drop or shelve the current run: the game goes back to the backlog and the run stays in its history. */
+  endRun: (gameId: number, result: RunResult) =>
+    tag(api<Mutation<{ game: Game; playthrough: Playthrough }>>(`/api/games/${gameId}/end-run`, { method: "POST", json: { result } }), { skip: SKIP.lifecycle }),
   toBacklog: (gameId: number) => tag(api<Mutation<{ game: Game }>>(`/api/games/${gameId}/backlog`, { method: "POST" }), { skip: SKIP.lifecycle }),
   updateGame: (gameId: number, patch: Record<string, unknown>) =>
     tag(api<Mutation<Game>>(`/api/games/${gameId}`, { method: "PATCH", json: patch }), {

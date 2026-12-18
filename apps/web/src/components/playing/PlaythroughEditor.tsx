@@ -1,4 +1,4 @@
-import { Check, Pencil } from "lucide-react";
+import { Check, CircleX, Pause, Pencil } from "lucide-react";
 import { useState } from "react";
 import { actions, useRunAction } from "../../lib/actions.ts";
 import { MarkCompleteDialog } from "../actions/MarkCompleteDialog.tsx";
@@ -33,11 +33,31 @@ export function PlaythroughEditor({ item, today, onBackToBacklog }: { item: Play
         >
           Back to backlog
         </button>
+        <button
+          type="button"
+          className="btn"
+          onClick={() => {
+            onBackToBacklog?.();
+            void run(() => actions.endRun(row.gameId, "shelved"), `${row.title} shelved. Start it again to continue the run.`);
+          }}
+        >
+          <Icon icon={Pause} /> Shelve
+        </button>
+        <button
+          type="button"
+          className="btn"
+          onClick={() => {
+            onBackToBacklog?.();
+            void run(() => actions.endRun(row.gameId, "dropped"), `${row.title} dropped. Start it again to continue the run.`);
+          }}
+        >
+          <Icon icon={CircleX} /> Drop
+        </button>
         <button type="button" className="btn ghost" onClick={() => editGame(row.gameId, "play")}>
           <Icon icon={Pencil} /> Edit all details
         </button>
       </div>
-      {completing ? <MarkCompleteDialog game={game} playthrough={pt} today={today} onClose={() => setCompleting(false)} /> : null}
+      {completing ? <MarkCompleteDialog game={game} playthrough={pt} playedMin={row.playedMin} today={today} onClose={() => setCompleting(false)} /> : null}
     </div>
   );
 }

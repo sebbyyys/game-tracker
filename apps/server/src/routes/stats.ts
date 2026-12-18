@@ -1,5 +1,5 @@
 import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
-import { backlogRow, chartsSessionsFrom, completedRow, computeCharts, computeDashboard, playingRow, rankPicks, type Game } from "@gt/core";
+import { backlogRow, chartsSessionsFrom, completedRow, computeCharts, computeDashboard, isFirstRun, playingRow, rankPicks, type Game } from "@gt/core";
 import type { AppEnv } from "../http/context.ts";
 import { viewGame, BacklogViewModel, CompletedViewModel, DashboardModel, PlayingViewModel } from "../http/models.ts";
 import { errorResponses, IsoDate, json } from "../http/schemas.ts";
@@ -116,7 +116,7 @@ export function registerStatsRoutes(app: OpenAPIHono<AppEnv>) {
         .flatMap((playthrough) => {
           const game = gameById.get(playthrough.gameId);
           return playthrough.active && game?.status === "playing"
-            ? [{ game: viewGame(game), playthrough, row: playingRow(playthrough, game, settings, day) }]
+            ? [{ game: viewGame(game), playthrough, row: playingRow(playthrough, game, settings, day, isFirstRun(playthrough, data.playthroughs, data.completions)) }]
             : [];
         })
         .sort(

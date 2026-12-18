@@ -1,0 +1,27 @@
+/* Runs tab: one card per playthrough. Status colour sits in a dot beside the label, never on the text. */
+.rn-list { display: flex; flex-direction: column; gap: var(--s-3); }
+.rn { border: 1px solid var(--line); border-radius: var(--r-panel); padding: var(--s-3) var(--s-4); display: flex; flex-direction: column; gap: var(--s-2); }
+.rn-h { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; }
+.rn-h h3 { font: 600 var(--fs-body)/1.2 var(--ui); min-width: 0; overflow-wrap: anywhere; }
+.rn-name { display: inline-flex; align-items: center; gap: var(--s-1); min-width: 0; }
+.rn-name .inp { height: 28px; width: min(220px, 100%); }
+.rn-h .ibtn2 { width: 28px; height: 28px; }
+.rn-badge { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 var(--s-2); border-radius: var(--r-pill); border: 1px solid var(--line2); font-size: var(--fs-xs); font-weight: 500; }
+.rn-badge::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--text3); }
+.rn-badge[data-s="playing"]::before { background: var(--h-play); }
+.rn-badge[data-s="completed"]::before { background: var(--h-done); }
+.rn-badge[data-s="mastered"]::before { background: var(--star); }
+.rn-badge[data-s="dropped"]::before { background: var(--err); }
+.rn-badge[data-s="shelved"]::before { background: var(--warn); }
+.rn-time { margin-left: auto; font-weight: 600; font-size: var(--fs-body); }
+.rn-meta { color: var(--text2); font-size: var(--fs-ui); }
+.rn-meta .sub { color: var(--text3); }
+.rn-score { display: inline-flex; align-items: baseline; gap: 4px; font-weight: 600; }
+.rn-review { margin: 0; color: var(--text2); font-size: var(--fs-ui); white-space: pre-wrap; overflow-wrap: anywhere; }
+.rn-form { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); }
+.rn-form .span2 { grid-column: 1 / -1; }
+.rn-act { display: flex; gap: var(--s-2); flex-wrap: wrap; align-items: center; }
+@media (max-width: 520px) { .rn-form { grid-template-columns: 1fr; } .rn-time { margin-left: 0; } }
+/* Earlier scores of other runs, beside the game's score. */
+.run-hint { margin-left: var(--s-2); color: var(--text3); font-size: var(--fs-xs); font-weight: 400; }
+.rn-act .btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); width: auto; }

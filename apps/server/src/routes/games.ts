@@ -1,5 +1,5 @@
 import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
-import { GAME_TYPES, ORIGINS, PRIORITIES, RECOMMEND, STATUSES, TARGETS, tagKey } from "@gt/core";
+import { GAME_TYPES, ORIGINS, PRIORITIES, RECOMMEND, RUN_RESULTS, STATUSES, TARGETS, tagKey } from "@gt/core";
 import { sourceOf, type AppEnv } from "../http/context.ts";
 import { CompatBusyError, compatFor } from "../enrich/compat.ts";
 import { DetailsBusyError, detailsFor } from "../enrich/details.ts";
@@ -29,6 +29,7 @@ import {
   getGame,
   listGames,
   loadTrackerData,
+  endRun,
   markComplete,
   moveToBacklog,
   startPlaying,
@@ -125,8 +126,17 @@ const StartBody = z
     startedOn: IsoDate.optional().openapi({ description: "Default today" }),
     clockStart: DurationInput.optional().openapi({ description: "Time already on the game's clock. Default 0." }),
     clockStartMin: DurationInput.optional().openapi({ description: "Alias of `clockStart`." }),
+    mode: z
+      .enum(["new", "continue"])
+      .optional()
+      .openapi({ description: "new: a new run whose clock starts at the game's lifetime total (unless clockStart is given). continue: reopen the latest run that isn't playing, keeping its hours." }),
+    name: nText.optional().openapi({ description: "Optional run name, e.g. \"100%\"." }),
   })
   .openapi("StartPlaying");
+
+const EndRunBody = z
+  .object({ result: z.enum(RUN_RESULTS), endedOn: IsoDate.optional().openapi({ description: "Default today" }) })
+  .openapi("EndRun");
 
 const CompletionFields = {
   startedOn: IsoDate.nullable().openapi({ description: "When you started it; must not be after completedOn. Marking complete defaults to the playthrough's start." }),
@@ -159,6 +169,10 @@ const PlaythroughPatchBody = z
     currentArea: nText,
     lastPlayedOn: IsoDate.nullable(),
     notes: nText,
+    name: nText.openapi({ description: "Run name; null shows as \"Run N\"." }),
+    review: nText,
+    endedOn: IsoDate.nullable(),
+    result: z.enum(RUN_RESULTS).nullable(),
   })
   .partial()
   .extend(HltbFields)
@@ -428,6 +442,8 @@ export function registerGamesRoutes(app: OpenAPIHono<AppEnv>) {
         platform: b.platform,
         startedOn: b.startedOn,
         clockStartMin: either(b.clockStart, b.clockStartMin),
+        mode: b.mode,
+        name: b.name,
         today: today(),
       };
       return c.json(await startPlaying(db, c.req.valid("param").id, input, sourceOf(c.get("auth"))), 200);
@@ -449,6 +465,23 @@ export function registerGamesRoutes(app: OpenAPIHono<AppEnv>) {
       const { db, today } = c.get("deps");
       const input = { ...completionValues(c.req.valid("json") ?? {}), today: today() };
       return c.json(await markComplete(db, c.req.valid("param").id, input, sourceOf(c.get("auth"))), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/api/games/{id}/end-run",
+      tags: ["Games"],
+      summary: "Drop or shelve the current run",
+      description: "playing → backlog. The active playthrough is closed with a result (dropped or shelved) and an end date, and stays as a run in the game's history.",
+      request: { params: IdParam, ...body(EndRunBody) },
+      responses: { 200: json(mutation(StartResultModel)), ...errs },
+    }),
+    async (c) => {
+      const { db, today } = c.get("deps");
+      const b = c.req.valid("json");
+      return c.json(await endRun(db, c.req.valid("param").id, { result: b.result, endedOn: b.endedOn, today: today() }, sourceOf(c.get("auth"))), 200);
     },
   );
 

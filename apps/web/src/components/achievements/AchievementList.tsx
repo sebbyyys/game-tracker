@@ -225,7 +225,7 @@ export function AchievementList({ isOpen, onToggleGroup, groups, title, selected
                 </button>
               ) : null}
               <GameArt game={g.game} variant="hero" className="ach-gbg" />
-              <GameArt game={g.game} />
+              <GameArt game={g.game} className="ach-gthumb" />
               <div className="ach-gt">
                 <span className="ach-gtl">
                   <button type="button" className="ach-chev" aria-expanded={open} aria-controls={bodyId} aria-label={`Achievements for ${title(g.gameId)}`} onClick={() => onToggleGroup(g.gameId)}>
@@ -238,10 +238,12 @@ export function AchievementList({ isOpen, onToggleGroup, groups, title, selected
                   {g.rare > 0 ? <span className="ach-rare-n"><Icon icon={Gem} />{g.rare} rare</span> : null}
                 </span>
               </div>
-              <span className={`ach-bar${done ? " done" : ""}`} role="progressbar" aria-label={`${title(g.gameId)} progress`} aria-valuenow={Math.round(pct * 100)} aria-valuemin={0} aria-valuemax={100}>
-                <i className="grow-x" style={{ "--p": pct } as CSSProperties} />
-              </span>
-              <span className="ach-gpct">{done ? <Icon icon={Check} label="Complete" /> : formatPercent(pct)}</span>
+              <div className="ach-gfoot">
+                <span className={`ach-bar${done ? " done" : ""}`} role="progressbar" aria-label={`${title(g.gameId)} progress`} aria-valuenow={Math.round(pct * 100)} aria-valuemin={0} aria-valuemax={100}>
+                  <i className="grow-x" style={{ "--p": pct } as CSSProperties} />
+                </span>
+                <span className="ach-gpct">{done ? <Icon icon={Check} label="Complete" /> : formatPercent(pct)}</span>
+              </div>
             </header>
             <Collapse id={bodyId} open={open}>
               <ul className="ach-list">

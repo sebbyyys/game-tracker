@@ -10,6 +10,7 @@ import {
   PRIORITIES,
   RECOMMEND,
   STATUSES,
+  RUN_RESULTS,
   TARGETS,
   UNSET_PRIORITY,
 } from "@gt/core";
@@ -128,6 +129,10 @@ export const PlaythroughModel = z
     hltbMainMin: nMin,
     hltbExtraMin: nMin,
     hltb100Min: nMin,
+    name: nStr,
+    result: z.enum(RUN_RESULTS).nullable(),
+    endedOn: nDate,
+    review: nStr,
   })
   .openapi("Playthrough");
 
@@ -217,7 +222,16 @@ export const SuggestionModel = z
     status: z.enum(STATUSES),
     kind: z.enum(["start_playing", "mark_complete"]),
     reason: z.string().openapi({ description: "A plain sentence for the user." }),
-    payload: z.object({ playedMin: Minutes.optional(), steamPlaytimeMin: Minutes.optional(), achievement: z.string().optional() }),
+    payload: z.object({
+      playedMin: Minutes.optional(),
+      steamPlaytimeMin: Minutes.optional(),
+      achievement: z.string().optional(),
+      beforeMin: Minutes.optional(),
+      days: z.array(z.object({ date: z.string(), minutes: Minutes })).optional(),
+      runMode: z.enum(["continue", "new"]).optional(),
+      runLabel: z.string().optional(),
+      hasRuns: z.boolean().optional(),
+    }),
     createdAt: z.string(),
   })
   .openapi("Suggestion");
@@ -254,7 +268,8 @@ export const PlayingRowModel = z
     lastPlayedOn: nDate,
     currentArea: nStr,
     clockStartMin: Minutes,
-    playedMin: Minutes,
+    playedMin: Minutes.openapi({ description: "This run's time: the clock minus clockStartMin" }),
+    totalMin: Minutes.openapi({ description: "The game's whole clock, earlier runs included" }),
     targetMin: nMin,
     progress: nNum.openapi({ description: "played / target, 0–1" }),
     hoursLeftMin: nMin.openapi({ description: "Minutes still to play to reach the target" }),
@@ -333,7 +348,7 @@ export const DashboardModel = z
     tiles: z.object({
       backlog: z.object({ value: z.number().int(), owned: z.number().int(), wishlist: z.number().int() }),
       nowPlaying: z.object({ value: z.number().int(), hoursLeftMin: Minutes }),
-      completedAllTime: z.object({ value: z.number().int(), hundredPercent: z.number().int(), fromBacklog: z.number().int() }),
+      completedAllTime: z.object({ value: z.number().int(), hundredPercent: z.number().int(), fromBacklog: z.number().int(), completions: z.number().int(), uniqueGames: z.number().int() }),
       doneInStatsYear: z.object({ value: z.number().int(), goal: z.number().int(), pct: nNum }),
       avgScore: z.object({ value: nNum, rated: z.number().int(), nineOrMore: z.number().int() }),
       hoursLogged: z.object({ value: Minutes, avgPerFinishedMin: nNum }),

@@ -61,6 +61,7 @@ const WrappedModel = z
     empty: z.boolean(),
     completions: z.array(WCompletion),
     completedCount: z.number().int(),
+    uniqueGames: z.number().int(),
     goal: z.object({ goal: z.number().int(), done: z.number().int(), reached: z.boolean() }),
     hundredPercentCount: z.number().int(),
     avgScore: z.number().nullable(),

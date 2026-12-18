@@ -9,6 +9,7 @@ import type { Game, Settings, TrackerData } from "../types.ts";
 
 import { isBacklog, lengthBucket, rankPicks } from "./backlog.ts";
 import { playingRow } from "./playing.ts";
+import { isFirstRun } from "./runs.ts";
 
 export type PickMode = "any" | "continue" | "new";
 
@@ -67,7 +68,7 @@ export function pickForTonight(data: TrackerData, settings: Settings, today: str
     for (const pt of data.playthroughs) {
       const game = games.get(pt.gameId);
       if (!pt.active || pt.onHold || !game || game.status !== "playing" || !tagged(game)) continue;
-      const row = playingRow(pt, game, settings, today);
+      const row = playingRow(pt, game, settings, today, isFirstRun(pt, data.playthroughs, data.completions));
       const left = row.hoursLeftMin;
       const fits = minutes !== null && left !== null && left <= minutes;
       const reasons: string[] = [];

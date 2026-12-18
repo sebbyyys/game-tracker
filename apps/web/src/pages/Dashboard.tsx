@@ -485,7 +485,7 @@ function FinishedPanel({ stats }: { stats: Dashboard | undefined }) {
   const { tiles: t, quickFacts: f } = stats;
   const last = t.daysSinceLastFinish;
   return (
-    <Panel className={`stat stat-panel${first ? " reveal" : ""}`} hue="done" title="Finished" aside={`${t.completedAllTime.value} all time`}>
+    <Panel className={`stat stat-panel${first ? " reveal" : ""}`} hue="done" title="Finished" aside={`${t.completedAllTime.completions} completions, ${t.completedAllTime.uniqueGames} unique games`}>
       <div className="stat-hero score">
         <span className="n">{t.avgScore.value != null ? <Count id="avg-score" to={t.avgScore.value} format={(n) => n.toFixed(1)} /> : "—"}</span>
         <span className="lbl">average score</span>

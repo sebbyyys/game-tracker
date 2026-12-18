@@ -1,5 +1,6 @@
 import { ExternalLink } from "lucide-react";
-import { formatDuration, formatPercent, formatRatio, pluralize } from "@gt/core";
+import { useMemo } from "react";
+import { buildRuns, earlierScoredRuns, formatDuration, formatPercent, formatRatio, pluralize } from "@gt/core";
 import { STATUS_HUE } from "../../lib/nav.ts";
 import { useSettings } from "../../lib/queries.ts";
 import { pickTip } from "../../lib/pickTip.ts";
@@ -8,6 +9,7 @@ import { Icon, Stars, Warn } from "../ui.tsx";
 import { PriceBlock } from "../wishlist/PriceBlock.tsx";
 import { Fact, Key, niceDate, type DrawerData } from "./shared.tsx";
 import { SourceFacts } from "./SourceFacts.tsx";
+import "../../styles/runs.css";
 import { OngoingHint } from "./OngoingField.tsx";
 
 const dash = <span className="dash">—</span>;
@@ -17,6 +19,8 @@ export function OverviewTab({ d }: { d: DrawerData }) {
   const settings = useSettings();
   const { game, backlog, playing, completed } = d;
   const status = game.status;
+  const earlier = useMemo(() => earlierScoredRuns(buildRuns(d.game, d.detail.playthroughs, d.detail.completions)), [d.game, d.detail.playthroughs, d.detail.completions]);
+  const totalNote = playing && playing.row.totalMin > playing.row.playedMin ? `${formatDuration(playing.row.totalMin)} total` : undefined;
   const played = status === "playing" ? (playing?.row.playedMin ?? null) : status === "completed" ? (completed?.row?.playedMin ?? d.latest?.playedMin ?? null) : null;
 
   return (
@@ -57,7 +61,9 @@ export function OverviewTab({ d }: { d: DrawerData }) {
             <Key hero label="Progress" sub={`to ${playing.row.target}`}>
               {formatPercent(playing.row.progress)}
             </Key>
-            <Key label="Played">{fmt(playing.row.playedMin)}</Key>
+            <Key label="Played" sub={totalNote}>
+              {fmt(playing.row.playedMin)}
+            </Key>
             <Key label="Hours left">{fmt(playing.row.hoursLeftMin)}</Key>
           </dl>
           <div className="dw-prog" role="img" aria-label={`Progress to ${playing.row.target}: ${formatPercent(playing.row.progress)}`}>
@@ -78,7 +84,7 @@ export function OverviewTab({ d }: { d: DrawerData }) {
       {status === "playing" && playing && game.ongoing && (
         <>
           <dl className="dw-keys">
-            <Key hero label="Played" sub="Ongoing, no end">
+            <Key hero label="Played" sub={totalNote ?? "Ongoing, no end"}>
               {fmt(playing.row.playedMin)}
             </Key>
             <Key label="Days active">{playing.row.daysActive ?? dash}</Key>
@@ -93,7 +99,22 @@ export function OverviewTab({ d }: { d: DrawerData }) {
       {status === "completed" && (
         <>
           <dl className="dw-keys">
-            <Key hero label="Score" sub={completed?.row?.ratingLabel ?? undefined}>
+            <Key
+              hero
+              label="Score"
+              sub={
+                completed?.row?.ratingLabel || earlier.length ? (
+                  <>
+                    {completed?.row?.ratingLabel}
+                    {earlier.map((r) => (
+                      <span key={r.key} className="run-hint" title={r.review ? r.review.slice(0, 160) : undefined}>
+                        Run {r.number}: {r.score}/10
+                      </span>
+                    ))}
+                  </>
+                ) : undefined
+              }
+            >
               {d.latest?.score == null ? (
                 dash
               ) : (
