@@ -1,6 +1,6 @@
 import { describe as suite, expect, it } from "vitest";
 import type { Achievement } from "../../lib/types.ts";
-import { DEFAULT_ONE, bandCounts, bandOf, describe, filterOne, oneFacts, oneProgress, parseOne, sortOne } from "./achOne.ts";
+import { DEFAULT_ONE, bandCounts, bandOf, describe, filterOne, oneFacts, oneProgress, parseOne, SORTS, sortOne } from "./achOne.ts";
 
 let n = 0;
 const ach = (o: Partial<Achievement>): Achievement => ({ id: ++n, gameId: 1, name: `A${n}`, description: null, type: "Base", status: "Locked", unlockedOn: null, rarityPct: null, notes: null, steamApiName: null, hidden: false, target: false, targetedAt: null, ...o });
@@ -29,9 +29,10 @@ suite("bands", () => {
 });
 
 suite("filter and sort", () => {
-  it("defaults to locked, most common", () => {
-    expect(DEFAULT_ONE).toEqual({ filter: "locked", sort: "common", band: null });
-    expect(names(sortOne(filterOne(list, DEFAULT_ONE, ""), "common"))).toEqual(["Fishing", "Endless", "Mystery"]);
+  it("defaults to all, most common first", () => {
+    expect(DEFAULT_ONE).toEqual({ filter: "all", sort: "common", band: null });
+    expect(SORTS[0]!.id).toBe("common");
+    expect(names(sortOne(filterOne(list, { ...DEFAULT_ONE, filter: "locked" }, ""), "common"))).toEqual(["Fishing", "Endless", "Mystery"]);
   });
   it("filters by chip, band and search over name and description", () => {
     expect(names(filterOne(list, { filter: "going", band: null }, ""))).toEqual(["Endless", "Fishing"]);
@@ -70,10 +71,12 @@ suite("remembered state", () => {
 
 suite("hidden descriptions", () => {
   it("blurs hidden locked text unless the setting is on, never leaves a gap", () => {
-    expect(describe({ hidden: true, status: "Locked", description: "Spoiler" }, false)).toEqual({ kind: "spoiler", text: "Spoiler" });
-    expect(describe({ hidden: true, status: "Locked", description: "Spoiler" }, true)).toEqual({ kind: "text", text: "Spoiler" });
-    expect(describe({ hidden: true, status: "Locked", description: null }, true)).toEqual({ kind: "secret" });
-    expect(describe({ hidden: true, status: "Unlocked", description: "Done" }, false)).toEqual({ kind: "text", text: "Done" });
-    expect(describe({ hidden: false, status: "Locked", description: null }, false)).toEqual({ kind: "none" });
+    expect(describe({ hidden: true, status: "Locked", description: "Spoiler", steamApiName: "A" }, false)).toEqual({ kind: "spoiler", text: "Spoiler" });
+    expect(describe({ hidden: true, status: "Locked", description: "Spoiler", steamApiName: "A" }, true)).toEqual({ kind: "text", text: "Spoiler" });
+    expect(describe({ hidden: true, status: "Locked", description: null, steamApiName: "A" }, true)).toEqual({ kind: "steamhidden" });
+    expect(describe({ hidden: true, status: "Unlocked", description: "", steamApiName: "A" }, true)).toEqual({ kind: "steamhidden" });
+    expect(describe({ hidden: true, status: "Locked", description: null, steamApiName: null }, true)).toEqual({ kind: "none" });
+    expect(describe({ hidden: true, status: "Unlocked", description: "Done", steamApiName: "A" }, false)).toEqual({ kind: "text", text: "Done" });
+    expect(describe({ hidden: false, status: "Locked", description: null, steamApiName: "A" }, false)).toEqual({ kind: "none" });
   });
 });

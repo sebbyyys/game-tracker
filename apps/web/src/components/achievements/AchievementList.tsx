@@ -7,6 +7,7 @@ import { shortDate } from "../../lib/dates.ts";
 import type { Achievement } from "../../lib/types.ts";
 import { today } from "./AchievementDialog.tsx";
 import { AchIcon } from "./AchIcon.tsx";
+import { HIDDEN_BY_STEAM, hiddenBySteam } from "./achOne.ts";
 
 export interface AchGroup {
   gameId: number;
@@ -59,7 +60,7 @@ const Row = memo(function Row({ a, isSel, onSelect, onToggle, onEdit, onMenu }: 
           {a.name}
           {a.type !== "Base" ? <em>{a.type}</em> : null}
         </span>
-        {a.description ? <span className="d">{a.description}</span> : null}
+        {a.description ? <span className="d">{a.description}</span> : hiddenBySteam(a) ? <span className="d steam-hid">{HIDDEN_BY_STEAM}</span> : null}
       </button>
       <span className="ach-when">{a.unlockedOn ? shortDate(a.unlockedOn, today()) : null}</span>
       <span className="ach-rar" title={a.rarityPct == null ? "Rarity unknown" : `${a.rarityPct}% of players have this`}>
@@ -223,6 +224,7 @@ export function AchievementList({ isOpen, onToggleGroup, groups, title, selected
                   <Icon icon={GripVertical} />
                 </button>
               ) : null}
+              <GameArt game={g.game} variant="hero" className="ach-gbg" />
               <GameArt game={g.game} />
               <div className="ach-gt">
                 <span className="ach-gtl">

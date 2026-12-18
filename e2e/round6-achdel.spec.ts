@@ -24,7 +24,7 @@ test("delete selected achievements, confirm, then Undo", async ({ page }) => {
   await signIn(page);
   const before = await total(page);
   test.skip(before < 3, "Needs a few achievements");
-  await page.goto("achievements");
+  await page.goto("achievements?tab=all");
   const boxes = page.getByRole("checkbox", { name: /^Select / });
   await expect(boxes.first()).toBeVisible();
   await boxes.nth(0).check();
@@ -49,7 +49,7 @@ test("delete selected achievements, confirm, then Undo", async ({ page }) => {
 
 test("x selects a row, one achievement reads in the singular", async ({ page }) => {
   await signIn(page);
-  await page.goto("achievements");
+  await page.goto("achievements?tab=all");
   const first = page.getByRole("checkbox", { name: /^Select / }).first();
   await expect(first).toBeVisible();
   await first.focus();

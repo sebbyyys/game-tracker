@@ -38,7 +38,7 @@ test.afterEach(async ({ page }) => {
 test("mark a target in the drawer: Going for, Hunting, then undo", async ({ page }) => {
   await page.goto(`achievements?game=${gameId}`);
   await page.getByRole("tab", { name: /^Achievements/ }).click();
-  const panel = page.getByRole("tabpanel");
+  const panel = page.locator(".dw-pane[role=tabpanel]");
 
   // Sections and a clear locked / unlocked state, with counts.
   await expect(panel.getByText("1 / 3 unlocked", { exact: false })).toBeVisible();
@@ -73,6 +73,7 @@ test("mark a target in the drawer: Going for, Hunting, then undo", async ({ page
   // It shows in Hunting on the page.
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.getByRole("tab", { name: "All games" }).click();
   await page.getByRole("button", { name: "Hunting view" }).click();
   const group = page.locator(".tg-hgroup", { hasText: TITLE });
   await expect(group).toBeVisible();
@@ -88,7 +89,7 @@ test("mark a target in the drawer: Going for, Hunting, then undo", async ({ page
   await page.getByRole("button", { name: "Hunting view" }).click();
 
   // Undo the star from its toast: it leaves Going for and Hunting.
-  await page.reload();
+  await page.goto("achievements?tab=all");
   await page.getByRole("button", { name: "Hunting view" }).click();
   await page.locator(".tg-hgroup", { hasText: TITLE }).getByRole("button", { name: "Go for Alpha Climb" }).click();
   await expect(page.getByText("Alpha Climb is no longer a target.")).toBeVisible();
@@ -105,7 +106,7 @@ test("mark a target in the drawer: Going for, Hunting, then undo", async ({ page
 test("bulk targets: go for all locked, clear targets; unlocking keeps a target as done", async ({ page }) => {
   await page.goto(`achievements?game=${gameId}`);
   await page.getByRole("tab", { name: /^Achievements/ }).click();
-  const panel = page.getByRole("tabpanel");
+  const panel = page.locator(".dw-pane[role=tabpanel]");
   await panel.getByRole("button", { name: "Go for all locked" }).click();
   await expect(page.getByText("Going for 2 more.")).toBeVisible();
   await expect(panel.locator(".tg-sec-going .tg-row")).toHaveCount(2);

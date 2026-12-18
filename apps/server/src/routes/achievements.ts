@@ -11,7 +11,7 @@ import { AchievementModel } from "../http/models.ts";
 import { errorResponses, IdParam, IsoDate, json, mutation } from "../http/schemas.ts";
 import { SteamError } from "../import/steam.ts";
 import { IconCache } from "../achievements/icons.ts";
-import { bulkDeleteAchievements, createAchievement, deleteAchievement, listAchievements, setGameTargets, updateAchievement } from "../services/index.ts";
+import { bulkDeleteAchievements, importAchievementList, createAchievement, deleteAchievement, listAchievements, setGameTargets, updateAchievement } from "../services/index.ts";
 
 const TAG = "Achievements";
 
@@ -90,6 +90,25 @@ const AchievementSummaryModel = z
     rareCount: z.number().int().openapi({ description: "Achievements with rarity under 5%" }),
   })
   .openapi("AchievementSummary");
+
+const ImportBody = z
+  .object({
+    rows: z
+      .array(
+        z.object({
+          name: z.string().trim().min(1).max(300),
+          description: z.string().max(2000).nullable().optional(),
+          hidden: z.boolean().optional(),
+          unlocked: z.boolean().optional(),
+          unlockedOn: IsoDate.nullable().optional(),
+          rarityPct: z.number().min(0).max(100).nullable().optional(),
+        }),
+      )
+      .min(1)
+      .max(2000),
+  })
+  .openapi("AchievementImportBody");
+const ImportResult = z.object({ created: z.number().int(), updated: z.number().int(), unchanged: z.number().int() }).openapi("AchievementImportResult");
 
 const BulkDeleteBody = z.object({ ids: z.array(z.number().int().positive()).min(1).max(1000) }).openapi("BulkDeleteBody");
 const BulkDeleteResult = z
@@ -253,6 +272,21 @@ export function registerAchievementsRoutes(app: OpenAPIHono<AppEnv>) {
       responses: { 200: json(mutation(z.object({ count: z.number().int() }))), ...errorResponses },
     }),
     async (c) => c.json(await setGameTargets(c.get("deps").db, c.req.valid("param").id, c.req.valid("json"), sourceOf(c.get("auth"))), 200),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/api/games/{id}/achievements/import",
+      tags: [TAG],
+      summary: "Import a list of achievements into a game",
+      description:
+        "Up to 2000 rows of `{name, description?, hidden?, unlocked?, unlockedOn?, rarityPct?}`, in one undoable activity. Rows are matched to the game's achievements by name, ignoring case, so importing a list twice adds nothing. " +
+        "New rows become hand-added achievements; an existing one only gets a description when it has none. 400 when there is nothing new.",
+      request: { params: IdParam, body: { required: true, content: { "application/json": { schema: ImportBody } } } },
+      responses: { 200: json(mutation(ImportResult)), ...errorResponses },
+    }),
+    async (c) => c.json(await importAchievementList(c.get("deps").db, c.req.valid("param").id, c.req.valid("json").rows, sourceOf(c.get("auth"))), 200),
   );
 
   app.openapi(

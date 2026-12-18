@@ -8,8 +8,8 @@
 .ach-group { content-visibility: auto; contain-intrinsic-size: auto 240px; }
 .ach-ghead { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(80px, 160px) 44px; align-items: center; gap: var(--s-3); padding: var(--s-3) var(--pad-panel); }
 .ach-gt { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
-.ach-gt .rowlink { font: 600 var(--fs-h3)/1.25 var(--ui); }
-.ach-gsub { display: inline-flex; align-items: center; gap: var(--s-3); color: var(--text2); font-size: var(--fs-xs); }
+.ach-gt .rowlink { font: 600 19px/1.25 var(--ui); }
+.ach-gsub { display: inline-flex; align-items: center; gap: var(--s-3); color: var(--text2); font-size: var(--fs-sm); }
 .ach-rare-n { display: inline-flex; align-items: center; gap: 4px; color: var(--h-goal); }
 .ach-rare-n svg.i, .ach-pct svg.i { width: 13px; height: 13px; }
 .ach-bar { height: 6px; background: var(--inset); border-radius: 3px; overflow: hidden; }
@@ -206,3 +206,15 @@
 @media (prefers-reduced-motion: reduce) {
   .ach-tip { transition: none; }
 }
+
+/* By game: the cover sits faded behind the header. The left is the solid panel colour, so the title and meta keep AA contrast in both themes. */
+.ach-ghead { position: relative; isolation: isolate; padding-block: var(--s-4); }
+.ach-gbg { position: absolute !important; inset: 0; width: auto !important; z-index: -2; opacity: .6; border-radius: var(--r-panel) var(--r-panel) 0 0; overflow: hidden; pointer-events: none; }
+.ach-gbg[data-art="none"] { display: none; }
+.ach-gbg img { width: 100%; height: 100%; object-fit: cover; object-position: right center; }
+.ach-ghead::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: linear-gradient(90deg, var(--panel) 38%, color-mix(in srgb, var(--panel) 55%, transparent) 70%, color-mix(in srgb, var(--panel) 80%, transparent)); pointer-events: none; }
+@media (max-width: 720px) {
+  .ach-gt .rowlink { font-size: 18px; }
+  .ach-ghead::before { background: linear-gradient(90deg, var(--panel) 30%, color-mix(in srgb, var(--panel) 70%, transparent)); }
+}
+.ach-vsw .vsw-l { white-space: nowrap; }

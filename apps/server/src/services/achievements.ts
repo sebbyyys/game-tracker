@@ -172,3 +172,77 @@ export async function setGameTargets(
     return { result: { count: hit.length }, activityId };
   });
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Bulk import of a pasted or uploaded list (one game)
+
+export interface ImportRowInput {
+  name: string;
+  description?: string | null;
+  hidden?: boolean;
+  unlocked?: boolean;
+  unlockedOn?: string | null;
+  rarityPct?: number | null;
+}
+export interface ImportListResult {
+  created: number;
+  updated: number;
+  unchanged: number;
+}
+
+const nameKey = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();
+
+/**
+ * Add a list of achievements to a game as hand-added ones. Rows match existing achievements by name (case-insensitive), so importing the
+ * same list again changes nothing. An existing achievement only gets a description when it has none; nothing else on it changes.
+ * One undoable activity.
+ */
+export async function importAchievementList(db: Db, gameId: number, rows: ImportRowInput[], source: ActivitySource): Promise<Mutation<ImportListResult>> {
+  return db.transaction(async (tx) => {
+    const game = await requireGameRow(tx, gameId);
+    const existing = await tx.select().from(achievements).where(eq(achievements.gameId, gameId)).orderBy(asc(achievements.id)).for("update");
+    const byName = new Map<string, AchievementRow>();
+    for (const e of existing) if (!byName.has(nameKey(e.name))) byName.set(nameKey(e.name), e);
+    const seen = new Set<string>();
+    const undo: UndoOp[] = [];
+    const result: ImportListResult = { created: 0, updated: 0, unchanged: 0 };
+    const now = new Date();
+    for (const r of rows) {
+      const name = r.name.trim().replace(/\s+/g, " ");
+      if (!name) throw new ValidationError("Every row needs a name.");
+      const key = nameKey(name);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const description = r.description?.trim() || null;
+      const row = byName.get(key);
+      if (row) {
+        if (description && !row.description?.trim()) {
+          undo.push(restoreOp("achievements", row, { description }));
+          await tx.update(achievements).set({ description }).where(eq(achievements.id, row.id));
+          result.updated++;
+        } else result.unchanged++;
+        continue;
+      }
+      const unlocked = r.unlocked === true || (r.unlockedOn != null && r.unlockedOn !== "");
+      const values = achievementInsertValues(gameId, {
+        name,
+        description,
+        status: unlocked ? "Unlocked" : "Locked",
+        unlockedOn: unlocked ? r.unlockedOn || null : null,
+        rarityPct: r.rarityPct ?? null,
+      });
+      const [created] = await tx.insert(achievements).values(r.hidden ? { ...values, hidden: true } : values).returning({ id: achievements.id });
+      undo.push({ op: "delete", table: "achievements", id: created!.id });
+      result.created++;
+    }
+    if (undo.length === 0) throw new ValidationError("Nothing new in that list: every achievement is already there.");
+    const activityId = await record(tx, {
+      action: "achievement.import",
+      summary: `Imported ${result.created} ${result.created === 1 ? "achievement" : "achievements"} into ${game.title}${result.updated ? `, filled ${result.updated} ${result.updated === 1 ? "description" : "descriptions"}` : ""}`,
+      undo,
+      source,
+      parents: [rowKey("games", gameId)],
+    });
+    return { result, activityId };
+  });
+}
