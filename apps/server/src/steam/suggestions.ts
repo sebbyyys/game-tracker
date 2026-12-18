@@ -6,14 +6,14 @@
  * a dismissed mark_complete is never suggested again for the same achievement (every-achievement: 30 days).
  */
 import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
-import { formatDuration, type Game, type Suggestion } from "@gt/core";
+import { formatDuration, type DayMinutes, type Game, type Suggestion } from "@gt/core";
 import type { Db, Tx } from "../db/client.ts";
 import { toGame, type GameRow } from "../db/mappers.ts";
 import { games, playthroughs, suggestions } from "../db/schema.ts";
 import type { FullAchievement } from "../import/steam.ts";
-import { startPlaying, type LifecycleResult } from "../services/lifecycle.ts";
+import { startFromSteam } from "../services/lifecycle.ts";
 import { ConflictError, NotFoundError } from "../services/errors.ts";
-import type { ActivitySource, Mutation } from "../activity.ts";
+import { record, type ActivitySource, type UndoOp } from "../activity.ts";
 
 const DISMISS_DAYS = 30;
 const DAY_MS = 86_400_000;
@@ -73,7 +73,7 @@ async function missingOrResolved(db: Db | Tx, id: number) {
 export async function acceptSuggestion(
   db: Db,
   id: number,
-  ctx: { today: string; source: ActivitySource },
+  ctx: { today: string; source: ActivitySource; mode?: "new" | "continue" },
 ): Promise<{ result: Game | { id: number }; activityId: number | null }> {
   const [row] = await db
     .select({ s: suggestions, g: games })
@@ -92,33 +92,51 @@ export async function acceptSuggestion(
   }
   if (row.g.status !== "backlog") throw new ConflictError("That game isn't in the backlog any more.");
   const payload = row.s.payload as Payload;
-  const started: Mutation<LifecycleResult> = await startPlaying(
-    db,
-    row.g.id,
-    { target: "Main", clockStartMin: Math.max(0, Math.round(payload.playedMin ?? 0)), today: ctx.today },
-    ctx.source,
-  );
+  const gain = Math.max(0, Math.round(payload.playedMin ?? 0));
+  const parts = payload.days?.length ? payload.days : [{ date: ctx.today, minutes: gain }];
+  const started = await db.transaction(async (tx) => {
+    const undo: UndoOp[] = [];
+    const { summary, game } = await startFromSteam(
+      tx,
+      row.g.id,
+      { today: ctx.today, gainMin: gain, steamBeforeMin: payload.beforeMin ?? (payload.steamPlaytimeMin ?? gain) - gain, parts, mode: ctx.mode },
+      undo,
+    );
+    const activityId = await record(tx, { action: "game.startPlaying", summary, undo, source: ctx.source });
+    return { game, activityId };
+  });
   await resolve();
-  return { result: started.result.game, activityId: started.activityId };
+  return { result: started.game, activityId: started.activityId };
 }
 
 // ---------------------------------------------------------------------------------------------------------------
 // Creating suggestions (called inside the sync transactions)
 
-/** Create or refresh the open "start playing" suggestion for a backlog game that gained `delta` minutes. */
+function mergeDays(a: DayMinutes[], b: DayMinutes[]): DayMinutes[] {
+  const by = new Map<string, number>();
+  for (const d of [...a, ...b]) by.set(d.date, (by.get(d.date) ?? 0) + d.minutes);
+  return [...by].map(([date, minutes]) => ({ date, minutes })).sort((x, y) => x.date.localeCompare(y.date));
+}
+
+/**
+ * Create or refresh the open "start playing" suggestion for a backlog game that gained `delta` minutes. The payload keeps
+ * every pending minute and its per-day split, plus the Steam lifetime before the first pending gain (`beforeMin`), and
+ * what the choice looks like (earlier runs, the default mode, the run Continue would reopen).
+ */
 export async function suggestStartPlaying(
   tx: Tx,
   game: { id: number },
-  info: { delta: number; steamPlaytimeMin: number },
+  info: { delta: number; steamPlaytimeMin: number; beforeMin: number; parts: DayMinutes[]; ctx: { hasRuns: boolean; mode: "new" | "continue"; runLabel: string | null } },
   ctx: { now: Date; timeZone: string },
 ): Promise<"created" | "updated" | "skipped"> {
+  const choice = { hasRuns: info.ctx.hasRuns, runMode: info.ctx.mode, ...(info.ctx.runLabel ? { runLabel: info.ctx.runLabel } : {}) };
   const [open] = await tx.select().from(suggestions).where(and(eq(suggestions.gameId, game.id), eq(suggestions.kind, "start_playing"), isNull(suggestions.resolvedAt)));
   if (open) {
     const prev = open.payload as Payload;
     const playedMin = (prev.playedMin ?? 0) + info.delta;
     await tx
       .update(suggestions)
-      .set({ payload: { playedMin, steamPlaytimeMin: info.steamPlaytimeMin }, reason: `You played ${minutesText(playedMin)} on Steam since ${shortDate(open.createdAt, ctx.timeZone)}.` })
+      .set({ payload: { playedMin, steamPlaytimeMin: info.steamPlaytimeMin, beforeMin: prev.beforeMin ?? info.beforeMin, days: mergeDays(prev.days ?? [], info.parts), ...choice }, reason: `You played ${minutesText(playedMin)} on Steam since ${shortDate(open.createdAt, ctx.timeZone)}.` })
       .where(eq(suggestions.id, open.id));
     return "updated";
   }
@@ -135,7 +153,7 @@ export async function suggestStartPlaying(
       gameId: game.id,
       kind: "start_playing",
       reason: `You played ${minutesText(info.delta)} on Steam since ${shortDate(ctx.now, ctx.timeZone)}.`,
-      payload: { playedMin: info.delta, steamPlaytimeMin: info.steamPlaytimeMin },
+      payload: { playedMin: info.delta, steamPlaytimeMin: info.steamPlaytimeMin, beforeMin: info.beforeMin, days: info.parts, ...choice },
     })
     .onConflictDoNothing()
     .returning({ id: suggestions.id });

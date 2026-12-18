@@ -10,7 +10,7 @@ const game = (over: Partial<Game> & Pick<Game, "id" | "title">): Game => ({
 });
 const data = (games: Game[], playthroughs: Playthrough[] = []): TrackerData => ({ games, playthroughs, completions: [], achievements: [], lookup: [] }) as unknown as TrackerData;
 const pt = (over: Partial<Playthrough> = {}): Playthrough => ({
-  id: 1, gameId: 2, active: true, target: "Main", startedOn: "2026-11-01", onHold: false, clockStartMin: 0, playedMin: 600, currentArea: null, lastPlayedOn: "2026-12-10", notes: null, hltbMainMin: null, hltbExtraMin: null, hltb100Min: null, ...over,
+  id: 1, gameId: 2, active: true, target: "Main", startedOn: "2026-11-01", onHold: false, clockStartMin: 0, playedMin: 600, currentArea: null, lastPlayedOn: "2026-12-10", notes: null, hltbMainMin: null, hltbExtraMin: null, hltb100Min: null, name: null, result: null, endedOn: null, review: null, ...over,
 });
 
 const normal = game({ id: 1, title: "Normal", priority: "High", hltbMainMin: 5 * 60, hltb100Min: 10 * 60 });

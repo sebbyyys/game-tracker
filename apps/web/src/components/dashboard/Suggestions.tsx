@@ -32,9 +32,9 @@ export function Suggestions({ today }: { today: string }) {
     }
   };
   const dismiss = (s: Suggestion) => act(s, async () => { await dismissSuggestion(s.id); await refresh(); });
-  const start = (s: Suggestion) =>
+  const start = (s: Suggestion, mode?: "continue" | "new") =>
     act(s, async () => {
-      const m = await acceptSuggestion(s.id);
+      const m = await acceptSuggestion(s.id, mode);
       await refresh();
       toast(`Started ${s.title}`, { activityId: m.activityId ?? undefined });
     });
@@ -63,12 +63,19 @@ export function Suggestions({ today }: { today: string }) {
                   <p>{s.reason}</p>
                 </div>
                 <div className="sug-actions">
-                  {s.kind === "start_playing" ? (
+                  {s.kind === "start_playing" && s.payload.hasRuns ? (
+                    <>
+                      {s.payload.runLabel ? (
+                        <button type="button" className={s.payload.runMode === "continue" ? "btn primary" : "btn"} disabled={busy === s.id} onClick={() => void start(s, "continue")}>Continue {s.payload.runLabel}</button>
+                      ) : null}
+                      <button type="button" className={s.payload.runMode === "continue" && s.payload.runLabel ? "btn" : "btn primary"} disabled={busy === s.id} onClick={() => void start(s, "new")}>Start a new run</button>
+                    </>
+                  ) : s.kind === "start_playing" ? (
                     <button type="button" className="btn primary" disabled={busy === s.id} onClick={() => void start(s)}>Start playing</button>
                   ) : (
                     <button type="button" className="btn primary" disabled={busy === s.id} onClick={() => setCompleting(s)}>Mark complete</button>
                   )}
-                  <button type="button" className="btn ghost" disabled={busy === s.id} onClick={() => void dismiss(s)}>{s.kind === "start_playing" ? "Not now" : "Not yet"}</button>
+                  <button type="button" className="btn ghost" disabled={busy === s.id} onClick={() => void dismiss(s)}>{s.kind === "start_playing" ? (s.payload.hasRuns ? "Ignore" : "Not now") : "Not yet"}</button>
                 </div>
               </li>
             ))}

@@ -141,7 +141,13 @@ export function PlayFields({ item, today }: { item: PlayingItem; today: string }
           label="Played"
           minutes={row.loggedMin}
           onSave={(m) => savePt({ played: m }, `Set the time played on ${row.title} to ${formatDuration(m)}.`)}
-          hint={row.playedSource === "steam" ? "Your own total. Steam's time is higher, so that is what shows." : "The total, including time before you started tracking."}
+          hint={
+            pt.clockStartMin > 0
+              ? `The game's whole clock. This run is ${formatDuration(row.playedMin)}: the ${formatDuration(pt.clockStartMin)} from before the run is left out.`
+              : row.playedSource === "steam"
+                ? "Your own total. Steam's time is higher, so that is what shows."
+                : "The total, including time before you started tracking."
+          }
         />
 
         {showLeft ? (

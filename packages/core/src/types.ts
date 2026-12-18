@@ -20,6 +20,7 @@ export type GameStatus = (typeof STATUSES)[number];
 export const ORIGINS = ["backlog", "direct"] as const;
 export type GameOrigin = (typeof ORIGINS)[number];
 
+export const RUN_RESULTS = ["dropped", "shelved"] as const;
 export const TARGETS = ["Main", "Main+Extra", "100%"] as const;
 export type Target = (typeof TARGETS)[number];
 
@@ -129,7 +130,15 @@ export interface Playthrough {
   hltbMainMin: number | null;
   hltbExtraMin: number | null;
   hltb100Min: number | null;
+  /** Optional run name ("First playthrough", "100%"). Null shows as "Run N". */
+  name: string | null;
+  /** How the run ended when it was not completed. Completed runs have a completion record instead. */
+  result: RunResult | null;
+  endedOn: ISODate | null;
+  review: string | null;
 }
+
+export type RunResult = (typeof RUN_RESULTS)[number];
 
 export interface Completion {
   id: number;
@@ -243,7 +252,7 @@ export interface Suggestion {
   kind: SuggestionKind;
   /** Plain sentence, e.g. "You played 2h 10m on Steam since 3 Dec." */
   reason: string;
-  payload: { playedMin?: number; steamPlaytimeMin?: number; achievement?: string };
+  payload: { playedMin?: number; steamPlaytimeMin?: number; achievement?: string; beforeMin?: number; days?: { date: string; minutes: number }[]; runMode?: "continue" | "new"; runLabel?: string; hasRuns?: boolean };
   createdAt: string;
 }
 

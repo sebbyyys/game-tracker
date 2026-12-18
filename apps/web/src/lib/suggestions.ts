@@ -11,7 +11,7 @@ export interface Suggestion {
   status: string;
   kind: SuggestionKind;
   reason: string;
-  payload: { playedMin?: number; steamPlaytimeMin?: number; achievement?: string };
+  payload: { playedMin?: number; steamPlaytimeMin?: number; achievement?: string; beforeMin?: number; days?: { date: string; minutes: number }[]; runMode?: "continue" | "new"; runLabel?: string; hasRuns?: boolean };
   createdAt: string;
 }
 
@@ -42,7 +42,8 @@ export const useSuggestions = () =>
   });
 
 export const dismissSuggestion = (id: number) => api<Mutation<{ id: number }>>(`/api/suggestions/${id}/dismiss`, { method: "POST" });
-export const acceptSuggestion = <T = Game | { id: number }>(id: number) => api<Mutation<T>>(`/api/suggestions/${id}/accept`, { method: "POST" });
+export const acceptSuggestion = <T = Game | { id: number }>(id: number, mode?: "continue" | "new") =>
+  api<Mutation<T>>(`/api/suggestions/${id}/accept${mode ? `?mode=${mode}` : ""}`, { method: "POST" });
 
 export const useSteamSyncStatus = (enabled: boolean) =>
   useQuery({

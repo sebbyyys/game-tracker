@@ -104,7 +104,7 @@ export function ContinuePanel({ today: fallbackToday }: { today: string }) {
   const startedDays = main.playthrough.startedOn ? Math.max(0, Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${main.playthrough.startedOn}T00:00:00Z`)) / 86_400_000)) : null;
 
   const stats: Stat[] = [
-    { label: "Game time", value: dur(r.playedMin), note: r.playedSource === "steam" ? "from Steam" : "logged" },
+    { label: "Game time", value: dur(r.playedMin), note: `${r.playedSource === "steam" ? "from Steam" : "logged"}${r.totalMin > r.playedMin ? `, ${dur(r.totalMin)} total` : ""}` },
     progressOn
       ? { label: "Progress", value: `${pct}%`, note: r.hoursLeftMin == null ? "no target" : `${dur(r.hoursLeftMin)} left` }
       : { label: "Target", value: ongoing ? "Ongoing" : r.target, note: ongoing ? "no end" : "time left is off" },

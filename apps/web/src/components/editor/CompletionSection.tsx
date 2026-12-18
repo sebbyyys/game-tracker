@@ -90,7 +90,7 @@ export function CompletionFields({
       />
       <div className="field act-check">
         <label className="check">
-          <input type="checkbox" checked={v.hundredPercent} disabled={busy} onChange={(e) => void save({ hundredPercent: e.target.checked }, `100% flag of ${title} updated.`)} /> Finished at 100%
+          <input type="checkbox" checked={v.hundredPercent} disabled={busy} onChange={(e) => void save({ hundredPercent: e.target.checked }, `100% flag of ${title} updated.`)} /> Mastered (100%)
         </label>
       </div>
       <div className="field span2">

@@ -203,6 +203,12 @@ export const playthroughs = pgTable(
     hltbMainMin: integer("hltb_main_min"),
     hltbExtraMin: integer("hltb_extra_min"),
     hltb100Min: integer("hltb_100_min"),
+    /** Optional run name ("First playthrough", "100%"); null shows as "Run N". */
+    name: text("name"),
+    /** How a run that was not completed ended: dropped or shelved. Completed runs are in `completions`. */
+    result: text("result"),
+    endedOn: isoDate("ended_on"),
+    review: text("review"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -211,6 +217,7 @@ export const playthroughs = pgTable(
     // At most one active playthrough per game.
     uniqueIndex("playthroughs_one_active_idx").on(t.gameId).where(sql`active`),
     check("playthroughs_target_chk", inList("target", ["Main", "Main+Extra", "100%"])),
+    check("playthroughs_result_chk", sql`result IS NULL OR result IN ('dropped','shelved')`),
     check("playthroughs_minutes_chk", sql`clock_start_min >= 0 AND played_min >= 0`),
   ],
 );

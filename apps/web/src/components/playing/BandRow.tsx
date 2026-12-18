@@ -1,4 +1,4 @@
-import { AlertCircle, Check, MoreHorizontal, Pencil } from "lucide-react";
+import { AlertCircle, Check, CircleX, MoreHorizontal, Pause, Pencil } from "lucide-react";
 import { useState } from "react";
 import { formatDuration } from "@gt/core";
 import { actions, useRunAction } from "../../lib/actions.ts";
@@ -73,12 +73,18 @@ export function BandRow({ item: raw, today, enter = false }: { item: PlayingItem
           <MenuOpt onSelect={() => { setMenuOpen(false); editGame(r.gameId, "play"); }}>
             <Icon icon={Pencil} /> Edit details
           </MenuOpt>
+          <MenuOpt onSelect={() => { setMenuOpen(false); void run(() => actions.endRun(r.gameId, "shelved"), `${r.title} shelved. Start it again to continue the run.`); }}>
+            <Icon icon={Pause} /> Shelve run
+          </MenuOpt>
+          <MenuOpt onSelect={() => { setMenuOpen(false); void run(() => actions.endRun(r.gameId, "dropped"), `${r.title} dropped. Start it again to continue the run.`); }}>
+            <Icon icon={CircleX} /> Drop run
+          </MenuOpt>
           <MenuOpt onSelect={() => { setMenuOpen(false); void run(() => actions.toBacklog(r.gameId), `${r.title} moved back to the backlog.`); }}>
             Move back to backlog
           </MenuOpt>
         </Menu>
       </div>
-      {completing ? <MarkCompleteDialog game={item.game} playthrough={item.playthrough} today={today} onClose={() => setCompleting(false)} /> : null}
+      {completing ? <MarkCompleteDialog game={item.game} playthrough={item.playthrough} playedMin={item.row.playedMin} today={today} onClose={() => setCompleting(false)} /> : null}
     </article>
   );
 }

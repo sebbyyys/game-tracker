@@ -139,8 +139,11 @@ export function FactList({ item, f, today, wide = false }: { item: PlayingItem; 
 
 /** "from Steam, synced 2h ago" or "logged": where the game time comes from. */
 export function gameTimeSource(item: PlayingItem, f: Facts): string {
-  if (item.row.playedSource !== "steam") return "logged";
-  return f.steam ? `from Steam, synced ${f.steam.ago}` : "from Steam";
+  const r = item.row;
+  // A later run shows its own hours; the game's whole clock is the small secondary figure.
+  const total = r.totalMin > r.playedMin ? `, ${formatDuration(r.totalMin)} total` : "";
+  if (r.playedSource !== "steam") return `logged${total}`;
+  return `${f.steam ? `from Steam, synced ${f.steam.ago}` : "from Steam"}${total}`;
 }
 
 /** The hero's compact stat row: game time, progress, last played and achievements. Ongoing games have no progress. */

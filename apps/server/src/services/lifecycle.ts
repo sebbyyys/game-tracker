@@ -2,7 +2,22 @@
  * Game lifecycle: backlog → playing → completed (and back), sessions, playthroughs and completions.
  */
 import { and, desc, eq, isNull } from "drizzle-orm";
-import { formatDuration, TARGETS, type Completion, type Game, type Playthrough, type Recommend, type Target } from "@gt/core";
+import {
+  buildRuns,
+  continuableRun,
+  defaultStartMode,
+  formatDuration,
+  lifetimeMin,
+  RUN_RESULTS,
+  TARGETS,
+  type Completion,
+  type DayMinutes,
+  type Game,
+  type Playthrough,
+  type Recommend,
+  type RunResult,
+  type Target,
+} from "@gt/core";
 import {
   changedValues,
   record,
@@ -30,6 +45,7 @@ import {
   type PlaythroughPatch,
   type PlaythroughRow,
 } from "../db/mappers.ts";
+import { addSteamDays } from "../steam/steam-days.ts";
 import { ConflictError, NotFoundError, ValidationError } from "./errors.ts";
 import { requireGameRow } from "./games.ts";
 
@@ -85,8 +101,18 @@ export interface StartPlayingInput {
   platform?: string | null;
   /** Defaults to `today`. */
   startedOn?: string;
-  /** Minutes already on the game's clock. Default 0. */
+  /**
+   * Minutes already on the game's clock. Default 0, or the game's lifetime total for a "new" run.
+   * (Ignored when continuing.)
+   */
   clockStartMin?: number;
+  /**
+   * "new": a new run (its clock starts at the lifetime total unless `clockStartMin` is given).
+   * "continue": reopen the latest run that isn't playing, keeping its hours. Without a mode: a new run with the clock as given.
+   */
+  mode?: "new" | "continue";
+  /** Optional run name, e.g. "100%". */
+  name?: string | null;
   today: string;
 }
 
@@ -102,15 +128,39 @@ export async function startPlaying(
   input: StartPlayingInput,
   source: ActivitySource,
 ): Promise<Mutation<LifecycleResult>> {
+  validateStart(input);
+  return db.transaction(async (tx) => {
+    const undo: UndoOp[] = [];
+    const { result, summary } = await startPlayingIn(tx, gameId, input, undo);
+    const activityId = await record(tx, { action: "game.startPlaying", summary, undo, source });
+    return { result, activityId };
+  });
+}
+
+function validateStart(input: StartPlayingInput) {
+  v.oneOf(TARGETS)(input.target, "Target");
+  v.date(input.startedOn ?? input.today, "Started on");
+  if (input.clockStartMin !== undefined) v.minutes(input.clockStartMin, "Clock at start");
+  if (input.name !== undefined) v.optText(input.name, "Run name");
+  if (input.platform !== undefined) v.optText(input.platform, "Platform");
+}
+
+/** The start itself, inside a caller's transaction; undo ops are appended to `undo` and the caller records the activity. */
+export async function startPlayingIn(
+  tx: Tx,
+  gameId: number,
+  input: StartPlayingInput,
+  undo: UndoOp[],
+): Promise<{ result: LifecycleResult; summary: string }> {
   const target = v.oneOf(TARGETS)(input.target, "Target") as Target;
   const startedOn = v.date(input.startedOn ?? input.today, "Started on") as string;
-  const clockStartMin = v.minutes(input.clockStartMin ?? 0, "Clock at start") as number;
+  const clockStartMin = input.clockStartMin === undefined ? undefined : (v.minutes(input.clockStartMin, "Clock at start") as number);
+  const name = input.name === undefined ? undefined : v.optText(input.name, "Run name");
   const platform = input.platform === undefined ? undefined : v.optText(input.platform, "Platform");
-  return db.transaction(async (tx) => {
+  {
     const row = await requireGameRow(tx, gameId, true);
     if (row.status === "playing") throw new ConflictError("This game is already being played.");
     const replay = row.status === "completed";
-    const undo: UndoOp[] = [];
     const values: Partial<typeof games.$inferInsert> = { status: "playing" };
     if (platform !== undefined) values.platform = platform;
     if (replay) values.playedBefore = true;
@@ -118,19 +168,71 @@ export async function startPlaying(
     // A stray active playthrough (inconsistent data) would violate the unique index; close it first.
     const stray = await activePlaythrough(tx, gameId);
     if (stray) await setPlaythrough(tx, stray, { active: false }, undo);
+    const runRows = await tx.select().from(playthroughs).where(eq(playthroughs.gameId, gameId));
+    const compRows = await tx.select().from(completions).where(eq(completions.gameId, gameId));
+    if (input.mode === "continue") {
+      const runs = buildRuns(toGame(game), runRows.map(toPlaythrough), compRows.map(toCompletion));
+      const last = continuableRun(runs);
+      if (!last) throw new ValidationError("There is no earlier run to continue.");
+      const old = runRows.find((r) => r.id === last.playthroughId)!;
+      const reopened = await setPlaythrough(tx, old, { active: true, result: null, endedOn: null, onHold: false, ...(name === undefined ? {} : { name }) }, undo);
+      return { result: { game: toGame(game), playthrough: toPlaythrough(reopened) }, summary: `Continued ${last.label} of ${game.title}` };
+    }
+    const clock =
+      clockStartMin ?? (input.mode === "new" ? lifetimeMin(toGame(game), runRows.map(toPlaythrough), compRows.map(toCompletion)) : 0);
     const [pt] = await tx
       .insert(playthroughs)
-      .values({ gameId, active: true, target, startedOn, clockStartMin, playedMin: clockStartMin })
+      .values({ gameId, active: true, target, startedOn, clockStartMin: clock, playedMin: clock, name: name ?? null })
       .returning();
     undo.push({ op: "delete", table: "playthroughs", id: pt!.id });
-    const activityId = await record(tx, {
-      action: "game.startPlaying",
-      summary: replay ? `Started a replay of ${game.title}` : `Started playing ${game.title}`,
-      undo,
-      source,
-    });
-    return { result: { game: toGame(game), playthrough: toPlaythrough(pt!) }, activityId };
-  });
+    return {
+      result: { game: toGame(game), playthrough: toPlaythrough(pt!) },
+      summary: replay || runRows.length > 0 ? `Started a new run of ${game.title}` : `Started playing ${game.title}`,
+    };
+  }
+}
+
+/** What the Start playing choice looks like for a game: its runs, the default mode and the run "Continue" would reopen. */
+export async function startContext(tx: Tx, gameId: number, today: string) {
+  const [g] = await tx.select().from(games).where(eq(games.id, gameId));
+  if (!g) throw new NotFoundError("That game doesn't exist.");
+  const pts = (await tx.select().from(playthroughs).where(eq(playthroughs.gameId, gameId))).map(toPlaythrough);
+  const comps = (await tx.select().from(completions).where(eq(completions.gameId, gameId))).map(toCompletion);
+  const runs = buildRuns(toGame(g), pts, comps);
+  const last = continuableRun(runs);
+  return { game: toGame(g), pts, comps, runs, hasRuns: runs.length > 0, runLabel: last?.label ?? null, mode: defaultStartMode(runs, today) };
+}
+
+/**
+ * Start a backlog game because Steam showed `gainMin` new minutes (an accepted suggestion, or an auto-start of a game
+ * with no earlier runs). "continue" reopens the latest run; "new" starts a run whose clock is the lifetime before the gain
+ * (0 for the game's first run, which counts Steam's lifetime), so the run holds exactly the gained minutes. The gain
+ * goes onto the run (played minutes and the per-day Steam rows). `mode` defaults to the dialog's default.
+ */
+export async function startFromSteam(
+  tx: Tx,
+  gameId: number,
+  o: { today: string; gainMin: number; steamBeforeMin: number; parts: DayMinutes[]; mode?: "new" | "continue" },
+  undo: UndoOp[],
+): Promise<{ ptId: number; summary: string; game: Game }> {
+  const ctx = await startContext(tx, gameId, o.today);
+  const mode = o.mode ?? ctx.mode;
+  const before = lifetimeMin({ steamPlaytimeMin: Math.max(0, o.steamBeforeMin) }, ctx.pts, ctx.comps);
+  const { result, summary } = await startPlayingIn(
+    tx,
+    gameId,
+    { target: "Main", today: o.today, mode, ...(mode === "new" ? { clockStartMin: ctx.hasRuns ? before : 0 } : {}) },
+    undo,
+  );
+  const pt = result.playthrough!;
+  const latest = o.parts[o.parts.length - 1]?.date ?? o.today;
+  const [row] = await tx.select().from(playthroughs).where(eq(playthroughs.id, pt.id)).for("update");
+  const playedMin = row!.playedMin + o.gainMin;
+  const lastPlayedOn = row!.lastPlayedOn && row!.lastPlayedOn > latest ? row!.lastPlayedOn : latest;
+  undo.push(restoreOp("playthroughs", row!, { playedMin, lastPlayedOn }));
+  await tx.update(playthroughs).set({ playedMin, lastPlayedOn }).where(eq(playthroughs.id, pt.id));
+  await addSteamDays(tx, pt.id, o.parts, undo);
+  return { ptId: pt.id, summary, game: result.game };
 }
 
 export interface AddSessionInput {
@@ -345,7 +447,8 @@ export async function markComplete(
         completedOn: values.completedOn!,
         gameId,
         playthroughId: pt?.id ?? null,
-        playedMin: input.playedMin === undefined ? (pt?.playedMin ?? null) : (values.playedMin ?? null),
+        // This run's time: the clock minus what was on it when the run started.
+        playedMin: input.playedMin === undefined ? (pt ? Math.max(0, pt.playedMin - pt.clockStartMin) : null) : (values.playedMin ?? null),
       })
       .returning();
     undo.push({ op: "delete", table: "completions", id: c!.id });
@@ -360,6 +463,35 @@ export async function markComplete(
       result: { game: toGame(game), completion: toCompletion(c!), playthrough: pt ? toPlaythrough(pt) : null },
       activityId,
     };
+  });
+}
+
+export interface EndRunInput {
+  result: RunResult;
+  /** Defaults to `today`. */
+  endedOn?: string;
+  today: string;
+}
+
+/** playing → backlog as a dropped or shelved run: the playthrough is closed with a result and an end date. */
+export async function endRun(db: Db, gameId: number, input: EndRunInput, source: ActivitySource): Promise<Mutation<LifecycleResult>> {
+  const result = v.oneOf(RUN_RESULTS)(input.result, "Result") as RunResult;
+  const endedOn = v.date(input.endedOn ?? input.today, "Ended on") as string;
+  return db.transaction(async (tx) => {
+    const row = await requireGameRow(tx, gameId, true);
+    const pt = await activePlaythrough(tx, gameId);
+    if (row.status !== "playing" || !pt) throw new ConflictError("Only a game that is being played can be dropped or shelved.");
+    if (pt.startedOn && pt.startedOn > endedOn) throw new ValidationError("The end date can't be before the start date.");
+    const undo: UndoOp[] = [];
+    const closed = await setPlaythrough(tx, pt, { active: false, result, endedOn }, undo);
+    const game = await setGame(tx, row, { status: "backlog" }, undo);
+    const activityId = await record(tx, {
+      action: result === "dropped" ? "game.drop" : "game.shelve",
+      summary: result === "dropped" ? `Dropped ${game.title}` : `Shelved ${game.title}`,
+      undo,
+      source,
+    });
+    return { result: { game: toGame(game), playthrough: toPlaythrough(closed) }, activityId };
   });
 }
 

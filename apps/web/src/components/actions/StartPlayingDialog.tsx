@@ -1,5 +1,5 @@
-import { useState } from "react";
-import type { Target } from "@gt/core";
+import { useEffect, useMemo, useState } from "react";
+import { buildRuns, continuableRun, defaultStartMode, formatDuration, lifetimeMin, type StartMode, type Target } from "@gt/core";
 import { actions, useRunAction } from "../../lib/actions.ts";
 import { useDurationField } from "../../lib/duration-field.ts";
 import { useGame, useSettings } from "../../lib/queries.ts";
@@ -21,6 +21,20 @@ export function StartPlayingDialog({ game, onClose, onDone }: { game: DialogGame
   const platform = picked ?? game?.platform ?? full.data?.game.platform ?? "";
   const clock = useDurationField(null);
   const today = new Date().toLocaleDateString("sv");
+  // A game with earlier runs asks: continue the latest one, or start a new run (a replay).
+  const detail = useGame(game?.id ?? null).data;
+  const runs = useMemo(() => (detail ? buildRuns(detail.game, detail.playthroughs, detail.completions) : []), [detail]);
+  const last = continuableRun(runs);
+  const lifetime = detail ? lifetimeMin(detail.game, detail.playthroughs, detail.completions) : 0;
+  const [picked2, setPicked2] = useState<StartMode | null>(null);
+  const mode: StartMode = last ? (picked2 ?? defaultStartMode(runs, today)) : "new";
+  const [name, setName] = useState("");
+  const [clockEdited, setClockEdited] = useState(false);
+  const replay = runs.length > 0 && mode === "new";
+  useEffect(() => {
+    if (replay && !clockEdited) clock.reset(lifetime > 0 ? lifetime : null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [replay, lifetime, clockEdited]);
   const [started, setStarted] = useState(today);
   const { run, busy } = useRunAction();
   const platforms = settings.data?.platforms ?? [];
@@ -34,8 +48,16 @@ export function StartPlayingDialog({ game, onClose, onDone }: { game: DialogGame
       onSubmit={async () => {
         if (clock.minutes === undefined) return;
         const r = await run(
-          () => actions.start(game.id, { target, platform: platform || null, clockStart: clock.minutes ?? undefined, startedOn: started || undefined }),
-          `${game.title} moved to Now playing.`,
+          () =>
+            actions.start(
+              game.id,
+              runs.length === 0
+                ? { target, platform: platform || null, clockStart: clock.minutes ?? undefined, startedOn: started || undefined }
+                : mode === "continue"
+                  ? { target, platform: platform || null, mode }
+                  : { target, platform: platform || null, mode, clockStart: clock.minutes ?? undefined, startedOn: started || undefined, name: name.trim() || null },
+            ),
+          mode === "continue" && last ? `${game.title}: continuing ${last.label}.` : `${game.title} moved to Now playing.`,
         );
         if (r) {
           onDone?.();
@@ -64,6 +86,32 @@ export function StartPlayingDialog({ game, onClose, onDone }: { game: DialogGame
       }
     >
       <div className="form-grid">
+        {last ? (
+          <div className="field span2">
+            <span className="lbl" id="runmode">
+              Which run?
+            </span>
+            <div className="seg-ctl lg act-seg" role="group" aria-labelledby="runmode">
+              <button type="button" aria-pressed={mode === "continue"} onClick={() => setPicked2("continue")}>
+                Continue {last.label}
+              </button>
+              <button type="button" aria-pressed={mode === "new"} onClick={() => setPicked2("new")}>
+                New run
+              </button>
+            </div>
+            <span className="hint">
+              {mode === "continue"
+                ? `Picks up where ${last.label} stopped, with its ${formatDuration(last.runMin ?? 0)} kept.`
+                : `A replay. Its hours start from 0; the ${formatDuration(lifetime)} already on the game stays in the total.`}
+            </span>
+          </div>
+        ) : null}
+        {mode === "new" && runs.length > 0 ? (
+          <div className="field span2">
+            <label htmlFor="runname">Run name (optional)</label>
+            <input id="runname" className="inp" value={name} maxLength={80} placeholder={`Run ${runs.length + 1}`} onChange={(e) => setName(e.target.value)} />
+          </div>
+        ) : null}
         <div className="field span2">
           <TargetPicker value={target} onChange={setTarget} labelId="tgt" hint="How far you plan to go. It sets the time-left and progress figures." />
         </div>
@@ -71,11 +119,19 @@ export function StartPlayingDialog({ game, onClose, onDone }: { game: DialogGame
           <label htmlFor="plat">Platform</label>
           <Combobox id="plat" value={platform} onChange={setPicked} options={platforms} placeholder="e.g. Linux" />
         </div>
-        <div className="field">
-          <label htmlFor="sdate">Started on</label>
-          <input id="sdate" type="date" className="inp num" value={started} max={today} onChange={(e) => setStarted(e.target.value)} />
-        </div>
-        <DurationField label="Already played (optional)" field={clock} placeholder="0h 00m" />
+        {mode === "new" ? (
+          <>
+            <div className="field">
+              <label htmlFor="sdate">Started on</label>
+              <input id="sdate" type="date" className="inp num" value={started} max={today} onChange={(e) => setStarted(e.target.value)} />
+            </div>
+            <DurationField
+              label={replay ? "On the clock at start" : "Already played (optional)"}
+              field={{ ...clock, setText: (t) => (setClockEdited(true), clock.setText(t)) }}
+              placeholder="0h 00m"
+            />
+          </>
+        ) : null}
       </div>
     </Dialog>
   );

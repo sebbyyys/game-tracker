@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
-import { activity, games, playSessions, playthroughs, suggestions } from "../src/db/schema.ts";
+import { activity, completions, games, playSessions, playthroughs, suggestions } from "../src/db/schema.ts";
 import { PRIVATE_WISHLIST } from "../src/steam/wishlist-sync.ts";
 import { body, KEY, setupSync, type Fake } from "./steam-helpers.ts";
 
@@ -89,7 +89,7 @@ describe("Steam play time sync", () => {
     const g = await t.add({ title: "Celeste" }, { steamAppId: 20, steamPlaytimeMin: 100 });
     await t.sync.run();
     expect((await t.row(g.id)).status).toBe("playing");
-    expect(await ptOf(t, g.id)).toMatchObject({ active: true, playedMin: 90, clockStartMin: 90 });
+    expect(await ptOf(t, g.id)).toMatchObject({ active: true, playedMin: 90, clockStartMin: 0 });
   });
 
   it("never starts a completed game or a backlog game that isn't owned", async () => {
@@ -449,5 +449,91 @@ describe("Steam play time per day", () => {
     expect(calls()).toBe(2);
     await t.sync.run("ui");
     expect(calls()).toBe(3);
+  });
+});
+
+describe("Steam play on a game with earlier runs asks first", () => {
+  type T = Awaited<ReturnType<typeof setup>>;
+  const shelve = (t: T, gameId: number, endedOn: string, result: "shelved" | "dropped") =>
+    t.db.insert(playthroughs).values({ gameId, active: false, target: "Main", startedOn: "2026-11-01", endedOn, result, clockStartMin: 0, playedMin: 120 });
+  const open = async (t: T) => (await body(await t.api("/api/suggestions"))).items as { id: number; gameId: number; payload: Record<string, any> }[];
+  const accept = (t: T, id: number, mode: string) => t.api(`/api/suggestions/${id}/accept?mode=${mode}`, { method: "POST" });
+
+  it("never auto-starts it; keeps one suggestion that accumulates minutes and days over two syncs", async () => {
+    const f = base();
+    const clock = { now: new Date("2026-12-12T12:00:00Z") };
+    f.owned[20] = { name: "Celeste", min: 190, lastAt: "2026-12-12T11:00:00Z" };
+    const t = await setup(f, clock);
+    await t.setMode("auto");
+    const g = await t.add({ title: "Celeste" }, { steamAppId: 20, steamPlaytimeMin: 100 });
+    await shelve(t, g.id, "2026-06-01", "shelved");
+    await t.sync.run();
+    expect((await t.row(g.id)).status).toBe("backlog");
+    clock.now = new Date("2026-12-13T12:00:00Z");
+    f.owned[20] = { name: "Celeste", min: 250, lastAt: "2026-12-13T11:00:00Z" };
+    await t.sync.run();
+    const list = await open(t);
+    expect(list).toHaveLength(1);
+    expect(list[0]!.payload).toMatchObject({ playedMin: 150, beforeMin: 100, hasRuns: true, runMode: "continue", runLabel: "Run 1" });
+    expect(list[0]!.payload.days).toEqual([{ date: "2026-12-12", minutes: 90 }, { date: "2026-12-13", minutes: 60 }]);
+    expect(await t.db.select().from(playSessions)).toHaveLength(0);
+  });
+
+  it("Continue reopens the run and adds the pending time and day rows", async () => {
+    const f = base();
+    f.owned[20] = { name: "Celeste", min: 190 };
+    const t = await setup(f);
+    const g = await t.add({ title: "Celeste" }, { steamAppId: 20, steamPlaytimeMin: 100 });
+    await shelve(t, g.id, "2026-06-01", "shelved");
+    await t.sync.run();
+    const [s] = await open(t);
+    expect((await accept(t, s!.id, "continue")).status).toBe(200);
+    const pts = await t.db.select().from(playthroughs).where(eq(playthroughs.gameId, g.id));
+    expect(pts).toHaveLength(1);
+    expect(pts[0]).toMatchObject({ active: true, result: null, clockStartMin: 0, playedMin: 210 });
+    expect((await t.db.select().from(playSessions)).map((x) => x.minutes)).toEqual([90]);
+    expect((await t.row(g.id)).status).toBe("playing");
+  });
+
+  it("Start a new run: its time is exactly the pending minutes", async () => {
+    const f = base();
+    f.owned[20] = { name: "Celeste", min: 1290 };
+    const t = await setup(f);
+    const g = await t.add({ title: "Celeste" }, { steamAppId: 20, steamPlaytimeMin: 1200 });
+    await t.db.insert(completions).values({ gameId: g.id, completedOn: "2025-01-01", playedMin: 1200 });
+    await t.sync.run();
+    const [s] = await open(t);
+    expect(s!.payload).toMatchObject({ hasRuns: true, runMode: "new" });
+    expect((await accept(t, s!.id, "new")).status).toBe(200);
+    const pts = await t.db.select().from(playthroughs).where(eq(playthroughs.gameId, g.id));
+    expect(pts).toHaveLength(1);
+    expect(pts[0]).toMatchObject({ active: true, clockStartMin: 1200, playedMin: 1290 });
+    expect((await t.db.select().from(playSessions)).map((x) => x.minutes)).toEqual([90]);
+  });
+
+  it("Ignore drops the pending time and starts nothing", async () => {
+    const f = base();
+    f.owned[20] = { name: "Celeste", min: 190 };
+    const t = await setup(f);
+    const g = await t.add({ title: "Celeste" }, { steamAppId: 20, steamPlaytimeMin: 100 });
+    await shelve(t, g.id, "2026-06-01", "dropped");
+    await t.sync.run();
+    const [s] = await open(t);
+    expect((await t.api(`/api/suggestions/${s!.id}/dismiss`, { method: "POST" })).status).toBe(200);
+    expect((await t.row(g.id)).status).toBe("backlog");
+    expect((await t.row(g.id)).steamPlaytimeMin).toBe(190);
+    expect(await t.db.select().from(playSessions)).toHaveLength(0);
+    expect((await t.db.select().from(playthroughs).where(eq(playthroughs.gameId, g.id)))[0]!.active).toBe(false);
+  });
+
+  it("a game with no earlier runs still auto-starts in auto mode", async () => {
+    const f = base();
+    f.owned[20] = { name: "Celeste", min: 190 };
+    const t = await setup(f);
+    await t.setMode("auto");
+    const g = await t.add({ title: "Celeste" }, { steamAppId: 20, steamPlaytimeMin: 100 });
+    await t.sync.run();
+    expect((await t.row(g.id)).status).toBe("playing");
+    expect(await open(t)).toHaveLength(0);
   });
 });

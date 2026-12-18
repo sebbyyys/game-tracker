@@ -81,25 +81,26 @@ describe("games API", () => {
       expect(playing.rows[0].playthrough.id).toBe(ptId);
       expect(playing.rows[0].row).toMatchObject({
         targetMin: 1430,
-        playedMin: 150,
-        hoursLeftMin: 1280,
+        playedMin: 90, // this run: 150 on the clock minus the 60 it started with
+        totalMin: 150,
+        hoursLeftMin: 1340,
         currentArea: "Greenpath",
         daysActive: 11,
         daysSincePlayed: 0,
       });
-      expect(playing.rows[0].row.progress).toBeCloseTo(150 / 1430);
+      expect(playing.rows[0].row.progress).toBeCloseTo(90 / 1430);
 
       const done = await t.api(`/api/games/${id}/complete`, { method: "POST", json: { score: 9, recommend: "Yes" } });
       expect(done.status).toBe(200);
       const d = (await body(done)).result;
       expect(d.game.status).toBe("completed");
-      expect(d.completion).toMatchObject({ completedOn: "2026-12-12", playedMin: 150, score: 9, playthroughId: ptId });
+      expect(d.completion).toMatchObject({ completedOn: "2026-12-12", playedMin: 90, score: 9, playthroughId: ptId });
       expect(d.playthrough.active).toBe(false);
 
       const completed = await body(await t.api("/api/views/completed"));
       expect(completed.rows).toHaveLength(1);
       expect(completed.rows[0].completion.id).toBe(d.completion.id);
-      expect(completed.rows[0].row).toMatchObject({ stars: 5, ratingLabel: "Great", score: 9, daysAgo: 0, playedMin: 150 });
+      expect(completed.rows[0].row).toMatchObject({ stars: 5, ratingLabel: "Great", score: 9, daysAgo: 0, playedMin: 90 });
       expect((await body(await t.api("/api/views/playing"))).rows).toEqual([]);
 
       const comps = await body(await t.api("/api/completions"));

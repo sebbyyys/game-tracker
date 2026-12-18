@@ -11,6 +11,7 @@ import {
   ORIGINS,
   PRIORITIES,
   RECOMMEND,
+  RUN_RESULTS,
   STATUSES,
   TARGETS,
   normalizeTags,
@@ -31,6 +32,7 @@ import {
   type Playthrough,
   type Priority,
   type Recommend,
+  type RunResult,
   type Target,
 } from "@gt/core";
 import { ValidationError } from "../services/errors.ts";
@@ -116,6 +118,10 @@ export const toPlaythrough = (r: PlaythroughRow): Playthrough => ({
   hltbMainMin: r.hltbMainMin,
   hltbExtraMin: r.hltbExtraMin,
   hltb100Min: r.hltb100Min,
+  name: r.name,
+  result: r.result as RunResult | null,
+  endedOn: r.endedOn,
+  review: r.review,
 });
 
 export const toPlaySession = (r: PlaySessionRow): PlaySession => ({
@@ -313,6 +319,10 @@ const PLAYTHROUGH_FIELDS: FieldSpec = {
   hltbMainMin: ["HLTB main", v.optMinutes],
   hltbExtraMin: ["HLTB main + extra", v.optMinutes],
   hltb100Min: ["HLTB 100%", v.optMinutes],
+  name: ["Run name", v.optText],
+  result: ["Result", v.optOneOf(RUN_RESULTS)],
+  endedOn: ["Ended on", v.optDate],
+  review: ["Review", v.optText],
 };
 
 const COMPLETION_FIELDS: FieldSpec = {
@@ -377,6 +387,10 @@ export type PlaythroughPatch = Partial<
     | "hltbMainMin"
     | "hltbExtraMin"
     | "hltb100Min"
+    | "name"
+    | "result"
+    | "endedOn"
+    | "review"
   >
 >;
 export type CompletionPatch = Partial<Omit<Completion, "id" | "gameId" | "playthroughId">>;

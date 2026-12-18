@@ -1,4 +1,4 @@
-import { CircleCheck, MoreHorizontal, Pencil, Play, RotateCcw, Trash2, Undo2 } from "lucide-react";
+import { CircleCheck, CircleX, MoreHorizontal, Pause, Pencil, Play, RotateCcw, Trash2, Undo2 } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ComponentType, type KeyboardEvent } from "react";
 import { ApiError } from "../../lib/api.ts";
 import { actions, useRunAction } from "../../lib/actions.ts";
@@ -23,17 +23,19 @@ type TabProps = { d: DrawerData };
 // Everything but Overview loads on demand, so opening a game only pays for the tab you look at.
 const loaders = {
   edit: () => import("../editor/GameEditor.tsx").then((m) => ({ default: m.GameEditor as ComponentType<EditProps> })),
+  runs: () => import("./RunsTab.tsx").then((m) => ({ default: m.RunsTab as ComponentType<TabProps> })),
   history: () => import("./HistoryTab.tsx").then((m) => ({ default: m.HistoryTab as ComponentType<TabProps> })),
   calendar: () => import("../calendar/GameCalendar.tsx").then((m) => ({ default: m.GameCalendar as ComponentType<TabProps> })),
   achievements: () => import("./AchievementsTab.tsx").then((m) => ({ default: m.AchievementsTab as ComponentType<TabProps> })),
 };
-const LazyTabs = { history: lazy(loaders.history), calendar: lazy(loaders.calendar), achievements: lazy(loaders.achievements) };
+const LazyTabs = { runs: lazy(loaders.runs), history: lazy(loaders.history), calendar: lazy(loaders.calendar), achievements: lazy(loaders.achievements) };
 const LazyEdit = lazy(loaders.edit);
 type EditProps = { d: DrawerData; section: EditorSection | null; nonce?: number; onOpenAchievements: () => void };
 
 const TABS = [
   ["overview", "Overview"],
   ["edit", "Edit"],
+  ["runs", "Runs"],
   ["history", "Play history"],
   ["calendar", "Calendar"],
   ["achievements", "Achievements"],
@@ -273,6 +275,22 @@ function Actions({ d, onClose, onEdit }: { d: DrawerData; onClose: () => void; o
             >
               <Icon icon={Undo2} /> Move to backlog
             </MenuOpt>
+            <MenuOpt
+              onSelect={() => {
+                setMore(false);
+                void run(() => actions.endRun(g.id, "shelved"), `${g.title} shelved. Start it again to continue the run.`);
+              }}
+            >
+              <Icon icon={Pause} /> Shelve run
+            </MenuOpt>
+            <MenuOpt
+              onSelect={() => {
+                setMore(false);
+                void run(() => actions.endRun(g.id, "dropped"), `${g.title} dropped. Start it again to continue the run.`);
+              }}
+            >
+              <Icon icon={CircleX} /> Drop run
+            </MenuOpt>
           </>
         ) : null}
         <MenuOpt
@@ -285,7 +303,7 @@ function Actions({ d, onClose, onEdit }: { d: DrawerData; onClose: () => void; o
         </MenuOpt>
       </Menu>
       {dlg === "start" ? <StartPlayingDialog game={g} onClose={() => setDlg(null)} /> : null}
-      {dlg === "complete" ? <MarkCompleteDialog game={g} playthrough={play} today={d.today} onClose={() => setDlg(null)} /> : null}
+      {dlg === "complete" ? <MarkCompleteDialog game={g} playthrough={play} playedMin={d.playing?.row.playedMin} today={d.today} onClose={() => setDlg(null)} /> : null}
     </div>
   );
 }

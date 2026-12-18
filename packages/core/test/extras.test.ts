@@ -25,7 +25,7 @@ const game = (over: Partial<Game> & Pick<Game, "id" | "title">): Game => ({
 });
 const pt = (over: Partial<Playthrough> & Pick<Playthrough, "id" | "gameId">): Playthrough => ({
   active: true, target: "Main", startedOn: "2026-11-01", onHold: false, clockStartMin: 0, playedMin: 0, currentArea: null, lastPlayedOn: null, notes: null,
-  hltbMainMin: null, hltbExtraMin: null, hltb100Min: null, ...over,
+  hltbMainMin: null, hltbExtraMin: null, hltb100Min: null, name: null, result: null, endedOn: null, review: null, ...over,
 });
 const comp = (over: Partial<Completion> & Pick<Completion, "id" | "gameId" | "completedOn">): Completion => ({
   playthroughId: null, startedOn: null, playedMin: null, score: null, hundredPercent: null, recommend: null, notes: null, hltbMainMin: null, ...over,

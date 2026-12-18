@@ -143,7 +143,7 @@ function Slide({ item, today, showLeft, dir, pinned, label }: { item: PlayingIte
         <LinkIcons f={f} title={r.title} />
       </aside>
       {logging ? <LogTimeDialog playthroughId={item.playthrough.id} title={r.title} onClose={() => setLogging(false)} /> : null}
-      {completing ? <MarkCompleteDialog game={item.game} playthrough={item.playthrough} today={today} onClose={() => setCompleting(false)} /> : null}
+      {completing ? <MarkCompleteDialog game={item.game} playthrough={item.playthrough} playedMin={item.row.playedMin} today={today} onClose={() => setCompleting(false)} /> : null}
     </div>
   );
 }

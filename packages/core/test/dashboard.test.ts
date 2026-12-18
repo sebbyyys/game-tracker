@@ -72,6 +72,10 @@ function pt(over: Partial<Playthrough> & Pick<Playthrough, "id" | "gameId">): Pl
     hltbMainMin: null,
     hltbExtraMin: null,
     hltb100Min: null,
+    name: null,
+    result: null,
+    endedOn: null,
+    review: null,
     ...over,
   };
 }
@@ -165,7 +169,7 @@ describe("computeDashboard (handcrafted)", () => {
     const t = d.tiles;
     expect(t.backlog).toEqual({ value: 4, owned: 3, wishlist: 1 });
     expect(t.nowPlaying).toEqual({ value: 2, hoursLeftMin: 480 });
-    expect(t.completedAllTime).toEqual({ value: 3, hundredPercent: 1, fromBacklog: 1 });
+    expect(t.completedAllTime).toEqual({ value: 3, hundredPercent: 1, fromBacklog: 1, completions: 4, uniqueGames: 3 });
     expect(t.doneInStatsYear).toEqual({ value: 3, goal: 40, pct: 0.075 });
     expect(t.avgScore.value).toBeCloseTo(26 / 3);
     expect(t.avgScore).toMatchObject({ rated: 3, nineOrMore: 2 });

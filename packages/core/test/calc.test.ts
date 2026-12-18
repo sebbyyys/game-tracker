@@ -91,6 +91,10 @@ function pt(over: Partial<Playthrough> = {}): Playthrough {
     hltbMainMin: null,
     hltbExtraMin: null,
     hltb100Min: null,
+    name: null,
+    result: null,
+    endedOn: null,
+    review: null,
     ...over,
   };
 }
@@ -249,13 +253,15 @@ describe("playing", () => {
       TODAY,
     );
     expect(row.targetMin).toBe(600);
-    expect(row.progress).toBe(0.5);
-    expect(row.hoursLeftMin).toBe(300);
+    // This run's time is what came after the 60 minutes already on the clock.
+    expect(row).toMatchObject({ playedMin: 240, totalMin: 300 });
+    expect(row.progress).toBe(0.4);
+    expect(row.hoursLeftMin).toBe(360);
     expect(row.daysActive).toBe(7);
     expect(row.daysSincePlayed).toBe(2);
     expect(row.stale).toBe(false);
     expect(row.paceMinPerWeek).toBe(240); // 240 tracked minutes in 7 days
-    expect(row.estFinish).toBe("2026-12-21"); // ceil(300 / 240 × 7) = 9 days
+    expect(row.estFinish).toBe("2026-12-23"); // ceil(360 / 240 × 7) = 11 days
   });
 
   it("uses Steam's total as game time when it is higher than the logged time", () => {

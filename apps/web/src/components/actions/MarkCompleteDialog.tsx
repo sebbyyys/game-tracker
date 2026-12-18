@@ -24,7 +24,7 @@ export function MarkCompleteDialog({
   game: DialogGame | null;
   playthrough?: Playthrough | null;
   today: string;
-  /** Pre-fill the hours (wins over the playthrough's own total). */
+  /** Pre-fill the hours (wins over the run's logged time, which is its total minus the clock at the start). */
   playedMin?: number;
   /** Runs once the game is marked complete, before the dialog closes. */
   onCompleted?: () => void;
@@ -32,7 +32,7 @@ export function MarkCompleteDialog({
 }) {
   const [started, setStarted] = useState(playthrough?.startedOn ?? "");
   const [date, setDate] = useState(today);
-  const played = useDurationField(playedMin ?? playthrough?.playedMin ?? null);
+  const played = useDurationField(playedMin ?? (playthrough ? Math.max(0, playthrough.playedMin - playthrough.clockStartMin) : null));
   const [score, setScore] = useState<number | null>(null);
   const [hundred, setHundred] = useState(playthrough?.target === "100%");
   const [recommend, setRecommend] = useState<Recommend | null>(null);
@@ -113,7 +113,7 @@ export function MarkCompleteDialog({
         </div>
         <div className="field act-check">
           <label className="check">
-            <input type="checkbox" checked={hundred} onChange={(e) => setHundred(e.target.checked)} /> Finished at 100%
+            <input type="checkbox" checked={hundred} onChange={(e) => setHundred(e.target.checked)} /> Mastered (100%)
           </label>
         </div>
         <div className="field span2">

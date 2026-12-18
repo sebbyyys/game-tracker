@@ -68,7 +68,7 @@ describe("game lifecycle", () => {
     const done = await markComplete(db, g.id, { score: 8, today }, "ui");
     expect(done.result.completion).toMatchObject({
       completedOn: today,
-      playedMin: 135,
+      playedMin: 105, // this run: 135 on the clock minus the 30 it started with
       score: 8,
       playthroughId: pt.id,
     });
