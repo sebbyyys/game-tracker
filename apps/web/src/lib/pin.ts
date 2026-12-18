@@ -1,58 +1,42 @@
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect } from "react";
+import type { Settings } from "./types.ts";
+import { api, type Mutation } from "./api.ts";
+import { keys, queryClient, useSettings } from "./queries.ts";
 
-const KEY = "gt.playing.pinned";
-const listeners = new Set<() => void>();
+const OLD_KEY = "gt.playing.pinned";
+let migrated = false;
 
-function read(): number | null {
-  try {
-    const raw = localStorage.getItem(KEY);
-    if (!raw) return null;
-    const n = Number(raw);
-    return Number.isFinite(n) ? n : null;
-  } catch {
-    return null;
-  }
-}
-
-let current = read();
-
-function emit(): void {
-  for (const l of listeners) l();
-}
-
-/** Pin a Now playing game to the top section (null clears). Stored in this browser only. */
-export function setPinned(id: number | null): void {
-  current = id;
-  try {
-    if (id == null) localStorage.removeItem(KEY);
-    else localStorage.setItem(KEY, String(id));
-  } catch {
-    /* storage unavailable: keep in memory */
-  }
-  emit();
-}
+type Cached = Settings & { effectiveStatsYear?: number };
 
 export function getPinned(): number | null {
-  return current;
+  return queryClient.getQueryData<Cached>(keys.settings)?.playing.pinnedGameId ?? null;
 }
 
-function subscribe(cb: () => void): () => void {
-  listeners.add(cb);
-  const onStorage = (e: StorageEvent) => {
-    if (e.key === KEY) {
-      current = read();
-      cb();
-    }
-  };
-  window.addEventListener("storage", onStorage);
-  return () => {
-    listeners.delete(cb);
-    window.removeEventListener("storage", onStorage);
-  };
+/** Pin a Now playing game to the top section (null clears). Saved in the server settings. */
+export function setPinned(id: number | null): void {
+  queryClient.setQueryData<Cached>(keys.settings, (s) => (s ? { ...s, playing: { ...s.playing, pinnedGameId: id } } : s));
+  api<Mutation<Settings>>("/api/settings", { method: "PUT", json: { playing: { pinnedGameId: id } } }).catch(() => void queryClient.invalidateQueries({ queryKey: keys.settings }));
+}
+
+/** One-time move of the old per-browser pin into the server settings. */
+function migrateLocal(s: Settings): void {
+  if (migrated) return;
+  migrated = true;
+  try {
+    const n = Number(localStorage.getItem(OLD_KEY));
+    localStorage.removeItem(OLD_KEY);
+    if (s.playing.pinnedGameId == null && Number.isInteger(n) && n > 0) setPinned(n);
+  } catch {
+    /* storage unavailable */
+  }
 }
 
 export function usePinned(): number | null {
-  return useSyncExternalStore(subscribe, getPinned, () => null);
+  const data = useSettings().data;
+  useEffect(() => {
+    if (data) migrateLocal(data);
+  }, [data]);
+  return data?.playing.pinnedGameId ?? null;
 }
 
 /** Clears the pin once its game is no longer among the Now playing games. Pass undefined while they are still loading. */

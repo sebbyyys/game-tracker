@@ -73,7 +73,7 @@ test("the status picker is free: Add game from Backlog can add to Completed with
   await expect(sheet(page)).toBeVisible();
   await expect(sheet(page).getByRole("button", { name: "Backlog", exact: true })).toHaveAttribute("aria-pressed", "true");
   await sheet(page).getByRole("button", { name: "Completed", exact: true }).click();
-  await sheet(page).getByRole("button", { name: "Enter details by hand" }).click();
+  await sheet(page).getByRole("button", { name: "Enter details by hand" }).first().click();
   await sheet(page).getByLabel("Title", { exact: true }).fill(title);
   await sheet(page).getByRole("group", { name: "Score" }).getByRole("button", { name: "8", exact: true }).click();
   await sheet(page).getByRole("button", { name: "Add game" }).click();

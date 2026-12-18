@@ -35,12 +35,16 @@ const PATCH: Record<Role, Patch> = {
 };
 /** Filled in by the mock: the id (and title) of the item playing each role. */
 const ROLE = {} as Record<Role, number> & { manyTitle: string };
+/** The spec's wishlist is the dev data's first 14 items by id, so games other specs add or remove meanwhile never change what these tests see. */
+const BASE = 14;
+const trim = (body: { items: { id: number }[] }) => void (body.items = body.items.slice().sort((a, b) => a.id - b.id).slice(0, BASE));
 
 async function mock(page: Page, keyshops = true) {
   await page.route("**/api/wishlist", async (route) => {
     if (route.request().method() !== "GET") return route.continue();
     const res = await route.fetch();
     const body = await res.json();
+    trim(body);
     const items = (body.items as { id: number; title: string; year: number | null; releaseDate: string | null; price: Record<string, unknown> }[]).slice().sort((a, b) => a.id - b.id);
     const byId = new Map<number, Patch>();
     ROLES.forEach((r, i) => {
@@ -112,6 +116,7 @@ test("an empty section is hidden", async ({ page }) => {
     if (route.request().method() !== "GET") return route.continue();
     const res = await route.fetch();
     const body = await res.json();
+    trim(body);
     for (const it of body.items as Record<string, unknown>[]) Object.assign(it, { releaseDate: null, releaseNote: null, earlyAccess: null });
     await route.fulfill({ response: res, json: body });
   });

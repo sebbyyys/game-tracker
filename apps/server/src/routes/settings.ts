@@ -48,7 +48,10 @@ const fields = {
     })
     .openapi({ description: "Steam sync (needs STEAM_API_KEY and STEAM_ID on the server)." }),
   playing: z
-    .object({ showTimeLeft: z.boolean().openapi({ description: "Show time-left numbers on Now playing and the dashboard. Default on." }) })
+    .object({
+      showTimeLeft: z.boolean().openapi({ description: "Show time-left numbers on Now playing and the dashboard. Default on." }),
+      pinnedGameId: z.number().int().positive().nullable().optional().openapi({ description: "Game id pinned to the top of Now playing, or null for none." }),
+    })
     .openapi({ description: "Now playing display options." }),
 };
 
