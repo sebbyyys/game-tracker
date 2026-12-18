@@ -21,8 +21,8 @@ export const FILTERS: { id: OneFilter; label: string }[] = [
   { id: "going", label: "Going for" },
 ];
 export const SORTS: { id: OneSort; label: string }[] = [
-  { id: "rarest", label: "Rarest" },
   { id: "common", label: "Most common" },
+  { id: "rarest", label: "Rarest" },
   { id: "recent", label: "Recently unlocked" },
   { id: "az", label: "A to Z" },
   { id: "going", label: "Going for first" },
@@ -33,8 +33,8 @@ export interface OneState {
   sort: OneSort;
   band: Band | null;
 }
-/** What a game opens with the first time: what is left, easiest first. */
-export const DEFAULT_ONE: OneState = { filter: "locked", sort: "common", band: null };
+/** What a game opens with the first time: everything, most common first. */
+export const DEFAULT_ONE: OneState = { filter: "all", sort: "common", band: null };
 
 export const isUnlocked = (a: Pick<Achievement, "status">) => a.status === "Unlocked";
 
@@ -183,16 +183,20 @@ export type DescView =
   | { kind: "text"; text: string }
   /** Hidden and still locked, text known: blurred until revealed. */
   | { kind: "spoiler"; text: string }
-  /** Hidden, locked, and Steam has not given us the text. */
-  | { kind: "secret" }
+  /** A Steam achievement marked hidden whose description Steam does not give: "This achievement is hidden". */
+  | { kind: "steamhidden" }
   /** Nothing to show (not hidden). */
   | { kind: "none" };
 
 /** What a row's description line shows. Every row always shows one of these, so rows keep one layout. */
-export function describe(a: Pick<Achievement, "hidden" | "description" | "status">, showHidden: boolean): DescView {
+export const HIDDEN_BY_STEAM = "This achievement is hidden";
+/** Hidden on Steam with no description to show. Hand-added achievements never get this. */
+export const hiddenBySteam = (a: Pick<Achievement, "hidden" | "description" | "steamApiName">): boolean => !!a.hidden && !a.description?.trim() && a.steamApiName != null;
+
+export function describe(a: Pick<Achievement, "hidden" | "description" | "status" | "steamApiName">, showHidden: boolean): DescView {
   const text = a.description?.trim() || null;
-  if (a.hidden && !isUnlocked(a)) {
-    if (!text) return { kind: "secret" };
+  if (hiddenBySteam(a)) return { kind: "steamhidden" };
+  if (a.hidden && !isUnlocked(a) && text) {
     return showHidden ? { kind: "text", text } : { kind: "spoiler", text };
   }
   return text ? { kind: "text", text } : { kind: "none" };

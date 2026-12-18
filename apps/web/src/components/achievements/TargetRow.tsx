@@ -4,6 +4,7 @@ import { Icon } from "../ui.tsx";
 import { shortDate } from "../../lib/dates.ts";
 import type { Achievement } from "../../lib/types.ts";
 import { AchIcon } from "./AchIcon.tsx";
+import { HIDDEN_BY_STEAM, hiddenBySteam } from "./achOne.ts";
 
 /** The rarity threshold the server uses; shown in a tooltip. */
 const RARE_UNDER = 5;
@@ -55,7 +56,7 @@ export function TargetRow({ a, today, busy, onTarget, onUnlock, compact }: Targe
           <b className="tg-st">{on ? (a.unlockedOn ? `Unlocked ${shortDate(a.unlockedOn, today)}` : "Unlocked") : "Locked"}</b>
           {a.rarityPct != null ? <span>{a.rarityPct}% of players</span> : null}
         </div>
-        {a.description && !compact ? <div className="tg-desc">{a.description}</div> : null}
+        {a.description && !compact ? <div className="tg-desc">{a.description}</div> : hiddenBySteam(a) && !compact ? <div className="tg-desc steam-hid">{HIDDEN_BY_STEAM}</div> : null}
       </div>
       <button type="button" className="tg-star" disabled={busy} aria-pressed={a.target} aria-label={`Go for ${a.name}`} title={a.target ? "Going for this. Click to stop." : "Go for this one"} onClick={() => onTarget(a)}>
         <Icon icon={Star} />

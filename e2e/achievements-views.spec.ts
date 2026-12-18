@@ -59,7 +59,7 @@ test.afterEach(async ({ page }) => {
 const mine = (page: Page) => page.getByRole("checkbox", { name: /^Select Views / });
 
 test("views switch and are remembered", async ({ page }) => {
-  await page.goto("achievements");
+  await page.goto("achievements?tab=all");
   await page.evaluate(() => localStorage.clear());
   await page.reload();
   const sw = page.getByRole("group", { name: "View" });
@@ -84,7 +84,7 @@ test("views switch and are remembered", async ({ page }) => {
 });
 
 test("tile description shows on focus, and selecting works in the grid", async ({ page }) => {
-  await page.goto("achievements");
+  await page.goto("achievements?tab=all");
   await page.getByRole("group", { name: "View" }).getByRole("button", { name: "Grid view" }).click();
   const box = mine(page).first();
   await expect(box).toBeVisible();
@@ -94,7 +94,7 @@ test("tile description shows on focus, and selecting works in the grid", async (
 });
 
 test("filters combine, show removable chips, and persist", async ({ page }) => {
-  await page.goto("achievements");
+  await page.goto("achievements?tab=all");
   await page.evaluate(() => localStorage.clear());
   await page.reload();
   await page.getByRole("group", { name: "View" }).getByRole("button", { name: "Grid view" }).click();
@@ -126,7 +126,7 @@ test("filters combine, show removable chips, and persist", async ({ page }) => {
 });
 
 test("keyboard reorder of game groups persists across reload", async ({ page }) => {
-  await page.goto("achievements");
+  await page.goto("achievements?tab=all");
   await page.evaluate(() => localStorage.clear());
   await page.reload();
   await page.getByRole("searchbox", { name: "Search achievements" }).fill("Views ");
@@ -157,7 +157,7 @@ test("keyboard reorder of game groups persists across reload", async ({ page }) 
 });
 
 test("pointer drag moves a group", async ({ page }) => {
-  await page.goto("achievements");
+  await page.goto("achievements?tab=all");
   await page.evaluate(() => localStorage.clear());
   await page.reload();
   await page.getByRole("searchbox", { name: "Search achievements" }).fill("Views ");
@@ -178,7 +178,7 @@ test("pointer drag moves a group", async ({ page }) => {
 });
 
 test("recently unlocked shows three cards, newest first, and See all opens the timeline", async ({ page }) => {
-  await page.goto("achievements");
+  await page.goto("achievements?tab=all");
   await page.evaluate(() => localStorage.clear());
   await page.reload();
   const cards = page.locator(".ach-rc");

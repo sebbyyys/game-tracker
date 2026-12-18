@@ -1,4 +1,4 @@
-import { ChevronDown, Search, Trophy } from "lucide-react";
+import { ChevronDown, Plus, Search, Trophy } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { GameArt } from "../GameArt.tsx";
 import { Dialog } from "../Dialog.tsx";
@@ -83,7 +83,7 @@ function Fact({ label, a }: { label: string; a: Achievement | null }) {
 }
 
 /** Everything about one game's achievements: header, progress, facts, filters, the list and the side panel. */
-export function OneGame({ gameId, games, onSwitch, onOpenGame }: { gameId: number; games: PickGame[]; onSwitch: (id: number) => void; onOpenGame: (id: number) => void }) {
+export function OneGame({ gameId, games, onSwitch, onOpenGame, onAdd }: { gameId: number; games: PickGame[]; onSwitch: (id: number) => void; onOpenGame: (id: number) => void; onAdd?: () => void }) {
   const q = useAchievements(gameId);
   const all = useGames();
   const g = all.data?.find((x) => x.id === gameId);
@@ -153,8 +153,8 @@ export function OneGame({ gameId, games, onSwitch, onOpenGame }: { gameId: numbe
 
       {list.length === 0 ? (
         <Panel>
-          <EmptyState icon={Trophy} title="No achievements for this game yet">
-            Steam adds them when it syncs, or you can add them by hand from the game's page.
+          <EmptyState icon={Trophy} title="No achievements for this game" action={onAdd ? <Button variant="primary" icon={Plus} onClick={onAdd}>Add achievement</Button> : undefined}>
+            Steam adds them when it syncs, or you can add them by hand.
           </EmptyState>
         </Panel>
       ) : (

@@ -4,6 +4,7 @@ import { ACHIEVEMENT_TYPES, type AchievementType } from "@gt/core";
 import { api, type Mutation } from "../../lib/api.ts";
 import { actions, useRunAction } from "../../lib/actions.ts";
 import { ago, useSyncGame } from "../achievements/sync.tsx";
+import { ImportListDialog } from "../achievements/ImportListDialog.tsx";
 import { TargetRow } from "../achievements/TargetRow.tsx";
 import { openAchievementsView, useTargetActions } from "../achievements/targetActions.ts";
 import { drawerSections, filterList, progressLine, targetCounts, type TargetFilter } from "../achievements/targets.ts";
@@ -34,6 +35,7 @@ export function AchievementsTab({ d }: { d: DrawerData }) {
   const tg = useTargetActions();
   const [filter, setFilter] = useState<TargetFilter>("all");
   const [q, setQ] = useState("");
+  const [importing, setImporting] = useState(false);
   const counts = useMemo(() => targetCounts(list), [list]);
   const sections = useMemo(() => drawerSections(list), [list]);
   const shown = useMemo(() => filterList(list, filter, q), [list, filter, q]);
@@ -145,7 +147,10 @@ export function AchievementsTab({ d }: { d: DrawerData }) {
           }
         }}
       >
-        <h3 className="dw-h3">Add achievement</h3>
+        <h3 className="dw-h3" style={{ display: "flex", alignItems: "center" }}>
+          Add achievement
+          <button type="button" className="btn ghost sm" style={{ marginLeft: "auto" }} onClick={() => setImporting(true)}>Import list…</button>
+        </h3>
         <div className="dw-add-row">
           <div className="field grow">
             <label htmlFor="aa-name">Name</label>
@@ -164,6 +169,7 @@ export function AchievementsTab({ d }: { d: DrawerData }) {
           </button>
         </div>
       </form>
+      <ImportListDialog open={importing} gameId={d.game.id} gameTitle={d.game.title} onClose={() => setImporting(false)} />
     </div>
   );
 }

@@ -60,7 +60,7 @@ test("achievements page shows colour icons when unlocked and gray when locked, w
     if (!/^(127\.0\.0\.1|localhost)$/.test(u.hostname) && u.protocol.startsWith("http")) external.push(r.url());
   });
   const icons = await mock(page);
-  await page.goto("achievements");
+  await page.goto("achievements?tab=all");
   const rows = page.locator(".ach-row");
   await expect(rows.first()).toBeVisible();
   const withIcon = page.locator(".ach-row.has-ico");
@@ -83,7 +83,7 @@ test("achievements page shows colour icons when unlocked and gray when locked, w
 test("the drawer's achievements tab shows the icons too", async ({ page }) => {
   await signIn(page);
   await mock(page);
-  await page.goto("achievements");
+  await page.goto("achievements?tab=all");
   await page.locator(".ach-group .rowlink").first().click();
   await page.getByRole("tab", { name: "Achievements" }).click();
   await expect(page.locator(".dw-ach img.ach-ico").first()).toBeVisible();

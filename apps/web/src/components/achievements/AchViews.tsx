@@ -6,6 +6,7 @@ import { shortDate } from "../../lib/dates.ts";
 import type { Achievement } from "../../lib/types.ts";
 import { today } from "./AchievementDialog.tsx";
 import { AchIcon } from "./AchIcon.tsx";
+import { HIDDEN_BY_STEAM, hiddenBySteam } from "./achOne.ts";
 import { longDate, monthLabel } from "./achViews.ts";
 
 export interface ItemHandlers {
@@ -55,7 +56,7 @@ const Tile = memo(function Tile({ a, h }: { a: Achievement; h: ItemHandlers }) {
       <button type="button" className="ibtn2 ach-tile-menu" aria-label={`Actions for ${a.name}`} aria-haspopup="menu" onClick={(e) => h.onMenu(a, e.currentTarget)}>
         <Icon icon={MoreHorizontal} />
       </button>
-      <button type="button" className="ach-tile-main" aria-describedby={a.description ? tip : undefined} onClick={() => h.onEdit(a)}>
+      <button type="button" className="ach-tile-main" aria-describedby={a.description || hiddenBySteam(a) ? tip : undefined} onClick={() => h.onEdit(a)}>
         <span className="ach-tile-pic"><Picture a={a} size={64} /></span>
         <span className="ach-tile-name">{a.name}{a.type !== "Base" ? <em>{a.type}</em> : null}</span>
       </button>
@@ -67,7 +68,7 @@ const Tile = memo(function Tile({ a, h }: { a: Achievement; h: ItemHandlers }) {
         <span className="ach-when">{a.unlockedOn ? shortDate(a.unlockedOn, today()) : on ? "Unlocked" : "Locked"}</span>
         <Rarity a={a} />
       </span>
-      {a.description ? <span id={tip} role="tooltip" className="ach-tip">{a.description}</span> : null}
+      {a.description ? <span id={tip} role="tooltip" className="ach-tip">{a.description}</span> : hiddenBySteam(a) ? <span id={tip} role="tooltip" className="ach-tip">{HIDDEN_BY_STEAM}</span> : null}
     </li>
   );
 });

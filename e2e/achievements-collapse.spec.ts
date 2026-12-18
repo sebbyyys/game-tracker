@@ -49,7 +49,7 @@ test.afterEach(async ({ page }) => {
 test("starts collapsed with many games, toggles, remembers, expands all", async ({ page }) => {
   const before = (await total(page)) - 8;
   const nGames = new Set(((await (await page.request.get("api/achievements")).json()) as { gameId: number }[]).map((a) => a.gameId)).size;
-  await page.goto("achievements");
+  await page.goto("achievements?tab=all");
   const toggles = page.getByRole("button", { expanded: false });
   const first = page.getByRole("button", { name: `Achievements for ${titles[0]}` });
   await expect(first).toHaveAttribute("aria-expanded", "false");
@@ -94,7 +94,7 @@ test("starts collapsed with many games, toggles, remembers, expands all", async 
 });
 
 test("search auto-expands matches without changing what is remembered", async ({ page }) => {
-  await page.goto("achievements");
+  await page.goto("achievements?tab=all");
   await page.evaluate((k) => localStorage.removeItem(k), KEY);
   await page.reload();
   await expect(page.locator(".ach-row")).toHaveCount(0);
@@ -108,7 +108,7 @@ test("search auto-expands matches without changing what is remembered", async ({
 });
 
 test("a corrupt stored value falls back to the defaults", async ({ page }) => {
-  await page.goto("achievements");
+  await page.goto("achievements?tab=all");
   await page.evaluate((k) => localStorage.setItem(k, "{not json"), KEY);
   await page.reload();
   await expect(page.getByRole("button", { name: "Expand all" })).toBeVisible();

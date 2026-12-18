@@ -4,7 +4,7 @@ import { Icon } from "../ui.tsx";
 import { shortDate } from "../../lib/dates.ts";
 import type { Achievement } from "../../lib/types.ts";
 import { AchIcon } from "./AchIcon.tsx";
-import { BAND_LABEL, bandOf, describe, isUnlocked, pctText } from "./achOne.ts";
+import { BAND_LABEL, HIDDEN_BY_STEAM, bandOf, describe, isUnlocked, pctText } from "./achOne.ts";
 
 /** The description line of a row or the detail view. It always renders something, so every row has the same shape. */
 export function AchDescription({ a, showHidden, big }: { a: Achievement; showHidden: boolean; big?: boolean }) {
@@ -23,13 +23,7 @@ export function AchDescription({ a, showHidden, big }: { a: Achievement; showHid
         )}
       </p>
     );
-  if (d.kind === "secret")
-    return (
-      <p className={`${cls} ao-hid`}>
-        <b>Hidden achievement</b>
-        <span className="muted">Steam keeps the description secret until it's unlocked</span>
-      </p>
-    );
+  if (d.kind === "steamhidden") return <p className={`${cls} steam-hid`}>{HIDDEN_BY_STEAM}</p>;
   return <p className={`${cls} muted`}>{a.steamApiName == null ? "No description added" : "Steam gives no description for this one"}</p>;
 }
 

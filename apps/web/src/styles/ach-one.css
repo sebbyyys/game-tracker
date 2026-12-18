@@ -126,3 +126,17 @@ html .pn.flush.ao-list { padding: 0; overflow: hidden; }
   .ao-row > .ao-rar { grid-area: r; }
 }
 .ad-last { margin: 0; display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); padding: var(--s-2) var(--s-3); border-radius: var(--r-ctl); background: var(--inset); font-size: var(--fs-ui); }
+.steam-hid { color: var(--text2); font-style: italic; }
+
+/* Import list dialog */
+.ai { display: grid; gap: var(--s-3); }
+.ai-text { width: 100%; height: auto; min-height: 120px; padding: var(--s-2) var(--s-3); resize: vertical; font-family: var(--ui); line-height: 1.4; }
+.ai-help, .ai-sum { margin: var(--s-1) 0 0; font-size: var(--fs-sm); }
+.ai-sum { margin: 0; }
+.ai-file { display: flex; align-items: center; gap: var(--s-3); flex-wrap: wrap; }
+.ai-errs { margin: 0; padding: 0 0 0 var(--s-5); color: var(--warn); font-size: var(--fs-sm); }
+.ai-tablewrap { max-height: 280px; overflow: auto; border: 1px solid var(--line); border-radius: var(--r-ctl); }
+.ai-table th:first-child, .ai-table td:first-child { width: 56px; text-align: center; }
+.ai-table td { vertical-align: top; }
+.ai-d { display: block; font-size: var(--fs-sm); }
+.ai-table tr[data-state="there"] td:not(:first-child) { color: var(--text2); }

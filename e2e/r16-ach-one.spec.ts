@@ -54,12 +54,13 @@ test("open from the drawer, default filter and sort, remembered per game", async
   await expect(page.getByRole("heading", { name: TITLE, level: 2 })).toBeVisible();
   await expect(page.getByTestId("one-progress")).toHaveText("2 of 6 unlocked, 33%");
 
-  // Locked, most common first.
-  await expect(page.getByRole("button", { name: /^Locked 4$/ })).toHaveAttribute("aria-pressed", "true");
+  // Everything, most common first (and Most common is the first sort in the list).
+  await expect(page.getByRole("button", { name: /^All 6$/ })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("button", { name: "Most common" })).toHaveAttribute("aria-pressed", "true");
-  expect(await names(page)).toEqual(["Easy Win", "Mid Win", "Rare Win", "Ultra Win"]);
+  expect(await page.locator(".ao-sortrow .seg-ctl button").first().textContent()).toBe("Most common");
+  expect(await names(page)).toEqual(["Got Easy", "Easy Win", "Mid Win", "Rare Win", "Got Ultra", "Ultra Win"]);
   // Locked rows say so in words, not just colour.
-  await expect(page.locator(".ao-row").first().locator(".ao-state")).toHaveText("Locked");
+  await expect(page.locator(".ao-row.locked").first().locator(".ao-state")).toHaveText("Locked");
 
   // Facts.
   await expect(page.locator(".ao-fact", { hasText: "Rarest you have" })).toContainText("Got Ultra");
@@ -67,12 +68,13 @@ test("open from the drawer, default filter and sort, remembered per game", async
   await expect(page.locator(".ao-fact", { hasText: "You have under 5%" })).toContainText("1");
 
   // Change the filter and sort; they come back after a reload.
-  await page.getByRole("button", { name: /^All 6$/ }).click();
+  await page.getByRole("button", { name: /^Locked 4$/ }).click();
   await page.getByRole("button", { name: "Rarest", exact: true }).click();
-  expect((await names(page)).slice(0, 3)).toEqual(["Ultra Win", "Got Ultra", "Rare Win"]);
+  expect(await names(page)).toEqual(["Ultra Win", "Rare Win", "Mid Win", "Easy Win"]);
   await page.reload();
-  await expect(page.getByRole("button", { name: /^All 6$/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: /^Locked 4$/ })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("button", { name: "Rarest", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: /^All 6$/ }).click();
 
   // Search over name and description.
   await page.getByRole("searchbox", { name: "Search achievements" }).fill("middling");
@@ -100,15 +102,15 @@ test("switch game, single view with prev and next, star with undo, notes", async
   await page.goBack();
   await expect(page.getByRole("heading", { name: TITLE, level: 2 })).toBeVisible();
 
-  // Single view: details, then Right and Left keys walk the list (Locked, most common).
+  // Single view: details, then Right and Left keys walk the list (everything, most common first).
   await page.getByRole("button", { name: "Easy Win: open details" }).click();
   const one = page.getByRole("dialog", { name: "Easy Win" });
   await expect(one.getByText("Locked", { exact: true })).toBeVisible();
   await expect(one.getByText("Do the easy thing.")).toBeVisible();
   await expect(one).toContainText("81%");
   await expect(one).toContainText("Common");
-  await expect(one.getByText("1 of 4")).toBeVisible();
-  await expect(one.getByRole("button", { name: "Previous achievement" })).toBeDisabled();
+  await expect(one.getByText("2 of 6")).toBeVisible();
+  await expect(one.getByRole("button", { name: "Previous achievement" })).toBeEnabled();
   await page.keyboard.press("ArrowRight");
   await expect(page.getByRole("dialog", { name: "Mid Win" })).toBeVisible();
   await page.getByRole("button", { name: "Next achievement" }).click();
@@ -161,6 +163,7 @@ test("hidden achievements: secret text, spoiler blur and the Settings toggle", a
       if (r.name === "Rare Win") {
         r.hidden = true;
         r.description = null; // Steam gave nothing
+        Object.assign(r, { steamApiName: "RARE" });
       }
     }
     await route.fulfill({ response: res, json: rows });
@@ -168,8 +171,7 @@ test("hidden achievements: secret text, spoiler blur and the Settings toggle", a
   await page.goto(`achievements?tab=one&gameId=${gameId}`);
   await page.getByRole("button", { name: /^All 6$/ }).click();
   const rare = page.locator(".ao-row", { hasText: "Rare Win" });
-  await expect(rare).toContainText("Hidden achievement");
-  await expect(rare).toContainText("Steam keeps the description secret until it's unlocked");
+  await expect(rare).toContainText("This achievement is hidden");
   await expect(rare.getByRole("button", { name: /Reveal/ })).toHaveCount(0);
 
   const ultra = page.locator(".ao-row", { hasText: "Ultra Win" });
@@ -189,4 +191,36 @@ test("hidden achievements: secret text, spoiler blur and the Settings toggle", a
   await expect(page.locator(".ao-spoil")).toHaveCount(0);
   await expect(page.locator(".ao-row", { hasText: "Ultra Win" })).toContainText("Do the hardest thing.");
   await page.evaluate(() => localStorage.removeItem("gt.ach.showHidden"));
+});
+
+test("opens on One game with All and Most common; By game is the first view", async ({ page }) => {
+  await page.goto("achievements");
+  await expect(page.getByRole("tab", { name: "One game" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("button", { name: /^All \d+$/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Most common" })).toHaveAttribute("aria-pressed", "true");
+  await page.goto("achievements?tab=all");
+  const views = page.getByRole("group", { name: "View" }).getByRole("button");
+  await expect(views.first()).toHaveAccessibleName("By game view");
+});
+
+test("a game with no achievements shows a calm empty state; hidden Steam ones say so", async ({ page }) => {
+  const empty = (await (await page.request.post("api/games", { headers: HEADERS, data: { title: `Empty ${STAMP}` } })).json()).result.id as number;
+  try {
+    await page.goto(`achievements?tab=one&gameId=${empty}`);
+    await expect(page.getByText("No achievements for this game", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Add achievement" }).first()).toBeVisible();
+  } finally {
+    await page.request.delete(`api/games/${empty}`, { headers: HEADERS });
+  }
+  // Steam marks one hidden and gives no text: the row says "This achievement is hidden". A hand-added one with no text shows nothing of the kind.
+  await page.route(/\/api\/achievements\?gameId=/, async (route) => {
+    const res = await route.fetch();
+    const list = (await res.json()) as { name: string; steamApiName: string | null; hidden?: boolean; description: string | null }[];
+    for (const a of list) if (a.name === "Mid Win") Object.assign(a, { steamApiName: "MID", hidden: true, description: null });
+    await route.fulfill({ response: res, json: list });
+  });
+  await page.goto(`achievements?tab=one&gameId=${gameId}`);
+  const rows = page.locator(".ao-row");
+  await expect(rows.filter({ hasText: "Mid Win" })).toContainText("This achievement is hidden");
+  await expect(rows.filter({ hasText: "Easy Win" })).not.toContainText("This achievement is hidden");
 });
