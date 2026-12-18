@@ -33,7 +33,7 @@ describe("header totals", () => {
 
 describe("settings: playing.showTimeLeft", () => {
   it("defaults to on and an older document without it stays valid", () => {
-    expect(DEFAULT_SETTINGS.playing).toEqual({ showTimeLeft: true });
+    expect(DEFAULT_SETTINGS.playing).toEqual({ showTimeLeft: true, pinnedGameId: null });
     const { playing: _p, ...old } = DEFAULT_SETTINGS;
     const parsed = settingsSchema.parse(old);
     expect(parsed.playing.showTimeLeft).toBe(true);

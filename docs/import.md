@@ -1,0 +1,57 @@
+# Import your data
+
+Back to the [README](../README.md).
+
+Both importers first show a **dry run** (what would be added, warnings, near-duplicate titles), so nothing changes until you confirm.
+
+**From `seed-data.json`:** Settings → Import → *seed-data.json*. Choose **Merge** (adds alongside what exists; same-title games are matched, not duplicated) or **Replace** (clears games, playthroughs, completions, achievements and lookups first). Tick *Include settings* to take the goal, buckets and platforms from the file too. Your full export gives **111 backlog / 4 playing / 32 completed**.
+
+**From the Google Sheet:** *File → Download → Microsoft Excel (.xlsx)*, or one CSV per tab. Then Settings → Import → *Sheet export* and pick the file(s). Columns are matched by their header names; any column it doesn't recognise is listed in the dry run.
+
+**From the command line,** inside the container:
+
+```bash
+docker compose cp seed-data.json app:/tmp/seed-data.json
+```
+
+```bash
+docker compose exec app node cli.js import-seed /tmp/seed-data.json --replace --settings
+```
+
+`import-sheet <file.xlsx | file.csv ...> [--replace]` works the same way.
+
+Near-duplicates (for example "God of War Ragnarok" vs "God of War: Ragnarök") are reported, never merged silently. Fix them in the Backlog afterwards.
+
+### From Steam (library and achievements)
+1. Get a Steam Web API key at <https://steamcommunity.com/dev/apikey> (any domain name works, e.g. `localhost`).
+2. In Steam, set your profile's **Game details** to **Public** (Edit profile → Privacy settings). Steam only shares owned games and achievements of public profiles.
+3. Add both to `.env` and restart (`docker compose up -d`):
+
+   ```
+   STEAM_API_KEY=<your key>
+   STEAM_ID=<your SteamID64, custom profile name, or profile link>
+   ```
+
+4. Settings → Steam → **Check my Steam library**. The preview lists games you own but don't track (tick the ones to add to the backlog), tracked games it can link to their Steam app (so art follows), and achievements Steam shows as unlocked (mark tracked ones unlocked with Steam's date, and optionally add the ones you don't track yet). Nothing changes until you press **Apply**, and the whole import is one undoable change.
+
+The key stays on the server: the browser never sees it, and it's only sent to `api.steampowered.com`.
+
+### From Playnite (Epic, GOG, Xbox and the rest)
+Playnite has no export of its own, so install the **Library Exporter Advanced** add-on in Playnite and export your library as CSV (JSON works too). Then Settings → Import → **Playnite library** → choose the file → **Preview import**.
+
+- Columns are matched by name: `Name`, `Source`/`Library`, `GameId`, `Playtime`, `CompletionStatus`, `ReleaseDate`/`ReleaseYear`, `Platforms`, `LastActivity`, `Hidden` and a few common variants. If a required column is missing, the error lists the columns the file has.
+- Plain play-time numbers are read as seconds (Playnite's unit); the preview says so.
+- Games you already track are never duplicated; the only change to them is filling an empty platform or release year. Importing the same file again adds nothing.
+- Beaten and Completed games go to the backlog as *played before* unless you pick **Mark as completed** for that row. The whole import is one undoable change.
+
+### Add a game from a link
+Paste a Steam, IGDB, GOG, Epic, Loaded, GG.deals, IsThereAnyDeal, Backloggd, Xbox or Wikipedia link into **Add game** and the matching game comes up ready to add. The link is read by the server, never fetched. On a phone with the app installed, share a link or a game name to Game Tracker to open Add game with it filled in.
+
+### From Backloggd
+Backloggd has no export or public API, and its rules for automated clients forbid reading profile and game-list pages, so the app doesn't import a Backloggd profile. Game page links are still filled in automatically (see *Art and links*). To bring a Backloggd list over, copy it into a spreadsheet with a `Title` column (plus any of `Status`, `Platform`, `Rating`) and use the sheet importer above.
+
+### Price alerts, launch days and Linux ratings
+- **Price alerts:** open a wishlist game and set **Alert me below** a price. When a price check finds it at or under that, you get one notification (and another only after the price has gone back up). Key-shop prices count unless you turn that off in Settings → Notifications.
+- **Launch days:** games in the wishlist or backlog with a release date get a countdown in their details, show in **Coming soon** on the dashboard, and send a notification from 08:00 on release day.
+- Notifications always land in the bell in the sidebar. Set `NTFY_URL` and/or `DISCORD_WEBHOOK_URL` to also get them on your phone or in Discord; Settings → Notifications can send a test.
+- **Linux:** games with a Steam app get their ProtonDB rating and Steam Deck status (refreshed every two weeks), shown in the Backlog's *Linux* column and the game details. Pick for tonight can keep to games that run well on Linux.

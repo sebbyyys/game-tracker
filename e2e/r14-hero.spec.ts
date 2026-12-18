@@ -37,6 +37,7 @@ test("arrows and the cover strip switch slides without changing the pin", async 
   await page.locator(".hero-thumb").nth(n - 1).click();
   expect(await slideTitle(page)).toBe(last);
   expect(await page.evaluate(() => localStorage.getItem("gt.playing.pinned"))).toBeNull();
+  expect(((await (await page.request.get("api/settings")).json()).playing.pinnedGameId ?? null)).toBeNull();
   await page.reload();
   await expect(page.locator(".hero-count")).toHaveText(`1 of ${n}`);
 });

@@ -1,0 +1,147 @@
+# Deploy, update and back up
+
+Back to the [README](../README.md).
+
+## Deploy (Proxmox LXC + Docker)
+
+**Step by step:** [`deploy/HANDOVER.md`](../deploy/HANDOVER.md) walks through the whole install with a ready-to-fill [`deploy/.env.template`](../deploy/.env.template) and a [`deploy/docker-compose.yml`](../deploy/docker-compose.yml) that runs a prebuilt image against your Postgres. The sections below are the reference.
+
+### LXC prerequisites
+Docker inside an unprivileged LXC needs these features: **Options → Features → `nesting=1`, `keyctl=1`**. If you prefer the CLI, run this on the Proxmox host:
+
+```bash
+pct set <CTID> --features nesting=1,keyctl=1
+```
+
+Install Docker Engine with the compose plugin inside the container (`docker compose version` should work).
+
+### Postgres
+Create a role and database once on your existing server (Postgres 15 or newer):
+
+```sql
+CREATE ROLE game_tracker LOGIN PASSWORD 'choose-a-password';
+CREATE DATABASE game_tracker OWNER game_tracker;
+```
+
+On the server the app reaches the `postgres` container over the `proxy` network, so no IP allow-list is usually needed (the official postgres image already accepts password logins from other containers). Only if Postgres runs outside Docker (e.g. in another LXC), allow the tracker's IP in `pg_hba.conf`, e.g. `host game_tracker game_tracker 192.168.1.20/32 scram-sha-256`.
+
+The app creates and upgrades its tables automatically on every start (migrations run before it listens).
+
+### Configure and start
+**On the home server**, use the files in `deploy/` instead: the stack lives in `/mnt/data/stacks/game-tracker/`, joins the external `proxy` Docker network and uses the existing `postgres` container. See `deploy/HANDOVER.md`. The steps below are the local build-and-test path with the root `docker-compose.yml`.
+
+Copy this folder somewhere on the host, then:
+
+```bash
+cd game-tracker
+cp .env.example .env
+```
+
+Edit `.env`. At minimum set `DATABASE_URL`, a password (see below), `API_TOKEN` if Hermes will use the API, and `TRUST_PROXY=true` if it sits behind a reverse proxy. Every variable is described in `.env.example`.
+
+Create the data folder, owned by the container user (UID 1000 by default, or `PUID`/`PGID` from `.env`):
+
+```bash
+mkdir -p data && sudo chown -R 1000:1000 data
+```
+
+Build and start:
+
+```bash
+docker compose up -d --build
+```
+
+Check it is healthy:
+
+```bash
+docker compose ps
+```
+
+```bash
+curl -fsS http://localhost:8080/healthz
+```
+
+(With the `deploy/` setup no port is published; use `docker exec game-tracker node healthcheck.mjs` or the public `/healthz` URL.)
+
+`/healthz` returns `{"status":"ok"}` only when the database answers; Docker's HEALTHCHECK uses the same check. If Postgres is still starting (e.g. after a host reboot), the app waits up to a minute for it instead of exiting.
+
+On first start with an empty database the app adds 2–3 example games per section, so you can see how everything works. Import your real data when you are ready ([import.md](import.md)); a **Replace** import removes the examples.
+
+**No Postgres of your own?** `docker compose --profile bundled-db up -d --build` also starts a Postgres 18 container. Use the `db` lines in `.env.example` for `DATABASE_URL` and `BUNDLED_DB_PASSWORD`. Its files live in `./pgdata` (owned by the container's postgres user; leave its ownership alone), separate from the app's `./data`. The app waits for it to accept connections, so the start order doesn't matter.
+
+### Sign-in
+`AUTH_MODE=password` (the default) shows a sign-in page with a username and a password. On the first start the app creates your account from `APP_USERNAME` (default `admin`) and **either** `APP_PASSWORD` (plain text) **or**, better, `APP_PASSWORD_HASH`. Generate the hash with:
+
+```bash
+docker compose run --rm app node cli.js hash-password
+```
+
+It prints a line like `APP_PASSWORD_HASH=scrypt$32768$8$1$…`. Put it in `.env` with the value in single quotes (`APP_PASSWORD_HASH='scrypt$…'`) so compose keeps the `$` signs, clear `APP_PASSWORD`, then run `docker compose up -d`. Sign-ins last `SESSION_DAYS` (30) and extend while you use the app. Failed sign-ins are limited to 10 per 15 minutes per IP and per username.
+
+After that first start the database is the source of truth: accounts and passwords live in the `users` table and the password in `.env` is ignored (the log says so if it no longer matches). Change your display name, username, avatar and password in **Settings, Profile**, where you can also see your signed-in devices and sign out the other ones. Changing the password signs out every other device. Everyone who was signed in before this version has to sign in once more.
+
+Forgot the password? `docker compose exec app node cli.js reset-password <username>` (it asks for the new password, or reads it from stdin) sets it and signs that account out everywhere. `node cli.js create-user <username>` adds another account for later; every account is an admin and sees the same library for now. The API token (`API_TOKEN`) keeps working unchanged and acts as the first account; its changes show as "api" in the activity log.
+
+Backups list your accounts (username, display name) for reference only: never password hashes, avatars or sessions, and a restore never creates, changes or removes an account or password. The avatar is kept in `DATA_DIR/profile`.
+
+`AUTH_MODE=none` turns sign-in off. Only use it on a network you trust. Writes (anything but GET) still need an `x-gt-client` header or `Authorization: Bearer <API_TOKEN>`, so a web page you visit can't post to the app from your browser. Scripts and automation in this mode should send one of them.
+
+### Reverse proxy (subdomain)
+Point a subdomain (e.g. `games.home.lan`) at `http://game-tracker:8080` (the container name on the `proxy` network; see `deploy/HANDOVER.md`) and set `TRUST_PROXY=true`, so the app trusts `X-Forwarded-Proto/For`. The session cookie is then marked Secure over HTTPS, and rate limits see the real client IP. No other proxy settings are needed: no websockets, and uploads (restores and imports) are up to 25 MB. If your proxy limits body size, allow that.
+
+Caddy:
+
+```caddyfile
+games.home.lan {
+	reverse_proxy game-tracker:8080
+}
+```
+
+Nginx Proxy Manager: create a proxy host to `game-tracker:8080` with SSL on, and add `client_max_body_size 25m;` in the Advanced tab.
+
+To serve the app on a subpath instead (e.g. `home.lan/games`), set `BASE_PATH=/games` and proxy that path **without** stripping it.
+
+---
+
+## Update
+
+```bash
+cd /mnt/data/stacks/game-tracker
+```
+
+Download a backup first (Settings → Backup), or copy the newest file from `data/backups/`. Then replace the app files with the new version, keeping `.env` and `data/`, and rebuild:
+
+```bash
+docker compose up -d --build
+```
+
+```bash
+docker image prune -f
+```
+
+Database migrations run automatically on start. Check `docker compose logs -f app` for `Database connected and migrations applied.`
+
+---
+
+## Backup and restore
+
+| What | How |
+|---|---|
+| **Download a backup now** | Settings → Backup → *Download backup*, or `GET /api/backup`. One JSON file holds every game, playthrough, session, completion, achievement, lookup item, the settings and the activity log. |
+| **Daily automatic backups** | Written at `BACKUP_TIME` (03:30) in `TZ` to `data/backups/game-tracker-YYYY-MM-DD.json.gz`. The newest `BACKUP_KEEP` (14) are kept. Run one on demand with Settings → *Back up now* or `POST /api/backups/run`. |
+| **Restore** | Settings → Backup → *Restore from file*, then choose a `.json` or `.json.gz` backup. This **replaces everything** in the tracker. It's the one action that asks for confirmation, because undo can't reverse it. API: `POST /api/restore` (multipart `file`, or the JSON body). |
+
+Game art isn't in the backup: it's a cache in `data/art/`. After a restore, each game's art comes back from that folder if it's still there, or is downloaded again.
+
+Copy `data/backups/` off the box with your usual backup tool (e.g. Proxmox Backup Server for the whole LXC, or `rsync`).
+
+### Database-level backup (optional)
+The JSON backups above are the supported path and don't depend on the Postgres version. For a raw dump as well:
+
+```bash
+pg_dump -h <pg-host> -U game_tracker -Fc game_tracker > game_tracker-$(date +%F).dump
+```
+
+```bash
+pg_restore -h <pg-host> -U game_tracker -d game_tracker --clean --if-exists game_tracker-2026-12-12.dump
+```

@@ -7,12 +7,12 @@ describe("settings: playing.showTimeLeft", () => {
     const t = await testApp();
     try {
       const s = (await (await t.api("/api/settings")).json()) as { playing: { showTimeLeft: boolean } };
-      expect(s.playing).toEqual({ showTimeLeft: true });
+      expect(s.playing).toEqual({ showTimeLeft: true, pinnedGameId: null });
     } finally {
       await t.close();
     }
     const { playing: _p, ...old } = coerceSettings(null);
-    expect(coerceSettings(old).playing).toEqual({ showTimeLeft: true });
+    expect(coerceSettings(old).playing).toEqual({ showTimeLeft: true, pinnedGameId: null });
   });
 
   it("can be switched off and back on through the API, and a partial update keeps the rest", async () => {

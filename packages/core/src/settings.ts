@@ -26,7 +26,7 @@ export const DEFAULT_SETTINGS: Settings = {
   prices: { excludedStores: [], region: "GB", shownStores: [], alertKeyshops: true, showKeyshops: true },
   details: { autoFill: true },
   steam: { playtimeSync: "ask", wishlistSync: "ask" },
-  playing: { showTimeLeft: true },
+  playing: { showTimeLeft: true, pinnedGameId: null },
 };
 
 /** Steam wishlist sync mode. Older settings stored a boolean: true meant "auto", false meant "off". */
@@ -68,7 +68,9 @@ export const settingsSchema = z
     steam: z
       .object({ playtimeSync: z.enum(["ask", "auto", "off"]).default("ask"), wishlistSync: wishlistSyncSchema })
       .default({ playtimeSync: "ask", wishlistSync: "ask" }),
-    playing: z.object({ showTimeLeft: z.boolean().default(true) }).default({ showTimeLeft: true }),
+    playing: z
+      .object({ showTimeLeft: z.boolean().default(true), pinnedGameId: z.number().int().positive().nullable().default(null) })
+      .default({ showTimeLeft: true, pinnedGameId: null }),
   })
   .transform((s) => normalizeSettings(s));
 

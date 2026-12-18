@@ -232,6 +232,8 @@ export interface Settings {
 export interface PlayingSettings {
   /** Show "time left" numbers on Now playing and the dashboard. Default on. */
   showTimeLeft: boolean;
+  /** The game pinned to the top of Now playing (null or missing = none). */
+  pinnedGameId?: number | null;
 }
 
 export interface SteamSettings {

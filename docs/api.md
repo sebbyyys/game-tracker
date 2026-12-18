@@ -1,0 +1,63 @@
+# API, Hermes and play time
+
+Back to the [README](../README.md).
+
+- **Docs:** interactive reference at **`/api/docs`**, and the spec at `/api/openapi.json` (OpenAPI 3.1). Both are served locally.
+- **Auth:** set `API_TOKEN` in `.env` (generate one with `openssl rand -hex 32`) and send `Authorization: Bearer <token>`. The browser uses its session cookie instead. Every other `/api/*` endpoint, including `/api/counts` and `/api/games/index`, needs the cookie or the token.
+- **Units:** durations are returned in minutes (`…Min` fields). Requests accept minutes or strings such as `"23h 50m"`. Dates are `YYYY-MM-DD`. "Today" is computed in `TZ`.
+- **Errors:** `{ "error": { "code", "message", "details"? } }`. 400 is a validation error: `message` is a readable sentence and `details` names each bad input. The other codes are 401, 404 and 409.
+- **Undo:** every write returns `{ "result": …, "activityId": … }`. `POST /api/activity/{activityId}/undo` reverses it.
+
+| Area | Endpoints |
+|---|---|
+| Games | `GET/POST /api/games`, `GET/PATCH/DELETE /api/games/{id}`, `POST /api/games/bulk`, `GET /api/games/index` (slim list of every game for search and pickers: `id`, `title`, `status`, `hltbMainMin`, `steamAppId`, `artStatus`, `artVersion`, `artKinds`) |
+| Lifecycle | `POST /api/games/{id}/start` (`target`, `platform`, `startedOn`, `clockStart`), `POST /api/games/{id}/complete`, `POST /api/games/{id}/backlog` |
+| Play time | `POST /api/playthroughs/{id}/sessions` (`duration`, `playedOn`, `note`), `PATCH/DELETE /api/playthroughs/{id}`, `PATCH/DELETE /api/sessions/{id}` (hand-logged time only) |
+| Completions | `GET /api/completions`, `PATCH/DELETE /api/completions/{id}` |
+| Tables | `GET /api/views/backlog`, `/api/views/playing`, `/api/views/completed` (rows with every computed column) |
+| Stats | `GET /api/stats` (every dashboard number), `GET /api/counts` (`{backlog, playing, completed, lookupPending, wishlist}`: games per status, pending lookup items and wishlist games, the sidebar numbers) |
+| Achievements | `GET/POST /api/achievements`, `PATCH/DELETE /api/achievements/{id}`, `GET /api/achievements/summary` |
+| Lookup | `GET /api/lookup?status=Pending`, `POST /api/lookup`, `POST /api/lookup/{id}/fill`, `POST /api/lookup/{id}/promote`, `PATCH/DELETE /api/lookup/{id}` |
+| Art and links | `GET /api/games/{id}/art/{hero\|header\|logo}`, `POST /api/games/{id}/enrich`, `GET /api/enrich`, `POST /api/enrich/missing`, `GET /api/games?missing=hltbUrl\|backloggdUrl\|art` |
+| Settings | `GET/PUT /api/settings` (PUT is a partial update) |
+| Activity | `GET /api/activity` (`q`, `area`, `source`, `from`, `to`), `GET /api/activity/export.csv` (same filters), `POST /api/activity/{id}/undo` |
+| Tags | `GET /api/tags`, `POST /api/tags/rename` (`from`, `to`; merges into an existing tag), `POST /api/tags/remove`, `GET /api/games?tag=…`; set with `tags` on a game or `addTags`/`removeTags` in bulk |
+| Insights | `GET /api/sessions` (`from`, `to`, `gameId`), `GET /api/pick` (`minutes`, `mode=any\|continue\|new`, `tag`, `seed`), `GET /api/wrapped`, `GET /api/wrapped/{year}` |
+| Wishlist | `GET /api/wishlist`, `GET /api/wishlist/search` (`q`, IGDB), `POST /api/wishlist` (`igdbId`, or `title` with `year`/`platform`), `GET /api/wishlist/status` (`{search, prices}`: which sources are set up, no outside calls), `PATCH /api/games/{id}/price` (`overrideMinor`, `overrideNote`), `POST /api/games/{id}/price/refresh`, `POST /api/wishlist/prices/refresh`, `GET /api/prices/stores`, `GET /api/igdb/cover/{imageId}`, `GET /api/pick/pool` |
+| Steam import | `GET /api/import/steam`, `POST /api/import/steam/preview`, `GET /api/import/steam/preview/{id}`, `POST /api/import/steam/apply` |
+| Data | `GET /api/backup`, `POST /api/restore`, `POST /api/import/seed`, `POST /api/import/sheet`, `GET /api/backups`, `POST /api/backups/run`, `GET /api/backups/{name}` |
+| Health | `GET /healthz` (no auth) |
+
+### Lookup workflow (Hermes)
+1. You add titles in **Lookup** (or `POST /api/lookup` with `{"items":[{"name":"Hollow Knight"}]}`). They start as **Pending**.
+2. Hermes polls `GET /api/lookup?status=Pending`. For each item it searches HowLongToBeat and either fills the times:
+
+   ```bash
+   curl -X POST https://games.home.lan/api/lookup/12/fill \
+     -H "Authorization: Bearer $API_TOKEN" -H "Content-Type: application/json" \
+     -d '{"main":"26h 30m","extra":"42h","completionist":"63h","matchedAs":"Hollow Knight","matchPct":98,"hltbUrl":"https://howlongtobeat.com/game/26286"}'
+   ```
+
+   which sets the status to **Filled**, or marks it with `PATCH /api/lookup/12` `{"status":"Not Found"}`. `hltbUrl` is the HowLongToBeat page it matched (it must be a howlongtobeat.com link); the game's HLTB button then opens that exact page instead of a search.
+3. You review Filled items and press **Add to backlog**, or Hermes calls `POST /api/lookup/{id}/promote`. This creates the game with those times and HLTB link, and marks the item **Added**. If a game with that title already exists, nothing is created: the item becomes **Duplicate**, is linked to the existing game (which gets the HLTB link if it had none), and the response has `"duplicate": true`.
+
+### Art and links
+With `ENRICH=on` (the default) the server looks up every new game in the background, one at a time:
+- **Steam:** the store search finds the app by exact title (accents, ™ and "II"/"2" don't matter; "Deluxe Edition" and the like are accepted). A subtitle Steam adds ("Destroy All Humans! 2 - Reprobed") is accepted when it is the only candidate, or when one candidate is the stem that the others extend (e.g. "Destroy All Humans! 2 - Reprobed" over its DLC), and the title has three or more words or a number; "Devil May Cry 3: Dante's Awakening" finds "Devil May Cry 3 Special Edition". When an original and a remake share a name, the game's release year picks one. An add-on ("GTA IV: The Lost and Damned", or any game set to DLC) with no Steam page of its own uses the art of its base game in your library. The banner (library hero), the 460×215 header and the logo are cached in `data/art/steam/<appId>/` and served by the app, so your browser never contacts Steam.
+- **SteamGridDB (optional):** with `STEAMGRIDDB_API_KEY` set, games Steam can't match (or marked **Not on Steam**) are searched there with the same title rules. The banner, a landscape header and the logo are cached in `data/art/sgdb/`. A refused key is logged once and the source stays off until restart.
+- **IGDB (optional):** the same `IGDB_CLIENT_ID` / `IGDB_CLIENT_SECRET` as the wishlist also fill missing art, only for games Steam and SteamGridDB both miss (for example GTA VI, which isn't on Steam yet). It uses the game's IGDB id when it has one, otherwise a strict title search (a near miss gets no art rather than the wrong picture). The largest artwork (or a screenshot) becomes the banner and the cover the header, cached in `data/art/igdb/`.
+- **Backloggd:** the game's page, found the same way. Only an empty link is filled; a link you entered is never replaced.
+- **HowLongToBeat:** not fetched by the server, because the site blocks automated clients. Hermes supplies those links via the Lookup queue (above). To backfill games you already have, Hermes can list them with `GET /api/games?missing=hltbUrl` and set each with `PATCH /api/games/{id}` `{"hltbUrl":"https://howlongtobeat.com/game/…"}`.
+
+A wrong or missing match is fixed in the game's **Details** tab: paste the Steam store link (or app number), mark it **Not on Steam**, or fetch again. **Settings → Art and links** shows the counts and can retry every game without art. If Steam or Backloggd is unreachable or asks the app to slow down, lookups pause for five minutes and resume by themselves.
+
+### Logging play time
+```bash
+curl -X POST https://games.home.lan/api/playthroughs/7/sessions \
+  -H "Authorization: Bearer $API_TOKEN" -H "Content-Type: application/json" \
+  -d '{"duration":"1h 30m"}'
+```
+
+The active playthrough ids come from `GET /api/views/playing`. In the app, **Log time** (Now playing, the game's Edit and Play history tabs, and the right-click menu) adds time for a day you pick; in Play history you can edit or delete what you logged.
+
+**Steam play time per day.** With a Steam key, the server reads your play time every hour. Steam only reports a running total and the last time you played, so the gain since the last read is placed on the days it was played: a 10-hour session that ends at 01:14 counts 8h 46m on the first day and 1h 14m on the next (split at local midnight in your `TZ`). Each game gets one Steam row per day, shown as "Steam" in Play history; Steam rows can't be edited, but time you log by hand sits beside them as a separate "Logged" row. The first run after midnight adds one note to the Activity log with the day's Steam time per game. Every hourly change can be undone from Activity. The wishlist is still read every three hours.
