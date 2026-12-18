@@ -69,7 +69,20 @@ const routeTree = rootRoute.addChildren([
   createRoute({ getParentRoute: () => rootRoute, path: "/backlog", loader: () => prefetchBacklog(queryClient), component: lazyRouteComponent(() => import("./pages/Backlog.tsx"), "BacklogPage") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/wishlist", loader: () => prefetchWishlist(queryClient), component: lazyRouteComponent(() => import("./pages/Wishlist.tsx"), "WishlistPage") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/completed", loader: () => prefetchCompleted(queryClient), component: lazyRouteComponent(() => import("./pages/Completed.tsx"), "CompletedPage") }),
-  createRoute({ getParentRoute: () => rootRoute, path: "/achievements", loader: () => prefetchAchievements(queryClient), component: lazyRouteComponent(() => import("./pages/Achievements.tsx"), "AchievementsPage") }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/achievements",
+    loader: () => prefetchAchievements(queryClient),
+    component: lazyRouteComponent(() => import("./pages/Achievements.tsx"), "AchievementsPage"),
+    /** `tab` = one | all; `gameId` = the game the One game tab shows (not `game`, which opens the drawer). */
+    validateSearch: (s: Record<string, unknown>): { tab?: "one" | "all"; gameId?: number } => {
+      const out: { tab?: "one" | "all"; gameId?: number } = {};
+      if (s.tab === "one" || s.tab === "all") out.tab = s.tab;
+      const n = Number(s.gameId);
+      if (Number.isInteger(n) && n > 0) out.gameId = n;
+      return out;
+    },
+  }),
   createRoute({ getParentRoute: () => rootRoute, path: "/lookup", loader: () => prefetchLookup(queryClient), component: lazyRouteComponent(() => import("./pages/Lookup.tsx"), "LookupPage") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/settings", loader: () => prefetchSettings(queryClient), component: lazyRouteComponent(() => import("./pages/Settings.tsx"), "SettingsPage") }),
   createRoute({

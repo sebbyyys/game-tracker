@@ -5,7 +5,7 @@ import { setPinned, usePinned } from "../../lib/pin.ts";
 import { LogTimeDialog } from "../actions/LogTimeDialog.tsx";
 import { MarkCompleteDialog } from "../actions/MarkCompleteDialog.tsx";
 import { TargetsPreview } from "../achievements/TargetsPreview.tsx";
-import { openAchievementsTab } from "../achievements/targetActions.ts";
+import { openAchievementsView } from "../achievements/targetActions.ts";
 import { useEditGame } from "../editor/store.ts";
 import { GameArt, Icon, IconButton } from "../ui.tsx";
 import { defaultPick } from "./order.ts";
@@ -139,7 +139,7 @@ function Slide({ item, today, showLeft, dir, pinned, label }: { item: PlayingIte
       </div>
       <aside className="hero-side" aria-label={`About ${r.title}`}>
         <FactList item={item} f={f} today={today} />
-        <TargetsPreview gameId={r.gameId} onOpenAll={() => openAchievementsTab(drawer.open, r.gameId)} />
+        <TargetsPreview gameId={r.gameId} onOpenAll={() => openAchievementsView(r.gameId)} />
         <LinkIcons f={f} title={r.title} />
       </aside>
       {logging ? <LogTimeDialog playthroughId={item.playthrough.id} title={r.title} onClose={() => setLogging(false)} /> : null}

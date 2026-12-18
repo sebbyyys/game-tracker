@@ -2,7 +2,7 @@ import { Star } from "lucide-react";
 import { GameArt, type ArtGame } from "../GameArt.tsx";
 import { EmptyState, Panel } from "../ui.tsx";
 import type { Achievement } from "../../lib/types.ts";
-import { openAchievementsTab, useTargetActions } from "./targetActions.ts";
+import { openAchievementsView, useTargetActions } from "./targetActions.ts";
 import { TargetRow } from "./TargetRow.tsx";
 import type { HuntGroup } from "./targets.ts";
 import "../../styles/ach-targets.css";
@@ -28,7 +28,7 @@ export function HuntingView({ groups, game, today, onOpenGame }: { groups: HuntG
             <div className="tg-hhead">
               <GameArt game={game(g.gameId)} variant="thumb" w={64} className="tg-hart" />
               <div className="tg-htitle">
-                <button type="button" className="rowlink" onClick={() => openAchievementsTab(onOpenGame, g.gameId)} aria-label={`${g.title}: open achievements`}>{g.title}</button>
+                <button type="button" className="rowlink" onClick={() => openAchievementsView(g.gameId)} aria-label={`${g.title}: open achievements`}>{g.title}</button>
                 <span className="dw-note"><b className="num">{g.done}</b> / <b className="num">{g.total}</b> targets done</span>
               </div>
               <div className={`ach-bar tg-hbar${g.done === g.total ? " done" : ""}`} role="img" aria-label={`${pct}% of targets done`}><i style={{ width: `${pct}%` }} /></div>

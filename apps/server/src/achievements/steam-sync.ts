@@ -191,6 +191,7 @@ export class AchievementSync {
             steamApiName: s.apiName,
             iconUrl: s.iconUrl,
             iconGrayUrl: s.iconGrayUrl,
+            hidden: s.hidden,
           });
           added++;
           if (s.unlockedOn) {
@@ -206,7 +207,9 @@ export class AchievementSync {
           changes.unlockedOn = s.unlockedOn;
         } else if (s.unlockedOn && row.status === "Unlocked" && !row.unlockedOn) changes.unlockedOn = s.unlockedOn;
         if (s.rarityPct != null && row.rarityPct !== s.rarityPct) changes.rarityPct = s.rarityPct;
+        // Never overwrite text the user typed: a description is only filled in when the row has none.
         if (!row.description && s.description) changes.description = s.description;
+        if (row.hidden !== s.hidden) changes.hidden = s.hidden;
         if (s.iconUrl && row.iconUrl !== s.iconUrl) changes.iconUrl = s.iconUrl;
         if (s.iconGrayUrl && row.iconGrayUrl !== s.iconGrayUrl) changes.iconGrayUrl = s.iconGrayUrl;
         if (Object.keys(changes).length === 0) continue;
@@ -216,7 +219,7 @@ export class AchievementSync {
           newlyUnlocked.push(s);
           unlocked++;
           unlockedTotal++;
-        } else if (changes.steamApiName || changes.rarityPct !== undefined || changes.description || changes.iconUrl || changes.iconGrayUrl) updated++;
+        } else if (changes.steamApiName || changes.rarityPct !== undefined || changes.description || changes.hidden !== undefined || changes.iconUrl || changes.iconGrayUrl) updated++;
       }
       if (fresh.length) {
         const ids = await tx.insert(achievements).values(fresh).returning({ id: achievements.id });

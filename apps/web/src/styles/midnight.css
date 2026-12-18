@@ -76,7 +76,7 @@ html[data-style="midnight"] h1 { font: 600 var(--fs-h1)/1.12 var(--display); fon
 html[data-style="midnight"] h2 { font: 600 var(--fs-h2)/1.2 var(--display); font-stretch: normal; letter-spacing: -.01em; word-spacing: 0; }
 html[data-style="midnight"] h3 { font-weight: 600; letter-spacing: -.005em; }
 html[data-style="midnight"] kbd { font-family: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace; font-weight: 500; border-color: var(--line3); border-radius: 5px; padding: 2px 5px; background: transparent; }
-html[data-style="midnight"] ::selection { background: rgb(139 124 246 / .38); }
+html[data-style="midnight"] ::selection { background: var(--acc-sel, rgb(139 124 246 / .38)); }
 
 /* Progress bars: the dotted fill from the design (.dotbar is the utility; .track and the bar selectors below get it automatically). */
 html[data-style="midnight"] .dotbar { border-radius: 3px; background-color: transparent; background-image: radial-gradient(circle, var(--dots-off) 1.15px, transparent 1.6px); background-size: 6px 6px; }
@@ -144,14 +144,14 @@ html[data-style="midnight"] .seg-ctl { padding: 3px; gap: 2px; border: 1px solid
 html[data-style="midnight"] .seg-ctl button { border-radius: 7px; height: 26px; padding: 0 12px; color: var(--text3); }
 html[data-style="midnight"] .seg-ctl button + button { border-left: 0; }
 html[data-style="midnight"] .seg-ctl button:hover { color: var(--text); }
-html[data-style="midnight"] .seg-ctl button[aria-pressed="true"] { background: #1E1E25; color: var(--text); font-weight: 500; }
-html[data-style="midnight"][data-theme="light"] .seg-ctl button[aria-pressed="true"] { background: var(--inset2); }
+html[data-style="midnight"] .seg-ctl button[aria-pressed="true"], html[data-style="midnight"] .seg-ctl button[aria-selected="true"] { background: #1E1E25; color: var(--text); font-weight: 500; }
+html[data-style="midnight"][data-theme="light"] .seg-ctl button[aria-pressed="true"], html[data-style="midnight"][data-theme="light"] .seg-ctl button[aria-selected="true"] { background: var(--inset2); }
 html[data-style="midnight"] .row3 { padding: 3px; gap: 2px; border-radius: var(--r-ctl); border-color: var(--line2); }
 html[data-style="midnight"] .row3 button { border-radius: 7px; }
 html[data-style="midnight"] .row3 button + button { border-left: 0; }
 html[data-style="midnight"][data-theme="dark"] .row3 button[aria-pressed="true"] { background: #1E1E25; }
 html[data-style="midnight"] .fchip { border-radius: var(--r-ctl); background: transparent; border-color: var(--line3); }
-html[data-style="midnight"] .funnel.on { background: var(--acc-fill); color: #fff; }
+html[data-style="midnight"] .funnel.on { background: var(--acc-fill); color: var(--on-acc); }
 
 /* ── Inputs ── */
 html[data-style="midnight"] .inp, html[data-style="midnight"] .sel, html[data-style="midnight"] .txa,

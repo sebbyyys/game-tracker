@@ -2,6 +2,7 @@ import { useCallback } from "react";
 import { api, type Mutation } from "../../lib/api.ts";
 import { useRunAction } from "../../lib/actions.ts";
 import type { Achievement } from "../../lib/types.ts";
+import { router } from "../../router.tsx";
 import { today } from "./AchievementDialog.tsx";
 
 /** Writes for achievement targets. Every one goes through `run`, so it shows a toast with Undo. */
@@ -33,20 +34,7 @@ export function useTargetActions() {
   return { setTarget, setUnlocked, setGameTargets, busy };
 }
 
-/**
- * Open a game's drawer on its Achievements tab. The drawer keeps its tab in local state, so this opens it and then
- * activates the tab once it is on screen (gives up after two seconds).
- */
-export function openAchievementsTab(open: (id: number) => void, gameId: number) {
-  open(gameId);
-  const until = performance.now() + 2000;
-  const tick = () => {
-    const tab = document.getElementById("dwt-achievements");
-    if (tab) {
-      if (tab.getAttribute("aria-selected") !== "true") tab.click();
-      return;
-    }
-    if (performance.now() < until) requestAnimationFrame(tick);
-  };
-  requestAnimationFrame(tick);
+/** Open the Achievements page on its "One game" tab with this game chosen (the drawer's link, Hunting titles, right-click, Now playing "See all"). */
+export function openAchievementsView(gameId: number) {
+  void router.navigate({ to: "/achievements", search: { tab: "one", gameId } as never });
 }

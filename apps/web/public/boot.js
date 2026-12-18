@@ -13,6 +13,12 @@
     d.dataset.style = s;
     var m = document.querySelector('meta[name="theme-color"]');
     if (m) m.setAttribute("content", s === "midnight" ? (t === "light" ? "#F6F6FA" : "#0B0B0E") : t === "light" ? "#F7F7F7" : "#0B0B0B");
+    // Custom accent (Midnight only): the finished variables are stored by src/lib/theme.ts; ?accent=hex is handled there.
+    if (s === "midnight") {
+      var a = JSON.parse(localStorage.getItem("gt-accent") || "null");
+      var vs = a && a.v && a.v[t];
+      if (vs) for (var k in vs) d.style.setProperty(k, vs[k]);
+    }
     if (localStorage.getItem("gt-rail") === "1") d.classList.add("rail");
   } catch (e) {}
 })();

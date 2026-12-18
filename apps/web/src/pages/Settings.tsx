@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ActivitySection, AboutSection } from "../components/settings/ActivityAbout.tsx";
 import { SourcesSection } from "../components/settings/SourcesSection.tsx";
 import { AppearanceSection } from "../components/settings/AppearanceSection.tsx";
+import { AchievementsSection } from "../components/settings/AchievementsSection.tsx";
 import { ArtSection } from "../components/settings/ArtSection.tsx";
 import { NotificationsSection } from "../components/settings/NotificationsSection.tsx";
 import { ProfileSection } from "../components/settings/ProfileSection.tsx";
@@ -25,6 +26,7 @@ const NAV = [
   ["platforms", "Platforms"],
   ["platform-icons", "Platform icons"],
   ["tags", "Tags"],
+  ["achievements", "Achievements"],
   ["art", "Art and links"],
   ["sources", "Integrations"],
   ["prices", "Prices"],
@@ -114,6 +116,7 @@ export function SettingsPage() {
               <PlatformsSection s={q.data!} />
               <PlatformIconsSection />
               <TagsSection />
+              <AchievementsSection />
               <ArtSection />
               <SourcesSection />
               <PricesSection s={q.data!} />

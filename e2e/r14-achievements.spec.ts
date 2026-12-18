@@ -81,8 +81,11 @@ test("mark a target in the drawer: Going for, Hunting, then undo", async ({ page
 
   // Open the game on its Achievements tab from there.
   await group.getByRole("button", { name: new RegExp(`${TITLE}: open achievements`) }).click();
-  await expect(page.getByRole("tab", { name: /^Achievements/ })).toHaveAttribute("aria-selected", "true");
-  await page.keyboard.press("Escape");
+  // The title opens the One game tab with that game chosen.
+  await expect(page).toHaveURL(/tab=one/);
+  await expect(page.getByRole("heading", { name: TITLE, level: 2 })).toBeVisible();
+  await page.getByRole("tab", { name: "All games" }).click();
+  await page.getByRole("button", { name: "Hunting view" }).click();
 
   // Undo the star from its toast: it leaves Going for and Hunting.
   await page.reload();

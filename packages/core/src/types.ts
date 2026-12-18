@@ -161,6 +161,8 @@ export interface Achievement {
   steamApiName: string | null;
   /** Steam supplied an icon; the server serves it at /api/achievements/{id}/icon. */
   hasIcon?: boolean;
+  /** Steam hides the description until it is unlocked (so it may be missing). */
+  hidden?: boolean;
   /** The user is going for this one. Stays true after it unlocks. */
   target: boolean;
   /** When it was marked as a target (ISO timestamp), null when it isn't one. */

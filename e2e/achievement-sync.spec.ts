@@ -4,9 +4,18 @@
  */
 import { expect, test } from "@playwright/test";
 
-const GAME = 98; // a game with a Steam app id in the dev data
-
-test("drawer: switch tracking and sync now", async ({ page }) => {
+test("drawer: switch tracking and sync now", async ({ page, request }) => {
+  // Any game with a Steam app id; reads show it as tracked and synced before, so the test needs no particular data.
+  const games = (await (await request.get("api/games")).json()) as { id: number; steamAppId: number | null }[];
+  const GAME = games.find((g) => g.steamAppId)!.id;
+  const synced = (g: Record<string, unknown>) => (g.id === GAME ? { ...g, trackAchievements: true, achievementsSyncedAt: "2026-12-01T10:00:00.000Z" } : g);
+  await page.route(/\/api\/games(\/\d+)?(\?.*)?$/, async (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    const res = await route.fetch();
+    const body = await res.json().catch(() => null);
+    if (!body) return route.fulfill({ response: res });
+    return route.fulfill({ response: res, json: Array.isArray(body) ? body.map(synced) : synced(body) });
+  });
   const patches: unknown[] = [];
   let syncs = 0;
   await page.route(new RegExp(`/api/games/${GAME}$`), async (route) => {

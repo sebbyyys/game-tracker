@@ -5,7 +5,7 @@ import { api, type Mutation } from "../../lib/api.ts";
 import { actions, useRunAction } from "../../lib/actions.ts";
 import { ago, useSyncGame } from "../achievements/sync.tsx";
 import { TargetRow } from "../achievements/TargetRow.tsx";
-import { useTargetActions } from "../achievements/targetActions.ts";
+import { openAchievementsView, useTargetActions } from "../achievements/targetActions.ts";
 import { drawerSections, filterList, progressLine, targetCounts, type TargetFilter } from "../achievements/targets.ts";
 import type { Achievement } from "../../lib/types.ts";
 import { Button, EmptyState, Icon } from "../ui.tsx";
@@ -90,7 +90,10 @@ export function AchievementsTab({ d }: { d: DrawerData }) {
       </section>
       {list.length ? (
         <>
-          <p className="dw-note tg-progress" aria-live="polite">{progressLine(counts)}</p>
+          <p className="dw-note tg-progress" aria-live="polite">
+            {progressLine(counts)}{" "}
+            <button type="button" className="rowlink" onClick={() => openAchievementsView(g.id)}>Open full view</button>
+          </p>
           <div className="tg-bar">
             <div className="tg-chips" role="group" aria-label="Show achievements">
               {CHIPS.map(([k, label]) => (

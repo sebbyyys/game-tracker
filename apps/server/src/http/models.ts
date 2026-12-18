@@ -160,6 +160,7 @@ export const AchievementModel = z
     notes: nStr,
     steamApiName: nStr.openapi({ description: "Steam's achievement name; null for ones added by hand. Read-only." }),
     hasIcon: z.boolean().optional().openapi({ description: "Steam gave this achievement an icon; fetch it from GET /api/achievements/{id}/icon (add ?gray=1 for the locked version)." }),
+    hidden: z.boolean().optional().openapi({ description: "Steam keeps this achievement's description secret until it is unlocked. Read-only." }),
     target: z.boolean().openapi({ description: "You're going for this achievement. Stays true after it unlocks." }),
     targetedAt: z.iso.datetime({ offset: true }).nullable().openapi({ description: "When it was marked as a target; null when it isn't one." }),
   })
