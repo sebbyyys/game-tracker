@@ -19,7 +19,7 @@ export function materializePlan(plan: ImportPlan): TrackerData {
     for (const c of p.completions) {
       data.completions.push({ id: ++compId, gameId: id, playthroughId: p.playthrough?.active ? null : playthroughId, ...c });
     }
-    for (const a of p.achievements) data.achievements.push({ id: ++achId, gameId: id, steamApiName: null, target: false, targetedAt: null, ...a });
+    for (const a of p.achievements) data.achievements.push({ id: ++achId, gameId: id, steamApiName: null, hidden: false, target: false, targetedAt: null, ...a });
   }
   return data;
 }

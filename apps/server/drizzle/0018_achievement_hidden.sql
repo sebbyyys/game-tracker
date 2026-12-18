@@ -1,0 +1,1 @@
+ALTER TABLE "achievements" ADD COLUMN "hidden" boolean DEFAULT false NOT NULL;

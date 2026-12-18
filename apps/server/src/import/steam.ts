@@ -99,6 +99,8 @@ export interface FullAchievement {
   /** Steam CDN icon URLs (unlocked, locked), when the schema has them and they're on a Steam host. */
   iconUrl: string | null;
   iconGrayUrl: string | null;
+  /** Steam keeps the description secret until the achievement is unlocked (the schema's `hidden` flag). */
+  hidden: boolean;
 }
 
 /** Hosts Steam serves achievement icons from. Anything else is ignored (and never fetched). */
@@ -173,15 +175,15 @@ export class SteamApi {
    * Null when the game has no achievements or the player's stats are hidden.
    */
   async fullList(steamId: string, appId: number, tz: string): Promise<FullAchievement[] | null> {
-    const schema = await this.get<{ game?: { availableGameStats?: { achievements?: { name: string; displayName?: string; description?: string; icon?: string; icongray?: string }[] } } }>(
+    const schema = await this.get<{ game?: { availableGameStats?: { achievements?: { name: string; displayName?: string; description?: string; icon?: string; icongray?: string; hidden?: number | boolean }[] } } }>(
       "/ISteamUserStats/GetSchemaForGame/v2/",
       { appid: String(appId), l: "english" },
     );
     const defs = schema.game?.availableGameStats?.achievements;
     if (!defs || defs.length === 0) return null;
-    const mine = await this.get<{ playerstats?: { success?: boolean; error?: string; achievements?: { apiname: string; achieved: number; unlocktime: number }[] } }>(
+    const mine = await this.get<{ playerstats?: { success?: boolean; error?: string; achievements?: { apiname: string; achieved: number; unlocktime: number; name?: string; description?: string }[] } }>(
       "/ISteamUserStats/GetPlayerAchievements/v1/",
-      { steamid: steamId, appid: String(appId) },
+      { steamid: steamId, appid: String(appId), l: "english" },
     );
     // A game never launched has no stats yet ("Requested app has no stats"): everything is locked, and the full list still counts.
     // Only a private profile hides the player's state, and then there is nothing trustworthy to store.
@@ -202,7 +204,9 @@ export class SteamApi {
       return {
         apiName: d.name,
         name: (d.displayName ?? d.name).trim(),
-        description: d.description?.trim() || null,
+        // The schema leaves the description out for hidden achievements; the player's own list (also English) often has it.
+        description: d.description?.trim() || st?.description?.trim() || null,
+        hidden: d.hidden === 1 || d.hidden === true,
         unlockedOn: st?.achieved === 1 && st.unlocktime > 0 ? todayIn(tz, new Date(st.unlocktime * 1000)) : null,
         rarityPct: r !== undefined && Number.isFinite(r) ? Math.min(100, Math.max(0, r)) : null,
         iconUrl: isSteamCdnUrl(d.icon) ? d.icon : null,

@@ -153,6 +153,7 @@ export const toAchievement = (r: AchievementRow): Achievement => ({
   notes: r.notes,
   steamApiName: r.steamApiName,
   hasIcon: r.iconUrl != null,
+  hidden: r.hidden,
   target: r.target,
   targetedAt: r.targetedAt ? r.targetedAt.toISOString() : null,
 });

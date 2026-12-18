@@ -24,7 +24,7 @@ describe("migration 0015 (Steam days)", () => {
     await cp(migrationsFolder(), join(tmp, "drizzle"), { recursive: true });
     const journalPath = join(tmp, "drizzle/meta/_journal.json");
     const journal = JSON.parse(await readFile(journalPath, "utf8"));
-    journal.entries = journal.entries.filter((e: { tag: string }) => !/^001[567]/.test(e.tag));
+    journal.entries = journal.entries.filter((e: { tag: string }) => !/^001[5-8]/.test(e.tag));
     await writeFile(journalPath, JSON.stringify(journal));
     const dataDir = join(tmp, "pg");
     process.env.MIGRATIONS_DIR = join(tmp, "drizzle");

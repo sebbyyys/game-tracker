@@ -8,7 +8,7 @@ import { Icon } from "../ui.tsx";
 import { LogTimeDialog } from "../actions/LogTimeDialog.tsx";
 import { MarkCompleteDialog } from "../actions/MarkCompleteDialog.tsx";
 import { StartPlayingDialog } from "../actions/StartPlayingDialog.tsx";
-import { openAchievementsTab, useTargetActions } from "../achievements/targetActions.ts";
+import { openAchievementsView, useTargetActions } from "../achievements/targetActions.ts";
 import { openAddGame, useEditGame } from "../editor/store.ts";
 import { actions, useRunAction } from "../../lib/actions.ts";
 import { api } from "../../lib/api.ts";
@@ -264,7 +264,7 @@ export function ContextMenuHost() {
           case "move:wishlist": return void run(() => actions.bulkUpdate([g.id], { owned: false }), `${g.title} moved to the wishlist.`);
           case "pin": setPinned(g.id); return toast(`${g.title} is pinned to the top of Now playing.`);
           case "unpin": setPinned(null); return toast(`${g.title} is no longer pinned.`);
-          case "achievements": return openAchievementsTab(openGame, g.id);
+          case "achievements": return openAchievementsView(g.id);
           case "copy": return void ((await copyText(g.title)) ? toast("Copied the title.") : toast("Couldn't copy. Select the title and copy it by hand.", { tone: "error" }));
           case "delete": return setDeleting({ ids: [g.id], title: g.title });
         }

@@ -1,0 +1,15 @@
+/* Settings > Appearance: accent colour controls. */
+.ac { display: grid; gap: 14px; justify-items: start; }
+.ac-swatches { display: flex; flex-wrap: wrap; gap: 10px; }
+.ac-sw { width: 32px; height: 32px; border-radius: 999px; border: 2px solid transparent; cursor: pointer; padding: 0; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .18); }
+.ac-sw[aria-pressed="true"] { outline: 2px solid var(--text); outline-offset: 3px; }
+.ac-sw:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+.ac-field { display: inline-flex; align-items: center; gap: 8px; }
+.ac-color { width: 36px; height: 32px; padding: 2px; border-radius: 8px; border: 1px solid var(--line3); background: var(--panel); cursor: pointer; }
+.ac-hex { width: 96px; font-family: "Geist Mono", ui-monospace, monospace; }
+.ac-adv summary { cursor: pointer; color: var(--text2); font-weight: 500; padding: 4px 0; }
+.ac-adv-list { display: grid; gap: 10px; margin-top: 10px; }
+.ac-adv-row { display: grid; grid-template-columns: minmax(150px, 1fr) auto auto; align-items: center; gap: 12px; }
+.ac-adv-t { display: grid; gap: 2px; min-width: 0; }
+.ac-adv-t span { color: var(--text3); font-size: 12.5px; }
+@media (max-width: 760px) { .ac-adv-row { grid-template-columns: 1fr auto; } .ac-adv-row .ac-field { grid-column: 1; } }

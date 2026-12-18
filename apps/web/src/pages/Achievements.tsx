@@ -1,5 +1,6 @@
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import { ChevronsDownUp, ChevronsUpDown, Plus, Trophy } from "lucide-react";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { formatPercent, isRare } from "@gt/core";
 import { AchievementDialog, today } from "../components/achievements/AchievementDialog.tsx";
 import { RecentlyUnlocked } from "../components/achievements/RecentlyUnlocked.tsx";
@@ -9,6 +10,8 @@ import { AchFilterBar } from "../components/achievements/AchFilters.tsx";
 import { AchGrid, AchTimeline, type ItemHandlers } from "../components/achievements/AchViews.tsx";
 import { DEFAULT_FILTERS, FILTERS_KEY, ORDER_KEY, SORT_KEY, VIEW_KEY, type AchView, moveInOrder, rankOrder, readFilters, readOrder, readSort, readView, useStored, type AchFilters, type StatusFilter } from "../components/achievements/achViews.ts";
 import { useOpenGroups } from "../components/achievements/useOpenGroups.ts";
+import { OneGame, usePickGames } from "../components/achievements/OneGame.tsx";
+import { readLastGame, saveLastGame } from "../components/achievements/achOne.ts";
 import { HuntingView } from "../components/achievements/HuntingView.tsx";
 import { huntGroups } from "../components/achievements/targets.ts";
 import { DeleteBar } from "../components/backlog/DeleteSelected.tsx";
@@ -22,7 +25,72 @@ import { useGameDrawer } from "../router.tsx";
 import "../styles/backlog.css";
 import "../styles/achievements.css";
 
+type Tab = "one" | "all";
+interface AchSearch {
+  tab?: Tab;
+  gameId?: number;
+}
+
+/** Two tabs: "One game" (focus on one game's list) and "All games" (By game, Grid, Timeline, Hunting). The URL keeps the tab and the game. */
 export function AchievementsPage() {
+  const search = useSearch({ strict: false }) as AchSearch;
+  const navigate = useNavigate();
+  const picks = usePickGames();
+  const tab: Tab = search.tab ?? (search.gameId ? "one" : "all");
+  const go = useCallback((patch: AchSearch) => void navigate({ to: ".", search: (prev: Record<string, unknown>) => ({ ...prev, ...patch }) } as never), [navigate]);
+  const remembered = readLastGame();
+  const gameId = search.gameId ?? (remembered != null && picks.some((p) => p.id === remembered) ? remembered : picks[0]?.id) ?? null;
+  const tabs = (
+    <div className="seg-ctl lg ao-tabs" role="tablist" aria-label="Achievements view">
+      <button type="button" role="tab" id="ach-tab-one" aria-selected={tab === "one"} aria-controls="ach-panel" onClick={() => go({ tab: "one", gameId: gameId ?? undefined })}>One game</button>
+      <button type="button" role="tab" id="ach-tab-all" aria-selected={tab === "all"} aria-controls="ach-panel" onClick={() => go({ tab: "all" })}>All games</button>
+    </div>
+  );
+  return tab === "one" ? <OnePage tabs={tabs} gameId={gameId} picks={picks} onSwitch={(id) => go({ tab: "one", gameId: id })} /> : <AllGames tabs={tabs} />;
+}
+
+function OnePage({ tabs, gameId, picks, onSwitch }: { tabs: React.ReactNode; gameId: number | null; picks: ReturnType<typeof usePickGames>; onSwitch: (id: number) => void }) {
+  const drawer = useGameDrawer();
+  const [adding, setAdding] = useState(false);
+  const list = useAchievements();
+  useEffect(() => {
+    if (gameId != null) saveLastGame(gameId);
+  }, [gameId]);
+  const addBtn = (
+    <Button variant="primary" icon={Plus} onClick={() => setAdding(true)}>
+      Add achievement
+    </Button>
+  );
+  return (
+    <>
+      <PageHead title="Achievements" sub="Everything about one game's achievements.">
+        {addBtn}
+      </PageHead>
+      <SyncLine />
+      {tabs}
+      <div id="ach-panel" role="tabpanel" aria-labelledby="ach-tab-one">
+        {list.isError ? (
+          <ErrorState error={list.error} retry={() => void list.refetch()} />
+        ) : gameId == null ? (
+          list.isLoading ? (
+            <Panel><Skeleton heights={[96, 40, 40, 40]} gap={8} /></Panel>
+          ) : (
+            <Panel>
+              <EmptyState icon={Trophy} title="No achievements yet" action={addBtn}>
+                Add the achievements you're chasing in a game, or let Steam sync them.
+              </EmptyState>
+            </Panel>
+          )
+        ) : (
+          <OneGame key={gameId} gameId={gameId} games={picks} onSwitch={onSwitch} onOpenGame={drawer.open} />
+        )}
+      </div>
+      <AchievementDialog open={adding} item={null} defaultGameId={gameId} onClose={() => setAdding(false)} />
+    </>
+  );
+}
+
+function AllGames({ tabs }: { tabs: React.ReactNode }) {
   const list = useAchievements();
   const summary = useAchievementSummary();
   const games = useGameIndex();
@@ -158,6 +226,7 @@ export function AchievementsPage() {
         {addBtn}
       </PageHead>
       <SyncLine />
+      {tabs}
       {list.isError ? (
         <ErrorState error={list.error} retry={() => void list.refetch()} />
       ) : list.isLoading ? (

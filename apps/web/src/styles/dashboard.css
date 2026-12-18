@@ -211,7 +211,7 @@ a.kp-tile:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px;
 /* Midnight: the primary buttons take the violet fill, the deal glows */
 html[data-style="midnight"] .hc-acts .btn.primary, html[data-style="midnight"] .dl .btn.primary { background: var(--acc-fill); border-color: var(--acc); color: var(--on-acc); }
 html[data-style="midnight"] .hc-acts .btn.primary:hover, html[data-style="midnight"] .dl .btn.primary:hover { background: color-mix(in srgb, var(--acc-fill) 88%, white); border-color: var(--acc2); }
-html[data-style="midnight"] .dl .btn.primary { box-shadow: 0 0 20px rgb(109 94 240 / .45); }
+html[data-style="midnight"] .dl .btn.primary { box-shadow: 0 0 20px color-mix(in srgb, var(--acc-fill) 45%, transparent); }
 html[data-style="midnight"][data-theme="light"] .dl .btn.primary { box-shadow: none; }
 html[data-style="midnight"] .hub-pn { border-radius: var(--r-panel); }
 html[data-style="midnight"] .home { --gap: 18px; }
