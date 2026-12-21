@@ -120,7 +120,15 @@
   .dw-title { font-size: 26px; }
   .dw-close { top: 2px; right: 4px; }
   .dw-actions { padding: var(--s-1) var(--s-4) var(--s-4); }
-  .dw-tabs, .dw-tabs-sk { padding-left: var(--s-2); padding-right: var(--s-6); }
+  /* Pinned, the tabs are at the very top of the sheet. The strip above them belongs to the drag handle (drawer.css), and the
+     row's scrolling area ends before the close button, so no tab is ever under either, however far the row is scrolled.
+     Both are borders: they don't scroll, and tabs are clipped at their edge. */
+  .dw-tabs, .dw-tabs-sk { height: calc(var(--dw-grab) + 45px); margin-top: calc(-1 * var(--s-4)); padding-left: var(--s-2); padding-right: var(--s-6);
+    border: solid transparent; border-width: var(--dw-grab) 52px 1px 0;
+    background: linear-gradient(var(--line), var(--line)) bottom / 100% 1px no-repeat border-box, var(--panel) border-box;
+    mask-image: none; }
+  /* The fade at that edge is painted in the panel colour: a mask would show what has scrolled behind the pinned row. */
+  .dw-tabs::after { content: ""; flex: none; align-self: stretch; position: sticky; right: calc(-1 * var(--s-6)); width: var(--s-6); margin-left: calc(-1 * var(--s-1)); background: linear-gradient(to right, transparent, var(--panel)); pointer-events: none; }
   .dw-tabs button { padding: 0 10px; }
   .dw-pane { padding: var(--s-4) var(--s-4) var(--s-7); }
   .dw-key.lead dd { font-size: 32px; }
