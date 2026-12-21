@@ -227,6 +227,16 @@ export interface Settings {
   steam: SteamSettings;
   /** Now playing display options. */
   playing: PlayingSettings;
+  /** Extra goals beside the yearly one (which stays in yearlyGoal). */
+  goals: GoalsSettings;
+}
+
+/** Optional extra goals; null or missing = off. Hours are whole or half hours. */
+export interface GoalsSettings {
+  weekHours?: number | null;
+  monthHours?: number | null;
+  monthAchievements?: number | null;
+  monthGames?: number | null;
 }
 
 export interface PlayingSettings {

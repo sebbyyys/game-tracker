@@ -4,6 +4,7 @@ import { PRIORITIES, UNSET_PRIORITY } from "../types.ts";
 import { achievementTotals, type AchievementTotals } from "./achievements.ts";
 import { isBacklog, isPickEligible, isWishlist, lengthBucket, rankPicks } from "./backlog.ts";
 import { paceVsHltb, stars } from "./completed.ts";
+import type { ExtraGoal } from "./goals.ts";
 import { playingRow, type PlayingRow } from "./playing.ts";
 import { isFirstRun } from "./runs.ts";
 
@@ -152,6 +153,8 @@ export interface Dashboard {
   statsYear: number;
   tiles: DashboardTiles;
   goal: GoalProgress;
+  /** Optional week/month goals that are switched on; filled in by the server (it needs the play sessions). */
+  extraGoals?: ExtraGoal[];
   nowPlaying: PlayingRow[];
   upNext: UpNextItem[];
   recentCompletions: RecentCompletion[];

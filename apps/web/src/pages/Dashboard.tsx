@@ -16,7 +16,8 @@ import { PANEL_BY_ID } from "../components/dashboard/panels.ts";
 import { Menu, MenuOpt } from "../components/Menu.tsx";
 import { SessionsPanel } from "../components/sessions/SessionsPanel.tsx";
 import { BigDuration, DotLabel, ErrorState, Icon, PageHead, Panel, Skeleton, Stars, Warn } from "../components/ui.tsx";
-import { useStats } from "../lib/queries.ts";
+import { useSettings, useStats } from "../lib/queries.ts";
+import { ExtraGoalRows, GoalEditor } from "../components/dashboard/ExtraGoals.tsx";
 import { useStyle } from "../lib/theme.ts";
 import { useGameDrawer } from "../router.tsx";
 import "../styles/dashboard.css";
@@ -343,6 +344,7 @@ function GoalPanel({ stats, year }: { stats: Dashboard | undefined; year: number
   const first = useFirstVisit("goal");
   const [view, setView] = useState<"chart" | "table">("chart");
   const [toggled, setToggled] = useState(false);
+  const settings = useSettings().data;
   if (!stats)
     return (
       <Panel className="goal goal-panel" hue="goal" title={`${year} goal`}>
@@ -393,6 +395,7 @@ function GoalPanel({ stats, year }: { stats: Dashboard | undefined; year: number
       hue="goal"
       title={`${statsYear} goal`}
       aside={goal.goal > goal.done ? `${goal.goal - goal.done} to go` : "Goal reached"}
+      actions={<GoalEditor stats={stats} settings={settings} />}
     >
       <div className="goal-fig">
         <span className="big"><Count id="goal-done" to={goal.done} /></span>
@@ -411,6 +414,7 @@ function GoalPanel({ stats, year }: { stats: Dashboard | undefined; year: number
         <span>On pace for <b>{Math.round(tiles.onPaceFor.value)}</b>, about {tiles.onPaceFor.gamesPerMonth.toFixed(1)} a month</span>
         {behind > 0 ? <Warn>{behind} behind the pace for {goal.goal}</Warn> : null}
       </div>
+      <ExtraGoalRows rows={stats.extraGoals ?? []} />
       <div className="gsub">
         <h3 id="h-mo">Completions by month</h3>
         <div className="seg-ctl" role="group" aria-label="Show completions by month as">

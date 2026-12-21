@@ -65,6 +65,10 @@ for (const [choice, key] of [["Now playing", "playing"], ["Wishlist", "wishlist"
 test("Wrapped downloads a PNG share card", async ({ page }) => {
   await signIn(page);
   await page.goto("wrapped");
+  // The story opens first; the one-page view has the download button.
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
   const [dl] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download image" }).click()]);
   expect(dl.suggestedFilename()).toMatch(/-in-games\.png$/);
 });

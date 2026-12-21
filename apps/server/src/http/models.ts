@@ -362,6 +362,7 @@ export const DashboardModel = z
       onPaceFor: z.object({ value: z.number(), gamesPerMonth: z.number() }),
     }),
     goal: z.object({ done: z.number().int(), goal: z.number().int(), pct: nNum }),
+    extraGoals: z.array(z.object({ kind: z.enum(["weekHours", "monthHours", "monthAchievements", "monthGames"]), label: z.string(), done: z.number(), goal: z.number(), pct: z.number(), from: z.string() })).optional(),
     nowPlaying: z.array(PlayingRowModel),
     upNext: z.array(
       z.object({

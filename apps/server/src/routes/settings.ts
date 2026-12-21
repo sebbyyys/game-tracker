@@ -53,6 +53,14 @@ const fields = {
       pinnedGameId: z.number().int().positive().nullable().optional().openapi({ description: "Game id pinned to the top of Now playing, or null for none." }),
     })
     .openapi({ description: "Now playing display options." }),
+  goals: z
+    .object({
+      weekHours: z.number().nullable().optional().openapi({ description: "Hours to play each week (Monday start); null or left out = off." }),
+      monthHours: z.number().nullable().optional().openapi({ description: "Hours to play each month; null = off." }),
+      monthAchievements: z.number().int().nullable().optional().openapi({ description: "Achievements to unlock each month; null = off." }),
+      monthGames: z.number().int().nullable().optional().openapi({ description: "Games to finish each month; null = off." }),
+    })
+    .openapi({ description: "Optional extra goals shown on the Dashboard goal panel (the yearly goal is yearlyGoal)." }),
 };
 
 const SettingsModel = z
@@ -62,7 +70,7 @@ const SettingsModel = z
   })
   .openapi("Settings");
 
-const SettingsUpdate = z.object({ ...fields, prices: fields.prices.partial(), steam: fields.steam.partial(), playing: fields.playing.partial() }).partial().openapi("SettingsUpdate", {
+const SettingsUpdate = z.object({ ...fields, prices: fields.prices.partial(), steam: fields.steam.partial(), playing: fields.playing.partial(), goals: fields.goals.partial() }).partial().openapi("SettingsUpdate", {
   description: "Any subset of the settings; fields left out keep their current value. The merged result is validated as a whole.",
 });
 

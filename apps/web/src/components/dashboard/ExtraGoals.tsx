@@ -1,0 +1,131 @@
+import { Pencil, Plus, X } from "lucide-react";
+import { useRef, useState } from "react";
+import { formatPercent, type ExtraGoal, type GoalKind } from "@gt/core";
+import { api, type Mutation } from "../../lib/api.ts";
+import { keys, queryClient } from "../../lib/queries.ts";
+import { toast } from "../../lib/undo.ts";
+import type { Dashboard, Settings } from "../../lib/types.ts";
+import { Menu } from "../Menu.tsx";
+import { Icon, IconButton } from "../ui.tsx";
+import "../../styles/goals.css";
+
+const KINDS: { kind: GoalKind; label: string; unit: string; start: number; step: number }[] = [
+  { kind: "weekHours", label: "Hours this week", unit: "hours", start: 5, step: 0.5 },
+  { kind: "monthHours", label: "Hours this month", unit: "hours", start: 20, step: 0.5 },
+  { kind: "monthAchievements", label: "Achievements this month", unit: "achievements", start: 20, step: 1 },
+  { kind: "monthGames", label: "Games finished this month", unit: "games", start: 2, step: 1 },
+];
+
+type Patch = { yearlyGoal?: number; goals?: Partial<Record<GoalKind, number | null>> };
+
+/** Save a goal change: the dashboard and settings caches change at once, the server answers with an undoable activity. */
+async function saveGoals(patch: Patch) {
+  const statsKey = ["data", "stats"] as const;
+  const before = queryClient.getQueriesData<Dashboard>({ queryKey: statsKey });
+  const prevSettings = queryClient.getQueryData<Settings>(keys.settings);
+  for (const [key, d] of before) {
+    if (!d?.goal) continue;
+    const yearly = patch.yearlyGoal;
+    let extra = d.extraGoals ?? [];
+    for (const [k, v] of Object.entries(patch.goals ?? {})) {
+      if (v == null) extra = extra.filter((g) => g.kind !== k);
+      else extra = extra.map((g) => (g.kind === k ? { ...g, goal: v, pct: g.done / v } : g));
+    }
+    queryClient.setQueryData<Dashboard>(key, {
+      ...d,
+      extraGoals: extra,
+      goal: yearly ? { ...d.goal, goal: yearly, pct: d.goal.done / yearly } : d.goal,
+    });
+  }
+  if (prevSettings) queryClient.setQueryData<Settings>(keys.settings, { ...prevSettings, ...(patch.yearlyGoal ? { yearlyGoal: patch.yearlyGoal } : null), goals: { ...prevSettings.goals, ...patch.goals } });
+  try {
+    const m = await api<Mutation<Settings>>("/api/settings", { method: "PUT", json: patch });
+    toast("Saved goals.", { activityId: m.activityId });
+  } catch (e) {
+    toast((e as Error).message, { tone: "error" });
+  } finally {
+    await queryClient.invalidateQueries({ queryKey: ["data"] });
+  }
+}
+
+/** The pencil on the goal panel and its popover: change the yearly target, edit or remove the extra goals, add one. */
+export function GoalEditor({ stats, settings }: { stats: Dashboard; settings: Settings | undefined }) {
+  const btn = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  const goals = settings?.goals ?? {};
+  const on = KINDS.filter((k) => goals[k.kind] != null);
+  const off = KINDS.filter((k) => goals[k.kind] == null);
+  return (
+    <>
+      <button ref={btn} type="button" className="ibtn2" aria-label="Edit goals" title="Edit goals" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        <Icon icon={Pencil} />
+      </button>
+      <Menu anchor={btn.current} open={open} onClose={() => setOpen(false)} label="Edit goals" align="end">
+        <div className="goal-edit">
+          <GoalField id="ge-year" label={`${stats.statsYear} goal (games finished)`} value={settings?.yearlyGoal ?? stats.goal.goal} step={1} min={1} onCommit={(v) => saveGoals({ yearlyGoal: v })} />
+          {on.map((k) => (
+            <GoalField key={k.kind} id={`ge-${k.kind}`} label={k.label} value={goals[k.kind]!} step={k.step} min={k.step} onCommit={(v) => saveGoals({ goals: { [k.kind]: v } })} onRemove={() => saveGoals({ goals: { [k.kind]: null } })} />
+          ))}
+          {off.length ? (
+            <div className="goal-add" role="group" aria-label="Add a goal">
+              <span className="lbl">Add goal</span>
+              {off.map((k) => (
+                <button key={k.kind} type="button" className="opt" onClick={() => void saveGoals({ goals: { [k.kind]: k.start } })}>
+                  <Icon icon={Plus} /> {k.label}
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      </Menu>
+    </>
+  );
+}
+
+function GoalField({ id, label, value, step, min, onCommit, onRemove }: { id: string; label: string; value: number; step: number; min: number; onCommit: (v: number) => void; onRemove?: () => void }) {
+  const [text, setText] = useState(String(value));
+  const [seen, setSeen] = useState(value);
+  if (seen !== value) {
+    setSeen(value);
+    setText(String(value));
+  }
+  const commit = () => {
+    const v = Number(text);
+    if (!Number.isFinite(v) || v < min || (step === 1 && !Number.isInteger(v))) return setText(String(value));
+    if (v !== value) onCommit(v);
+  };
+  return (
+    <div className="field goal-field">
+      <label htmlFor={id}>{label}</label>
+      <div className="goal-field-row">
+        <input id={id} className="inp num" type="number" inputMode="decimal" min={min} step={step} value={text} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === "Enter" && commit()} />
+        {onRemove ? <IconButton icon={X} label={`Turn off ${label.toLowerCase()}`} onClick={onRemove} /> : null}
+      </div>
+    </div>
+  );
+}
+
+const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
+
+/** The week and month goals that are on, as slim progress rows under the yearly bar. */
+export function ExtraGoalRows({ rows }: { rows: ExtraGoal[] }) {
+  if (!rows.length) return null;
+  return (
+    <ul className="xgoals" aria-label="Other goals">
+      {rows.map((g) => {
+        const unit = KINDS.find((k) => k.kind === g.kind)!.unit;
+        return (
+          <li key={g.kind} data-kind={g.kind}>
+            <div className="xg-head">
+              <span>{g.label}</span>
+              <span className="xg-fig"><b>{fmt(g.done)}</b> of {fmt(g.goal)} {unit} · {formatPercent(g.pct)}</span>
+            </div>
+            <div className="xg-bar" role="progressbar" aria-label={g.label} aria-valuemin={0} aria-valuemax={g.goal} aria-valuenow={Math.min(g.done, g.goal)} aria-valuetext={`${fmt(g.done)} of ${fmt(g.goal)} ${unit}`}>
+              <span style={{ width: `${Math.min(100, g.pct * 100)}%` }} data-done={g.pct >= 1 ? "" : undefined} />
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}

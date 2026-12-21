@@ -142,6 +142,23 @@ describe("wrapped", () => {
     expect(w.empty).toBe(false);
   });
 
+  it("counts runs, replays and the busiest week", () => {
+    const pt = (o: Partial<Playthrough> & Pick<Playthrough, "id" | "gameId">): Playthrough => ({ active: false, target: "Main", startedOn: null, onHold: false, clockStartMin: 0, playedMin: 0, currentArea: null, lastPlayedOn: null, notes: null, hltbMainMin: null, hltbExtraMin: null, hltb100Min: null, name: null, result: null, endedOn: null, review: null, ...o });
+    const d2: TrackerData = {
+      ...data,
+      playthroughs: [
+        pt({ id: 1, gameId: 1, startedOn: "2026-02-01", endedOn: "2026-03-10" }),
+        pt({ id: 2, gameId: 2, startedOn: "2026-05-01", endedOn: "2026-05-03", result: "dropped" }),
+        pt({ id: 3, gameId: 2, startedOn: "2026-06-01", endedOn: "2026-06-02", result: "shelved" }),
+      ],
+      completions: [...data.completions, comp({ id: 9, gameId: 1, completedOn: "2026-08-01" })],
+    };
+    const w = computeWrapped(d2, sessions, S, 2026);
+    expect(w.runs).toEqual({ replays: 1, longest: { gameId: 1, title: "Hades", days: 38 }, dropped: 1, shelved: 1 });
+    expect(w.busiestWeek).toEqual({ from: "2026-03-30", minutes: 200 });
+    expect(computeWrapped(data, sessions, S, 2026).runs).toMatchObject({ replays: 0, dropped: 0 });
+  });
+
   it("knows an empty year and lists years with data", () => {
     expect(computeWrapped(data, sessions, S, 2020).empty).toBe(true);
     expect(wrappedYears(data, sessions)).toEqual([2026, 2025]);

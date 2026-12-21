@@ -18,7 +18,6 @@ Ideas parked for later. Sizes: S (under an hour), M (a few hours), L (a day or m
 - Stale nudge: "still playing X?" via ntfy/Discord after N idle days, with Shelve/Drop links (S)
 
 ## Achievements
-- Monthly achievement goals with a progress ring on the Dashboard (S)
 - RetroAchievements sync (official API, free key) (M)
 
 ## Data and safety
@@ -36,7 +35,6 @@ Ideas parked for later. Sizes: S (under an hour), M (a few hours), L (a day or m
 
 ## Dashboard and Wrapped
 - Dashboard with more impact: a hero for the pinned game (full cover, run progress, last session), this week vs last week, streaks, a small heatmap of the year, recent achievements and the next likely finish, in a clearer layout for both styles (M–L)
-- Wrapped / year at a glance rework: a story-style sequence of full-screen cards (total hours, top games by hours, busiest month and day, runs finished, replays, rarest achievement, longest session, best-scored game, genres and platforms), month-by-month strip, comparison with last year, and a shareable summary image (L)
 
 ## Backlog
 - "What next" ranking from priority, length, time waiting and price/ownership (M)
@@ -53,7 +51,7 @@ Ideas parked for later. Sizes: S (under an hour), M (a few hours), L (a day or m
 
 ## Calendar
 - Week summary card on click: hours, games, achievements (S)
-- Play goals (hours a week, a game a month) with progress on the calendar (M)
+- Goal progress on the calendar: mark days or weeks that hit the weekly hours goal (S)
 
 ## Game drawer
 - One combined timeline: added, started, runs, sessions, achievements, completions, price changes (M)
