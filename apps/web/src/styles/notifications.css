@@ -37,4 +37,5 @@ html.rail .nt-btn .nt-dot { display: block; position: absolute; top: 9px; left: 
 @media (max-width: 640px) {
   .cs { padding-inline: var(--s-4); }
   .cs-row { gap: var(--s-3); }
+  .cs-title { white-space: normal; overflow-wrap: anywhere; }
 }
