@@ -8,7 +8,7 @@ const find = (m: MenuItem[], id: string) => m.find((i) => i.kind === "item" && i
 describe("game menu", () => {
   it("backlog: start playing, no pin, no links without data", () => {
     const m = buildGameMenu(g(), { pinned: null });
-    expect(ids(m)).toEqual(["open", "edit", "start", "timer:start", "move", "achievements", "copy", "delete"]);
+    expect(ids(m)).toEqual(["open", "edit", "start", "timer:start", "move", "achievements", "copy", "merge", "delete"]);
   });
   it("playing: mark complete and pin; unpin when pinned", () => {
     expect(ids(buildGameMenu(g({ status: "playing" }), { pinned: null }))).toContain("pin");

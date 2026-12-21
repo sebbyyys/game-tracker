@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, Upload } from "lucide-react";
+import { CheckCircle2, Download, ShieldCheck, TriangleAlert, Upload } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import { Dialog } from "../Dialog.tsx";
 import { Icon } from "../ui.tsx";
@@ -12,6 +12,21 @@ import { fmtBytes, Section, SRow } from "./common.tsx";
 
 const dl = (path: string) => `${BASE}${path}`;
 
+interface BackupCheck {
+  id: number;
+  file: string;
+  checkedAt: string;
+  ok: boolean;
+  status: "passed" | "failed" | "skipped";
+  detail: string;
+}
+
+/** "03:05, 14 Dec" in the browser's time zone. */
+const checkTime = (iso: string) => {
+  const d = new Date(iso);
+  return `${d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}, ${d.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`;
+};
+
 export function BackupSection() {
   const qc = useQueryClient();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -20,6 +35,22 @@ export function BackupSection() {
   const [err, setErr] = useState<string | null>(null);
   const backups = useQuery({ queryKey: keys.backups, queryFn: () => api<{ items: { name: string; date: string; size: number }[] }>("/api/backups") });
   const [running, setRunning] = useState(false);
+  const checks = useQuery({ queryKey: ["data", "backup-checks"], queryFn: () => api<{ items: BackupCheck[] }>("/api/backup/checks") });
+  const [testing, setTesting] = useState(false);
+  const last = checks.data?.items[0];
+
+  const testNow = async () => {
+    setTesting(true);
+    try {
+      const c = await api<BackupCheck>("/api/backup/test", { method: "POST" });
+      await qc.invalidateQueries({ queryKey: ["data", "backup-checks"] });
+      toast(c.status === "passed" ? "The latest backup restores correctly." : c.detail, { tone: c.status === "failed" ? "error" : undefined });
+    } catch (e) {
+      toast((e as Error).message, { tone: "error" });
+    } finally {
+      setTesting(false);
+    }
+  };
 
   const restore = async () => {
     if (!file) return;
@@ -70,6 +101,26 @@ export function BackupSection() {
           Back up now
         </button>
       </SRow>
+      <SRow
+        title="Restore test"
+        help="After each daily backup the file is unpacked and restored in a trial run that is always undone, to prove it works. Failures send a notification."
+      >
+        <button type="button" className="btn" disabled={testing} onClick={() => void testNow()}>
+          <Icon icon={ShieldCheck} />
+          Test latest backup now
+        </button>
+      </SRow>
+      {last ? (
+        <p className={`st-check ${last.status}`} role="status">
+          <Icon icon={last.status === "passed" ? CheckCircle2 : TriangleAlert} />
+          <span>
+            <b>Last restore test: {last.status} {checkTime(last.checkedAt)}</b>
+            {last.status === "passed" ? "" : `. ${last.detail}`}
+          </span>
+        </p>
+      ) : (
+        <p className="muted st-none">{checks.isLoading ? "Loading…" : "No restore test has run yet."}</p>
+      )}
       {backups.data && backups.data.items.length > 0 ? (
         <table className="table st-bk">
           <thead>

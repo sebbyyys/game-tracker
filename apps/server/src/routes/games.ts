@@ -24,6 +24,9 @@ import {
   deleteGame,
   deletePlaythrough,
   deleteSession,
+  findDuplicates,
+  getMergeInfo,
+  mergeGames,
   updateSession,
   getCounts,
   getGame,
@@ -208,6 +211,40 @@ const errs = { 400: e400, 401: e401, 404: e404, 409: e409 };
 
 // ---------------------------------------------------------------------------------------------------------------
 
+const MergeInfoModel = z
+  .object({
+    runs: z.number().int(),
+    activeRun: z.boolean().openapi({ description: "Has a run in progress; two such games can't be merged." }),
+    sessions: z.number().int(),
+    completions: z.number().int(),
+    achievements: z.number().int(),
+    achievementsUnlocked: z.number().int(),
+    timeKeys: z.number().int(),
+    hasPrice: z.boolean(),
+  })
+  .openapi("MergeInfo");
+const DuplicateSideModel = z.object({ game: GameModel, info: MergeInfoModel }).openapi("DuplicateSide");
+const DuplicatePairModel = z
+  .object({ match: z.enum(["same", "similar"]), a: DuplicateSideModel, b: DuplicateSideModel })
+  .openapi("DuplicatePair");
+const MergeBody = z
+  .object({ keepId: z.number().int().positive(), dropId: z.number().int().positive() })
+  .openapi("MergeBody", { description: "Everything of `dropId` moves onto `keepId`; `dropId` is then deleted (undoable)." });
+const MergeResultModel = z
+  .object({
+    game: GameModel,
+    droppedTitle: z.string(),
+    moved: z.object({
+      runs: z.number().int(),
+      completions: z.number().int(),
+      achievements: z.number().int(),
+      achievementsMerged: z.number().int(),
+      timeKeys: z.number().int(),
+      lookupItems: z.number().int(),
+    }),
+  })
+  .openapi("MergeResult");
+
 export function registerGamesRoutes(app: OpenAPIHono<AppEnv>) {
   // --- Games ------------------------------------------------------------------------------------------------
 
@@ -260,6 +297,50 @@ export function registerGamesRoutes(app: OpenAPIHono<AppEnv>) {
         200,
       );
     },
+  );
+
+  // Registered before /api/games/{id} so "duplicates" and "merge" are never read as ids.
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/api/games/duplicates",
+      tags: ["Games"],
+      summary: "Possible duplicate games",
+      description:
+        "Pairs of games with the same title (`same`) or the same title ignoring accents and punctuation (`similar`), each with what a merge would move. Nothing is merged.",
+      responses: { 200: json(z.object({ items: z.array(DuplicatePairModel) })), 401: e401 },
+    }),
+    async (c) => c.json({ items: await findDuplicates(c.get("deps").db) }, 200),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/api/games/merge",
+      tags: ["Games"],
+      summary: "Merge two games",
+      description:
+        "Moves runs (with sessions), completions, achievements (the same one on both is kept once, unlocked first), tags, time keys, lookup items and the price of `dropId` onto `keepId`, " +
+        "fills empty fields on `keepId` from `dropId`, and deletes `dropId`. One undoable activity. Answers 409 when both games have a run in progress.",
+      request: body(MergeBody),
+      responses: { 200: json(mutation(MergeResultModel)), ...errs },
+    }),
+    async (c) => {
+      const { keepId, dropId } = c.req.valid("json");
+      return c.json(await mergeGames(c.get("deps").db, keepId, dropId, sourceOf(c.get("auth"))), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/api/games/{id}/merge-info",
+      tags: ["Games"],
+      summary: "What merging this game would move",
+      request: { params: IdParam },
+      responses: { 200: json(MergeInfoModel), 401: e401, 404: errorResponses[404] },
+    }),
+    async (c) => c.json(await getMergeInfo(c.get("deps").db, c.req.valid("param").id), 200),
   );
 
   app.openapi(

@@ -66,6 +66,16 @@ export interface RestoreCounts {
   pricePoints: number;
 }
 
+/** The row-list sections of a backup file, for counting rows (tables a restore fills). */
+export const COUNTED_SECTIONS = ["games", "playthroughs", "playSessions", "completions", "achievements", "lookupItems", "gamePrices", "pricePoints", "steamWishlistItems", "timeSources", "timeLinks"] as const;
+export type SectionCounts = Record<(typeof COUNTED_SECTIONS)[number], number>;
+
+/** Rows per section of a backup (an export or a raw parsed file; a missing section counts 0). */
+export function sectionCounts(b: unknown): SectionCounts {
+  const o = (b ?? {}) as Record<string, unknown>;
+  return Object.fromEntries(COUNTED_SECTIONS.map((k) => [k, Array.isArray(o[k]) ? (o[k] as unknown[]).length : 0])) as SectionCounts;
+}
+
 const { games, playthroughs, playSessions, completions, achievements, lookupItems, gamePrices, pricePoints, steamWishlistItems } = schema;
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -367,7 +377,7 @@ const backupSchema = z.object({
   timeSources: z.array(timeSourceRow).default([]),
   timeLinks: z.array(timeLinkRow).default([]),
 });
-type ParsedBackup = z.output<typeof backupSchema>;
+export type ParsedBackup = z.output<typeof backupSchema>;
 
 const SECTION_LABELS: Record<string, string> = {
   exportedAt: "The export date",
@@ -503,53 +513,65 @@ export async function restoreBackup(
   source: ActivitySource = "ui",
 ): Promise<Mutation<RestoreCounts>> {
   const b = parseBackup(json);
+  return db.transaction((tx) => restoreInto(tx, b, json, source, true));
+}
+
+/**
+ * The restore itself, inside the caller's transaction. `resetSequences` is false for the restore test, which rolls
+ * back: setval isn't transactional, so it would leave the id counters wrong.
+ */
+export async function restoreInto(
+  tx: Tx,
+  b: ParsedBackup,
+  json: unknown,
+  source: ActivitySource,
+  resetSequences: boolean,
+): Promise<Mutation<RestoreCounts>> {
   const settings = coerceSettings(b.settings);
   // Backups from before time sources have no such sections: leave the sources you have as they are.
   const hasTime = Array.isArray((json as { timeSources?: unknown }).timeSources);
-  return db.transaction(async (tx) => {
-    if (hasTime) for (const t of [schema.timeLinks, schema.timeSources]) await tx.delete(t);
-    // Children first; FK cascades would handle most of it, but be explicit.
-    for (const t of [steamWishlistItems, pricePoints, gamePrices, schema.playSessions, completions, achievements, lookupItems, playthroughs, games, schema.settings, schema.activity]) {
-      await tx.delete(t);
+  if (hasTime) for (const t of [schema.timeLinks, schema.timeSources]) await tx.delete(t);
+  // Children first; FK cascades would handle most of it, but be explicit.
+  for (const t of [steamWishlistItems, pricePoints, gamePrices, schema.playSessions, completions, achievements, lookupItems, playthroughs, games, schema.settings, schema.activity]) {
+    await tx.delete(t);
+  }
+  try {
+    await insertAll(tx, games, b.games.map((g) => ({ ...g, titleKey: titleKey(g.title), deletedAt: null })));
+    await insertAll(tx, playthroughs, b.playthroughs);
+    await insertAll(tx, playSessions, b.playSessions);
+    await insertAll(tx, completions, b.completions);
+    await insertAll(tx, achievements, b.achievements);
+    await insertAll(tx, lookupItems, b.lookupItems);
+    await insertAll(tx, gamePrices, b.gamePrices);
+    await insertAll(tx, pricePoints, b.pricePoints);
+    await insertAll(tx, steamWishlistItems, b.steamWishlistItems);
+    if (hasTime) {
+      await insertAll(tx, schema.timeSources, b.timeSources);
+      await insertAll(tx, schema.timeLinks, b.timeLinks);
     }
-    try {
-      await insertAll(tx, games, b.games.map((g) => ({ ...g, titleKey: titleKey(g.title), deletedAt: null })));
-      await insertAll(tx, playthroughs, b.playthroughs);
-      await insertAll(tx, playSessions, b.playSessions);
-      await insertAll(tx, completions, b.completions);
-      await insertAll(tx, achievements, b.achievements);
-      await insertAll(tx, lookupItems, b.lookupItems);
-      await insertAll(tx, gamePrices, b.gamePrices);
-      await insertAll(tx, pricePoints, b.pricePoints);
-      await insertAll(tx, steamWishlistItems, b.steamWishlistItems);
-      if (hasTime) {
-        await insertAll(tx, schema.timeSources, b.timeSources);
-        await insertAll(tx, schema.timeLinks, b.timeLinks);
-      }
-    } catch (e) {
-      const detail = e instanceof Error ? e.message.split("\n")[0] : String(e);
-      throw new ValidationError(`The backup couldn't be restored because some of its data isn't valid (${detail}).`);
-    }
-    await tx.insert(schema.settings).values({ id: 1, data: settings });
-    await resetIdSequences(tx, [games, playthroughs, playSessions, completions, achievements, lookupItems, pricePoints, schema.activity, ...(hasTime ? [schema.timeSources, schema.timeLinks] : [])]);
-    const activityId = await record(tx, {
-      action: "backup.restore",
-      summary: `Restored backup from ${b.exportedAt}`,
-      undo: null,
-      source,
-    });
-    return {
-      result: {
-        games: b.games.length,
-        playthroughs: b.playthroughs.length,
-        playSessions: b.playSessions.length,
-        completions: b.completions.length,
-        achievements: b.achievements.length,
-        lookupItems: b.lookupItems.length,
-        gamePrices: b.gamePrices.length,
-        pricePoints: b.pricePoints.length,
-      },
-      activityId,
-    };
+  } catch (e) {
+    const detail = e instanceof Error ? e.message.split("\n")[0] : String(e);
+    throw new ValidationError(`The backup couldn't be restored because some of its data isn't valid (${detail}).`);
+  }
+  await tx.insert(schema.settings).values({ id: 1, data: settings });
+  if (resetSequences) await resetIdSequences(tx, [games, playthroughs, playSessions, completions, achievements, lookupItems, pricePoints, schema.activity, ...(hasTime ? [schema.timeSources, schema.timeLinks] : [])]);
+  const activityId = await record(tx, {
+    action: "backup.restore",
+    summary: `Restored backup from ${b.exportedAt}`,
+    undo: null,
+    source,
   });
+  return {
+    result: {
+      games: b.games.length,
+      playthroughs: b.playthroughs.length,
+      playSessions: b.playSessions.length,
+      completions: b.completions.length,
+      achievements: b.achievements.length,
+      lookupItems: b.lookupItems.length,
+      gamePrices: b.gamePrices.length,
+      pricePoints: b.pricePoints.length,
+    },
+    activityId,
+  };
 }

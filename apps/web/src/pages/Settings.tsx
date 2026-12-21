@@ -11,6 +11,7 @@ import { PricesSection } from "../components/settings/PricesSection.tsx";
 import { SteamSection } from "../components/settings/SteamSection.tsx";
 import { TimeSourcesSection } from "../components/settings/TimeSourcesSection.tsx";
 import { TagsSection } from "../components/settings/TagsSection.tsx";
+import { DuplicatesSection } from "../components/merge/DuplicatesSection.tsx";
 import { BackupSection, ImportSection } from "../components/settings/DataSections.tsx";
 import { SettingsForm } from "../components/settings/common.tsx";
 import { BandsSection, GoalsSection, PickScoreSection, PlatformsSection } from "../components/settings/TuningSections.tsx";
@@ -34,6 +35,7 @@ const NAV = [
   ["notifications", "Notifications"],
   ["backup", "Backup and restore"],
   ["import", "Import"],
+  ["duplicates", "Duplicates"],
   ["steam", "Steam"],
   ["time", "Time sources"],
   ["activity", "Activity log"],
@@ -125,6 +127,7 @@ export function SettingsPage() {
               <NotificationsSection s={q.data!} />
               <BackupSection />
               <ImportSection />
+              <DuplicatesSection />
               <SteamSection />
               <TimeSourcesSection />
               <ActivitySection />

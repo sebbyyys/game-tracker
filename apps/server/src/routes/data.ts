@@ -6,6 +6,7 @@ import type { Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { planSeedImport, type ImportPlan } from "@gt/core/server";
 import { exportBackup, restoreBackup } from "../backup/json.ts";
+import { latestBackupFile, listBackupChecks, runBackupCheck } from "../backup/verify.ts";
 import { backupFileDate, BACKUP_FILE_RE, RESET_BACKUP_RE, resetBackupFileName, writeBackupAs } from "../backup/scheduler.ts";
 import { sourceOf, type AppEnv } from "../http/context.ts";
 import { apiError } from "../http/errors.ts";
@@ -125,6 +126,17 @@ const BackupFileInfo = z
     size: z.number().int().openapi({ description: "Bytes" }),
   })
   .openapi("BackupFileInfo");
+
+const BackupCheckModel = z
+  .object({
+    id: z.number().int(),
+    file: z.string().openapi({ example: "game-tracker-2026-12-12.json.gz" }),
+    checkedAt: z.string(),
+    ok: z.boolean(),
+    status: z.enum(["passed", "failed", "skipped"]),
+    detail: z.string(),
+  })
+  .openapi("BackupCheck");
 
 const boolParam = (name: string, description: string) =>
   z
@@ -378,6 +390,37 @@ export function registerDataRoutes(app: OpenAPIHono<AppEnv>) {
       if (!backupNow) return c.json(apiError("conflict", "Backup files aren't set up on this server, so there's nothing to run."), 409);
       const file = await backupNow();
       return c.json({ file: file ? basename(file) : null }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/api/backup/checks",
+      tags: [TAG],
+      summary: "Restore test results",
+      description: "The last 30 restore tests of backup files (nightly after the backup is written, or on request), newest first.",
+      responses: { 200: json(z.object({ items: z.array(BackupCheckModel) })), 401: errorResponses[401] },
+    }),
+    async (c) => c.json({ items: await listBackupChecks(c.get("deps").db) }, 200),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/api/backup/test",
+      tags: [TAG],
+      summary: "Test the latest backup file",
+      description:
+        "Unpacks the newest daily backup, validates it like a restore does and runs the restore inside a transaction that is always rolled back, so nothing changes. " +
+        "The result is kept with the other restore tests; a failure also sends a notification. A busy database gives status `skipped`.",
+      responses: { 200: json(BackupCheckModel), 401: errorResponses[401], 409: errorResponses[409] },
+    }),
+    async (c) => {
+      const { db, notifier } = c.get("deps");
+      const file = await latestBackupFile(backupDir(c));
+      if (!file) return c.json(apiError("conflict", "There's no backup file to test yet. Use Back up now first."), 409);
+      return c.json(await runBackupCheck(db, file, { notifier }), 200);
     },
   );
 

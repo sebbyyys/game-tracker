@@ -73,7 +73,7 @@ export function buildGameMenu(g: GameInfo, o: { pinned: number | null; timer?: n
   if (l.backloggd) links.push(item("link:backloggd", "Open on Backloggd", { icon: "external" }));
   if (l.hltb) links.push(item("link:hltb", "Open on HowLongToBeat", { icon: "external" }));
   if (links.length) out.push(...links);
-  out.push(item("copy", "Copy title", { icon: "copy" }), sep, item("delete", "Delete…", { icon: "trash", danger: true }));
+  out.push(item("copy", "Copy title", { icon: "copy" }), item("merge", "Merge into…", { icon: "merge" }), sep, item("delete", "Delete…", { icon: "trash", danger: true }));
   return out;
 }
 

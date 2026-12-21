@@ -3,7 +3,7 @@ import { api, ApiError } from "./api.ts";
 
 export interface AppNotification {
   id: number;
-  kind: "price_drop" | "release" | "test";
+  kind: "price_drop" | "release" | "test" | "backup";
   gameId: number | null;
   title: string;
   body: string;
