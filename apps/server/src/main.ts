@@ -11,6 +11,7 @@ import { serveWebApp } from "./http/static.ts";
 import { purgeExpiredSessions } from "./auth/sessions.ts";
 import { ensureUsers } from "./auth/users.ts";
 import { startBackupScheduler } from "./backup/scheduler.ts";
+import { runBackupCheck } from "./backup/verify.ts";
 import { connect } from "./db/client.ts";
 import { Enricher } from "./enrich/enricher.ts";
 import { DetailsFiller, registerDetails } from "./enrich/details.ts";
@@ -47,7 +48,18 @@ async function main() {
 
   const backupDir = join(env.DATA_DIR, "backups");
   await mkdir(backupDir, { recursive: true }).catch((e) => log(`Can't create ${backupDir}: ${(e as Error).message}`));
-  const scheduler = startBackupScheduler({ db: handle.db, dir: backupDir, keep: env.BACKUP_KEEP, timeZone: env.TZ, at: env.BACKUP_TIME });
+  let notifierForChecks: Notifier | undefined; // set below; the first backup can finish before then
+  const scheduler = startBackupScheduler({
+    db: handle.db,
+    dir: backupDir,
+    keep: env.BACKUP_KEEP,
+    timeZone: env.TZ,
+    at: env.BACKUP_TIME,
+    afterBackup: async (file, expected) => {
+      const c = await runBackupCheck(handle.db, file, { expected, notifier: notifierForChecks });
+      log(`Backup restore test ${c.status}: ${c.detail}`);
+    },
+  });
 
   let enricher: Enricher | undefined;
   if (env.ENRICH) {
@@ -81,6 +93,7 @@ async function main() {
 
   const notifyConfig = notifierConfigFromEnv(env, (m) => log(m));
   const notifier = new Notifier({ db: handle.db, ...notifyConfig, log });
+  notifierForChecks = notifier;
   const channels = notifier.channels();
   log(`Notifications: inbox on, ntfy ${channels.ntfy ? "on" : "off"}, Discord ${channels.discord ? "on" : "off"}.`);
   const mcScheduler = env.MC_STATS_DIR ? startMinecraftScheduler({ db: handle.db, dir: env.MC_STATS_DIR, timeZone: env.TZ, log }) : null;

@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { gzip as gzipCb } from "node:zlib";
 import type { Db } from "../db/client.ts";
-import { exportBackup } from "./json.ts";
+import { exportBackup, sectionCounts, type BackupFile, type SectionCounts } from "./json.ts";
 
 const gzip = promisify(gzipCb);
 
@@ -48,6 +48,8 @@ export interface BackupSchedulerOptions {
   at?: string;
   now?: () => Date;
   log?: BackupLogger;
+  /** Runs after each scheduled daily backup is written (not after "Back up now"), with the rows that went into it. Errors are logged. */
+  afterBackup?: (file: string, counts: SectionCounts) => Promise<void>;
 }
 
 export interface BackupScheduler {
@@ -91,11 +93,13 @@ export async function writeBackupFile(db: Db, dir: string, date: string): Promis
 }
 
 /** Same as {@link writeBackupFile} with an explicit file name. */
-export async function writeBackupAs(db: Db, dir: string, fileName: string): Promise<string> {
+export async function writeBackupAs(db: Db, dir: string, fileName: string, onExport?: (b: BackupFile) => void): Promise<string> {
   await mkdir(dir, { recursive: true });
   const file = join(dir, fileName);
   const tmp = `${file}.tmp-${process.pid}-${Date.now()}`;
-  const data = await gzip(Buffer.from(JSON.stringify(await exportBackup(db))));
+  const exported = await exportBackup(db);
+  onExport?.(exported);
+  const data = await gzip(Buffer.from(JSON.stringify(exported)));
   try {
     await writeFile(tmp, data);
     await rename(tmp, file);
@@ -126,11 +130,15 @@ export function startBackupScheduler(opts: BackupSchedulerOptions): BackupSchedu
   let running: Promise<string | null> | null = null;
   let stopped = false;
 
-  async function write(date: string): Promise<string> {
-    const file = await writeBackupFile(db, dir, date);
+  async function write(date: string, scheduled = false): Promise<string> {
+    let counts: SectionCounts | null = null;
+    const file = await writeBackupAs(db, dir, backupFileName(date), (b) => (counts = sectionCounts(b)));
     log.info(`Wrote ${file}`);
     const pruned = await pruneBackups(dir, keep);
     if (pruned.length) log.info(`Removed old backups: ${pruned.join(", ")}`);
+    if (scheduled && counts && opts.afterBackup) {
+      await opts.afterBackup(file, counts).catch((e) => log.error("The backup restore test couldn't run.", e));
+    }
     return file;
   }
 
@@ -138,7 +146,7 @@ export function startBackupScheduler(opts: BackupSchedulerOptions): BackupSchedu
     const clock = localClock(now(), timeZone);
     if (clock.minutes < atMin) return null;
     if (await exists(join(dir, backupFileName(clock.date)))) return null;
-    return write(clock.date);
+    return write(clock.date, true);
   }
 
   /** Serialise runs so two ticks never write at once. */

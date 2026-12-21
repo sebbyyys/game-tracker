@@ -41,6 +41,10 @@
 .st-srow-c input[type=file] { max-width: 280px; }
 .st-foot { display: flex; padding-top: var(--s-3); }
 .st-link { display: inline-flex; align-items: center; gap: 5px; color: var(--text); text-underline-offset: 3px; }
+.st-check { display: flex; align-items: flex-start; gap: var(--s-2); padding: var(--s-3) 0; border-top: 1px solid var(--line); font-size: var(--fs-ui); }
+.st-check > svg { flex: none; margin-top: 2px; color: var(--h-done); }
+.st-check.failed > svg { color: var(--err); }
+.st-check.skipped > svg { color: var(--warn); }
 .st-none { padding: var(--s-3) 0 0; border-top: 1px solid var(--line); }
 
 /* Import: two blocks side by side, divided by a hairline, no nested cards. */

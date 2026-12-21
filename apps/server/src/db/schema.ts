@@ -438,9 +438,24 @@ export const notifications = pgTable(
     channels: text("channels").array().notNull().default(sql`'{}'::text[]`),
   },
   (t) => [
-    check("notifications_kind_chk", inList("kind", ["price_drop", "release", "test"])),
+    check("notifications_kind_chk", inList("kind", ["price_drop", "release", "test", "backup"])),
     index("notifications_read_created_idx").on(t.readAt, t.createdAt),
   ],
+);
+
+/** Results of the restore test run on backup files (nightly and on request). Not part of backups; the newest 30 are kept. */
+export const backupChecks = pgTable(
+  "backup_checks",
+  {
+    id: integer("id").primaryKey().generatedByDefaultAsIdentity(),
+    file: text("file").notNull(),
+    checkedAt: timestamp("checked_at", { withTimezone: true }).notNull().defaultNow(),
+    ok: boolean("ok").notNull(),
+    /** passed, failed, or skipped (the database was busy). */
+    status: text("status").notNull().default("passed"),
+    detail: text("detail").notNull().default(""),
+  },
+  (t) => [check("backup_checks_status_chk", inList("status", ["passed", "failed", "skipped"])), index("backup_checks_at_idx").on(t.checkedAt)],
 );
 
 /** Single-row settings document (id is always 1). Validated by core/settingsSchema. */

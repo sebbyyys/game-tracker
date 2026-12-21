@@ -77,3 +77,6 @@ Ideas parked for later. Sizes: S (under an hour), M (a few hours), L (a day or m
 ## Settings and data
 - One-click full export (CSV/JSON per section) and a "check my data" page for missing lengths, duplicates, odd hours (M)
 - Two-step sign-in (TOTP) before the app is reachable from outside the home network (M)
+
+## Sign-in
+- OIDC sign-in (Pocket ID, Authelia, Authentik, Keycloak): "Sign in with Pocket ID" button via the existing AuthProvider interface; env OIDC_ISSUER / OIDC_CLIENT_ID / OIDC_CLIENT_SECRET / OIDC_REDIRECT_URL; authorization code flow with PKCE, state and nonce; maps the provider's user (sub or allowed email/group) to the app user; optional AUTH_MODE=oidc to turn password login off, keeping a password/CLI fallback for lock-outs; API token unaffected (M)

@@ -1,6 +1,6 @@
 {
   "id": "2ba32991-f805-4780-a3e5-40ba175c6be6",
-  "prevId": "f1b24d8e-22cb-4db4-be23-5c737881155f",
+  "prevId": "95f43b91-23fd-4127-927f-b88af9a91488",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1401,7 +1401,7 @@
       "checkConstraints": {
         "notifications_kind_chk": {
           "name": "notifications_kind_chk",
-          "value": "kind IN ('price_drop', 'release', 'test')"
+          "value": "kind IN ('price_drop', 'release', 'test', 'backup')"
         }
       },
       "isRLSEnabled": false
@@ -2626,6 +2626,90 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.backup_checks": {
+      "name": "backup_checks",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "byDefault",
+            "name": "backup_checks_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "2147483647",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "file": {
+          "name": "file",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "checked_at": {
+          "name": "checked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "ok": {
+          "name": "ok",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'passed'"
+        },
+        "detail": {
+          "name": "detail",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        }
+      },
+      "indexes": {
+        "backup_checks_at_idx": {
+          "name": "backup_checks_at_idx",
+          "columns": [
+            {
+              "expression": "checked_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "backup_checks_status_chk": {
+          "name": "backup_checks_status_chk",
+          "value": "status IN ('passed', 'failed', 'skipped')"
+        }
+      },
       "isRLSEnabled": false
     }
   },
