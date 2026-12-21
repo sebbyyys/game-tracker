@@ -11,6 +11,7 @@ import { StartPlayingDialog } from "../components/actions/StartPlayingDialog.tsx
 import { openAddGame } from "../components/editor/store.ts";
 import { SavedViewChips, SavedViewsButton, useSavedViews, type SavedView } from "../components/backlog/SavedViews.tsx";
 import { UpNext } from "../components/backlog/UpNext.tsx";
+import { Forecast } from "../components/backlog/Forecast.tsx";
 import { BulkBar } from "../components/backlog/BulkBar.tsx";
 import { KebabTrigger, PriorityTrigger, RowMenus, type OpenRowPop, type Row, type RowPop } from "../components/backlog/cells.tsx";
 import { KindSeg, OngoingBadge, OngoingSuggestions } from "../components/backlog/OngoingBits.tsx";
@@ -388,6 +389,7 @@ export function BacklogPage() {
     <>
       <OngoingSuggestions />
       <UpNext rows={rows} onStart={startGame} onOpen={(g) => openGame(g.id)} />
+      <Forecast rows={allRows} onStart={startGame} onOpen={(g) => openGame(g.id)} />
       <div
         className="bl-table"
         onKeyDown={(e) => {

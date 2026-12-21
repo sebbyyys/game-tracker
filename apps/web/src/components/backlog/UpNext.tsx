@@ -1,6 +1,6 @@
 import { Play } from "lucide-react";
 import { useMemo } from "react";
-import { formatDuration } from "@gt/core";
+import { formatDuration, upNextOrder } from "@gt/core";
 import { GameArt, Icon } from "../ui.tsx";
 import type { ViewGame } from "../../lib/types.ts";
 import type { Row } from "./cells.tsx";
@@ -10,14 +10,7 @@ const COUNT = 5;
 
 /** The five best games by the "What next" ranking, each with why and a Start playing button. */
 export function UpNext({ rows, onStart, onOpen }: { rows: Row[]; onStart: (g: ViewGame) => void; onOpen: (g: ViewGame) => void }) {
-  const top = useMemo(
-    () =>
-      rows
-        .filter((r) => r.row.whatNext != null)
-        .sort((a, b) => b.row.whatNext! - a.row.whatNext!)
-        .slice(0, COUNT),
-    [rows],
-  );
+  const top = useMemo(() => upNextOrder(rows, (r) => r.row.whatNext).slice(0, COUNT), [rows]);
   if (top.length === 0) return null;
   return (
     <section className="upn" aria-label="Up next">

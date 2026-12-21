@@ -1,0 +1,33 @@
+/* Backlog: the forecast card (when you'd clear it, and what fits this month) */
+.fc { margin-bottom: var(--s-4); padding: var(--s-3) var(--s-4); }
+.fc-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-1) var(--s-3); }
+.fc-head h2 { margin: 0; font-size: var(--fs-h3); font-weight: 600; }
+.fc-toggle { display: inline-flex; align-items: center; gap: var(--s-2); min-height: 28px; padding: 0; border: 0; border-radius: var(--r-sm); background: none; color: var(--text); font: inherit; cursor: pointer; }
+.fc-toggle svg.i { width: 15px; height: 15px; color: var(--text3); }
+.fc-toggle:focus-visible, .fc-link:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.fc-sum { color: var(--text2); font-size: var(--fs-ui); }
+.fc-body { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: var(--s-3) var(--s-6); margin-top: var(--s-2); }
+.fc-col { min-width: 0; display: flex; flex-direction: column; gap: var(--s-2); }
+.fc-col h3 { margin: 0; font-size: var(--fs-sm); font-weight: 600; color: var(--text2); }
+.fc-big { margin: 0; font: 620 22px/1.2 var(--display); font-stretch: 78%; word-spacing: var(--display-ws); }
+html[data-style="midnight"] .fc-big { font-stretch: normal; letter-spacing: -.01em; }
+.fc-text { margin: 0; color: var(--text2); font-size: var(--fs-sm); text-wrap: pretty; }
+.fc-note { margin: 0; color: var(--text3); font-size: var(--fs-xs); }
+.fc-step { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-2); margin-top: auto; }
+.fc-step-l { color: var(--text2); font-size: var(--fs-xs); margin-right: var(--s-1); }
+.fc-step output { min-width: 7ch; text-align: center; font-size: var(--fs-ui); font-weight: 600; }
+.fc-step .ibtn2:disabled { opacity: .4; cursor: default; }
+.fc-link { padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.fc-fits { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: var(--s-2); }
+@container main (max-width: 800px) { .fc-body { grid-template-columns: minmax(0, 1fr); gap: var(--s-4); } }
+/* While loading: about the height the card will have. */
+.fc-wait { min-height: 220px; }
+.fc-wait.shut { min-height: 54px; }
+
+/* On a phone the games scroll sideways, like the Up next strip, so the card stays short. */
+@media (max-width: 760px) {
+  .fc { margin-inline: var(--gutter); }
+  .fc-fits { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: min(82%, 260px); overflow-x: auto; scroll-snap-type: x proximity; }
+  .fc-wait { min-height: 355px; }
+  .fc-wait.shut { min-height: 78px; }
+}
