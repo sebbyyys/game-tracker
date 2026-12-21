@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { createPortal, flushSync } from "react-dom";
+import { createPortal } from "react-dom";
 import { Pause, Play, X } from "lucide-react";
 import { formatDuration, formatNumber } from "@gt/core";
 import type { Wrapped } from "@gt/core";
@@ -380,10 +380,8 @@ export function Story({ w, gameOf, onClose }: { w: Wrapped; gameOf: (id: number,
 
   const to = useCallback((t: number) => {
     const swap = () => { setPrev(i); setI(t); };
-    const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
     if (t === i) return;
-    if (doc.startViewTransition && !reduced()) doc.startViewTransition(() => flushSync(swap));
-    else swap();
+    swap();
   }, [i]);
   const step = useCallback((d: number) => to(Math.min(last, Math.max(0, i + d))), [to, i, last]);
 
