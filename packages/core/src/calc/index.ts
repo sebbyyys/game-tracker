@@ -11,3 +11,5 @@ export * from "./wrapped.ts";
 export * from "./charts.ts";
 export * from "./play-days.ts";
 export * from "./calendar.ts";
+export * from "./week.ts";
+export * from "./run-timeline.ts";

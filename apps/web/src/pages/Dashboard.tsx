@@ -6,6 +6,7 @@ import type { Dashboard } from "../lib/types.ts";
 import { GoalBar, HBarList, MonthBars, type HBarRow } from "../components/charts/index.ts";
 import { PickButton, PickRoute } from "../components/pick/PickRoute.tsx";
 import { Count, useFirstVisit } from "../components/playing/motion.tsx";
+import { DashHero } from "../components/dashboard/DashHero.tsx";
 import { Suggestions } from "../components/dashboard/Suggestions.tsx";
 import { NowPlayingBand } from "../components/playing/NowPlayingBand.tsx";
 import { ComingSoon } from "../components/dashboard/ComingSoon.tsx";
@@ -220,6 +221,7 @@ export function DashboardPage() {
   const stat = stats.data;
   const renderBlock = (id: string): ReactNode => {
     switch (id) {
+      case "hero": return <DashHero today={today} />;
       case "suggestions": return <Suggestions today={today} />;
       case "nowplaying": return <NowPlayingBand />;
       case "continue": return <ContinuePanel today={today} />;

@@ -1,0 +1,41 @@
+/* Dashboard hero: the game on the go over its own blurred cover, and a "This week" strip. Calm: no motion. Tokens only. */
+.pn.dh, html[data-style] .pn.dh { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(280px, 1fr); gap: var(--s-3); padding: 0 !important; background: none !important; border: 0 !important; box-shadow: none !important; }
+.dh-card { position: relative; border: 1px solid var(--line); border-radius: var(--r-panel); background: var(--panel); min-width: 0; overflow: hidden; }
+.dh-hero { --mood: var(--h-play); --deep: var(--panel); isolation: isolate; display: flex; align-items: flex-end; gap: var(--s-4); padding: var(--s-6) var(--s-5) var(--s-5); min-height: 250px; }
+.dh-bg { position: absolute !important; inset: -24px; width: auto !important; z-index: -3; pointer-events: none; filter: blur(22px) saturate(1.15); opacity: .75; }
+.dh-bg[data-art="none"] { display: none; }
+.dh-bg img { width: 100%; height: 100%; object-fit: cover; object-position: center 25%; }
+.dh-hero::before { content: ""; position: absolute; inset: 0; z-index: -2; pointer-events: none; background: radial-gradient(120% 140% at 0% 100%, color-mix(in srgb, var(--mood) 30%, transparent), transparent 60%), linear-gradient(90deg, color-mix(in srgb, var(--panel) 92%, transparent) 0%, color-mix(in srgb, var(--panel) 70%, transparent) 55%, color-mix(in srgb, var(--panel) 40%, transparent) 100%); }
+.dh-hero::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(0deg, color-mix(in srgb, var(--panel) 65%, transparent), transparent 55%); }
+.dh-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--s-2); }
+.dh-kicker { margin: 0; display: inline-flex; align-items: center; gap: 8px; color: var(--text2); font-size: var(--fs-ui); }
+.dh-kicker::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--mood); }
+.dh-title { margin: 0; font-size: 34px; font-weight: 640; letter-spacing: -.025em; line-height: 1.1; overflow-wrap: anywhere; }
+.dh-title button { all: unset; cursor: pointer; border-radius: var(--r-sm); }
+.dh-title button:hover { text-decoration: underline; text-underline-offset: 5px; }
+.dh-title button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.dh-last { margin: 0; color: var(--text2); font-size: var(--fs-body); }
+.dh-acts { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-top: var(--s-2); }
+.dh-hero .rn-ring { width: 84px; height: 84px; align-self: flex-start; margin-left: auto; }
+.dh-hero .rn-ring-fg { stroke: var(--mood); }
+.dh-empty { display: grid; place-items: center; min-height: 250px; }
+.dh-week { padding: var(--s-4) var(--s-5); display: flex; flex-direction: column; gap: var(--s-3); }
+.dh-wh { margin: 0; font-size: var(--fs-body); font-weight: 600; color: var(--text2); }
+.dh-big { display: flex; flex-direction: column; gap: 2px; }
+.dh-big b { font: 640 36px/1.05 var(--display, var(--ui)); letter-spacing: -.02em; }
+.dh-delta { display: inline-flex; align-items: center; gap: 4px; color: var(--text2); font-size: var(--fs-ui); }
+.dh-delta.up { color: var(--h-done); }
+.dh-delta.down { color: var(--text2); }
+.dh-facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s-2); margin: 0; }
+.dh-facts dt { color: var(--text3); font-size: var(--fs-xs); }
+.dh-facts dd { margin: 0; font-weight: 600; font-size: var(--fs-body); }
+.dh-ach h4 { margin: 0 0 var(--s-1); display: flex; align-items: center; gap: 6px; font-size: var(--fs-ui); font-weight: 600; }
+.dh-ach ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.dh-ach li button { all: unset; box-sizing: border-box; width: 100%; display: flex; justify-content: space-between; gap: var(--s-2); padding: 3px 4px; border-radius: var(--r-sm); cursor: pointer; font-size: var(--fs-ui); }
+.dh-ach li button:hover { background: var(--hover, color-mix(in srgb, var(--text) 8%, transparent)); }
+.dh-ach li button:focus-visible { outline: 2px solid var(--focus); }
+.dh-ach li b { font-weight: 500; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dh-ach li small { color: var(--text3); white-space: nowrap; max-width: 45%; overflow: hidden; text-overflow: ellipsis; }
+html[data-style="midnight"] .dh-hero { border-color: var(--line2); }
+@media (max-width: 900px) { .pn.dh, html[data-style] .pn.dh { grid-template-columns: 1fr; } }
+@media (max-width: 520px) { .dh-hero { flex-wrap: wrap; padding: var(--s-5) var(--s-4) var(--s-4); } .dh-title { font-size: 26px; } .dh-body { flex-basis: 100%; } .dh-hero .rn-ring { margin-left: 0; width: 64px; height: 64px; order: -1; } }

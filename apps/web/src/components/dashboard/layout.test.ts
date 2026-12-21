@@ -5,7 +5,7 @@ import { PANELS } from "./panels.ts";
 describe("dashboard layout", () => {
   it("defaults to the built-in arrangement with optional charts hidden", () => {
     const l = defaultLayout();
-    expect(l.order[0]).toBe("suggestions");
+    expect(l.order[0]).toBe("hero");
     expect(isVisible(l, "facts")).toBe(true);
     expect(isVisible(l, "heatmap")).toBe(false);
   });
@@ -28,7 +28,7 @@ describe("dashboard layout", () => {
     l = moveShown(l, "goal", -1);
     expect(l.order.indexOf("goal")).toBeLessThan(l.order.indexOf("suggestions") + 2);
     expect(moveShown(l, "goal", -1).order.indexOf("goal")).toBe(0);
-    expect(moveShown(defaultLayout(), "suggestions", -1)).toEqual(defaultLayout());
+    expect(moveShown(defaultLayout(), "hero", -1)).toEqual(defaultLayout());
   });
   it("loads layouts saved before sizes existed, with every card small", () => {
     const l = parseLayout(JSON.stringify({ order: ["facts", "upnext"], vis: { goal: false } }));
