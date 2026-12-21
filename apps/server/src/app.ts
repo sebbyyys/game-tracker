@@ -12,6 +12,7 @@ import { registerActivityRoutes } from "./routes/activity.ts";
 import { registerAuthRoutes } from "./routes/auth.ts";
 import { registerOidcRoutes } from "./routes/oidc.ts";
 import { registerCalendarRoutes } from "./routes/calendar.ts";
+import { registerCommandRoutes } from "./routes/command.ts";
 import { registerDataRoutes } from "./routes/data.ts";
 import { registerImportTemplateRoutes } from "./import/template.ts";
 import { registerDocsRoutes } from "./routes/docs.ts";
@@ -119,6 +120,7 @@ export function createApp(given: AppDeps) {
   registerWishlistRoutes(api);
   registerNotificationRoutes(api);
   registerReleaseRoutes(api);
+  registerCommandRoutes(api);
   registerGameInfoRoutes(api);
   registerDocsRoutes(api);
 

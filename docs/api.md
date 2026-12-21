@@ -23,6 +23,7 @@ Back to the [README](../README.md).
 | Activity | `GET /api/activity` (`q`, `area`, `source`, `from`, `to`), `GET /api/activity/export.csv` (same filters), `POST /api/activity/{id}/undo` |
 | Tags | `GET /api/tags`, `POST /api/tags/rename` (`from`, `to`; merges into an existing tag), `POST /api/tags/remove`, `GET /api/games?tag=…`; set with `tags` on a game or `addTags`/`removeTags` in bulk |
 | Insights | `GET /api/sessions` (`from`, `to`, `gameId`), `GET /api/pick` (`minutes`, `mode=any\|continue\|new`, `tag`, `seed`), `GET /api/wrapped`, `GET /api/wrapped/{year}` |
+| Commands | `POST /api/command` (`text`, `dryRun`): spoken-style commands, see [below](#commands-for-hermes) |
 | Wishlist | `GET /api/wishlist`, `GET /api/wishlist/search` (`q`, IGDB), `POST /api/wishlist` (`igdbId`, or `title` with `year`/`platform`), `GET /api/wishlist/status` (`{search, prices}`: which sources are set up, no outside calls), `PATCH /api/games/{id}/price` (`overrideMinor`, `overrideNote`), `POST /api/games/{id}/price/refresh`, `POST /api/wishlist/prices/refresh`, `GET /api/prices/stores`, `GET /api/igdb/cover/{imageId}`, `GET /api/pick/pool` |
 | Steam import | `GET /api/import/steam`, `POST /api/import/steam/preview`, `GET /api/import/steam/preview/{id}`, `POST /api/import/steam/apply` |
 | Data | `GET /api/backup`, `POST /api/restore`, `POST /api/import/seed`, `POST /api/import/sheet`, `GET /api/backups`, `POST /api/backups/run`, `GET /api/backups/{name}` |
@@ -61,3 +62,28 @@ curl -X POST https://games.home.lan/api/playthroughs/7/sessions \
 The active playthrough ids come from `GET /api/views/playing`. In the app, **Log time** (Now playing, the game's Edit and Play history tabs, and the right-click menu) adds time for a day you pick; in Play history you can edit or delete what you logged.
 
 **Steam play time per day.** With a Steam key, the server reads your play time every hour. Steam only reports a running total and the last time you played, so the gain since the last read is placed on the days it was played: a 10-hour session that ends at 01:14 counts 8h 46m on the first day and 1h 14m on the next (split at local midnight in your `TZ`). Each game gets one Steam row per day, shown as "Steam" in Play history; Steam rows can't be edited, but time you log by hand sits beside them as a separate "Logged" row. The first run after midnight adds one note to the Activity log with the day's Steam time per game. Every hourly change can be undone from Activity. The wishlist is still read every three hours.
+
+### Commands for Hermes
+`POST /api/command` takes one sentence and answers with a short one to say aloud. The parsing is fixed (no AI).
+
+```bash
+# log time to the game's run in progress (undoable, and in the activity log)
+curl -X POST https://games.home.lan/api/command \
+  -H "Authorization: Bearer $API_TOKEN" -H "Content-Type: application/json" \
+  -d '{"text":"log 1h 30m to Hades yesterday"}'
+# {"reply":"Added 1 hour and 30 minutes to Hades for yesterday.","action":"log","result":{…},"activityId":123}
+
+# see what would happen first: nothing is written
+curl -X POST https://games.home.lan/api/command \
+  -H "Authorization: Bearer $API_TOKEN" -H "Content-Type: application/json" \
+  -d '{"text":"log 2h to Enshrouded","dryRun":true}'
+```
+
+| Say | Does |
+|---|---|
+| `log 2h to Enshrouded`, `log 45 min on Balatro on 2026-12-19`, `log 1h to Hades yesterday` | Adds the time to the run in progress. Any duration the app takes (a bare number is hours), more than 0 and at most 24h, today or earlier. It never starts a run. |
+| `what should I play tonight?`, `what should I play tonight for 2h?` | Up to three suggestions, the same ones as `GET /api/pick`. Changes nothing. |
+| `what am I playing?` | The games in progress with the time left. Changes nothing. |
+| `undo` | Takes back the latest change made through this endpoint, unless something changed the same data since. Saying it twice doesn't go further back. |
+
+A title matches exactly first (case, accents and punctuation don't matter), then by a unique start or whole words. Errors change nothing, and `error.message` can be said aloud: 400 for a sentence it doesn't know or a bad time or date (`error.details.examples`), 404 for no such game, 409 for several matches (`error.details.candidates`), no run in progress or nothing to undo. Restoring a backup clears what `undo` can take back.
