@@ -4,5 +4,7 @@ const off = (): never => {
 };
 export const randomBytes = (n: number) => crypto.getRandomValues(new Uint8Array(n));
 export const createHash = off;
+export const createHmac = off;
+export const randomInt = off;
 export const scrypt = off;
 export const timingSafeEqual = off;

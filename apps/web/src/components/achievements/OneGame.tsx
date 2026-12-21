@@ -164,7 +164,7 @@ export function OneGame({ gameId, games, onSwitch, onOpenGame, onAdd }: { gameId
         </Panel>
       ) : (
         <div className="ao-cols">
-          <main className="ao-main">
+          <div className="ao-main">
             <div className="ao-bar">
               <div className="seg-ctl lg" role="group" aria-label="Show">
                 {FILTERS.map((f) => (
@@ -208,7 +208,7 @@ export function OneGame({ gameId, games, onSwitch, onOpenGame, onAdd }: { gameId
                 ))}
               </ul>
             )}
-          </main>
+          </div>
           <aside className="ao-side">
             <Panel title="By rarity">
               <ul className="ao-bands">
