@@ -5,7 +5,7 @@ import { useState } from "react";
 import { api } from "../../lib/api.ts";
 import { invalidateData } from "../../lib/optimistic.ts";
 import { toast } from "../../lib/undo.ts";
-import { Icon } from "../ui.tsx";
+import { Button, Icon } from "../ui.tsx";
 import "../../styles/achievement-sync.css";
 
 export interface SyncStatus {
@@ -76,22 +76,79 @@ export function useSyncGame() {
   return { sync, busy };
 }
 
+interface RunResult { games: number; added: number; unlocked: number; skipped: number; stoppedBecause: string | null }
+
+/** Sync every tracked game now (the server skips ones synced in the last 6 hours). */
+export function useSyncAll() {
+  const qc = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const run = async () => {
+    setBusy(true);
+    try {
+      const r = await api<RunResult>("/api/achievements/sync", { method: "POST" });
+      await invalidateData(qc);
+      await qc.invalidateQueries({ queryKey: ["data", "achievements", "sync-status"] });
+      const parts = [r.added && `${r.added} added`, r.unlocked && `${r.unlocked} unlocked`].filter(Boolean).join(", ");
+      const head = r.games ? `Synced ${r.games} ${r.games === 1 ? "game" : "games"}${parts ? `: ${parts}` : ""}.` : "Everything is up to date.";
+      toast(r.stoppedBecause ? `${head} ${r.stoppedBecause}` : head, { tone: r.stoppedBecause && !r.games ? "error" : undefined });
+    } catch (e) {
+      toast((e as Error).message, { tone: "error" });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { run, busy };
+}
+
+/** Why syncing can't happen right now, or null when it can. */
+export function syncBlocker(s: SyncStatus | undefined): string | null {
+  if (!s) return "Checking Steam sync.";
+  if (!s.configured) return "Steam isn't set up. Add STEAM_API_KEY and STEAM_ID in Settings.";
+  if (!s.enabled) return "Steam sync is off because ENRICH is off.";
+  return null;
+}
+
+/** One game's "Sync achievements" button with a "Synced 2 minutes ago" note. Disabled with a reason when it can't run. */
+export function SyncGameButton({ gameId, steamAppId, syncedAt }: { gameId: number; steamAppId: number | null | undefined; syncedAt: string | null | undefined }) {
+  const status = useSyncStatus();
+  const { sync, busy } = useSyncGame();
+  const why = syncBlocker(status.data) ?? (steamAppId == null ? "This game isn't linked to a Steam app." : null);
+  return (
+    <>
+      <Button icon={RefreshCw} className={busy ? "is-busy" : undefined} disabled={busy || why != null} title={why ?? "Read this game's achievements from Steam now"} onClick={() => void sync(gameId)}>
+        {busy ? "Syncing" : "Sync achievements"}
+      </Button>
+      {steamAppId != null && syncedAt ? <span className="muted ao-synced">Synced {ago(syncedAt)}</span> : null}
+    </>
+  );
+}
+
 /** One line under the page title: whether and when achievements sync from Steam. */
 export function SyncLine() {
   const q = useSyncStatus();
+  const all = useSyncAll();
   const s = q.data;
   if (!s) return null;
+  // The demo has no Steam to connect, so it says nothing.
+  if (!s.configured && document.documentElement.hasAttribute("data-demo")) return null;
+  const why = syncBlocker(s) ?? (s.running ? "A sync is already running." : null);
+  const btn = (
+    <Button size="sm" icon={RefreshCw} disabled={all.busy || why != null} title={why ?? "Sync every tracked game from Steam now"} onClick={() => void all.run()}>
+      {all.busy ? "Syncing" : "Sync all"}
+    </Button>
+  );
   let text: string;
   if (!s.configured) {
-    // The demo has no Steam to connect, so it says nothing.
-    if (document.documentElement.hasAttribute("data-demo")) return null;
     return (
-      <p className="ach-sync-line" role="status">
-        <Link to="/settings" hash="steam" className="ach-sync-chip">
-          <Icon icon={RefreshCw} />
-          Steam sync is off
-        </Link>
-      </p>
+      <div className="ach-sync-row">
+        <p className="ach-sync-line" role="status">
+          <Link to="/settings" hash="steam" className="ach-sync-chip">
+            <Icon icon={RefreshCw} />
+            Steam sync is off
+          </Link>
+        </p>
+        {btn}
+      </div>
     );
   }
   if (!s.enabled) text = "Steam sync is paused because ENRICH is off.";
@@ -101,9 +158,12 @@ export function SyncLine() {
     if (s.lastRun?.stoppedBecause) text += ` The last run stopped early: ${s.lastRun.stoppedBecause}`;
   }
   return (
-    <p className="ach-sync-line" role="status">
-      <Icon icon={RefreshCw} />
-      <span>{text}</span>
-    </p>
+    <div className="ach-sync-row">
+      <p className="ach-sync-line" role="status">
+        <Icon icon={RefreshCw} />
+        <span>{text}</span>
+      </p>
+      {btn}
+    </div>
   );
 }

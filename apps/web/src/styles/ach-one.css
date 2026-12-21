@@ -7,6 +7,10 @@ html .pn.flush.ao-list { padding: 0; overflow: hidden; }
 /* Header */
 .ao-head { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.1fr); gap: var(--s-5); align-items: center; }
 .ao-art { align-self: start; }
+.ao-art-btn { padding: 0; border: 0; background: none; cursor: pointer; border-radius: var(--r-card, 12px); line-height: 0; }
+.ao-art-btn:hover { filter: brightness(1.08); }
+.ao-title-link { font: inherit; color: inherit; text-align: left; overflow-wrap: anywhere; }
+.ao-synced { font-size: var(--fs-xs); }
 .ao-hmain { min-width: 0; display: flex; flex-direction: column; gap: var(--s-2); }
 .ao-title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); }
 .ao-title h2 { margin: 0; font-size: var(--fs-h2); font-family: var(--font-display, inherit); line-height: 1.2; overflow-wrap: anywhere; }

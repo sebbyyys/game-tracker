@@ -224,3 +224,5 @@ html[data-style="midnight"] .ach-gt .rowlink { font-weight: 600; font-stretch: n
 /* Midnight pads every panel; the group header runs edge to edge. */
 html[data-style="midnight"] .ach-group.pn.flush { padding: 0; overflow: hidden; }
 .ach-vsw .vsw-l { white-space: nowrap; }
+.ach-gopen { width: 26px; height: 26px; flex: none; }
+.ach-gopen svg.i { width: 14px; height: 14px; }

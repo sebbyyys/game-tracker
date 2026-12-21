@@ -1,9 +1,9 @@
-import { ChevronDown, Plus, Search, Trophy } from "lucide-react";
+import { ChevronDown, ExternalLink, Plus, Search, Trophy } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { GameArt } from "../GameArt.tsx";
 import { Dialog } from "../Dialog.tsx";
 import { PlatformLabel } from "../platforms/PlatformIcon.tsx";
-import { Button, EmptyState, Icon, Panel, Skeleton } from "../ui.tsx";
+import { Button, EmptyState, Icon, IconButton, Panel, Skeleton } from "../ui.tsx";
 import { useGames, useAchievements } from "../../lib/queries.ts";
 import { STATUS_LABEL } from "../../lib/nav.ts";
 import { shortDate } from "../../lib/dates.ts";
@@ -12,6 +12,7 @@ import { AchDetail } from "./AchDetail.tsx";
 import { today } from "./AchievementDialog.tsx";
 import { BANDS, BAND_LABEL, FILTERS, SORTS, bandCounts, filterOne, oneCounts, oneFacts, oneProgress, pctText, readOne, saveOne, sortOne, type Band, type OneFilter, type OneSort, type OneState, isUnlocked } from "./achOne.ts";
 import { OneRow } from "./OneRow.tsx";
+import { SyncGameButton } from "./sync.tsx";
 import { useShowHidden } from "./hidden.ts";
 import { useTargetActions } from "./targetActions.ts";
 import "../../styles/ach-one.css";
@@ -122,15 +123,19 @@ export function OneGame({ gameId, games, onSwitch, onOpenGame, onAdd }: { gameId
   const meta = [g ? STATUS_LABEL[g.status] : null, lastUnlock ? `last unlock ${shortDate(lastUnlock, t)}` : null].filter(Boolean).join(", ");
   return (
     <div className="ao" data-testid="one-game">
-      <section className="pn ao-head" aria-label={`${title} achievements`}>
-        <GameArt game={g ?? { id: gameId, title }} variant="thumb" w={168} className="ao-art" />
+      <section className="pn ao-head" data-game-id={gameId} aria-label={`${title} achievements`}>
+        <button type="button" className="ao-art ao-art-btn" tabIndex={-1} aria-hidden="true" onClick={() => onOpenGame(gameId)}>
+          <GameArt game={g ?? { id: gameId, title }} variant="thumb" w={168} />
+        </button>
         <div className="ao-hmain">
           <div className="ao-title">
-            <h2>{title}</h2>
+            <h2><button type="button" className="rowlink ao-title-link" onClick={() => onOpenGame(gameId)}>{title}</button></h2>
+            <IconButton icon={ExternalLink} label={`Open game: ${title}`} onClick={() => onOpenGame(gameId)} />
             <Button onClick={() => setPicking(true)}>
               Switch game
               <Icon icon={ChevronDown} />
             </Button>
+            <SyncGameButton gameId={gameId} steamAppId={g?.steamAppId} syncedAt={g?.achievementsSyncedAt} />
           </div>
           <p className="muted ao-meta">
             {g?.platform ? <PlatformLabel name={g.platform} /> : null}

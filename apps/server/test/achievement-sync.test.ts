@@ -140,6 +140,19 @@ describe("Steam achievement sync", () => {
     expect(st.lastRunAt).toBeTruthy();
   });
 
+  it("POST /api/achievements/sync runs the tracked pass and respects the 6 hour throttle", async () => {
+    const f: Fake = { requests: [], unlocked: {} };
+    const t = await setup(f);
+    const { games } = await import("../src/db/schema.ts");
+    const { eq } = await import("drizzle-orm");
+    const g = await t.game({ title: "P", status: "playing" });
+    await t.db.update(games).set({ steamAppId: 1 }).where(eq(games.id, g.id));
+    const r1 = await t.api("/api/achievements/sync", { method: "POST" });
+    expect(r1.status).toBe(200);
+    expect(await body(r1)).toMatchObject({ games: 1, added: 3, stoppedBecause: null });
+    expect(await body(await t.api("/api/achievements/sync", { method: "POST" }))).toMatchObject({ games: 0 });
+  });
+
   it("stops the run when Steam is busy and answers clearly when it can't sync", async () => {
     const f: Fake = { requests: [], unlocked: {}, status: 429 };
     const t = await setup(f);

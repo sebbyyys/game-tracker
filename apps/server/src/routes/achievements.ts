@@ -28,6 +28,10 @@ const SyncResultModel = z
   })
   .openapi("AchievementSyncResult");
 
+const SyncRunModel = z
+  .object({ at: z.string(), games: z.number().int(), added: z.number().int(), unlocked: z.number().int(), skipped: z.number().int(), stoppedBecause: z.string().nullable() })
+  .openapi("AchievementSyncRun");
+
 const SyncStatusModel = z
   .object({
     configured: z.boolean().openapi({ description: "STEAM_API_KEY and STEAM_ID are set." }),
@@ -332,6 +336,30 @@ export function registerAchievementsRoutes(app: OpenAPIHono<AppEnv>) {
         if (e instanceof SteamError) return c.json(apiError("unavailable", e.message), 503);
         throw e;
       }
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/api/achievements/sync",
+      tags: [TAG],
+      summary: "Sync every tracked game from Steam now",
+      description:
+        "Runs the same pass the scheduler does: tracked games that were not synced in the last 6 hours, oldest first, at Steam's usual pace. " +
+        "`stoppedBecause` says why it ended early (Steam busy, a run already going). 503 when Steam isn't set up or is switched off.",
+      responses: {
+        200: json(SyncRunModel),
+        401: errorResponses[401],
+        503: { description: "Steam isn't set up or is switched off.", content: { "application/json": { schema: z.object({ error: z.object({ code: z.string(), message: z.string() }) }) } } },
+      },
+    }),
+    async (c) => {
+      const deps = c.get("deps");
+      const sync = syncOf(deps);
+      if (!sync) return c.json(apiError("unavailable", OFF), 503);
+      if (!deps.env.ENRICH) return c.json(apiError("unavailable", ENRICH_OFF), 503);
+      return c.json(await sync.run(), 200);
     },
   );
 
