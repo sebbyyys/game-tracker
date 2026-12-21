@@ -1,14 +1,12 @@
 import { AlertCircle } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { dismiss, undo, useToasts, type Toast } from "../lib/undo.ts";
+import { dismiss, hold, release, undo, useToasts, type Toast } from "../lib/undo.ts";
 import { Icon } from "./ui.tsx";
-
-/** How long each kind stays (matches lib/undo.ts: 7s, 10.5s for errors, 2s once undone). Only drives the progress line. */
-const lifeOf = (t: Toast) => (t.undone ? 2 : t.tone === "error" ? 10.5 : 7);
 
 /**
  * Toast stack, bottom centre (above the tab bar on phones). A top-layer popover, so toasts stay visible over a modal dialog.
  * Toasts grow in from the bottom and push the stack up; a dismissed toast is kept for the exit transition, fades, then collapses.
+ * A toast under the pointer, or holding keyboard focus, waits (lib/undo.ts). A tap only holds it for as long as the finger is down.
  */
 export function Toaster() {
   const live = useToasts();
@@ -56,7 +54,18 @@ export function Toaster() {
         return (
           <div key={t.id} className="toast-slot" data-state={exit ? "exit" : undefined}>
             <div className="toast-clip">
-              <div className={`toast${t.tone === "error" ? " error" : ""}${t.undone ? " undone" : ""}`}>
+              <div
+                className={`toast${t.tone === "error" ? " error" : ""}${t.undone ? " undone" : ""}`}
+                onPointerEnter={() => hold(t.id, "pointer")}
+                onPointerLeave={() => release(t.id, "pointer")}
+                onFocus={(e) => {
+                  // Keyboard focus only: a clicked or tapped button keeps focus, which would hold the toast for good.
+                  if (e.target.matches(":focus-visible")) hold(t.id, "focus");
+                }}
+                onBlur={(e) => {
+                  if (!e.currentTarget.contains(e.relatedTarget)) release(t.id, "focus");
+                }}
+              >
                 {t.tone === "error" ? <Icon icon={AlertCircle} /> : null}
                 <span>{t.message}</span>
                 {t.action ? (
@@ -76,7 +85,8 @@ export function Toaster() {
                     OK
                   </button>
                 )}
-                <i key={t.undone ? "u" : "l"} className="bar" aria-hidden="true" style={{ "--life": `${lifeOf(t)}s` } as CSSProperties} />
+                {/* A new line each time the timer stops or starts, begun part-way through so it shows what is really left. */}
+                <i key={`${t.life}-${t.left}-${t.held}`} className="bar" aria-hidden="true" style={{ "--life": `${t.life}ms`, animationDelay: `${t.left - t.life}ms`, animationPlayState: t.held ? "paused" : "running" } as CSSProperties} />
               </div>
             </div>
           </div>
