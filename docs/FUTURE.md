@@ -11,7 +11,6 @@ Ideas parked for later. Sizes: S (under an hour), M (a few hours), L (a day or m
 - Bulk actions on Now Playing and Completed: shelve, drop, edit several at once (S)
 - Desktop keyboard shortcuts: n new game, l log time, / search, g b go to Backlog, ? help (S)
 - Command palette also finds achievements and run names (S)
-- Bigger, tappable heatmap cells in the game drawer's Calendar tab (S)
 
 ## Insights
 - Wrapped per run: replays this year, longest run, most-shelved game, fastest vs HowLongToBeat (M)
@@ -23,8 +22,6 @@ Ideas parked for later. Sizes: S (under an hour), M (a few hours), L (a day or m
 - RetroAchievements sync (official API, free key) (M)
 
 ## Data and safety
-- Nightly restore test of the latest backup into a temporary database, warning on failure (S)
-- Merge duplicate games, combining runs, achievements and time, with undo (M)
 - Export runs and reviews as a Backloggd-style CSV (S)
 
 ## Runs
@@ -57,7 +54,6 @@ Ideas parked for later. Sizes: S (under an hour), M (a few hours), L (a day or m
 - Release calendar of upcoming launches by month (M)
 
 ## Calendar
-- Cleaner, better-looking calendar page: fix layouts that look off in some views (month/week/day, phone, both styles) (M)
 - Week summary card on click: hours, games, achievements (S)
 - Play goals (hours a week, a game a month) with progress on the calendar (M)
 
@@ -76,7 +72,6 @@ Ideas parked for later. Sizes: S (under an hour), M (a few hours), L (a day or m
 
 ## Settings and data
 - One-click full export (CSV/JSON per section) and a "check my data" page for missing lengths, duplicates, odd hours (M)
-- Two-step sign-in (TOTP) before the app is reachable from outside the home network (M)
 
 ## Sign-in
 - OIDC sign-in (Pocket ID, Authelia, Authentik, Keycloak): "Sign in with Pocket ID" button via the existing AuthProvider interface; env OIDC_ISSUER / OIDC_CLIENT_ID / OIDC_CLIENT_SECRET / OIDC_REDIRECT_URL; authorization code flow with PKCE, state and nonce; maps the provider's user (sub or allowed email/group) to the app user; optional AUTH_MODE=oidc to turn password login off, keeping a password/CLI fallback for lock-outs; API token unaffected (M)
