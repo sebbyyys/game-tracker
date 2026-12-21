@@ -1,8 +1,9 @@
 import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
-import { backlogRow, chartsSessionsFrom, completedRow, computeCharts, computeDashboard, computeExtraGoals, goalsSessionsFrom, isFirstRun, playingRow, rankPicks, type Game } from "@gt/core";
+import { backlogRow, chartsSessionsFrom, completedRow, computeCharts, computeDashboard, computeExtraGoals, goalsSessionsFrom, isFirstRun, playingRow, rankPicks, rankWhatNext, type Game } from "@gt/core";
 import type { AppEnv } from "../http/context.ts";
 import { viewGame, BacklogViewModel, CompletedViewModel, DashboardModel, PlayingViewModel } from "../http/models.ts";
 import { errorResponses, IsoDate, json } from "../http/schemas.ts";
+import { listWishlist } from "../wishlist/service.ts";
 import { getSettings, listGames, listSessions, loadTrackerData } from "../services/index.ts";
 
 /** Descending ISO-date compare with nulls last (same order as the dashboard's Now Playing list). */
@@ -86,13 +87,15 @@ export function registerStatsRoutes(app: OpenAPIHono<AppEnv>) {
       const ranks = rankPicks(games, settings);
       const order = new Map(ranks.map((r, i) => [r.gameId, i]));
       const byId = new Map(ranks.map((r) => [r.gameId, r]));
+      const prices = new Map((await listWishlist(db)).map((w) => [w.id, { cutPct: w.price.cutPct, currentMinor: w.price.effectiveMinor }]));
+      const next = new Map(rankWhatNext(games, settings, day, prices).map((e) => [e.gameId, e]));
       const pos = (g: Game) => order.get(g.id) ?? Number.MAX_SAFE_INTEGER;
       const rows = [...games]
         .sort((a, b) => pos(a) - pos(b))
         .map((game) => {
           // Title, times and priority are already on `game`; the row keeps only what the table computes.
           const { title: _t, priority: _p, hltbMainMin: _m, hltbExtraMin: _e, hltb100Min: _h, ...row } = backlogRow(game, settings, day, byId);
-          return { game: viewGame(game), row };
+          return { game: viewGame(game), row: { ...row, whatNext: next.get(game.id)?.score ?? null, whatNextReasons: next.get(game.id)?.reasons ?? [] } };
         });
       return c.json({ today: day, rows }, 200);
     },

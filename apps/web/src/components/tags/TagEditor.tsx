@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { MAX_TAGS_PER_GAME, MAX_TAG_LENGTH, normalizeTags, tagKey } from "@gt/core";
+import { MAX_TAGS_PER_GAME, MAX_TAG_LENGTH, MOOD_TAGS, normalizeTags, tagKey } from "@gt/core";
 import { X } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { actions } from "../../lib/actions.ts";
@@ -124,7 +124,10 @@ export function TagEditor({ gameId, title, tags }: { gameId: number; title: stri
     }
   };
 
-  const suggestions = (known.data ?? []).filter((k) => !list.some((t) => tagKey(t) === tagKey(k.name)));
+  // Your tags first, then the starter mood tags nobody uses yet.
+  const base = known.data ?? [];
+  const withMoods = [...base, ...MOOD_TAGS.filter((m) => !base.some((k) => tagKey(k.name) === m)).map((name) => ({ name, count: 0 }))];
+  const suggestions = withMoods.filter((k) => !list.some((t) => tagKey(t) === tagKey(k.name)));
   const needle = text.trim().toLowerCase();
   const shown = needle ? suggestions.filter((k) => k.name.toLowerCase().includes(needle)) : suggestions;
   const showList = open && shown.length > 0 && !input.current?.disabled;

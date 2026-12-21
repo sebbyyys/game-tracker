@@ -61,6 +61,7 @@ export default function DrawerPanel({ gameId, onClose, titleId }: { gameId: numb
   useEffect(() => {
     if (!intent) return;
     if (intent.section === "achievements") setTab("achievements");
+    else if (intent.section === "runs") setTab("runs");
     else {
       setEditAt({ section: intent.section, n: intent.n });
       setTab("edit");

@@ -66,6 +66,7 @@ export function ProfileSection() {
           {passwordMode ? (
             <>
               <PasswordRow onDone={refresh} />
+              {p.oidc ? <SsoRow p={p} onDone={refresh} /> : null}
               <TwoStepRow p={p} onDone={refresh} />
               <SessionsRow p={p} onDone={refresh} />
             </>
@@ -183,6 +184,52 @@ function PasswordRow({ onDone }: { onDone: () => Promise<void> }) {
         <Button type="submit" variant="primary" disabled={busy || !cur || !next || !again}>Change password</Button>
         {error ? <span className="pf-err" role="alert">{error}</span> : null}
       </form>
+    </SRow>
+  );
+}
+
+/** Shown only once an account has signed in with single sign-on. Unlinking needs the password. */
+function SsoRow({ p, onDone }: { p: Profile; onDone: () => Promise<void> }) {
+  const [asking, setAsking] = useState(false);
+  const [pw, setPw] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (!p.oidc) return null;
+  const host = (() => {
+    try {
+      return new URL(p.oidc.issuer).host;
+    } catch {
+      return p.oidc.issuer;
+    }
+  })();
+  const unlink = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await api("/api/profile/oidc/unlink", { method: "POST", json: { currentPassword: pw } });
+      setPw("");
+      setAsking(false);
+      await onDone();
+      toast("Unlinked single sign-on.");
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <SRow title="Single sign-on" help={`Linked to ${host}${p.oidc.email ? ` as ${p.oidc.email}` : ""}. Signing in this way skips the two-step code.`}>
+      {asking ? (
+        <form className="pf-form" onSubmit={(e) => void unlink(e)}>
+          <input className="inp" type="password" aria-label="Current password" placeholder="Current password" autoComplete="current-password" autoFocus value={pw} onChange={(e) => setPw(e.target.value)} />
+          <Button type="submit" variant="danger" disabled={busy || !pw}>Unlink</Button>
+          <Button onClick={() => { setAsking(false); setPw(""); setError(null); }}>Cancel</Button>
+          {error ? <span className="pf-err" role="alert">{error}</span> : null}
+        </form>
+      ) : (
+        <Button onClick={() => setAsking(true)}>Unlink</Button>
+      )}
     </SRow>
   );
 }

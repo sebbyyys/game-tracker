@@ -200,3 +200,37 @@ export function monthTotals(days: readonly Pick<PlayDay, "date" | "minutes">[]):
 
 /** The largest value of a map (0 when empty). */
 export const maxOf = (m: Iterable<number>): number => Math.max(0, ...m);
+
+export interface WeekDigest {
+  from: string;
+  to: string;
+  minutes: number;
+  daysPlayed: number;
+  /** Logged, synced or tracked entries in the week (one per game per source per day). */
+  sessions: number;
+  /** Games played, most time first. */
+  games: { gameId: number; title: string; minutes: number }[];
+}
+
+/** One Monday-to-Sunday week of play, from the calendar's days: hours, days played, sessions and the games with their minutes. */
+export function weekDigest(days: readonly PlayDay[], monday: string): WeekDigest {
+  const to = addDays(monday, 6);
+  const mine = days.filter((d) => d.date >= monday && d.date <= to && d.minutes > 0);
+  const byGame = new Map<number, { gameId: number; title: string; minutes: number }>();
+  let sessions = 0;
+  for (const d of mine)
+    for (const g of d.games) {
+      sessions += g.entries.length;
+      const cur = byGame.get(g.gameId) ?? { gameId: g.gameId, title: g.title, minutes: 0 };
+      cur.minutes += g.minutes;
+      byGame.set(g.gameId, cur);
+    }
+  return {
+    from: monday,
+    to,
+    minutes: mine.reduce((m, d) => m + d.minutes, 0),
+    daysPlayed: mine.length,
+    sessions,
+    games: [...byGame.values()].sort((a, b) => b.minutes - a.minutes || a.title.localeCompare(b.title)),
+  };
+}

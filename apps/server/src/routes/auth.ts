@@ -1,6 +1,7 @@
 import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
 import type { Context } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
+import { oidcEnabled, passwordLoginOn } from "../auth/oidc.ts";
 import { clearFails, blockedMinutes, recordFail, resetLimiter } from "../auth/limiter.ts";
 import { clientIp, isSecureRequest, SESSION_COOKIE } from "../auth/middleware.ts";
 import { checkSecondStep, consumeChallenge, createChallenge, failChallenge, peekChallenge, resetChallenges } from "../auth/totp.ts";
@@ -24,6 +25,8 @@ export const SessionUser = z
 const Status = z
   .object({
     authMode: z.enum(["password", "none"]),
+    passwordLogin: z.boolean().openapi({ description: "False when the password form is turned off (PASSWORD_LOGIN=off with SSO configured)." }),
+    oidc: z.object({ label: z.string() }).nullable().openapi({ description: "Set when SSO is configured: the text of the sign-in button." }),
     signedIn: z.boolean(),
     user: SessionUser.nullable().openapi({ description: "Who is signed in; null when nobody is." }),
     version: z.string(),
@@ -49,7 +52,7 @@ export function registerAuthRoutes(app: OpenAPIHono<AppEnv>) {
         const session = cookie ? await validateSession(db, cookie, env.SESSION_DAYS) : null;
         if (session) user = await findUserById(db, session.userId);
       }
-      return c.json({ authMode: env.AUTH_MODE, signedIn: user !== null, user: user ? sessionUser(user, env.BASE_PATH) : null, version }, 200);
+      return c.json({ authMode: env.AUTH_MODE, passwordLogin: passwordLoginOn(env), oidc: oidcEnabled(env) && env.AUTH_MODE === "password" ? { label: env.OIDC_LABEL } : null, signedIn: user !== null, user: user ? sessionUser(user, env.BASE_PATH) : null, version }, 200);
     },
   );
 
@@ -60,11 +63,12 @@ export function registerAuthRoutes(app: OpenAPIHono<AppEnv>) {
       tags: ["Auth"],
       summary: "Sign in with a username and password (sets an httpOnly session cookie)",
       request: { body: { content: { "application/json": { schema: z.object({ username: z.string().min(1, "Enter your username.").max(100), password: z.string().min(1, "Enter the password.").max(1000) }) } } } },
-      responses: { 200: json(z.union([z.object({ ok: z.literal(true) }), z.object({ ok: z.literal(false), needsCode: z.literal(true), challenge: z.string() })]).openapi({ description: "ok:true when signed in; needsCode:true with a challenge when the account has two-step sign-in (finish with /api/auth/login/code)." })), 401: errorResponses[401], 429: errorResponses[400] },
+      responses: { 200: json(z.union([z.object({ ok: z.literal(true) }), z.object({ ok: z.literal(false), needsCode: z.literal(true), challenge: z.string() })]).openapi({ description: "ok:true when signed in; needsCode:true with a challenge when the account has two-step sign-in (finish with /api/auth/login/code)." })), 401: errorResponses[401], 403: errorResponses[401], 429: errorResponses[400] },
     }),
     async (c) => {
       const { env, db } = c.get("deps");
       if (env.AUTH_MODE === "none") return c.json({ ok: true as const }, 200);
+      if (!passwordLoginOn(env)) return c.json(apiError("forbidden", "Password sign-in is turned off. Use single sign-on."), 403);
       await ensureUsers(db, env);
       const { username, password } = c.req.valid("json");
       const ipKey = `ip:${clientIp(c)}`;
@@ -80,7 +84,7 @@ export function registerAuthRoutes(app: OpenAPIHono<AppEnv>) {
       clearFails(ipKey);
       clearFails(nameKey);
       if (user.totpEnabledAt && user.totpSecret) return c.json({ ok: false as const, needsCode: true as const, challenge: createChallenge(user.id) }, 200);
-      return signIn(c, user);
+      { await startSession(c, user); return c.json({ ok: true as const }, 200); }
     },
   );
 
@@ -92,11 +96,12 @@ export function registerAuthRoutes(app: OpenAPIHono<AppEnv>) {
       summary: "Finish a two-step sign-in with the code from your authenticator app, or a recovery code",
       description: "Send the `challenge` that /api/auth/login returned. A challenge lasts 5 minutes, works once and allows 5 tries.",
       request: { body: { content: { "application/json": { schema: z.object({ challenge: z.string().min(1).max(200), code: z.string().min(1, "Enter the code.").max(50) }) } } } },
-      responses: { 200: json(z.object({ ok: z.literal(true) })), 401: errorResponses[401], 429: errorResponses[400] },
+      responses: { 200: json(z.object({ ok: z.literal(true) })), 401: errorResponses[401], 403: errorResponses[401], 429: errorResponses[400] },
     }),
     async (c) => {
       const { env, db } = c.get("deps");
       if (env.AUTH_MODE === "none") return c.json({ ok: true as const }, 200);
+      if (!passwordLoginOn(env)) return c.json(apiError("forbidden", "Password sign-in is turned off. Use single sign-on."), 403);
       const { challenge, code } = c.req.valid("json");
       const ipKey = `ip:${clientIp(c)}`;
       const wait = blockedMinutes(ipKey);
@@ -115,23 +120,9 @@ export function registerAuthRoutes(app: OpenAPIHono<AppEnv>) {
       }
       consumeChallenge(challenge);
       clearFails(userKey);
-      return signIn(c, user);
+      { await startSession(c, user); return c.json({ ok: true as const }, 200); }
     },
   );
-
-  async function signIn(c: Context<AppEnv>, user: UserRow) {
-    const { env, db } = c.get("deps");
-    await db.update(users).set({ lastLoginAt: new Date() }).where(eq(users.id, user.id));
-    const { token, expiresAt } = await createSession(db, env.SESSION_DAYS, c.req.header("user-agent") ?? null, user.id);
-    setCookie(c, SESSION_COOKIE, token, {
-      httpOnly: true,
-      sameSite: "Lax",
-      secure: isSecureRequest(c),
-      path: env.BASE_PATH || "/",
-      expires: expiresAt,
-    });
-    return c.json({ ok: true as const }, 200);
-  }
 
   app.openapi(
     createRoute({
@@ -149,6 +140,20 @@ export function registerAuthRoutes(app: OpenAPIHono<AppEnv>) {
       return c.json({ ok: true as const }, 200);
     },
   );
+}
+
+/** Records the sign-in, creates a session and sets its cookie. Shared by the password, two-step and SSO sign-ins. */
+export async function startSession(c: Context<AppEnv>, user: UserRow) {
+  const { env, db } = c.get("deps");
+  await db.update(users).set({ lastLoginAt: new Date() }).where(eq(users.id, user.id));
+  const { token, expiresAt } = await createSession(db, env.SESSION_DAYS, c.req.header("user-agent") ?? null, user.id);
+  setCookie(c, SESSION_COOKIE, token, {
+    httpOnly: true,
+    sameSite: "Lax",
+    secure: isSecureRequest(c),
+    path: env.BASE_PATH || "/",
+    expires: expiresAt,
+  });
 }
 
 /** Test helper: clear the limiter between tests. */

@@ -88,6 +88,25 @@ Backups list your accounts (username, display name) for reference only: never pa
 
 `AUTH_MODE=none` turns sign-in off. Only use it on a network you trust. Writes (anything but GET) still need an `x-gt-client` header or `Authorization: Bearer <API_TOKEN>`, so a web page you visit can't post to the app from your browser. Scripts and automation in this mode should send one of them.
 
+### Single sign-on (Pocket ID, Authelia, Authentik, Keycloak)
+Optional. Set `OIDC_ISSUER`, `OIDC_CLIENT_ID` (and `OIDC_CLIENT_SECRET` if your provider gives one) and who may sign in (`OIDC_ALLOWED_EMAILS` and/or `OIDC_ALLOWED_GROUPS`); the sign-in page then shows a button (`OIDC_LABEL`) next to the password form. It uses the authorization code flow with PKCE, state and a nonce, and checks the ID token's signature, issuer, audience and expiry. Everything is in [configuration.md](configuration.md).
+
+**Pocket ID.** In Pocket ID, add an OIDC client: name `Game Tracker`, callback URL `https://games.example.com/api/auth/oidc/callback` (the same as `OIDC_REDIRECT_URL`; it must match exactly, and with `BASE_PATH` it includes the path). Copy the client ID and secret. Optionally make a user group (for example `gamers`), add yourself, and allow only that group on the client. Then in `.env`:
+
+```
+OIDC_ISSUER=https://id.example.com
+OIDC_CLIENT_ID=<client id>
+OIDC_CLIENT_SECRET=<client secret>
+OIDC_ALLOWED_GROUPS=gamers        # and/or OIDC_ALLOWED_EMAILS=you@example.com
+OIDC_LABEL=Sign in with Pocket ID
+```
+
+Authelia, Authentik and Keycloak work the same way: register a client with that callback URL, scopes `openid profile email groups`, and use the provider's issuer address. If your provider leaves `email` or `groups` out of the ID token, the app asks its userinfo endpoint.
+
+How it maps to your account: this is a one-person app, so the first allowed SSO sign-in links to your existing account (the provider's stable user id is stored), and later sign-ins match that id. No second account is ever created, and a different SSO user can't take over a linked account. Settings, Profile shows the link and lets you unlink it (needs your password). SSO sign-ins **skip the two-step code**, because your provider does its own second step. The API token and `AUTH_MODE=none` are not affected. An `http://` issuer works for a provider on the same Docker network; use `https://` otherwise.
+
+If sign-in is refused the page says only "Sign-in failed. Try again or use your password."; the reason (wrong state, rejected token, not on the allow-list) is in the server log (`docker compose logs app`). `PASSWORD_LOGIN=off` removes the password form once SSO works; if the provider is ever down, set it back to `on` (or remove it) and restart, or use the API token. Keep `APP_PASSWORD` set the first time so the account exists.
+
 ### Minecraft server play time (optional)
 To read a Minecraft server's play time, mount its stats folder read-only and point `MC_STATS_DIR` at it. Add this to the app's `volumes` in your compose file (the repo's compose file isn't changed for you), set `MC_STATS_DIR=/mc-stats` in `.env`, and restart:
 

@@ -362,3 +362,47 @@ export async function getActivity(db: Db, id: number): Promise<ActivityEntry> {
   if (!r) throw new NotFoundError("That change isn't in the activity log.");
   return toEntry(r.r, r.by);
 }
+
+/** A real pause or return of a run, read from the change log: the run was shelved, or reopened with Continue. */
+export interface RunEvent {
+  playthroughId: number;
+  kind: "shelve" | "resume";
+  /** Local date (in `timeZone`) of the change. */
+  date: string;
+  label: string;
+}
+
+/**
+ * The shelve and resume events of one game's runs, oldest first, from entries that are still in force (undone ones are skipped).
+ * "Shelved" is a run shelved from Now Playing; "Back to backlog" a run closed by moving the game back; "Resumed" a run reopened
+ * with Continue. Dropping, completing and starting a new run are not events here (the run's own dates cover them).
+ */
+export async function listRunEvents(db: Db, gameId: number, timeZone: string): Promise<RunEvent[]> {
+  const a = schema.activity;
+  const mine = new Set((await db.select({ id: schema.playthroughs.id }).from(schema.playthroughs).where(eq(schema.playthroughs.gameId, gameId))).map((r) => r.id));
+  if (!mine.size) return [];
+  const rows = await db
+    .select({ action: a.action, undo: a.undo, d: sql<string>`((${a.at} at time zone ${timeZone})::date)::text` })
+    .from(a)
+    .where(
+      and(
+        isNull(a.undoneAt),
+        sql`${a.action} in ('game.shelve', 'game.bulkShelve', 'game.toBacklog', 'game.startPlaying')`,
+        sql`${a.undo} -> 'touched' @> ${JSON.stringify([rowKey("games", gameId)])}::jsonb`,
+      ),
+    )
+    .orderBy(asc(a.id));
+  const out: RunEvent[] = [];
+  for (const r of rows) {
+    const s = parseStored(r.undo);
+    if (!s) continue;
+    // The undo op of a playthrough change holds its previous values: that is how a close is told from a reopen.
+    for (const op of s.ops) {
+      if (op.op !== "update" || op.table !== "playthroughs" || !mine.has(op.id)) continue;
+      if (r.action === "game.shelve" || r.action === "game.bulkShelve") out.push({ playthroughId: op.id, kind: "shelve", date: r.d, label: "Shelved" });
+      else if (r.action === "game.toBacklog" && op.values.active === true) out.push({ playthroughId: op.id, kind: "shelve", date: r.d, label: "Back to backlog" });
+      else if (r.action === "game.startPlaying" && op.values.active === false && op.values.result !== undefined) out.push({ playthroughId: op.id, kind: "resume", date: r.d, label: "Resumed" });
+    }
+  }
+  return out;
+}

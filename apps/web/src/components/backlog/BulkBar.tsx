@@ -16,8 +16,6 @@ import type { ViewGame } from "../../lib/types.ts";
  */
 export function BulkBar({ selected, onClear, onStart }: { selected: Row[]; onClear: () => void; onStart: (g: ViewGame) => void }) {
   const { run } = useRunAction();
-  const settings = useSettings();
-  const [platform, setPlatform] = useState("");
   const ids = selected.map((r) => r.game.id);
   const n = `${ids.length} ${ids.length === 1 ? "game" : "games"}`;
   const bulk = (patch: Record<string, unknown>, what: string) => run(() => actions.bulkUpdate(ids, patch), `${what} for ${n}.`);
@@ -49,40 +47,7 @@ export function BulkBar({ selected, onClear, onStart }: { selected: Row[]; onCle
             </>
           )}
         </MenuButton>
-        <MenuButton label="Set platform" menuLabel="Set platform">
-          {(close) => (
-            <>
-              <div className="mh">Platform for {n}</div>
-              {(settings.data?.platforms ?? []).map((p) => (
-                <MenuOpt
-                  key={p}
-                  onSelect={() => {
-                    close();
-                    void bulk({ platform: p }, `Platform set to ${p}`);
-                  }}
-                >
-                  {p}
-                </MenuOpt>
-              ))}
-              <form
-                className="plat-free"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (!platform.trim()) return;
-                  const p = platform.trim();
-                  close();
-                  setPlatform("");
-                  void bulk({ platform: p }, `Platform set to ${p}`);
-                }}
-              >
-                <input className="inp" value={platform} onChange={(e) => setPlatform(e.target.value)} placeholder="Another platform" aria-label="Another platform" />
-                <button className="btn" disabled={!platform.trim()}>
-                  Set
-                </button>
-              </form>
-            </>
-          )}
-        </MenuButton>
+        <PlatformMenu n={n} onPick={(p) => void bulk({ platform: p }, `Platform set to ${p}`)} />
         <MenuButton label="Owned" menuLabel="Owned or wishlist">
           {(close) => (
             <>
@@ -133,5 +98,47 @@ export function BulkBar({ selected, onClear, onStart }: { selected: Row[]; onCle
         ) : null}
       </div>
     </div>
+  );
+}
+
+/** "Set platform": the platforms from Settings plus a free-text one. Shared by the Backlog and Completed selection bars. */
+export function PlatformMenu({ n, onPick }: { n: string; onPick: (platform: string) => void }) {
+  const settings = useSettings();
+  const [platform, setPlatform] = useState("");
+  return (
+    <MenuButton label="Set platform" menuLabel="Set platform">
+      {(close) => (
+        <>
+          <div className="mh">Platform for {n}</div>
+          {(settings.data?.platforms ?? []).map((p) => (
+            <MenuOpt
+              key={p}
+              onSelect={() => {
+                close();
+                onPick(p);
+              }}
+            >
+              {p}
+            </MenuOpt>
+          ))}
+          <form
+            className="plat-free"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!platform.trim()) return;
+              const p = platform.trim();
+              close();
+              setPlatform("");
+              onPick(p);
+            }}
+          >
+            <input className="inp" value={platform} onChange={(e) => setPlatform(e.target.value)} placeholder="Another platform" aria-label="Another platform" />
+            <button className="btn" disabled={!platform.trim()}>
+              Set
+            </button>
+          </form>
+        </>
+      )}
+    </MenuButton>
   );
 }

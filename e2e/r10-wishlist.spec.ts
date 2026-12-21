@@ -2,10 +2,13 @@
  * Round 10 and 11, wishlist: four release sections (Out now, Early access, Date announced, Coming soon), decade groups and filter, "Not out yet", one price on the card,
  * every store's price in the drawer and in an expanded table row, and the GG.deals key-shop line.
  * The wishlist and status endpoints are mocked with page.route (nothing is saved, nothing outside the app is called).
+ * The spec makes its own 14 wishlist games (unique titles) and removes them again, so nothing another spec adds, deletes
+ * or prices in the dev data can change what these tests see.
  */
 import { expect, test, type Page } from "@playwright/test";
 
 test.use({ viewport: { width: 1440, height: 900 } });
+test.describe.configure({ mode: "serial" });
 
 const NEXT = new Date().getFullYear() + 1;
 const offer = (store: string, priceMinor: number, kind: "retail" | "keyshop" = "retail", cutPct: number | null = null, source: "itad" | "ggdeals" = kind === "retail" ? "itad" : "ggdeals") => ({
@@ -35,9 +38,27 @@ const PATCH: Record<Role, Patch> = {
 };
 /** Filled in by the mock: the id (and title) of the item playing each role. */
 const ROLE = {} as Record<Role, number> & { manyTitle: string };
-/** The spec's wishlist is the dev data's first 14 items by id, so games other specs add or remove meanwhile never change what these tests see. */
+/** The spec's wishlist: 14 games it creates itself, found by their title prefix. */
 const BASE = 14;
-const trim = (body: { items: { id: number }[] }) => void (body.items = body.items.slice().sort((a, b) => a.id - b.id).slice(0, BASE));
+const PREFIX = "R10 wishlist spec game ";
+const H = { "x-gt-client": "1", "content-type": "application/json" };
+const made: number[] = []; // activity ids of the creates, to undo
+const mine = (body: { items: { id: number; title: string }[] }) => body.items.filter((i) => i.title.startsWith(PREFIX)).sort((a, b) => a.id - b.id);
+const trim = (body: { items: { id: number; title: string }[] }) => void (body.items = mine(body));
+/** A real, ordinary price for a game with nothing special about it. */
+const PRICED = { currentMinor: 1999, effectiveMinor: 1999, regularMinor: 1999, lowestMinor: 1999, cutPct: null, store: "Steam", url: "https://example.com/Steam", source: "itad", overrideMinor: null, stores: [], checkedAt: new Date().toISOString() };
+
+test.beforeAll(async ({ request }) => {
+  for (let i = 1; i <= BASE; i++) {
+    const r = await request.post("api/games", { headers: H, data: { title: `${PREFIX}${String(i).padStart(2, "0")}`, status: "backlog", owned: false } });
+    expect(r.ok(), await r.text()).toBe(true);
+    made.push(((await r.json()) as { activityId: number }).activityId);
+  }
+});
+test.afterAll(async ({ request }) => {
+  for (const id of made.reverse()) await request.post(`api/activity/${id}/undo`, { headers: H });
+  made.length = 0;
+});
 
 async function mock(page: Page, keyshops = true) {
   await page.route("**/api/wishlist", async (route) => {
@@ -60,14 +81,16 @@ async function mock(page: Page, keyshops = true) {
       it.releaseDate = null;
       Object.assign(it, { releaseNote: null, earlyAccess: null });
       if (!p) {
-        // Everything else is plainly "out now": fixed years (one in the 2010s, the rest recent) and whatever real price it has.
+        // Everything else is plainly "out now": fixed years (one in the 2010s, the rest recent) and an ordinary price.
         it.year = k++ === 0 ? 2019 : 2023;
+        Object.assign(it.price, PRICED);
         continue;
       }
       if (p.releaseNote !== undefined) Object.assign(it, { releaseNote: p.releaseNote });
       if (p.earlyAccess !== undefined) Object.assign(it, { earlyAccess: p.earlyAccess });
       if (p.year !== undefined) it.year = p.year;
       if (p.releaseDate !== undefined) it.releaseDate = p.releaseDate;
+      if (!p.none && !p.stores) Object.assign(it.price, PRICED);
       if (p.none) Object.assign(it.price, { currentMinor: null, regularMinor: null, lowestMinor: null, cutPct: null, store: null, url: null, source: null, effectiveMinor: null, overrideMinor: null, stores: [], checkedAt: null });
       if (p.stores) Object.assign(it.price, { currentMinor: 1249, effectiveMinor: 1249, regularMinor: 3499, cutPct: 64, lowestMinor: 1249, store: "Steam", url: "https://example.com/Steam", source: "itad", stores: p.stores, checkedAt: new Date().toISOString() });
     }
@@ -117,7 +140,7 @@ test("an empty section is hidden", async ({ page }) => {
     const res = await route.fetch();
     const body = await res.json();
     trim(body);
-    for (const it of body.items as Record<string, unknown>[]) Object.assign(it, { releaseDate: null, releaseNote: null, earlyAccess: null });
+    for (const it of body.items as Record<string, unknown>[]) Object.assign(it, { releaseDate: null, releaseNote: null, earlyAccess: null, year: 2023 });
     await route.fulfill({ response: res, json: body });
   });
   await open(page);

@@ -100,3 +100,10 @@ export function withSteamPlayed<T extends { game: { steamLastPlayedOn: string | 
   if (!steam || !today || steam > today || (item.row.lastPlayedOn && item.row.lastPlayedOn >= steam)) return item;
   return { ...item, row: { ...item.row, lastPlayedOn: steam, daysSincePlayed: daysBetween(steam, today) } };
 }
+
+/** The game the hero shows: the pinned one when it is still on the go, else the most recently played. */
+export function pickHero(items: readonly PlayingItem[], pinned: number | null, today: string): PlayingItem | undefined {
+  const all = items.map((i) => withSteamPlayed(i, today));
+  const pin = pinned != null ? all.find((i) => i.row.gameId === pinned) : undefined;
+  return pin ?? sortPlaying(all.filter((i) => !i.row.onHold).length ? all.filter((i) => !i.row.onHold) : all, "recent")[0];
+}

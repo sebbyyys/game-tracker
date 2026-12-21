@@ -8,7 +8,7 @@ import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm
 import type { Db } from "../db/client.ts";
 import { notifications } from "../db/schema.ts";
 
-export type NotificationKind = "price_drop" | "release" | "test" | "backup";
+export type NotificationKind = "price_drop" | "release" | "test" | "backup" | "stale" | "digest";
 export type Channel = "ntfy" | "discord";
 
 export interface NotifyInput {
@@ -18,6 +18,10 @@ export interface NotifyInput {
   body: string;
   /** An in-app path like /wishlist, or an external https link. */
   url?: string | null;
+  /** Text for the push channels' "open" button (ntfy action); the link itself is `url`. */
+  actionLabel?: string;
+  /** The body is Markdown (a list), so ntfy renders it. */
+  markdown?: boolean;
 }
 
 export interface NotifyResult {
@@ -56,6 +60,7 @@ export interface NotifierOptions {
 }
 
 export const KEEP_NOTIFICATIONS = 200;
+const TAGS: Partial<Record<NotificationKind, string>> = { price_drop: "label", release: "video_game", stale: "hourglass_flowing_sand", digest: "bar_chart" };
 const USER_AGENT = "GameTracker/1.0 (self-hosted game tracker)";
 const TIMEOUT_MS = 10_000;
 
@@ -155,9 +160,13 @@ export class Notifier {
   }
 
   private sendNtfy(n: NotifyInput): Promise<boolean> {
-    const headers: Record<string, string> = { Title: headerText(n.title), Tags: n.kind === "price_drop" ? "label" : n.kind === "release" ? "video_game" : "bell" };
+    const headers: Record<string, string> = { Title: headerText(n.title), Tags: TAGS[n.kind] ?? "bell" };
     const click = this.absoluteUrl(n.url);
-    if (click) headers.Click = click;
+    if (click) {
+      headers.Click = click;
+      if (n.actionLabel) headers.Actions = `view, ${n.actionLabel.replace(/[,;]/g, " ")}, ${click}`;
+    }
+    if (n.markdown) headers.Markdown = "yes";
     if (this.o.ntfyToken) headers.Authorization = `Bearer ${this.o.ntfyToken}`;
     return this.post(this.o.ntfyUrl!, { method: "POST", headers, body: n.body }, "ntfy");
   }

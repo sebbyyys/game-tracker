@@ -15,7 +15,7 @@ import { PlayFields } from "./PlaySection.tsx";
 import type { EditorSection } from "./store.ts";
 import "../../styles/editor.css";
 
-const LABELS: Record<EditorSection, string> = { game: "Game", play: "Play", completion: "Completion", prices: "Prices", achievements: "Achievements" };
+const LABELS: Record<EditorSection, string> = { game: "Game", play: "Play", completion: "Completion", prices: "Prices", achievements: "Achievements", runs: "Runs" };
 
 /**
  * The one editor for an existing game. Sections always come in the same order (Game, Play, Completion, Prices, Achievements)

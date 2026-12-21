@@ -229,6 +229,45 @@ export interface Settings {
   playing: PlayingSettings;
   /** Extra goals beside the yearly one (which stays in yearlyGoal). */
   goals: GoalsSettings;
+  /** Stale-game nudges and the weekly digest. */
+  notify: NotifySettings;
+  /** Backlog page: "What next" weights and saved views. */
+  backlog: BacklogSettings;
+}
+
+/** `stale` and `digest` left unset mean "on when a phone or Discord channel is set up". Day is 1 (Monday) to 7 (Sunday). */
+export interface NotifySettings {
+  stale?: boolean;
+  digest?: boolean;
+  digestDay: number;
+  digestHour: number;
+}
+
+/** How much each thing counts in the "What next" ranking; 0 turns it off, 1 is the usual weight. */
+export interface WhatNextWeights {
+  priority: number;
+  length: number;
+  waiting: number;
+  owned: number;
+  price: number;
+}
+
+/** A saved Backlog view: the search, scope, tags, column filters and sort. */
+export interface BacklogSavedView {
+  id: string;
+  name: string;
+  q: string;
+  own: "all" | "owned" | "wishlist";
+  kind?: "all" | "finishable" | "ongoing";
+  tags: string[];
+  filters: Record<string, string[]>;
+  sort: { id: string; desc: boolean } | null;
+}
+
+export interface BacklogSettings {
+  /** null or missing = nothing saved yet, so the starter views are offered. */
+  views?: BacklogSavedView[] | null;
+  whatNext: WhatNextWeights;
 }
 
 /** Optional extra goals; null or missing = off. Hours are whole or half hours. */

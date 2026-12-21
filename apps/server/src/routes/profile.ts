@@ -40,6 +40,7 @@ const Profile = SessionUser.extend({
   hasPassword: z.boolean().openapi({ description: "False when the account has no password yet (AUTH_MODE=none)." }),
   totpEnabled: z.boolean().openapi({ description: "Two-step sign-in is on for this account." }),
   recoveryCodesLeft: z.number().int().openapi({ description: "Unused recovery codes (0 when two-step sign-in is off)." }),
+  oidc: z.object({ issuer: z.string(), email: z.string().nullable() }).nullable().openapi({ description: "The single sign-on account linked to this account, or null." }),
   sessions: z.array(SessionInfo),
 }).openapi("Profile");
 
@@ -70,6 +71,7 @@ export function registerProfileRoutes(app: OpenAPIHono<AppEnv>) {
       hasPassword: u.passwordHash != null,
       totpEnabled: u.totpEnabledAt != null,
       recoveryCodesLeft: u.totpEnabledAt != null ? (u.recoveryCodes?.length ?? 0) : 0,
+      oidc: u.oidcSubject && u.oidcIssuer ? { issuer: u.oidcIssuer, email: u.oidcEmail } : null,
       sessions: rows.map((s) => ({
         id: createHash("sha256").update(s.id).digest("hex").slice(0, 12),
         current: s.id === auth.sessionId,
@@ -174,6 +176,37 @@ export function registerProfileRoutes(app: OpenAPIHono<AppEnv>) {
         await record(tx, { action: "profile.password", summary: "Changed your password", undo: null, source: sourceOf(c.get("auth")) });
       });
       return c.json({ ok: true as const, signedOut }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/api/profile/oidc/unlink",
+      tags: [TAG],
+      summary: "Unlink your single sign-on account",
+      description: "Needs your current password, so an account with no password can't be left with no way in.",
+      request: { body: { content: { "application/json": { schema: z.object({ currentPassword: z.string().min(1, "Enter your current password.").max(1000) }) } } } },
+      responses: { 200: json(z.object({ ok: z.literal(true) })), 400: errorResponses[400], 429: errorResponses[400] },
+    }),
+    async (c) => {
+      const { db, env } = c.get("deps");
+      if (env.AUTH_MODE === "none") throw new ValidationError("Sign-in is turned off (AUTH_MODE=none).");
+      const u = await me(c);
+      if (!u.oidcSubject) throw new ValidationError("No single sign-on account is linked.");
+      const key = `pw:${u.id}`;
+      const wait = blockedMinutes(key);
+      if (wait > 0) return c.json(apiError("rate_limited", `Too many wrong attempts. Try again in ${wait} minute${wait === 1 ? "" : "s"}.`), 429);
+      if (!(await checkPassword(u, c.req.valid("json").currentPassword))) {
+        recordFail(key);
+        throw new ValidationError("Your current password isn't right.");
+      }
+      clearFails(key);
+      await db.transaction(async (tx) => {
+        await tx.update(users).set({ oidcIssuer: null, oidcSubject: null, oidcEmail: null }).where(eq(users.id, u.id));
+        await record(tx, { action: "profile.oidc-unlink", summary: "Unlinked single sign-on", undo: null, source: sourceOf(c.get("auth")) });
+      });
+      return c.json({ ok: true as const }, 200);
     },
   );
 

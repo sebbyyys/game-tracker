@@ -49,6 +49,8 @@ html.rail .side-user .avatar { margin-left: -2px; }
 .ts .inp, .login .ts-code { width: 100%; }
 .ts-code { text-align: center; letter-spacing: .12em; font-variant-numeric: tabular-nums; }
 .login .ts-code { font-size: 1.2em; }
+.login .login-or { margin: var(--s-3) 0 0; text-align: center; font-size: var(--fs-sm); color: var(--text2); }
+.login a.btn { text-decoration: none; justify-content: center; }
 .login .login-alt { margin-top: var(--s-3); text-align: center; font-size: var(--fs-sm); }
 .login .login-alt button { background: none; border: 0; padding: 0; color: var(--text2); text-decoration: underline; cursor: pointer; font: inherit; }
 @media (max-width: 760px) {

@@ -60,3 +60,34 @@ describe("activity API", () => {
     expect((await body<Err>(r)).error.message).toMatch(/Undo that one first/);
   });
 });
+
+describe("run events", () => {
+  it("lists shelve and resume from the change log, and skips undone ones", async () => {
+    const { result: g } = await body(await t.api("/api/games", { method: "POST", json: { title: "Hollow Knight", status: "backlog" } }));
+    const post = (path: string, json: unknown) => t.api(`/api/games/${g.id}/${path}`, { method: "POST", json });
+    const events = async () => (await body(await t.api(`/api/games/${g.id}/run-events`))).events as { playthroughId: number; kind: string; date: string; label: string }[];
+    expect(await events()).toEqual([]);
+
+    const started = await body(await post("start", { target: "Main", startedOn: "2026-01-01" }));
+    const pt = started.result.playthrough.id as number;
+    await body(await post("end-run", { result: "shelved", endedOn: "2026-01-05" }));
+    expect(await events()).toEqual([{ playthroughId: pt, kind: "shelve", date: expect.stringMatching(/^\d{4}-\d\d-\d\d$/), label: "Shelved" }]);
+
+    await post("start", { target: "Main", mode: "continue" });
+    expect((await events()).map((e) => `${e.kind}:${e.playthroughId}:${e.label}`)).toEqual([`shelve:${pt}:Shelved`, `resume:${pt}:Resumed`]);
+
+    // A brand new run is not a resume; moving back to the backlog closes the run and is listed.
+    await post("backlog", {});
+    expect((await events()).at(-1)).toMatchObject({ kind: "shelve", label: "Back to backlog" });
+    await post("start", { target: "Main", mode: "new" });
+    expect(await events()).toHaveLength(3);
+
+    // An undone shelve is no longer an event.
+    const { result: h } = await body(await t.api("/api/games", { method: "POST", json: { title: "Celeste", status: "playing" } }));
+    const done = await body(await t.api(`/api/games/${h.id}/end-run`, { method: "POST", json: { result: "shelved" } }));
+    expect((await body(await t.api(`/api/games/${h.id}/run-events`))).events).toHaveLength(1);
+    expect((await t.api(`/api/activity/${done.activityId}/undo`, { method: "POST" })).status).toBe(200);
+    expect((await body(await t.api(`/api/games/${h.id}/run-events`))).events).toEqual([]);
+    expect((await t.api("/api/games/9999/run-events")).status).toBe(404);
+  });
+});

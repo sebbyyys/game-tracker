@@ -22,7 +22,11 @@ export type { Achievement, Completion, CompletedRow, Dashboard, Game, LookupItem
  */
 export type ViewGame = Omit<Game, "genre" | "notes" | "backloggdUrl" | "hltbUrl" | "hltbExtraMin" | "origin" | "addedOn">;
 /** Backlog row without what `game` already says (title, priority and the HLTB times). */
-export type BacklogRow = Omit<CoreBacklogRow, "title" | "priority" | "hltbMainMin" | "hltbExtraMin" | "hltb100Min">;
+export type BacklogRow = Omit<CoreBacklogRow, "title" | "priority" | "hltbMainMin" | "hltbExtraMin" | "hltb100Min"> & {
+  /** "What next" score 0 to 100 (null: ongoing) and why. */
+  whatNext: number | null;
+  whatNextReasons: string[];
+};
 
 /** GET /api/sessions: one logged "+ time", with its game. */
 export interface SessionItem {
@@ -164,6 +168,10 @@ export interface SessionUser {
 
 export interface AuthStatus {
   authMode: "password" | "none";
+  /** False when the password form is turned off (PASSWORD_LOGIN=off with SSO configured). */
+  passwordLogin: boolean;
+  /** Set when SSO is configured: the sign-in button's text. */
+  oidc: { label: string } | null;
   signedIn: boolean;
   user: SessionUser | null;
   version: string;
@@ -184,6 +192,8 @@ export interface Profile extends SessionUser {
   hasPassword: boolean;
   totpEnabled: boolean;
   recoveryCodesLeft: number;
+  /** The single sign-on account linked to this account, or null. */
+  oidc: { issuer: string; email: string | null } | null;
   sessions: ProfileSession[];
 }
 

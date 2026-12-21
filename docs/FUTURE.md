@@ -8,14 +8,10 @@ Ideas parked for later. Sizes: S (under an hour), M (a few hours), L (a day or m
 
 ## Everyday use
 - Quick log from the phone home screen: PWA shortcuts such as "+30m to pinned game" and "Start session" (M)
-- Bulk actions on Now Playing and Completed: shelve, drop, edit several at once (S)
-- Desktop keyboard shortcuts: n new game, l log time, / search, g b go to Backlog, ? help (S)
-- Command palette also finds achievements and run names (S)
 
 ## Insights
 - Wrapped per run: replays this year, longest run, most-shelved game, fastest vs HowLongToBeat (M)
 - Backlog forecast: clear date at current pace, and what fits this month (M)
-- Stale nudge: "still playing X?" via ntfy/Discord after N idle days, with Shelve/Drop links (S)
 
 ## Achievements
 - RetroAchievements sync (official API, free key) (M)
@@ -35,9 +31,6 @@ Ideas parked for later. Sizes: S (under an hour), M (a few hours), L (a day or m
 ## Dashboard and Wrapped
 
 ## Backlog
-- "What next" ranking from priority, length, time waiting and price/ownership (M)
-- Saved filter views such as "Short and owned", "Switch only", "Under 10h" (S)
-- Mood tags (chill, story, co-op) used by Pick for tonight (S)
 
 ## Completed
 - Gallery view: cover wall by year with score and 100%/Mastered badge, run summary on hover (M)
@@ -48,7 +41,6 @@ Ideas parked for later. Sizes: S (under an hour), M (a few hours), L (a day or m
 - Release calendar of upcoming launches by month (M)
 
 ## Calendar
-- Week summary card on click: hours, games, achievements (S)
 - Goal progress on the calendar: mark days or weeks that hit the weekly hours goal (S)
 
 ## Game drawer
@@ -60,7 +52,6 @@ Ideas parked for later. Sizes: S (under an hour), M (a few hours), L (a day or m
 - Swipe gestures on rows: shelve, complete (M)
 
 ## Notifications and integrations
-- Weekly digest via ntfy/Discord: hours, achievements, wishlist deals, stale games (M)
 - Discord status: "Playing X — run 2, 14h in" (M)
 - More Hermes API commands: "log 2h to Enshrouded", "what should I play tonight?" (S)
 
@@ -68,4 +59,3 @@ Ideas parked for later. Sizes: S (under an hour), M (a few hours), L (a day or m
 - One-click full export (CSV/JSON per section) and a "check my data" page for missing lengths, duplicates, odd hours (M)
 
 ## Sign-in
-- OIDC sign-in (Pocket ID, Authelia, Authentik, Keycloak): "Sign in with Pocket ID" button via the existing AuthProvider interface; env OIDC_ISSUER / OIDC_CLIENT_ID / OIDC_CLIENT_SECRET / OIDC_REDIRECT_URL; authorization code flow with PKCE, state and nonce; maps the provider's user (sub or allowed email/group) to the app user; optional AUTH_MODE=oidc to turn password login off, keeping a password/CLI fallback for lock-outs; API token unaffected (M)

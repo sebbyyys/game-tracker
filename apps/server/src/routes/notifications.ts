@@ -2,6 +2,7 @@ import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
 import type { AppEnv } from "../http/context.ts";
 import { errorResponses, IdParam, json } from "../http/schemas.ts";
 import { NotFoundError } from "../services/errors.ts";
+import { sendDigest } from "../notify/nudges.ts";
 import { listNotifications, markAllRead, markRead } from "../notify/notifier.ts";
 
 const TAG = "Notifications";
@@ -9,7 +10,7 @@ const TAG = "Notifications";
 const NotificationModel = z
   .object({
     id: z.number().int(),
-    kind: z.enum(["price_drop", "release", "test", "backup"]),
+    kind: z.enum(["price_drop", "release", "test", "backup", "stale", "digest"]),
     gameId: z.number().int().nullable(),
     title: z.string(),
     body: z.string(),
@@ -70,6 +71,24 @@ export function registerNotificationRoutes(app: OpenAPIHono<AppEnv>) {
     async (c) => {
       const r = await c.get("deps").notifier!.notify({ kind: "test", title: "Test notification", body: "If you can read this, notifications from Game Tracker reach you.", url: "/" });
       return c.json({ result: r, activityId: null }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/api/notifications/test-digest",
+      tags: [TAG],
+      summary: "Send a digest now",
+      description: "Builds the weekly digest for this week so far, stores it in the inbox and sends it to each channel that is set up.",
+      responses: {
+        200: json(z.object({ result: z.object({ id: z.number().int(), sent: z.array(z.enum(["ntfy", "discord"])), failed: z.array(z.enum(["ntfy", "discord"])) }), activityId: none })),
+        401: errorResponses[401],
+      },
+    }),
+    async (c) => {
+      const d = c.get("deps");
+      return c.json({ result: await sendDigest(d.db, d.notifier!, d.today(), true), activityId: null }, 200);
     },
   );
 

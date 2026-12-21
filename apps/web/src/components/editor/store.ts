@@ -5,7 +5,7 @@ import { useOpenGame } from "../../router.tsx";
  * Two tiny stores that let any button open the one game editor without prop drilling:
  * "edit" opens the game drawer on its Edit tab at a section; "add" opens the Add game sheet.
  */
-export type EditorSection = "game" | "play" | "completion" | "prices" | "achievements";
+export type EditorSection = "game" | "play" | "completion" | "prices" | "achievements" | "runs";
 export type AddStatus = "backlog" | "playing" | "completed" | "wishlist";
 
 interface EditIntent {

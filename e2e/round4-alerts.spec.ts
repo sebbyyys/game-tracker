@@ -85,12 +85,12 @@ test("price target: marker at or below target, set and clear from the drawer and
 
   await page.getByRole("button", { name: /^Clear price alert for/ }).click();
   await expect(page.getByText(/Cleared the price alert for/)).toBeVisible();
-  expect(patches.at(-1)).toEqual({ priceTargetMinor: null });
+  await expect.poll(() => patches.at(-1)).toEqual({ priceTargetMinor: null });
   await expect(page.getByRole("button", { name: "Undo" }).first()).toBeVisible();
 
   await page.getByLabel("Alert me below").fill("£14,50");
   await page.getByRole("button", { name: "Set alert" }).click();
-  expect(patches.at(-1)).toEqual({ priceTargetMinor: 1450 });
+  await expect.poll(() => patches.at(-1)).toEqual({ priceTargetMinor: 1450 });
   await expect(page.getByText("Alert below").first()).toBeVisible();
   await expect(page.getByText("£14.50").first()).toBeVisible();
 });
@@ -108,7 +108,7 @@ test("wishlist row menu: price alert and key shop links", async ({ page }) => {
   const dlg = page.getByRole("dialog", { name: "Price alert" });
   await dlg.getByLabel("Alert me below").fill("20");
   await dlg.getByRole("button", { name: "Set alert" }).click();
-  expect(patches.at(-1)).toEqual({ priceTargetMinor: 2000 });
+  await expect.poll(() => patches.at(-1)).toEqual({ priceTargetMinor: 2000 });
 });
 
 function notificationMocks(page: Page) {
@@ -161,13 +161,13 @@ test("bell: unread badge, panel, open one, mark all as read", async ({ page }) =
   await panel.getByRole("button", { name: /Hades II is £12.49/ }).focus();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/wishlist/);
-  expect(calls).toContain("read 1");
+  await expect.poll(() => calls).toContain("read 1"); // the click sends the request and the route handler records it a moment later
   await expect(page.getByRole("button", { name: "Notifications, 1 unread" })).toBeVisible();
 
   await page.getByRole("button", { name: "Notifications, 1 unread" }).click();
   await page.getByRole("menu", { name: "Notifications" }).getByRole("button", { name: "Mark all as read" }).focus();
   await page.keyboard.press("Enter");
-  expect(calls).toContain("read-all");
+  await expect.poll(() => calls).toContain("read-all");
   await expect(page.getByRole("button", { name: "Notifications", exact: true })).toBeVisible();
 });
 
@@ -185,12 +185,12 @@ test("settings: notification channels, send a test, key shop switch", async ({ p
   await page.goto("settings");
   const sec = page.locator("#notifications");
   await expect(sec.getByRole("heading", { name: "Notifications" })).toBeVisible();
-  await expect(sec.getByText("Price drops and release days are always listed under the bell")).toBeVisible();
+  await expect(sec.getByText("Price drops, release days, stale games and the weekly digest are always listed under the bell")).toBeVisible();
   await expect(sec.getByText("ntfy: On")).toBeVisible();
   await expect(sec.getByText("Discord: Off")).toBeVisible();
   await expect(sec.getByText("NTFY_URL")).toHaveCount(0); // setup keys are listed once, under Integrations
   await expect(page.locator("#sources")).toContainText("DISCORD_WEBHOOK_URL");
-  await sec.getByRole("button", { name: "Send a test" }).click();
+  await sec.getByRole("button", { name: "Send a test", exact: true }).click();
   await expect(page.getByText("Test sent to the bell and ntfy.")).toBeVisible();
   await sec.getByRole("switch", { name: "Count key shops for price alerts" }).click();
   await page.getByRole("button", { name: "Save changes" }).click();

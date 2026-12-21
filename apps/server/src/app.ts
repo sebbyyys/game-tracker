@@ -10,6 +10,7 @@ import { onError, validationHook, apiError } from "./http/errors.ts";
 import { registerAchievementsRoutes } from "./routes/achievements.ts";
 import { registerActivityRoutes } from "./routes/activity.ts";
 import { registerAuthRoutes } from "./routes/auth.ts";
+import { registerOidcRoutes } from "./routes/oidc.ts";
 import { registerCalendarRoutes } from "./routes/calendar.ts";
 import { registerDataRoutes } from "./routes/data.ts";
 import { registerImportTemplateRoutes } from "./import/template.ts";
@@ -18,6 +19,7 @@ import { registerEnrichRoutes } from "./routes/enrich.ts";
 import { registerGameInfoRoutes } from "./routes/gameinfo.ts";
 import { registerGamesRoutes } from "./routes/games.ts";
 import { registerLookupRoutes } from "./routes/lookup.ts";
+import { registerSearchRoutes } from "./routes/search.ts";
 import { registerSettingsRoutes } from "./routes/settings.ts";
 import { registerStatsRoutes } from "./routes/stats.ts";
 import { registerTagRoutes } from "./routes/tags.ts";
@@ -94,6 +96,7 @@ export function createApp(given: AppDeps) {
   });
 
   registerAuthRoutes(api);
+  registerOidcRoutes(api);
   registerProfileRoutes(api);
   registerPlatformRoutes(api);
   registerGamesRoutes(api);
@@ -103,6 +106,7 @@ export function createApp(given: AppDeps) {
   registerCalendarRoutes(api);
   registerAchievementsRoutes(api);
   registerLookupRoutes(api);
+  registerSearchRoutes(api);
   registerSettingsRoutes(api);
   registerActivityRoutes(api);
   registerDataRoutes(api);

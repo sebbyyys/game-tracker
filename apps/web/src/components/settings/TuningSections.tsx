@@ -110,6 +110,43 @@ export function PickScoreSection({ s }: { s: Settings }) {
   );
 }
 
+const NEXT_WEIGHTS = [
+  ["priority", "Priority", "High beats Medium beats Low."],
+  ["length", "Short length", "Games you could finish in a week of play, using your hours per week."],
+  ["waiting", "Time waiting", "Games that have sat in the backlog the longest."],
+  ["owned", "Owned", "Games you already own rank above wishlist games."],
+  ["price", "Price", "Wishlist games on sale or cheap."],
+] as const;
+
+/** How much each thing counts in the Backlog "What next" ranking. 0 ignores it, 1 is the usual weight. */
+export function WhatNextSection({ s }: { s: Settings }) {
+  const w = s.backlog?.whatNext ?? { priority: 1, length: 1, waiting: 0.5, owned: 1, price: 0.5 };
+  const draft = useDraft(w);
+  const { draft: d, setDraft } = draft;
+  useSlice("whatnext", "What next", draft, (d) => ({ backlog: { whatNext: d } }));
+  return (
+    <Section id="what-next" title="What next" help="The Backlog page's What next sort and Up next strip rank games by these. 0 ignores a factor, 1 is the usual weight, 3 counts triple.">
+      <div className="st-form">
+        <div className="st-weights">
+          {NEXT_WEIGHTS.map(([k, label, hint]) => (
+            <div className="field st-weight" key={k}>
+              <label htmlFor={`st-wn-${k}`}>{label}</label>
+              <div className="st-weight-in">
+                <input id={`st-wn-${k}`} type="range" min={0} max={3} step={0.5} value={d[k]} onChange={(e) => setDraft({ ...d, [k]: Number(e.target.value) })} aria-valuetext={String(d[k])} />
+                <output className="num" htmlFor={`st-wn-${k}`}>{d[k]}</output>
+              </div>
+              <span className="hint">{hint}</span>
+            </div>
+          ))}
+        </div>
+        <button type="button" className="btn st-add" onClick={() => setDraft({ priority: 1, length: 1, waiting: 0.5, owned: 1, price: 0.5 })}>
+          Reset to defaults
+        </button>
+      </div>
+    </Section>
+  );
+}
+
 export function BandsSection({ s }: { s: Settings }) {
   const src = { bands: s.scoreBands.map((b) => ({ label: b.label, from: String(b.fromScore) })), eras: s.releaseEras.map(String) };
   const draft = useDraft(src);

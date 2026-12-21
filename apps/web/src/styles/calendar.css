@@ -217,3 +217,17 @@ html[data-style="midnight"] .gc-stat dd { font-stretch: normal; letter-spacing: 
 .gc-day-h { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); flex-wrap: wrap; }
 .gc-day-h h3 { margin: 0; font-size: var(--fs-h3); font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { .cal-cell, .cal-cell:hover { transition: none; filter: none; } }
+
+/* The week summary card (a click on a week total in the month grid) */
+.cal-wkcard { display: grid; gap: var(--s-4); }
+.cal-wkcard h2 { margin: 0; font: 600 var(--fs-h2)/1.2 var(--display); font-stretch: 78%; word-spacing: var(--display-ws); }
+html[data-style="midnight"] .cal-wkcard h2 { font-stretch: normal; letter-spacing: -.01em; }
+.cal-wk-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-3); margin: 0; }
+.cal-wk-stats dt { color: var(--text2); font-size: var(--fs-xs); }
+.cal-wk-stats dd { margin: 2px 0 0; font: 600 var(--fs-h3, 18px)/1.2 var(--ui); }
+.cal-wk-games, .cal-wk-ach { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-1); font-size: var(--fs-ui); }
+.cal-wk-games li { display: flex; justify-content: space-between; gap: var(--s-3); align-items: baseline; }
+.cal-wk-games .rowlink { text-align: left; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cal-wk-h3 { margin: 0; font-size: var(--fs-ui); font-weight: 600; }
+.cal-wk-ach li { display: flex; gap: var(--s-2); align-items: center; color: var(--text2); min-width: 0; }
+.cal-wk-ach li span:not(.sub) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

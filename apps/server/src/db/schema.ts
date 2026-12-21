@@ -438,7 +438,7 @@ export const notifications = pgTable(
     channels: text("channels").array().notNull().default(sql`'{}'::text[]`),
   },
   (t) => [
-    check("notifications_kind_chk", inList("kind", ["price_drop", "release", "test", "backup"])),
+    check("notifications_kind_chk", inList("kind", ["price_drop", "release", "test", "backup", "stale", "digest"])),
     index("notifications_read_created_idx").on(t.readAt, t.createdAt),
   ],
 );
@@ -491,8 +491,12 @@ export const users = pgTable(
     recoveryCodes: jsonb("recovery_codes").$type<string[]>(),
     /** The last accepted 30-second step, so a code can't be used twice. */
     lastTotpStep: integer("last_totp_step"),
+    /** SSO link: the provider (issuer URL), the provider's stable user id (sub) and the email it had at link time. */
+    oidcIssuer: text("oidc_issuer"),
+    oidcSubject: text("oidc_subject"),
+    oidcEmail: text("oidc_email"),
   },
-  (t) => [uniqueIndex("users_username_key_idx").on(t.usernameKey)],
+  (t) => [uniqueIndex("users_username_key_idx").on(t.usernameKey), uniqueIndex("users_oidc_subject_idx").on(t.oidcSubject)],
 );
 
 /**
