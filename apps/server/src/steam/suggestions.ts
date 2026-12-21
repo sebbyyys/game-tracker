@@ -1,6 +1,6 @@
 /**
  * Suggestions: things Steam data suggests, shown until accepted or dismissed.
- *  - start_playing: a backlog game gained play time on Steam (payload.playedMin accumulates until resolved).
+ *  - start_playing: a backlog or completed game gained play time on Steam or another tracker (payload.playedMin accumulates until resolved).
  *  - mark_complete: the story-finish achievement unlocked, or every achievement is unlocked.
  * At most one open suggestion per game and kind. A dismissed start_playing is not suggested again for 30 days;
  * a dismissed mark_complete is never suggested again for the same achievement (every-achievement: 30 days).
@@ -48,7 +48,7 @@ export async function listSuggestions(db: Db): Promise<Suggestion[]> {
         isNull(suggestions.resolvedAt),
         isNull(games.deletedAt),
         // A suggestion goes stale when the game moved on without it.
-        sql`((${suggestions.kind} = 'start_playing' and ${games.status} = 'backlog') or (${suggestions.kind} = 'mark_complete' and ${games.status} <> 'completed'))`,
+        sql`((${suggestions.kind} = 'start_playing' and ${games.status} in ('backlog', 'completed')) or (${suggestions.kind} = 'mark_complete' and ${games.status} <> 'completed'))`,
       ),
     )
     .orderBy(desc(suggestions.createdAt), desc(suggestions.id));
@@ -90,7 +90,7 @@ export async function acceptSuggestion(
     await resolve();
     return { result: { id }, activityId: null };
   }
-  if (row.g.status !== "backlog") throw new ConflictError("That game isn't in the backlog any more.");
+  if (row.g.status === "playing") throw new ConflictError("That game is already being played.");
   const payload = row.s.payload as Payload;
   const gain = Math.max(0, Math.round(payload.playedMin ?? 0));
   const parts = payload.days?.length ? payload.days : [{ date: ctx.today, minutes: gain }];

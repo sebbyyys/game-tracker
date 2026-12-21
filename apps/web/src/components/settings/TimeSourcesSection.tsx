@@ -120,7 +120,7 @@ export function TimeSourcesSection() {
       ) : (
         <>
           <p className="ts-note">
-            Linked time follows the Steam play time setting (now: {mode === "ask" ? "ask first" : mode === "auto" ? "start games automatically" : "off, except the session timer"}). A game that is completed gets nothing, so start a new run first.
+            Linked time follows the Steam play time setting (now: {mode === "ask" ? "ask first" : mode === "auto" ? "start games automatically" : "off, except the session timer"}). A completed game asks whether to continue its run or start a new one.
           </p>
 
           <h3 className="st-sub">Your sources</h3>

@@ -50,6 +50,9 @@ export interface BackupFile {
   users: JsonRow[];
   /** Platforms with an uploaded icon, for reference (added in v1.5): name, key and whether a file existed. The icon files are not in the backup (like avatars), and a restore never touches them. */
   platforms: JsonRow[];
+  /** Time sources and their keys (added in v1.6): names, links to games, kept and open time. No tokens or secrets are stored. Older backups don't have them, and restoring one leaves your sources alone. */
+  timeSources: JsonRow[];
+  timeLinks: JsonRow[];
 }
 
 export interface RestoreCounts {
@@ -127,6 +130,8 @@ export async function exportBackup(db: Db | Tx): Promise<BackupFile> {
     steamWishlistItems: wishItemRows.map(toJsonRow),
     users: (await db.select().from(schema.users).orderBy(asc(schema.users.id))).map((u) => ({ username: u.username, displayName: u.displayName, isAdmin: u.isAdmin })),
     platforms: (await db.select().from(schema.platforms).orderBy(asc(schema.platforms.id))).map((p) => ({ name: p.name, key: p.nameKey, hasIcon: p.iconPath != null })),
+    timeSources: (await db.select().from(schema.timeSources).orderBy(asc(schema.timeSources.id))).map(toJsonRow),
+    timeLinks: (await db.select().from(schema.timeLinks).orderBy(asc(schema.timeLinks.id))).map((r) => toJsonRow({ ...r, gameId: r.gameId != null && liveIds.has(r.gameId) ? r.gameId : null })),
     // A lookup item may point at a soft-deleted game, which isn't exported.
     lookupItems: lookupRows.map((r) => toJsonRow({ ...r, gameId: r.gameId != null && liveIds.has(r.gameId) ? r.gameId : null })),
   };
@@ -314,6 +319,29 @@ const wishItemRow = z.object({
   resolvedAt: ts.nullable().optional(),
 });
 
+const timeSourceRow = z.object({
+  id,
+  kind: z.enum(["prism", "playnite", "mcserver", "generic", "timer"]),
+  name: z.string().trim().min(1),
+  enabled: z.boolean(),
+  config: z.record(z.string(), z.unknown()).default({}),
+  lastReportAt: ts.nullable().optional(),
+  createdAt: optTs,
+});
+const timeLinkRow = z.object({
+  id,
+  sourceId: id,
+  externalKey: z.string().min(1),
+  displayName: z.string(),
+  gameId: id.nullable(),
+  ignored: z.boolean().default(false),
+  lastTotalMin: z.number().int().nullable().optional(),
+  openSessionAt: ts.nullable().optional(),
+  pending: z.array(z.object({ date: isoDate, minutes: z.number().int().min(1) })).max(50).default([]),
+  lastSeenAt: ts.nullable().optional(),
+  createdAt: optTs,
+});
+
 // Accounts are listed in a backup for reference. Restoring never creates, changes or removes an account or password.
 const userRow = z.object({ username: z.string(), displayName: z.string(), isAdmin: z.boolean() });
 
@@ -336,6 +364,8 @@ const backupSchema = z.object({
   steamWishlistItems: z.array(wishItemRow).default([]),
   users: z.array(userRow).default([]),
   platforms: z.array(platformRow).default([]),
+  timeSources: z.array(timeSourceRow).default([]),
+  timeLinks: z.array(timeLinkRow).default([]),
 });
 type ParsedBackup = z.output<typeof backupSchema>;
 
@@ -447,6 +477,11 @@ function checkReferences(b: ParsedBackup) {
     apps.add(w.appId);
   }
   for (const l of b.lookupItems) if (l.gameId != null && !gameIds.has(l.gameId)) throw missing("lookup item", l.id, "game", l.gameId);
+  const sourceIds = new Set(b.timeSources.map((s) => s.id));
+  for (const l of b.timeLinks) {
+    if (!sourceIds.has(l.sourceId)) throw missing("time key", l.id, "time source", l.sourceId);
+    if (l.gameId != null && !gameIds.has(l.gameId)) throw missing("time key", l.id, "game", l.gameId);
+  }
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -469,7 +504,10 @@ export async function restoreBackup(
 ): Promise<Mutation<RestoreCounts>> {
   const b = parseBackup(json);
   const settings = coerceSettings(b.settings);
+  // Backups from before time sources have no such sections: leave the sources you have as they are.
+  const hasTime = Array.isArray((json as { timeSources?: unknown }).timeSources);
   return db.transaction(async (tx) => {
+    if (hasTime) for (const t of [schema.timeLinks, schema.timeSources]) await tx.delete(t);
     // Children first; FK cascades would handle most of it, but be explicit.
     for (const t of [steamWishlistItems, pricePoints, gamePrices, schema.playSessions, completions, achievements, lookupItems, playthroughs, games, schema.settings, schema.activity]) {
       await tx.delete(t);
@@ -484,12 +522,16 @@ export async function restoreBackup(
       await insertAll(tx, gamePrices, b.gamePrices);
       await insertAll(tx, pricePoints, b.pricePoints);
       await insertAll(tx, steamWishlistItems, b.steamWishlistItems);
+      if (hasTime) {
+        await insertAll(tx, schema.timeSources, b.timeSources);
+        await insertAll(tx, schema.timeLinks, b.timeLinks);
+      }
     } catch (e) {
       const detail = e instanceof Error ? e.message.split("\n")[0] : String(e);
       throw new ValidationError(`The backup couldn't be restored because some of its data isn't valid (${detail}).`);
     }
     await tx.insert(schema.settings).values({ id: 1, data: settings });
-    await resetIdSequences(tx, [games, playthroughs, playSessions, completions, achievements, lookupItems, pricePoints, schema.activity]);
+    await resetIdSequences(tx, [games, playthroughs, playSessions, completions, achievements, lookupItems, pricePoints, schema.activity, ...(hasTime ? [schema.timeSources, schema.timeLinks] : [])]);
     const activityId = await record(tx, {
       action: "backup.restore",
       summary: `Restored backup from ${b.exportedAt}`,

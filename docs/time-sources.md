@@ -1,8 +1,8 @@
 # Time sources
 
-Play time from places other than Steam: Prism Launcher, Playnite, a Minecraft server, the session timer, or any script. It works like the Steam play time sync. Time is split across the days it was played, goes into the game's open run, and a game that isn't being played gets the Continue, New run or Ignore prompt (or starts on its own when Settings, Steam, play time is "start automatically"). Each piece is one undoable change in the activity log. Day rows are tagged with their source (Prism, Playnite, Minecraft server, Timer, Tracked) and can't be edited; log your own time on top.
+Play time from places other than Steam: Prism Launcher, Playnite, a Minecraft server, the session timer, or any script. It works like the Steam play time sync. Time is split across the days it was played, goes into the game's open run, and a game that isn't being played gets the Continue, New run or Ignore prompt (a backlog game with no earlier runs starts on its own when Settings, Steam, play time is "start automatically"). Each piece is one undoable change in the activity log. Day rows are tagged with their source (Prism, Playnite, Minecraft server, Timer, Tracked) and can't be edited; log your own time on top.
 
-Everything lives in Settings, Time sources: your sources with their last report and an On switch, the keys waiting for a game, linked keys, and copy-and-paste setup for each source.
+Sources and keys are included in backups. Everything lives in Settings, Time sources: your sources with their last report and an On switch, the keys waiting for a game, linked keys, and copy-and-paste setup for each source.
 
 ## How it works
 
@@ -19,7 +19,7 @@ A source sends reports to `POST /api/time/report` with `Authorization: Bearer <A
 - `totalMin`: the key's lifetime play time. The first report only sets the baseline, so existing hours are never added. Later reports add the difference. A lower total just resets the baseline.
 - `event`: `start` or `stop`. A stop adds the minutes since the start, split by day, at most 16 hours. Under a minute is ignored.
 - A key you haven't linked is kept (nothing is lost, up to 50 day entries) and appears under "Keys waiting for a game". Pick the game and select Link, and the kept time is added (undoable). "Ignore key" drops its reports.
-- A completed game takes nothing. Start a new run first. A disabled source is ignored. Removing a source removes its keys, not the time already added.
+- A completed game is treated like a closed run: you get the Continue or New run prompt (never started on its own, whatever the setting). Continue reopens the run and keeps the completion. The same goes for Steam's play time. A disabled source is ignored. Removing a source removes its keys, not the time already added.
 
 ## Prism Launcher
 

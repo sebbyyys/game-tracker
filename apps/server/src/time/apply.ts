@@ -3,6 +3,8 @@
  *  - playing: added to the active run (one row per day per source);
  *  - backlog (and owned, when `requireOwned`): started right away ("auto", for a game with no earlier runs) or offered as a
  *    start-playing suggestion with a continue / new run choice ("ask", or any game with runs); nothing when "off";
+ *  - completed: always the suggestion (its run is closed), never started on its own; Continue reopens the run (the
+ *    completion stays), New run starts one;
  *  - anything else: nothing.
  * Used by the Steam play time sync and the third-party time sources. Undo ops go onto `undo`.
  */
@@ -55,11 +57,11 @@ export async function applyGain(tx: Tx, o: GainInput, undo: UndoOp[]): Promise<G
     await tx.update(playthroughs).set(changes).where(eq(playthroughs.id, pt.id));
     return "session";
   }
-  if (o.game.status === "backlog" && (o.backlogOk ?? true)) {
+  if (o.game.status === "completed" || (o.game.status === "backlog" && (o.backlogOk ?? true))) {
     if (o.delta < (o.minDelta ?? 1)) return "none";
     const sc = await startContext(tx, o.game.id, o.today);
     // Auto only starts a game with no earlier runs; one with runs asks (continue or new run). A timer always starts.
-    if (o.explicit || (o.mode === "auto" && !sc.hasRuns)) {
+    if (o.game.status !== "completed" && (o.explicit || (o.mode === "auto" && !sc.hasRuns))) {
       await startFromSteam(tx, o.game.id, { today: o.today, gainMin: o.delta, steamBeforeMin: o.beforeMin, parts: o.parts, mode: o.explicit ? undefined : "new", src }, undo);
       return "started";
     }

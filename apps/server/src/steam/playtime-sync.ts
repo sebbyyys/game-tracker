@@ -78,9 +78,9 @@ export async function syncPlaytime(
       // The cache is refreshed whatever else happens (no activity of its own). When a small gain (under 10 minutes)
       // would act on this game, the minutes baseline stays put so they add up to 10 over later runs.
       const gain = g.steamPlaytimeMin == null ? 0 : o.playtimeMin - g.steamPlaytimeMin;
-      const wouldAct = mode !== "off" && (g.status === "playing" || (g.status === "backlog" && owned));
-      // Playing games take every gain; the 10-minute hold is only for the backlog auto-start / suggestion.
-      const hold = wouldAct && g.status === "backlog" && gain > 0 && gain < MIN_DELTA_MIN;
+      const wouldAct = mode !== "off" && (g.status === "playing" || g.status === "completed" || (g.status === "backlog" && owned));
+      // Playing games take every gain; the 10-minute hold is only for the backlog / completed suggestion and auto-start.
+      const hold = wouldAct && g.status !== "playing" && gain > 0 && gain < MIN_DELTA_MIN;
       await tx
         .update(games)
         .set({
