@@ -25,3 +25,24 @@
 /* Earlier scores of other runs, beside the game's score. */
 .run-hint { margin-left: var(--s-2); color: var(--text3); font-size: var(--fs-xs); font-weight: 400; }
 .rn-act .btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); width: auto; }
+/* Run header card: the cover fills the header (same treatment as Achievements by game), scrim keeps text at AA. */
+.rn { padding: 0; overflow: hidden; gap: 0; }
+.rn > :not(.rn-head) { margin-inline: var(--s-4); }
+.rn > :last-child { margin-bottom: var(--s-3); }
+.rn > .rn-stats { margin-top: var(--s-3); }
+.rn > .rn-meta, .rn > .rn-review, .rn > .rn-form, .rn > .rn-act { margin-top: var(--s-2); }
+.rn-head { position: relative; isolation: isolate; display: flex; align-items: center; gap: var(--s-3); padding: var(--s-3) var(--s-4); overflow: hidden; }
+.rn-bg { position: absolute !important; inset: 0; width: auto !important; z-index: -2; overflow: hidden; pointer-events: none; }
+.rn-bg[data-art="none"] { display: none; }
+.rn-bg img { width: 100%; height: 100%; object-fit: cover; object-position: center top; }
+.rn-head::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(90deg, var(--panel) 0%, var(--panel) 40%, color-mix(in srgb, var(--panel) 78%, transparent) 62%, color-mix(in srgb, var(--panel) 25%, transparent) 100%); }
+.rn-hbody { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--s-2); }
+.rn-ring { width: 56px; height: 56px; flex: none; }
+.rn-ring-bg { fill: color-mix(in srgb, var(--panel) 70%, transparent); stroke: var(--line2); stroke-width: 5; }
+.rn-ring-fg { fill: none; stroke: var(--h-play); stroke-width: 5; stroke-linecap: round; }
+.rn-ring-t { fill: var(--text); font: 600 12px var(--ui); }
+.rn-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: var(--s-2) var(--s-3); margin-block: 0; }
+.rn-stat dt { color: var(--text3); font-size: var(--fs-xs); }
+.rn-stat dd { margin: 0; font-weight: 600; font-size: var(--fs-ui); }
+.rn-head .rn-time { margin-left: auto; }
+@media (max-width: 520px) { .rn-head::before { background: linear-gradient(90deg, var(--panel) 0%, color-mix(in srgb, var(--panel) 85%, transparent) 100%); } }

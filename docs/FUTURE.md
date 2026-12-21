@@ -25,8 +25,6 @@ Ideas parked for later. Sizes: S (under an hour), M (a few hours), L (a day or m
 - Export runs and reviews as a Backloggd-style CSV (S)
 
 ## Runs
-- Run header card: cover background, name, result badge, dates, "21h over 18 days" and a progress ring to the run's target (S)
-- Run stats: days played, sessions, average and longest session, hours per week, longest streak, gap since last played, pace vs HowLongToBeat (M)
 - Run timeline: a bar per played day, shelve/resume marks, achievement unlocks as dots; click a day to see and edit its sessions and achievements (M)
 - Pace chart: cumulative hours against the HowLongToBeat line, with a likely finish date (M)
 - Activity patterns: favourite weekdays, and time of day for timed sessions (S)

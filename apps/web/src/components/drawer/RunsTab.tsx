@@ -1,8 +1,10 @@
 import { Pencil } from "lucide-react";
 import { useMemo, useState } from "react";
-import { buildRuns, formatDuration, type Run, type RunStatus } from "@gt/core";
+import { buildRuns, daysBetween, formatDuration, runStats, targetMinutes, type Game, type Playthrough, type Run, type RunStatus } from "@gt/core";
 import { actions, useRunAction } from "../../lib/actions.ts";
 import type { Mutation } from "../../lib/api.ts";
+import type { PlaySession } from "../../lib/types.ts";
+import { GameArt } from "../GameArt.tsx";
 import { Icon } from "../ui.tsx";
 import { EmptyState } from "../ui.tsx";
 import { ScorePicker } from "../editor/controls.tsx";
@@ -25,13 +27,35 @@ export function RunsTab({ d }: { d: DrawerData }) {
   return (
     <div className="rn-list">
       {runs.map((r) => (
-        <RunCard key={r.key} run={r} title={d.game.title} />
+        <RunCard key={r.key} run={r} game={d.game} pt={d.detail.playthroughs.find((p) => p.id === r.playthroughId) ?? null} today={d.today} />
       ))}
     </div>
   );
 }
 
-function RunCard({ run, title }: { run: Run; title: string }) {
+/** Progress ring: this run's time against the length of its target. */
+function RunRing({ frac, label }: { frac: number; label: string }) {
+  const r = 22;
+  const c = 2 * Math.PI * r;
+  return (
+    <svg className="rn-ring" viewBox="0 0 56 56" role="img" aria-label={label}>
+      <circle className="rn-ring-bg" cx="28" cy="28" r={r} />
+      <circle className="rn-ring-fg" cx="28" cy="28" r={r} strokeDasharray={`${Math.min(1, frac) * c} ${c}`} transform="rotate(-90 28 28)" />
+      <text x="28" y="32" textAnchor="middle" className="rn-ring-t">
+        {Math.round(frac * 100)}%
+      </text>
+    </svg>
+  );
+}
+
+function RunCard({ run, game, pt, today }: { run: Run; game: Game; pt: (Playthrough & { sessions: PlaySession[] }) | null; today: string }) {
+  const title = game.title;
+  const open = run.status === "playing";
+  const stats = useMemo(() => (pt ? runStats(pt.sessions, { today, open }) : null), [pt, today, open]);
+  const target = pt ? targetMinutes(pt, game) : null;
+  const frac = target && target > 0 && run.runMin != null ? run.runMin / target : null;
+  const spanEnd = run.endedOn ?? today;
+  const days = run.startedOn ? Math.max(1, daysBetween(run.startedOn, spanEnd) + 1) : null;
   const { run: act, busy } = useRunAction();
   const [renaming, setRenaming] = useState(false);
   const [name, setName] = useState(run.name ?? "");
@@ -62,6 +86,9 @@ function RunCard({ run, title }: { run: Run; title: string }) {
 
   return (
     <section className="rn" aria-label={run.label}>
+      <div className="rn-head">
+        <GameArt game={game} variant="hero" className="rn-bg" />
+        <div className="rn-hbody">
       <div className="rn-h">
         {renaming ? (
           <span className="rn-name">
@@ -103,6 +130,25 @@ function RunCard({ run, title }: { run: Run; title: string }) {
         {run.endedOn ? `, ${run.status === "playing" ? "last played" : "ended"} ${niceDate(run.endedOn)}` : ""}
         {run.clockStartMin > 0 ? <span className="sub">. Replay: {formatDuration(run.clockStartMin)} was already on the clock.</span> : null}
       </p>
+      {run.runMin && days ? (
+        <p className="rn-meta num">
+          {formatDuration(run.runMin)} over {days} {days === 1 ? "day" : "days"}
+        </p>
+      ) : null}
+        </div>
+        {frac !== null ? <RunRing frac={frac} label={`${Math.round(frac * 100)}% of the ${formatDuration(target!)} target`} /> : null}
+      </div>
+      {stats ? (
+        <dl className="rn-stats">
+          <Stat k="Days played" v={String(stats.daysPlayed)} />
+          <Stat k="Sessions" v={String(stats.sessions)} />
+          <Stat k="Average session" v={formatDuration(stats.avgSessionMin)} />
+          <Stat k="Longest session" v={formatDuration(stats.longestSessionMin)} />
+          <Stat k="Hours per week" v={stats.hoursPerWeek.toFixed(1)} />
+          <Stat k="Longest streak" v={`${stats.longestStreak} ${stats.longestStreak === 1 ? "day" : "days"}`} />
+          {stats.gapDays !== null ? <Stat k="Since last played" v={stats.gapDays === 0 ? "Today" : `${stats.gapDays} ${stats.gapDays === 1 ? "day" : "days"}`} /> : null}
+        </dl>
+      ) : null}
       {run.score !== null ? (
         <p className="rn-meta">
           <span className="rn-score num">{run.score}/10</span>
@@ -149,5 +195,14 @@ function RunCard({ run, title }: { run: Run; title: string }) {
         )}
       </div>
     </section>
+  );
+}
+
+function Stat({ k, v }: { k: string; v: string }) {
+  return (
+    <div className="rn-stat">
+      <dt>{k}</dt>
+      <dd className="num">{v}</dd>
+    </div>
   );
 }
