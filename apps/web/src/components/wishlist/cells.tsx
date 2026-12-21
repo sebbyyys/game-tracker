@@ -1,5 +1,6 @@
-import { BellRing, ExternalLink, TrendingDown } from "lucide-react";
+import { BadgeCheck, BellRing, ExternalLink, TrendingDown } from "lucide-react";
 import { Icon } from "../ui.tsx";
+import { DEAL_REASON, DEAL_SHORT, goodDeal, lowestEver } from "./deal.ts";
 import { findOffer } from "./history.ts";
 import { formatMinor, relativeTime, safeStoreUrl } from "./price.ts";
 import { atTarget, type WishlistItem } from "./queries.ts";
@@ -74,8 +75,34 @@ export function CheckedCell({ item }: { item: Pick<WishlistItem, "price" | "year
   );
 }
 
-export const LowestCell = ({ item }: { item: Pick<WishlistItem, "price"> }) =>
-  item.price.lowestMinor == null ? dash : <>{formatMinor(item.price.lowestMinor, item.price.currency)}</>;
+export const LowestCell = ({ item }: { item: Pick<WishlistItem, "price"> }) => {
+  const low = lowestEver(item.price);
+  return low == null ? dash : <>{formatMinor(low, item.price.currency)}</>;
+};
+
+/** "Good deal" and why, in words. Nothing when the rule in deal.ts doesn't hold. `short` is the table: a few words shown, the full reason for screen readers and on hover. */
+export function DealMark({ item, short = false }: { item: Pick<WishlistItem, "price" | "priceTargetMinor">; short?: boolean }) {
+  const kind = goodDeal(item);
+  if (!kind) return null;
+  return (
+    <span className="wl-deal" title={short ? DEAL_REASON[kind] : undefined}>
+      <span className="wl-deal-tag">
+        <Icon icon={BadgeCheck} size={12} />
+        Good deal
+      </span>{" "}
+      {short ? (
+        <>
+          <span className="wl-deal-why" aria-hidden="true">
+            {DEAL_SHORT[kind]}
+          </span>
+          <span className="vh">{DEAL_REASON[kind]}</span>
+        </>
+      ) : (
+        <span className="wl-deal-why">{DEAL_REASON[kind]}</span>
+      )}
+    </span>
+  );
+}
 
 /** One shown store's price and cut on a row, or a dash when that store has no offer for the game. */
 export function OfferCell({ item, store }: { item: Pick<WishlistItem, "price" | "title">; store: string }) {

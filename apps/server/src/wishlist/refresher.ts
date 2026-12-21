@@ -176,7 +176,7 @@ export class PriceRefresher {
     }
     if ((!quote || quote.currentMinor == null) && g.steamAppId != null) {
       const steam = await this.sources.steamQuote(g.steamAppId, prices.region, prices.excludedStores);
-      if (steam) quote = { ...steam, lowestMinor: quote?.lowestMinor ?? null };
+      if (steam) quote = { ...steam, lowestMinor: quote?.currency === steam.currency ? quote.lowestMinor : null };
     }
     // "Key shop prices: hide" drops key shops IsThereAnyDeal listed and skips GG.deals.
     if (!prices.showKeyshops && quote) quote = { ...quote, stores: quote.stores.filter((e) => e.kind !== "keyshop") };

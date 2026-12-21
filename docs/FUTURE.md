@@ -36,7 +36,6 @@ Ideas parked for later. Sizes: S (under an hour), M (a few hours), L (a day or m
 - Score distribution and best-of lists per year and genre (S)
 
 ## Wishlist
-- Price history chart in the drawer, lowest ever and "good deal now" (M)
 - Release calendar of upcoming launches by month (M)
 
 ## Calendar
@@ -52,7 +51,6 @@ Ideas parked for later. Sizes: S (under an hour), M (a few hours), L (a day or m
 
 ## Notifications and integrations
 - Discord status: "Playing X — run 2, 14h in" (M)
-- More Hermes API commands: "log 2h to Enshrouded", "what should I play tonight?" (S)
 
 ## Settings and data
 - One-click full export (CSV/JSON per section) and a "check my data" page for missing lengths, duplicates, odd hours (M)

@@ -52,6 +52,7 @@ const TAGS = [
   { name: "Lookup", description: LOOKUP_TAG_DESCRIPTION },
   { name: "Settings", description: "Goals, pick-score weights and lists used by the calculations." },
   { name: "Activity", description: "The change log and undo." },
+  { name: "Hermes", description: "Spoken-style commands for the assistant." },
   { name: "Data", description: "Backups, restore and imports from the spreadsheet." },
 ];
 

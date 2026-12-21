@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { changeTimes, chooseSeries, findOffer, monthTicks, niceScale, stepPath, valueAt, type HistorySeries } from "./history.ts";
+import { changeTimes, chooseSeries, findOffer, labelBaselines, monthTicks, niceScale, priceMarks, stepPath, valueAt, type HistorySeries } from "./history.ts";
 
 const s = (store: string, pts: [string, number][], kind: "retail" | "keyshop" = "retail"): HistorySeries => ({ store, kind, points: pts.map(([at, priceMinor]) => ({ at, priceMinor })) });
 const steam = s("Steam", [["2026-10-01T00:00:00Z", 1999], ["2026-11-20T00:00:00Z", 999]]);
@@ -51,4 +51,37 @@ it("findOffer matches names case-insensitively", () => {
   const o = { store: "GOG", kind: "retail" as const, priceMinor: 1, regularMinor: null, cutPct: null, url: null, source: "itad" as const };
   expect(findOffer([o], " gog ")).toBe(o);
   expect(findOffer([o], "Steam")).toBeUndefined();
+});
+
+describe("priceMarks", () => {
+  const item = { price: { currency: "GBP", currentMinor: 1749, lowestMinor: 1249 }, priceTargetMinor: 1500 };
+  it("labels the lowest price ever and your target", () => {
+    expect(priceMarks(item, "GBP").map((m) => [m.kind, m.priceMinor, m.label])).toEqual([
+      ["low", 1249, "Lowest ever £12.49"],
+      ["target", 1500, "Your target £15.00"],
+    ]);
+  });
+  it("draws today's price as the low when it is under the stored one", () => {
+    expect(priceMarks({ price: { ...item.price, currentMinor: 999 } }, "GBP")[0]?.priceMinor).toBe(999);
+  });
+  it("leaves out what isn't known, and everything in another currency", () => {
+    expect(priceMarks({ price: { ...item.price, lowestMinor: null } }, "GBP")).toEqual([]);
+    expect(priceMarks(item, "USD")).toEqual([]);
+  });
+});
+
+describe("labelBaselines", () => {
+  it("puts each label just above its line when they have room", () => {
+    expect(labelBaselines([100, 40], 160)).toEqual([95, 35]);
+  });
+  it("splits two close labels above and below, whichever order they come in", () => {
+    expect(labelBaselines([100, 96], 160)).toEqual([114, 91]);
+    expect(labelBaselines([96, 100], 160)).toEqual([91, 114]);
+    expect(labelBaselines([100, 100], 160)).toEqual([114, 95]);
+  });
+  it("stacks both above when there is no room under the lower line", () => {
+    const [lower, upper] = labelBaselines([158, 154], 160);
+    expect(lower).toBe(153);
+    expect(upper).toBe(139);
+  });
 });

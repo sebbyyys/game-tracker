@@ -16,7 +16,7 @@ export const apiError = (code: string, message: string, details?: unknown): ApiE
 });
 
 export function onError(err: Error, c: Context) {
-  if (isServiceError(err)) return c.json(apiError(err.code, err.message), err.status);
+  if (isServiceError(err)) return c.json(apiError(err.code, err.message, err.details), err.status);
   if (err instanceof SeedParseError) return c.json(apiError("validation", err.message), 400);
   if (err instanceof HTTPException) {
     const status = err.status;
