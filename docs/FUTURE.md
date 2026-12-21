@@ -35,7 +35,6 @@ Ideas parked for later. Sizes: S (under an hour), M (a few hours), L (a day or m
 
 ## Dashboard and Wrapped
 - Dashboard with more impact: a hero for the pinned game (full cover, run progress, last session), this week vs last week, streaks, a small heatmap of the year, recent achievements and the next likely finish, in a clearer layout for both styles (M–L)
-- Wrapped / year at a glance rework: a story-style sequence of full-screen cards (total hours, top games by hours, busiest month and day, runs finished, replays, rarest achievement, longest session, best-scored game, genres and platforms), month-by-month strip, comparison with last year, and a shareable summary image (L)
 
 ## Backlog
 - "What next" ranking from priority, length, time waiting and price/ownership (M)

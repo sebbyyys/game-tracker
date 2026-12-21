@@ -86,6 +86,13 @@ const WrappedModel = z
       unlocked: z.number().int(),
       rarest: z.object({ name: z.string(), gameId: z.number().int(), title: z.string(), rarityPct: z.number() }).nullable(),
     }),
+    runs: z.object({
+      replays: z.number().int(),
+      longest: z.object({ gameId: z.number().int(), title: z.string(), days: z.number().int() }).nullable(),
+      dropped: z.number().int(),
+      shelved: z.number().int(),
+    }),
+    busiestWeek: z.object({ from: z.string().openapi({ format: "date" }), minutes: z.number().int() }).nullable(),
     backlog: z.object({ added: z.number().int(), finishedFromBacklog: z.number().int() }),
   })
   .openapi("Wrapped");

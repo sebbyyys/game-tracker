@@ -1,10 +1,11 @@
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
-import { ChevronLeft, ChevronRight, Download } from "lucide-react";
-import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { ChevronLeft, ChevronRight, Download, Play } from "lucide-react";
+import { useCallback, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { formatDuration, formatNumber } from "@gt/core";
 import type { Wrapped, WrappedCompletion } from "@gt/core";
 import { MonthBars, type MonthBar } from "../components/charts/index.ts";
 import { GameArt, type ArtGame } from "../components/GameArt.tsx";
+import { Story } from "../components/wrapped/Story.tsx";
 import { Reveal } from "../components/wrapped/Reveal.tsx";
 import { WBars } from "../components/wrapped/WBars.tsx";
 import { downloadShareCard } from "../components/wrapped/shareCard.ts";
@@ -31,7 +32,7 @@ export function WrappedPage() {
   const year = search.year ?? yearsQ.data?.current;
   if (yearsQ.isError) return <ErrorState error={yearsQ.error} retry={() => void yearsQ.refetch()} />;
   if (year === undefined || !yearsQ.data) return <WrappedSkeleton />;
-  return <WrappedYear year={year} years={yearsQ.data.years} current={yearsQ.data.current} />;
+  return <WrappedYear key={year} year={year} years={yearsQ.data.years} current={yearsQ.data.current} />;
 }
 
 function WrappedSkeleton() {
@@ -48,9 +49,20 @@ function WrappedSkeleton() {
 function WrappedYear({ year, years, current }: { year: number; years: number[]; current: number }) {
   const q = useWrapped(year);
   const empty = q.data?.empty === true;
+  const [story, setStory] = useState(true);
+  const action =
+    q.data && !q.data.empty ? (
+      <>
+        <button type="button" className="btn" onClick={() => setStory(true)}>
+          <Icon icon={Play} />
+          Play the story
+        </button>
+        <ShareButton w={q.data} />
+      </>
+    ) : null;
   return (
     <div className="wr">
-      <YearHead year={year} years={years} current={current} compact={empty || !years.includes(year)} action={q.data && !q.data.empty ? <ShareButton w={q.data} /> : null} />
+      <YearHead year={year} years={years} current={current} compact={empty || !years.includes(year)} action={action} />
       {q.isPending ? (
         <Panel><Skeleton rows={4} height={28} /></Panel>
       ) : q.isError ? (
@@ -62,7 +74,7 @@ function WrappedYear({ year, years, current }: { year: number; years: number[]; 
           </EmptyState>
         </Panel>
       ) : (
-        <WrappedBody w={q.data} current={current} />
+        <WrappedBody w={q.data} current={current} story={story} onCloseStory={() => setStory(false)} />
       )}
     </div>
   );
@@ -142,13 +154,14 @@ function Big({ to, format, caption, children }: { to: number; format?: (n: numbe
   );
 }
 
-function WrappedBody({ w, current }: { w: Wrapped; current: number }) {
+function WrappedBody({ w, current, story, onCloseStory }: { w: Wrapped; current: number; story: boolean; onCloseStory: () => void }) {
   const idx = useGameIndex();
   const art = useMemo(() => new Map((idx.data ?? []).map((g) => [g.id, g])), [idx.data]);
-  const gameOf = (id: number, title: string): ArtGame => art.get(id) ?? { id, title };
+  const gameOf = useCallback((id: number, title: string): ArtGame => art.get(id) ?? { id, title }, [art]);
   const s = w.sessions;
   return (
     <>
+      {story ? <Story w={w} gameOf={gameOf} onClose={onCloseStory} /> : null}
       <Finished w={w} />
       <Hours w={w} />
       <TopGames w={w} gameOf={gameOf} />

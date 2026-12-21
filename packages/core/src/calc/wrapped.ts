@@ -3,7 +3,7 @@
  * achievements and the backlog. Sessions only exist from when you started logging time in this app, so the
  * time-based parts say how many days they cover rather than pretending to be complete.
  */
-import { daysBetween, monthOf, yearOf } from "../dates.ts";
+import { addDays, daysBetween, monthOf, yearOf } from "../dates.ts";
 import type { Settings, TrackerData } from "../types.ts";
 
 
@@ -65,6 +65,15 @@ export interface Wrapped {
   busiestMonth: number | null;
   platforms: { name: string; count: number }[];
   genres: { name: string; count: number }[];
+  /** Replays (a game finished again after an earlier finish), the longest run that ended this year, and runs set aside. */
+  runs: {
+    replays: number;
+    longest: { gameId: number; title: string; days: number } | null;
+    dropped: number;
+    shelved: number;
+  };
+  /** Busiest Monday-to-Sunday week of logged sessions. */
+  busiestWeek: { from: string; minutes: number } | null;
   achievements: { unlocked: number; rarest: { name: string; gameId: number; title: string; rarityPct: number } | null };
   backlog: { added: number; finishedFromBacklog: number };
 }
@@ -145,6 +154,37 @@ export function computeWrapped(data: TrackerData, sessions: readonly SessionReco
   const completedPlayedMin = completions.reduce((s, c) => s + (c.playedMin ?? 0), 0);
   const sessionMinutes = yearSessions.reduce((s, x) => s + x.minutes, 0);
 
+  // Runs: closed playthroughs that ended this year (finished, dropped or shelved), and replays.
+  const endOf = (p: TrackerData["playthroughs"][number]) =>
+    p.endedOn ?? data.completions.find((c) => c.playthroughId === p.id)?.completedOn ?? null;
+  let longest: Wrapped["runs"]["longest"] = null;
+  let dropped = 0;
+  let shelved = 0;
+  for (const p of data.playthroughs) {
+    const end = endOf(p);
+    if (!end || !inYear(end) || !games.has(p.gameId)) continue;
+    if (p.result === "dropped") dropped++;
+    else if (p.result === "shelved") shelved++;
+    if (p.startedOn) {
+      const d = daysBetween(p.startedOn, end) + 1;
+      if (d > 0 && (!longest || d > longest.days)) longest = { gameId: p.gameId, title: games.get(p.gameId)!.title, days: d };
+    }
+  }
+  const replays = data.completions.filter(
+    (c) => games.has(c.gameId) && inYear(c.completedOn) && data.completions.some((o) => o.id !== c.id && o.gameId === c.gameId && (o.completedOn < c.completedOn || (o.completedOn === c.completedOn && o.id < c.id))),
+  ).length;
+
+  // Busiest week (Monday start)
+  const weekMin = new Map<string, number>();
+  for (const [date, minutes] of byDay) {
+    const from = addDays(date, -weekday(date));
+    weekMin.set(from, (weekMin.get(from) ?? 0) + minutes);
+  }
+  let busiestWeek: Wrapped["busiestWeek"] = null;
+  for (const [from, minutes] of weekMin) {
+    if (!busiestWeek || minutes > busiestWeek.minutes || (minutes === busiestWeek.minutes && from < busiestWeek.from)) busiestWeek = { from, minutes };
+  }
+
   return {
     year,
     empty: completions.length === 0 && yearSessions.length === 0 && unlocked.length === 0,
@@ -171,6 +211,8 @@ export function computeWrapped(data: TrackerData, sessions: readonly SessionReco
     busiestMonth,
     platforms: counts(completions.map((c) => c.platform)),
     genres: counts(completions.map((c) => games.get(c.gameId)!.genre)),
+    runs: { replays, longest, dropped, shelved },
+    busiestWeek,
     achievements: { unlocked: unlocked.length, rarest },
     backlog: { added: addedToBacklog, finishedFromBacklog },
   };
