@@ -9,6 +9,12 @@ const bool = z
   .optional()
   .transform((v) => v != null && ["1", "true", "yes", "on"].includes(v.trim().toLowerCase()));
 
+/** Comma-separated list; entries are trimmed and empty ones dropped. */
+const list = z
+  .string()
+  .optional()
+  .transform((v) => (v ?? "").split(",").map((x) => x.trim()).filter(Boolean));
+
 const DB_URL_REQUIRED = "DATABASE_URL is required, e.g. postgres://game_tracker:secret@192.168.1.10:5432/game_tracker";
 
 const envSchema = z
@@ -42,6 +48,22 @@ const envSchema = z
     APP_URL: z.string().trim().optional(),
     /** A Minecraft server's stats folder (world/stats), mounted read-only; its players' play time is read hourly. Empty means off. */
     MC_STATS_DIR: z.string().trim().optional(),
+    /** SSO (OpenID Connect): Pocket ID, Authelia, Authentik, Keycloak. Off unless OIDC_ISSUER and OIDC_CLIENT_ID are set. See docs/configuration.md. */
+    OIDC_ISSUER: z.string().trim().optional(),
+    OIDC_CLIENT_ID: z.string().trim().optional(),
+    OIDC_CLIENT_SECRET: z.string().optional(),
+    OIDC_REDIRECT_URL: z.string().trim().optional(),
+    OIDC_LABEL: z.string().trim().max(60).default("Sign in with SSO"),
+    OIDC_ALLOWED_EMAILS: list,
+    OIDC_ALLOWED_GROUPS: list,
+    OIDC_SCOPES: z.string().trim().default("openid profile email groups"),
+    /** off hides the password form and refuses password sign-in, but only while OIDC is configured. */
+    PASSWORD_LOGIN: z
+      .string()
+      .default("on")
+      .transform((v) => v.trim().toLowerCase())
+      .refine((v) => ["on", "off", "true", "false", "1", "0", "yes", "no"].includes(v), "PASSWORD_LOGIN must be on or off")
+      .transform((v) => ["on", "true", "1", "yes"].includes(v)),
     TRUST_PROXY: bool,
     COOKIE_SECURE: z.enum(["auto", "true", "false"]).default("auto"),
     BASE_PATH: z
@@ -69,6 +91,12 @@ const envSchema = z
   .superRefine((e, ctx) => {
     if (e.API_TOKEN !== undefined && e.API_TOKEN.length > 0 && e.API_TOKEN.length < 16) {
       ctx.addIssue({ code: "custom", path: ["API_TOKEN"], message: "API_TOKEN must be at least 16 characters (try: openssl rand -hex 32)." });
+    }
+    if (Boolean(e.OIDC_ISSUER) !== Boolean(e.OIDC_CLIENT_ID)) {
+      ctx.addIssue({ code: "custom", path: ["OIDC_ISSUER"], message: "SSO needs both OIDC_ISSUER and OIDC_CLIENT_ID (or neither)." });
+    }
+    for (const k of ["OIDC_ISSUER", "OIDC_REDIRECT_URL"] as const) {
+      if (e[k] && !/^https?:\/\//i.test(e[k]!)) ctx.addIssue({ code: "custom", path: [k], message: `${k} must be a web address starting with https:// (or http:// on a private network).` });
     }
     try {
       new Intl.DateTimeFormat("en-GB", { timeZone: e.TZ });

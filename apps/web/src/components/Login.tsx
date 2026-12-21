@@ -1,13 +1,35 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { BrandMark } from "./BrandMark.tsx";
-import { api } from "../lib/api.ts";
-import { keys } from "../lib/queries.ts";
+import { api, BASE } from "../lib/api.ts";
+import { keys, useAuthStatus } from "../lib/queries.ts";
 import { Button } from "./ui.tsx";
 import "../styles/profile.css";
 
+const SSO_FAILED = "Sign-in failed. Try again or use your password.";
+
+/** The single sign-on button: a plain link, because the provider's page takes over the whole window. */
+function SsoButton({ label, primary }: { label: string; primary: boolean }) {
+  return (
+    <a className={`btn ${primary ? "primary" : ""} lg w-full mt-2`} href={`${BASE}/api/auth/oidc/login`}>
+      {label}
+    </a>
+  );
+}
+
 export function Login() {
   const qc = useQueryClient();
+  const status = useAuthStatus().data;
+  const sso = status?.oidc ?? null;
+  const passwordLogin = status?.passwordLogin !== false;
+  /** The server sends us back with ?sso=failed when single sign-on was refused (the reason is in its log only). */
+  const [ssoFailed] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("sso") === "failed");
+  useEffect(() => {
+    if (!ssoFailed) return;
+    const u = new URL(window.location.href);
+    u.searchParams.delete("sso");
+    window.history.replaceState(null, "", u);
+  }, [ssoFailed]);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -62,6 +84,19 @@ export function Login() {
       </div>
     );
   }
+  if (!passwordLogin) {
+    return (
+      <div className="login">
+        <div className="pn">
+          <BrandMark size={48} />
+          <h1>Game Tracker</h1>
+          <p>Sign in to continue.</p>
+          {ssoFailed ? <span className="hint bad" role="alert">{SSO_FAILED}</span> : null}
+          {sso ? <SsoButton label={sso.label} primary /> : null}
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="login">
       <form
@@ -95,12 +130,18 @@ export function Login() {
           <label htmlFor="pw">Password</label>
           <input id="pw" className="inp" type="password" autoComplete="current-password" name="password" value={password} onChange={(e) => setPassword(e.target.value)} aria-invalid={error ? true : undefined} aria-describedby="pw-h" />
           <span id="pw-h" className="hint bad" role="alert">
-            {error}
+            {error ?? (ssoFailed ? SSO_FAILED : null)}
           </span>
         </div>
         <Button type="submit" variant="primary" size="lg" className="w-full mt-2" disabled={busy || !password || !username.trim()}>
           {busy ? "Signing in…" : "Sign in"}
         </Button>
+        {sso ? (
+          <>
+            <p className="login-or">or</p>
+            <SsoButton label={sso.label} primary={false} />
+          </>
+        ) : null}
       </form>
     </div>
   );

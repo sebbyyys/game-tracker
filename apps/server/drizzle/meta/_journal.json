@@ -162,6 +162,13 @@
       "when": 1797862702480,
       "tag": "0022_totp",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797879208449,
+      "tag": "0023_oidc",
+      "breakpoints": true
     }
   ]
 }

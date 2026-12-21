@@ -164,6 +164,10 @@ export interface SessionUser {
 
 export interface AuthStatus {
   authMode: "password" | "none";
+  /** False when the password form is turned off (PASSWORD_LOGIN=off with SSO configured). */
+  passwordLogin: boolean;
+  /** Set when SSO is configured: the sign-in button's text. */
+  oidc: { label: string } | null;
   signedIn: boolean;
   user: SessionUser | null;
   version: string;
@@ -184,6 +188,8 @@ export interface Profile extends SessionUser {
   hasPassword: boolean;
   totpEnabled: boolean;
   recoveryCodesLeft: number;
+  /** The single sign-on account linked to this account, or null. */
+  oidc: { issuer: string; email: string | null } | null;
   sessions: ProfileSession[];
 }
 

@@ -10,6 +10,7 @@ import { onError, validationHook, apiError } from "./http/errors.ts";
 import { registerAchievementsRoutes } from "./routes/achievements.ts";
 import { registerActivityRoutes } from "./routes/activity.ts";
 import { registerAuthRoutes } from "./routes/auth.ts";
+import { registerOidcRoutes } from "./routes/oidc.ts";
 import { registerCalendarRoutes } from "./routes/calendar.ts";
 import { registerDataRoutes } from "./routes/data.ts";
 import { registerImportTemplateRoutes } from "./import/template.ts";
@@ -94,6 +95,7 @@ export function createApp(given: AppDeps) {
   });
 
   registerAuthRoutes(api);
+  registerOidcRoutes(api);
   registerProfileRoutes(api);
   registerPlatformRoutes(api);
   registerGamesRoutes(api);
