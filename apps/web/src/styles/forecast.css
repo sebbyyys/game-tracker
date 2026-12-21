@@ -27,7 +27,6 @@ html[data-style="midnight"] .fc-big { font-stretch: normal; letter-spacing: -.01
 
 /* On a phone the games scroll sideways, like the Up next strip, so the card stays short. */
 @media (max-width: 760px) {
-  .fc { margin-inline: var(--gutter); }
   .fc-fits { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: min(82%, 260px); overflow-x: auto; scroll-snap-type: x proximity; }
   .pn.fc, html[data-style] .pn.fc { padding-inline: var(--s-3); }
   .fc-wait { min-height: 66px; }
