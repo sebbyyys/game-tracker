@@ -17,7 +17,7 @@ import {
   PAGE_STATUS, buildAchievementMenu, buildAreaMenu, buildBulkMenu, buildGameMenu, externalLinks, focusable, type AchInfo, type GameInfo, type MenuEntry, type MenuItem,
 } from "../../lib/contextmenu.ts";
 import { getPinned, setPinned } from "../../lib/pin.ts";
-import { keys } from "../../lib/queries.ts";
+import { keys, queryOptions } from "../../lib/queries.ts";
 import { useTimer, useTimerActions } from "../../lib/time.ts";
 import type { Game, GameDetail, Playthrough } from "../../lib/types.ts";
 import { toast } from "../../lib/undo.ts";
@@ -31,7 +31,7 @@ const ICONS: Record<string, LucideIcon> = {
 
 type Source =
   | { kind: "game"; game: Game; playthrough: Playthrough | null }
-  | { kind: "bulk"; ids: number[] }
+  | { kind: "bulk"; ids: number[]; titles: string[] }
   | { kind: "ach"; ach: AchInfo }
   | { kind: "area" }
   | { kind: "error" };
@@ -130,7 +130,12 @@ export function ContextMenuHost() {
         if (row.classList.contains("is-sel")) {
           const ids = [...new Set([...document.querySelectorAll<HTMLElement>(`${GAME_SEL}.is-sel`)].map((r) => Number(r.dataset.gameId)))];
           if (ids.length > 1) {
-            show({ ...base, label: `${ids.length} games`, items: buildBulkMenu(ids.length), src: { kind: "bulk", ids } });
+            // Titles are looked up before the menu shows, so "Copy titles" can write to the clipboard straight from its tap.
+            const index = await qc.fetchQuery(queryOptions.gameIndex()).catch(() => []);
+            if (mine !== seq.current) return;
+            const byId = new Map(index.map((g) => [g.id, g.title]));
+            const titles = ids.flatMap((i) => byId.get(i) ?? []);
+            show({ ...base, label: `${ids.length} games`, items: buildBulkMenu(ids.length), src: { kind: "bulk", ids, titles } });
             return;
           }
         }
@@ -289,8 +294,8 @@ export function ContextMenuHost() {
       if (src.kind === "bulk") {
         if (id === "bulk:delete") return setDeleting({ ids, title: n });
         if (id === "bulk:copy") {
-          const titles = ids.map((i) => (qc.getQueryData<GameDetail>(keys.game(i))?.game.title) ?? document.querySelector(`[data-game-id="${i}"]`)?.getAttribute("aria-label") ?? "").filter(Boolean);
-          return void ((await copyText(titles.join("\n"))) ? toast(`Copied ${titles.length} titles.`) : toast("Couldn't copy.", { tone: "error" }));
+          const { titles } = src;
+          return void (titles.length && (await copyText(titles.join("\n"))) ? toast(`Copied ${titles.length} titles.`) : toast("Couldn't copy.", { tone: "error" }));
         }
         if (id.startsWith("bulk:priority:")) {
           const v = id.slice("bulk:priority:".length);
