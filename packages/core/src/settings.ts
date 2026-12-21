@@ -27,6 +27,7 @@ export const DEFAULT_SETTINGS: Settings = {
   details: { autoFill: true },
   steam: { playtimeSync: "ask", wishlistSync: "ask" },
   playing: { showTimeLeft: true, pinnedGameId: null },
+  goals: {},
 };
 
 /** Steam wishlist sync mode. Older settings stored a boolean: true meant "auto", false meant "off". */
@@ -71,6 +72,14 @@ export const settingsSchema = z
     playing: z
       .object({ showTimeLeft: z.boolean().default(true), pinnedGameId: z.number().int().positive().nullable().default(null) })
       .default({ showTimeLeft: true, pinnedGameId: null }),
+    goals: z
+      .object({
+        weekHours: z.number().finite().gt(0).max(168).nullable().optional(),
+        monthHours: z.number().finite().gt(0).max(744).nullable().optional(),
+        monthAchievements: z.number().int().min(1).max(10000).nullable().optional(),
+        monthGames: z.number().int().min(1).max(100).nullable().optional(),
+      })
+      .default({}),
   })
   .transform((s) => normalizeSettings(s));
 

@@ -18,7 +18,6 @@ Ideas parked for later. Sizes: S (under an hour), M (a few hours), L (a day or m
 - Stale nudge: "still playing X?" via ntfy/Discord after N idle days, with Shelve/Drop links (S)
 
 ## Achievements
-- Monthly achievement goals with a progress ring on the Dashboard (S)
 - RetroAchievements sync (official API, free key) (M)
 
 ## Data and safety
@@ -53,7 +52,7 @@ Ideas parked for later. Sizes: S (under an hour), M (a few hours), L (a day or m
 
 ## Calendar
 - Week summary card on click: hours, games, achievements (S)
-- Play goals (hours a week, a game a month) with progress on the calendar (M)
+- Goal progress on the calendar: mark days or weeks that hit the weekly hours goal (S)
 
 ## Game drawer
 - One combined timeline: added, started, runs, sessions, achievements, completions, price changes (M)

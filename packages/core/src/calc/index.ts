@@ -5,6 +5,7 @@ export * from "./run-stats.ts";
 export * from "./completed.ts";
 export * from "./achievements.ts";
 export * from "./dashboard.ts";
+export * from "./goals.ts";
 export * from "./pick.ts";
 export * from "./wrapped.ts";
 export * from "./charts.ts";

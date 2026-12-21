@@ -1,0 +1,15 @@
+/* Goal panel: editor popover and the extra goal rows (components/dashboard/ExtraGoals.tsx). */
+.goal-edit { display: flex; flex-direction: column; gap: 10px; padding: 10px; width: min(300px, calc(100vw - 32px)); }
+.goal-field label { display: block; font-size: var(--fs-xs); color: var(--text2); margin-bottom: 4px; }
+.goal-field-row { display: flex; gap: 6px; align-items: center; }
+.goal-field-row .inp { flex: 1; min-width: 0; }
+.goal-add { display: flex; flex-direction: column; border-top: 1px solid var(--line2); padding-top: 8px; }
+.goal-add .lbl { font-size: var(--fs-xs); color: var(--text2); margin-bottom: 2px; }
+.goal-add .opt { display: flex; align-items: center; gap: 8px; }
+.goal-add .opt svg.i { width: 14px; height: 14px; }
+.xgoals { list-style: none; margin: 14px 0 0; padding: 12px 0 0; border-top: 1px solid var(--line2); display: grid; gap: 10px; }
+.xg-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; font-size: 13px; color: var(--text2); }
+.xg-head b { color: var(--text); font-weight: 600; }
+.xg-bar { height: 8px; border-radius: var(--r-sm); background: var(--track); margin-top: 5px; overflow: hidden; }
+.xg-bar > span { display: block; height: 100%; background: var(--seg); border-radius: inherit; }
+.xg-bar > span[data-done] { background: var(--seg-cur); }
