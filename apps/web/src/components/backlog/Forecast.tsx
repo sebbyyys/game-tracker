@@ -10,11 +10,12 @@ import "../../styles/up-next.css";
 import "../../styles/forecast.css";
 
 const KEY = "gt.backlog.forecast";
+/** Closed unless you opened it before: the list below is what the page is for. */
 const readOpen = () => {
   try {
-    return localStorage.getItem(KEY) !== "closed";
+    return localStorage.getItem(KEY) === "open";
   } catch {
-    return true;
+    return false;
   }
 };
 const dayMonth = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
@@ -34,7 +35,7 @@ export function Forecast({ rows, onStart, onOpen }: { rows: Row[]; onStart: (g: 
   const pace = stats?.pace;
   if (owned.length === 0 || query.isError || (stats && !pace)) return null;
   // Holds the card's place while the figures load, so the list below doesn't jump under the pointer.
-  if (!stats || !pace) return <div className={`pn fc fc-wait${open ? "" : " shut"}`} aria-hidden="true" />;
+  if (!stats || !pace) return <div className={`pn fc fc-wait${open ? " open" : ""}`} aria-hidden="true" />;
 
   const perWeek = tried ?? pace.minPerWeek;
   const backlogMin = stats.tiles.ownedBacklog.mainMin;

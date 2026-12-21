@@ -51,6 +51,13 @@ test("the forecast card: date, what-if, what fits, collapse, and the same figure
     await page.goto("backlog");
     const card = page.getByRole("region", { name: "Backlog forecast" });
     const big = card.locator(".fc-big");
+    const toggle = card.getByRole("button", { name: "Forecast" });
+
+    // Closed by default: one line with the answer.
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(card).toContainText(/You'd clear your backlog in about \d+ years\./);
+    await expect(big).toHaveCount(0);
+    await toggle.click();
     await expect(big).toHaveText(/^About \d+ years$/);
     const atOneHour = (await big.textContent())!;
     await expect(card.locator(".fc-text").first()).toContainText("At 1h a week, your average over the last 8 full weeks.");
@@ -86,16 +93,16 @@ test("the forecast card: date, what-if, what fits, collapse, and the same figure
     await expect(dialog).toBeVisible();
     await dialog.getByRole("button", { name: "Cancel" }).click();
 
-    // Collapsed stays collapsed after a reload.
-    const toggle = card.getByRole("button", { name: "Forecast" });
+    // Your choice wins after a reload, open or closed.
+    await page.reload();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect(fits).toBeVisible();
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
     await expect(card).toContainText("You'd clear your backlog by ");
     await page.reload();
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
     await expect(fits).toHaveCount(0);
-    await toggle.click();
-    await expect(fits).toBeVisible();
   } finally {
     await page.unrouteAll({ behavior: "ignoreErrors" });
     await page.request.delete(`api/games/${id}`, { headers: H });
