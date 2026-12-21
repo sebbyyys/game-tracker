@@ -46,3 +46,28 @@
 .rn-stat dd { margin: 0; font-weight: 600; font-size: var(--fs-ui); }
 .rn-head .rn-time { margin-left: auto; }
 @media (max-width: 520px) { .rn-head::before { background: linear-gradient(90deg, var(--panel) 0%, color-mix(in srgb, var(--panel) 85%, transparent) 100%); } }
+/* Run timeline: a bar per day, mood colour, achievement dots above, shelve/resume flags. */
+.rt { --mood: var(--h-play); display: flex; flex-direction: column; gap: var(--s-1); }
+.rt-read { margin: 0; color: var(--text2); font-size: var(--fs-ui); min-height: 1.3em; }
+.rt-scroll { overflow-x: auto; padding-bottom: 2px; border-radius: var(--r-sm); }
+.rt-scroll:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.rt-inner { min-width: max-content; }
+.rt-cols { display: flex; align-items: flex-end; gap: 2px; border-bottom: 1px solid var(--line2); }
+.rt-day { all: unset; box-sizing: border-box; cursor: pointer; width: 14px; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; position: relative; padding-top: 2px; border-radius: 3px; }
+.rt-day:hover, .rt-day.on { background: color-mix(in srgb, var(--mood) 14%, transparent); }
+.rt-day:focus-visible { outline: 2px solid var(--focus); }
+.rt-bar { width: 10px; border-radius: 3px 3px 0 0; background: var(--mood); }
+.rt-day.none .rt-bar { background: var(--line2); }
+.rt-dots { display: flex; flex-direction: column; gap: 2px; min-height: 0; }
+.rt-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--h-goal); }
+.rt-flag { height: 22px; width: 0; position: relative; }
+.rt-flag[data-has]::before { content: ""; position: absolute; left: 0; bottom: 0; width: 1px; height: 22px; background: var(--text3); }
+.rt-flag em { position: absolute; left: 3px; top: 0; font: 500 var(--fs-xs)/1 var(--ui); font-style: normal; color: var(--text2); white-space: nowrap; background: var(--panel); padding: 0 2px; }
+.rt-ends { display: flex; justify-content: space-between; color: var(--text3); font-size: var(--fs-xs); }
+.rt-list { border-top: 1px solid var(--line); padding-top: var(--s-2); display: grid; gap: var(--s-1); }
+.rt-list h4 { margin: 0; font-size: var(--fs-ui); font-weight: 600; }
+.rt-list ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; font-size: var(--fs-ui); }
+.rt-list li { display: flex; gap: var(--s-2); align-items: baseline; }
+.rt-list li span { color: var(--text2); }
+.rt-un li { align-items: center; color: var(--text2); }
+.rn > .rt { margin-top: var(--s-3); }

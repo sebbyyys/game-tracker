@@ -24,7 +24,6 @@ Ideas parked for later. Sizes: S (under an hour), M (a few hours), L (a day or m
 - Export runs and reviews as a Backloggd-style CSV (S)
 
 ## Runs
-- Run timeline: a bar per played day, shelve/resume marks, achievement unlocks as dots; click a day to see and edit its sessions and achievements (M)
 - Pace chart: cumulative hours against the HowLongToBeat line, with a likely finish date (M)
 - Activity patterns: favourite weekdays, and time of day for timed sessions (S)
 - Run vs run comparison: hours, days taken, score, achievements side by side; score and review history across runs (M)
@@ -34,7 +33,6 @@ Ideas parked for later. Sizes: S (under an hour), M (a few hours), L (a day or m
 - Share card: an image summing up a finished run (M)
 
 ## Dashboard and Wrapped
-- Dashboard with more impact: a hero for the pinned game (full cover, run progress, last session), this week vs last week, streaks, a small heatmap of the year, recent achievements and the next likely finish, in a clearer layout for both styles (M–L)
 
 ## Backlog
 - "What next" ranking from priority, length, time waiting and price/ownership (M)

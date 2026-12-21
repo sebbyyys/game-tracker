@@ -3,12 +3,13 @@ import { useMemo, useState } from "react";
 import { buildRuns, daysBetween, formatDuration, runStats, targetMinutes, type Game, type Playthrough, type Run, type RunStatus } from "@gt/core";
 import { actions, useRunAction } from "../../lib/actions.ts";
 import type { Mutation } from "../../lib/api.ts";
-import type { PlaySession } from "../../lib/types.ts";
+import type { Achievement, PlaySession } from "../../lib/types.ts";
 import { GameArt } from "../GameArt.tsx";
 import { Icon } from "../ui.tsx";
 import { EmptyState } from "../ui.tsx";
 import { ScorePicker } from "../editor/controls.tsx";
 import "../../styles/runs.css";
+import { RunTimeline } from "./RunTimeline.tsx";
 import { emptyToNull, niceDate, type DrawerData } from "./shared.tsx";
 
 export const RUN_STATUS_LABEL: Record<RunStatus, string> = {
@@ -27,7 +28,7 @@ export function RunsTab({ d }: { d: DrawerData }) {
   return (
     <div className="rn-list">
       {runs.map((r) => (
-        <RunCard key={r.key} run={r} game={d.game} pt={d.detail.playthroughs.find((p) => p.id === r.playthroughId) ?? null} today={d.today} />
+        <RunCard key={r.key} run={r} game={d.game} pt={d.detail.playthroughs.find((p) => p.id === r.playthroughId) ?? null} today={d.today} achievements={d.detail.achievements} />
       ))}
     </div>
   );
@@ -48,7 +49,7 @@ export function RunRing({ frac, label }: { frac: number; label: string }) {
   );
 }
 
-function RunCard({ run, game, pt, today }: { run: Run; game: Game; pt: (Playthrough & { sessions: PlaySession[] }) | null; today: string }) {
+function RunCard({ run, game, pt, today, achievements }: { run: Run; game: Game; pt: (Playthrough & { sessions: PlaySession[] }) | null; today: string; achievements: Achievement[] }) {
   const title = game.title;
   const open = run.status === "playing";
   const stats = useMemo(() => (pt ? runStats(pt.sessions, { today, open }) : null), [pt, today, open]);
@@ -149,6 +150,7 @@ function RunCard({ run, game, pt, today }: { run: Run; game: Game; pt: (Playthro
           {stats.gapDays !== null ? <Stat k="Since last played" v={stats.gapDays === 0 ? "Today" : `${stats.gapDays} ${stats.gapDays === 1 ? "day" : "days"}`} /> : null}
         </dl>
       ) : null}
+      {pt ? <RunTimeline run={run} game={game} sessions={pt.sessions} achievements={achievements} today={today} /> : null}
       {run.score !== null ? (
         <p className="rn-meta">
           <span className="rn-score num">{run.score}/10</span>
