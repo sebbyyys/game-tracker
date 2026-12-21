@@ -40,14 +40,14 @@ const ofTarget = (min: number, target: number) => formatPercent(min / target);
  * The pace of one run: its time added up day by day against the length aimed for, and for the run being played
  * a dashed line to the likely finish. A graph or a table of the same numbers.
  */
-export function RunPace({ run, game, pt, today, firstRun }: { run: Run; game: Game; pt: (Playthrough & { sessions: PlaySession[] }) | null; today: string; firstRun: boolean }) {
+export function RunPace({ run, game, pt, today, firstRun }: { run: Run; game: Game; pt: Playthrough & { sessions: PlaySession[] }; today: string; firstRun: boolean }) {
   const settings = useSettings().data;
   const [view, setView] = useState<"chart" | "table">("chart");
   const pace = useMemo(
-    () => (pt && settings ? runPace({ run, playthrough: pt, game, sessions: pt.sessions, settings, today, firstRun }) : null),
+    () => (settings ? runPace({ run, playthrough: pt, game, sessions: pt.sessions, settings, today, firstRun }) : null),
     [run, pt, game, settings, today, firstRun],
   );
-  if (pt && !settings) return <Skel h={HEIGHT} r={8} />;
+  if (!settings) return <Skel h={HEIGHT} r={8} />;
   const chart = pace !== null && hasPaceChart(pace);
   return (
     <div className="pc" role="group" aria-label={`Pace of ${run.label}`} data-s={run.status}>

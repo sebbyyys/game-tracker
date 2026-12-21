@@ -49,6 +49,9 @@ test("a run being played: same pace and finish as the overview, readout, table, 
     await expect(pace).toContainText("14h isn't dated, so the line starts there.");
     await expect(pace.getByText("Main, 26h", { exact: true })).toBeVisible();
     await expect(pace.getByRole("list", { name: "Lines in the graph" })).toContainText("Estimate");
+    // The run's own weekly figure is the same pace, undated time included.
+    const stat = page.getByRole("region", { name: "Run 1" }).locator(".rn-stat", { hasText: "Hours per week" }).locator("dd");
+    await expect(stat).toHaveText(weekly);
 
     const graph = pace.getByRole("group", { name: /^Pace graph/ });
     await graph.focus();
@@ -89,6 +92,8 @@ test("a finished run shows where it ended, and the graph moves between runs", as
     const first = () => panel.getByRole("group", { name: "Pace of Run 1" });
     await expect(first()).toContainText("Finished at 5h 00m, 21h 00m under Main (26h).");
     await expect(first().getByRole("list", { name: "Lines in the graph" })).toHaveCount(0);
+    // An ended run averages its dated play (5h over 16 days), in the same format.
+    await expect(panel.locator(".rn-stat", { hasText: "Hours per week" }).locator("dd")).toHaveText("2h 11m");
 
     await page.request.post(`api/games/${id}/start`, { headers: H, data: { target: "Main", mode: "new" } });
     panel = await openRuns(page, id);
@@ -116,6 +121,10 @@ test("on hold, past the target, ongoing and without a length", async ({ page }) 
     let p = await pace();
     await expect(p).toContainText("On hold at 5h 00m of Main (26h), so there's no finish date.");
     await expect(p.getByRole("list", { name: "Lines in the graph" })).toHaveCount(0);
+    await page.getByRole("tab", { name: "Overview" }).click();
+    const finish = page.locator(".dw-fact", { hasText: "Estimated finish" }).locator("dd");
+    await expect(finish).toContainText("—");
+    await expect(finish).toContainText("On hold");
 
     await page.request.patch(`api/playthroughs/${ptId}`, { headers: H, data: { onHold: false, hltbMain: "2h" } });
     p = await pace();
@@ -131,6 +140,21 @@ test("on hold, past the target, ongoing and without a length", async ({ page }) 
     p = await pace();
     await expect(p).toContainText("5h 00m played. There's no HowLongToBeat time for Main yet.");
     await expect(p.locator(".pc-target")).toHaveCount(0);
+  } finally {
+    await cleanup(page, title);
+  }
+});
+
+test("a run with no playthrough has no pace section", async ({ page }) => {
+  const title = `E2E pace untracked ${Date.now()}`;
+  const created = await (await page.request.post("api/games", { headers: H, data: { title, hltbMain: "26h" } })).json();
+  const id = created.result.id as number;
+  try {
+    await page.request.post(`api/games/${id}/complete`, { headers: H, data: { score: 7 } });
+    const panel = await openRuns(page, id);
+    await expect(panel.getByRole("region", { name: "Run 1" })).toBeVisible();
+    await expect(panel.getByRole("group", { name: /^Pace of/ })).toHaveCount(0);
+    await expect(panel.getByRole("button", { name: /pace/i })).toHaveCount(0);
   } finally {
     await cleanup(page, title);
   }
