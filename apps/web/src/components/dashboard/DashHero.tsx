@@ -1,0 +1,121 @@
+import { Link } from "@tanstack/react-router";
+import { ArrowDown, ArrowUp, Clock, Trophy } from "lucide-react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { addDays, buildRuns, formatDuration, pluralize, targetMinutes, weekSummary } from "@gt/core";
+import { useAchievements, useGame, useGameIndex, usePlaying, useSessions, useStats } from "../../lib/queries.ts";
+import { usePinned } from "../../lib/pin.ts";
+import { useGameDrawer } from "../../router.tsx";
+import { LogTimeDialog } from "../actions/LogTimeDialog.tsx";
+import { RunRing } from "../drawer/RunsTab.tsx";
+import { sortPlaying, withSteamPlayed } from "../playing/order.ts";
+import type { PlayingItem } from "../playing/parts.tsx";
+import { TimerButton } from "../time/TimerButton.tsx";
+import { sampleMood, type Mood } from "../wrapped/mood.ts";
+import { EmptyState, GameArt, Icon, Skel } from "../ui.tsx";
+import { ExtraGoalRows } from "./ExtraGoals.tsx";
+import { agoWords } from "./rhythm.ts";
+import "../../styles/runs.css";
+import "../../styles/dash-hero.css";
+
+/** The game the hero shows: the pinned one when it is still on the go, else the most recently played. */
+function pickHero(items: readonly PlayingItem[], pinned: number | null, today: string): PlayingItem | undefined {
+  const all = items.map((i) => withSteamPlayed(i, today));
+  const pin = pinned != null ? all.find((i) => i.row.gameId === pinned) : undefined;
+  return pin ?? sortPlaying(all.filter((i) => !i.row.onHold).length ? all.filter((i) => !i.row.onHold) : all, "recent")[0];
+}
+
+/** A calm hero for the pinned game and a "This week" strip beside it. */
+export function DashHero({ today }: { today: string }) {
+  const q = usePlaying();
+  const pinned = usePinned();
+  const day = q.data?.today || today;
+  const item = useMemo(() => (q.data ? pickHero(q.data.rows as PlayingItem[], pinned, day) : undefined), [q.data, pinned, day]);
+  return (
+    <section className="pn dh" aria-label="This week and the game on the go" aria-busy={!q.data}>
+      {!q.data ? <Skel className="dh-sk" h={250} r={14} /> : item ? <Hero item={item} today={day} /> : (
+        <div className="dh-card dh-empty"><EmptyState row title="Nothing on the go."><Link to="/backlog">Pick something from the backlog.</Link></EmptyState></div>
+      )}
+      <WeekStrip today={day} />
+    </section>
+  );
+}
+
+function Hero({ item, today }: { item: PlayingItem; today: string }) {
+  const { row: r, game: g, playthrough: pt } = item;
+  const drawer = useGameDrawer();
+  const detail = useGame(r.gameId);
+  const mine = useSessions({ gameId: r.gameId });
+  const [logging, setLogging] = useState(false);
+  const [mood, setMood] = useState<Mood | null>(null);
+  useEffect(() => {
+    let live = true;
+    void sampleMood(g).then((m) => live && setMood(m));
+    return () => { live = false; };
+  }, [g]);
+  const run = useMemo(() => (detail.data ? buildRuns(detail.data.game, detail.data.playthroughs, detail.data.completions).find((x) => x.playthroughId === pt.id) : undefined), [detail.data, pt.id]);
+  const target = detail.data ? targetMinutes(pt, detail.data.game) : r.targetMin;
+  const frac = target && target > 0 ? r.playedMin / target : null;
+  const lastDayMin = r.lastPlayedOn ? (mine.data ?? []).filter((s) => s.playedOn === r.lastPlayedOn).reduce((a, s) => a + s.minutes, 0) : 0;
+  const last = r.lastPlayedOn ? `Last played ${agoWords(r.lastPlayedOn, today).toLowerCase()}${lastDayMin > 0 ? ` · ${formatDuration(lastDayMin)}` : ""}` : "Not played yet";
+  const style = mood ? ({ "--mood": mood.mood, "--deep": mood.deep } as CSSProperties) : undefined;
+  return (
+    <div className="dh-card dh-hero" style={style} data-mood={mood ? "" : undefined}>
+      <GameArt game={g} variant="hero" className="dh-bg" />
+      <div className="dh-body">
+        <p className="dh-kicker">{run?.label ?? pt.name ?? "Current run"}</p>
+        <h2 className="dh-title"><button type="button" onClick={() => drawer.open(r.gameId)}>{r.title}</button></h2>
+        <p className="dh-last">{last}</p>
+        <div className="dh-acts">
+          <button type="button" className="btn primary" onClick={() => setLogging(true)}><Icon icon={Clock} /> Log time</button>
+          <TimerButton gameId={r.gameId} title={r.title} />
+          <button type="button" className="btn ghost" onClick={() => drawer.open(r.gameId)}>Open game</button>
+        </div>
+      </div>
+      {frac !== null ? <RunRing frac={frac} label={`${Math.round(frac * 100)}% of the ${formatDuration(target!)} target`} /> : null}
+      {logging ? <LogTimeDialog playthroughId={pt.id} title={r.title} onClose={() => setLogging(false)} /> : null}
+    </div>
+  );
+}
+
+function WeekStrip({ today }: { today: string }) {
+  const sessions = useSessions({ from: addDays(today, -13), to: today });
+  const ach = useAchievements();
+  const stats = useStats();
+  const drawer = useGameDrawer();
+  const index = useGameIndex();
+  const w = useMemo(() => (sessions.data ? weekSummary(sessions.data, ach.data ?? [], today) : null), [sessions.data, ach.data, today]);
+  const goals = (stats.data?.extraGoals ?? []).filter((g) => g.kind === "weekHours" || g.kind === "monthHours" || g.kind === "monthAchievements");
+  if (!w) return <div className="dh-card dh-week" aria-busy="true"><Skel h={190} r={12} /></div>;
+  const up = w.deltaMin > 0;
+  const title = (gameId: number) => index.data?.find((x) => x.id === gameId)?.title ?? "A game";
+  return (
+    <div className="dh-card dh-week">
+      <h3 className="dh-wh">This week</h3>
+      <div className="dh-big">
+        <b className="num">{formatDuration(w.thisMin)}</b>
+        <span className={`dh-delta${w.deltaMin === 0 ? "" : up ? " up" : " down"}`}>
+          {w.deltaMin === 0 ? null : <Icon icon={up ? ArrowUp : ArrowDown} size={14} />}
+          {w.deltaMin === 0 ? "Same as last week" : `${formatDuration(Math.abs(w.deltaMin))} ${up ? "more" : "less"} than last week`}
+        </span>
+      </div>
+      <dl className="dh-facts">
+        <div><dt>Last week</dt><dd className="num">{formatDuration(w.lastMin)}</dd></div>
+        <div><dt>Sessions</dt><dd className="num">{w.sessions}</dd></div>
+        <div><dt>Days played</dt><dd className="num">{w.days}</dd></div>
+      </dl>
+      <div className="dh-ach">
+        <h4><Icon icon={Trophy} size={14} /> {w.unlockCount ? `${pluralize(w.unlockCount, "achievement")} unlocked` : "No achievements yet this week"}</h4>
+        {w.unlocks.length ? (
+          <ul>
+            {w.unlocks.map((u) => (
+              <li key={u.id ?? u.name}>
+                <button type="button" onClick={() => drawer.open(u.gameId)}><b>{u.name}</b><small>{title(u.gameId)}</small></button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
+      <ExtraGoalRows rows={goals} />
+    </div>
+  );
+}

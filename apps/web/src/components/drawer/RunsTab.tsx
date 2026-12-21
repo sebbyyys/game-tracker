@@ -34,7 +34,7 @@ export function RunsTab({ d }: { d: DrawerData }) {
 }
 
 /** Progress ring: this run's time against the length of its target. */
-function RunRing({ frac, label }: { frac: number; label: string }) {
+export function RunRing({ frac, label }: { frac: number; label: string }) {
   const r = 22;
   const c = 2 * Math.PI * r;
   return (

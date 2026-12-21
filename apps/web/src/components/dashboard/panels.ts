@@ -26,6 +26,7 @@ export interface PanelDef {
 }
 
 export const PANELS: readonly PanelDef[] = [
+  { id: "hero", title: "Now and this week", kind: "block", defaultVisible: true },
   { id: "suggestions", title: "Suggestions", kind: "block", defaultVisible: true },
   { id: "nowplaying", title: "Now playing", kind: "block", defaultVisible: true },
   { id: "continue", title: "Continue playing", kind: "hub", col: "main", defaultVisible: false },
