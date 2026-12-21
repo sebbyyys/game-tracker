@@ -75,7 +75,6 @@
 
 @media (max-width: 760px) {
   .bl-bar { margin-bottom: var(--s-3); }
-  .wl-bar { padding: 0 var(--gutter); }
   .bl-bar h1 { margin-right: auto; }
   .bl-end { margin-left: 0; }
   .bl-fbtn { --btn-h: 44px; }

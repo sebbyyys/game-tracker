@@ -60,7 +60,7 @@ export function toast(message: string, opts: { activityId?: number; tone?: Toast
   // nothing to undo goes first: the new toast replaces it anyway.
   while (toasts.length > 2) {
     const free = toasts.filter((x) => !inUse(x.id));
-    const oldest = (toasts.some((x) => clocks.get(x.id)?.holds.has("covered")) && free.find((x) => !x.activityId && !x.action)) || free[0];
+    const oldest = (toasts.some((x) => clocks.get(x.id)?.holds.has("covered")) && free.find((x) => !x.activityId && !x.action && x.tone !== "error")) || free[0];
     if (!oldest) break;
     dismiss(oldest.id);
   }

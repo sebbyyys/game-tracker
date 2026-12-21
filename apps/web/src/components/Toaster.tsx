@@ -9,7 +9,7 @@ import { Icon } from "./ui.tsx";
  * Toast stack, bottom centre (above the tab bar on phones). A top-layer popover, so toasts stay visible over a modal dialog.
  * Toasts grow in from the bottom and push the stack up; a dismissed toast is kept for the exit transition, fades, then collapses.
  * A toast under the pointer, or holding keyboard focus, waits (lib/undo.ts). A tap only holds it for as long as the finger is down.
- * Phones show the newest only. One it replaces goes, unless it can still undo something: that one waits, then comes back.
+ * Phones show the newest only. One it replaces goes, unless it is an error or can still undo something: that one waits, then comes back.
  */
 export function Toaster() {
   const live = useToasts();
@@ -22,7 +22,7 @@ export function Toaster() {
 
   useEffect(() => {
     for (const t of live) {
-      if (under(t.id) && !t.activityId && !t.action && !t.held) dismiss(t.id);
+      if (under(t.id) && !t.activityId && !t.action && t.tone !== "error" && !t.held) dismiss(t.id);
       else cover(t.id, under(t.id));
     }
   }, [live, phone]); // eslint-disable-line react-hooks/exhaustive-deps
