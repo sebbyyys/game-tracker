@@ -25,5 +25,6 @@ Back to the [README](../README.md).
 | `NTFY_URL` / `NTFY_TOKEN` | | Optional. Send price-drop and launch-day notifications to an ntfy topic (e.g. `https://ntfy.sh/your-topic`; `http://` is fine for ntfy on your LAN). The token is only for topics that need a login |
 | `DISCORD_WEBHOOK_URL` | | Optional. Send the same notifications to a Discord channel (https webhook URL) |
 | `APP_URL` | | Optional. The public address of this app, so links in notifications open it, e.g. `https://games.example.com` |
+| `MC_STATS_DIR` | | Optional. A Minecraft server's `world/stats` folder, mounted read-only; players' play time is read hourly. See [time-sources.md](time-sources.md) |
 | `STEAM_API_KEY` / `STEAM_ID` | | Turn on Settings → Steam (library and achievement import). See [import.md](import.md) |
 | `PUID` / `PGID` | `1000` | Container user; must own the data folder (`./data`, or `/mnt/data/stacks/game-tracker/data` with `deploy/`) |

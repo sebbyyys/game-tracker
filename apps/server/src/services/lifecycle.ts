@@ -212,7 +212,7 @@ export async function startContext(tx: Tx, gameId: number, today: string) {
 export async function startFromSteam(
   tx: Tx,
   gameId: number,
-  o: { today: string; gainMin: number; steamBeforeMin: number; parts: DayMinutes[]; mode?: "new" | "continue" },
+  o: { today: string; gainMin: number; steamBeforeMin: number; parts: DayMinutes[]; mode?: "new" | "continue"; src?: { source: string; label: string } },
   undo: UndoOp[],
 ): Promise<{ ptId: number; summary: string; game: Game }> {
   const ctx = await startContext(tx, gameId, o.today);
@@ -231,7 +231,7 @@ export async function startFromSteam(
   const lastPlayedOn = row!.lastPlayedOn && row!.lastPlayedOn > latest ? row!.lastPlayedOn : latest;
   undo.push(restoreOp("playthroughs", row!, { playedMin, lastPlayedOn }));
   await tx.update(playthroughs).set({ playedMin, lastPlayedOn }).where(eq(playthroughs.id, pt.id));
-  await addSteamDays(tx, pt.id, o.parts, undo);
+  await addSteamDays(tx, pt.id, o.parts, undo, o.src);
   return { ptId: pt.id, summary, game: result.game };
 }
 
@@ -321,7 +321,7 @@ export async function updateSession(
   return db.transaction(async (tx) => {
     const [s] = await tx.select().from(playSessions).where(eq(playSessions.id, sessionId)).for("update");
     if (!s) throw new NotFoundError("That session doesn't exist.");
-    if (s.source === "steam") throw new ConflictError("Steam's time can't be edited. Log your own time on top of it instead.");
+    if (s.source !== "manual") throw new ConflictError(`${s.source === "steam" ? "Steam" : "Tracked"} time can't be edited. Log your own time on top of it instead.`);
     const { pt, game } = await requirePlaythrough(tx, s.playthroughId);
     const next = { minutes: minutes ?? s.minutes, playedOn: playedOn ?? s.playedOn, note: note === undefined ? s.note : note };
     const undo: UndoOp[] = [{ op: "update", table: "playSessions", id: s.id, values: { minutes: s.minutes, playedOn: s.playedOn, note: s.note } }];

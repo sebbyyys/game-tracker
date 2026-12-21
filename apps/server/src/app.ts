@@ -27,6 +27,7 @@ import { registerPlatformRoutes } from "./routes/platforms.ts";
 import { registerPlayniteRoutes } from "./routes/playnite.ts";
 import { registerSteamRoutes } from "./routes/steam.ts";
 import { registerSuggestionRoutes } from "./routes/suggestions.ts";
+import { registerTimeRoutes } from "./routes/time.ts";
 import { Notifier, notifierConfigFromEnv } from "./notify/notifier.ts";
 import { registerNotificationRoutes } from "./routes/notifications.ts";
 import { registerReleaseRoutes } from "./routes/releases.ts";
@@ -109,6 +110,7 @@ export function createApp(given: AppDeps) {
   registerSteamRoutes(api);
   registerPlayniteRoutes(api);
   registerSuggestionRoutes(api);
+  registerTimeRoutes(api);
   registerEnrichRoutes(api);
   registerWishlistRoutes(api);
   registerNotificationRoutes(api);

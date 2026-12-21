@@ -17,6 +17,11 @@ describe("buildCalendar", () => {
     expect(g[0]!.entries).toHaveLength(3);
   });
 
+  it("counts time from third-party trackers on its own, apart from Steam and logged", () => {
+    const r = buildCalendar([row({ minutes: 45, source: "prism" }), row({ minutes: 15, source: "timer" }), row({ minutes: 20 })], "2026-12-01", "2026-12-31");
+    expect(r.days[0]!.games[0]).toMatchObject({ minutes: 80, steamMin: 0, manualMin: 20, otherMin: 60 });
+  });
+
   it("sorts days oldest first and games by minutes", () => {
     const r = buildCalendar([row({ gameId: 2, title: "B", minutes: 90, playedOn: "2026-12-11" }), row({ gameId: 1, minutes: 10 }), row({ gameId: 2, title: "B", minutes: 40 }), row({ gameId: 3, title: "C", minutes: 40 })], "2026-12-01", "2026-12-31");
     expect(r.days.map((d) => d.date)).toEqual(["2026-12-10", "2026-12-11"]);

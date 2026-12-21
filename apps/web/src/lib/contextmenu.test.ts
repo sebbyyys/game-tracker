@@ -8,7 +8,7 @@ const find = (m: MenuItem[], id: string) => m.find((i) => i.kind === "item" && i
 describe("game menu", () => {
   it("backlog: start playing, no pin, no links without data", () => {
     const m = buildGameMenu(g(), { pinned: null });
-    expect(ids(m)).toEqual(["open", "edit", "start", "move", "achievements", "copy", "delete"]);
+    expect(ids(m)).toEqual(["open", "edit", "start", "timer:start", "move", "achievements", "copy", "delete"]);
   });
   it("playing: mark complete and pin; unpin when pinned", () => {
     expect(ids(buildGameMenu(g({ status: "playing" }), { pinned: null }))).toContain("pin");
@@ -18,6 +18,12 @@ describe("game menu", () => {
     expect(ids(buildGameMenu(g({ status: "playing" }), { pinned: null }))).toContain("logtime");
     expect(ids(buildGameMenu(g({ status: "backlog" }), { pinned: null }))).not.toContain("logtime");
     expect(ids(buildGameMenu(g({ status: "playing" }), { pinned: null }))).not.toContain("start");
+  });
+  it("offers a timer for games you can play: start, stop for the running one, disabled while another runs", () => {
+    expect((find(buildGameMenu(g({ status: "playing" }), { pinned: null, timer: null }), "timer:start") as { disabled?: boolean }).disabled).toBeFalsy();
+    expect((find(buildGameMenu(g({ status: "playing" }), { pinned: null, timer: 99 }), "timer:start") as { disabled?: boolean }).disabled).toBe(true);
+    expect(ids(buildGameMenu(g({ status: "playing", id: 5 }), { pinned: null, timer: 5 }))).toContain("timer:stop");
+    expect(ids(buildGameMenu(g({ status: "completed" }), { pinned: null }))).not.toContain("timer:start");
   });
   it("playing: shelve and drop the run; not offered on other statuses", () => {
     expect(ids(buildGameMenu(g({ status: "playing" }), { pinned: null }))).toEqual(expect.arrayContaining(["shelve", "drop"]));

@@ -86,6 +86,15 @@ Backups list your accounts (username, display name) for reference only: never pa
 
 `AUTH_MODE=none` turns sign-in off. Only use it on a network you trust. Writes (anything but GET) still need an `x-gt-client` header or `Authorization: Bearer <API_TOKEN>`, so a web page you visit can't post to the app from your browser. Scripts and automation in this mode should send one of them.
 
+### Minecraft server play time (optional)
+To read a Minecraft server's play time, mount its stats folder read-only and point `MC_STATS_DIR` at it. Add this to the app's `volumes` in your compose file (the repo's compose file isn't changed for you), set `MC_STATS_DIR=/mc-stats` in `.env`, and restart:
+
+```
+      - /path/to/minecraft/world/stats:/mc-stats:ro
+```
+
+Details: [time-sources.md](time-sources.md).
+
 ### Reverse proxy (subdomain)
 Point a subdomain (e.g. `games.home.lan`) at `http://game-tracker:8080` (the container name on the `proxy` network; see `deploy/HANDOVER.md`) and set `TRUST_PROXY=true`, so the app trusts `X-Forwarded-Proto/For`. The session cookie is then marked Secure over HTTPS, and rate limits see the real client IP. No other proxy settings are needed: no websockets, and uploads (restores and imports) are up to 25 MB. If your proxy limits body size, allow that.
 

@@ -6,7 +6,7 @@
  * a dismissed mark_complete is never suggested again for the same achievement (every-achievement: 30 days).
  */
 import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
-import { formatDuration, type DayMinutes, type Game, type Suggestion } from "@gt/core";
+import { formatDuration, SOURCE_LABEL, type DayMinutes, type Game, type PlaySource, type Suggestion } from "@gt/core";
 import type { Db, Tx } from "../db/client.ts";
 import { toGame, type GameRow } from "../db/mappers.ts";
 import { games, playthroughs, suggestions } from "../db/schema.ts";
@@ -99,7 +99,7 @@ export async function acceptSuggestion(
     const { summary, game } = await startFromSteam(
       tx,
       row.g.id,
-      { today: ctx.today, gainMin: gain, steamBeforeMin: payload.beforeMin ?? (payload.steamPlaytimeMin ?? gain) - gain, parts, mode: ctx.mode },
+      { today: ctx.today, gainMin: gain, steamBeforeMin: payload.beforeMin ?? (payload.steamPlaytimeMin ?? gain) - gain, parts, mode: ctx.mode, ...(payload.source && payload.source !== "steam" ? { src: { source: payload.source, label: SOURCE_LABEL[payload.source as PlaySource] ?? "a tracker" } } : {}) },
       undo,
     );
     const activityId = await record(tx, { action: "game.startPlaying", summary, undo, source: ctx.source });
@@ -126,17 +126,18 @@ function mergeDays(a: DayMinutes[], b: DayMinutes[]): DayMinutes[] {
 export async function suggestStartPlaying(
   tx: Tx,
   game: { id: number },
-  info: { delta: number; steamPlaytimeMin: number; beforeMin: number; parts: DayMinutes[]; ctx: { hasRuns: boolean; mode: "new" | "continue"; runLabel: string | null } },
+  info: { delta: number; steamPlaytimeMin: number; beforeMin: number; parts: DayMinutes[]; ctx: { hasRuns: boolean; mode: "new" | "continue"; runLabel: string | null }; src?: { source: string; label: string } },
   ctx: { now: Date; timeZone: string },
 ): Promise<"created" | "updated" | "skipped"> {
-  const choice = { hasRuns: info.ctx.hasRuns, runMode: info.ctx.mode, ...(info.ctx.runLabel ? { runLabel: info.ctx.runLabel } : {}) };
+  const label = info.src?.label ?? "Steam";
+  const choice = { hasRuns: info.ctx.hasRuns, runMode: info.ctx.mode, ...(info.ctx.runLabel ? { runLabel: info.ctx.runLabel } : {}), ...(info.src && info.src.source !== "steam" ? { source: info.src.source } : {}) };
   const [open] = await tx.select().from(suggestions).where(and(eq(suggestions.gameId, game.id), eq(suggestions.kind, "start_playing"), isNull(suggestions.resolvedAt)));
   if (open) {
     const prev = open.payload as Payload;
     const playedMin = (prev.playedMin ?? 0) + info.delta;
     await tx
       .update(suggestions)
-      .set({ payload: { playedMin, steamPlaytimeMin: info.steamPlaytimeMin, beforeMin: prev.beforeMin ?? info.beforeMin, days: mergeDays(prev.days ?? [], info.parts), ...choice }, reason: `You played ${minutesText(playedMin)} on Steam since ${shortDate(open.createdAt, ctx.timeZone)}.` })
+      .set({ payload: { playedMin, steamPlaytimeMin: info.steamPlaytimeMin, beforeMin: prev.beforeMin ?? info.beforeMin, days: mergeDays(prev.days ?? [], info.parts), ...choice }, reason: `You played ${minutesText(playedMin)} on ${label} since ${shortDate(open.createdAt, ctx.timeZone)}.` })
       .where(eq(suggestions.id, open.id));
     return "updated";
   }
@@ -152,7 +153,7 @@ export async function suggestStartPlaying(
     .values({
       gameId: game.id,
       kind: "start_playing",
-      reason: `You played ${minutesText(info.delta)} on Steam since ${shortDate(ctx.now, ctx.timeZone)}.`,
+      reason: `You played ${minutesText(info.delta)} on ${label} since ${shortDate(ctx.now, ctx.timeZone)}.`,
       payload: { playedMin: info.delta, steamPlaytimeMin: info.steamPlaytimeMin, beforeMin: info.beforeMin, days: info.parts, ...choice },
     })
     .onConflictDoNothing()

@@ -8,7 +8,6 @@ Ideas parked for later. Sizes: S (under an hour), M (a few hours), L (a day or m
 
 ## Everyday use
 - Quick log from the phone home screen: PWA shortcuts such as "+30m to pinned game" and "Start session" (M)
-- Session timer for non-Steam games: Start/Stop that survives closing the tab and logs into the current run (M)
 - Bulk actions on Now Playing and Completed: shelve, drop, edit several at once (S)
 - Desktop keyboard shortcuts: n new game, l log time, / search, g b go to Backlog, ? help (S)
 - Command palette also finds achievements and run names (S)
@@ -78,10 +77,3 @@ Ideas parked for later. Sizes: S (under an hour), M (a few hours), L (a day or m
 ## Settings and data
 - One-click full export (CSV/JSON per section) and a "check my data" page for missing lengths, duplicates, odd hours (M)
 - Two-step sign-in (TOTP) before the app is reachable from outside the home network (M)
-
-## Third-party time tracking (next up)
-Works like the Steam sync: one token-protected endpoint where a source reports either a running total (only new time counts) or start/stop sessions; time is split by day, goes into the open run, and closed runs get the Continue / New run / Ignore prompt. Each outside name (Prism instance, Playnite game, server player) is linked to a game once under Settings → Time sources → Unlinked; the page shows each source, its last report, pause and remove. One migration: sources table + game links; play-time rows record their source.
-- Prism Launcher: copy-paste pre-launch / post-exit commands per instance, exact sessions (M)
-- Playnite: copy-paste "on game stopped" script reporting totals; covers Xbox PC, Epic, GOG, emulators (M)
-- Minecraft server: hourly read of world/stats play time (read-only mount; compose change needs approval) (M)
-- In-app session timer: Start/Stop for consoles and anything without a source (M)

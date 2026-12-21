@@ -40,6 +40,8 @@ const envSchema = z
     DISCORD_WEBHOOK_URL: z.string().trim().optional(),
     /** Public address of this app (e.g. https://games.example.com), used to make links in notifications absolute. */
     APP_URL: z.string().trim().optional(),
+    /** A Minecraft server's stats folder (world/stats), mounted read-only; its players' play time is read hourly. Empty means off. */
+    MC_STATS_DIR: z.string().trim().optional(),
     TRUST_PROXY: bool,
     COOKIE_SECURE: z.enum(["auto", "true", "false"]).default("auto"),
     BASE_PATH: z

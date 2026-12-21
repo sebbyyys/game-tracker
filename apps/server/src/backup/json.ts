@@ -17,6 +17,8 @@ import {
   TARGETS,
   titleKey,
   type Settings,
+  PLAY_SOURCES,
+  type PlaySource,
 } from "@gt/core";
 import { fromJsonRow, record, resetIdSequences, toJsonRow, type ActivitySource, type JsonRow, type Mutation } from "../activity.ts";
 import type { Db, Tx } from "../db/client.ts";
@@ -219,7 +221,7 @@ const sessionRow = z.object({
   minutes: z.number().int(),
   note: text,
   /** Missing in backups from before Steam days: inferred from the note when restoring. */
-  source: z.enum(["manual", "steam"]).optional(),
+  source: z.enum(PLAY_SOURCES).optional(),
   createdAt: optTs,
 });
 
@@ -376,13 +378,13 @@ export function parseBackup(json: unknown): ParsedBackup {
  * Steam rows are one per playthrough per day. Older backups have no `source` (the Steam sync wrote note "From Steam") and
  * may hold several Steam rows for one day: those are added into the lowest id so the unique index holds. Totals stay.
  */
-function normalizeSessions(rows: ParsedBackup["playSessions"]): (ParsedBackup["playSessions"][number] & { source: "manual" | "steam" })[] {
-  const out: (ParsedBackup["playSessions"][number] & { source: "manual" | "steam" })[] = [];
+function normalizeSessions(rows: ParsedBackup["playSessions"]): (ParsedBackup["playSessions"][number] & { source: PlaySource })[] {
+  const out: (ParsedBackup["playSessions"][number] & { source: PlaySource })[] = [];
   const steamByDay = new Map<string, (typeof out)[number]>();
   for (const r of [...rows].sort((a, b) => a.id - b.id)) {
     const source = r.source ?? (r.note === "From Steam" ? "steam" : "manual");
-    if (source === "steam") {
-      const key = `${r.playthroughId}:${r.playedOn}`;
+    if (source !== "manual") {
+      const key = `${r.playthroughId}:${r.playedOn}:${source}`;
       const kept = steamByDay.get(key);
       if (kept) {
         kept.minutes += r.minutes;

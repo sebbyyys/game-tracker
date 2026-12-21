@@ -5,7 +5,13 @@ import { addDays, daysBetween, isIsoDate } from "../dates.ts";
 /** The longest range the calendar answers for, in days (inclusive). */
 export const CALENDAR_MAX_DAYS = 400;
 
-export type PlaySource = "manual" | "steam";
+/** Where a play_sessions row came from: logged by hand, the Steam sync, or a third-party time source. */
+export const PLAY_SOURCES = ["manual", "steam", "prism", "playnite", "mcserver", "timer", "generic"] as const;
+export type PlaySource = (typeof PLAY_SOURCES)[number];
+/** Words for the tag next to a day's time. */
+export const SOURCE_LABEL: Record<PlaySource, string> = { manual: "Logged", steam: "Steam", prism: "Prism", playnite: "Playnite", mcserver: "Minecraft server", timer: "Timer", generic: "Tracked" };
+/** Rows a sync or tracker wrote (not typed in by you) can't be edited. */
+export const isAutoSource = (s: string): boolean => s !== "manual";
 
 /** One play_sessions row joined with its game. */
 export interface PlayCalendarRow {
@@ -41,6 +47,8 @@ export interface PlayDayGame {
   minutes: number;
   steamMin: number;
   manualMin: number;
+  /** Time from third-party trackers (Prism, Playnite, a server, the timer). */
+  otherMin: number;
   /** The playthrough that has the most recent entry that day (where "Log time" goes). */
   playthroughId: number;
   entries: PlayDayEntry[];
@@ -81,12 +89,13 @@ export function buildCalendar(rows: readonly PlayCalendarRow[], from: string, to
     if (!day) byDay.set(r.playedOn, (day = new Map()));
     let g = day.get(r.gameId);
     if (!g) {
-      g = { gameId: r.gameId, title: r.title, platform: r.platform, status: r.status, artVersion: r.artVersion, artKinds: r.artKinds, minutes: 0, steamMin: 0, manualMin: 0, playthroughId: r.playthroughId, entries: [], lastId: -1 };
+      g = { gameId: r.gameId, title: r.title, platform: r.platform, status: r.status, artVersion: r.artVersion, artKinds: r.artKinds, minutes: 0, steamMin: 0, manualMin: 0, otherMin: 0, playthroughId: r.playthroughId, entries: [], lastId: -1 };
       day.set(r.gameId, g);
     }
     g.minutes += r.minutes;
     if (r.source === "steam") g.steamMin += r.minutes;
-    else g.manualMin += r.minutes;
+    else if (r.source === "manual") g.manualMin += r.minutes;
+    else g.otherMin += r.minutes;
     g.entries.push({ id: r.id, playthroughId: r.playthroughId, minutes: r.minutes, source: r.source, note: r.note });
     if (r.id > g.lastId) {
       g.lastId = r.id;

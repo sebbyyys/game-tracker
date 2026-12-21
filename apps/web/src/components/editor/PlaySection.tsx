@@ -1,6 +1,6 @@
 import { AlertCircle, Pencil, Trash2 } from "lucide-react";
 import { useId, useMemo, useState } from "react";
-import { formatDuration, TARGET_OVERRIDE_FIELD, targetFromTimeLeft, type Target } from "@gt/core";
+import { formatDuration, SOURCE_LABEL, TARGET_OVERRIDE_FIELD, targetFromTimeLeft, type Target } from "@gt/core";
 import { actions, useRunAction } from "../../lib/actions.ts";
 import { api, type Mutation } from "../../lib/api.ts";
 import { lastPlayedText, shortDate } from "../../lib/dates.ts";
@@ -51,7 +51,7 @@ function Sessions({ item, today }: { item: PlayingItem; today: string }) {
               <span className="d">{shortDate(s.playedOn, today)}</span>
               <span className="m">{formatDuration(s.minutes)}</span>
               <span className="n" title={s.note ?? undefined}>
-                <span className={`src-tag ${s.source}`}>{s.source === "steam" ? "Steam" : "Logged"}</span>
+                <span className={`src-tag ${s.source}`}>{SOURCE_LABEL[s.source]}</span>
                 {s.source === "manual" && s.note ? ` ${s.note}` : ""}
               </span>
               {s.source === "manual" ? <IconButton icon={Pencil} label={`Edit ${formatDuration(s.minutes)} session from ${shortDate(s.playedOn, today)}`} onClick={() => setEditing({ id: s.id, minutes: s.minutes, playedOn: s.playedOn })} /> : null}

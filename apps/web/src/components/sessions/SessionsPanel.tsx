@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { formatDuration } from "@gt/core";
+import { formatDuration, SOURCE_LABEL } from "@gt/core";
 import { useEffect } from "react";
 import { DayBars, type TimeBar } from "../charts/index.ts";
 import { EmptyState, ErrorState, Panel, Skeleton } from "../ui.tsx";
@@ -108,7 +108,7 @@ export function SessionsPanel({ today = localToday() }: { today?: string }) {
                       <button type="button" className="rowlink" title={s.title} onClick={() => drawer.open(s.gameId)}>{s.title}</button>
                     </td>
                     <td className="n">{formatDuration(s.minutes)}</td>
-                    <td className="hide-sm sess-note" title={s.note ?? undefined}>{s.source === "steam" ? "Steam" : (s.note ?? "Logged")}</td>
+                    <td className="hide-sm sess-note" title={s.note ?? undefined}>{s.source === "manual" ? (s.note ?? "Logged") : SOURCE_LABEL[s.source]}</td>
                   </tr>
                 ))}
               </tbody>

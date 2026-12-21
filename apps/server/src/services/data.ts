@@ -2,7 +2,7 @@ import { and, asc, count, desc, eq, gte, isNull, lte } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import type { PgTable } from "drizzle-orm/pg-core";
 import { record, type ActivitySource } from "../activity.ts";
-import type { TrackerData } from "@gt/core";
+import type { PlaySource, TrackerData } from "@gt/core";
 import type { Db, Tx } from "../db/client.ts";
 import * as schema from "../db/schema.ts";
 import { toAchievement, toCompletion, toGame, toPlaythrough } from "../db/mappers.ts";
@@ -46,7 +46,7 @@ export interface SessionListItem {
   playedOn: string;
   minutes: number;
   note: string | null;
-  source: "manual" | "steam";
+  source: PlaySource;
   playthroughId: number;
   gameId: number;
   title: string;

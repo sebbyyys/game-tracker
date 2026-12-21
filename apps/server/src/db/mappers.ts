@@ -34,6 +34,8 @@ import {
   type Recommend,
   type RunResult,
   type Target,
+  PLAY_SOURCES,
+  type PlaySource,
 } from "@gt/core";
 import { ValidationError } from "../services/errors.ts";
 import type * as schema from "./schema.ts";
@@ -53,7 +55,7 @@ export interface PlaySession {
   minutes: number;
   note: string | null;
   /** 'steam' = one row per playthrough per day written by the Steam sync; 'manual' = logged by you. */
-  source: "manual" | "steam";
+  source: PlaySource;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -130,7 +132,7 @@ export const toPlaySession = (r: PlaySessionRow): PlaySession => ({
   playedOn: r.playedOn,
   minutes: r.minutes,
   note: r.note,
-  source: r.source === "steam" ? "steam" : "manual",
+  source: (PLAY_SOURCES as readonly string[]).includes(r.source) ? (r.source as PlaySource) : "manual",
 });
 
 export const toCompletion = (r: CompletionRow): Completion => ({

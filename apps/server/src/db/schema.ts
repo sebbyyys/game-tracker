@@ -232,15 +232,54 @@ export const playSessions = pgTable(
     playedOn: isoDate("played_on").notNull(),
     minutes: integer("minutes").notNull(),
     note: text("note"),
-    /** 'manual' = logged by you (one row per entry); 'steam' = Steam sync (one row per playthrough per day). */
+    /** 'manual' = logged by you (one row per entry); anything else = a sync or tracker (one row per playthrough per day per source). */
     source: text("source").notNull().default("manual"),
     createdAt: createdAt(),
   },
   (t) => [
     index("play_sessions_pt_idx").on(t.playthroughId, t.playedOn),
-    check("play_sessions_source_chk", inList("source", ["manual", "steam"])),
+    check("play_sessions_source_chk", inList("source", ["manual", "steam", "prism", "playnite", "mcserver", "timer", "generic"])),
     uniqueIndex("play_sessions_steam_day_idx").on(t.playthroughId, t.playedOn).where(sql`source = 'steam'`),
+    uniqueIndex("play_sessions_src_day_idx").on(t.playthroughId, t.playedOn, t.source).where(sql`source <> 'manual' and source <> 'steam'`),
   ],
+);
+
+/** Third-party play time: a launcher, library manager, server or the in-app timer that reports play time. */
+export const timeSources = pgTable(
+  "time_sources",
+  {
+    id: integer("id").primaryKey().generatedByDefaultAsIdentity(),
+    kind: text("kind").notNull(),
+    name: text("name").notNull(),
+    enabled: boolean("enabled").notNull().default(true),
+    config: jsonb("config").notNull().default(sql`'{}'::jsonb`),
+    lastReportAt: timestamp("last_report_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [check("time_sources_kind_chk", inList("kind", ["prism", "playnite", "mcserver", "generic", "timer"])), uniqueIndex("time_sources_name_idx").on(sql`lower(${t.name})`)],
+);
+
+/** One thing a source reports on (an instance, a game id, a player), optionally linked to a game. */
+export const timeLinks = pgTable(
+  "time_links",
+  {
+    id: integer("id").primaryKey().generatedByDefaultAsIdentity(),
+    sourceId: integer("source_id")
+      .notNull()
+      .references(() => timeSources.id, { onDelete: "cascade" }),
+    externalKey: text("external_key").notNull(),
+    displayName: text("display_name").notNull(),
+    gameId: integer("game_id").references(() => games.id, { onDelete: "set null" }),
+    /** The key was dismissed: its reports are dropped. */
+    ignored: boolean("ignored").notNull().default(false),
+    lastTotalMin: integer("last_total_min"),
+    openSessionAt: timestamp("open_session_at", { withTimezone: true }),
+    /** Time reported while unlinked: [{ date, minutes }], at most 50 entries; applied when the key is linked. */
+    pending: jsonb("pending").notNull().default(sql`'[]'::jsonb`),
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("time_links_key_idx").on(t.sourceId, t.externalKey), index("time_links_game_idx").on(t.gameId)],
 );
 
 export const completions = pgTable(

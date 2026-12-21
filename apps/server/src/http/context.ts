@@ -27,6 +27,8 @@ export interface AppDeps {
   iconFetch?: (url: string, init?: RequestInit) => Promise<Response>;
   /** Sends notifications and keeps the inbox; createApp builds one from the env when none is given (tests). */
   notifier?: Notifier;
+  /** The current time; injected so tests can control it. Default: new Date(). */
+  now?: () => Date;
   /** App version, shown in /healthz and the UI footer. */
   version: string;
 }
