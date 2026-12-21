@@ -1,8 +1,8 @@
-import { Check, ChevronDown, Gem, GripVertical, Lock, MoreHorizontal } from "lucide-react";
+import { Check, ChevronDown, ExternalLink, Gem, GripVertical, Lock, MoreHorizontal } from "lucide-react";
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { formatPercent, isRare } from "@gt/core";
 import { GameArt, type ArtGame } from "../GameArt.tsx";
-import { Icon } from "../ui.tsx";
+import { Icon, IconButton } from "../ui.tsx";
 import { shortDate } from "../../lib/dates.ts";
 import type { Achievement } from "../../lib/types.ts";
 import { today } from "./AchievementDialog.tsx";
@@ -207,6 +207,7 @@ export function AchievementList({ isOpen, onToggleGroup, groups, title, selected
         return (
           <section key={g.gameId} className={`pn ach-group flush${open ? " is-open" : ""}${reorder ? " can-move" : ""}${drag?.id === g.gameId ? " dragging" : ""}${drop}`} aria-label={`${title(g.gameId)} achievements`}>
             <header
+              data-game-id={g.gameId}
               className="ach-ghead"
               onClick={(e) => {
                 if (!(e.target as HTMLElement).closest("button, a, input")) onToggleGroup(g.gameId);
@@ -232,6 +233,7 @@ export function AchievementList({ isOpen, onToggleGroup, groups, title, selected
                     <Icon icon={ChevronDown} />
                   </button>
                   <button type="button" className="rowlink" onClick={() => onOpenGame(g.gameId)}>{title(g.gameId)}</button>
+                  <IconButton icon={ExternalLink} label={`Open game: ${title(g.gameId)}`} className="ach-gopen" onClick={() => onOpenGame(g.gameId)} />
                 </span>
                 <span className="ach-gsub">
                   {g.unlocked} of {g.items.length} unlocked
