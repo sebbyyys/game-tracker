@@ -20,7 +20,6 @@ Ideas parked for later. Sizes: S (under an hour), M (a few hours), L (a day or m
 - Export runs and reviews as a Backloggd-style CSV (S)
 
 ## Runs
-- Pace chart: cumulative hours against the HowLongToBeat line, with a likely finish date (M)
 - Activity patterns: favourite weekdays, and time of day for timed sessions (S)
 - Run vs run comparison: hours, days taken, score, achievements side by side; score and review history across runs (M)
 - Achievements earned in a run, the rarest one, and milestones such as "50% on day 6" (S)

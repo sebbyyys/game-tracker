@@ -1,0 +1,18 @@
+/* Pace chart in the Runs tab. The frame, grid, readout, toggle and table come from the price graph (wishlist.css). */
+.pc { --pc: var(--h-play); display: flex; flex-direction: column; gap: var(--s-2); min-width: 0; }
+.pc[data-s="completed"], .pc[data-s="mastered"] { --pc: var(--h-done); }
+.pc[data-s="dropped"], .pc[data-s="shelved"], .pc[data-s="stopped"] { --pc: var(--text2); }
+.rn > .pc { margin-top: var(--s-3); }
+.pc-h { margin: 0; font-size: var(--fs-ui); font-weight: 600; }
+.pc-sum { margin: 0; font-size: var(--fs-ui); line-height: 1.45; text-wrap: pretty; }
+.pc-note { margin: 0; color: var(--text2); font-size: var(--fs-xs); line-height: 1.45; text-wrap: pretty; }
+.pc-line { fill: none; stroke: var(--pc); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.pc-proj { stroke-linecap: butt; }
+.pc-target { stroke: var(--goal-ink); stroke-width: 1.5; }
+.pc-dot { fill: var(--pc); stroke: var(--panel); stroke-width: 2; }
+.pc-goal-dot { fill: var(--panel); stroke: var(--pc); stroke-width: 2; }
+/* A halo in the panel colour keeps labels readable where a line runs behind them. */
+.pc-label { fill: var(--text2); font: 500 11.5px var(--ui); stroke: var(--panel); stroke-width: 3; stroke-linejoin: round; paint-order: stroke; pointer-events: none; }
+.pc-now { fill: var(--text); font-weight: 600; }
+.pc-tbl caption { padding: 6px var(--s-3); text-align: left; color: var(--text2); border-bottom: 1px solid var(--line); }
+@media (max-width: 520px) { .pc-tbl th, .pc-tbl td { padding-inline: var(--s-2) !important; } }
