@@ -1,7 +1,7 @@
 /* The game editor (drawer Edit tab) and the Add game sheet. Tokens only; 4/8/12/16/20/24/32 spacing. */
 .ed-editor { gap: var(--s-6); }
 .ed-jump { display: flex; flex-wrap: wrap; gap: var(--s-2); }
-.ed-sec { display: flex; flex-direction: column; gap: var(--s-3); scroll-margin-top: 56px; padding-top: var(--s-5); border-top: 1px solid var(--line); }
+.ed-sec { display: flex; flex-direction: column; gap: var(--s-3); scroll-margin-top: calc(56px + var(--dw-grab, 0px)); padding-top: var(--s-5); border-top: 1px solid var(--line); }
 .ed-editor > .ed-sec:first-of-type, .ag-pane .dw-sec > .ed-sec:first-of-type { border-top: 0; padding-top: 0; }
 .ed-h3 { font: 600 var(--fs-body)/1.2 var(--ui); color: var(--text); margin: 0; }
 .ed-h3:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--r-ctl); }

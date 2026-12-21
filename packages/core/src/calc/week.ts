@@ -19,7 +19,9 @@ export interface WeekSummary {
   prevStart: string;
   thisMin: number;
   lastMin: number;
-  /** This week minus last week's whole total, in minutes. */
+  /** Last week from Monday up to the same weekday as today (the whole of it on a Sunday). */
+  lastToDateMin: number;
+  /** This week minus the same days of last week (lastToDateMin), in minutes. */
   deltaMin: number;
   /** Sessions logged this week (rows with time). */
   sessions: number;
@@ -38,8 +40,10 @@ export function weekSummary(
 ): WeekSummary {
   const weekStart = weekStartOf(today);
   const prevStart = addDays(weekStart, -7);
+  const prevSameDay = addDays(today, -7);
   let thisMin = 0;
   let lastMin = 0;
+  let lastToDateMin = 0;
   let count = 0;
   const days = new Set<string>();
   for (const s of sessions) {
@@ -48,10 +52,13 @@ export function weekSummary(
       thisMin += s.minutes;
       count++;
       days.add(s.playedOn);
-    } else if (s.playedOn >= prevStart) lastMin += s.minutes;
+    } else if (s.playedOn >= prevStart) {
+      lastMin += s.minutes;
+      if (s.playedOn <= prevSameDay) lastToDateMin += s.minutes;
+    }
   }
   const unlocks = achievements
     .filter((a): a is typeof a & { unlockedOn: string } => !!a.unlockedOn && a.unlockedOn >= weekStart && a.unlockedOn <= today)
     .sort((a, b) => (a.unlockedOn < b.unlockedOn ? 1 : a.unlockedOn > b.unlockedOn ? -1 : (b.id ?? 0) - (a.id ?? 0)));
-  return { weekStart, prevStart, thisMin, lastMin, deltaMin: thisMin - lastMin, sessions: count, days: days.size, unlockCount: unlocks.length, unlocks: unlocks.slice(0, 3) };
+  return { weekStart, prevStart, thisMin, lastMin, lastToDateMin, deltaMin: thisMin - lastToDateMin, sessions: count, days: days.size, unlockCount: unlocks.length, unlocks: unlocks.slice(0, 3) };
 }

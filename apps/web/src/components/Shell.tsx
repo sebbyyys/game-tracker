@@ -20,6 +20,7 @@ import { PhoneAdd } from "./PhoneAdd.tsx";
 import { ShortcutsOverlay } from "./ShortcutsOverlay.tsx";
 import { Toaster } from "./Toaster.tsx";
 import "../styles/profile.css";
+import "../styles/contrast.css";
 import { Icon } from "./ui.tsx";
 
 /** Is the user typing somewhere (so global single-key shortcuts must not fire)? */

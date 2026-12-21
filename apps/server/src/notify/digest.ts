@@ -26,9 +26,13 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 export function buildDigest(i: DigestInput): Pick<NotifyInput, "title" | "body"> {
   const w = weekSummary(i.sessions, i.unlocks, i.ref);
   const lines: string[] = [];
+  // Before Sunday the week is unfinished (a test send), so it is set against the same days of the week before.
+  const unfinished = i.ref < addDays(w.weekStart, 6);
   if (w.thisMin === 0 && w.lastMin === 0) lines.push("- No play logged this week or the week before.");
+  else if (w.thisMin === 0 && unfinished) lines.push(`- Nothing logged yet this week. The week before: ${formatDuration(w.lastMin)}.`);
   else {
-    const cmp = w.deltaMin === 0 ? "the same as the week before" : `${formatDuration(Math.abs(w.deltaMin))} ${w.deltaMin > 0 ? "more" : "less"} than the week before (${formatDuration(w.lastMin)})`;
+    const than = unfinished ? "by this point the week before" : "the week before";
+    const cmp = w.deltaMin === 0 ? `the same as ${than}` : `${formatDuration(Math.abs(w.deltaMin))} ${w.deltaMin > 0 ? "more" : "less"} than ${than} (${formatDuration(w.lastToDateMin)})`;
     lines.push(`- Played ${formatDuration(w.thisMin)}, ${cmp}.`);
   }
   const perGame = new Map<number, { title: string; min: number }>();

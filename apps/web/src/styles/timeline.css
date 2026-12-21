@@ -26,6 +26,8 @@
 .tl-bar.cs { border-top-left-radius: 0; border-bottom-left-radius: 0; }
 .tl-bar.ce { border-top-right-radius: 0; border-bottom-right-radius: 0; }
 .tl-bar.unk { width: 10px !important; min-width: 10px; height: 10px; border-radius: 50%; margin-left: -4px; }
+/* The tap area is larger than the bar: it fills its own row (no further, so rows never take each other's taps) and is at least 24px wide. */
+.tl-bar::after { content: ""; position: absolute; top: -7px; bottom: -7px; left: min(0px, calc(50% - 12px)); right: min(0px, calc(50% - 12px)); }
 .tl-more { margin: var(--s-2) 0 0; color: var(--text3); font-size: var(--fs-xs); }
 
 @media (max-width: 640px) {
@@ -34,6 +36,7 @@
 @media (pointer: coarse) {
   .tl-row { height: 32px; }
   .tl-bar { top: 11px; }
+  .tl-bar::after { top: -11px; bottom: -11px; }
 }
 .tl-link { border: 0; background: none; padding: 0; font: inherit; color: var(--text); text-align: left; cursor: pointer; }
 .tl-link:hover { text-decoration: underline; }

@@ -18,35 +18,105 @@ export interface Toast {
   action?: ToastAction;
   tone: "info" | "error";
   undone?: boolean;
+  /** How long it lasts in all, and how much of that was left when the timer last started or stopped (ms). */
+  life: number;
+  left: number;
+  /** Waiting (pointer or keyboard focus on it, its Undo running, or a newer one covering it): the timer is stopped. */
+  held: boolean;
 }
+
+/** What is keeping a toast open. "covered": on a phone, where only the newest shows, a newer one is over it. */
+export type Hold = "pointer" | "focus" | "undo" | "covered";
 
 let toasts: Toast[] = [];
 let nextId = 1;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 const TTL = 7000;
+const UNDONE_TTL = 2000;
+/** After being held, a toast stays at least this long. */
+const MIN_AFTER_HOLD = 2000;
+const clocks = new Map<number, { since: number; timer?: ReturnType<typeof setTimeout>; holds: Set<Hold> }>();
+
+function startClock(id: number, ms: number) {
+  const c = clocks.get(id);
+  if (!c) return;
+  clearTimeout(c.timer);
+  c.since = Date.now();
+  c.timer = setTimeout(() => dismiss(id), ms);
+}
+
+const inUse = (id: number) => [...(clocks.get(id)?.holds ?? [])].some((h) => h !== "covered");
+
+function patch(id: number, p: Partial<Toast>) {
+  toasts = toasts.map((t) => (t.id === id ? { ...t, ...p } : t));
+  emit();
+}
 
 export function toast(message: string, opts: { activityId?: number; tone?: Toast["tone"]; action?: ToastAction } = {}) {
-  const t: Toast = { id: nextId++, message, activityId: opts.activityId, action: opts.action, tone: opts.tone ?? "info" };
-  toasts = [...toasts.slice(-2), t];
+  const life = opts.tone === "error" ? TTL * 1.5 : TTL;
+  const t: Toast = { id: nextId++, message, activityId: opts.activityId, action: opts.action, tone: opts.tone ?? "info", life, left: life, held: false };
+  // Three at most: make room by dropping the oldest one that nobody is using. Where some wait covered (phones), one with
+  // nothing to undo goes first: the new toast replaces it anyway.
+  while (toasts.length > 2) {
+    const free = toasts.filter((x) => !inUse(x.id));
+    const oldest = (toasts.some((x) => clocks.get(x.id)?.holds.has("covered")) && free.find((x) => !x.activityId && !x.action)) || free[0];
+    if (!oldest) break;
+    dismiss(oldest.id);
+  }
+  toasts = [...toasts, t];
+  clocks.set(t.id, { since: 0, holds: new Set() });
+  startClock(t.id, life);
   emit();
-  setTimeout(() => dismiss(t.id), opts.tone === "error" ? TTL * 1.5 : TTL);
   return t.id;
 }
 
 export function dismiss(id: number) {
+  clearTimeout(clocks.get(id)?.timer);
+  clocks.delete(id);
   toasts = toasts.filter((t) => t.id !== id);
   emit();
 }
 
+/** Stops the timer while a toast is being used. */
+export function hold(id: number, by: Hold) {
+  const t = toasts.find((x) => x.id === id);
+  const c = clocks.get(id);
+  if (!t || !c) return;
+  const first = c.holds.size === 0;
+  c.holds.add(by);
+  if (!first) return;
+  clearTimeout(c.timer);
+  patch(id, { held: true, left: Math.max(0, t.left - (Date.now() - c.since)) });
+}
+
+/** Restarts the timer with what was left (two seconds at least) once nothing holds the toast. */
+export function release(id: number, by: Hold) {
+  const t = toasts.find((x) => x.id === id);
+  const c = clocks.get(id);
+  if (!t || !c || !c.holds.delete(by) || c.holds.size > 0) return;
+  const left = Math.max(MIN_AFTER_HOLD, t.left);
+  patch(id, { held: false, left });
+  startClock(id, left);
+}
+
+/** Puts a toast under a newer one, or brings it back. Nothing can be pointing at or focused on a toast that isn't shown. */
+export function cover(id: number, under: boolean) {
+  if (!under) return release(id, "covered");
+  hold(id, "covered");
+  const holds = clocks.get(id)?.holds;
+  holds?.delete("pointer");
+  holds?.delete("focus");
+}
+
 export async function undo(t: Toast) {
   if (!t.activityId) return;
+  hold(t.id, "undo"); // the message must not run out while the request is on its way
   try {
     await undoActivity(t.activityId);
-    toasts = toasts.map((x) => (x.id === t.id ? { ...x, message: "Undone.", undone: true, activityId: undefined, action: undefined } : x));
-    emit();
+    patch(t.id, { message: "Undone.", undone: true, activityId: undefined, action: undefined, life: UNDONE_TTL, left: UNDONE_TTL });
     await queryClient.invalidateQueries({ queryKey: ["data"] });
-    setTimeout(() => dismiss(t.id), 2000);
+    release(t.id, "undo");
   } catch (e) {
     dismiss(t.id);
     toast((e as Error).message, { tone: "error" });

@@ -1,0 +1,8 @@
+/* Phones show one toast, the newest (components/Toaster.tsx marks the ones it covers), and it sits above the bulk-edit bar
+   while that is open. The bar's height varies with the style, so the toast is anchored to it; a browser without anchor
+   positioning keeps the usual place above the tab bar. */
+.toast-slot[data-covered] { display: none; }
+@media (max-width: 760px) {
+  .bbar { anchor-name: --bbar; }
+  body:has(.bbar) .toasts { bottom: anchor(--bbar top); }
+}

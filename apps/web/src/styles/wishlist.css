@@ -5,8 +5,9 @@
 .wl-bar h1 { display: inline-flex; align-items: center; gap: var(--s-2); }
 .wl-bar h1::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--h-wish); flex: none; }
 .wl-sum { color: var(--text2); font-size: var(--fs-sm); white-space: nowrap; }
-.wl-pbar { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); flex-basis: 100%; }
-.wl-pbar .wl-sum { white-space: normal; min-width: 0; }
+.wl-pbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--s-2) var(--s-3); flex-basis: 100%; }
+.wl-pbar .wl-sum { white-space: normal; min-width: 0; flex-basis: 100%; }
+.wl-pbar .wl-sum:empty { display: none; }
 .spin { animation: wl-spin 1s linear infinite; }
 @keyframes wl-spin { to { rotate: 360deg; } }
 @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
