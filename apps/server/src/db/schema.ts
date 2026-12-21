@@ -438,7 +438,7 @@ export const notifications = pgTable(
     channels: text("channels").array().notNull().default(sql`'{}'::text[]`),
   },
   (t) => [
-    check("notifications_kind_chk", inList("kind", ["price_drop", "release", "test", "backup"])),
+    check("notifications_kind_chk", inList("kind", ["price_drop", "release", "test", "backup", "stale", "digest"])),
     index("notifications_read_created_idx").on(t.readAt, t.createdAt),
   ],
 );

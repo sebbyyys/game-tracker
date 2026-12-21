@@ -17,12 +17,53 @@ export function NotificationsSection({ s }: { s: Settings }) {
     setPrev(saved);
     setKeyshops(saved);
   }
+  const c = channels.data;
+  const anyChannel = !!(c?.ntfy || c?.discord);
+  const n = s.notify ?? { digestDay: 1, digestHour: 9 };
+  const saved2 = { stale: n.stale ?? anyChannel, digest: n.digest ?? anyChannel, day: n.digestDay, hour: n.digestHour };
+  const [stale, setStale] = useState(saved2.stale);
+  const [digest, setDigest] = useState(saved2.digest);
+  const [day, setDay] = useState(saved2.day);
+  const [hour, setHour] = useState(saved2.hour);
+  const key = JSON.stringify(saved2);
+  const [prevKey, setPrevKey] = useState(key);
+  if (prevKey !== key) {
+    setPrevKey(key);
+    setStale(saved2.stale);
+    setDigest(saved2.digest);
+    setDay(saved2.day);
+    setHour(saved2.hour);
+  }
+  const notifyDirty = stale !== saved2.stale || digest !== saved2.digest || day !== saved2.day || hour !== saved2.hour;
   useSettingsSlice("notifications", {
     label: "Notifications",
-    dirty: keyshops !== saved,
-    reset: () => setKeyshops(saved),
-    patch: () => ({ prices: { alertKeyshops: keyshops } as Settings["prices"] }),
+    dirty: keyshops !== saved || notifyDirty,
+    reset: () => {
+      setKeyshops(saved);
+      setStale(saved2.stale);
+      setDigest(saved2.digest);
+      setDay(saved2.day);
+      setHour(saved2.hour);
+    },
+    patch: () => ({
+      prices: { alertKeyshops: keyshops } as Settings["prices"],
+      notify: { stale, digest, digestDay: day, digestHour: hour },
+    }),
   });
+
+  const [digestBusy, setDigestBusy] = useState(false);
+  const sendDigestNow = async () => {
+    setDigestBusy(true);
+    try {
+      await api("/api/notifications/test-digest", { method: "POST" });
+      toast("Digest sent to the bell" + (anyChannel ? " and your channels." : "."));
+      await qc.invalidateQueries({ queryKey: ["notifications"] });
+    } catch (e) {
+      toast((e as Error).message, { tone: "error" });
+    } finally {
+      setDigestBusy(false);
+    }
+  };
 
   const [busy, setBusy] = useState(false);
   const sendTest = async () => {
@@ -42,10 +83,9 @@ export function NotificationsSection({ s }: { s: Settings }) {
     }
   };
 
-  const c = channels.data;
   const status = (on: boolean | undefined) => (channels.isPending ? "Checking…" : on ? "On" : "Off");
   return (
-    <Section id="notifications" title="Notifications" help="Price drops and release days are always listed under the bell; these also send them to your phone or Discord.">
+    <Section id="notifications" title="Notifications" help="Price drops, release days, stale games and the weekly digest are always listed under the bell; these also send them to your phone or Discord.">
       <SRow title="Phone and Discord" help={<>Set these up under <SectionLink to="sources">Integrations</SectionLink>.</>}>
         <span className={c?.ntfy ? "wl-on" : "muted"}>ntfy: {status(c?.ntfy)}</span>
         <span className={c?.discord ? "wl-on" : "muted"}>Discord: {status(c?.discord)}</span>
@@ -61,6 +101,35 @@ export function NotificationsSection({ s }: { s: Settings }) {
           Count key shops for price alerts
         </label>
       </SRow>
+      <SRow title="Stale game nudges" help="A message like “Still playing Hades? Last played 12 days ago.” once a game in Now playing has had no session for the stale-after days set under Goals and pace. It isn't repeated until you play it again or twice that time passes.">
+        <label className="check">
+          <input type="checkbox" role="switch" checked={stale} onChange={(e) => setStale(e.target.checked)} />
+          Nudge me about stale games
+        </label>
+      </SRow>
+      <SRow title="Weekly digest" help="Hours this week against last, your top game, sessions, achievements, finished games, wishlist deals and stale games. Sent once, on the day and hour below, in the server's time zone.">
+        <label className="check" style={{ whiteSpace: "nowrap" }}>
+          <input type="checkbox" role="switch" checked={digest} onChange={(e) => setDigest(e.target.checked)} />
+          Send a weekly digest
+        </label>
+        <select aria-label="Digest day" value={day} disabled={!digest} onChange={(e) => setDay(Number(e.target.value))}>
+          {DAYS.map((d, i) => (
+            <option key={d} value={i + 1}>{d}</option>
+          ))}
+        </select>
+        <select aria-label="Digest hour" value={hour} disabled={!digest} onChange={(e) => setHour(Number(e.target.value))}>
+          {Array.from({ length: 24 }, (_, h) => (
+            <option key={h} value={h}>{String(h).padStart(2, "0")}:00</option>
+          ))}
+        </select>
+      </SRow>
+      <SRow title="Send a test digest now" help="Sends this week's digest so far to the bell and to each channel that is on.">
+        <button type="button" className="btn" disabled={digestBusy} onClick={() => void sendDigestNow()}>
+          {digestBusy ? "Sending…" : "Send a test digest now"}
+        </button>
+      </SRow>
     </Section>
   );
 }
+
+const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];

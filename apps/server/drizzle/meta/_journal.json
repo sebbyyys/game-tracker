@@ -169,6 +169,13 @@
       "when": 1797879208449,
       "tag": "0023_oidc",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797879208450,
+      "tag": "0024_notify_kinds",
+      "breakpoints": true
     }
   ]
 }

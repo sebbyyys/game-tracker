@@ -61,6 +61,14 @@ const fields = {
       monthGames: z.number().int().nullable().optional().openapi({ description: "Games to finish each month; null = off." }),
     })
     .openapi({ description: "Optional extra goals shown on the Dashboard goal panel (the yearly goal is yearlyGoal)." }),
+  notify: z
+    .object({
+      stale: z.boolean().optional().openapi({ description: "Nudge when a playing game goes stale. Left out = on when ntfy or Discord is set up." }),
+      digest: z.boolean().optional().openapi({ description: "Send the weekly digest. Left out = on when ntfy or Discord is set up." }),
+      digestDay: z.number().int().openapi({ description: "Digest day, 1 (Monday) to 7 (Sunday)." }),
+      digestHour: z.number().int().openapi({ description: "Digest hour in the server's time zone, 0 to 23." }),
+    })
+    .openapi({ description: "Stale-game nudges and the weekly digest." }),
 };
 
 const SettingsModel = z
@@ -70,7 +78,7 @@ const SettingsModel = z
   })
   .openapi("Settings");
 
-const SettingsUpdate = z.object({ ...fields, prices: fields.prices.partial(), steam: fields.steam.partial(), playing: fields.playing.partial(), goals: fields.goals.partial() }).partial().openapi("SettingsUpdate", {
+const SettingsUpdate = z.object({ ...fields, prices: fields.prices.partial(), steam: fields.steam.partial(), playing: fields.playing.partial(), goals: fields.goals.partial(), notify: fields.notify.partial() }).partial().openapi("SettingsUpdate", {
   description: "Any subset of the settings; fields left out keep their current value. The merged result is validated as a whole.",
 });
 

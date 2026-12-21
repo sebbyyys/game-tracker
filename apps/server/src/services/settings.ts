@@ -23,6 +23,7 @@ export const SETTINGS_LABELS: Record<keyof Settings, string> = {
   steam: "Steam sync",
   playing: "Now playing display",
   goals: "Goals",
+  notify: "Notifications",
 };
 
 /**
@@ -58,7 +59,7 @@ export async function getSettings(db: Db | Tx): Promise<Settings> {
   return row ? coerceSettings(row.data) : coerceSettings(null);
 }
 
-export type SettingsInput = Partial<Omit<Settings, "prices" | "details" | "steam" | "playing" | "goals">> & { goals?: Partial<Settings["goals"]>; prices?: Partial<Settings["prices"]>; details?: Partial<Settings["details"]>; steam?: Partial<Settings["steam"]>; playing?: Partial<Settings["playing"]> };
+export type SettingsInput = Partial<Omit<Settings, "prices" | "details" | "steam" | "playing" | "goals" | "notify">> & { notify?: Partial<Settings["notify"]>; goals?: Partial<Settings["goals"]>; prices?: Partial<Settings["prices"]>; details?: Partial<Settings["details"]>; steam?: Partial<Settings["steam"]>; playing?: Partial<Settings["playing"]> };
 
 /** Save settings. `input` may be partial; missing keys keep their current values. */
 export async function saveSettings(
@@ -77,6 +78,7 @@ export async function saveSettings(
     if (known.steam && typeof known.steam === "object") known.steam = { ...current.steam, ...(known.steam as object) };
     if (known.playing && typeof known.playing === "object") known.playing = { ...current.playing, ...(known.playing as object) };
     if (known.goals && typeof known.goals === "object") known.goals = { ...current.goals, ...(known.goals as object) };
+    if (known.notify && typeof known.notify === "object") known.notify = { ...current.notify, ...(known.notify as object) };
     const next = validateSettings({ ...current, ...known });
     const undo: UndoOp[] = row
       ? [{ op: "update", table: "settings", id: SETTINGS_ID, values: toJsonRow({ data: row.data }) }]
