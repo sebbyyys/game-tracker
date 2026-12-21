@@ -1,0 +1,5 @@
+/* Light themes: small text in a section hue is under 4.5:1 on its own tint, so it is mixed toward the text colour. Dark themes are not touched. */
+html[data-style="classic"][data-theme="light"] .nv .cnt { color: color-mix(in srgb, var(--h, var(--text2)) 65%, var(--text)); }
+[data-theme="light"] .avatar { color: color-mix(in srgb, var(--h, var(--text)) 65%, var(--text)); }
+/* Yellow needs its darker ink token; mixing the bright yellow that far would turn it brown-grey. */
+[data-theme="light"] .avatar[data-hue="goal"] { color: color-mix(in srgb, var(--goal-ink) 85%, var(--text)); }
