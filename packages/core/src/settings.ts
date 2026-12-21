@@ -28,6 +28,7 @@ export const DEFAULT_SETTINGS: Settings = {
   steam: { playtimeSync: "ask", wishlistSync: "ask" },
   playing: { showTimeLeft: true, pinnedGameId: null },
   goals: {},
+  notify: { digestDay: 1, digestHour: 9 },
 };
 
 /** Steam wishlist sync mode. Older settings stored a boolean: true meant "auto", false meant "off". */
@@ -80,6 +81,14 @@ export const settingsSchema = z
         monthGames: z.number().int().min(1).max(100).nullable().optional(),
       })
       .default({}),
+    notify: z
+      .object({
+        stale: z.boolean().optional(),
+        digest: z.boolean().optional(),
+        digestDay: z.number().int().min(1).max(7).default(1),
+        digestHour: z.number().int().min(0).max(23).default(9),
+      })
+      .default({ digestDay: 1, digestHour: 9 }),
   })
   .transform((s) => normalizeSettings(s));
 

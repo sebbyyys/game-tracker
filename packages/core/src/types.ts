@@ -229,6 +229,16 @@ export interface Settings {
   playing: PlayingSettings;
   /** Extra goals beside the yearly one (which stays in yearlyGoal). */
   goals: GoalsSettings;
+  /** Stale-game nudges and the weekly digest. */
+  notify: NotifySettings;
+}
+
+/** `stale` and `digest` left unset mean "on when a phone or Discord channel is set up". Day is 1 (Monday) to 7 (Sunday). */
+export interface NotifySettings {
+  stale?: boolean;
+  digest?: boolean;
+  digestDay: number;
+  digestHour: number;
 }
 
 /** Optional extra goals; null or missing = off. Hours are whole or half hours. */

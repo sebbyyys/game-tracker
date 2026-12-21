@@ -15,7 +15,6 @@ Ideas parked for later. Sizes: S (under an hour), M (a few hours), L (a day or m
 ## Insights
 - Wrapped per run: replays this year, longest run, most-shelved game, fastest vs HowLongToBeat (M)
 - Backlog forecast: clear date at current pace, and what fits this month (M)
-- Stale nudge: "still playing X?" via ntfy/Discord after N idle days, with Shelve/Drop links (S)
 
 ## Achievements
 - RetroAchievements sync (official API, free key) (M)
@@ -60,7 +59,6 @@ Ideas parked for later. Sizes: S (under an hour), M (a few hours), L (a day or m
 - Swipe gestures on rows: shelve, complete (M)
 
 ## Notifications and integrations
-- Weekly digest via ntfy/Discord: hours, achievements, wishlist deals, stale games (M)
 - Discord status: "Playing X — run 2, 14h in" (M)
 - More Hermes API commands: "log 2h to Enshrouded", "what should I play tonight?" (S)
 
