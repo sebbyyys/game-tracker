@@ -120,7 +120,8 @@ html .pn.flush.ao-list { padding: 0; overflow: hidden; }
   .ao-art { display: none; }
   .ao-facts { grid-template-columns: minmax(0, 1fr); }
   .ao-q { margin-left: 0; width: 100%; }
-  .ao-bar .seg-ctl, .ao-sortrow .seg-ctl { max-width: 100%; overflow-x: auto; }
+  /* Two ancestors: enough to beat Midnight's ".seg-ctl { overflow: visible }", which widened the whole page. */
+  .ao .ao-bar .seg-ctl, .ao .ao-sortrow .seg-ctl { max-width: 100%; overflow-x: auto; }
   .ao .seg-ctl button { white-space: nowrap; flex: none; }
   .ao-row { grid-template-columns: 26px 40px minmax(0, 1fr) 36px; grid-template-areas: "m i b s" ". . r r"; row-gap: var(--s-2); }
   .ao-row > .ao-mark { grid-area: m; }
