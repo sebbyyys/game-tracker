@@ -42,6 +42,8 @@ const TABS = [
   ["achievements", "Achievements"],
 ] as const;
 type TabId = (typeof TABS)[number][0];
+/** Shorter labels for phones, where all the tabs share one screen width. The full label stays the tab's accessible name. */
+const SHORT: Partial<Record<TabId, string>> = { history: "History" };
 
 /** The drawer's body: hero, actions, tabs. Loaded on demand by GameDrawer. */
 export default function DrawerPanel({ gameId, onClose, titleId }: { gameId: number; onClose: () => void; titleId: string }) {
@@ -108,7 +110,7 @@ export default function DrawerPanel({ gameId, onClose, titleId }: { gameId: numb
     setTab(next);
     document.getElementById(`dwt-${next}`)?.focus();
   };
-  // The strip scrolls on narrow screens: keep the chosen tab in view.
+  // If the strip is ever wider than the drawer (large text), keep the chosen tab in view. Phones fit all the tabs.
   useEffect(() => {
     document.getElementById(`dwt-${tab}`)?.scrollIntoView({ block: "nearest", inline: "center" });
   }, [tab]);
@@ -152,6 +154,7 @@ export default function DrawerPanel({ gameId, onClose, titleId }: { gameId: numb
           </div>
         </div>
         <Actions d={data} onClose={onClose} onEdit={editSection} />
+        <div className="dw-roof" aria-hidden="true" />
         <div className="dw-tabs" role="tablist" aria-label="Game details" onKeyDown={onTabKey}>
           {TABS.map(([id, label]) => (
             <button
@@ -161,11 +164,19 @@ export default function DrawerPanel({ gameId, onClose, titleId }: { gameId: numb
               type="button"
               aria-selected={tab === id}
               aria-controls={`dwp-${id}`}
+              aria-label={SHORT[id] ? label : undefined}
               tabIndex={tab === id ? 0 : -1}
               onClick={() => setTab(id)}
               onPointerEnter={id === "overview" ? undefined : () => void loaders[id]()}
             >
-              {label}
+              {SHORT[id] ? (
+                <>
+                  <span className="dw-long">{label}</span>
+                  <span className="dw-short">{SHORT[id]}</span>
+                </>
+              ) : (
+                label
+              )}
               {id === "achievements" && data.achievements.length ? <span className="ct2">{data.achievements.length}</span> : null}
             </button>
           ))}
