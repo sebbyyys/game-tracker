@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 const port = Number(process.argv[2] ?? process.env.PORT ?? 4173);
 const base = (process.argv[3] ?? process.env.DEMO_BASE ?? "/game-tracker/").replace(/\/?$/, "/");
 const dir = process.argv[4] ?? fileURLToPath(new URL("../dist", import.meta.url));
-const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".wasm": "application/wasm", ".data": "application/octet-stream" };
+const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".woff2": "font/woff2", ".wasm": "application/wasm", ".data": "application/octet-stream" };
 
 const send = (res, status, type, body) => {
   res.writeHead(status, { "content-type": type, "cache-control": "no-cache" });

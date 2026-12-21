@@ -1,4 +1,4 @@
-import type { FromWorker, ToWorker } from "./protocol.ts";
+import type { FromWorker, Restart, ToWorker } from "./protocol.ts";
 
 /**
  * Sends the page's own `/api/*` calls to the in-browser server (worker.ts) instead of the network. Everything else
@@ -11,7 +11,7 @@ type Pending = { resolve: (r: Extract<FromWorker, { type: "response" }>) => void
 const pending = new Map<number, Pending>();
 let nextId = 1;
 
-export const status: { persistent: boolean | null; failed: string | null; updated: boolean } = { persistent: null, failed: null, updated: false };
+export const status: { persistent: boolean | null; failed: string | null; restarted: Restart } = { persistent: null, failed: null, restarted: null };
 const listeners = new Set<() => void>();
 export const onStatus = (fn: () => void) => void listeners.add(fn);
 
@@ -23,7 +23,7 @@ worker.onmessage = (ev: MessageEvent<FromWorker>) => {
     pending.delete(m.id);
   } else if (m.type === "ready") {
     status.persistent = m.persistent;
-    status.updated = m.updated;
+    status.restarted = m.restarted;
     listeners.forEach((f) => f());
   } else if (m.type === "failed") {
     status.failed = m.message;

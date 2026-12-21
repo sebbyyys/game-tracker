@@ -3,6 +3,9 @@ import "./demo.css";
 
 const REPO = "https://github.com/sebbyyys/game-tracker";
 const DISMISSED = "gt-demo-banner-dismissed";
+const RESTARTED = { version: "The demo was updated, so it started over.", age: "The demo started over with fresh dates." };
+/** How long the "started over" notice stays, unless it is dismissed first. */
+const NOTICE_MS = 10_000;
 
 // The app hides things that need a real server (such as the Steam sync notice) when this is set.
 document.documentElement.setAttribute("data-demo", "");
@@ -32,15 +35,15 @@ function showPill() {
 }
 
 /** A slim notice above the app: what this is, a way to start over, and where to get the real thing. */
-function mount() {
-  if (dismissed()) return showPill();
+function mount(onlyForNotice = false) {
+  if (dismissed() && !onlyForNotice) return showPill();
   const bar = document.createElement("div");
   bar.className = "demo-bar";
   bar.setAttribute("role", "region");
   bar.setAttribute("aria-label", "About this demo");
   const text = Object.assign(document.createElement("p"), { textContent: "Demo: everything here is made up and stays in your browser.", title: "Game cover images are the property of their respective publishers, shown via Steam." });
   const extra = Object.assign(document.createElement("span"), { className: "demo-extra" });
-  const notice = Object.assign(document.createElement("span"), { className: "demo-extra demo-updated", textContent: " The demo was updated, so it started over.", hidden: true });
+  const notice = Object.assign(document.createElement("span"), { className: "demo-extra demo-updated", hidden: true });
   notice.setAttribute("role", "status");
   text.append(extra, notice);
   const actions = document.createElement("div");
@@ -61,6 +64,7 @@ function mount() {
     } catch {
       /* private mode: it comes back next visit */
     }
+    status.restarted = null;
     bar.remove();
     document.documentElement.style.setProperty("--demo-bar", "0px");
     showPill();
@@ -72,19 +76,29 @@ function mount() {
   new ResizeObserver(() => document.documentElement.style.setProperty("--demo-bar", `${bar.offsetHeight}px`)).observe(bar);
 
   let noticeTimer: number | undefined;
-  onStatus(() => {
-    if (status.updated && noticeTimer === undefined) {
-      noticeTimer = window.setTimeout(() => {
-        status.updated = false;
+  const render = () => {
+    if (status.restarted) {
+      notice.textContent = ` ${RESTARTED[status.restarted]}`;
+      noticeTimer ??= window.setTimeout(() => {
+        status.restarted = null;
         notice.hidden = true;
-      }, 6000);
+        if (onlyForNotice && bar.isConnected) close.click(); // back to the pill, as the visitor left it
+      }, NOTICE_MS);
     }
-    notice.hidden = !status.updated;
+    notice.hidden = !status.restarted;
     extra.textContent = status.failed
       ? " The demo couldn't start in this browser."
       : status.persistent === false
         ? " Changes in this tab aren't saved (another tab has the demo open)."
         : "";
-  });
+  };
+  onStatus(render);
+  render();
 }
 mount();
+// Starting over loses the visitor's edits, so it is said even to someone who dismissed the bar on an earlier visit.
+onStatus(() => {
+  if (!status.restarted || !dismissed() || document.querySelector(".demo-bar")) return;
+  document.querySelector(".demo-pill")?.remove();
+  mount(true);
+});
