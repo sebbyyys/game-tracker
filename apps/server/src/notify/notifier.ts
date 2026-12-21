@@ -8,7 +8,7 @@ import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm
 import type { Db } from "../db/client.ts";
 import { notifications } from "../db/schema.ts";
 
-export type NotificationKind = "price_drop" | "release" | "test";
+export type NotificationKind = "price_drop" | "release" | "test" | "backup";
 export type Channel = "ntfy" | "discord";
 
 export interface NotifyInput {

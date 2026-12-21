@@ -23,6 +23,8 @@ export const UNDO_TABLES = {
   lookupItems: schema.lookupItems,
   settings: schema.settings,
   gamePrices: schema.gamePrices,
+  pricePoints: schema.pricePoints,
+  timeLinks: schema.timeLinks,
 } as const;
 export type UndoTable = keyof typeof UNDO_TABLES;
 

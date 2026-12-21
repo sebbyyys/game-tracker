@@ -9,7 +9,7 @@ const TAG = "Notifications";
 const NotificationModel = z
   .object({
     id: z.number().int(),
-    kind: z.enum(["price_drop", "release", "test"]),
+    kind: z.enum(["price_drop", "release", "test", "backup"]),
     gameId: z.number().int().nullable(),
     title: z.string(),
     body: z.string(),

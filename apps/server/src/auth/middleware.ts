@@ -12,7 +12,7 @@ export const SESSION_COOKIE = "gt_session";
 export const CLIENT_HEADER = "x-gt-client";
 
 /** API paths reachable without signing in. */
-const PUBLIC_API = new Set(["/api/auth/login", "/api/auth/status", "/api/openapi.json"]);
+const PUBLIC_API = new Set(["/api/auth/login", "/api/auth/login/code", "/api/auth/status", "/api/openapi.json"]);
 const isPublic = (path: string) => PUBLIC_API.has(path) || path === "/api/docs" || path.startsWith("/api/docs/");
 
 function hasValidToken(c: Context<AppEnv>, apiToken: string | undefined): boolean {

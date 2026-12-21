@@ -1,7 +1,9 @@
 import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
+import type { Context } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { clearFails, blockedMinutes, recordFail, resetLimiter } from "../auth/limiter.ts";
 import { clientIp, isSecureRequest, SESSION_COOKIE } from "../auth/middleware.ts";
+import { checkSecondStep, consumeChallenge, createChallenge, failChallenge, peekChallenge, resetChallenges } from "../auth/totp.ts";
 import { createSession, deleteSession, validateSession } from "../auth/sessions.ts";
 import { checkPassword, ensureUsers, findUserById, findUserByName, primaryUser, usernameKey, type UserRow } from "../auth/users.ts";
 import { users } from "../db/schema.ts";
@@ -58,7 +60,7 @@ export function registerAuthRoutes(app: OpenAPIHono<AppEnv>) {
       tags: ["Auth"],
       summary: "Sign in with a username and password (sets an httpOnly session cookie)",
       request: { body: { content: { "application/json": { schema: z.object({ username: z.string().min(1, "Enter your username.").max(100), password: z.string().min(1, "Enter the password.").max(1000) }) } } } },
-      responses: { 200: json(z.object({ ok: z.literal(true) })), 401: errorResponses[401], 429: errorResponses[400] },
+      responses: { 200: json(z.union([z.object({ ok: z.literal(true) }), z.object({ ok: z.literal(false), needsCode: z.literal(true), challenge: z.string() })]).openapi({ description: "ok:true when signed in; needsCode:true with a challenge when the account has two-step sign-in (finish with /api/auth/login/code)." })), 401: errorResponses[401], 429: errorResponses[400] },
     }),
     async (c) => {
       const { env, db } = c.get("deps");
@@ -77,18 +79,59 @@ export function registerAuthRoutes(app: OpenAPIHono<AppEnv>) {
       }
       clearFails(ipKey);
       clearFails(nameKey);
-      await db.update(users).set({ lastLoginAt: new Date() }).where(eq(users.id, user.id));
-      const { token, expiresAt } = await createSession(db, env.SESSION_DAYS, c.req.header("user-agent") ?? null, user.id);
-      setCookie(c, SESSION_COOKIE, token, {
-        httpOnly: true,
-        sameSite: "Lax",
-        secure: isSecureRequest(c),
-        path: env.BASE_PATH || "/",
-        expires: expiresAt,
-      });
-      return c.json({ ok: true as const }, 200);
+      if (user.totpEnabledAt && user.totpSecret) return c.json({ ok: false as const, needsCode: true as const, challenge: createChallenge(user.id) }, 200);
+      return signIn(c, user);
     },
   );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/api/auth/login/code",
+      tags: ["Auth"],
+      summary: "Finish a two-step sign-in with the code from your authenticator app, or a recovery code",
+      description: "Send the `challenge` that /api/auth/login returned. A challenge lasts 5 minutes, works once and allows 5 tries.",
+      request: { body: { content: { "application/json": { schema: z.object({ challenge: z.string().min(1).max(200), code: z.string().min(1, "Enter the code.").max(50) }) } } } },
+      responses: { 200: json(z.object({ ok: z.literal(true) })), 401: errorResponses[401], 429: errorResponses[400] },
+    }),
+    async (c) => {
+      const { env, db } = c.get("deps");
+      if (env.AUTH_MODE === "none") return c.json({ ok: true as const }, 200);
+      const { challenge, code } = c.req.valid("json");
+      const ipKey = `ip:${clientIp(c)}`;
+      const wait = blockedMinutes(ipKey);
+      if (wait > 0) return c.json(apiError("rate_limited", `Too many wrong attempts. Try again in ${wait} minute${wait === 1 ? "" : "s"}.`), 429);
+      const pending = peekChallenge(challenge);
+      if (!pending) return c.json(apiError("unauthorized", "That sign-in has expired. Enter your password again."), 401);
+      const userKey = `totp:${pending.userId}`;
+      const userWait = blockedMinutes(userKey);
+      if (userWait > 0) return c.json(apiError("rate_limited", `Too many wrong attempts. Try again in ${userWait} minute${userWait === 1 ? "" : "s"}.`), 429);
+      const user = await findUserById(db, pending.userId);
+      if (!user || !user.totpEnabledAt || !(await checkSecondStep(db, user, code, { allowRecovery: true }))) {
+        recordFail(ipKey);
+        recordFail(userKey);
+        failChallenge(challenge);
+        return c.json(apiError("unauthorized", "That code isn't right."), 401);
+      }
+      consumeChallenge(challenge);
+      clearFails(userKey);
+      return signIn(c, user);
+    },
+  );
+
+  async function signIn(c: Context<AppEnv>, user: UserRow) {
+    const { env, db } = c.get("deps");
+    await db.update(users).set({ lastLoginAt: new Date() }).where(eq(users.id, user.id));
+    const { token, expiresAt } = await createSession(db, env.SESSION_DAYS, c.req.header("user-agent") ?? null, user.id);
+    setCookie(c, SESSION_COOKIE, token, {
+      httpOnly: true,
+      sameSite: "Lax",
+      secure: isSecureRequest(c),
+      path: env.BASE_PATH || "/",
+      expires: expiresAt,
+    });
+    return c.json({ ok: true as const }, 200);
+  }
 
   app.openapi(
     createRoute({
@@ -109,7 +152,10 @@ export function registerAuthRoutes(app: OpenAPIHono<AppEnv>) {
 }
 
 /** Test helper: clear the limiter between tests. */
-export const resetLoginLimiter = resetLimiter;
+export const resetLoginLimiter = () => {
+  resetLimiter();
+  resetChallenges();
+};
 
 /** How a user is shown to the browser. */
 export function sessionUser(u: UserRow, basePath: string) {

@@ -47,6 +47,9 @@ Commands:
       Set a new password for an account (also the way back in if you forgot yours) and sign it out everywhere.
       Reads the password from stdin (echo 'secret' | … reset-password sam), or asks for it when run in a terminal.
 
+  reset-2fa <username>
+      Turn off two-step sign-in for an account (the way back in if the phone and the recovery codes are lost).
+
   create-user <username> [--display-name "Name"]
       Add another account (it's an admin; every account sees the same library for now). Password from stdin or asked for.
 
@@ -208,6 +211,26 @@ async function userCommand(command: "reset-password" | "create-user", rest: stri
   return 0;
 }
 
+async function reset2faCommand(rest: string[], out: (s: string) => void): Promise<number> {
+  if (rest.length !== 1) throw new CliError("reset-2fa takes exactly one username.");
+  const url = process.env.DATABASE_URL;
+  if (!url) throw new CliError("Set DATABASE_URL (postgres://… or pglite://path) to the app's database.");
+  const handle = await connect(url);
+  try {
+    const existing = await findUserByName(handle.db, rest[0]!);
+    if (!existing) throw new CliError(`There's no account named "${rest[0]}".`);
+    if (!existing.totpEnabledAt && !existing.totpSecret) {
+      out(`"${existing.username}" doesn't have two-step sign-in turned on.`);
+      return 0;
+    }
+    await handle.db.update(users).set({ totpSecret: null, totpEnabledAt: null, recoveryCodes: null, lastTotpStep: null }).where(eq(users.id, existing.id));
+    out(`Two-step sign-in is off for "${existing.username}". They can sign in with just the password and turn it on again in Settings > Profile.`);
+  } finally {
+    await handle.close();
+  }
+  return 0;
+}
+
 export async function main(
   argv: string[],
   out: (s: string) => void = console.log,
@@ -233,6 +256,7 @@ export async function main(
     if (rest.length > 0) throw new CliError("hash-password takes no arguments; pipe the password in or type it when asked.");
     return hashPasswordCommand(out, read);
   }
+  if (command === "reset-2fa") return reset2faCommand(rest, out);
   if (command === "reset-password" || command === "create-user") return userCommand(command, rest, values["display-name"], out, read);
   if (command !== "import-seed" && command !== "import-sheet") {
     throw new CliError(`Unknown command "${command}". Run "help" to see the commands.`);

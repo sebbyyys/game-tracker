@@ -82,6 +82,8 @@ After that first start the database is the source of truth: accounts and passwor
 
 Forgot the password? `docker compose exec app node cli.js reset-password <username>` (it asks for the new password, or reads it from stdin) sets it and signs that account out everywhere. `node cli.js create-user <username>` adds another account for later; every account is an admin and sees the same library for now. The API token (`API_TOKEN`) keeps working unchanged and acts as the first account; its changes show as "api" in the activity log.
 
+**Two-step sign-in (optional).** Each account can turn it on in Settings > Profile: scan a QR code with an authenticator app, confirm with a code, and keep the ten single-use recovery codes. After that, signing in asks for the password and then a 6-digit code (or a recovery code). Lost the phone and the codes? `docker compose exec app node cli.js reset-2fa <username>` turns it off for that account. The bearer `API_TOKEN` is not affected, nor is `AUTH_MODE=none`. Backups never contain the secret or the recovery codes.
+
 Backups list your accounts (username, display name) for reference only: never password hashes, avatars or sessions, and a restore never creates, changes or removes an account or password. The avatar is kept in `DATA_DIR/profile`.
 
 `AUTH_MODE=none` turns sign-in off. Only use it on a network you trust. Writes (anything but GET) still need an `x-gt-client` header or `Authorization: Bearer <API_TOKEN>`, so a web page you visit can't post to the app from your browser. Scripts and automation in this mode should send one of them.

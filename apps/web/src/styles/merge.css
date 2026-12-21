@@ -1,0 +1,35 @@
+/* Merge dialog and the Possible duplicates list (Settings). Colours come from tokens only. */
+.mg-pick { min-height: 340px; display: grid; align-content: start; gap: var(--s-3); padding-top: var(--s-2); }
+.mg-from { color: var(--text2); font-size: var(--fs-ui); }
+.mg-from b { color: var(--text); }
+.mg-sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-3); padding-top: var(--s-2); }
+.mg-side { position: relative; display: flex; flex-direction: column; gap: var(--s-1); padding: var(--s-3); border: 1px solid var(--line2); border-radius: var(--r-card, 12px); background: var(--surf, transparent); cursor: pointer; min-width: 0; }
+.mg-side:hover { border-color: var(--text3); }
+.mg-side.on { border-color: var(--h-play); box-shadow: 0 0 0 1px var(--h-play); }
+.mg-side:has(.mg-radio:focus-visible) { outline: 2px solid var(--h-play); outline-offset: 2px; }
+.mg-radio { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.mg-side .gart { align-self: stretch; width: 100%; }
+.mg-art-skel { display: block; aspect-ratio: 460 / 215; border-radius: var(--r-sm); background: var(--line); }
+.mg-title { font-weight: 600; font-size: var(--fs-ui); overflow-wrap: anywhere; margin-top: var(--s-1); }
+.mg-status { display: inline-flex; align-items: center; gap: 6px; color: var(--text2); font-size: var(--fs-sm); }
+.mg-dot { width: 8px; height: 8px; border-radius: 999px; background: var(--h); flex: none; }
+.mg-sub { color: var(--text2); font-size: var(--fs-sm); }
+.mg-facts { display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-sm); margin-top: var(--s-1); }
+.mg-keep { margin-top: var(--s-2); font-size: var(--fs-sm); font-weight: 600; color: var(--text2); }
+.mg-side.on .mg-keep { color: var(--text); }
+.mg-plan { margin: var(--s-3) 0 0; padding-left: var(--s-4); display: grid; gap: var(--s-1); font-size: var(--fs-sm); color: var(--text2); }
+.mg-warn { margin-top: var(--s-3); font-size: var(--fs-ui); }
+
+.dup-list { list-style: none; margin: 0; padding: 0; }
+.dup-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: var(--s-4); align-items: center; padding: var(--s-3) 0; border-top: 1px solid var(--line); }
+.dup-side { display: flex; gap: var(--s-3); align-items: center; min-width: 0; }
+.dup-txt { display: flex; flex-direction: column; min-width: 0; }
+.dup-title { font-weight: 600; font-size: var(--fs-ui); overflow-wrap: anywhere; }
+.dup-meta { color: var(--text2); font-size: var(--fs-sm); }
+.dup-act { display: flex; flex-direction: column; align-items: flex-end; gap: var(--s-1); }
+.dup-kind { color: var(--text2); font-size: var(--fs-sm); }
+@media (max-width: 720px) {
+  .mg-sides { grid-template-columns: 1fr; }
+  .dup-row { grid-template-columns: 1fr; gap: var(--s-2); }
+  .dup-act { flex-direction: row; justify-content: space-between; align-items: center; }
+}
