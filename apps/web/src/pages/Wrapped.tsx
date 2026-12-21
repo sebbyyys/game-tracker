@@ -162,6 +162,7 @@ function WrappedBody({ w, current, story, onCloseStory }: { w: Wrapped; current:
   return (
     <>
       {story ? <Story w={w} gameOf={gameOf} onClose={onCloseStory} /> : null}
+      {story ? null : <>
       <Finished w={w} />
       <Hours w={w} />
       <TopGames w={w} gameOf={gameOf} />
@@ -175,6 +176,7 @@ function WrappedBody({ w, current, story, onCloseStory }: { w: Wrapped; current:
       <Rarest w={w} />
       {s.count > 0 ? <Sessions w={w} /> : null}
       <Completions w={w} gameOf={gameOf} />
+      </>}
     </>
   );
 }
