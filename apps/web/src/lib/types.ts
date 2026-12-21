@@ -22,7 +22,11 @@ export type { Achievement, Completion, CompletedRow, Dashboard, Game, LookupItem
  */
 export type ViewGame = Omit<Game, "genre" | "notes" | "backloggdUrl" | "hltbUrl" | "hltbExtraMin" | "origin" | "addedOn">;
 /** Backlog row without what `game` already says (title, priority and the HLTB times). */
-export type BacklogRow = Omit<CoreBacklogRow, "title" | "priority" | "hltbMainMin" | "hltbExtraMin" | "hltb100Min">;
+export type BacklogRow = Omit<CoreBacklogRow, "title" | "priority" | "hltbMainMin" | "hltbExtraMin" | "hltb100Min"> & {
+  /** "What next" score 0 to 100 (null: ongoing) and why. */
+  whatNext: number | null;
+  whatNextReasons: string[];
+};
 
 /** GET /api/sessions: one logged "+ time", with its game. */
 export interface SessionItem {

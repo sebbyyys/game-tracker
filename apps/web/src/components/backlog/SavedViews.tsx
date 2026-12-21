@@ -1,46 +1,78 @@
-import { Bookmark, Trash2 } from "lucide-react";
-import { useCallback, useRef, useState } from "react";
+import { Bookmark, Trash2, X } from "lucide-react";
+import { useCallback, useMemo, useRef, useState } from "react";
+import type { BacklogSavedView } from "@gt/core";
+import { api, type Mutation } from "../../lib/api.ts";
+import { keys, queryClient, useSettings } from "../../lib/queries.ts";
+import type { Settings } from "../../lib/types.ts";
 import { toast } from "../../lib/undo.ts";
 import { Dialog } from "../Dialog.tsx";
 import { Menu, MenuOpt } from "../Menu.tsx";
 import { Icon } from "../ui.tsx";
 
 /** Everything a saved Backlog view remembers. */
-export interface SavedView {
-  id: string;
-  name: string;
-  q: string;
-  own: "all" | "owned" | "wishlist";
-  /** All, finishable or ongoing games; older saved views have none (= all). */
-  kind?: "all" | "finishable" | "ongoing";
-  tags: string[];
-  filters: Record<string, string[]>;
-  sort: { id: string; desc: boolean } | null;
-}
+export type SavedView = BacklogSavedView;
 
-const KEY = "gt.backlog.views";
+/** Starter views, offered until you save, rename or delete any; after that your own list is the list. */
+export const PRESET_VIEWS: SavedView[] = [
+  { id: "preset-short-owned", name: "Short and owned", q: "", own: "owned", tags: [], filters: { length: ["Short (under 10h)"] }, sort: { id: "main", desc: false } },
+  { id: "preset-switch", name: "Switch only", q: "", own: "all", tags: [], filters: { platform: ["Nintendo Switch"] }, sort: null },
+  { id: "preset-under-10h", name: "Under 10h", q: "", own: "all", tags: [], filters: { length: ["Short (under 10h)"] }, sort: { id: "main", desc: false } },
+];
 
-function load(): SavedView[] {
+const LEGACY_KEY = "gt.backlog.views";
+
+/** Views you saved before they moved into the settings (they lived in this browser). */
+function legacy(): SavedView[] {
   try {
-    const v = JSON.parse(localStorage.getItem(KEY) ?? "[]") as unknown;
+    const v = JSON.parse(localStorage.getItem(LEGACY_KEY) ?? "[]") as unknown;
     return Array.isArray(v) ? (v as SavedView[]).filter((x) => x && typeof x.id === "string" && typeof x.name === "string") : [];
   } catch {
     return [];
   }
 }
 
-/** Saved views live in this browser (localStorage): the settings schema has no place for them yet. */
+/** Saved views live in the settings (so every device sees them). Until the first save the starter views stand in. */
 export function useSavedViews() {
-  const [views, setViews] = useState<SavedView[]>(load);
-  const commit = useCallback((next: SavedView[]) => {
-    setViews(next);
+  const settings = useSettings();
+  const stored = settings.data?.backlog?.views;
+  const views = useMemo(() => stored ?? [...PRESET_VIEWS, ...legacy()], [stored]);
+  const commit = useCallback(async (next: SavedView[]) => {
+    const prev = queryClient.getQueryData<Settings>(keys.settings);
+    if (prev) queryClient.setQueryData<Settings>(keys.settings, { ...prev, backlog: { ...prev.backlog, views: next } });
     try {
-      localStorage.setItem(KEY, JSON.stringify(next));
-    } catch {
-      /* private mode: views last for this visit */
+      await api<Mutation<Settings>>("/api/settings", { method: "PUT", json: { backlog: { views: next } } });
+      try {
+        localStorage.removeItem(LEGACY_KEY);
+      } catch {
+        /* private mode */
+      }
+    } catch (e) {
+      if (prev) queryClient.setQueryData(keys.settings, prev);
+      toast((e as Error).message, { tone: "error" });
+    } finally {
+      await queryClient.invalidateQueries({ queryKey: keys.settings });
     }
   }, []);
   return { views, commit };
+}
+
+/** One chip per saved view above the table: click to apply, the cross deletes it. */
+export function SavedViewChips({ views, commit, onApply }: { views: SavedView[]; commit: (v: SavedView[]) => void; onApply: (v: SavedView) => void }) {
+  if (views.length === 0) return null;
+  return (
+    <div className="sv-chips" role="group" aria-label="Saved views">
+      {views.map((v) => (
+        <span key={v.id} className="sv-chip">
+          <button type="button" className="sv-apply" onClick={() => onApply(v)}>
+            {v.name}
+          </button>
+          <button type="button" className="sv-x" aria-label={`Remove saved view ${v.name}`} title="Delete this view" onClick={() => commit(views.filter((x) => x.id !== v.id))}>
+            <Icon icon={X} />
+          </button>
+        </span>
+      ))}
+    </div>
+  );
 }
 
 /** Toolbar button: lists saved views for one-click apply, saves the current one, and manages (rename / delete) them. */

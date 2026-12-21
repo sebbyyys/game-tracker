@@ -9,7 +9,8 @@ import { DataTable, type Column, type TableContext } from "../components/DataTab
 import { useViewPref, ViewSwitcher, WishlistChip, type GalleryConfig, type ViewMode } from "../components/views/index.ts";
 import { StartPlayingDialog } from "../components/actions/StartPlayingDialog.tsx";
 import { openAddGame } from "../components/editor/store.ts";
-import { SavedViewsButton, useSavedViews, type SavedView } from "../components/backlog/SavedViews.tsx";
+import { SavedViewChips, SavedViewsButton, useSavedViews, type SavedView } from "../components/backlog/SavedViews.tsx";
+import { UpNext } from "../components/backlog/UpNext.tsx";
 import { BulkBar } from "../components/backlog/BulkBar.tsx";
 import { KebabTrigger, PriorityTrigger, RowMenus, type OpenRowPop, type Row, type RowPop } from "../components/backlog/cells.tsx";
 import { KindSeg, OngoingBadge, OngoingSuggestions } from "../components/backlog/OngoingBits.tsx";
@@ -268,6 +269,16 @@ export function BacklogPage() {
         cell: (r) => <CompatBadge game={r.game} />,
       },
       {
+        id: "next",
+        header: "What next",
+        align: "right",
+        width: 88,
+        hideOnPhone: true,
+        sort: (r: Row) => r.row.whatNext,
+        csv: (r: Row) => r.row.whatNext,
+        cell: (r: Row) => (r.row.whatNext == null ? dash : <span title={r.row.whatNextReasons.join(" · ") || undefined}>{r.row.whatNext}</span>),
+      },
+      {
         id: "priority",
         header: "Priority",
         width: 92,
@@ -376,6 +387,7 @@ export function BacklogPage() {
   return (
     <>
       <OngoingSuggestions />
+      <UpNext rows={rows} onStart={startGame} onOpen={(g) => openGame(g.id)} />
       <div
         className="bl-table"
         onKeyDown={(e) => {
@@ -583,6 +595,7 @@ function Toolbar({
     ctx.clearFilters();
   };
   return (
+    <>
     <div className="bl-bar">
       <h1>Backlog</h1>
       {phone ? (
@@ -632,6 +645,8 @@ function Toolbar({
       )}
       {phone && ctx.chips ? <div className="bl-chips">{ctx.chips}</div> : null}
     </div>
+    <SavedViewChips views={saved.views} commit={saved.commit} onApply={applyView} />
+    </>
   );
 }
 

@@ -14,7 +14,7 @@ import { TagsSection } from "../components/settings/TagsSection.tsx";
 import { DuplicatesSection } from "../components/merge/DuplicatesSection.tsx";
 import { BackupSection, ImportSection } from "../components/settings/DataSections.tsx";
 import { SettingsForm } from "../components/settings/common.tsx";
-import { BandsSection, GoalsSection, PickScoreSection, PlatformsSection } from "../components/settings/TuningSections.tsx";
+import { BandsSection, GoalsSection, PickScoreSection, PlatformsSection, WhatNextSection } from "../components/settings/TuningSections.tsx";
 import { ErrorState, PageHead, Panel, Skeleton } from "../components/ui.tsx";
 import { useSettings } from "../lib/queries.ts";
 import "../styles/settings.css";
@@ -24,6 +24,7 @@ const NAV = [
   ["appearance", "Appearance"],
   ["goals", "Goals and pace"],
   ["pick", "Pick score"],
+  ["what-next", "What next"],
   ["bands", "Bands and eras"],
   ["platforms", "Platforms"],
   ["platform-icons", "Platform icons"],
@@ -116,6 +117,7 @@ export function SettingsPage() {
               <AppearanceSection />
               <GoalsSection s={q.data!} />
               <PickScoreSection s={q.data!} />
+              <WhatNextSection s={q.data!} />
               <BandsSection s={q.data!} />
               <PlatformsSection s={q.data!} />
               <PlatformIconsSection />

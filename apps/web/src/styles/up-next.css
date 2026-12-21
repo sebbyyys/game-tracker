@@ -1,0 +1,24 @@
+/* Backlog: the Up next strip (top five by "What next") */
+.upn { margin-bottom: var(--s-4); }
+.upn-h { margin: 0 0 var(--s-2); font-size: var(--fs-sm); font-weight: 600; color: var(--text2); }
+.upn-list { list-style: none; margin: 0; padding: 0 0 var(--s-1); display: grid; grid-auto-flow: column; grid-auto-columns: minmax(230px, 1fr); gap: var(--s-3); overflow-x: auto; scroll-snap-type: x proximity; }
+.upn-item { scroll-snap-align: start; display: flex; align-items: center; gap: var(--s-3); min-width: 0; padding: var(--s-2) var(--s-3); border: 1px solid var(--line); border-radius: var(--r-3, 10px); background: var(--panel, var(--bg2)); }
+.upn-item .gart { flex: none; }
+.upn-body { display: flex; flex-direction: column; min-width: 0; flex: 1; gap: 2px; }
+.upn-t { all: unset; cursor: pointer; font-weight: 500; font-size: var(--fs-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.upn-t:hover { text-decoration: underline; }
+.upn-t:focus-visible { outline: 2px solid var(--accent, currentColor); outline-offset: 2px; border-radius: 4px; }
+.upn-why { font-size: var(--fs-xs); color: var(--text3); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.upn-play { flex: none; color: var(--h-play); }
+@media (max-width: 760px) { .upn { padding: 0 var(--gutter); } .upn-list { grid-auto-columns: min(78%, 280px); } }
+
+/* Backlog: saved view chips */
+.sv-chips { display: flex; flex-wrap: wrap; gap: var(--s-2); margin: calc(var(--s-2) * -1) 0 var(--s-3); }
+.sv-chip { display: inline-flex; align-items: center; height: 28px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel, var(--bg2)); overflow: hidden; }
+.sv-apply, .sv-x { all: unset; cursor: pointer; display: inline-flex; align-items: center; height: 100%; color: var(--text2); }
+.sv-apply { padding: 0 var(--s-2) 0 var(--s-3); font-size: var(--fs-xs); }
+.sv-x { padding: 0 var(--s-2); color: var(--text3); }
+.sv-x svg.i { width: 12px; height: 12px; }
+.sv-apply:hover, .sv-x:hover { color: var(--text); background: var(--hover, color-mix(in srgb, currentColor 8%, transparent)); }
+.sv-apply:focus-visible, .sv-x:focus-visible { outline: 2px solid var(--accent, currentColor); outline-offset: -2px; }
+@media (max-width: 760px) { .sv-chips { padding: 0 var(--gutter); flex-wrap: nowrap; overflow-x: auto; } .sv-chip { flex: none; } }
