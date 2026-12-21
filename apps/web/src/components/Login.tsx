@@ -12,6 +12,56 @@ export function Login() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Set once the password was right and the account asks for a code. */
+  const [challenge, setChallenge] = useState<string | null>(null);
+  const [code, setCode] = useState("");
+  const [recovery, setRecovery] = useState(false);
+  const done = async () => {
+    await qc.invalidateQueries({ queryKey: keys.auth });
+    await qc.invalidateQueries({ queryKey: ["data"] });
+  };
+  if (challenge) {
+    return (
+      <div className="login">
+        <form
+          className="pn"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setBusy(true);
+            setError(null);
+            try {
+              await api("/api/auth/login/code", { method: "POST", json: { challenge, code } });
+              await done();
+            } catch (err) {
+              setError((err as Error).message);
+              setCode("");
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          <BrandMark size={48} />
+          <h1>Two-step sign-in</h1>
+          <p>{recovery ? "Enter one of your recovery codes." : "Enter the 6-digit code from your authenticator app."}</p>
+          <div className="field">
+            <label htmlFor="otp">{recovery ? "Recovery code" : "Code"}</label>
+            <input id="otp" className="inp ts-code" type="text" name="otp" inputMode={recovery ? "text" : "numeric"} autoComplete="one-time-code" autoCapitalize="none" spellCheck={false} autoFocus maxLength={recovery ? 20 : 7} value={code} onChange={(e) => setCode(e.target.value)} aria-invalid={error ? true : undefined} aria-describedby="otp-h" />
+            <span id="otp-h" className="hint bad" role="alert">
+              {error}
+            </span>
+          </div>
+          <Button type="submit" variant="primary" size="lg" className="w-full mt-2" disabled={busy || !code.trim()}>
+            {busy ? "Checking…" : "Sign in"}
+          </Button>
+          <p className="login-alt">
+            <button type="button" onClick={() => { setRecovery(!recovery); setCode(""); setError(null); }}>{recovery ? "Use the app code instead" : "Use a recovery code"}</button>
+            {" · "}
+            <button type="button" onClick={() => { setChallenge(null); setCode(""); setPassword(""); setError(null); setRecovery(false); }}>Start over</button>
+          </p>
+        </form>
+      </div>
+    );
+  }
   return (
     <div className="login">
       <form
@@ -21,9 +71,12 @@ export function Login() {
           setBusy(true);
           setError(null);
           try {
-            await api("/api/auth/login", { method: "POST", json: { username, password } });
-            await qc.invalidateQueries({ queryKey: keys.auth });
-            await qc.invalidateQueries({ queryKey: ["data"] });
+            const r = await api<{ ok: boolean; needsCode?: boolean; challenge?: string }>("/api/auth/login", { method: "POST", json: { username, password } });
+            if (r.needsCode && r.challenge) {
+              setChallenge(r.challenge);
+              return;
+            }
+            await done();
           } catch (err) {
             setError((err as Error).message);
           } finally {

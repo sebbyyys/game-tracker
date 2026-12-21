@@ -8,6 +8,7 @@ import type { Profile } from "../../lib/types.ts";
 import { Avatar } from "../Avatar.tsx";
 import { Button, Icon } from "../ui.tsx";
 import { Section, SRow } from "./common.tsx";
+import { TwoStepRow } from "./TwoStepRow.tsx";
 import "../../styles/profile.css";
 
 const AVATAR_SIZE = 256;
@@ -65,6 +66,7 @@ export function ProfileSection() {
           {passwordMode ? (
             <>
               <PasswordRow onDone={refresh} />
+              <TwoStepRow p={p} onDone={refresh} />
               <SessionsRow p={p} onDone={refresh} />
             </>
           ) : null}

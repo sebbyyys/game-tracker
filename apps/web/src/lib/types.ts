@@ -182,6 +182,8 @@ export interface Profile extends SessionUser {
   createdAt: string;
   lastLoginAt: string | null;
   hasPassword: boolean;
+  totpEnabled: boolean;
+  recoveryCodesLeft: number;
   sessions: ProfileSession[];
 }
 

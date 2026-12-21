@@ -469,6 +469,13 @@ export const users = pgTable(
     createdAt: createdAt(),
     updatedAt: updatedAt(),
     lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
+    /** Two-step sign-in. Base32 secret (pending until totp_enabled_at is set); never in backups or API responses. */
+    totpSecret: text("totp_secret"),
+    totpEnabledAt: timestamp("totp_enabled_at", { withTimezone: true }),
+    /** Single-use recovery code hashes (`salt$sha256`), never the codes themselves. */
+    recoveryCodes: jsonb("recovery_codes").$type<string[]>(),
+    /** The last accepted 30-second step, so a code can't be used twice. */
+    lastTotpStep: integer("last_totp_step"),
   },
   (t) => [uniqueIndex("users_username_key_idx").on(t.usernameKey)],
 );
