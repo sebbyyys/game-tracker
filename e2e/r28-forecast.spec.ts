@@ -151,3 +151,33 @@ test("the calendar marks weeks that reached the weekly goal", async ({ page }) =
     await page.request.delete(`api/games/${id}`, { headers: H });
   }
 });
+
+test("no page scrolls sideways on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  // Not out yet, with a title far wider than the screen, so the dashboard lists it under "Coming soon".
+  const title = `E2E width ${Date.now()}: the complete anniversary edition with every expansion`;
+  const id = await addGame(page, { title, releaseYear: new Date().getFullYear() + 1 });
+  const fits = async () => {
+    await page.waitForLoadState("networkidle");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(await page.evaluate(() => window.innerWidth));
+  };
+  try {
+    await page.goto("./");
+    await expect(page.getByRole("region", { name: "Coming soon" }).getByRole("button", { name: title })).toBeVisible();
+    await fits();
+
+    await page.goto("backlog");
+    const toggle = page.getByRole("button", { name: "Forecast" });
+    await expect(toggle).toBeVisible();
+    await fits();
+    await toggle.click();
+    await expect(page.getByRole("heading", { name: "What fits this month" })).toBeVisible();
+    await fits();
+
+    await page.goto("calendar?view=month");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await fits();
+  } finally {
+    await page.request.delete(`api/games/${id}`, { headers: H });
+  }
+});
