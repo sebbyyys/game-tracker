@@ -69,6 +69,35 @@ const fields = {
       digestHour: z.number().int().openapi({ description: "Digest hour in the server's time zone, 0 to 23." }),
     })
     .openapi({ description: "Stale-game nudges and the weekly digest." }),
+  backlog: z
+    .object({
+      views: z
+        .array(
+          z.object({
+            id: z.string(),
+            name: z.string(),
+            q: z.string(),
+            own: z.enum(["all", "owned", "wishlist"]),
+            kind: z.enum(["all", "finishable", "ongoing"]).optional(),
+            tags: z.array(z.string()),
+            filters: z.record(z.string(), z.array(z.string())),
+            sort: z.object({ id: z.string(), desc: z.boolean() }).nullable(),
+          }),
+        )
+        .nullable()
+        .optional()
+        .openapi({ description: "Saved Backlog views. null = nothing saved yet (the starter views show). Sending the list replaces it." }),
+      whatNext: z
+        .object({
+          priority: nonNeg.max(3),
+          length: nonNeg.max(3),
+          waiting: nonNeg.max(3),
+          owned: nonNeg.max(3),
+          price: nonNeg.max(3),
+        })
+        .openapi({ description: "How much each thing counts in the Backlog \"What next\" ranking (0 = ignore, 1 = normal, up to 3)." }),
+    })
+    .openapi({ description: "Backlog page: saved views and the \"What next\" weights." }),
 };
 
 const SettingsModel = z
@@ -78,7 +107,7 @@ const SettingsModel = z
   })
   .openapi("Settings");
 
-const SettingsUpdate = z.object({ ...fields, prices: fields.prices.partial(), steam: fields.steam.partial(), playing: fields.playing.partial(), goals: fields.goals.partial(), notify: fields.notify.partial() }).partial().openapi("SettingsUpdate", {
+const SettingsUpdate = z.object({ ...fields, prices: fields.prices.partial(), steam: fields.steam.partial(), playing: fields.playing.partial(), goals: fields.goals.partial(), backlog: z.object({ views: fields.backlog.shape.views, whatNext: fields.backlog.shape.whatNext.partial() }).partial(), notify: fields.notify.partial() }).partial().openapi("SettingsUpdate", {
   description: "Any subset of the settings; fields left out keep their current value. The merged result is validated as a whole.",
 });
 

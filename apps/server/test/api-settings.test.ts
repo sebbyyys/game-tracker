@@ -31,6 +31,20 @@ describe("settings API", () => {
     expect(await body(await t.api("/api/settings"))).toMatchObject({ yearlyGoal: 52, platforms: DEFAULT_SETTINGS.platforms });
   });
 
+  it("round-trips the backlog weights and saved views", async () => {
+    const view = { id: "v1", name: "Short", q: "", own: "owned", tags: [], filters: { length: ["Short (under 10h)"] }, sort: { id: "main", desc: false } };
+    const r = await t.api("/api/settings", { method: "PUT", json: { backlog: { views: [view], whatNext: { price: 2 } } } });
+    expect(r.status).toBe(200);
+    const b = (await body(await t.api("/api/settings"))).backlog;
+    expect(b.views).toEqual([view]);
+    expect(b.whatNext).toEqual({ ...DEFAULT_SETTINGS.backlog.whatNext, price: 2 });
+    const reset = await t.api("/api/settings", { method: "PUT", json: { backlog: { views: [] } } });
+    const rb = (await body(reset)).result.backlog;
+    expect(rb.views).toEqual([]);
+    expect(rb.whatNext.price).toBe(2);
+    expect((await t.api("/api/settings", { method: "PUT", json: { backlog: { whatNext: { price: 9 } } } })).status).toBe(400);
+  });
+
   it("rejects invalid settings with a plain sentence", async () => {
     const cases: [unknown, string][] = [
       [{ yearlyGoal: 0 }, "Yearly goal must be at least 1."],

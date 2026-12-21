@@ -37,3 +37,6 @@ export function editTags(current: readonly string[], add: readonly string[] = []
   const drop = new Set(remove.map(tagKey));
   return normalizeTags([...current.filter((t) => !drop.has(tagKey(t))), ...add.filter((t) => !drop.has(tagKey(t)))]);
 }
+
+/** Starter mood tags. They are ordinary tags: Pick for tonight offers them as a mood filter and the tag editor suggests them. */
+export const MOOD_TAGS = ["chill", "story", "co-op", "quick"] as const;

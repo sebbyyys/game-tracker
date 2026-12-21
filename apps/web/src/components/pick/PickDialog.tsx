@@ -1,6 +1,6 @@
 import { Check, Dices } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { formatDuration } from "@gt/core";
+import { formatDuration, MOOD_TAGS, tagKey } from "@gt/core";
 import { actions, addedText, useRunAction } from "../../lib/actions.ts";
 import { useDurationField } from "../../lib/duration-field.ts";
 import { hueVars } from "../../lib/nav.ts";
@@ -138,6 +138,22 @@ export function PickDialog({ onClose, onOpenGame }: { onClose: () => void; onOpe
           <label className="check pk-linux">
             <input type="checkbox" checked={linux} onChange={(e) => setLinux(e.target.checked)} /> Runs well on Linux
           </label>
+          {view === "ideas" || view === "case" ? (
+            <div className="field">
+              <span className="lbl" id="pk-mood">Mood</span>
+              <div className="pk-presets pk-moods" role="group" aria-labelledby="pk-mood">
+                {MOOD_TAGS.map((m) => {
+                  const found = tagList.find((t) => tagKey(t.name) === m);
+                  const on = tagKey(tag) === m;
+                  return (
+                    <button type="button" key={m} className="pk-opt" aria-pressed={on} disabled={!found && !on} title={found ? `${found.count} tagged ${m}` : `No game is tagged ${m} yet`} onClick={() => setTag(on ? "" : (found?.name ?? m))}>
+                      {m[0]!.toUpperCase() + m.slice(1)}{found ? ` (${found.count})` : ""}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
           <div className="pk-more">
             <DurationField label="Or type a length" field={custom} placeholder="e.g. 1h 30m" />
             {tagList.length > 0 ? (

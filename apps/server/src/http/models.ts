@@ -254,6 +254,8 @@ export const BacklogRowModel = z
     pickRank: nInt.openapi({ description: "Competition rank (1, 1, 3) among owned backlog games" }),
     completionistRatio: nNum,
     releaseAge: nInt,
+    whatNext: nNum.openapi({ description: "\"What next\" score, 0 to 100; null for ongoing games" }),
+    whatNextReasons: z.array(z.string()).openapi({ description: "Up to three plain reasons, strongest first" }),
   })
   .openapi("BacklogRow");
 

@@ -34,9 +34,6 @@ Ideas parked for later. Sizes: S (under an hour), M (a few hours), L (a day or m
 ## Dashboard and Wrapped
 
 ## Backlog
-- "What next" ranking from priority, length, time waiting and price/ownership (M)
-- Saved filter views such as "Short and owned", "Switch only", "Under 10h" (S)
-- Mood tags (chill, story, co-op) used by Pick for tonight (S)
 
 ## Completed
 - Gallery view: cover wall by year with score and 100%/Mastered badge, run summary on hover (M)

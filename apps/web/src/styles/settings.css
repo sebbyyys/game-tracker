@@ -158,3 +158,9 @@
   .st-int td:nth-child(3) { max-width: none; }
   .st-int td:nth-child(4) { white-space: normal; }
 }
+
+/* Settings: What next weights */
+.st-weights { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--s-4); }
+.st-weight-in { display: flex; align-items: center; gap: var(--s-3); }
+.st-weight-in input[type="range"] { flex: 1; min-width: 0; accent-color: var(--accent, currentColor); }
+.st-weight-in output { min-width: 2ch; text-align: right; }

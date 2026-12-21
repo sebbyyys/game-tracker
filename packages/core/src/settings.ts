@@ -29,12 +29,25 @@ export const DEFAULT_SETTINGS: Settings = {
   playing: { showTimeLeft: true, pinnedGameId: null },
   goals: {},
   notify: { digestDay: 1, digestHour: 9 },
+  backlog: { views: null, whatNext: { priority: 1, length: 1, waiting: 0.5, owned: 1, price: 0.5 } },
 };
 
 /** Steam wishlist sync mode. Older settings stored a boolean: true meant "auto", false meant "off". */
 export const wishlistSyncSchema = z.preprocess((v) => (v === true ? "auto" : v === false ? "off" : v), z.enum(["ask", "auto", "off"])).default("ask");
 
 const nonNeg = z.number().finite().min(0);
+
+const weight = z.number().finite().min(0).max(3).default(1);
+const savedViewSchema = z.object({
+  id: z.string().trim().min(1).max(40),
+  name: z.string().trim().min(1).max(60),
+  q: z.string().max(200).default(""),
+  own: z.enum(["all", "owned", "wishlist"]).default("owned"),
+  kind: z.enum(["all", "finishable", "ongoing"]).optional(),
+  tags: z.array(z.string().max(64)).max(40).default([]),
+  filters: z.record(z.string().max(40), z.array(z.string().max(100)).max(100)).default({}),
+  sort: z.object({ id: z.string().max(40), desc: z.boolean() }).nullable().default(null),
+});
 
 export const settingsSchema = z
   .object({
@@ -89,6 +102,14 @@ export const settingsSchema = z
         digestHour: z.number().int().min(0).max(23).default(9),
       })
       .default({ digestDay: 1, digestHour: 9 }),
+    backlog: z
+      .object({
+        views: z.array(savedViewSchema).max(50).nullable().optional(),
+        whatNext: z
+          .object({ priority: weight, length: weight, waiting: weight, owned: weight, price: weight })
+          .default({ priority: 1, length: 1, waiting: 0.5, owned: 1, price: 0.5 }),
+      })
+      .default({ views: null, whatNext: { priority: 1, length: 1, waiting: 0.5, owned: 1, price: 0.5 } }),
   })
   .transform((s) => normalizeSettings(s));
 
