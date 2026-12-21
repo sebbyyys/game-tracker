@@ -1,6 +1,6 @@
 import { useId, useMemo, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { useSize } from "../charts/useSize.ts";
-import { changeTimes, monthTicks, niceScale, stepPath, valueAt, type Plotted } from "./history.ts";
+import { changeTimes, labelBaselines, monthTicks, niceScale, stepPath, valueAt, type Mark, type Plotted } from "./history.ts";
 import { formatMinor } from "./price.ts";
 
 const PAD = { l: 52, r: 12, t: 12, b: 26 };
@@ -18,9 +18,10 @@ export function Swatch({ slot, dashed }: { slot: number; dashed: boolean }) {
 
 /**
  * Hand-built SVG step chart: one line per store, each price holding until the next change. The pointer (or arrow keys)
- * snaps a crosshair to the nearest recorded moment and one tooltip lists every series at that moment.
+ * snaps a crosshair to the nearest recorded moment and one tooltip lists every series at that moment. `marks` are the
+ * labelled horizontal lines (lowest ever, your target): each has its own dash pattern, so none rests on colour.
  */
-export function PriceChart({ plotted, currency, height = 220, now = Date.now() }: { plotted: Plotted[]; currency: string; height?: number; now?: number }) {
+export function PriceChart({ plotted, currency, marks = [], height = 220, now = Date.now() }: { plotted: Plotted[]; currency: string; marks?: Mark[]; height?: number; now?: number }) {
   const [ref, size] = useSize<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
   const descId = useId();
@@ -33,10 +34,12 @@ export function PriceChart({ plotted, currency, height = 220, now = Date.now() }
   const first = times[0] ?? now;
   const end = Math.max(now, times[times.length - 1] ?? now);
   const t0 = first === end ? first - 86_400_000 : first;
-  const maxPrice = Math.max(0, ...plotted.flatMap((p) => p.series.points.map((q) => q.priceMinor)));
+  const maxPrice = Math.max(0, ...plotted.flatMap((p) => p.series.points.map((q) => q.priceMinor)), ...marks.map((m) => m.priceMinor));
   const scale = niceScale(maxPrice);
   const x = (t: number) => PAD.l + ((t - t0) / (end - t0)) * iw;
   const y = (v: number) => PAD.t + ih - (v / scale.max) * ih;
+  const markYs = marks.map((m) => y(m.priceMinor));
+  const markText = labelBaselines(markYs, PAD.t + ih - 3);
   const multiYear = new Date(t0).getFullYear() !== new Date(end).getFullYear();
   const xticks = useMemo(() => monthTicks(t0, end, Math.max(2, Math.floor(iw / 90))), [t0, end, iw]);
 
@@ -96,6 +99,9 @@ export function PriceChart({ plotted, currency, height = 220, now = Date.now() }
             </text>
           ))}
         </g>
+        {marks.map((m, i) => (
+          <line key={m.kind} className={`wl-mark ${m.kind}`} x1={PAD.l} x2={w - PAD.r} y1={markYs[i]} y2={markYs[i]} />
+        ))}
         {plotted.map(({ series, slot }) => (
           <path
             key={series.store}
@@ -112,6 +118,11 @@ export function PriceChart({ plotted, currency, height = 220, now = Date.now() }
           const p = series.points[series.points.length - 1];
           return p ? <circle key={series.store} className={`wl-dot s${slot + 1}`} cx={x(end)} cy={y(p.priceMinor)} r={4} /> : null;
         })}
+        {marks.map((m, i) => (
+          <text key={m.kind} className="wl-mark-t" x={PAD.l + 6} y={markText[i]}>
+            {m.label}
+          </text>
+        ))}
         {hoverT != null ? (
           <g pointerEvents="none">
             <line className="wl-cross" x1={x(hoverT)} x2={x(hoverT)} y1={PAD.t} y2={PAD.t + ih} />
@@ -124,7 +135,7 @@ export function PriceChart({ plotted, currency, height = 220, now = Date.now() }
         <rect x={PAD.l} y={PAD.t} width={iw} height={ih} fill="transparent" onPointerMove={onMove} onPointerDown={onMove} onPointerLeave={() => setHover(null)} />
       </svg>
       <span id={descId} className="vh">
-        {plotted.map(({ series }) => `${series.store}: ${series.points.length} price ${series.points.length === 1 ? "point" : "points"}`).join(". ")}
+        {[...plotted.map(({ series }) => `${series.store}: ${series.points.length} price ${series.points.length === 1 ? "point" : "points"}`), ...marks.map((m) => m.label)].join(". ")}
       </span>
       {hoverT != null ? (
         <div className="wl-tip" style={{ left: tipLeft }} role="status">

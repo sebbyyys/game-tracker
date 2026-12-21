@@ -39,7 +39,8 @@ test("backlog sort control: opens by click and by keyboard, picks, applies and s
   // Outside click closes.
   await sort.click();
   await expect(list).toBeVisible();
-  await page.mouse.click(700, 20);
+  // The page heading, not a fixed point: what sits at a point depends on how far the page has scrolled.
+  await page.getByRole("heading", { name: "Backlog", level: 1 }).click();
   await expect(list).toHaveCount(0);
 
   // Keyboard: ArrowDown opens on the current row, ArrowUp moves, Enter picks (back to the default order).

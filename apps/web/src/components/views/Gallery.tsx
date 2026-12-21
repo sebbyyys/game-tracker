@@ -14,6 +14,8 @@ export interface GalleryConfig<T> {
   badges?: (item: T) => ReactNode;
   /** One line under the title: one or two key facts. Plain content only (the whole card is a button). */
   facts?: (item: T) => ReactNode;
+  /** A short mark over the bottom of the art. Plain content only (the whole card is a button). */
+  overlay?: (item: T) => ReactNode;
   /** A CSS colour for the 3px stripe along the bottom of the art (e.g. a length bucket colour). */
   accent?: (item: T) => string | undefined;
   /** Words for the stripe, for hover and screen readers. */
@@ -95,6 +97,7 @@ const Card = memo(function Card<T>({ item, id, index, size, isSel, isActive, cfg
       >
         <span className="gl-art">
           <GameArt game={cfg.art(item)} variant="card" style={{ width: "100%" }} />
+          {cfg.overlay ? <span className="gl-over">{cfg.overlay(item)}</span> : null}
           {accent ? (
             <i className="gl-accent" style={{ background: accent }} title={accentLabel}>
               {accentLabel ? <span className="vh">{accentLabel}</span> : null}
@@ -212,9 +215,9 @@ export function Gallery<T>({
   const open = useCallback((item: T) => latest.current.onOpen?.(item), []);
   const toggle = useCallback((id: number | string) => latest.current.onToggle?.(id), []);
   const cfg = useMemo<GalleryConfig<T>>(
-    () => ({ art: cfgParts.art, title: cfgParts.title, badges: cfgParts.badges, facts: cfgParts.facts, accent: cfgParts.accent, accentLabel: cfgParts.accentLabel, actions: cfgParts.actions, className: cfgParts.className, gameId: cfgParts.gameId }),
+    () => ({ art: cfgParts.art, title: cfgParts.title, overlay: cfgParts.overlay, badges: cfgParts.badges, facts: cfgParts.facts, accent: cfgParts.accent, accentLabel: cfgParts.accentLabel, actions: cfgParts.actions, className: cfgParts.className, gameId: cfgParts.gameId }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [cfgParts.art, cfgParts.title, cfgParts.badges, cfgParts.facts, cfgParts.accent, cfgParts.accentLabel, cfgParts.actions, cfgParts.className, cfgParts.gameId],
+    [cfgParts.art, cfgParts.title, cfgParts.overlay, cfgParts.badges, cfgParts.facts, cfgParts.accent, cfgParts.accentLabel, cfgParts.actions, cfgParts.className, cfgParts.gameId],
   );
 
   const focusIndex = (i: number) => {

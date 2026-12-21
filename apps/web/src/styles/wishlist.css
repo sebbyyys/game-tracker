@@ -5,8 +5,9 @@
 .wl-bar h1 { display: inline-flex; align-items: center; gap: var(--s-2); }
 .wl-bar h1::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--h-wish); flex: none; }
 .wl-sum { color: var(--text2); font-size: var(--fs-sm); white-space: nowrap; }
-.wl-pbar { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); flex-basis: 100%; }
-.wl-pbar .wl-sum { white-space: normal; min-width: 0; }
+.wl-pbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--s-2) var(--s-3); flex-basis: 100%; }
+.wl-pbar .wl-sum { white-space: normal; min-width: 0; flex-basis: 100%; }
+.wl-pbar .wl-sum:empty { display: none; }
 .spin { animation: wl-spin 1s linear infinite; }
 @keyframes wl-spin { to { rotate: 360deg; } }
 @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
@@ -32,6 +33,12 @@
 .wl-in { flex: none; height: 20px; padding: 0 var(--s-2); display: inline-flex; align-items: center; border: 1px solid var(--line3); border-radius: var(--r-sm); color: var(--text2); font-size: var(--fs-xs); }
 
 /* ── Price cells ── */
+/* The price column keeps its width: a tighter gap and less left padding make room for the target bell. */
+.wl-page .sheet td.wl-pcol { padding-left: 2px; }
+.wl-page .sheet td.wl-pcol .wl-pc { gap: var(--s-1); }
+/* A price you set yourself that also met the target: the three don't fit side by side, so "Override" goes under the price. */
+.wl-page .sheet td.wl-pcol .wl-pc:has(.wl-ovr):has(.wl-hit:not(.empty)) { display: inline-grid; grid-template-columns: auto auto; justify-items: end; align-items: center; row-gap: 1px; }
+.wl-page .sheet td.wl-pcol .wl-pc:has(.wl-ovr):has(.wl-hit:not(.empty)) .wl-ovr { grid-row: 2; grid-column: 1 / -1; height: 16px; }
 .wl-pc { display: inline-flex; align-items: baseline; justify-content: flex-end; gap: var(--s-2); flex-wrap: nowrap; white-space: nowrap; }
 .wl-pc.block { justify-content: flex-start; }
 .wl-pc.block .wl-price { font-size: var(--fs-h2, 20px); }
@@ -241,3 +248,26 @@ a.wl-offer:hover .wl-price { text-decoration: underline; text-underline-offset: 
 .wl-rel2 { display: inline-flex; flex-direction: column; align-items: flex-end; line-height: 1.25; }
 .wl-rel-sub { color: var(--text3); font-size: var(--fs-xs); }
 .wl-gdate { color: var(--text2); font-size: var(--fs-sm); }
+
+/* "Good deal" and its reason: under the title in the table, over the art in the gallery, on its own line on a phone card. */
+.wl-ttl { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; line-height: 1.25; }
+.wl-ttl-line { display: flex; align-items: center; gap: var(--s-2); min-width: 0; max-width: 100%; }
+.wl-ttl-line > :not(.t) { flex: none; }
+.wl-deal { display: inline-flex; align-items: center; gap: var(--s-2); min-width: 0; max-width: 100%; color: var(--text2); font-size: var(--fs-xs); white-space: nowrap; }
+.wl-deal-tag { flex: none; display: inline-flex; align-items: center; gap: 4px; height: 18px; padding: 0 6px; border: 1px solid color-mix(in srgb, var(--h-wish) 55%, transparent); border-radius: var(--r-sm); background: var(--t-wish); color: var(--text); font-weight: 600; }
+.wl-deal-tag svg.i { width: 12px; height: 12px; }
+.wl-deal-why { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+/* The title column is narrow: in the table the mark is one short line, so a row is the title and then this. */
+.wl-ttl .wl-deal { gap: var(--s-1); font-size: 11px; line-height: 16px; }
+.wl-ttl .wl-deal-tag { height: 16px; gap: 3px; padding: 0 4px; }
+.wl-ttl .wl-deal-tag svg.i { width: 10px; height: 10px; }
+.bc-facts .wl-deal { flex-basis: 100%; }
+.gl-over .wl-deal { flex-wrap: wrap; gap: 2px var(--s-2); padding: 3px 6px 3px 3px; border-radius: var(--r-ctl); background: rgb(0 0 0 / .72); color: #fff; white-space: normal; line-height: 1.3; }
+.gl-over .wl-deal-tag { border-color: rgb(255 255 255 / .4); background: none; color: #fff; }
+
+/* Price history marks: lowest ever is dotted, your target dash-dot, and both are labelled. */
+.wl-mark { stroke-width: 1.5; fill: none; }
+.wl-mark.low { stroke: var(--text2); stroke-dasharray: 2 4; }
+.wl-mark.target { stroke: var(--h-done); stroke-dasharray: 10 4 2 4; }
+.wl-mark-t { fill: var(--text); font: 560 11.5px var(--ui); paint-order: stroke; stroke: var(--panel); stroke-width: 4px; stroke-linejoin: round; pointer-events: none; }
+.wl-hist-marks { margin: 0; color: var(--text2); font-size: var(--fs-sm); }

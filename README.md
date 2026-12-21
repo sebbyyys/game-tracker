@@ -5,7 +5,7 @@ A self-hosted, single-user tracker for your backlog, the games you're playing, w
 ## Features
 
 - Dashboard, Now playing, Backlog, Completed, Achievements, Lookup (HowLongToBeat queue) and Settings.
-- Runs and replays: start a new run or continue one, name runs, drop or shelve them, and see them in the Runs tab.
+- Runs and replays: start a new run or continue one, name runs, drop or shelve them, and see them in the Runs tab, with a pace graph against the HowLongToBeat time and a likely finish date.
 - Steam play time per day, a play calendar, and Steam library import.
 - Achievements with Steam sync, per-game sync choice and an import list.
 - Wishlist with prices from IsThereAnyDeal, Steam and GG.deals, price history and launch-day alerts.

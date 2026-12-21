@@ -1,5 +1,5 @@
 import { cpSync, createReadStream, existsSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { dirname, extname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
@@ -104,25 +104,29 @@ function pagesOutput(): Plugin {
   };
 }
 
-/** Bundled cover images (apps/demo/public/covers): copied into the build, and served under <base>covers/ in dev. */
-function covers(): Plugin {
-  const dir = resolve(here, "public/covers");
+/** Bundled pictures (apps/demo/public: game covers and the demo's own icons): copied into the build, and served under the base in dev. */
+function pictures(): Plugin {
+  const types: Record<string, string> = { ".jpg": "image/jpeg", ".svg": "image/svg+xml" };
+  const folders = ["covers", "art"];
   let base = "/";
   let out = "";
   return {
-    name: "gt-demo-covers",
+    name: "gt-demo-pictures",
     configResolved: (cfg) => void ((base = cfg.base), (out = resolve(cfg.root, cfg.build.outDir))),
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         const path = decodeURIComponent((req.url ?? "").split("?")[0]!);
-        const file = path.startsWith(`${base}covers/`) ? resolve(dir, path.slice(`${base}covers/`.length)) : "";
-        if (!file.startsWith(dir) || !existsSync(file) || !/\.jpg$/.test(file)) return next();
-        res.setHeader("content-type", "image/jpeg");
+        const rest = path.startsWith(base) ? path.slice(base.length) : "";
+        const file = resolve(here, "public", rest);
+        const type = types[extname(file)];
+        if (!type || !folders.some((f) => file.startsWith(resolve(here, "public", f))) || !existsSync(file)) return next();
+        res.setHeader("content-type", type);
         createReadStream(file).pipe(res);
       });
     },
     closeBundle() {
-      if (out && existsSync(out) && existsSync(dir)) cpSync(dir, resolve(out, "covers"), { recursive: true, filter: (src) => !src.endsWith("manifest.json") });
+      if (!out || !existsSync(out)) return;
+      for (const f of folders) cpSync(resolve(here, "public", f), resolve(out, f), { recursive: true, filter: (src) => !src.endsWith("manifest.json") });
     },
   };
 }
@@ -131,7 +135,7 @@ const nm = (...pkgs: string[]) => new RegExp(`node_modules[\\\\/](?:\\.pnpm[\\\\
 
 export default defineConfig({
   base: BASE,
-  plugins: [scanWebSources(), react(), tailwind(), injectBase(), pagesOutput(), covers()],
+  plugins: [scanWebSources(), react(), tailwind(), injectBase(), pagesOutput(), pictures()],
   publicDir: resolve(here, "../web/public"),
   resolve: { alias: NODE_SHIMS },
   optimizeDeps: { exclude: ["@electric-sql/pglite"] },

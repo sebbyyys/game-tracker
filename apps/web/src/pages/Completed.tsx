@@ -127,7 +127,7 @@ export function CompletedPage() {
                 r.row?.paceVsHltb == null ? (
                   <span className="dash">—</span>
                 ) : (
-                  <span className="pace">
+                  <span className="cp-pace">
                     <span className="pace-slot">
                       {r.row.paceFlag ? (
                         <span className={`pace-flag ${r.row.paceFlag}`}>

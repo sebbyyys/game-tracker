@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
-import { AlertCircle, ChevronDown, ChevronUp, EyeOff, GripVertical, Plus, RotateCcw, SlidersHorizontal } from "lucide-react";
+import { AlertCircle, ChevronDown, ChevronUp, EyeOff, GripVertical, Plus, RotateCcw, SlidersHorizontal, Sparkles } from "lucide-react";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { formatDuration, formatNumber, formatPercent, formatYears, pluralize, yearOf } from "@gt/core";
+import { formatDuration, formatNumber, formatPercent, pluralize, yearOf } from "@gt/core";
 import type { Dashboard } from "../lib/types.ts";
 import { GoalBar, HBarList, MonthBars, type HBarRow } from "../components/charts/index.ts";
 import { PickButton, PickRoute } from "../components/pick/PickRoute.tsx";
@@ -18,6 +18,7 @@ import { Menu, MenuOpt } from "../components/Menu.tsx";
 import { SessionsPanel } from "../components/sessions/SessionsPanel.tsx";
 import { BigDuration, DotLabel, ErrorState, Icon, PageHead, Panel, Skeleton, Stars, Warn } from "../components/ui.tsx";
 import { useSettings, useStats } from "../lib/queries.ts";
+import { dashboardClear, sentence } from "../lib/forecast.ts";
 import { ExtraGoalRows, GoalEditor } from "../components/dashboard/ExtraGoals.tsx";
 import { useStyle } from "../lib/theme.ts";
 import { useGameDrawer } from "../router.tsx";
@@ -242,12 +243,15 @@ export function DashboardPage() {
     <div className={`home${drag ? " is-dragging" : ""}`}>
       <PageHead title="Dashboard" sub={dayLong(today)}>
         {editing ? null : (
-          <button type="button" className="btn ghost" onClick={() => setEditing(true)}>
+          <button type="button" className="btn ghost dash-quiet" onClick={() => setEditing(true)}>
             <Icon icon={SlidersHorizontal} />
-            Edit dashboard
+            <span>Edit dashboard</span>
           </button>
         )}
-        <Link to="/wrapped" className="btn ghost">{yearOf(today)} in games</Link>
+        <Link to="/wrapped" className="btn ghost dash-quiet">
+          <Icon icon={Sparkles} className="dash-phone-i" />
+          <span>{yearOf(today)} in games</span>
+        </Link>
         <PickButton primary />
       </PageHead>
       <PickRoute />
@@ -519,6 +523,7 @@ function BacklogPanel({ stats }: { stats: Dashboard | undefined }) {
   const first = useFirstVisit("stats-backlog");
   if (!stats) return <StatSkeleton title="Backlog" hue="backlog" />;
   const t = stats.tiles;
+  const clear = dashboardClear(stats);
   return (
     <Panel className={`stat stat-panel${first ? " reveal" : ""}`} hue="backlog" title="Backlog" actions={<Link to="/backlog" className="all">Open</Link>}>
       <div className="stat-hero">
@@ -530,8 +535,8 @@ function BacklogPanel({ stats }: { stats: Dashboard | undefined }) {
         <StatRow label="Main story length" sub={`${dur(t.ownedBacklog.hltb100Min)} for 100%`}>
           <BigDuration minutes={t.ownedBacklog.mainMin} />
         </StatRow>
-        <StatRow label="Time to clear" sub={`at ${pluralize(t.timeToClearYears.hoursPerWeek, "hour")} a week`}>
-          {formatYears(t.ownedBacklog.timeToClearYears)}
+        <StatRow label="Time to clear" sub={clear.basis}>
+          {clear.label ? sentence(clear.label) : "—"}
         </StatRow>
         <StatRow label="Quick wins" sub={`owned, under ${t.quickWins.underHours}h`}>
           {t.quickWins.value}

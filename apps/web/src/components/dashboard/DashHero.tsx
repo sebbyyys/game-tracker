@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowDown, ArrowUp, Clock, Trophy } from "lucide-react";
+import { ArrowDown, ArrowUp, Clock, ExternalLink, Trophy } from "lucide-react";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { addDays, buildRuns, formatDuration, pluralize, targetMinutes, weekSummary } from "@gt/core";
 import { useAchievements, useGame, useGameIndex, usePlaying, useSessions, useStats } from "../../lib/queries.ts";
@@ -61,7 +61,10 @@ function Hero({ item, today }: { item: PlayingItem; today: string }) {
         <div className="dh-acts">
           <button type="button" className="btn primary" onClick={() => setLogging(true)}><Icon icon={Clock} /> Log time</button>
           <TimerButton gameId={r.gameId} title={r.title} />
-          <button type="button" className="btn ghost" onClick={() => drawer.open(r.gameId)}>Open game</button>
+          <button type="button" className="btn ghost dash-quiet" onClick={() => drawer.open(r.gameId)}>
+            <Icon icon={ExternalLink} className="dash-phone-i" />
+            <span>Open game</span>
+          </button>
         </div>
       </div>
       {frac !== null ? <RunRing frac={frac} label={`${Math.round(frac * 100)}% of the ${formatDuration(target!)} target`} /> : null}
@@ -84,13 +87,17 @@ function WeekStrip({ today }: { today: string }) {
   return (
     <div className="dh-card dh-week">
       <h3 className="dh-wh">This week</h3>
-      <div className="dh-big">
-        <b className="num">{formatDuration(w.thisMin)}</b>
-        <span className={`dh-delta${w.deltaMin === 0 ? "" : up ? " up" : " down"}`}>
-          {w.deltaMin === 0 ? null : <Icon icon={up ? ArrowUp : ArrowDown} size={14} />}
-          {w.deltaMin === 0 ? "Same as last week" : `${formatDuration(Math.abs(w.deltaMin))} ${up ? "more" : "less"} than last week`}
-        </span>
-      </div>
+      {w.thisMin === 0 ? (
+        <p className="dh-none">Nothing logged yet this week</p>
+      ) : (
+        <div className="dh-big">
+          <b className="num">{formatDuration(w.thisMin)}</b>
+          <span className={`dh-delta${w.deltaMin === 0 ? "" : up ? " up" : " down"}`}>
+            {w.deltaMin === 0 ? null : <Icon icon={up ? ArrowUp : ArrowDown} size={14} />}
+            {w.deltaMin === 0 ? "Same as by this point last week" : `${formatDuration(Math.abs(w.deltaMin))} ${up ? "more" : "less"} than by this point last week`}
+          </span>
+        </div>
+      )}
       <dl className="dh-facts">
         <div><dt>Last week</dt><dd className="num">{formatDuration(w.lastMin)}</dd></div>
         <div><dt>Sessions</dt><dd className="num">{w.sessions}</dd></div>

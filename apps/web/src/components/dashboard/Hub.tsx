@@ -1,8 +1,9 @@
 import { Link } from "@tanstack/react-router";
 import { CalendarDays, Pin, Play, Trophy } from "lucide-react";
 import { useMemo } from "react";
-import { formatDuration, formatNumber, formatYears, pluralize } from "@gt/core";
+import { formatDuration, formatNumber, pluralize } from "@gt/core";
 import { useGame, usePlaying, useSessions, useStats } from "../../lib/queries.ts";
+import { dashboardClear } from "../../lib/forecast.ts";
 import { setPinned, usePinCleanup, usePinned } from "../../lib/pin.ts";
 import { useGameDrawer } from "../../router.tsx";
 import { defaultPick, sortPlaying, withSteamPlayed } from "../playing/order.ts";
@@ -298,12 +299,13 @@ export function KpiPanel() {
         <div className="kp-grid">{[0, 1, 2, 3].map((i) => <div key={i} className="kp-tile"><Skel h={14} w="50%" /><Skel h={34} w="60%" style={{ margin: "10px 0" }} /><Skel h={14} /></div>)}</div>
       </section>
     );
+  const clear = dashboardClear(stats.data);
   const onSale = wish.data?.filter((w) => (w.price.cutPct ?? 0) > 0).length ?? null;
   const months = stats.data.completionsByMonth.months.map((m) => m.games);
   const hasMonths = months.some((n) => n > 0);
   const tiles = [
     { key: "backlog", to: "/backlog", label: "Backlog", value: formatNumber(t.ownedBacklog.value), note: t.ownedBacklog.value === 1 ? "game owned" : "games owned", spark: null },
-    { key: "clear", to: "/backlog", label: "Time to clear", value: `${formatNumber(Math.round(t.ownedBacklog.mainMin / 60))}h`, note: `${formatYears(t.ownedBacklog.timeToClearYears)} at ${pluralize(t.timeToClearYears.hoursPerWeek, "hour")} a week`, spark: null },
+    { key: "clear", to: "/backlog", label: "Time to clear", value: `${formatNumber(Math.round(t.ownedBacklog.mainMin / 60))}h`, note: clear.label ? `${clear.label} ${clear.pace}` : clear.pace || "no date yet", spark: null },
     {
       key: "done",
       to: "/completed",

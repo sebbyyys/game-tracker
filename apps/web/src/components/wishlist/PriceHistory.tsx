@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Dialog } from "../Dialog.tsx";
 import { Skel } from "../ui.tsx";
-import { changeTimes, chooseSeries, valueAt } from "./history.ts";
+import { changeTimes, chooseSeries, priceMarks, valueAt } from "./history.ts";
 import { PriceChart, Swatch } from "./PriceChart.tsx";
 import { formatMinor } from "./price.ts";
 import { usePriceHistory, useShownStores, type WishlistItem } from "./queries.ts";
@@ -10,7 +10,7 @@ import { usePriceHistory, useShownStores, type WishlistItem } from "./queries.ts
  * The price history for one game: a step line per shown store (or just the best price's store when none are chosen),
  * a legend when there are two or more, and a table view of the same numbers.
  */
-export function PriceHistory({ item, height = 200 }: { item: Pick<WishlistItem, "id" | "price" | "title">; height?: number }) {
+export function PriceHistory({ item, height = 200 }: { item: Pick<WishlistItem, "id" | "price" | "priceTargetMinor" | "title">; height?: number }) {
   const q = usePriceHistory(item.id);
   const shown = useShownStores();
   const [view, setView] = useState<"chart" | "table">("chart");
@@ -26,6 +26,7 @@ export function PriceHistory({ item, height = 200 }: { item: Pick<WishlistItem, 
       </p>
     );
   const currency = q.data!.currency;
+  const marks = priceMarks(item, currency);
   return (
     <div className="wl-hist">
       <div className="wl-hist-bar">
@@ -50,7 +51,7 @@ export function PriceHistory({ item, height = 200 }: { item: Pick<WishlistItem, 
         </div>
       </div>
       {view === "chart" ? (
-        <PriceChart plotted={plotted} currency={currency} height={height} />
+        <PriceChart plotted={plotted} currency={currency} marks={marks} height={height} />
       ) : (
         <div className="wl-hist-tbl" tabIndex={0} role="region" aria-label="Price history table">
           <table>
@@ -80,6 +81,7 @@ export function PriceHistory({ item, height = 200 }: { item: Pick<WishlistItem, 
           </table>
         </div>
       )}
+      {view === "table" && marks.length ? <p className="wl-hist-marks">{marks.map((m) => `${m.label}.`).join(" ")}</p> : null}
     </div>
   );
 }

@@ -39,7 +39,7 @@ export function GoalsSection({ s }: { s: Settings }) {
       <form onSubmit={(e) => { e.preventDefault(); void save(); }} className="st-form">
         <div className="form-grid st-grid3">
           <NumField id="st-goal" label="Yearly goal (games)" value={d.yearlyGoal} onChange={(v) => set({ yearlyGoal: v })} />
-          <NumField id="st-hpw" label="Hours per week" value={d.hoursPerWeek} onChange={(v) => set({ hoursPerWeek: v })} hint="How much you expect to play." />
+          <NumField id="st-hpw" label="Hours per week" value={d.hoursPerWeek} onChange={(v) => set({ hoursPerWeek: v })} hint="How much you expect to play. Time to clear uses your recent play once two weeks are logged." />
           <div className="field">
             <label htmlFor="st-year">Stats year</label>
             <input id="st-year" className="inp num" inputMode="numeric" value={d.follow ? String(new Date().getFullYear()) : d.statsYear} disabled={d.follow} onChange={(e) => set({ statsYear: e.target.value })} />

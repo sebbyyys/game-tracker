@@ -7,6 +7,14 @@
       "hero"
     ]
   },
+  "Animal Well": {
+    "appId": 813230,
+    "slug": "animal-well",
+    "kinds": [
+      "header",
+      "hero"
+    ]
+  },
   "Balatro": {
     "appId": 2379780,
     "slug": "balatro",
@@ -31,9 +39,25 @@
       "hero"
     ]
   },
+  "Clair Obscur: Expedition 33": {
+    "appId": 1903340,
+    "slug": "clair-obscur-expedition-33",
+    "kinds": [
+      "header",
+      "hero"
+    ]
+  },
   "Cocoon": {
     "appId": 1497440,
     "slug": "cocoon",
+    "kinds": [
+      "header",
+      "hero"
+    ]
+  },
+  "Control": {
+    "appId": 870780,
+    "slug": "control",
     "kinds": [
       "header",
       "hero"
@@ -55,6 +79,14 @@
       "hero"
     ]
   },
+  "Dave the Diver": {
+    "appId": 1868140,
+    "slug": "dave-the-diver",
+    "kinds": [
+      "header",
+      "hero"
+    ]
+  },
   "Dead Cells": {
     "appId": 588650,
     "slug": "dead-cells",
@@ -66,6 +98,30 @@
   "Disco Elysium": {
     "appId": 632470,
     "slug": "disco-elysium",
+    "kinds": [
+      "header",
+      "hero"
+    ]
+  },
+  "Dishonored 2": {
+    "appId": 403640,
+    "slug": "dishonored-2",
+    "kinds": [
+      "header",
+      "hero"
+    ]
+  },
+  "Doom Eternal": {
+    "appId": 782330,
+    "slug": "doom-eternal",
+    "kinds": [
+      "header",
+      "hero"
+    ]
+  },
+  "Dredge": {
+    "appId": 1562430,
+    "slug": "dredge",
     "kinds": [
       "header",
       "hero"
@@ -87,9 +143,41 @@
       "hero"
     ]
   },
+  "Fable": {
+    "appId": 2769570,
+    "slug": "fable",
+    "kinds": [
+      "header",
+      "hero"
+    ]
+  },
+  "Firewatch": {
+    "appId": 383870,
+    "slug": "firewatch",
+    "kinds": [
+      "header",
+      "hero"
+    ]
+  },
   "Forza Horizon 5": {
     "appId": 1551360,
     "slug": "forza-horizon-5",
+    "kinds": [
+      "header",
+      "hero"
+    ]
+  },
+  "Ghost of Tsushima": {
+    "appId": 2215430,
+    "slug": "ghost-of-tsushima",
+    "kinds": [
+      "header",
+      "hero"
+    ]
+  },
+  "God of War Ragnarök": {
+    "appId": 2322010,
+    "slug": "god-of-war-ragnarok",
     "kinds": [
       "header",
       "hero"
@@ -151,9 +239,49 @@
       "hero"
     ]
   },
+  "Inscryption": {
+    "appId": 1092790,
+    "slug": "inscryption",
+    "kinds": [
+      "header",
+      "hero"
+    ]
+  },
+  "Inside": {
+    "appId": 304430,
+    "slug": "inside",
+    "kinds": [
+      "header",
+      "hero"
+    ]
+  },
+  "It Takes Two": {
+    "appId": 1426210,
+    "slug": "it-takes-two",
+    "kinds": [
+      "header",
+      "hero"
+    ]
+  },
   "Judas": {
     "appId": 388860,
     "slug": "judas",
+    "kinds": [
+      "header",
+      "hero"
+    ]
+  },
+  "Kingdom Come: Deliverance II": {
+    "appId": 1771300,
+    "slug": "kingdom-come-deliverance-ii",
+    "kinds": [
+      "header",
+      "hero"
+    ]
+  },
+  "Marvel's Spider-Man Remastered": {
+    "appId": 1817070,
+    "slug": "marvel-s-spider-man-remastered",
     "kinds": [
       "header",
       "hero"
@@ -167,9 +295,33 @@
       "hero"
     ]
   },
+  "Monster Hunter Wilds": {
+    "appId": 2246340,
+    "slug": "monster-hunter-wilds",
+    "kinds": [
+      "header",
+      "hero"
+    ]
+  },
+  "Neon White": {
+    "appId": 1533420,
+    "slug": "neon-white",
+    "kinds": [
+      "header",
+      "hero"
+    ]
+  },
   "Outer Wilds": {
     "appId": 753640,
     "slug": "outer-wilds",
+    "kinds": [
+      "header",
+      "hero"
+    ]
+  },
+  "Pentiment": {
+    "appId": 1205520,
+    "slug": "pentiment",
     "kinds": [
       "header",
       "hero"
@@ -191,9 +343,33 @@
       "hero"
     ]
   },
+  "Psychonauts 2": {
+    "appId": 607080,
+    "slug": "psychonauts-2",
+    "kinds": [
+      "header",
+      "hero"
+    ]
+  },
+  "Red Dead Redemption 2": {
+    "appId": 1174180,
+    "slug": "red-dead-redemption-2",
+    "kinds": [
+      "header",
+      "hero"
+    ]
+  },
   "Resident Evil 4": {
     "appId": 2050650,
     "slug": "resident-evil-4",
+    "kinds": [
+      "header",
+      "hero"
+    ]
+  },
+  "Resident Evil Village": {
+    "appId": 1196590,
+    "slug": "resident-evil-village",
     "kinds": [
       "header",
       "hero"
@@ -215,6 +391,30 @@
       "hero"
     ]
   },
+  "Slay the Spire": {
+    "appId": 646570,
+    "slug": "slay-the-spire",
+    "kinds": [
+      "header",
+      "hero"
+    ]
+  },
+  "Split Fiction": {
+    "appId": 2001120,
+    "slug": "split-fiction",
+    "kinds": [
+      "header",
+      "hero"
+    ]
+  },
+  "Stardew Valley": {
+    "appId": 413150,
+    "slug": "stardew-valley",
+    "kinds": [
+      "header",
+      "hero"
+    ]
+  },
   "Starfield": {
     "appId": 1716740,
     "slug": "starfield",
@@ -231,9 +431,41 @@
       "hero"
     ]
   },
+  "Subnautica": {
+    "appId": 264710,
+    "slug": "subnautica",
+    "kinds": [
+      "header",
+      "hero"
+    ]
+  },
+  "The Witcher 3: Wild Hunt": {
+    "appId": 292030,
+    "slug": "the-witcher-3-wild-hunt",
+    "kinds": [
+      "header",
+      "hero"
+    ]
+  },
+  "Titanfall 2": {
+    "appId": 1237970,
+    "slug": "titanfall-2",
+    "kinds": [
+      "header",
+      "hero"
+    ]
+  },
   "Tunic": {
     "appId": 553420,
     "slug": "tunic",
+    "kinds": [
+      "header",
+      "hero"
+    ]
+  },
+  "What Remains of Edith Finch": {
+    "appId": 501300,
+    "slug": "what-remains-of-edith-finch",
     "kinds": [
       "header",
       "hero"

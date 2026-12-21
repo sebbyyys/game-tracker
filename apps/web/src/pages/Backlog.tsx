@@ -1,5 +1,5 @@
 import { AlignJustify, Play, Plus, RotateCcw, Search, SlidersHorizontal, StretchHorizontal } from "lucide-react";
-import { useCallback, useDeferredValue, useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { usePhone } from "../lib/use-media.ts";
 import { pickTip } from "../lib/pickTip.ts";
@@ -11,6 +11,7 @@ import { StartPlayingDialog } from "../components/actions/StartPlayingDialog.tsx
 import { openAddGame } from "../components/editor/store.ts";
 import { SavedViewChips, SavedViewsButton, useSavedViews, type SavedView } from "../components/backlog/SavedViews.tsx";
 import { UpNext } from "../components/backlog/UpNext.tsx";
+import { Forecast } from "../components/backlog/Forecast.tsx";
 import { BulkBar } from "../components/backlog/BulkBar.tsx";
 import { KebabTrigger, PriorityTrigger, RowMenus, type OpenRowPop, type Row, type RowPop } from "../components/backlog/cells.tsx";
 import { KindSeg, OngoingBadge, OngoingSuggestions } from "../components/backlog/OngoingBits.tsx";
@@ -386,14 +387,12 @@ export function BacklogPage() {
   const total = rows.length;
   return (
     <>
-      <OngoingSuggestions />
-      <UpNext rows={rows} onStart={startGame} onOpen={(g) => openGame(g.id)} />
       <div
         className="bl-table"
         onKeyDown={(e) => {
           // P starts the keyboard row (the highlighted one) playing.
           if (e.key.toLowerCase() !== "p" || e.metaKey || e.ctrlKey || e.altKey) return;
-          if ((e.target as HTMLElement).closest("input, select, textarea, button, a, [contenteditable]")) return;
+          if ((e.target as HTMLElement).closest("input, select, textarea, button, a, dialog, [contenteditable]")) return;
           const id = Number(e.currentTarget.querySelector<HTMLElement>("tbody tr.is-kb")?.dataset.id);
           const hit = rows.find((r) => r.game.id === id);
           if (hit) {
@@ -471,6 +470,13 @@ export function BacklogPage() {
               onAdd={() => openAddGame({ status: "backlog" })}
               onSheet={() => setSheet(true)}
               loading={loading}
+              below={
+                <>
+                  <OngoingSuggestions />
+                  <UpNext rows={rows} onStart={startGame} onOpen={(g) => openGame(g.id)} />
+                  <Forecast rows={allRows} onStart={startGame} onOpen={(g) => openGame(g.id)} />
+                </>
+              }
             />
           )}
           after={(ctx) => (
@@ -552,6 +558,7 @@ function Toolbar({
   onAdd,
   onSheet,
   loading,
+  below,
 }: {
   ctx: TableContext<Row>;
   phone: boolean;
@@ -575,6 +582,8 @@ function Toolbar({
   onAdd: () => void;
   onSheet: () => void;
   loading: boolean;
+  /** What sits between the title's controls and the list. */
+  below?: ReactNode;
 }) {
   const applyView = (v: SavedView) => {
     setQ(v.q);
@@ -646,6 +655,7 @@ function Toolbar({
       {phone && ctx.chips ? <div className="bl-chips">{ctx.chips}</div> : null}
     </div>
     <SavedViewChips views={saved.views} commit={saved.commit} onApply={applyView} />
+    {below}
     </>
   );
 }

@@ -18,8 +18,8 @@
 .dw-ghost .drawer-back { animation: dw-back-out var(--dur-exit) var(--ease-linear) both; }
 
 @media (max-width: 760px) {
-  .drawer.dw { height: calc(100dvh - var(--s-5) - env(safe-area-inset-top)); border-left: 0; border-top: 1px solid var(--line2); border-radius: 16px 16px 0 0; }
-  .dw-grab { display: block; position: absolute; z-index: 6; top: 0; left: 0; right: 56px; height: 28px; touch-action: none; cursor: grab; }
+  .drawer.dw { --dw-grab: 24px; height: calc(100dvh - var(--s-5) - env(safe-area-inset-top)); border-left: 0; border-top: 1px solid var(--line2); border-radius: 16px 16px 0 0; }
+  .dw-grab { display: block; position: absolute; z-index: 6; top: 0; left: 0; right: 56px; height: var(--dw-grab); touch-action: none; cursor: grab; }
   .dw-grab::before { content: ""; position: absolute; top: 8px; left: calc(50% + 28px); translate: -50% 0; width: 36px; height: 4px; border-radius: 2px; background: var(--line3); }
   .dw-ghost .drawer { animation-name: dw-out-y; }
 }

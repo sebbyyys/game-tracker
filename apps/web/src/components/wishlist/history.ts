@@ -1,5 +1,7 @@
 /** Pure helpers for the price history graph and the shown-store columns. Unit tested. */
-import type { PriceHistoryData, StoreOffer } from "./queries.ts";
+import { lowestEver } from "./deal.ts";
+import { formatMinor } from "./price.ts";
+import type { PriceHistoryData, StoreOffer, WishlistPrice } from "./queries.ts";
 
 export const KEYSHOPS_STORE = "GG.deals key shops";
 export const MAX_SHOWN = 3;
@@ -89,4 +91,39 @@ export function monthTicks(from: number, to: number, max = 5): number[] {
   }
   const every = Math.ceil(out.length / max) || 1;
   return out.filter((_, i) => i % every === 0);
+}
+
+/** A horizontal line on the graph with its own words. */
+export interface Mark {
+  kind: "low" | "target";
+  priceMinor: number;
+  label: string;
+}
+
+/** The lowest price ever and your target, when known. None when the graph is in another currency than the price. */
+export function priceMarks(item: { price: Pick<WishlistPrice, "currency" | "currentMinor" | "lowestMinor">; priceTargetMinor?: number | null }, currency: string): Mark[] {
+  if (item.price.currency !== currency) return [];
+  const out: Mark[] = [];
+  const low = lowestEver(item.price);
+  if (low != null) out.push({ kind: "low", priceMinor: low, label: `Lowest ever ${formatMinor(low, currency)}` });
+  const target = item.priceTargetMinor;
+  if (target != null) out.push({ kind: "target", priceMinor: target, label: `Your target ${formatMinor(target, currency)}` });
+  return out;
+}
+
+const LABEL_H = 14;
+/**
+ * Text baselines for the labels of (at most two) marks, given each line's y: just above its line, or, when the two would
+ * overlap, one above the upper line and one below the lower (both above when there's no room under it).
+ */
+export function labelBaselines(ys: number[], bottom: number): number[] {
+  const out = ys.map((y) => y - 5);
+  if (ys.length === 2 && Math.abs(out[0]! - out[1]!) < LABEL_H) {
+    const lower = ys[0]! >= ys[1]! ? 0 : 1; // the line further down the screen
+    const upper = 1 - lower;
+    const below = ys[lower]! + LABEL_H;
+    if (below <= bottom) out[lower] = below;
+    else out[upper] = out[lower]! - LABEL_H;
+  }
+  return out;
 }

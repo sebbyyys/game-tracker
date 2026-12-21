@@ -74,7 +74,9 @@ export function OverviewTab({ d }: { d: DrawerData }) {
             <Fact label="Started">{niceDate(d.playing?.playthrough.startedOn)}</Fact>
             <Fact label="Days active">{playing.row.daysActive ?? dash}</Fact>
             <Fact label="Pace per week">{fmt(playing.row.paceMinPerWeek)}</Fact>
-            <Fact label="Estimated finish">{niceDate(playing.row.estFinish)}</Fact>
+            <Fact label="Estimated finish" sub={playing.row.onHold ? "On hold" : undefined}>
+              {playing.row.onHold ? dash : niceDate(playing.row.estFinish)}
+            </Fact>
             <Fact label="Last played" sub={playing.row.stale ? <Warn>{playing.row.daysSincePlayed == null ? "Not played yet" : `Not played for ${pluralize(playing.row.daysSincePlayed, "day")}`}</Warn> : undefined}>
               {niceDate(playing.row.lastPlayedOn)}
             </Fact>

@@ -26,7 +26,13 @@
   .pband .pr.br .pr-prog { order: 5; flex: 1 0 100%; }
 }
 @media (max-width: 760px) {
-  .pband .pr.br { min-height: 0; padding: var(--s-3) 0; }
+  /* The time left shares the progress line, so the title has the width beside the art and can take two lines. The clamp
+     is on the button: it is laid out as one box, so neither a clamp nor an ellipsis on the heading reaches its text. */
+  .pband .pr.br { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto 44px; grid-template-areas: "art main main act" "prog prog left left"; align-items: center; gap: var(--s-2) var(--s-3); min-height: 0; padding: var(--s-3) 0; }
+  .pband .pr.br.noleft { grid-template-areas: "art main main act" "prog prog prog prog"; }
+  .pband .pr.br .pr-main { min-height: 0; }
+  .pband .pr.br .pr-title { white-space: normal; }
+  .pband .pr.br .pr-title button { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
   .pband .pr.br .pr-art .gart { width: 64px !important; }
   .pband .pr.br .pr-kebab, .pband .pr.br   .pband .pr.br .chip { height: 40px; }
 }

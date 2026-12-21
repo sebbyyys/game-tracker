@@ -13,8 +13,11 @@ export interface ResetRequest {
 }
 export type ToWorker = FetchRequest | ResetRequest;
 
+/** Why the stored demo was thrown away and seeded again: another seed version, or data that had grown old. */
+export type Restart = "version" | "age" | null;
+
 export type FromWorker =
-  | { type: "ready"; persistent: boolean; updated: boolean }
+  | { type: "ready"; persistent: boolean; restarted: Restart }
   | { type: "failed"; message: string }
   | { type: "response"; id: number; status: number; statusText: string; headers: [string, string][]; body: ArrayBuffer | null }
   | { type: "reset-done" };

@@ -112,3 +112,8 @@ export function rankWhatNext(
   });
   return out;
 }
+
+/** The Backlog page's Up next order: best "What next" score first, ties kept in the order given (pick rank); unscored games left out. */
+export function upNextOrder<T>(rows: readonly T[], score: (row: T) => number | null): T[] {
+  return rows.filter((r) => score(r) != null).sort((a, b) => score(b)! - score(a)!);
+}

@@ -24,7 +24,7 @@ html.rail .nt-btn .nt-dot { display: block; position: absolute; top: 9px; left: 
 .cs-head { display: flex; align-items: center; gap: var(--s-3); padding-bottom: var(--s-2); min-height: 28px; }
 .cs-head .mark { width: 8px; height: 8px; border-radius: 2px; background: var(--h-wish, var(--h-lookup)); flex: none; }
 .cs-head h2 { font-size: var(--fs-h2); }
-.cs-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.cs-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
 .cs-row { display: flex; align-items: center; gap: var(--s-4); padding: var(--s-3) 0; border-top: 1px solid var(--line); }
 .cs-row:first-child { border-top: 0; }
 .cs-text { flex: 1 1 auto; min-width: 0; }
@@ -37,4 +37,5 @@ html.rail .nt-btn .nt-dot { display: block; position: absolute; top: 9px; left: 
 @media (max-width: 640px) {
   .cs { padding-inline: var(--s-4); }
   .cs-row { gap: var(--s-3); }
+  .cs-title { white-space: normal; overflow-wrap: anywhere; }
 }

@@ -1,7 +1,7 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
-import { DEFAULT_SETTINGS, planSeedImport, todayIn } from "@gt/core/server";
+import { DEFAULT_SETTINGS, planSeedImport, todayIn, type Settings } from "@gt/core/server";
 import type { Db } from "../../server/src/db/client.ts";
-import { activity, gamePrices, games, meta, playSessions, playthroughs, pricePoints, settings } from "../../server/src/db/schema.ts";
+import { achievements, activity, completions, gamePrices, games, meta, playSessions, playthroughs, pricePoints, settings } from "../../server/src/db/schema.ts";
 import { applyImportPlan } from "../../server/src/import/write.ts";
 import { COVER_ENTRIES } from "./covers-manifest.ts";
 
@@ -14,7 +14,7 @@ const SEEDED_KEY = "demo_seeded";
  * this value, the worker wipes that visitor's demo and seeds it again, so they get the new data without clicking
  * "Reset demo". Bump it whenever demo-seed.json, demoExtras handling or the covers change.
  */
-export const DEMO_SEED_VERSION = "2026-12-16.1";
+export const DEMO_SEED_VERSION = "2026-12-21.1";
 
 export interface DemoExtras {
   price?: {
@@ -32,6 +32,10 @@ export interface DemoExtras {
   steamPlaytimeMin?: number;
   /** A multiplayer game that never ends: marked ongoing. */
   ongoing?: boolean;
+  /** Names of this game's achievements that are being gone for. */
+  goingFor?: string[];
+  /** Play sessions as [day, minutes]; a finished game gets a closed playthrough to hold them. */
+  sessions?: [string, number][];
 }
 
 /** Art columns for a game with a bundled cover; artVersion is its 1-based position in the manifest (see covers.ts). */
@@ -66,9 +70,28 @@ function shiftDates<T>(value: T, days: number, key = ""): T {
   return value;
 }
 
+async function activePlaythrough(db: Db, gameId: number): Promise<number | null> {
+  const [pt] = await db.select({ id: playthroughs.id }).from(playthroughs).where(and(eq(playthroughs.gameId, gameId), eq(playthroughs.active, true)));
+  return pt?.id ?? null;
+}
+
+/** A closed run behind a game's latest completion, so its sessions have somewhere to live. */
+async function finishedPlaythrough(db: Db, gameId: number, sessions: [string, number][]): Promise<number | null> {
+  const [done] = (await db.select().from(completions).where(eq(completions.gameId, gameId))).sort((a, b) => b.completedOn.localeCompare(a.completedOn));
+  if (!done) return null;
+  const last = sessions.map(([day]) => day).sort().at(-1)!;
+  const [pt] = await db
+    .insert(playthroughs)
+    .values({ gameId, active: false, startedOn: done.startedOn, playedMin: done.playedMin ?? 0, lastPlayedOn: last })
+    .returning({ id: playthroughs.id });
+  await db.update(completions).set({ playthroughId: pt!.id }).where(eq(completions.id, done.id));
+  return pt!.id;
+}
+
 /**
  * First start only: imports the demo data through the real seed import, then adds what the seed format can't carry
- * (prices and their history, price targets, compatibility tiers, tags, release dates, a few weeks of play sessions).
+ * (prices and their history, price targets, compatibility tiers, tags, release dates, play sessions, achievement icons
+ * and targets, the pinned game).
  */
 export async function seedDemoIfEmpty(db: Db, tz: string): Promise<boolean> {
   const [flag] = await db.select({ key: meta.key }).from(meta).where(eq(meta.key, SEEDED_KEY));
@@ -133,39 +156,43 @@ async function seedAll(db: Db, tz: string): Promise<void> {
       checkedAt: now,
       stores: [{ store: p.store, kind: "retail", priceMinor: p.priceMinor, regularMinor: regular, cutPct: cut(p.priceMinor, regular), url: null, source: "steam" }],
     });
-    for (const h of history) {
-      await db.insert(pricePoints).values({
-        gameId,
-        store: p.store,
-        kind: "retail",
-        source: "steam",
-        currency,
-        priceMinor: h.priceMinor,
-        regularMinor: regular,
-        cutPct: cut(h.priceMinor, regular),
-        observedAt: new Date(`${h.at}T12:00:00Z`),
-      });
+    if (history.length) {
+      await db.insert(pricePoints).values(
+        history.map((h) => ({
+          gameId,
+          store: p.store,
+          kind: "retail" as const,
+          source: "steam" as const,
+          currency,
+          priceMinor: h.priceMinor,
+          regularMinor: regular,
+          cutPct: cut(h.priceMinor, regular),
+          observedAt: new Date(`${h.at}T12:00:00Z`),
+        })),
+      );
     }
   }
 
-  // A few weeks of sessions for each game being played, ending on its last played day and adding up to under its total.
-  const active = await db
-    .select({ id: playthroughs.id, started: playthroughs.startedOn, last: playthroughs.lastPlayedOn, played: playthroughs.playedMin })
-    .from(playthroughs)
-    .innerJoin(games, eq(games.id, playthroughs.gameId))
-    .where(and(eq(playthroughs.active, true), isNull(games.deletedAt)));
-  const back = [0, 2, 3, 6, 9, 13, 17, 20];
-  const mins = [90, 150, 60, 120, 45, 100, 75, 80];
-  for (const pt of active) {
-    if (!pt.last || pt.played <= 0) continue;
-    const last = dayNumber(pt.last);
-    const picked = back.map((b, i) => ({ day: last - b, min: mins[i]! })).filter((s) => !pt.started || s.day >= dayNumber(pt.started));
-    const total = picked.reduce((n, s) => n + s.min, 0);
-    const scale = total > 0 ? Math.min(1, (pt.played * 0.9) / total) : 0;
-    for (const s of picked) {
-      const minutes = Math.round((s.min * scale) / 5) * 5;
-      if (minutes > 0) await db.insert(playSessions).values({ playthroughId: pt.id, playedOn: isoOf(s.day), minutes });
+  for (const [title, x] of Object.entries(extras)) {
+    const gameId = idOf.get(title);
+    if (!gameId) continue;
+    for (const name of x.goingFor ?? []) {
+      await db.update(achievements).set({ target: true, targetedAt: now }).where(and(eq(achievements.gameId, gameId), eq(achievements.name, name)));
     }
+    if (!x.sessions?.length) continue;
+    const playthroughId = (await activePlaythrough(db, gameId)) ?? (await finishedPlaythrough(db, gameId, x.sessions));
+    if (playthroughId === null) continue;
+    await db.insert(playSessions).values(x.sessions.map(([playedOn, minutes]) => ({ playthroughId, playedOn, minutes })));
+  }
+
+  // Any non-empty address makes the app ask for an icon; the demo then serves its own drawing (covers.ts), never this.
+  await db.update(achievements).set({ iconUrl: "demo:", iconGrayUrl: "demo:" }).where(sql`true`);
+
+  const pinned = idOf.get(file.demoPinned as string);
+  if (pinned) {
+    const [row] = await db.select({ data: settings.data }).from(settings).where(eq(settings.id, 1));
+    const data = row!.data as Settings;
+    await db.update(settings).set({ data: { ...data, playing: { ...data.playing, pinnedGameId: pinned } } }).where(eq(settings.id, 1));
   }
 
   // The activity log starts empty, so nobody can undo the whole import from it.

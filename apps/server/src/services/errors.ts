@@ -4,6 +4,8 @@
 export abstract class ServiceError extends Error {
   abstract readonly status: 400 | 404 | 409;
   abstract readonly code: "not_found" | "conflict" | "validation";
+  /** Extra, machine-readable facts for the error body (e.g. which titles matched). */
+  readonly details?: unknown;
 }
 
 export class NotFoundError extends ServiceError {

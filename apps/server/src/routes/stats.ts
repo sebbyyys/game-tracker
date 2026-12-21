@@ -1,14 +1,11 @@
 import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
-import { backlogRow, chartsSessionsFrom, completedRow, computeCharts, computeDashboard, computeExtraGoals, goalsSessionsFrom, isFirstRun, playingRow, rankPicks, rankWhatNext, type Game } from "@gt/core";
+import { backlogRow, chartsSessionsFrom, completedRow, computeCharts, computeDashboard, computeExtraGoals, rankPicks, rankWhatNext, recentPace, type Game } from "@gt/core";
 import type { AppEnv } from "../http/context.ts";
 import { viewGame, BacklogViewModel, CompletedViewModel, DashboardModel, PlayingViewModel } from "../http/models.ts";
 import { errorResponses, IsoDate, json } from "../http/schemas.ts";
 import { listWishlist } from "../wishlist/service.ts";
 import { getSettings, listGames, listSessions, loadTrackerData } from "../services/index.ts";
-
-/** Descending ISO-date compare with nulls last (same order as the dashboard's Now Playing list). */
-const dateDescNullsLast = (a: string | null, b: string | null) =>
-  a === null ? (b === null ? 0 : 1) : b === null ? -1 : b.localeCompare(a);
+import { playingRows } from "../services/playing.ts";
 
 const StatsQuery = z.object({
   today: IsoDate.optional().openapi({ description: "Compute as if today were this date (default: the server's today)" }),
@@ -114,20 +111,7 @@ export function registerStatsRoutes(app: OpenAPIHono<AppEnv>) {
       const { db, today } = c.get("deps");
       const [data, settings] = await Promise.all([loadTrackerData(db), getSettings(db)]);
       const day = today();
-      const gameById = new Map(data.games.map((g) => [g.id, g]));
-      const rows = data.playthroughs
-        .flatMap((playthrough) => {
-          const game = gameById.get(playthrough.gameId);
-          return playthrough.active && game?.status === "playing"
-            ? [{ game: viewGame(game), playthrough, row: playingRow(playthrough, game, settings, day, isFirstRun(playthrough, data.playthroughs, data.completions)) }]
-            : [];
-        })
-        .sort(
-          (a, b) =>
-            dateDescNullsLast(a.row.lastPlayedOn, b.row.lastPlayedOn) ||
-            dateDescNullsLast(a.row.startedOn, b.row.startedOn) ||
-            a.row.playthroughId - b.row.playthroughId,
-        );
+      const rows = playingRows(data, settings, day).map((r) => ({ ...r, game: viewGame(r.game) }));
       return c.json({ today: day, rows }, 200);
     },
   );
@@ -185,10 +169,10 @@ export function registerStatsRoutes(app: OpenAPIHono<AppEnv>) {
       const day = q.today ?? today();
       const dash = computeDashboard(data, effective, day);
       const g = settings.goals;
-      const hourGoal = g?.weekHours != null || g?.monthHours != null;
-      const sessions = hourGoal ? await listSessions(db, { from: goalsSessionsFrom(day) }) : [];
+      const sessions = await listSessions(db);
       const extraGoals = computeExtraGoals(data, sessions, g, day);
-      return c.json(extraGoals.length ? { ...dash, extraGoals } : dash, 200);
+      const pace = recentPace(sessions, day, settings.hoursPerWeek);
+      return c.json(extraGoals.length ? { ...dash, pace, extraGoals } : { ...dash, pace }, 200);
     },
   );
 
