@@ -12,6 +12,7 @@
 .pa-chips .btn { height: 44px; }
 @media (max-width: 760px) {
   .tb-add { display: flex; }
-  .tabbar .tb-add svg.i { background: var(--btn); color: var(--on-btn); }
-  .tabbar .tb-add[aria-expanded="true"] svg.i { background: var(--text2); }
+  /* The extra class keeps the plus readable in Midnight, whose own bar icon colour would otherwise win. */
+  .tabbar .tb.tb-add svg.i { background: var(--btn); color: var(--on-btn); }
+  .tabbar .tb.tb-add[aria-expanded="true"] svg.i { background: var(--text2); }
 }
