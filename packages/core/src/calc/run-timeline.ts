@@ -21,6 +21,15 @@ export interface TimelineMark {
   date: string;
   kind: TimelineMarkKind;
   label: string;
+  /** True for a mark guessed from a long quiet stretch rather than recorded; drawn lighter. */
+  approx?: boolean;
+}
+
+/** A shelve or resume recorded in the change log. */
+export interface TimelineEvent {
+  date: string;
+  kind: "shelve" | "resume";
+  label?: string;
 }
 
 export interface TimelineDay {
@@ -47,7 +56,8 @@ const END_LABEL: Partial<Record<RunStatus, string>> = { completed: "Completed", 
 
 /**
  * One run as a day-by-day timeline: minutes per day, achievements unlocked on each day (inside the run's span), and marks for
- * the start, the end, and the shelve/resume pairs found in long quiet stretches. Returns null when the run has no dated play
+ * the start, the end, and shelve/resume marks. Recorded `events` are used as they are; a long quiet stretch with no recorded event
+ * in it still counts as a guessed shelve and resume (older runs), marked `approx`. Returns null when the run has no dated play
  * and no start date. `today` closes an open run.
  */
 export function buildRunTimeline(opts: {
@@ -58,6 +68,8 @@ export function buildRunTimeline(opts: {
   status: RunStatus;
   today: string;
   gapDays?: number;
+  /** Shelves and resumes of this run from the change log. */
+  events?: readonly TimelineEvent[];
 }): RunTimeline | null {
   const gap = opts.gapDays ?? SHELVE_GAP_DAYS;
   const real = opts.sessions.filter((s) => Number.isFinite(s.minutes) && s.minutes > 0 && s.playedOn <= opts.today);
@@ -85,15 +97,19 @@ export function buildRunTimeline(opts: {
   const days = [...byDay.values()];
   const marks: TimelineMark[] = [];
   if (opts.startedOn) marks.push({ date: opts.startedOn < from ? from : opts.startedOn, kind: "start", label: "Started" });
+  const events = (opts.events ?? []).filter((e) => e.date >= from && e.date <= to);
+  for (const e of events) marks.push({ date: e.date, kind: e.kind, label: e.label ?? (e.kind === "shelve" ? "Shelved" : "Resumed") });
   const playedDays = [...new Set(played)];
   for (let i = 1; i < playedDays.length; i++) {
-    if (daysBetween(playedDays[i - 1]!, playedDays[i]!) >= gap) {
-      marks.push({ date: playedDays[i - 1]!, kind: "shelve", label: "Shelved" });
-      marks.push({ date: playedDays[i]!, kind: "resume", label: "Resumed" });
+    const a = playedDays[i - 1]!;
+    const b = playedDays[i]!;
+    if (daysBetween(a, b) >= gap && !events.some((e) => e.date >= a && e.date <= b)) {
+      marks.push({ date: a, kind: "shelve", label: "Shelved", approx: true });
+      marks.push({ date: b, kind: "resume", label: "Resumed", approx: true });
     }
   }
   const end = END_LABEL[opts.status];
-  if (end && !open) marks.push({ date: to, kind: "end", label: end });
+  if (end && !open && !marks.some((m) => m.date === to && m.label === end)) marks.push({ date: to, kind: "end", label: end });
   marks.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
   return { from, to, days, maxMin: days.reduce((m, d) => Math.max(m, d.minutes), 0), marks };
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildCalendar, checkCalendarRange, playStats, seriesSlots, levelFor, levelBounds, weekTotals, monthTotals, maxOf, mondayOfIso, CALENDAR_MAX_DAYS, type PlayCalendarRow } from "../src/calc/calendar.ts";
+import { buildCalendar, checkCalendarRange, playStats, seriesSlots, levelFor, levelBounds, weekTotals, weekDigest, monthTotals, maxOf, mondayOfIso, CALENDAR_MAX_DAYS, type PlayCalendarRow } from "../src/calc/calendar.ts";
 
 let n = 0;
 const row = (o: Partial<PlayCalendarRow>): PlayCalendarRow => ({
@@ -114,5 +114,25 @@ describe("weekTotals and monthTotals", () => {
     expect(m.get("2026-12")).toBe(105);
     expect(maxOf(m.values())).toBe(105);
     expect(maxOf([])).toBe(0);
+  });
+});
+
+describe("weekDigest", () => {
+  it("adds up one Monday-to-Sunday week: minutes, days, sessions and games by time", () => {
+    const cal = buildCalendar(
+      [
+        row({ gameId: 1, title: "Alpha", playedOn: "2026-12-14", minutes: 60 }),
+        row({ gameId: 2, title: "Bravo", playedOn: "2026-12-14", minutes: 30, source: "steam" }),
+        row({ gameId: 2, title: "Bravo", playedOn: "2026-12-20", minutes: 45 }),
+        row({ gameId: 1, title: "Alpha", playedOn: "2026-12-21", minutes: 99 }), // next week
+        row({ gameId: 1, title: "Alpha", playedOn: "2026-12-13", minutes: 99 }), // last week
+      ],
+      "2026-12-01",
+      "2026-12-31",
+    );
+    const w = weekDigest(cal.days, "2026-12-14");
+    expect([w.from, w.to, w.minutes, w.daysPlayed, w.sessions]).toEqual(["2026-12-14", "2026-12-20", 135, 2, 3]);
+    expect(w.games).toEqual([{ gameId: 2, title: "Bravo", minutes: 75 }, { gameId: 1, title: "Alpha", minutes: 60 }]);
+    expect(weekDigest(cal.days, "2026-11-30")).toMatchObject({ minutes: 0, daysPlayed: 0, sessions: 0, games: [] });
   });
 });

@@ -84,7 +84,7 @@ export function MonthGrid({ date, byDate, dayMax, weekMins, weekMax, onWeek, onS
             {(() => {
               const min = weekMins.get(w[0]!) ?? 0;
               return (
-                <button type="button" tabIndex={-1} className={`cal-wk-chip l${levelFor(min, weekMax)}`} aria-label={`Week of ${dayShort(w[0]!)}: ${min ? formatDuration(min) : "nothing played"}. Open the week.`} title={`Open the week of ${dayShort(w[0]!)}`} onClick={() => onWeek(w[0]!)}>
+                <button type="button" tabIndex={-1} className={`cal-wk-chip l${levelFor(min, weekMax)}`} aria-label={`Week of ${dayShort(w[0]!)}: ${min ? formatDuration(min) : "nothing played"}. Show the week.`} title={`Summary of the week of ${dayShort(w[0]!)}`} onClick={() => onWeek(w[0]!)}>
                   {min ? shortDur(min) : ""}
                 </button>
               );

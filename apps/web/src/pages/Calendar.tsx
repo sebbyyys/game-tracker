@@ -7,6 +7,7 @@ import { CalendarLegend, MonthGrid } from "../components/calendar/MonthGrid.tsx"
 import { MonthStrip } from "../components/calendar/MonthStrip.tsx";
 import { WeekStrip } from "../components/calendar/WeekStrip.tsx";
 import { DayDetail, plural } from "../components/calendar/shared.tsx";
+import { WeekCard } from "../components/calendar/WeekCard.tsx";
 import { WeekChart } from "../components/calendar/WeekChart.tsx";
 import { Button, ErrorState, Icon, PageHead } from "../components/ui.tsx";
 import { addMonths, dayLong, useCalendar, dayShort, monthTitle, rangeOf, stepDate, yearRange, todayLocal, mondayOf, sundayOf, type CalendarView } from "../lib/calendar.ts";
@@ -27,10 +28,14 @@ export function CalendarPage() {
   const view = search.view ?? "month";
   const date = search.date ?? today;
   const [table, setTable] = useState(false);
+  /** The Monday of the week whose summary card is open in the side panel (a click on a week total), or null for the day. */
+  const [weekCard, setWeekCard] = useState<string | null>(null);
 
   const go = useCallback(
-    (patch: { view?: CalendarView; date?: string }) =>
-      void navigate({ to: "/calendar", search: (prev: Record<string, unknown>) => ({ ...prev, view, date, ...patch }) } as never),
+    (patch: { view?: CalendarView; date?: string }) => {
+      setWeekCard(null);
+      void navigate({ to: "/calendar", search: (prev: Record<string, unknown>) => ({ ...prev, view, date, ...patch }) } as never);
+    },
     [navigate, view, date],
   );
 
@@ -71,7 +76,11 @@ export function CalendarPage() {
   };
 
   const selectedDay = byDate.get(date);
-  const dayPanel = <DayDetail date={date} day={selectedDay} loading={q.isFetching && !q.data} />;
+  const dayPanel = weekCard ? (
+    <WeekCard monday={weekCard} days={q.data?.days ?? []} onOpenWeek={() => go({ view: "week", date: weekCard })} onClose={() => setWeekCard(null)} />
+  ) : (
+    <DayDetail date={date} day={selectedDay} loading={q.isFetching && !q.data} />
+  );
 
   return (
     <div className="cal-page">
@@ -119,7 +128,7 @@ export function CalendarPage() {
               </div>
             ) : view === "month" ? (
               <div className="pn cal-panel">
-                <MonthGrid date={date} byDate={byDate} dayMax={scales.dayMax} weekMins={scales.weeks} weekMax={scales.weekMax} onWeek={(m) => go({ view: "week", date: m })} onSelect={(d) => go({ date: d })} onOpen={(d) => go({ view: "day", date: d })} onMove={onMove} />
+                <MonthGrid date={date} byDate={byDate} dayMax={scales.dayMax} weekMins={scales.weeks} weekMax={scales.weekMax} onWeek={(m) => setWeekCard((c) => (c === m ? null : m))} onSelect={(d) => go({ date: d })} onOpen={(d) => go({ view: "day", date: d })} onMove={onMove} />
               </div>
             ) : (
               <div className="pn cal-panel">

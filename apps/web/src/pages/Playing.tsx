@@ -7,6 +7,8 @@ import { useFirstVisit } from "../components/playing/motion.tsx";
 import { readHint, withSteamPlayed, SORTS, sortPlaying, usePlaySort, writeHint, type PlaySort } from "../components/playing/order.ts";
 import { ContinueHero } from "../components/playing/ContinueHero.tsx";
 import { CardsLayout, ListLayout, PanesLayout } from "../components/playing/PlayLayouts.tsx";
+import { PlayingBar } from "../components/playing/PlayingBar.tsx";
+import { usePlaySelect } from "../components/playing/select.tsx";
 import { type PlayingItem, useShowTimeLeft } from "../components/playing/parts.tsx";
 import { PickButton, PickRoute } from "../components/pick/PickRoute.tsx";
 import { KindSeg } from "../components/backlog/OngoingBits.tsx";
@@ -19,8 +21,10 @@ import { useRunAction } from "../lib/actions.ts";
 import { api, type Mutation } from "../lib/api.ts";
 import { usePlaying, useSettings } from "../lib/queries.ts";
 import type { Settings } from "../lib/types.ts";
+import "../styles/backlog.css";
 import "../styles/playing.css";
 import "../styles/playing-page.css";
+import "../styles/playing-select.css";
 
 
 /**
@@ -37,6 +41,7 @@ export function PlayingPage() {
   const [kind, setKind] = useKindPref("gt.playing.kind");
   const [openId, setOpen] = useOpenParam();
   const first = useFirstVisit("playing");
+  const sel = usePlaySelect();
   const rows = q.data?.rows;
   const hint = useMemo(readHint, []).playing;
   useEffect(() => {
@@ -65,7 +70,8 @@ export function PlayingPage() {
   const setShowLeft = (v: boolean) =>
     void run(() => api<Mutation<Settings>>("/api/settings", { method: "PUT", json: { playing: { showTimeLeft: v } } }), v ? "Time left is showing again." : "Time left is hidden.");
 
-  const props = { active, held, today, openId, setOpen, showLeft, enter: first };
+  const props = { active, held, today, openId, setOpen, showLeft, enter: first, select: sel.select };
+  const picked = sorted.filter((i) => sel.ids.has(i.row.gameId)).map((i) => i.row.gameId);
   return (
     <>
       <PageHead title="Now playing" sub={sub}>
@@ -79,6 +85,9 @@ export function PlayingPage() {
                 <Select className="sm" fit="min" aria-label="Sort" value={sort} onChange={(v) => setSort(v as PlaySort)} options={SORTS.map((s) => ({ value: s.value, label: s.label }))} />
               </label>
             ) : null}
+            <button type="button" className="btn" aria-pressed={sel.select.on} onClick={() => { if (!sel.select.on) setOpen(null); sel.select.on ? sel.clear() : sel.setOn(true); }}>
+              {sel.select.on ? "Done selecting" : "Select"}
+            </button>
             <Switch label="Show time left" checked={showLeft} onChange={setShowLeft} />
           </>
         ) : null}
@@ -133,6 +142,7 @@ export function PlayingPage() {
         <>
           {active.length > 1 ? <ContinueHero items={active} today={today} showLeft={showLeft} /> : null}
           {layout === "panes" ? <PanesLayout {...props} /> : layout === "cards" ? <CardsLayout {...props} /> : <ListLayout {...props} />}
+          {picked.length ? <PlayingBar ids={picked} onClear={sel.clear} onDone={sel.clear} /> : null}
         </>
       )}
     </>

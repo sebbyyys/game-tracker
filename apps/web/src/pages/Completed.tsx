@@ -9,7 +9,7 @@ import { TagChips } from "../components/tags/TagChips.tsx";
 import { TagFilter } from "../components/tags/TagFilter.tsx";
 import { hasAnyTag, tagOptions } from "../components/tags/helpers.ts";
 import { DataTable, type Column } from "../components/DataTable.tsx";
-import { DeleteBar } from "../components/backlog/DeleteSelected.tsx";
+import { CompletedBar } from "../components/completed/CompletedBar.tsx";
 import { useViewPref, ViewSwitcher, type GalleryConfig } from "../components/views/index.ts";
 import { AddGameButton } from "../components/editor/AddGameButton.tsx";
 import { EmptyState, ErrorState, GameArt, Icon, PageHead, Panel, Stars } from "../components/ui.tsx";
@@ -290,8 +290,7 @@ export function CompletedPage() {
           gameId={getGameId}
           selectable
           after={(ctx) => {
-            const byId = new Map(ctx.selected.map((r) => [r.game.id, { id: r.game.id, title: r.game.title }]));
-            return byId.size ? <DeleteBar games={[...byId.values()]} onClear={ctx.clearSelection} /> : null;
+            return ctx.selected.length ? <CompletedBar rows={ctx.selected} onClear={ctx.clearSelection} /> : null;
           }}
           label="Completed games"
           tableId="completed"

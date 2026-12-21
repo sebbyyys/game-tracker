@@ -7,6 +7,7 @@ import { fromField, metaLine, ofLine } from "./layoutBits.tsx";
 import { Bar, quietNote, TimeLeft, type PlayingItem } from "./parts.tsx";
 import { FactList, genreYear, RowFacts, useFacts } from "./facts.tsx";
 import { joinMeta, PlatformLabel } from "../platforms/PlatformIcon.tsx";
+import { SelMark, type PlaySelect } from "./select.tsx";
 
 export interface LayoutProps {
   /** Games being played, then games on hold, each already sorted. */
@@ -18,6 +19,8 @@ export interface LayoutProps {
   setOpen: (id: number | null) => void;
   showLeft: boolean;
   enter: boolean;
+  /** Select mode (for the bulk bar); absent or off means a click opens the editor. */
+  select?: PlaySelect;
 }
 
 const HoldTag = () => <span className="pl-tag">On hold</span>;
@@ -39,7 +42,9 @@ function Note({ item }: { item: PlayingItem }) {
 function ListRow({ item, props, focusMe, clearFocus }: { item: PlayingItem; props: LayoutProps; focusMe: boolean; clearFocus: () => void }) {
   const r = item.row;
   const id = r.playthroughId;
-  const open = props.openId === id;
+  const sel = props.select?.on ? props.select : null;
+  const picked = !!sel?.has(r.gameId);
+  const open = props.openId === id && !sel;
   const head = useRef<HTMLButtonElement>(null);
   const f = useFacts(item);
   const showLeft = props.showLeft && !item.game.ongoing;
@@ -50,9 +55,10 @@ function ListRow({ item, props, focusMe, clearFocus }: { item: PlayingItem; prop
     }
   }, [focusMe, clearFocus]);
   return (
-    <article className={`pl-item${open ? " open" : ""}${r.onHold ? " held" : ""}`} aria-label={r.title} data-pt={id} data-game-id={r.gameId}>
+    <article className={`pl-item${open ? " open" : ""}${r.onHold ? " held" : ""}${picked ? " picked" : ""}`} aria-label={r.title} data-pt={id} data-game-id={r.gameId}>
+      {sel ? <SelMark picked={picked} /> : null}
       <div className="pl-row">
-        <button ref={head} type="button" className={`pl-head${showLeft ? "" : " nl"}`} aria-expanded={open} aria-controls={`pl-ed-${id}`} onClick={() => props.setOpen(open ? null : id)}>
+        <button ref={head} type="button" className={`pl-head${showLeft ? "" : " nl"}`} aria-expanded={sel ? undefined : open} aria-pressed={sel ? picked : undefined} aria-controls={sel ? undefined : `pl-ed-${id}`} onClick={() => (sel ? sel.toggle(r.gameId) : props.setOpen(open ? null : id))}>
           <GameArt game={item.game} w={96} />
           <span className="pl-main">
             <span className="pl-title">
@@ -148,10 +154,13 @@ export function PanesLayout(props: LayoutProps) {
   };
   const item = (i: PlayingItem) => {
     const r = i.row;
-    const on = sel.row.playthroughId === r.playthroughId;
+    const choosing = props.select?.on ? props.select : null;
+    const picked = !!choosing?.has(r.gameId);
+    const on = !choosing && sel.row.playthroughId === r.playthroughId;
     const showLeft = props.showLeft && !i.game.ongoing;
     return (
-      <button key={r.playthroughId} type="button" className={`pp-item${on ? " on" : ""}${r.onHold ? " held" : ""}`} data-pt={r.playthroughId} data-game-id={r.gameId} aria-current={on ? "true" : undefined} onClick={() => props.setOpen(r.playthroughId)}>
+      <button key={r.playthroughId} type="button" className={`pp-item${on ? " on" : ""}${r.onHold ? " held" : ""}${picked ? " picked" : ""}`} data-pt={r.playthroughId} data-game-id={r.gameId} aria-current={on ? "true" : undefined} aria-pressed={choosing ? picked : undefined} onClick={() => (choosing ? choosing.toggle(r.gameId) : props.setOpen(r.playthroughId))}>
+        {choosing ? <SelMark picked={picked} /> : null}
         <span className="pp-title">
           {r.title}
           {i.game.ongoing ? <OngoingTag /> : null}
@@ -168,7 +177,7 @@ export function PanesLayout(props: LayoutProps) {
   const sf = useFacts(sel);
   const selLeft = props.showLeft && !sel.game.ongoing;
   return (
-    <div ref={root} className="pp" data-open={picked ? "yes" : "no"} onKeyDown={key}>
+    <div ref={root} className="pp" data-open={picked && !props.select?.on ? "yes" : "no"} data-selecting={props.select?.on ? "" : undefined} onKeyDown={key}>
       <nav className="pp-list" aria-label="Games on the go">
         {[...props.active.map(item), ...(props.held.length ? [<h2 key="hold" className="pl-group">On hold</h2>] : []), ...props.held.map(item)]}
       </nav>
@@ -214,6 +223,8 @@ function Card({ item, props, open }: { item: PlayingItem; props: LayoutProps; op
   const id = r.playthroughId;
   const f = useFacts(item);
   const showLeft = props.showLeft && !item.game.ongoing;
+  const choosing = props.select?.on ? props.select : null;
+  const picked = !!choosing?.has(r.gameId);
   const [phase, setPhase] = useState<Phase>(open ? "back" : "front");
   const animate = useRef(false);
   const face = useRef<HTMLButtonElement>(null);
@@ -248,10 +259,11 @@ function Card({ item, props, open }: { item: PlayingItem; props: LayoutProps; op
   };
   const showBack = phase === "back" || phase === "backout";
   return (
-    <article className={`pc${showBack ? " flipped" : ""}${r.onHold ? " held" : ""}`} data-phase={phase} data-anim={animate.current ? "1" : undefined} data-pt={id} data-game-id={r.gameId} aria-label={r.title}>
+    <article className={`pc${showBack ? " flipped" : ""}${r.onHold ? " held" : ""}${picked ? " picked" : ""}`} data-phase={phase} data-anim={animate.current ? "1" : undefined} data-pt={id} data-game-id={r.gameId} aria-label={r.title}>
       {!showBack ? (
         <div className="pc-front" onAnimationEnd={next}>
-          <button ref={face} type="button" className="pc-face" aria-label={`Edit ${r.title}`} aria-expanded={open} onClick={() => props.setOpen(id)}>
+          {choosing ? <SelMark picked={picked} /> : null}
+          <button ref={face} type="button" className="pc-face" aria-label={choosing ? r.title : `Edit ${r.title}`} aria-expanded={choosing ? undefined : open} aria-pressed={choosing ? picked : undefined} onClick={() => (choosing ? choosing.toggle(r.gameId) : props.setOpen(id))}>
             <GameArt game={item.game} w={460} style={{ width: "100%" }} />
             <span className="pc-title">
               {r.title}
@@ -315,7 +327,7 @@ export function CardsLayout(props: LayoutProps) {
       props.setOpen(null);
     }
   };
-  const card = (i: PlayingItem) => <Card key={i.row.playthroughId} item={i} props={props} open={props.openId === i.row.playthroughId} />;
+  const card = (i: PlayingItem) => <Card key={i.row.playthroughId} item={i} props={props} open={props.openId === i.row.playthroughId && !props.select?.on} />;
   return (
     <div ref={root} onKeyDown={onKeyDown} role="group" aria-label="Games on the go">
       <div className="pc-grid">{[...props.active.map(card), ...(props.held.length ? [<h2 key="hold" className="pl-group">On hold</h2>] : []), ...props.held.map(card)]}</div>

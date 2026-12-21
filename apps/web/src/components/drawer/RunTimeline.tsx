@@ -5,13 +5,14 @@ import type { Achievement, PlaySession } from "../../lib/types.ts";
 import { Icon } from "../ui.tsx";
 import { sampleMood, type Mood } from "../wrapped/mood.ts";
 import { niceDate } from "./shared.tsx";
+import type { RunEvent } from "./RunsTab.tsx";
 
 const BAR_MAX = 72;
 const dayLabel = (d: TimelineDay) => `${niceDate(d.date)}: ${d.minutes > 0 ? formatDuration(d.minutes) : "no play"}${d.unlocks.length ? `, ${pluralize(d.unlocks.length, "achievement")}` : ""}`;
 
 /** A run laid out day by day: a bar per day (height is minutes), achievement dots above, shelve/resume flags. Click a day to list it. */
-export function RunTimeline({ run, game, sessions, achievements, today }: { run: Run; game: Game; sessions: readonly PlaySession[]; achievements: readonly Achievement[]; today: string }) {
-  const t = useMemo(() => buildRunTimeline({ sessions, achievements, startedOn: run.startedOn, endedOn: run.endedOn, status: run.status, today }), [sessions, achievements, run.startedOn, run.endedOn, run.status, today]);
+export function RunTimeline({ run, game, sessions, achievements, today, events }: { run: Run; game: Game; sessions: readonly PlaySession[]; achievements: readonly Achievement[]; today: string; events?: readonly RunEvent[] }) {
+  const t = useMemo(() => buildRunTimeline({ sessions, achievements, startedOn: run.startedOn, endedOn: run.endedOn, status: run.status, today, events }), [sessions, achievements, run.startedOn, run.endedOn, run.status, today, events]);
   const [mood, setMood] = useState<Mood | null>(null);
   const [hover, setHover] = useState<string | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
@@ -28,8 +29,11 @@ export function RunTimeline({ run, game, sessions, achievements, today }: { run:
   }, [t, open]);
   if (!t || (t.maxMin === 0 && !t.marks.length)) return null;
   const byDate = new Map(t.days.map((d) => [d.date, d]));
-  const markAt = new Map<string, string[]>();
-  for (const m of t.marks) markAt.set(m.date, [...(markAt.get(m.date) ?? []), m.label]);
+  const markAt = new Map<string, { labels: string[]; approx: boolean }>();
+  for (const m of t.marks) {
+    const prev = markAt.get(m.date);
+    markAt.set(m.date, { labels: [...(prev?.labels ?? []), m.label], approx: (prev?.approx ?? true) && !!m.approx });
+  }
   const shown = byDate.get(hover ?? picked ?? "");
   const sel = picked ? byDate.get(picked) : undefined;
   const style = mood ? ({ "--mood": mood.mood } as CSSProperties) : undefined;
@@ -47,7 +51,7 @@ export function RunTimeline({ run, game, sessions, achievements, today }: { run:
                 type="button"
                 className={`rt-day${picked === d.date ? " on" : ""}${d.minutes === 0 ? " none" : ""}`}
                 aria-pressed={picked === d.date}
-                aria-label={dayLabel(d)}
+                aria-label={`${dayLabel(d)}${marks ? `. ${marks.labels.join(", ")}${marks.approx ? " (estimated from a long gap)" : ""}` : ""}`}
                 data-date={d.date}
                 onMouseEnter={() => setHover(d.date)}
                 onFocus={() => setHover(d.date)}
@@ -55,7 +59,7 @@ export function RunTimeline({ run, game, sessions, achievements, today }: { run:
                 onClick={() => setPicked(picked === d.date ? null : d.date)}
               >
                 <span className="rt-dots" aria-hidden="true">{d.unlocks.slice(0, 4).map((u, i) => <i key={u.id ?? i} />)}</span>
-                <span className="rt-flag" aria-hidden="true" data-has={marks ? "" : undefined}>{marks ? <em>{marks.join(", ")}</em> : null}</span>
+                <span className="rt-flag" aria-hidden="true" data-has={marks ? "" : undefined} data-approx={marks?.approx ? "" : undefined}>{marks ? <em>{marks.labels.join(", ")}</em> : null}</span>
                 <span className="rt-bar" aria-hidden="true" style={{ height: d.minutes > 0 ? Math.max(4, (d.minutes / t.maxMin) * BAR_MAX) : 2 }} />
               </button>
             );

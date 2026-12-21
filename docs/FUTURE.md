@@ -8,9 +8,6 @@ Ideas parked for later. Sizes: S (under an hour), M (a few hours), L (a day or m
 
 ## Everyday use
 - Quick log from the phone home screen: PWA shortcuts such as "+30m to pinned game" and "Start session" (M)
-- Bulk actions on Now Playing and Completed: shelve, drop, edit several at once (S)
-- Desktop keyboard shortcuts: n new game, l log time, / search, g b go to Backlog, ? help (S)
-- Command palette also finds achievements and run names (S)
 
 ## Insights
 - Wrapped per run: replays this year, longest run, most-shelved game, fastest vs HowLongToBeat (M)
@@ -48,7 +45,6 @@ Ideas parked for later. Sizes: S (under an hour), M (a few hours), L (a day or m
 - Release calendar of upcoming launches by month (M)
 
 ## Calendar
-- Week summary card on click: hours, games, achievements (S)
 - Goal progress on the calendar: mark days or weeks that hit the weekly hours goal (S)
 
 ## Game drawer
