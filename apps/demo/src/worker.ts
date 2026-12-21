@@ -121,7 +121,7 @@ async function start() {
   const updated = await ensureSeedVersion(client, db, tz);
   // The profile shows a made-up demo person (their own edits are kept).
   await ensureUsers(db, env);
-  await client.query(`update users set display_name = 'Demo player', username = 'demo', username_key = 'demo' where id = (select min(id) from users) and display_name = 'Player' and username = 'admin'`);
+  await client.query(`update users set display_name = 'Demo player', username = 'demo', username_key = 'demo', avatar_path = 'demo' where id = (select min(id) from users) and display_name = 'Player' and username = 'admin'`);
 
   const api = createApp({
     db,
@@ -135,6 +135,10 @@ async function start() {
     const path = new URL(c.req.url).pathname;
     if (NOT_AVAILABLE.some(([m, p]) => m.test(c.req.method) && p.test(path))) return notAvailable();
     await next();
+    // The profile picture is a bundled file. An <img> doesn't pass through the fetch bridge, so answers name it directly.
+    if (!c.res.headers.get("content-type")?.includes("json")) return;
+    const text = await c.res.clone().text();
+    if (text.includes("/api/profile/avatar?")) c.res = new Response(text.replace(/"\/api\/profile\/avatar\?v=\d+"/g, '"art/avatar.svg"'), c.res);
   });
   // Used by the e2e test to pretend this browser holds an older seed (nothing else calls it).
   app.put("/api/demo/seed-version", async (c) => {

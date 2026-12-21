@@ -1,924 +1,310 @@
 {
-  "meta": {
-    "source": "demo",
-    "note": "All data is made up for the demo"
-  },
+  "meta": {"source": "demo", "note": "All data is made up for the demo"},
+  "settings": {"yearlyGoal": 14, "hoursPerWeek": 9, "goals": {"weekHours": 8}, "platforms": ["Linux", "Steam Deck", "PS5", "Switch", "Xbox Series X"]},
+  "demoPinned": "Hollow Knight: Silksong",
   "backlog": [
-    {
-      "title": "Hades II",
-      "releaseYear": 2025,
-      "playedBefore": false,
-      "owned": true,
-      "type": "Game",
-      "platform": "PC (Linux)",
-      "genre": "Roguelike",
-      "hltbMainMin": 1500,
-      "hltbExtraMin": 2700,
-      "hltbCompletionistMin": 4800,
-      "priority": "High",
-      "added": "2025-10-04",
-      "notes": "Heard the music alone is worth it."
-    },
-    {
-      "title": "Celeste",
-      "releaseYear": 2018,
-      "playedBefore": false,
-      "owned": true,
-      "type": "Game",
-      "platform": "Switch",
-      "genre": "Platformer",
-      "hltbMainMin": 480,
-      "hltbExtraMin": 780,
-      "hltbCompletionistMin": 2160,
-      "priority": "High",
-      "added": "2025-11-12",
-      "notes": "Quick win, short and sweet."
-    },
-    {
-      "title": "Outer Wilds",
-      "releaseYear": 2019,
-      "playedBefore": false,
-      "owned": true,
-      "type": "Game",
-      "platform": "PC (Linux)",
-      "genre": "Adventure",
-      "hltbMainMin": 900,
-      "hltbExtraMin": 1140,
-      "hltbCompletionistMin": 1800,
-      "priority": "High",
-      "added": "2025-10-20",
-      "notes": "Going in blind, no spoilers please."
-    },
-    {
-      "title": "Hollow Knight",
-      "releaseYear": 2017,
-      "playedBefore": false,
-      "owned": true,
-      "type": "Game",
-      "platform": "Switch",
-      "genre": "Metroidvania",
-      "hltbMainMin": 1620,
-      "hltbExtraMin": 2460,
-      "hltbCompletionistMin": 3840,
-      "priority": "Medium",
-      "added": "2025-12-26",
-      "notes": "Got it in a sale, been meaning to start."
-    },
-    {
-      "title": "Disco Elysium",
-      "releaseYear": 2019,
-      "playedBefore": false,
-      "owned": true,
-      "type": "Game",
-      "platform": "PC (Linux)",
-      "genre": "RPG",
-      "hltbMainMin": 1440,
-      "hltbExtraMin": 1860,
-      "hltbCompletionistMin": 2400,
-      "priority": "Medium",
-      "added": "2026-01-15",
-      "notes": "Lots of reading, save for a quiet week."
-    },
-    {
-      "title": "Persona 5 Royal",
-      "releaseYear": 2019,
-      "playedBefore": true,
-      "owned": true,
-      "type": "Game",
-      "platform": "PS5",
-      "genre": "JRPG",
-      "hltbMainMin": 6180,
-      "hltbExtraMin": 7560,
-      "hltbCompletionistMin": 9000,
-      "priority": "Low",
-      "added": "2026-02-02",
-      "notes": "Huge. Need a free month."
-    },
-    {
-      "title": "Baldur's Gate 3",
-      "releaseYear": 2023,
-      "playedBefore": false,
-      "owned": true,
-      "type": "Game",
-      "platform": "PC (Linux)",
-      "genre": "RPG",
-      "hltbMainMin": 4500,
-      "hltbExtraMin": 6420,
-      "hltbCompletionistMin": 10500,
-      "priority": "High",
-      "added": "2026-03-08",
-      "notes": "Do a co-op run with a mate."
-    },
-    {
-      "title": "Stray",
-      "releaseYear": 2022,
-      "playedBefore": false,
-      "owned": true,
-      "type": "Game",
-      "platform": "PS5",
-      "genre": "Adventure",
-      "hltbMainMin": 300,
-      "hltbExtraMin": 360,
-      "hltbCompletionistMin": 540,
-      "priority": "Medium",
-      "added": "2026-03-22",
-      "notes": "A cat. Short. Easy win."
-    },
-    {
-      "title": "Dead Cells",
-      "releaseYear": 2018,
-      "playedBefore": false,
-      "owned": true,
-      "type": "Game",
-      "platform": "Switch",
-      "genre": "Roguelike",
-      "hltbMainMin": 720,
-      "hltbExtraMin": 1200,
-      "hltbCompletionistMin": 2400,
-      "priority": "Low",
-      "added": "2026-04-09",
-      "notes": "Good for handheld sessions."
-    },
-    {
-      "title": "Halo Infinite",
-      "releaseYear": 2021,
-      "playedBefore": false,
-      "owned": true,
-      "type": "Game",
-      "platform": "Xbox Series X",
-      "genre": "Shooter",
-      "hltbMainMin": 720,
-      "hltbExtraMin": 960,
-      "hltbCompletionistMin": 1500,
-      "priority": "Low",
-      "added": "2026-05-17",
-      "notes": "Campaign only."
-    },
-    {
-      "title": "Forza Horizon 5",
-      "releaseYear": 2021,
-      "playedBefore": false,
-      "owned": true,
-      "type": "Game",
-      "platform": "Xbox Series X",
-      "genre": "Racing",
-      "hltbMainMin": 1020,
-      "hltbExtraMin": 1740,
-      "hltbCompletionistMin": 3600,
-      "priority": "Low",
-      "added": "2026-06-01",
-      "notes": "Chill driving in the evenings."
-    },
-    {
-      "title": "Resident Evil 4",
-      "releaseYear": 2023,
-      "playedBefore": false,
-      "owned": true,
-      "type": "Game",
-      "platform": "PS5",
-      "genre": "Horror",
-      "hltbMainMin": 960,
-      "hltbExtraMin": 1200,
-      "hltbCompletionistMin": 1860,
-      "priority": "Medium",
-      "added": "2026-07-14",
-      "notes": "Remake. Not too scary, hopefully."
-    },
-    {
-      "title": "Sekiro: Shadows Die Twice",
-      "releaseYear": 2019,
-      "playedBefore": true,
-      "owned": true,
-      "type": "Game",
-      "platform": "PC (Linux)",
-      "genre": "Action",
-      "hltbMainMin": 1800,
-      "hltbExtraMin": 2280,
-      "hltbCompletionistMin": 3300,
-      "priority": "Medium",
-      "added": "2026-08-03",
-      "notes": "Bit scared of the bosses."
-    },
-    {
-      "title": "Return of the Obra Dinn",
-      "releaseYear": 2018,
-      "playedBefore": false,
-      "owned": true,
-      "type": "Game",
-      "platform": "PC (Linux)",
-      "genre": "Puzzle",
-      "hltbMainMin": 540,
-      "hltbExtraMin": 600,
-      "hltbCompletionistMin": 840,
-      "priority": "Medium",
-      "added": "2026-09-19",
-      "notes": "Detective vibes, good for a weekend."
-    },
-    {
-      "title": "Cyberpunk 2077",
-      "releaseYear": 2020,
-      "playedBefore": false,
-      "owned": false,
-      "type": "Game",
-      "platform": "PC (Linux)",
-      "genre": "RPG",
-      "hltbMainMin": 1560,
-      "hltbExtraMin": 3780,
-      "hltbCompletionistMin": 6540,
-      "priority": "High",
-      "added": "2026-05-30",
-      "notes": "Waiting for a deeper discount."
-    },
-    {
-      "title": "Elden Ring",
-      "releaseYear": 2022,
-      "playedBefore": false,
-      "owned": false,
-      "type": "Game",
-      "platform": "PC (Linux)",
-      "genre": "Action RPG",
-      "hltbMainMin": 3600,
-      "hltbExtraMin": 6060,
-      "hltbCompletionistMin": 8100,
-      "priority": "Medium",
-      "added": "2026-06-20",
-      "notes": "On sale soon hopefully."
-    },
-    {
-      "title": "Hogwarts Legacy",
-      "releaseYear": 2023,
-      "playedBefore": false,
-      "owned": false,
-      "type": "Game",
-      "platform": "PS5",
-      "genre": "Action RPG",
-      "hltbMainMin": 1560,
-      "hltbExtraMin": 2760,
-      "hltbCompletionistMin": 4560,
-      "priority": "Low",
-      "added": "2026-07-02",
-      "notes": "Maybe for the winter holidays."
-    },
-    {
-      "title": "Tunic",
-      "releaseYear": 2022,
-      "playedBefore": false,
-      "owned": false,
-      "type": "Game",
-      "platform": "Switch",
-      "genre": "Adventure",
-      "hltbMainMin": 660,
-      "hltbExtraMin": 840,
-      "hltbCompletionistMin": 1200,
-      "priority": "Medium",
-      "added": "2026-08-21",
-      "notes": "Looks adorable."
-    },
-    {
-      "title": "Cocoon",
-      "releaseYear": 2023,
-      "playedBefore": false,
-      "owned": false,
-      "type": "Game",
-      "platform": "PC (Linux)",
-      "genre": "Puzzle",
-      "hltbMainMin": 300,
-      "hltbExtraMin": 360,
-      "hltbCompletionistMin": 480,
-      "priority": "Medium",
-      "added": "2026-09-05",
-      "notes": "Short puzzler, would be a quick win."
-    },
-    {
-      "title": "Starfield",
-      "releaseYear": 2023,
-      "playedBefore": false,
-      "owned": false,
-      "type": "Game",
-      "platform": "Xbox Series X",
-      "genre": "RPG",
-      "hltbMainMin": 1860,
-      "hltbExtraMin": 4200,
-      "hltbCompletionistMin": 8400,
-      "priority": "Low",
-      "added": "2026-10-11",
-      "notes": "Only if it goes really cheap."
-    },
-    {
-      "title": "The Witcher 4",
-      "releaseYear": null,
-      "playedBefore": false,
-      "owned": false,
-      "type": "Game",
-      "platform": "PC (Linux)",
-      "genre": "RPG",
-      "hltbMainMin": 0,
-      "hltbExtraMin": 0,
-      "hltbCompletionistMin": 0,
-      "priority": "High",
-      "added": "2026-11-03",
-      "notes": "Day one, probably."
-    },
-    {
-      "title": "Judas",
-      "releaseYear": null,
-      "playedBefore": false,
-      "owned": false,
-      "type": "Game",
-      "platform": "PC (Linux)",
-      "genre": "Shooter",
-      "hltbMainMin": 0,
-      "hltbExtraMin": 0,
-      "hltbCompletionistMin": 0,
-      "priority": "Medium",
-      "added": "2026-11-18",
-      "notes": "Curious about this one."
-    }
+    {"title": "Hollow Knight: Silksong", "releaseYear": 2025, "playedBefore": false, "owned": true, "type": "Game", "platform": "Switch", "genre": "Metroidvania", "hltbMainMin": 1800, "hltbExtraMin": 2400, "hltbCompletionistMin": 3300, "priority": "High", "added": "2026-09-04", "notes": null},
+    {"title": "Metaphor: ReFantazio", "releaseYear": 2024, "playedBefore": false, "owned": true, "type": "Game", "platform": "PS5", "genre": "JRPG", "hltbMainMin": 4200, "hltbExtraMin": 5160, "hltbCompletionistMin": 6000, "priority": "High", "added": "2026-06-12", "notes": null},
+    {"title": "Elden Ring Nightreign", "releaseYear": 2025, "playedBefore": false, "owned": true, "type": "Game", "platform": "Linux", "genre": "Action RPG", "hltbMainMin": 1500, "hltbExtraMin": 1920, "hltbCompletionistMin": 3000, "priority": "Medium", "added": "2026-10-30", "notes": null},
+    {"title": "Baldur's Gate 3", "releaseYear": 2023, "playedBefore": false, "owned": true, "type": "Game", "platform": "Linux", "genre": "RPG", "hltbMainMin": 4500, "hltbExtraMin": 6420, "hltbCompletionistMin": 10500, "priority": "High", "added": "2026-03-08", "notes": null},
+    {"title": "Hades II", "releaseYear": 2025, "playedBefore": false, "owned": true, "type": "Game", "platform": "Steam Deck", "genre": "Roguelike", "hltbMainMin": 1500, "hltbExtraMin": 2700, "hltbCompletionistMin": 4800, "priority": "High", "added": "2025-10-04", "notes": null},
+    {"title": "Celeste", "releaseYear": 2018, "playedBefore": false, "owned": true, "type": "Game", "platform": "Switch", "genre": "Platformer", "hltbMainMin": 480, "hltbExtraMin": 780, "hltbCompletionistMin": 2160, "priority": "High", "added": "2025-11-12", "notes": "Quick win, short and sweet."},
+    {"title": "Outer Wilds", "releaseYear": 2019, "playedBefore": false, "owned": true, "type": "Game", "platform": "Linux", "genre": "Adventure", "hltbMainMin": 900, "hltbExtraMin": 1140, "hltbCompletionistMin": 1800, "priority": "High", "added": "2025-10-20", "notes": "Going in blind, no spoilers please."},
+    {"title": "Hollow Knight", "releaseYear": 2017, "playedBefore": false, "owned": true, "type": "Game", "platform": "Switch", "genre": "Metroidvania", "hltbMainMin": 1620, "hltbExtraMin": 2460, "hltbCompletionistMin": 3840, "priority": "Medium", "added": "2025-12-26", "notes": "Got it in a sale, been meaning to start."},
+    {"title": "Disco Elysium", "releaseYear": 2019, "playedBefore": false, "owned": true, "type": "Game", "platform": "Linux", "genre": "RPG", "hltbMainMin": 1440, "hltbExtraMin": 1860, "hltbCompletionistMin": 2400, "priority": "Medium", "added": "2026-01-15", "notes": "Lots of reading, save for a quiet week."},
+    {"title": "Persona 5 Royal", "releaseYear": 2019, "playedBefore": true, "owned": true, "type": "Game", "platform": "PS5", "genre": "JRPG", "hltbMainMin": 6180, "hltbExtraMin": 7560, "hltbCompletionistMin": 9000, "priority": "Low", "added": "2026-02-02", "notes": "Huge. Need a free month."},
+    {"title": "Stray", "releaseYear": 2022, "playedBefore": false, "owned": true, "type": "Game", "platform": "PS5", "genre": "Adventure", "hltbMainMin": 300, "hltbExtraMin": 360, "hltbCompletionistMin": 540, "priority": "Medium", "added": "2026-03-22", "notes": "A cat. Short. Easy win."},
+    {"title": "Dead Cells", "releaseYear": 2018, "playedBefore": false, "owned": true, "type": "Game", "platform": "Switch", "genre": "Roguelike", "hltbMainMin": 720, "hltbExtraMin": 1200, "hltbCompletionistMin": 2400, "priority": "Low", "added": "2026-04-09", "notes": "Good for handheld sessions."},
+    {"title": "Halo Infinite", "releaseYear": 2021, "playedBefore": false, "owned": true, "type": "Game", "platform": "Xbox Series X", "genre": "Shooter", "hltbMainMin": 720, "hltbExtraMin": 960, "hltbCompletionistMin": 1500, "priority": "Low", "added": "2026-05-17", "notes": "Campaign only."},
+    {"title": "Forza Horizon 5", "releaseYear": 2021, "playedBefore": false, "owned": true, "type": "Game", "platform": "Xbox Series X", "genre": "Racing", "hltbMainMin": 1020, "hltbExtraMin": 1740, "hltbCompletionistMin": 3600, "priority": "Low", "added": "2026-06-01", "notes": "Chill driving in the evenings."},
+    {"title": "Resident Evil 4", "releaseYear": 2023, "playedBefore": false, "owned": true, "type": "Game", "platform": "PS5", "genre": "Horror", "hltbMainMin": 960, "hltbExtraMin": 1200, "hltbCompletionistMin": 1860, "priority": "Medium", "added": "2026-07-14", "notes": "Remake. Not too scary, hopefully."},
+    {"title": "Sekiro: Shadows Die Twice", "releaseYear": 2019, "playedBefore": true, "owned": true, "type": "Game", "platform": "Linux", "genre": "Action", "hltbMainMin": 1800, "hltbExtraMin": 2280, "hltbCompletionistMin": 3300, "priority": "Medium", "added": "2026-08-03", "notes": "Bit scared of the bosses."},
+    {"title": "Return of the Obra Dinn", "releaseYear": 2018, "playedBefore": false, "owned": true, "type": "Game", "platform": "Linux", "genre": "Puzzle", "hltbMainMin": 540, "hltbExtraMin": 600, "hltbCompletionistMin": 840, "priority": "Medium", "added": "2026-09-19", "notes": "Detective vibes, good for a weekend."},
+    {"title": "Stardew Valley", "releaseYear": 2016, "playedBefore": false, "owned": true, "type": "Game", "platform": "Switch", "genre": "Simulation", "hltbMainMin": 3180, "hltbExtraMin": 5400, "hltbCompletionistMin": 10200, "priority": "Low", "added": "2025-08-09", "notes": "For when I want something gentle."},
+    {"title": "Red Dead Redemption 2", "releaseYear": 2019, "playedBefore": false, "owned": true, "type": "Game", "platform": "PS5", "genre": "Action", "hltbMainMin": 3000, "hltbExtraMin": 4980, "hltbCompletionistMin": 10560, "priority": "Medium", "added": "2025-07-21", "notes": "Put it off for years."},
+    {"title": "Control", "releaseYear": 2019, "playedBefore": false, "owned": true, "type": "Game", "platform": "Linux", "genre": "Action", "hltbMainMin": 690, "hltbExtraMin": 960, "hltbCompletionistMin": 1680, "priority": "Medium", "added": "2026-04-27", "notes": "Everyone says the building is the star."},
+    {"title": "Animal Well", "releaseYear": 2024, "playedBefore": false, "owned": true, "type": "Game", "platform": "Steam Deck", "genre": "Puzzle", "hltbMainMin": 420, "hltbExtraMin": 600, "hltbCompletionistMin": 1200, "priority": "High", "added": "2026-10-02", "notes": "Notebook ready."},
+    {"title": "Dave the Diver", "releaseYear": 2023, "playedBefore": false, "owned": true, "type": "Game", "platform": "Switch", "genre": "Adventure", "hltbMainMin": 1260, "hltbExtraMin": 1800, "hltbCompletionistMin": 2460, "priority": "Low", "added": "2026-03-30", "notes": null},
+    {"title": "Inscryption", "releaseYear": 2021, "playedBefore": false, "owned": true, "type": "Game", "platform": "Linux", "genre": "Card", "hltbMainMin": 600, "hltbExtraMin": 720, "hltbCompletionistMin": 960, "priority": "Medium", "added": "2026-07-30", "notes": "Told not to look anything up."},
+    {"title": "Dredge", "releaseYear": 2023, "playedBefore": false, "owned": true, "type": "Game", "platform": "Steam Deck", "genre": "Adventure", "hltbMainMin": 540, "hltbExtraMin": 720, "hltbCompletionistMin": 1080, "priority": "High", "added": "2026-11-09", "notes": "Fishing, but something is wrong."},
+    {"title": "Pentiment", "releaseYear": 2022, "playedBefore": false, "owned": true, "type": "Game", "platform": "Xbox Series X", "genre": "Adventure", "hltbMainMin": 960, "hltbExtraMin": 1140, "hltbCompletionistMin": 1320, "priority": "Low", "added": "2026-05-04", "notes": null},
+    {"title": "Neon White", "releaseYear": 2022, "playedBefore": false, "owned": true, "type": "Game", "platform": "Switch", "genre": "Platformer", "hltbMainMin": 600, "hltbExtraMin": 840, "hltbCompletionistMin": 1320, "priority": "Medium", "added": "2026-09-28", "notes": "Speedrun bait."},
+    {"title": "Cyberpunk 2077", "releaseYear": 2020, "playedBefore": false, "owned": false, "type": "Game", "platform": "Linux", "genre": "RPG", "hltbMainMin": 1560, "hltbExtraMin": 3780, "hltbCompletionistMin": 6540, "priority": "High", "added": "2026-05-30", "notes": "Waiting for a deeper discount."},
+    {"title": "Elden Ring", "releaseYear": 2022, "playedBefore": false, "owned": false, "type": "Game", "platform": "Linux", "genre": "Action RPG", "hltbMainMin": 3600, "hltbExtraMin": 6060, "hltbCompletionistMin": 8100, "priority": "Medium", "added": "2026-06-20", "notes": "After Nightreign, the big one."},
+    {"title": "Hogwarts Legacy", "releaseYear": 2023, "playedBefore": false, "owned": false, "type": "Game", "platform": "PS5", "genre": "Action RPG", "hltbMainMin": 1560, "hltbExtraMin": 2760, "hltbCompletionistMin": 4560, "priority": "Low", "added": "2026-07-02", "notes": "Maybe for the winter holidays."},
+    {"title": "Tunic", "releaseYear": 2022, "playedBefore": false, "owned": false, "type": "Game", "platform": "Switch", "genre": "Adventure", "hltbMainMin": 660, "hltbExtraMin": 840, "hltbCompletionistMin": 1200, "priority": "Medium", "added": "2026-08-21", "notes": "Looks adorable."},
+    {"title": "Cocoon", "releaseYear": 2023, "playedBefore": false, "owned": false, "type": "Game", "platform": "Linux", "genre": "Puzzle", "hltbMainMin": 300, "hltbExtraMin": 360, "hltbCompletionistMin": 480, "priority": "Medium", "added": "2026-09-05", "notes": "Short puzzler, would be a quick win."},
+    {"title": "Starfield", "releaseYear": 2023, "playedBefore": false, "owned": false, "type": "Game", "platform": "Xbox Series X", "genre": "RPG", "hltbMainMin": 1860, "hltbExtraMin": 4200, "hltbCompletionistMin": 8400, "priority": "Low", "added": "2026-10-11", "notes": "Only if it goes really cheap."},
+    {"title": "Kingdom Come: Deliverance II", "releaseYear": 2025, "playedBefore": false, "owned": false, "type": "Game", "platform": "Linux", "genre": "RPG", "hltbMainMin": 3720, "hltbExtraMin": 5940, "hltbCompletionistMin": 9600, "priority": "Medium", "added": "2026-09-14", "notes": "Heard the bathhouses are very serious."},
+    {"title": "Clair Obscur: Expedition 33", "releaseYear": 2025, "playedBefore": false, "owned": false, "type": "Game", "platform": "PS5", "genre": "RPG", "hltbMainMin": 1740, "hltbExtraMin": 2700, "hltbCompletionistMin": 3720, "priority": "High", "added": "2026-04-18", "notes": "Top of the list."},
+    {"title": "Split Fiction", "releaseYear": 2025, "playedBefore": false, "owned": false, "type": "Game", "platform": "Xbox Series X", "genre": "Co-op", "hltbMainMin": 840, "hltbExtraMin": 960, "hltbCompletionistMin": 1200, "priority": "Medium", "added": "2026-08-08", "notes": "Needs a second player."},
+    {"title": "Monster Hunter Wilds", "releaseYear": 2025, "playedBefore": false, "owned": false, "type": "Game", "platform": "Linux", "genre": "Action RPG", "hltbMainMin": 2700, "hltbExtraMin": 4800, "hltbCompletionistMin": 7800, "priority": "Low", "added": "2026-10-24", "notes": null},
+    {"title": "Judas", "releaseYear": null, "playedBefore": false, "owned": false, "type": "Game", "platform": "Linux", "genre": "Shooter", "hltbMainMin": null, "hltbExtraMin": null, "hltbCompletionistMin": null, "priority": "Medium", "added": "2026-11-18", "notes": "Curious about this one."},
+    {"title": "Fable", "releaseYear": null, "playedBefore": false, "owned": false, "type": "Game", "platform": "Xbox Series X", "genre": "Action RPG", "hltbMainMin": null, "hltbExtraMin": null, "hltbCompletionistMin": null, "priority": "High", "added": "2026-11-03", "notes": "Day one, probably."},
+    {"title": "Resident Evil Village", "releaseYear": 2021, "playedBefore": false, "owned": true, "type": "Game", "platform": "PS5", "genre": "Horror", "hltbMainMin": 600, "hltbExtraMin": 780, "hltbCompletionistMin": 1560, "priority": null, "added": "2024-11-19", "notes": null},
+    {"title": "Firewatch", "releaseYear": 2016, "playedBefore": false, "owned": true, "type": "Game", "platform": "Linux", "genre": "Adventure", "hltbMainMin": 240, "hltbExtraMin": 300, "hltbCompletionistMin": 420, "priority": null, "added": "2025-01-14", "notes": null},
+    {"title": "Doom Eternal", "releaseYear": 2020, "playedBefore": false, "owned": true, "type": "Game", "platform": "Xbox Series X", "genre": "Shooter", "hltbMainMin": 900, "hltbExtraMin": 1140, "hltbCompletionistMin": 1620, "priority": null, "added": "2025-01-29", "notes": null},
+    {"title": "What Remains of Edith Finch", "releaseYear": 2017, "playedBefore": false, "owned": true, "type": "Game", "platform": "Switch", "genre": "Adventure", "hltbMainMin": 120, "hltbExtraMin": 150, "hltbCompletionistMin": 180, "priority": null, "added": "2025-03-18", "notes": null},
+    {"title": "Titanfall 2", "releaseYear": 2016, "playedBefore": false, "owned": true, "type": "Game", "platform": "Linux", "genre": "Shooter", "hltbMainMin": 360, "hltbExtraMin": 420, "hltbCompletionistMin": 660, "priority": null, "added": "2025-04-09", "notes": null},
+    {"title": "Slay the Spire", "releaseYear": 2019, "playedBefore": false, "owned": true, "type": "Game", "platform": "Steam Deck", "genre": "Card", "hltbMainMin": 720, "hltbExtraMin": 2040, "hltbCompletionistMin": 7800, "priority": null, "added": "2025-05-06", "notes": null},
+    {"title": "Hades", "releaseYear": 2020, "playedBefore": false, "owned": true, "type": "Game", "platform": "Linux", "genre": "Roguelike", "hltbMainMin": 1320, "hltbExtraMin": 2400, "hltbCompletionistMin": 5700, "priority": null, "added": "2025-07-16", "notes": null},
+    {"title": "Portal 2", "releaseYear": 2011, "playedBefore": false, "owned": true, "type": "Game", "platform": "Linux", "genre": "Puzzle", "hltbMainMin": 480, "hltbExtraMin": 600, "hltbCompletionistMin": 780, "priority": null, "added": "2025-10-08", "notes": null},
+    {"title": "God of War Ragnarök", "releaseYear": 2022, "playedBefore": false, "owned": true, "type": "Game", "platform": "PS5", "genre": "Action", "hltbMainMin": 1560, "hltbExtraMin": 2220, "hltbCompletionistMin": 3660, "priority": null, "added": "2025-11-05", "notes": null},
+    {"title": "Hi-Fi Rush", "releaseYear": 2023, "playedBefore": false, "owned": true, "type": "Game", "platform": "Xbox Series X", "genre": "Action", "hltbMainMin": 780, "hltbExtraMin": 960, "hltbCompletionistMin": 1140, "priority": null, "added": "2025-12-23", "notes": null},
+    {"title": "The Witcher 3: Wild Hunt", "releaseYear": 2015, "playedBefore": false, "owned": true, "type": "Game", "platform": "Linux", "genre": "RPG", "hltbMainMin": 3120, "hltbExtraMin": 6180, "hltbCompletionistMin": 10380, "priority": null, "added": "2026-01-08", "notes": null},
+    {"title": "It Takes Two", "releaseYear": 2021, "playedBefore": false, "owned": true, "type": "Game", "platform": "Xbox Series X", "genre": "Co-op", "hltbMainMin": 840, "hltbExtraMin": 960, "hltbCompletionistMin": 1020, "priority": null, "added": "2026-02-22", "notes": null},
+    {"title": "Ghost of Tsushima", "releaseYear": 2020, "playedBefore": false, "owned": true, "type": "Game", "platform": "PS5", "genre": "Action", "hltbMainMin": 1500, "hltbExtraMin": 2760, "hltbCompletionistMin": 3720, "priority": null, "added": "2026-03-14", "notes": null},
+    {"title": "Subnautica", "releaseYear": 2018, "playedBefore": false, "owned": true, "type": "Game", "platform": "Linux", "genre": "Survival", "hltbMainMin": 1800, "hltbExtraMin": 2280, "hltbCompletionistMin": 3180, "priority": null, "added": "2026-04-08", "notes": null},
+    {"title": "Cuphead", "releaseYear": 2017, "playedBefore": false, "owned": true, "type": "Game", "platform": "Linux", "genre": "Platformer", "hltbMainMin": 660, "hltbExtraMin": 960, "hltbCompletionistMin": 1620, "priority": null, "added": "2026-05-01", "notes": null},
+    {"title": "Marvel's Spider-Man Remastered", "releaseYear": 2022, "playedBefore": false, "owned": true, "type": "Game", "platform": "PS5", "genre": "Action", "hltbMainMin": 1020, "hltbExtraMin": 1440, "hltbCompletionistMin": 2100, "priority": null, "added": "2026-05-21", "notes": null},
+    {"title": "A Plague Tale: Requiem", "releaseYear": 2022, "playedBefore": false, "owned": true, "type": "Game", "platform": "Xbox Series X", "genre": "Adventure", "hltbMainMin": 1020, "hltbExtraMin": 1200, "hltbCompletionistMin": 1500, "priority": null, "added": "2026-07-04", "notes": null},
+    {"title": "Dishonored 2", "releaseYear": 2016, "playedBefore": false, "owned": true, "type": "Game", "platform": "Linux", "genre": "Stealth", "hltbMainMin": 720, "hltbExtraMin": 1080, "hltbCompletionistMin": 1800, "priority": null, "added": "2026-07-18", "notes": null},
+    {"title": "Balatro", "releaseYear": 2024, "playedBefore": false, "owned": true, "type": "Game", "platform": "Switch", "genre": "Card", "hltbMainMin": 1200, "hltbExtraMin": 2280, "hltbCompletionistMin": 3600, "priority": null, "added": "2026-09-06", "notes": null},
+    {"title": "Inside", "releaseYear": 2016, "playedBefore": false, "owned": true, "type": "Game", "platform": "Steam Deck", "genre": "Puzzle", "hltbMainMin": 210, "hltbExtraMin": 240, "hltbCompletionistMin": 300, "priority": null, "added": "2026-09-21", "notes": null},
+    {"title": "Psychonauts 2", "releaseYear": 2021, "playedBefore": false, "owned": true, "type": "Game", "platform": "Linux", "genre": "Platformer", "hltbMainMin": 660, "hltbExtraMin": 900, "hltbCompletionistMin": 1200, "priority": null, "added": "2026-10-03", "notes": null}
   ],
   "nowPlaying": [
-    {
-      "title": "Elden Ring Nightreign",
-      "platform": "PC (Linux)",
-      "target": "Main",
-      "started": "2026-11-20",
-      "hoursStartedAtMin": 0,
-      "hoursPlayedMin": 1290,
-      "hltbMainMin": 1500,
-      "hltbExtraMin": 1920,
-      "hltbCompletionistMin": 3000,
-      "currentArea": "Gravesite Plain",
-      "lastPlayed": "2026-12-14",
-      "notes": "Hit a wall at the first big boss, trying again with a different build."
-    },
-    {
-      "title": "Metaphor: ReFantazio",
-      "platform": "PS5",
-      "target": "Main",
-      "started": "2026-11-02",
-      "hoursStartedAtMin": 0,
-      "hoursPlayedMin": 2460,
-      "hltbMainMin": 4200,
-      "hltbExtraMin": 5160,
-      "hltbCompletionistMin": 6000,
-      "currentArea": "Chapter 5",
-      "lastPlayed": "2026-12-12",
-      "notes": "Loving the party. Slow burn but great."
-    },
-    {
-      "title": "Hollow Knight: Silksong",
-      "platform": "Switch",
-      "target": "Main",
-      "started": "2026-12-01",
-      "hoursStartedAtMin": 0,
-      "hoursPlayedMin": 750,
-      "hltbMainMin": 1800,
-      "hltbExtraMin": 2400,
-      "hltbCompletionistMin": 3300,
-      "currentArea": "Greymoor",
-      "lastPlayed": "2026-12-13",
-      "notes": "Brutal but fair. Mostly."
-    }
+    {"title": "Hollow Knight: Silksong", "platform": "Switch", "target": "Main", "started": "2026-12-01", "hoursStartedAtMin": 0, "hoursPlayedMin": 1170, "hltbMainMin": 1800, "hltbExtraMin": 2400, "hltbCompletionistMin": 3300, "currentArea": "Greymoor", "lastPlayed": "2026-12-15", "notes": "Brutal but fair. Mostly."},
+    {"title": "Metaphor: ReFantazio", "platform": "PS5", "target": "Main", "started": "2026-11-02", "hoursStartedAtMin": 0, "hoursPlayedMin": 2460, "hltbMainMin": 4200, "hltbExtraMin": 5160, "hltbCompletionistMin": 6000, "currentArea": "Chapter 5", "lastPlayed": "2026-12-10", "notes": "Loving the party. Slow burn but great."},
+    {"title": "Elden Ring Nightreign", "platform": "Linux", "target": "Main", "started": "2026-11-20", "hoursStartedAtMin": 0, "hoursPlayedMin": 1290, "hltbMainMin": 1500, "hltbExtraMin": 1920, "hltbCompletionistMin": 3000, "currentArea": "Limveld, day three", "lastPlayed": "2026-12-14", "notes": "Hit a wall at the first big boss, trying again with a different build."},
+    {"title": "Baldur's Gate 3", "platform": "Linux", "target": "Main", "started": "2026-10-22", "hoursStartedAtMin": 0, "hoursPlayedMin": 1980, "hltbMainMin": 4500, "hltbExtraMin": 6420, "hltbCompletionistMin": 10500, "currentArea": "Underdark", "lastPlayed": "2026-12-06", "notes": "Sunday nights with a co-op partner."},
+    {"title": "Hades II", "platform": "Steam Deck", "target": "Main", "started": "2026-11-10", "hoursStartedAtMin": 0, "hoursPlayedMin": 1050, "hltbMainMin": 1500, "hltbExtraMin": 2700, "hltbCompletionistMin": 4800, "currentArea": "Oceanus", "lastPlayed": "2026-12-15", "notes": "One run before bed, usually three."}
   ],
   "completed": [
-    {
-      "title": "Hades",
-      "platform": "PC (Linux)",
-      "completedOn": "2025-10-18",
-      "hoursPlayedMin": 2880,
-      "hltbMainMin": 1320,
-      "hltbExtraMin": 2400,
-      "hltbCompletionistMin": 5700,
-      "score": 10,
-      "hundredPercent": true,
-      "recommend": "Yes",
-      "notes": "Got all the weapon aspects. Still my favourite roguelike."
-    },
-    {
-      "title": "Portal 2",
-      "platform": "PC (Linux)",
-      "completedOn": "2025-11-29",
-      "hoursPlayedMin": 540,
-      "hltbMainMin": 480,
-      "hltbExtraMin": 600,
-      "hltbCompletionistMin": 780,
-      "score": 9,
-      "hundredPercent": false,
-      "recommend": "Yes",
-      "notes": "Co-op with a friend over a weekend."
-    },
-    {
-      "title": "God of War Ragnarok",
-      "platform": "PS5",
-      "completedOn": "2026-01-24",
-      "hoursPlayedMin": 2280,
-      "hltbMainMin": 1560,
-      "hltbExtraMin": 2220,
-      "hltbCompletionistMin": 3660,
-      "score": 9,
-      "hundredPercent": false,
-      "recommend": "Yes",
-      "notes": "Ending hit hard."
-    },
-    {
-      "title": "Hi-Fi Rush",
-      "platform": "Xbox Series X",
-      "completedOn": "2026-02-21",
-      "hoursPlayedMin": 840,
-      "hltbMainMin": 780,
-      "hltbExtraMin": 960,
-      "hltbCompletionistMin": 1140,
-      "score": 8,
-      "hundredPercent": false,
-      "recommend": "Yes",
-      "notes": "Everything moves to the beat, so fun."
-    },
-    {
-      "title": "The Legend of Zelda: Tears of the Kingdom",
-      "platform": "Switch",
-      "completedOn": "2026-04-05",
-      "hoursPlayedMin": 6720,
-      "hltbMainMin": 3600,
-      "hltbExtraMin": 7080,
-      "hltbCompletionistMin": 11400,
-      "score": 10,
-      "hundredPercent": false,
-      "recommend": "Yes",
-      "notes": "Lost a whole month to building silly vehicles."
-    },
-    {
-      "title": "Ghost of Tsushima",
-      "platform": "PS5",
-      "completedOn": "2026-05-17",
-      "hoursPlayedMin": 2520,
-      "hltbMainMin": 1440,
-      "hltbExtraMin": 2460,
-      "hltbCompletionistMin": 3720,
-      "score": 9,
-      "hundredPercent": false,
-      "recommend": "Yes",
-      "notes": "Gorgeous. Photo mode abuse."
-    },
-    {
-      "title": "Cuphead",
-      "platform": "PC (Linux)",
-      "completedOn": "2026-07-02",
-      "hoursPlayedMin": 1020,
-      "hltbMainMin": 300,
-      "hltbExtraMin": 420,
-      "hltbCompletionistMin": 720,
-      "score": 7,
-      "hundredPercent": false,
-      "recommend": "Maybe",
-      "notes": "Beautiful but I rage-quit a lot."
-    },
-    {
-      "title": "A Plague Tale: Requiem",
-      "platform": "Xbox Series X",
-      "completedOn": "2026-08-30",
-      "hoursPlayedMin": 1020,
-      "hltbMainMin": 1020,
-      "hltbExtraMin": 1200,
-      "hltbCompletionistMin": 1500,
-      "score": 8,
-      "hundredPercent": false,
-      "recommend": "Yes",
-      "notes": "Short and tense, wrapped it up in a week."
-    },
-    {
-      "title": "Balatro",
-      "platform": "Switch",
-      "completedOn": "2026-10-10",
-      "hoursPlayedMin": 2400,
-      "hltbMainMin": 1200,
-      "hltbExtraMin": 2280,
-      "hltbCompletionistMin": 3600,
-      "score": 9,
-      "hundredPercent": true,
-      "recommend": "Yes",
-      "notes": "Just one more run... gold stake done."
-    },
-    {
-      "title": "Astro Bot",
-      "platform": "PS5",
-      "completedOn": "2026-11-23",
-      "hoursPlayedMin": 840,
-      "hltbMainMin": 660,
-      "hltbExtraMin": 900,
-      "hltbCompletionistMin": 1320,
-      "score": 9,
-      "hundredPercent": false,
-      "recommend": "Yes",
-      "notes": "Pure joy. Gets a smile out of me every level."
-    }
+    {"title": "Resident Evil Village", "platform": "PS5", "started": "2025-01-03", "completedOn": "2025-01-19", "hoursPlayedMin": 780, "hltbMainMin": 600, "hltbExtraMin": 780, "hltbCompletionistMin": 1560, "score": 8, "hundredPercent": false, "recommend": "Yes", "notes": "Great castle, silly ending, would again."},
+    {"title": "Firewatch", "platform": "Linux", "started": "2025-02-28", "completedOn": "2025-03-02", "hoursPlayedMin": 300, "hltbMainMin": 240, "hltbExtraMin": 300, "hltbCompletionistMin": 420, "score": 8, "hundredPercent": false, "recommend": "Yes", "notes": "Two evenings well spent. The radio chats carry it."},
+    {"title": "Doom Eternal", "platform": "Xbox Series X", "started": "2025-03-15", "completedOn": "2025-04-13", "hoursPlayedMin": 1140, "hltbMainMin": 900, "hltbExtraMin": 1140, "hltbCompletionistMin": 1620, "score": 8, "hundredPercent": false, "recommend": "Yes", "notes": "Exhausting in the best way."},
+    {"title": "What Remains of Edith Finch", "platform": "Switch", "started": "2025-05-02", "completedOn": "2025-05-04", "hoursPlayedMin": 150, "hltbMainMin": 120, "hltbExtraMin": 150, "hltbCompletionistMin": 180, "score": 9, "hundredPercent": true, "recommend": "Yes", "notes": "Still thinking about the cannery."},
+    {"title": "Titanfall 2", "platform": "Linux", "started": "2025-05-24", "completedOn": "2025-06-08", "hoursPlayedMin": 360, "hltbMainMin": 360, "hltbExtraMin": 420, "hltbCompletionistMin": 660, "score": 9, "hundredPercent": false, "recommend": "Yes", "notes": "Not a wasted minute in the campaign."},
+    {"title": "Slay the Spire", "platform": "Steam Deck", "started": "2025-06-20", "completedOn": "2025-08-23", "hoursPlayedMin": 2880, "hltbMainMin": 720, "hltbExtraMin": 2040, "hltbCompletionistMin": 7800, "score": 9, "hundredPercent": false, "recommend": "Yes", "notes": "Ruined several early nights."},
+    {"title": "Hades", "platform": "Linux", "started": "2025-08-30", "completedOn": "2025-10-18", "hoursPlayedMin": 2880, "hltbMainMin": 1320, "hltbExtraMin": 2400, "hltbCompletionistMin": 5700, "score": 10, "hundredPercent": true, "recommend": "Yes", "notes": "Got all the weapon aspects. Still my favourite roguelike."},
+    {"title": "Portal 2", "platform": "Linux", "started": "2025-11-22", "completedOn": "2025-11-29", "hoursPlayedMin": 540, "hltbMainMin": 480, "hltbExtraMin": 600, "hltbCompletionistMin": 780, "score": 9, "hundredPercent": false, "recommend": "Yes", "notes": "Co-op with a friend over a weekend."},
+    {"title": "God of War Ragnarök", "platform": "PS5", "started": "2025-12-20", "completedOn": "2026-01-24", "hoursPlayedMin": 2280, "hltbMainMin": 1560, "hltbExtraMin": 2220, "hltbCompletionistMin": 3660, "score": 9, "hundredPercent": false, "recommend": "Yes", "notes": "Ending hit hard."},
+    {"title": "Hi-Fi Rush", "platform": "Xbox Series X", "started": "2026-02-06", "completedOn": "2026-02-21", "hoursPlayedMin": 840, "hltbMainMin": 780, "hltbExtraMin": 960, "hltbCompletionistMin": 1140, "score": 8, "hundredPercent": false, "recommend": "Yes", "notes": "Everything moves to the beat, so fun."},
+    {"title": "The Witcher 3: Wild Hunt", "platform": "Linux", "started": "2026-02-22", "completedOn": "2026-04-05", "hoursPlayedMin": 5520, "hltbMainMin": 3120, "hltbExtraMin": 6180, "hltbCompletionistMin": 10380, "score": 10, "hundredPercent": false, "recommend": "Yes", "notes": "Lost a whole month to side quests and card games."},
+    {"title": "It Takes Two", "platform": "Xbox Series X", "started": "2026-04-08", "completedOn": "2026-04-26", "hoursPlayedMin": 840, "hltbMainMin": 840, "hltbExtraMin": 960, "hltbCompletionistMin": 1020, "score": 9, "hundredPercent": false, "recommend": "Yes", "notes": "Best thing to play on a sofa with someone."},
+    {"title": "Ghost of Tsushima", "platform": "PS5", "started": "2026-04-28", "completedOn": "2026-05-17", "hoursPlayedMin": 2520, "hltbMainMin": 1500, "hltbExtraMin": 2760, "hltbCompletionistMin": 3720, "score": 9, "hundredPercent": false, "recommend": "Yes", "notes": "Gorgeous. Photo mode abuse."},
+    {"title": "Subnautica", "platform": "Linux", "started": "2026-05-23", "completedOn": "2026-06-14", "hoursPlayedMin": 2040, "hltbMainMin": 1800, "hltbExtraMin": 2280, "hltbCompletionistMin": 3180, "score": 7, "hundredPercent": false, "recommend": "Maybe", "notes": "Wonderful and terrifying, a bit grindy late on."},
+    {"title": "Cuphead", "platform": "Linux", "started": "2026-06-15", "completedOn": "2026-07-02", "hoursPlayedMin": 1020, "hltbMainMin": 660, "hltbExtraMin": 960, "hltbCompletionistMin": 1620, "score": 7, "hundredPercent": false, "recommend": "Maybe", "notes": "Beautiful but I rage-quit a lot."},
+    {"title": "Marvel's Spider-Man Remastered", "platform": "PS5", "started": "2026-07-05", "completedOn": "2026-07-26", "hoursPlayedMin": 1260, "hltbMainMin": 1020, "hltbExtraMin": 1440, "hltbCompletionistMin": 2100, "score": 8, "hundredPercent": false, "recommend": "Yes", "notes": "Swinging around never gets old."},
+    {"title": "A Plague Tale: Requiem", "platform": "Xbox Series X", "started": "2026-08-18", "completedOn": "2026-08-30", "hoursPlayedMin": 1020, "hltbMainMin": 1020, "hltbExtraMin": 1200, "hltbCompletionistMin": 1500, "score": 8, "hundredPercent": false, "recommend": "Yes", "notes": "Short and tense, wrapped it up in a week."},
+    {"title": "Dishonored 2", "platform": "Linux", "started": "2026-09-01", "completedOn": "2026-09-20", "hoursPlayedMin": 960, "hltbMainMin": 720, "hltbExtraMin": 1080, "hltbCompletionistMin": 1800, "score": 7, "hundredPercent": false, "recommend": "Maybe", "notes": "Clockwork mansion is brilliant, the rest is fine."},
+    {"title": "Balatro", "platform": "Switch", "started": "2026-10-21", "completedOn": "2026-10-25", "hoursPlayedMin": 2400, "hltbMainMin": 1200, "hltbExtraMin": 2280, "hltbCompletionistMin": 3600, "score": 9, "hundredPercent": true, "recommend": "Yes", "notes": "Just one more run. Gold stake done."},
+    {"title": "Inside", "platform": "Steam Deck", "started": "2026-11-05", "completedOn": "2026-11-08", "hoursPlayedMin": 240, "hltbMainMin": 210, "hltbExtraMin": 240, "hltbCompletionistMin": 300, "score": 8, "hundredPercent": true, "recommend": "Yes", "notes": "Quiet, grim and very clever."},
+    {"title": "Psychonauts 2", "platform": "Linux", "started": "2026-11-17", "completedOn": "2026-12-02", "hoursPlayedMin": 900, "hltbMainMin": 660, "hltbExtraMin": 900, "hltbCompletionistMin": 1200, "score": 9, "hundredPercent": false, "recommend": "Yes", "notes": "Every level is a new idea. A joy from start to end."}
   ],
   "achievements": [
-    {
-      "game": "Hollow Knight: Silksong",
-      "name": "Needle and Thread",
-      "description": "Reach the first bell.",
-      "type": "Base",
-      "status": "Unlocked",
-      "unlockedOn": "2026-12-03",
-      "rarityPct": 71.2,
-      "notes": null
-    },
-    {
-      "game": "Hollow Knight: Silksong",
-      "name": "Silk Weaver",
-      "description": "Collect the first silk spool.",
-      "type": "Base",
-      "status": "Unlocked",
-      "unlockedOn": "2026-12-06",
-      "rarityPct": 48.5,
-      "notes": null
-    },
-    {
-      "game": "Hollow Knight: Silksong",
-      "name": "Deep Descent",
-      "description": "Reach the lowest cavern.",
-      "type": "Base",
-      "status": "Locked",
-      "unlockedOn": null,
-      "rarityPct": 8.4,
-      "notes": "Soon."
-    },
-    {
-      "game": "Hollow Knight: Silksong",
-      "name": "Pilgrim's End",
-      "description": "Finish the final pilgrimage.",
-      "type": "Base",
-      "status": "Locked",
-      "unlockedOn": null,
-      "rarityPct": 2.1,
-      "notes": null
-    },
-    {
-      "game": "Elden Ring Nightreign",
-      "name": "First Night",
-      "description": "Survive the first night.",
-      "type": "Base",
-      "status": "Unlocked",
-      "unlockedOn": "2026-11-21",
-      "rarityPct": 82.3,
-      "notes": null
-    },
-    {
-      "game": "Elden Ring Nightreign",
-      "name": "Lone Wolf",
-      "description": "Win a run without help.",
-      "type": "Base",
-      "status": "Unlocked",
-      "unlockedOn": "2026-12-02",
-      "rarityPct": 19.7,
-      "notes": "Very proud of this one."
-    },
-    {
-      "game": "Elden Ring Nightreign",
-      "name": "Nightlord Slain",
-      "description": "Defeat a Nightlord.",
-      "type": "Base",
-      "status": "Locked",
-      "unlockedOn": null,
-      "rarityPct": 11.9,
-      "notes": null
-    },
-    {
-      "game": "Elden Ring Nightreign",
-      "name": "Everything Unlocked",
-      "description": "Unlock every relic.",
-      "type": "DLC",
-      "status": "Locked",
-      "unlockedOn": null,
-      "rarityPct": 0.9,
-      "notes": "Not happening, probably."
-    },
-    {
-      "game": "Balatro",
-      "name": "Gold Stake Master",
-      "description": "Win a run on the gold stake.",
-      "type": "Base",
-      "status": "Unlocked",
-      "unlockedOn": "2026-10-10",
-      "rarityPct": 3.6,
-      "notes": null
-    },
-    {
-      "game": "Balatro",
-      "name": "Joker Collector",
-      "description": "Discover 50 jokers.",
-      "type": "Base",
-      "status": "Unlocked",
-      "unlockedOn": "2026-09-27",
-      "rarityPct": 34.1,
-      "notes": null
-    },
-    {
-      "game": "Balatro",
-      "name": "High Roller",
-      "description": "Score a very large hand.",
-      "type": "Base",
-      "status": "Unlocked",
-      "unlockedOn": "2026-10-01",
-      "rarityPct": 14.8,
-      "notes": null
-    },
-    {
-      "game": "Balatro",
-      "name": "Perfect Deck",
-      "description": "Win with every deck.",
-      "type": "Base",
-      "status": "Locked",
-      "unlockedOn": null,
-      "rarityPct": 1.4,
-      "notes": "Almost there."
-    }
+    {"game": "Hollow Knight: Silksong", "name": "Needle and Thread", "description": "Reach the first bell.", "type": "Base", "status": "Unlocked", "unlockedOn": "2026-12-02", "rarityPct": 71.2, "notes": null},
+    {"game": "Hollow Knight: Silksong", "name": "Silk Weaver", "description": "Collect the first silk spool.", "type": "Base", "status": "Unlocked", "unlockedOn": "2026-12-03", "rarityPct": 58.5, "notes": null},
+    {"game": "Hollow Knight: Silksong", "name": "Bellkeeper's Nod", "description": "Ring all the bells in one region.", "type": "Base", "status": "Unlocked", "unlockedOn": "2026-12-05", "rarityPct": 42.0, "notes": null},
+    {"game": "Hollow Knight: Silksong", "name": "Moss Road", "description": "Cross the overgrown paths without a map.", "type": "Base", "status": "Unlocked", "unlockedOn": "2026-12-07", "rarityPct": 37.4, "notes": null},
+    {"game": "Hollow Knight: Silksong", "name": "Lantern in the Dark", "description": "Light every lamp in the deep tunnels.", "type": "Base", "status": "Unlocked", "unlockedOn": "2026-12-09", "rarityPct": 29.8, "notes": null},
+    {"game": "Hollow Knight: Silksong", "name": "Greymoor Wanderer", "description": "Find the hidden camp on the moor.", "type": "Base", "status": "Unlocked", "unlockedOn": "2026-12-13", "rarityPct": 26.1, "notes": null},
+    {"game": "Hollow Knight: Silksong", "name": "Clean Dance", "description": "Beat a boss without taking a hit.", "type": "Base", "status": "Unlocked", "unlockedOn": "2026-12-15", "rarityPct": 14.6, "notes": null},
+    {"game": "Hollow Knight: Silksong", "name": "Threadbare", "description": "Finish a fight with a single mask left.", "type": "Base", "status": "Unlocked", "unlockedOn": "2026-12-15", "rarityPct": 22.3, "notes": null},
+    {"game": "Hollow Knight: Silksong", "name": "Deep Descent", "description": "Reach the lowest cavern.", "type": "Base", "status": "Locked", "unlockedOn": null, "rarityPct": 8.4, "notes": null},
+    {"game": "Hollow Knight: Silksong", "name": "Gilded Claw", "description": "Upgrade a tool all the way.", "type": "Base", "status": "Locked", "unlockedOn": null, "rarityPct": 11.2, "notes": null},
+    {"game": "Hollow Knight: Silksong", "name": "No Rest for the Weary", "description": "Clear an arena without sitting down first.", "type": "Base", "status": "Locked", "unlockedOn": null, "rarityPct": 6.3, "notes": null},
+    {"game": "Hollow Knight: Silksong", "name": "Pilgrim's End", "description": "Finish the final pilgrimage.", "type": "Base", "status": "Locked", "unlockedOn": null, "rarityPct": 2.1, "notes": null},
+    {"game": "Elden Ring Nightreign", "name": "First Night", "description": "Survive the first night.", "type": "Base", "status": "Unlocked", "unlockedOn": "2026-11-20", "rarityPct": 82.3, "notes": null},
+    {"game": "Elden Ring Nightreign", "name": "Three Against the Dark", "description": "Finish an expedition as a full team.", "type": "Base", "status": "Unlocked", "unlockedOn": "2026-11-25", "rarityPct": 56.0, "notes": null},
+    {"game": "Elden Ring Nightreign", "name": "Lone Wanderer", "description": "Win an expedition without help.", "type": "Base", "status": "Unlocked", "unlockedOn": "2026-12-06", "rarityPct": 19.7, "notes": "Very proud of this one."},
+    {"game": "Elden Ring Nightreign", "name": "Relic Hoarder", "description": "Carry twenty relics at once.", "type": "Base", "status": "Unlocked", "unlockedOn": "2026-12-10", "rarityPct": 24.9, "notes": null},
+    {"game": "Elden Ring Nightreign", "name": "Ember Caller", "description": "Set three foes alight with one cast.", "type": "Base", "status": "Unlocked", "unlockedOn": "2026-12-12", "rarityPct": 33.5, "notes": null},
+    {"game": "Elden Ring Nightreign", "name": "Fog Walker", "description": "Cross the closing ring and live.", "type": "Base", "status": "Unlocked", "unlockedOn": "2026-12-14", "rarityPct": 47.2, "notes": null},
+    {"game": "Elden Ring Nightreign", "name": "Nightlord Toppled", "description": "Bring down a Nightlord.", "type": "Base", "status": "Locked", "unlockedOn": null, "rarityPct": 11.9, "notes": null},
+    {"game": "Elden Ring Nightreign", "name": "Iron Resolve", "description": "Revive both allies in one fight.", "type": "Base", "status": "Locked", "unlockedOn": null, "rarityPct": 9.3, "notes": null},
+    {"game": "Elden Ring Nightreign", "name": "Every Relic", "description": "Unlock every relic.", "type": "DLC", "status": "Locked", "unlockedOn": null, "rarityPct": 0.9, "notes": "Not happening, probably."},
+    {"game": "Metaphor: ReFantazio", "name": "Rally the Party", "description": "Recruit your first companion.", "type": "Base", "status": "Unlocked", "unlockedOn": "2026-11-03", "rarityPct": 88.1, "notes": null},
+    {"game": "Metaphor: ReFantazio", "name": "Campaign Trail", "description": "Visit every town on the circuit.", "type": "Base", "status": "Unlocked", "unlockedOn": "2026-11-18", "rarityPct": 46.3, "notes": null},
+    {"game": "Metaphor: ReFantazio", "name": "Silver Tongue", "description": "Win over a hostile crowd.", "type": "Base", "status": "Unlocked", "unlockedOn": "2026-11-23", "rarityPct": 39.7, "notes": null},
+    {"game": "Metaphor: ReFantazio", "name": "Archetype Sampler", "description": "Try eight different roles.", "type": "Base", "status": "Unlocked", "unlockedOn": "2026-12-07", "rarityPct": 31.0, "notes": null},
+    {"game": "Metaphor: ReFantazio", "name": "Road Trip Chef", "description": "Cook every dish on the road.", "type": "Base", "status": "Locked", "unlockedOn": null, "rarityPct": 18.8, "notes": null},
+    {"game": "Metaphor: ReFantazio", "name": "Tower Climber", "description": "Clear the tallest ruin.", "type": "Base", "status": "Unlocked", "unlockedOn": "2026-12-12", "rarityPct": 27.4, "notes": null},
+    {"game": "Metaphor: ReFantazio", "name": "Voice of the People", "description": "Reach top standing in the capital.", "type": "Base", "status": "Locked", "unlockedOn": null, "rarityPct": 9.1, "notes": null},
+    {"game": "Metaphor: ReFantazio", "name": "Crown of the Realm", "description": "See the story to its end.", "type": "Base", "status": "Locked", "unlockedOn": null, "rarityPct": 21.6, "notes": null},
+    {"game": "Baldur's Gate 3", "name": "Campfire Friends", "description": "Share a rest with a full camp.", "type": "Base", "status": "Unlocked", "unlockedOn": "2026-10-24", "rarityPct": 79.4, "notes": null},
+    {"game": "Baldur's Gate 3", "name": "Silver Dice", "description": "Roll your way out of an ambush.", "type": "Base", "status": "Unlocked", "unlockedOn": "2026-10-31", "rarityPct": 51.8, "notes": null},
+    {"game": "Baldur's Gate 3", "name": "Talked Your Way Out", "description": "End a fight before it starts.", "type": "Base", "status": "Unlocked", "unlockedOn": "2026-11-12", "rarityPct": 36.2, "notes": null},
+    {"game": "Baldur's Gate 3", "name": "Barrel Enthusiast", "description": "Solve a problem with explosives.", "type": "Base", "status": "Unlocked", "unlockedOn": "2026-11-21", "rarityPct": 44.9, "notes": null},
+    {"game": "Baldur's Gate 3", "name": "Underground Explorer", "description": "Map the caves below.", "type": "Base", "status": "Unlocked", "unlockedOn": "2026-12-11", "rarityPct": 41.3, "notes": null},
+    {"game": "Baldur's Gate 3", "name": "Loyal Companion", "description": "See one companion's story through.", "type": "Base", "status": "Locked", "unlockedOn": null, "rarityPct": 17.5, "notes": null},
+    {"game": "Baldur's Gate 3", "name": "Moonrise Visitor", "description": "Walk into the towers uninvited.", "type": "Base", "status": "Locked", "unlockedOn": null, "rarityPct": 38.0, "notes": null},
+    {"game": "Baldur's Gate 3", "name": "Natural Twenty", "description": "Land three perfect rolls in a row.", "type": "Base", "status": "Locked", "unlockedOn": null, "rarityPct": 4.2, "notes": null},
+    {"game": "Baldur's Gate 3", "name": "Curtain Call", "description": "Finish the adventure.", "type": "Base", "status": "Locked", "unlockedOn": null, "rarityPct": 19.9, "notes": null},
+    {"game": "Hades II", "name": "Night's First Step", "description": "Leave the crossroads.", "type": "Base", "status": "Unlocked", "unlockedOn": "2026-11-11", "rarityPct": 86.7, "notes": null},
+    {"game": "Hades II", "name": "Moon Silver", "description": "Gather your first silver.", "type": "Base", "status": "Unlocked", "unlockedOn": "2026-11-15", "rarityPct": 74.0, "notes": null},
+    {"game": "Hades II", "name": "Herb Garden", "description": "Grow five different plants.", "type": "Base", "status": "Unlocked", "unlockedOn": "2026-11-24", "rarityPct": 52.5, "notes": null},
+    {"game": "Hades II", "name": "Cauldron Keeper", "description": "Brew ten incantations.", "type": "Base", "status": "Unlocked", "unlockedOn": "2026-12-01", "rarityPct": 33.8, "notes": null},
+    {"game": "Hades II", "name": "Boon Collector", "description": "Accept a gift from seven gods.", "type": "Base", "status": "Unlocked", "unlockedOn": "2026-12-08", "rarityPct": 40.1, "notes": null},
+    {"game": "Hades II", "name": "Perfect Omen", "description": "Clear a region without a scratch.", "type": "Base", "status": "Unlocked", "unlockedOn": "2026-12-14", "rarityPct": 7.7, "notes": null},
+    {"game": "Hades II", "name": "Surface Glimpse", "description": "Fight your way to open sky.", "type": "Base", "status": "Locked", "unlockedOn": null, "rarityPct": 23.4, "notes": null},
+    {"game": "Hades II", "name": "Weapon Master", "description": "Win with every weapon.", "type": "Base", "status": "Locked", "unlockedOn": null, "rarityPct": 5.9, "notes": null},
+    {"game": "Hades II", "name": "Past Midnight", "description": "Defeat the final keeper.", "type": "Base", "status": "Locked", "unlockedOn": null, "rarityPct": 12.6, "notes": null},
+    {"game": "Hades", "name": "Out the Door", "description": "Escape for the first time.", "type": "Base", "status": "Unlocked", "unlockedOn": "2025-09-21", "rarityPct": 49.3, "notes": null},
+    {"game": "Hades", "name": "Chaos Gambler", "description": "Take five gifts from the void.", "type": "Base", "status": "Unlocked", "unlockedOn": "2025-09-09", "rarityPct": 34.4, "notes": null},
+    {"game": "Hades", "name": "Keepsake Shelf", "description": "Collect fifteen keepsakes.", "type": "Base", "status": "Unlocked", "unlockedOn": "2025-09-27", "rarityPct": 28.6, "notes": null},
+    {"game": "Hades", "name": "Best Boy", "description": "Greet the guard dog fifty times.", "type": "Base", "status": "Unlocked", "unlockedOn": "2025-10-02", "rarityPct": 40.7, "notes": null},
+    {"game": "Hades", "name": "Heat Seeker", "description": "Win with the pressure turned up.", "type": "Base", "status": "Unlocked", "unlockedOn": "2025-10-07", "rarityPct": 13.8, "notes": null},
+    {"game": "Hades", "name": "Mirror Polished", "description": "Fill every row of the mirror.", "type": "Base", "status": "Unlocked", "unlockedOn": "2025-10-11", "rarityPct": 9.9, "notes": null},
+    {"game": "Hades", "name": "Fully Armed", "description": "Unlock every weapon aspect.", "type": "Base", "status": "Unlocked", "unlockedOn": "2025-10-15", "rarityPct": 6.2, "notes": null},
+    {"game": "Hades", "name": "Family Dinner", "description": "Bring the household back together.", "type": "Base", "status": "Unlocked", "unlockedOn": "2025-10-17", "rarityPct": 24.0, "notes": null},
+    {"game": "Hades", "name": "Home for Good", "description": "Finish every prophecy.", "type": "Base", "status": "Unlocked", "unlockedOn": "2025-10-18", "rarityPct": 3.4, "notes": null},
+    {"game": "Balatro", "name": "Opening Hand", "description": "Win your first run.", "type": "Base", "status": "Unlocked", "unlockedOn": "2026-10-21", "rarityPct": 61.0, "notes": null},
+    {"game": "Balatro", "name": "Joker Shelf", "description": "Discover fifty jokers.", "type": "Base", "status": "Unlocked", "unlockedOn": "2026-10-22", "rarityPct": 34.1, "notes": null},
+    {"game": "Balatro", "name": "Big Numbers", "description": "Score a very large hand.", "type": "Base", "status": "Unlocked", "unlockedOn": "2026-10-23", "rarityPct": 14.8, "notes": null},
+    {"game": "Balatro", "name": "Deck Sampler", "description": "Win with five different decks.", "type": "Base", "status": "Unlocked", "unlockedOn": "2026-10-24", "rarityPct": 18.2, "notes": null},
+    {"game": "Balatro", "name": "Gold Stake Tour", "description": "Win a run on the hardest stake.", "type": "Base", "status": "Unlocked", "unlockedOn": "2026-10-25", "rarityPct": 3.6, "notes": null},
+    {"game": "Balatro", "name": "Lucky Streak", "description": "Trigger five lucky cards in a round.", "type": "Base", "status": "Unlocked", "unlockedOn": "2026-10-24", "rarityPct": 8.5, "notes": null},
+    {"game": "Balatro", "name": "Every Last Card", "description": "Win with every deck.", "type": "Base", "status": "Locked", "unlockedOn": null, "rarityPct": 1.4, "notes": "Almost there."},
+    {"game": "Portal 2", "name": "Two of Us", "description": "Finish a chapter in co-op.", "type": "Base", "status": "Unlocked", "unlockedOn": "2025-11-23", "rarityPct": 44.2, "notes": null},
+    {"game": "Portal 2", "name": "Momentum Scholar", "description": "Fling across the longest gap.", "type": "Base", "status": "Unlocked", "unlockedOn": "2025-11-24", "rarityPct": 58.0, "notes": null},
+    {"game": "Portal 2", "name": "Gel Happy", "description": "Paint a chamber in all three colours.", "type": "Base", "status": "Unlocked", "unlockedOn": "2025-11-26", "rarityPct": 26.5, "notes": null},
+    {"game": "Portal 2", "name": "Quiet Chamber", "description": "Solve a test without a single fall.", "type": "Base", "status": "Unlocked", "unlockedOn": "2025-11-28", "rarityPct": 15.3, "notes": null},
+    {"game": "Portal 2", "name": "Cube Loyalty", "description": "Keep one cube to the exit.", "type": "Base", "status": "Unlocked", "unlockedOn": "2025-11-29", "rarityPct": 12.1, "notes": null},
+    {"game": "Portal 2", "name": "No Wrong Turns", "description": "Finish a chapter first try.", "type": "Base", "status": "Locked", "unlockedOn": null, "rarityPct": 4.8, "notes": null},
+    {"game": "The Witcher 3: Wild Hunt", "name": "Path Walker", "description": "Ride through every region.", "type": "Base", "status": "Unlocked", "unlockedOn": "2026-03-02", "rarityPct": 46.9, "notes": null},
+    {"game": "The Witcher 3: Wild Hunt", "name": "Card Sharp", "description": "Win a card game in every tavern.", "type": "Base", "status": "Unlocked", "unlockedOn": "2026-03-21", "rarityPct": 17.2, "notes": null},
+    {"game": "The Witcher 3: Wild Hunt", "name": "Notice Board Regular", "description": "Take twenty contracts.", "type": "Base", "status": "Unlocked", "unlockedOn": "2026-03-09", "rarityPct": 35.5, "notes": null},
+    {"game": "The Witcher 3: Wild Hunt", "name": "Monster Almanac", "description": "Fill half the bestiary.", "type": "Base", "status": "Unlocked", "unlockedOn": "2026-03-14", "rarityPct": 30.8, "notes": null},
+    {"game": "The Witcher 3: Wild Hunt", "name": "Roof Horse", "description": "Find your horse somewhere it shouldn't be.", "type": "Base", "status": "Unlocked", "unlockedOn": "2026-02-27", "rarityPct": 62.4, "notes": null},
+    {"game": "The Witcher 3: Wild Hunt", "name": "Road Gourmet", "description": "Eat something new in ten villages.", "type": "Base", "status": "Unlocked", "unlockedOn": "2026-03-28", "rarityPct": 22.7, "notes": null},
+    {"game": "The Witcher 3: Wild Hunt", "name": "Grandmaster Gear", "description": "Forge a full armour set.", "type": "Base", "status": "Unlocked", "unlockedOn": "2026-04-02", "rarityPct": 9.6, "notes": null},
+    {"game": "The Witcher 3: Wild Hunt", "name": "Every Contract", "description": "Clear every notice board.", "type": "Base", "status": "Locked", "unlockedOn": null, "rarityPct": 4.3, "notes": null},
+    {"game": "Psychonauts 2", "name": "Mind Opened", "description": "Enter your first head.", "type": "Base", "status": "Unlocked", "unlockedOn": "2026-11-17", "rarityPct": 90.3, "notes": null},
+    {"game": "Psychonauts 2", "name": "Badge Collector", "description": "Earn every badge.", "type": "Base", "status": "Unlocked", "unlockedOn": "2026-11-25", "rarityPct": 37.0, "notes": null},
+    {"game": "Psychonauts 2", "name": "Figment Hunter", "description": "Sweep a level clean.", "type": "Base", "status": "Unlocked", "unlockedOn": "2026-11-28", "rarityPct": 16.4, "notes": null},
+    {"game": "Psychonauts 2", "name": "Lost Luggage", "description": "Reunite every bag with its tag.", "type": "Base", "status": "Locked", "unlockedOn": null, "rarityPct": 14.0, "notes": null},
+    {"game": "Psychonauts 2", "name": "Full Psi", "description": "Max out your rank.", "type": "Base", "status": "Locked", "unlockedOn": null, "rarityPct": 8.9, "notes": null}
   ],
+  "demoIcons": {
+    "Needle and Thread": "bell",
+    "Silk Weaver": "feather",
+    "Bellkeeper's Nod": "key",
+    "Moss Road": "leaf",
+    "Lantern in the Dark": "flame",
+    "Greymoor Wanderer": "compass",
+    "Clean Dance": "bolt",
+    "Threadbare": "heart",
+    "Deep Descent": "mountain",
+    "Gilded Claw": "gem",
+    "No Rest for the Weary": "shield",
+    "Pilgrim's End": "crown",
+    "First Night": "moon",
+    "Three Against the Dark": "shield",
+    "Lone Wanderer": "paw",
+    "Relic Hoarder": "gem",
+    "Ember Caller": "flame",
+    "Fog Walker": "compass",
+    "Nightlord Toppled": "skull",
+    "Iron Resolve": "heart",
+    "Every Relic": "crown",
+    "Rally the Party": "flag",
+    "Campaign Trail": "compass",
+    "Silver Tongue": "bell",
+    "Archetype Sampler": "dice",
+    "Road Trip Chef": "potion",
+    "Tower Climber": "mountain",
+    "Voice of the People": "star",
+    "Crown of the Realm": "crown",
+    "Campfire Friends": "flame",
+    "Silver Dice": "dice",
+    "Talked Your Way Out": "feather",
+    "Barrel Enthusiast": "bolt",
+    "Underground Explorer": "map",
+    "Loyal Companion": "heart",
+    "Moonrise Visitor": "moon",
+    "Natural Twenty": "dice",
+    "Curtain Call": "book",
+    "Night's First Step": "moon",
+    "Moon Silver": "gem",
+    "Herb Garden": "leaf",
+    "Cauldron Keeper": "potion",
+    "Boon Collector": "star",
+    "Perfect Omen": "eye",
+    "Surface Glimpse": "sun",
+    "Weapon Master": "sword",
+    "Past Midnight": "hourglass",
+    "Out the Door": "key",
+    "Chaos Gambler": "dice",
+    "Keepsake Shelf": "book",
+    "Best Boy": "paw",
+    "Heat Seeker": "flame",
+    "Mirror Polished": "eye",
+    "Fully Armed": "sword",
+    "Family Dinner": "heart",
+    "Home for Good": "crown",
+    "Opening Hand": "star",
+    "Joker Shelf": "book",
+    "Big Numbers": "rocket",
+    "Deck Sampler": "dice",
+    "Gold Stake Tour": "crown",
+    "Lucky Streak": "bolt",
+    "Every Last Card": "gem",
+    "Two of Us": "heart",
+    "Momentum Scholar": "rocket",
+    "Gel Happy": "potion",
+    "Quiet Chamber": "hourglass",
+    "Cube Loyalty": "shield",
+    "No Wrong Turns": "compass",
+    "Path Walker": "map",
+    "Card Sharp": "dice",
+    "Notice Board Regular": "flag",
+    "Monster Almanac": "book",
+    "Roof Horse": "paw",
+    "Road Gourmet": "potion",
+    "Grandmaster Gear": "shield",
+    "Every Contract": "sword",
+    "Mind Opened": "eye",
+    "Badge Collector": "star",
+    "Figment Hunter": "feather",
+    "Lost Luggage": "key",
+    "Full Psi": "sun"
+  },
   "lookup": [
-    {
-      "name": "Lies of P",
-      "status": "Pending",
-      "notes": "Looks like a soulslike take on Pinocchio."
-    },
-    {
-      "name": "Sea of Stars",
-      "status": "Filled",
-      "hltbMainMin": 1980,
-      "hltbExtraMin": 2520,
-      "hltbCompletionistMin": 3300,
-      "matchedAs": "Sea of Stars",
-      "matchPct": 100,
-      "notes": null
-    },
-    {
-      "name": "Pizza Tower",
-      "status": "Not Found",
-      "notes": "Maybe the title is spelled differently?"
-    },
-    {
-      "name": "Alan Wake 2",
-      "status": "Added",
-      "hltbMainMin": 840,
-      "hltbExtraMin": 1080,
-      "hltbCompletionistMin": 1440,
-      "matchedAs": "Alan Wake 2",
-      "matchPct": 100
-    }
+    {"name": "Lies of P", "status": "Pending", "notes": "Looks like a soulslike take on Pinocchio."},
+    {"name": "Sea of Stars", "status": "Filled", "hltbMainMin": 1980, "hltbExtraMin": 2520, "hltbCompletionistMin": 3300, "matchedAs": "Sea of Stars", "matchPct": 100, "notes": null},
+    {"name": "Pizza Tower", "status": "Not Found", "notes": "Maybe the title is spelled differently?"},
+    {"name": "Control", "status": "Added", "hltbMainMin": 690, "hltbExtraMin": 960, "hltbCompletionistMin": 1680, "matchedAs": "Control", "matchPct": 100}
   ],
   "demoExtras": {
-    "Halo Infinite": {
-      "ongoing": true
-    },
-    "Cyberpunk 2077": {
-      "price": {
-        "store": "Steam",
-        "priceMinor": 1499,
-        "regularMinor": 2999,
-        "currency": "GBP",
-        "history": [
-          {
-            "at": "2026-10-01",
-            "priceMinor": 2999
-          },
-          {
-            "at": "2026-10-20",
-            "priceMinor": 2999
-          },
-          {
-            "at": "2026-11-27",
-            "priceMinor": 1999
-          },
-          {
-            "at": "2026-12-10",
-            "priceMinor": 1499
-          }
-        ]
-      },
-      "priceTargetMinor": 1500,
-      "protondbTier": "gold",
-      "deckStatus": "verified",
-      "tags": [
-        "open-world",
-        "story"
-      ]
-    },
-    "Elden Ring": {
-      "price": {
-        "store": "Steam",
-        "priceMinor": 3999,
-        "regularMinor": 4999,
-        "currency": "GBP",
-        "history": [
-          {
-            "at": "2026-10-01",
-            "priceMinor": 4999
-          },
-          {
-            "at": "2026-11-27",
-            "priceMinor": 3999
-          },
-          {
-            "at": "2026-12-10",
-            "priceMinor": 3999
-          }
-        ]
-      },
-      "priceTargetMinor": 3000,
-      "protondbTier": "platinum",
-      "deckStatus": "playable",
-      "tags": [
-        "souls",
-        "open-world"
-      ]
-    },
-    "Hogwarts Legacy": {
-      "price": {
-        "store": "PlayStation Store",
-        "priceMinor": 2999,
-        "regularMinor": 4999,
-        "currency": "GBP",
-        "history": [
-          {
-            "at": "2026-10-05",
-            "priceMinor": 4999
-          },
-          {
-            "at": "2026-11-20",
-            "priceMinor": 3499
-          },
-          {
-            "at": "2026-12-08",
-            "priceMinor": 2999
-          }
-        ]
-      },
-      "priceTargetMinor": 2500,
-      "tags": [
-        "open-world"
-      ]
-    },
-    "Tunic": {
-      "price": {
-        "store": "Nintendo eShop",
-        "priceMinor": 2199,
-        "regularMinor": 2199,
-        "currency": "GBP",
-        "history": [
-          {
-            "at": "2026-10-01",
-            "priceMinor": 2199
-          },
-          {
-            "at": "2026-11-15",
-            "priceMinor": 2199
-          }
-        ]
-      },
-      "priceTargetMinor": 1500,
-      "tags": [
-        "cozy"
-      ]
-    },
-    "Cocoon": {
-      "price": {
-        "store": "Steam",
-        "priceMinor": 1999,
-        "regularMinor": 2399,
-        "currency": "GBP",
-        "history": [
-          {
-            "at": "2026-10-01",
-            "priceMinor": 2399
-          },
-          {
-            "at": "2026-11-27",
-            "priceMinor": 1999
-          }
-        ]
-      },
-      "priceTargetMinor": 1200,
-      "protondbTier": "platinum",
-      "deckStatus": "verified",
-      "tags": [
-        "short",
-        "puzzle"
-      ]
-    },
-    "Starfield": {
-      "price": {
-        "store": "Xbox Store",
-        "priceMinor": 3499,
-        "regularMinor": 6999,
-        "currency": "GBP",
-        "history": [
-          {
-            "at": "2026-10-01",
-            "priceMinor": 6999
-          },
-          {
-            "at": "2026-11-10",
-            "priceMinor": 4999
-          },
-          {
-            "at": "2026-12-01",
-            "priceMinor": 3499
-          }
-        ]
-      },
-      "priceTargetMinor": 2000,
-      "tags": [
-        "space"
-      ]
-    },
-    "The Witcher 4": {
-      "releaseDate": "2027-03-12",
-      "tags": [
-        "story",
-        "open-world"
-      ],
-      "protondbTier": "pending"
-    },
-    "Judas": {
-      "releaseDate": "2027-06-04",
-      "tags": [
-        "story"
-      ]
-    },
-    "Hades II": {
-      "protondbTier": "platinum",
-      "deckStatus": "verified",
-      "tags": [
-        "short-runs"
-      ]
-    },
-    "Outer Wilds": {
-      "protondbTier": "platinum",
-      "deckStatus": "verified",
-      "tags": [
-        "story",
-        "exploration"
-      ]
-    },
-    "Disco Elysium": {
-      "protondbTier": "gold",
-      "deckStatus": "playable",
-      "tags": [
-        "story"
-      ]
-    },
-    "Baldur's Gate 3": {
-      "protondbTier": "platinum",
-      "deckStatus": "verified",
-      "tags": [
-        "co-op",
-        "story"
-      ]
-    },
-    "Sekiro: Shadows Die Twice": {
-      "protondbTier": "gold",
-      "deckStatus": "playable",
-      "tags": [
-        "souls"
-      ]
-    },
-    "Return of the Obra Dinn": {
-      "protondbTier": "gold",
-      "deckStatus": "playable",
-      "tags": [
-        "short",
-        "puzzle"
-      ]
-    },
-    "Elden Ring Nightreign": {
-      "protondbTier": "gold",
-      "deckStatus": "playable",
-      "releaseDate": "2025-05-30",
-      "tags": [
-        "co-op",
-        "souls"
-      ],
-      "steamPlaytimeMin": 1290
-    },
-    "Portal 2": {
-      "protondbTier": "platinum",
-      "deckStatus": "verified",
-      "tags": [
-        "co-op",
-        "puzzle"
-      ]
-    },
-    "Cuphead": {
-      "protondbTier": "platinum",
-      "deckStatus": "verified",
-      "tags": [
-        "boss-rush"
-      ]
-    },
-    "Hades": {
-      "protondbTier": "platinum",
-      "deckStatus": "verified",
-      "tags": [
-        "roguelike"
-      ]
-    }
+    "Cyberpunk 2077": {"price": {"store": "Steam", "priceMinor": 1499, "regularMinor": 2999, "currency": "GBP", "history": [{"at": "2026-10-01", "priceMinor": 2999}, {"at": "2026-10-20", "priceMinor": 2999}, {"at": "2026-11-27", "priceMinor": 1999}, {"at": "2026-12-10", "priceMinor": 1499}]}, "priceTargetMinor": 1500, "protondbTier": "gold", "deckStatus": "verified", "tags": ["open-world", "story"]},
+    "Elden Ring": {"price": {"store": "Steam", "priceMinor": 3999, "regularMinor": 4999, "currency": "GBP", "history": [{"at": "2026-06-28", "priceMinor": 2999}, {"at": "2026-07-18", "priceMinor": 4999}, {"at": "2026-10-01", "priceMinor": 4999}, {"at": "2026-11-27", "priceMinor": 3999}]}, "priceTargetMinor": 3000, "protondbTier": "platinum", "deckStatus": "playable", "tags": ["souls", "open-world"]},
+    "Hogwarts Legacy": {"price": {"store": "PlayStation Store", "priceMinor": 2999, "regularMinor": 4999, "currency": "GBP", "history": [{"at": "2026-10-05", "priceMinor": 4999}, {"at": "2026-11-20", "priceMinor": 3499}, {"at": "2026-12-08", "priceMinor": 2999}]}, "priceTargetMinor": 2500, "tags": ["open-world"]},
+    "Tunic": {"price": {"store": "Nintendo eShop", "priceMinor": 2199, "regularMinor": 2199, "currency": "GBP", "history": [{"at": "2026-06-08", "priceMinor": 1319}, {"at": "2026-06-23", "priceMinor": 2199}, {"at": "2026-10-01", "priceMinor": 2199}, {"at": "2026-11-15", "priceMinor": 2199}]}, "priceTargetMinor": 1500, "tags": ["cozy"]},
+    "Cocoon": {"price": {"store": "Steam", "priceMinor": 1999, "regularMinor": 2399, "currency": "GBP", "history": [{"at": "2026-07-18", "priceMinor": 1439}, {"at": "2026-08-07", "priceMinor": 2399}, {"at": "2026-10-01", "priceMinor": 2399}, {"at": "2026-11-27", "priceMinor": 1999}]}, "priceTargetMinor": 1500, "protondbTier": "platinum", "deckStatus": "verified", "tags": ["short", "puzzle"]},
+    "Starfield": {"price": {"store": "Xbox Store", "priceMinor": 3499, "regularMinor": 6999, "currency": "GBP", "history": [{"at": "2026-10-01", "priceMinor": 6999}, {"at": "2026-10-16", "priceMinor": 3399}, {"at": "2026-10-31", "priceMinor": 6999}, {"at": "2026-11-10", "priceMinor": 4999}, {"at": "2026-12-01", "priceMinor": 3499}]}, "priceTargetMinor": 2000, "tags": ["space"]},
+    "Kingdom Come: Deliverance II": {"price": {"store": "Steam", "priceMinor": 3599, "regularMinor": 5499, "currency": "GBP", "history": [{"at": "2026-09-16", "priceMinor": 5499}, {"at": "2026-10-28", "priceMinor": 3499}, {"at": "2026-11-11", "priceMinor": 5499}, {"at": "2026-12-09", "priceMinor": 3599}]}, "tags": ["story", "open-world"]},
+    "Clair Obscur: Expedition 33": {"price": {"store": "Steam", "priceMinor": 3599, "regularMinor": 4499, "currency": "GBP", "history": [{"at": "2026-08-17", "priceMinor": 4499}, {"at": "2026-10-16", "priceMinor": 3899}, {"at": "2026-11-15", "priceMinor": 4499}, {"at": "2026-12-11", "priceMinor": 3599}]}, "priceTargetMinor": 3600, "tags": ["story"]},
+    "Split Fiction": {"price": {"store": "Xbox Store", "priceMinor": 4499, "regularMinor": 4499, "currency": "GBP", "history": [{"at": "2026-07-28", "priceMinor": 4499}, {"at": "2026-09-26", "priceMinor": 3149}, {"at": "2026-10-10", "priceMinor": 4499}, {"at": "2026-11-25", "priceMinor": 4499}]}, "priceTargetMinor": 3200, "tags": ["co-op"]},
+    "Monster Hunter Wilds": {"price": {"store": "Steam", "priceMinor": 2999, "regularMinor": 5999, "currency": "GBP", "history": [{"at": "2026-09-06", "priceMinor": 5999}, {"at": "2026-10-21", "priceMinor": 3999}, {"at": "2026-11-05", "priceMinor": 5999}, {"at": "2026-12-12", "priceMinor": 2999}]}},
+    "Judas": {"releaseDate": "2027-06-04", "tags": ["story"]},
+    "Fable": {"releaseDate": "2027-03-12", "tags": ["story", "open-world"]},
+    "Hades II": {"protondbTier": "platinum", "deckStatus": "verified", "tags": ["short-runs"], "goingFor": ["Surface Glimpse"], "sessions": [["2026-11-10", 70], ["2026-11-12", 90], ["2026-11-15", 75], ["2026-11-17", 45], ["2026-12-08", 90], ["2026-12-15", 40]]},
+    "Outer Wilds": {"protondbTier": "platinum", "deckStatus": "verified", "tags": ["story", "exploration"]},
+    "Disco Elysium": {"protondbTier": "gold", "deckStatus": "playable", "tags": ["story"]},
+    "Baldur's Gate 3": {"protondbTier": "platinum", "deckStatus": "verified", "tags": ["co-op", "story"], "goingFor": ["Natural Twenty"], "sessions": [["2026-10-26", 50], ["2026-10-27", 40], ["2026-10-29", 55], ["2026-10-30", 30], ["2026-11-01", 65], ["2026-11-03", 60], ["2026-11-05", 85], ["2026-11-08", 45], ["2026-11-09", 45], ["2026-11-11", 75], ["2026-11-14", 95], ["2026-11-16", 95], ["2026-12-06", 70]]},
+    "Sekiro: Shadows Die Twice": {"protondbTier": "gold", "deckStatus": "playable", "tags": ["souls"]},
+    "Return of the Obra Dinn": {"protondbTier": "gold", "deckStatus": "playable", "tags": ["short", "puzzle"]},
+    "Elden Ring Nightreign": {"protondbTier": "gold", "deckStatus": "playable", "tags": ["co-op", "souls"], "releaseDate": "2025-05-30", "steamPlaytimeMin": 1290, "goingFor": ["Nightlord Toppled", "Iron Resolve"], "sessions": [["2026-11-29", 60], ["2026-12-12", 95], ["2026-12-14", 45]]},
+    "Portal 2": {"protondbTier": "platinum", "deckStatus": "verified", "tags": ["co-op", "puzzle"]},
+    "Cuphead": {"protondbTier": "platinum", "deckStatus": "verified", "tags": ["boss-rush"]},
+    "Hades": {"protondbTier": "platinum", "deckStatus": "verified", "tags": ["roguelike"]},
+    "Animal Well": {"protondbTier": "platinum", "deckStatus": "verified", "tags": ["short", "puzzle"]},
+    "Dredge": {"protondbTier": "platinum", "deckStatus": "verified", "tags": ["cozy"]},
+    "Control": {"protondbTier": "platinum", "deckStatus": "playable", "tags": ["story"]},
+    "Inscryption": {"protondbTier": "platinum", "deckStatus": "verified", "tags": ["story"]},
+    "The Witcher 3: Wild Hunt": {"protondbTier": "platinum", "deckStatus": "verified", "tags": ["story", "open-world"]},
+    "It Takes Two": {"tags": ["co-op"]},
+    "Stardew Valley": {"tags": ["cozy"]},
+    "Celeste": {"tags": ["short"]},
+    "Stray": {"tags": ["short", "cozy"]},
+    "Red Dead Redemption 2": {"tags": ["open-world", "story"]},
+    "Halo Infinite": {"ongoing": true},
+    "Hollow Knight: Silksong": {"goingFor": ["Clean Dance", "Deep Descent", "Gilded Claw", "No Rest for the Weary"], "sessions": [["2026-12-01", 50], ["2026-12-03", 150], ["2026-12-05", 110], ["2026-12-07", 120], ["2026-12-09", 140], ["2026-12-13", 130], ["2026-12-14", 75], ["2026-12-15", 90]]},
+    "Balatro": {"goingFor": ["Every Last Card"], "sessions": [["2026-10-22", 45], ["2026-10-23", 60], ["2026-10-25", 35]]},
+    "Metaphor: ReFantazio": {"sessions": [["2026-11-02", 45], ["2026-11-04", 95], ["2026-11-05", 45], ["2026-11-09", 65], ["2026-11-11", 45], ["2026-11-14", 45], ["2026-11-17", 85], ["2026-12-10", 75]]},
+    "Psychonauts 2": {"sessions": [["2026-11-19", 35], ["2026-11-20", 50], ["2026-11-22", 40], ["2026-11-23", 55], ["2026-11-24", 30], ["2026-11-26", 65], ["2026-11-27", 45], ["2026-11-30", 35], ["2026-12-02", 80]]},
+    "Inside": {"sessions": [["2026-11-07", 80], ["2026-11-08", 105]]}
   }
 }
