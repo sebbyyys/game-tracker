@@ -36,7 +36,9 @@ keyed by exact game title (the seed schema ignores unknown keys). Every field is
 ```
 
 Bump `DEMO_SEED_VERSION` in `apps/demo/src/seed.ts` whenever this file, `demoExtras` handling or the covers
-change; visitors with an older demo in their browser then get it wiped and re-seeded on their next visit.
+change; visitors with an older demo in their browser then get it wiped and re-seeded on their next visit. The same
+happens to a demo seeded 7 or more days ago (`STALE_DAYS` in `worker.ts`), so its dates stay current; edits made in it
+are lost, and the notice bar says it started over.
 
 ## Covers
 

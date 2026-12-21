@@ -62,6 +62,17 @@ const pictureProblems = (page: Page) =>
     };
   });
 
+const UPDATED = "The demo was updated, so it started over.";
+const REFRESHED = "The demo started over with fresh dates.";
+
+/** The demo's own test hook: pretend this browser was seeded `ago` days ago (null: before the day was stored). */
+const setSeedDay = (page: Page, ago: number | null) =>
+  page.evaluate((n) => {
+    const day = new Date();
+    day.setDate(day.getDate() - (n ?? 0));
+    return fetch(document.baseURI + "api/demo/seed-day", { method: "PUT", headers: { "x-gt-client": "web", "content-type": "application/json" }, body: JSON.stringify({ day: n === null ? null : day.toLocaleDateString("en-CA") }) });
+  }, ago);
+
 /** Add time lives in the game drawer now: open the first Now playing game from the dashboard and log 30m. */
 async function addThirtyFromDrawer(page: Page) {
   // Classic shows the Now playing band, Midnight the Continue playing panel with a Details button.
@@ -222,7 +233,7 @@ test("a demo seeded by an older version starts over once, with a notice, and the
   const seen = watch(page, context);
   await page.goto("");
   await ready(page);
-  await expect(page.getByText("The demo was updated, so it started over.")).toBeHidden();
+  await expect(page.getByText(UPDATED)).toBeHidden();
   const before = await sessionMinutes(page);
   await addThirtyFromDrawer(page);
   await expect.poll(() => sessionMinutes(page)).toBe(before + 30);
@@ -231,18 +242,64 @@ test("a demo seeded by an older version starts over once, with a notice, and the
   await page.evaluate(() => fetch(document.baseURI + "api/demo/seed-version", { method: "PUT", headers: { "x-gt-client": "web", "content-type": "application/json" }, body: JSON.stringify({ version: "old" }) }));
   await page.reload();
   await ready(page);
-  await expect(page.getByText("The demo was updated, so it started over.")).toBeVisible();
-  expect(await sessionMinutes(page)).toBe(before); // back to the fresh seed
+  expect(await sessionMinutes(page)).toBe(before); // back to the fresh seed (answered once the demo has started)
+  await expect(page.getByText(UPDATED)).toBeVisible();
   await nav(page, /^Backlog/);
   await expect
     .poll(() => page.evaluate(() => [...document.querySelectorAll<HTMLImageElement>("img[src*='covers/']")].filter((i) => i.naturalWidth > 0).length), { timeout: 15_000 })
     .toBeGreaterThanOrEqual(5);
-  await expect(page.getByText("The demo was updated, so it started over.")).toBeHidden({ timeout: 10_000 }); // fades after a few seconds
+  await expect(page.getByText(UPDATED)).toBeHidden({ timeout: 15_000 }); // fades after ten seconds
 
   // The next visit is current: no second wipe, no notice.
   await page.reload();
   await ready(page);
-  await expect(page.getByText("The demo was updated, so it started over.")).toBeHidden();
+  await expect(page.getByText(UPDATED)).toBeHidden();
+  expect(seen.errors).toEqual([]);
+  expect(seen.external).toEqual([]);
+});
+
+for (const [name, ago] of [["seeded 8 days ago", 8], ["with no stored seed day", null]] as const) {
+  test(`a demo ${name} starts over with fresh dates`, async ({ page, context }) => {
+    const seen = watch(page, context);
+    await page.goto("");
+    await ready(page);
+    const before = await sessionMinutes(page);
+    await addThirtyFromDrawer(page);
+    await expect.poll(() => sessionMinutes(page)).toBe(before + 30);
+    // The second case also dismissed the bar earlier: the notice still shows, then the bar goes away again.
+    if (ago === null) await page.getByRole("button", { name: "Dismiss demo notice" }).click();
+
+    await setSeedDay(page, ago);
+    await page.reload();
+    await ready(page);
+    expect(await sessionMinutes(page)).toBe(before); // back to the fresh seed (answered once the demo has started)
+    await expect(page.getByText(REFRESHED)).toBeVisible();
+    if (ago === null) await expect(page.getByRole("button", { name: "Show demo notice" })).toBeVisible({ timeout: 15_000 });
+
+    // Once is enough: the next visit leaves it alone.
+    await page.reload();
+    await ready(page);
+    expect(await sessionMinutes(page)).toBe(before); // answered, so the demo has finished starting
+    await expect(page.getByText(REFRESHED)).toBeHidden();
+    expect(seen.errors).toEqual([]);
+    expect(seen.external).toEqual([]);
+  });
+}
+
+test("a demo seeded 2 days ago keeps what the visitor changed", async ({ page, context }) => {
+  const seen = watch(page, context);
+  await page.goto("");
+  await ready(page);
+  const before = await sessionMinutes(page);
+  await addThirtyFromDrawer(page);
+  await expect.poll(() => sessionMinutes(page)).toBe(before + 30);
+
+  await setSeedDay(page, 2);
+  await page.reload();
+  await ready(page);
+  expect(await sessionMinutes(page)).toBe(before + 30);
+  await expect(page.getByText(REFRESHED)).toBeHidden();
+  await expect(page.getByText(UPDATED)).toBeHidden();
   expect(seen.errors).toEqual([]);
   expect(seen.external).toEqual([]);
 });

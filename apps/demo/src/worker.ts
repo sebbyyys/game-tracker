@@ -9,7 +9,7 @@ import * as schema from "../../server/src/db/schema.ts";
 import { ensureUsers } from "../../server/src/auth/users.ts";
 import { loadEnv } from "../../server/src/env.ts";
 import { runMigrations } from "./migrate.ts";
-import { NOT_IN_DEMO, type FromWorker, type ToWorker } from "./protocol.ts";
+import { NOT_IN_DEMO, type FromWorker, type Restart, type ToWorker } from "./protocol.ts";
 import { DEMO_SEED_VERSION, seedDemoIfEmpty } from "./seed.ts";
 
 /**
@@ -85,31 +85,38 @@ async function openDatabase(): Promise<{ client: PGlite; persistent: boolean }> 
   return { client, persistent: false };
 }
 
-async function setSeedVersion(client: PGlite, version: string) {
-  await client.query(`insert into demo_meta (key, value) values ('seed_version', $1) on conflict (key) do update set value = excluded.value`, [version]);
+const CREATE_DEMO_META = `create table if not exists demo_meta (key text primary key, value text not null)`;
+
+async function setDemoMeta(client: PGlite, key: "seed_version" | "seed_day", value: string) {
+  await client.query(`insert into demo_meta (key, value) values ($1, $2) on conflict (key) do update set value = excluded.value`, [key, value]);
 }
+
+/** A demo seeded this many days ago starts over, so that its current week is never empty. */
+const STALE_DAYS = 7;
 
 /**
  * Seeds an empty database, and starts over (drops every table, migrates and seeds again) when the stored data came
- * from another seed version. A database from before versions existed has no stored version, so it counts as outdated.
- * The new version is stored in the same pass, so this happens once per version and cannot loop. Returns true if it
- * started over.
+ * from another seed version, or was seeded STALE_DAYS or more ago. A database with no stored version or day is from
+ * before they existed, so it counts as outdated. Both are stored with each fresh seed, so this cannot loop.
  */
-async function ensureSeedVersion(client: PGlite, db: Db, tz: string): Promise<boolean> {
-  await client.exec(`create table if not exists demo_meta (key text primary key, value text not null)`);
+async function ensureSeed(client: PGlite, db: Db, tz: string): Promise<Restart> {
+  await client.exec(CREATE_DEMO_META);
   const seeded = (await client.query(`select 1 from meta where key = 'demo_seeded'`)).rows.length > 0;
-  const stored = (await client.query<{ value: string }>(`select value from demo_meta where key = 'seed_version'`)).rows[0]?.value;
-  if (seeded && stored !== DEMO_SEED_VERSION) {
+  const rows = (await client.query<{ key: string; value: string }>(`select key, value from demo_meta`)).rows;
+  const stored = Object.fromEntries(rows.map((r) => [r.key, r.value]));
+  const today = todayIn(tz);
+  const age = (Date.parse(today) - Date.parse(stored.seed_day ?? "")) / 86_400_000; // NaN without a stored day
+  const restart: Restart = !seeded ? null : stored.seed_version !== DEMO_SEED_VERSION ? "version" : age < STALE_DAYS ? null : "age";
+  if (restart) {
     await client.exec(`drop schema public cascade; create schema public;`);
-    await client.exec(`create table demo_meta (key text primary key, value text not null)`);
+    await client.exec(CREATE_DEMO_META);
     await runMigrations(client);
-    await seedDemoIfEmpty(db, tz);
-    await setSeedVersion(client, DEMO_SEED_VERSION);
-    return true;
   }
-  await seedDemoIfEmpty(db, tz);
-  if (stored !== DEMO_SEED_VERSION) await setSeedVersion(client, DEMO_SEED_VERSION);
-  return false;
+  if (await seedDemoIfEmpty(db, tz)) {
+    await setDemoMeta(client, "seed_version", DEMO_SEED_VERSION);
+    await setDemoMeta(client, "seed_day", today);
+  }
+  return restart;
 }
 
 async function start() {
@@ -118,7 +125,7 @@ async function start() {
   const env = loadEnv({ DATABASE_URL: "pglite://memory", AUTH_MODE: "none", ENRICH: "off", TZ: tz, DATA_DIR: "/data" } as unknown as NodeJS.ProcessEnv);
   const db = drizzle(client, { schema }) as unknown as Db;
   await runMigrations(client);
-  const updated = await ensureSeedVersion(client, db, tz);
+  const restarted = await ensureSeed(client, db, tz);
   // The profile shows a made-up demo person (their own edits are kept).
   await ensureUsers(db, env);
   await client.query(`update users set display_name = 'Demo player', username = 'demo', username_key = 'demo', avatar_path = 'demo' where id = (select min(id) from users) and display_name = 'Player' and username = 'admin'`);
@@ -140,18 +147,24 @@ async function start() {
     const text = await c.res.clone().text();
     if (text.includes("/api/profile/avatar?")) c.res = new Response(text.replace(/"\/api\/profile\/avatar\?v=\d+"/g, '"art/avatar.svg"'), c.res);
   });
-  // Used by the e2e test to pretend this browser holds an older seed (nothing else calls it).
+  // Used by the e2e test to pretend this browser holds an older seed (nothing else calls these two).
   app.put("/api/demo/seed-version", async (c) => {
-    await setSeedVersion(client, String((await c.req.json<{ version: string }>()).version));
+    await setDemoMeta(client, "seed_version", String((await c.req.json<{ version: string }>()).version));
+    return c.json({ ok: true });
+  });
+  app.put("/api/demo/seed-day", async (c) => {
+    const { day } = await c.req.json<{ day: string | null }>(); // null: as in a demo from before the day was stored
+    if (day === null) await client.query(`delete from demo_meta where key = 'seed_day'`);
+    else await setDemoMeta(client, "seed_day", day);
     return c.json({ ok: true });
   });
   app.route("/", api as unknown as Hono);
-  return { app, client, persistent, updated };
+  return { app, client, persistent, restarted };
 }
 
 const booting = start().then(
   (s) => {
-    send({ type: "ready", persistent: s.persistent, updated: s.updated });
+    send({ type: "ready", persistent: s.persistent, restarted: s.restarted });
     return s;
   },
   (e: unknown) => {
