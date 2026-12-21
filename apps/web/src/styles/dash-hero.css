@@ -4,6 +4,8 @@
 .dh-hero { --mood: var(--h-play); --deep: var(--panel); isolation: isolate; display: flex; align-items: flex-end; gap: var(--s-4); padding: var(--s-6) var(--s-5) var(--s-5); min-height: 250px; }
 .dh-bg { position: absolute !important; inset: -24px; width: auto !important; z-index: -3; pointer-events: none; filter: blur(22px) saturate(1.15); opacity: .75; }
 .dh-bg[data-art="none"] { display: none; }
+/* Hero art carries no lettering, so it can stay recognisable behind the title; a header fallback keeps the heavy blur over its logo. */
+.dh-bg[data-art="hero"] { filter: blur(4px) saturate(1.15); opacity: .95; }
 .dh-bg img { width: 100%; height: 100%; object-fit: cover; object-position: center 25%; }
 .dh-hero::before { content: ""; position: absolute; inset: 0; z-index: -2; pointer-events: none; background: radial-gradient(120% 140% at 0% 100%, color-mix(in srgb, var(--mood) 30%, transparent), transparent 60%), linear-gradient(90deg, color-mix(in srgb, var(--panel) 92%, transparent) 0%, color-mix(in srgb, var(--panel) 70%, transparent) 55%, color-mix(in srgb, var(--panel) 40%, transparent) 100%); }
 .dh-hero::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(0deg, color-mix(in srgb, var(--panel) 65%, transparent), transparent 55%); }
