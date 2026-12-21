@@ -116,7 +116,7 @@ export function whyRefused(env: Pick<Env, "OIDC_ALLOWED_EMAILS" | "OIDC_ALLOWED_
   const groups = env.OIDC_ALLOWED_GROUPS;
   if (emails.length === 0 && groups.length === 0) return "neither OIDC_ALLOWED_EMAILS nor OIDC_ALLOWED_GROUPS is set";
   const email = claimEmail(c);
-  if (email && c.email_verified !== false && emails.includes(email)) return null;
+  if (email && c.email_verified === true && emails.includes(email)) return null;
   if (claimGroups(c).some((g) => groups.includes(g))) return null;
   return `${email ?? "this account"} is in neither the allowed emails nor the allowed groups`;
 }

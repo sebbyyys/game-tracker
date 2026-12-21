@@ -322,7 +322,9 @@ describe("oidc config", () => {
   it("whyRefused wants an allow-list and matches emails case-insensitively", () => {
     const e = (emails: string[], groups: string[]) => ({ OIDC_ALLOWED_EMAILS: emails, OIDC_ALLOWED_GROUPS: groups });
     expect(whyRefused(e([], []), { sub: "a", email: "a@b.c" })).toMatch(/neither/);
-    expect(whyRefused(e(["A@B.c"], []), { sub: "a", email: "a@b.C" })).toBeNull();
+    expect(whyRefused(e(["A@B.c"], []), { sub: "a", email: "a@b.C", email_verified: true })).toBeNull();
+    expect(whyRefused(e(["a@b.c"], []), { sub: "a", email: "a@b.c" })).not.toBeNull();
+    expect(whyRefused(e(["a@b.c"], []), { sub: "a", email: "a@b.c", email_verified: false })).not.toBeNull();
     expect(whyRefused(e([], ["g"]), { sub: "a", groups: ["x", "g"] })).toBeNull();
     expect(whyRefused(e([], ["g"]), { sub: "a", groups: "g" })).toBeNull();
     expect(whyRefused(e(["a@b.c"], []), { sub: "a", email: "x@b.c" })).not.toBeNull();
