@@ -9,18 +9,6 @@ import type { Db } from "../db/client.ts";
 import { notifications } from "../db/schema.ts";
 
 export type NotificationKind = "price_drop" | "release" | "test" | "backup" | "stale" | "digest";
-/**
- * The inbox table's CHECK constraint (migration 0008) only lists the first four kinds, and new kinds need a migration, so
- * 'stale' and 'digest' are stored under the closest old kind until one widens it. The bell doesn't read the kind.
- */
-const STORED_KIND: Record<NotificationKind, "price_drop" | "release" | "test" | "backup"> = {
-  price_drop: "price_drop",
-  release: "release",
-  test: "test",
-  backup: "backup",
-  stale: "release",
-  digest: "test",
-};
 export type Channel = "ntfy" | "discord";
 
 export interface NotifyInput {
@@ -214,7 +202,7 @@ export class Notifier {
     try {
       const [row] = await this.o.db
         .insert(notifications)
-        .values({ kind: STORED_KIND[n.kind], gameId: n.gameId ?? null, title: n.title, body: n.body, url: n.url ?? null, channels: sent })
+        .values({ kind: n.kind, gameId: n.gameId ?? null, title: n.title, body: n.body, url: n.url ?? null, channels: sent })
         .returning({ id: notifications.id });
       id = row!.id;
       await this.prune();

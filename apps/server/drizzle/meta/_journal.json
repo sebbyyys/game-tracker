@@ -162,6 +162,13 @@
       "when": 1797862702480,
       "tag": "0022_totp",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797862702481,
+      "tag": "0024_notify_kinds",
+      "breakpoints": true
     }
   ]
 }

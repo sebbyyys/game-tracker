@@ -104,7 +104,7 @@ describe("sendStaleNudges", () => {
     expect(await sendStaleNudges(t.db, t.notifier, "2026-12-15")).toBe(1);
     expect(await sendStaleNudges(t.db, t.notifier, "2026-12-16")).toBe(0);
     const [row] = await t.db.select().from(notifications);
-    expect(row).toMatchObject({ title: "Still playing Hades?", body: "Last played 14 days ago.", url: `/playing?game=${id}` });
+    expect(row).toMatchObject({ kind: "stale", title: "Still playing Hades?", body: "Last played 14 days ago.", url: `/playing?game=${id}` });
     await saveSettings(t.db, { notify: { stale: false } }, "ui");
     expect(await sendStaleNudges(t.db, t.notifier, "2027-02-01")).toBe(0);
   });
@@ -155,7 +155,7 @@ describe("POST /api/notifications/test-digest", () => {
     expect(res.status).toBe(200);
     expect(((await res.json()) as { result: { sent: string[] } }).result.sent).toEqual(["ntfy"]);
     const [row] = await t.db.select().from(notifications);
-    expect(row!.title).toBe("Your week in games");
+    expect(row).toMatchObject({ kind: "digest", title: "Your week in games" });
     expect(t.calls).toEqual(["https://ntfy.example/t"]);
   });
 });
