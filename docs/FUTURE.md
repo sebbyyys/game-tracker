@@ -11,7 +11,6 @@ Ideas parked for later. Sizes: S (under an hour), M (a few hours), L (a day or m
 
 ## Insights
 - Wrapped per run: replays this year, longest run, most-shelved game, fastest vs HowLongToBeat (M)
-- Backlog forecast: clear date at current pace, and what fits this month (M)
 
 ## Achievements
 - RetroAchievements sync (official API, free key) (M)

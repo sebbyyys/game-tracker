@@ -92,6 +92,12 @@ html[data-style="midnight"] .cal-title { font-stretch: normal; letter-spacing: -
 [data-theme="light"] .cal-wk-chip:hover, [data-theme="light"] .cal-chip:hover { filter: brightness(.96); }
 .cal-wk-chip:focus-visible, .cal-chip:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .cal-more { font-size: var(--fs-xs); font-weight: 560; color: var(--text2); padding-left: 6px; }
+/* Weekly hours goal: a tick on weeks that reached it, "of 10h" under this week's total. */
+.cal-wk-chip.goal { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.cal-wk-of { font-size: var(--fs-2xs); font-weight: 500; }
+.cal-goal { margin: var(--s-3) 0 0; padding: 0 var(--s-1); color: var(--text3); font-size: var(--fs-xs); }
+.cal-goal-wide svg.i { display: inline-block; vertical-align: -3px; margin-right: 2px; color: var(--text2); }
+.cal-goal-phone { display: none; }
 .cal-dots { display: none; }
 
 /* ── Week ── */
@@ -162,6 +168,8 @@ html[data-style="midnight"] .cal-big { font-stretch: normal; letter-spacing: -.0
   .cal-head span { padding: 0; text-align: center; font-size: var(--fs-2xs); }
   .cal-head, .cal-week { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
   .cal-wk-h, .cal-week > .cal-gc:last-child { display: none; }
+  .cal-goal-wide { display: none; }
+  .cal-goal-phone { display: inline; }
   .cal-month { gap: 3px; }
   .cal-cell { min-height: 50px; padding: 6px 2px 5px; grid-template: "num" auto "dots" 1fr / 1fr; justify-items: center; gap: 2px; border-radius: var(--r-sm); }
   .cal-hrs, .cal-chips { display: none; }

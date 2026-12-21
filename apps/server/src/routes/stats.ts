@@ -1,5 +1,5 @@
 import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
-import { backlogRow, chartsSessionsFrom, completedRow, computeCharts, computeDashboard, computeExtraGoals, goalsSessionsFrom, rankPicks, rankWhatNext, type Game } from "@gt/core";
+import { backlogRow, chartsSessionsFrom, completedRow, computeCharts, computeDashboard, computeExtraGoals, rankPicks, rankWhatNext, recentPace, type Game } from "@gt/core";
 import type { AppEnv } from "../http/context.ts";
 import { viewGame, BacklogViewModel, CompletedViewModel, DashboardModel, PlayingViewModel } from "../http/models.ts";
 import { errorResponses, IsoDate, json } from "../http/schemas.ts";
@@ -169,10 +169,10 @@ export function registerStatsRoutes(app: OpenAPIHono<AppEnv>) {
       const day = q.today ?? today();
       const dash = computeDashboard(data, effective, day);
       const g = settings.goals;
-      const hourGoal = g?.weekHours != null || g?.monthHours != null;
-      const sessions = hourGoal ? await listSessions(db, { from: goalsSessionsFrom(day) }) : [];
+      const sessions = await listSessions(db);
       const extraGoals = computeExtraGoals(data, sessions, g, day);
-      return c.json(extraGoals.length ? { ...dash, extraGoals } : dash, 200);
+      const pace = recentPace(sessions, day, settings.hoursPerWeek);
+      return c.json(extraGoals.length ? { ...dash, pace, extraGoals } : { ...dash, pace }, 200);
     },
   );
 

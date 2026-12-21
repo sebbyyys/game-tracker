@@ -10,7 +10,7 @@
 .upn-t:focus-visible { outline: 2px solid var(--accent, currentColor); outline-offset: 2px; border-radius: 4px; }
 .upn-why { font-size: var(--fs-xs); color: var(--text3); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .upn-play { flex: none; color: var(--h-play); }
-@media (max-width: 760px) { .upn { padding: 0 var(--gutter); } .upn-list { grid-auto-columns: min(78%, 280px); } }
+@media (max-width: 760px) { .upn-list { grid-auto-columns: min(78%, 280px); } }
 
 /* Backlog: saved view chips */
 .sv-chips { display: flex; flex-wrap: wrap; gap: var(--s-2); margin: calc(var(--s-2) * -1) 0 var(--s-3); }
@@ -21,4 +21,4 @@
 .sv-x svg.i { width: 12px; height: 12px; }
 .sv-apply:hover, .sv-x:hover { color: var(--text); background: var(--hover, color-mix(in srgb, currentColor 8%, transparent)); }
 .sv-apply:focus-visible, .sv-x:focus-visible { outline: 2px solid var(--accent, currentColor); outline-offset: -2px; }
-@media (max-width: 760px) { .sv-chips { padding: 0 var(--gutter); flex-wrap: nowrap; overflow-x: auto; } .sv-chip { flex: none; } }
+@media (max-width: 760px) { .sv-chips { padding: 0 var(--gutter); flex-wrap: nowrap; overflow-x: auto; } .bl-table .sv-chips { padding-inline: 0; } .sv-chip { flex: none; } }
