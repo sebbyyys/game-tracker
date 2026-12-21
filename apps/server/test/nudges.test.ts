@@ -72,6 +72,14 @@ describe("buildDigest", () => {
       "- 1 game gone stale in Now playing.",
     ]);
   });
+  it("sets an unfinished week against the same days of the week before", () => {
+    const before = [{ playedOn: "2026-12-07", minutes: 60, gameId: 1, title: "Hades" }, { playedOn: "2026-12-12", minutes: 600, gameId: 1, title: "Hades" }];
+    const soFar = (ref: string, sessions = before) => buildDigest({ ref, sessions, unlocks: [], finished: [], priceDrops: 0, staleCount: 0 }).body.split("\n")[0];
+    expect(soFar("2026-12-14")).toBe("- Nothing logged yet this week. The week before: 11h 00m.");
+    expect(soFar("2026-12-15", [...before, { playedOn: "2026-12-14", minutes: 90, gameId: 1, title: "Hades" }])).toBe("- Played 1h 30m, 0h 30m more than by this point the week before (1h 00m).");
+    // A finished week (Sunday) is compared whole, as before.
+    expect(soFar("2026-12-20")).toBe("- Played 0h 00m, 11h 00m less than the week before (11h 00m).");
+  });
   it("is short on a quiet week", () => {
     expect(buildDigest({ ref: "2026-12-20", sessions: [], unlocks: [], finished: [], priceDrops: 0, staleCount: 0 }).body).toBe("- No play logged this week or the week before.");
   });
