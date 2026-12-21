@@ -1,0 +1,46 @@
+/* Calendar: the Played / Releases switch and the Releases view. Tokens only. */
+.cal-show { margin-left: 0; }
+
+.rel { display: grid; gap: var(--gap); max-width: 880px; min-width: 0; }
+.rel-none { margin: 0; color: var(--text2); font-size: var(--fs-ui); }
+.rel-list { list-style: none; margin: 0 calc(-1 * var(--s-2)); padding: 0; }
+.rel-row { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--s-4); padding: var(--s-3) var(--s-2); border-radius: var(--r-sm); }
+.rel-row + .rel-row { margin-top: var(--s-1); }
+.rel-row:hover { background: var(--hover); }
+.rel-row.soon { background: var(--inset); }
+.rel-row.soon:hover { background: var(--inset2); }
+.rel-text { min-width: 0; }
+.rel-text p { margin: 2px 0 0; color: var(--text2); font-size: var(--fs-ui); }
+/* The title is the button; its hit area covers the whole row. */
+.rel-title { display: block; max-width: 100%; border: 0; background: none; padding: 0; color: var(--text); font: inherit; font-weight: 600; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.rel-title::after { content: ""; position: absolute; inset: 0; }
+.rel-title:focus-visible { outline: none; }
+.rel-row:has(.rel-title:focus-visible) { outline: 2px solid var(--focus); outline-offset: -2px; }
+.rel-when { text-align: right; }
+.rel-when b { display: block; font-weight: 600; }
+.rel-when span { color: var(--text2); font-size: var(--fs-ui); }
+.rel-row.soon .rel-when span { color: var(--text); font-weight: 600; }
+.rel-row.soon .rel-when span::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--h-wish); }
+
+/* Out recently: a panel whose whole heading row opens it. The extra .rel beats Midnight's panel padding and heading margin. */
+.rel .pn.rel-recent { padding: 0; overflow: hidden; }
+.rel .rel-recent > summary { margin: 0; min-height: 56px; padding: var(--s-3) var(--pad-panel); cursor: pointer; list-style: none; }
+.rel .rel-recent > summary::-webkit-details-marker { display: none; }
+.rel .rel-recent > summary:focus-visible { outline-offset: -2px; border-radius: var(--r-panel); }
+.rel-recent > summary h2 { white-space: nowrap; }
+.rel-recent > summary svg { flex: none; color: var(--text2); transition: rotate var(--dur-fast) linear; }
+.rel-recent[open] > summary svg { rotate: 180deg; }
+.rel-recent .rel-list { margin: 0; padding: 0 calc(var(--pad-panel) - var(--s-2)) var(--s-3); }
+
+@media (max-width: 640px) {
+  /* The switch stays on the title's row, so it doesn't move when the line under the title changes. */
+  .cal-page .page-head > div { margin-left: auto; }
+  .cal-page .page-head p { order: 1; flex-basis: 100%; }
+  html .cal-page .cal-show button { height: 44px; padding: 0 var(--s-4); }
+
+  .rel-row { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "art text" "art when"; column-gap: var(--s-3); row-gap: 2px; align-items: start; }
+  .rel-row .gart { grid-area: art; width: 72px !important; }
+  .rel-text { grid-area: text; }
+  .rel-when { grid-area: when; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--s-3); text-align: left; }
+  .rel-when b { font-size: var(--fs-ui); }
+}
