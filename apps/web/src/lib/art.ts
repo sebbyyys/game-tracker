@@ -1,5 +1,5 @@
 import { BASE } from "./api.ts";
-import type { Game } from "./types.ts";
+import type { Achievement, Game } from "./types.ts";
 
 export type ArtKind = Game["artKinds"][number];
 
@@ -11,6 +11,15 @@ let artUrlResolver: ArtUrlResolver = (g, kind) => `${BASE}/api/games/${g.id}/art
 
 /** Lets the browser demo (apps/demo) point art at its bundled files. The app itself never calls this. */
 export const setArtUrlResolver = (fn: ArtUrlResolver) => void (artUrlResolver = fn);
+
+/** Same-origin URL of an achievement's icon: colour when unlocked, grey when locked. */
+export const achIconUrl = (a: AchIconRef) => achIconUrlResolver(a);
+
+type AchIconRef = Pick<Achievement, "id" | "name" | "status">;
+let achIconUrlResolver: (a: AchIconRef) => string = (a) => `${BASE}/api/achievements/${a.id}/icon${a.status === "Unlocked" ? "" : "?gray=1"}`;
+
+/** The same for achievement icons: the demo draws its own. */
+export const setAchIconUrlResolver = (fn: (a: AchIconRef) => string) => void (achIconUrlResolver = fn);
 
 export const hasArt = (g: Pick<Game, "artKinds">, kind: ArtKind) => g.artKinds.includes(kind);
 
