@@ -14,3 +14,4 @@ export * from "./calendar.ts";
 export * from "./week.ts";
 export * from "./run-timeline.ts";
 export * from "./what-next.ts";
+export * from "./forecast.ts";

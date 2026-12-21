@@ -59,3 +59,22 @@ export function computeExtraGoals(data: TrackerData, sessions: SessionPoint[], g
   return out;
 }
 
+export interface WeekGoalMark {
+  /** The week reached the weekly hours goal. */
+  met: boolean;
+  /** `today` is in this week. */
+  current: boolean;
+}
+
+/**
+ * How a Monday week stands against the weekly hours goal. Only weeks that reached it and the current week get a mark:
+ * null with no goal, for weeks still to come, and for past weeks that missed (those stay neutral). Hours are rounded
+ * the same way as the dashboard's "Hours this week".
+ */
+export function weekGoalMark(minutes: number, goalHours: number | null | undefined, weekStart: string, today: string): WeekGoalMark | null {
+  const thisWeek = mondayOf(today);
+  if (!goalHours || !(goalHours > 0) || weekStart > thisWeek) return null;
+  const met = hours(minutes) >= goalHours;
+  const current = weekStart === thisWeek;
+  return met || current ? { met, current } : null;
+}
