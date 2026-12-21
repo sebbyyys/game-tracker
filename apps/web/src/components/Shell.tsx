@@ -12,6 +12,7 @@ import { CommandPalette, prefetchPaletteGames } from "./CommandPalette.tsx";
 import { ContextMenuHost } from "./contextmenu/ContextMenu.tsx";
 import { AddGameHost } from "./editor/AddGameHost.tsx";
 import { GameDrawer } from "./GameDrawer.tsx";
+import { GlobalShortcuts } from "./GlobalShortcuts.tsx";
 import { Menu } from "./Menu.tsx";
 import { NotificationBell } from "./NotificationBell.tsx";
 import { TimerChip } from "./time/TimerButton.tsx";
@@ -65,7 +66,7 @@ export function Shell() {
   const [shortcuts, setShortcuts] = useState(false);
   const { gameId, close } = useGameDrawer();
 
-  // Global keys: Ctrl/⌘K search, "/" search, "[" toggles the sidebar, "?" lists the shortcuts, 1–7 jump to sections (g-less, like the sheet tabs).
+  // Global keys: Ctrl/⌘K search, "/" search, "[" toggles the sidebar, "?" lists the shortcuts. n, l, t and g-then-a-letter are in GlobalShortcuts.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
@@ -186,6 +187,7 @@ export function Shell() {
       <ShortcutsOverlay open={shortcuts} onClose={() => setShortcuts(false)} />
       {gameId != null ? <GameDrawer gameId={gameId} onClose={close} /> : null}
       <AddGameHost />
+      <GlobalShortcuts />
       <ContextMenuHost />
       <Toaster />
     </div>

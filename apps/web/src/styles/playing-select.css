@@ -1,0 +1,9 @@
+/* Select mode on Now playing: a tick in each game's corner and a ring round the picked ones; the bar sticks to the bottom. */
+.pl-item, .pp-item, .pc-front { position: relative; }
+.sel-mark { position: absolute; top: var(--s-2); left: var(--s-2); z-index: 2; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 6px; border: 2px solid var(--line3); background: var(--panel); color: var(--on-accent, #fff); pointer-events: none; }
+.picked > .sel-mark, .picked .sel-mark { background: var(--h-play); border-color: var(--h-play); }
+.pl-item.picked, .pp-item.picked, .pc.picked .pc-front { border-color: var(--h-play); box-shadow: 0 0 0 1px var(--h-play), var(--hl); }
+.bbar.pl-bbar { position: sticky; bottom: var(--s-4); margin-top: var(--s-4); }
+@media (max-width: 760px) {
+  .bbar.pl-bbar { position: fixed; margin-top: 0; bottom: calc(var(--tab-h) + env(safe-area-inset-bottom) + var(--s-2)); }
+}

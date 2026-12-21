@@ -92,6 +92,12 @@ export const actions = {
     tag(api<Mutation<{ count: number; ignored: number[] }>>("/api/achievements/bulk-delete", { method: "POST", json: { ids } }), {}),
   bulkUpdate: (ids: number[], patch: Record<string, unknown>) =>
     tag(api<Mutation<Game[]>>("/api/games/bulk", { method: "POST", json: { ids, patch } }), { skip: SKIP.game }),
+  /** Shelve, drop or complete several games being played, in one undoable change. `date` is the end or completion day (default today). */
+  bulkRun: (ids: number[], action: "shelve" | "drop" | "complete", date?: string) =>
+    tag(api<Mutation<{ count: number }>>("/api/games/bulk-run", { method: "POST", json: { ids, action, date } }), { skip: SKIP.lifecycle }),
+  /** Set (or clear, with null) the score of several completions. */
+  bulkScore: (ids: number[], score: number | null) =>
+    tag(api<Mutation<{ count: number }>>("/api/completions/bulk", { method: "POST", json: { ids, patch: { score } } }), { skip: SKIP.completion }),
   updatePlaythrough: (id: number, patch: Record<string, unknown>) =>
     tag(api<Mutation<Playthrough>>(`/api/playthroughs/${id}`, { method: "PATCH", json: patch }), { skip: SKIP.playthrough }),
   updateCompletion: (id: number, patch: Record<string, unknown>) =>

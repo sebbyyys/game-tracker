@@ -31,6 +31,26 @@ describe("buildRunTimeline", () => {
     expect(t.marks.map((m) => `${m.kind}@${m.date}`)).toEqual(["start@2026-01-01", "shelve@2026-01-10", "resume@2026-03-01", "end@2026-03-05"]);
   });
 
+  it("uses recorded shelve and resume events, and only guesses where none is recorded (drawn approx)", () => {
+    const sessions = [{ playedOn: "2026-01-02", minutes: 60 }, { playedOn: "2026-01-10", minutes: 60 }, { playedOn: "2026-03-01", minutes: 60 }, { playedOn: "2026-05-01", minutes: 30 }];
+    const t = buildRunTimeline({
+      ...base,
+      today: "2026-06-01",
+      startedOn: "2026-01-01",
+      sessions,
+      events: [{ date: "2026-01-12", kind: "shelve" }, { date: "2026-02-20", kind: "resume" }, { date: "2025-12-01", kind: "shelve" }],
+    })!;
+    expect(t.marks.map((m) => `${m.kind}@${m.date}${m.approx ? "~" : ""}`)).toEqual(["start@2026-01-01", "shelve@2026-01-12", "resume@2026-02-20", "shelve@2026-03-01~", "resume@2026-05-01~"]);
+    // No events at all: both gaps are guesses.
+    const g = buildRunTimeline({ ...base, today: "2026-06-01", startedOn: "2026-01-01", sessions })!;
+    expect(g.marks.filter((m) => m.approx)).toHaveLength(4);
+  });
+
+  it("does not repeat the end mark when a shelve was recorded on the same day", () => {
+    const t = buildRunTimeline({ ...base, status: "shelved", startedOn: "2026-03-01", endedOn: "2026-03-05", sessions: [{ playedOn: "2026-03-02", minutes: 30 }], events: [{ date: "2026-03-05", kind: "shelve" }] })!;
+    expect(t.marks.map((m) => m.kind)).toEqual(["start", "shelve"]);
+  });
+
   it("ignores empty and future sessions, and returns null with nothing to draw", () => {
     expect(buildRunTimeline({ ...base, sessions: [{ playedOn: "2026-03-02", minutes: 0 }, { playedOn: "2026-04-01", minutes: 50 }] })).toBeNull();
     const t = buildRunTimeline({ ...base, startedOn: "2026-03-09", sessions: [] })!;

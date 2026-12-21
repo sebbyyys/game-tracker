@@ -18,6 +18,8 @@ import { DurationInput, errorResponses, IdParam, IsoDate, json, mutation, Nullab
 import {
   addSession,
   bulkDeleteGames,
+  bulkRunAction,
+  bulkUpdateCompletions,
   bulkUpdateGames,
   createGame,
   deleteCompletion,
@@ -42,6 +44,17 @@ import {
   ValidationError,
 } from "../services/index.ts";
 import { ConflictError } from "../services/errors.ts";
+import { listRunEvents } from "../activity.ts";
+import { requireGameRow } from "../services/games.ts";
+
+const RunEventModel = z
+  .object({
+    playthroughId: z.number().int(),
+    kind: z.enum(["shelve", "resume"]),
+    date: IsoDate,
+    label: z.string(),
+  })
+  .openapi("RunEvent");
 
 // ---------------------------------------------------------------------------------------------------------------
 // Input schemas. Duration fields take minutes or a string like "23h 50m"; each also accepts its `…Min`
@@ -387,6 +400,24 @@ export function registerGamesRoutes(app: OpenAPIHono<AppEnv>) {
 
   app.openapi(
     createRoute({
+      method: "get",
+      path: "/api/games/{id}/run-events",
+      tags: ["Games"],
+      summary: "When a game's runs were shelved and resumed",
+      description: "Shelve and resume events read from the change log (entries that were undone are left out), oldest first. Runs shelved before the log recorded them have none.",
+      request: { params: IdParam },
+      responses: { 200: json(z.object({ events: z.array(RunEventModel) }).openapi("RunEvents")), ...errs },
+    }),
+    async (c) => {
+      const { db, env } = c.get("deps");
+      const id = c.req.valid("param").id;
+      await requireGameRow(db, id);
+      return c.json({ events: await listRunEvents(db, id, env.TZ) }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
       method: "patch",
       path: "/api/games/{id}",
       tags: ["Games"],
@@ -479,6 +510,31 @@ export function registerGamesRoutes(app: OpenAPIHono<AppEnv>) {
     async (c) => {
       const { ids, patch } = c.req.valid("json");
       return c.json(await bulkUpdateGames(c.get("deps").db, ids, patch, sourceOf(c.get("auth"))), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/api/games/bulk-run",
+      tags: ["Games"],
+      summary: "Shelve, drop or complete several games being played",
+      description: "Applies the same end to up to 200 games that are being played, in one undoable activity. `date` is the end or completion date (default today). If one game can't be changed, none are.",
+      request: body(
+        z
+          .object({
+            ids: z.array(z.number().int().positive()).min(1).max(200),
+            action: z.enum(["shelve", "drop", "complete"]),
+            date: IsoDate.optional(),
+          })
+          .openapi("GameBulkRunBody"),
+      ),
+      responses: { 200: json(mutation(z.object({ count: z.number().int() }).openapi("GameBulkRunResult"))), ...errs },
+    }),
+    async (c) => {
+      const { db, today } = c.get("deps");
+      const b = c.req.valid("json");
+      return c.json(await bulkRunAction(db, b.ids, b.action, { date: b.date, today: today() }, sourceOf(c.get("auth"))), 200);
     },
   );
 
@@ -699,6 +755,29 @@ export function registerGamesRoutes(app: OpenAPIHono<AppEnv>) {
     async (c) => {
       const patch = completionValues(c.req.valid("json"));
       return c.json(await updateCompletion(c.get("deps").db, c.req.valid("param").id, patch, sourceOf(c.get("auth"))), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/api/completions/bulk",
+      tags: ["Completed"],
+      summary: "Score several completions at once",
+      description: "Sets (or clears, with null) the score of up to 500 completions in one undoable activity.",
+      request: body(
+        z
+          .object({
+            ids: z.array(z.number().int().positive()).min(1).max(500),
+            patch: z.object({ score: z.number().int().min(1).max(10).nullable() }),
+          })
+          .openapi("CompletionBulkUpdate"),
+      ),
+      responses: { 200: json(mutation(z.object({ count: z.number().int() }).openapi("CompletionBulkResult"))), ...errs },
+    }),
+    async (c) => {
+      const b = c.req.valid("json");
+      return c.json(await bulkUpdateCompletions(c.get("deps").db, b.ids, b.patch, sourceOf(c.get("auth"))), 200);
     },
   );
 

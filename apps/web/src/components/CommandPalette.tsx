@@ -1,13 +1,15 @@
 import { useNavigate } from "@tanstack/react-router";
-import { Plus, Search } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { Plus, Route as RunIcon, Search, Trophy } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { formatDuration } from "@gt/core";
 import { SECTIONS, STATUS_HUE, STATUS_LABEL, hueVars } from "../lib/nav.ts";
+import { api } from "../lib/api.ts";
 import { prefetchGameIndex, useGameIndex } from "../lib/queries.ts";
 import { toggleTheme } from "../lib/theme.ts";
 import type { GameIndexItem } from "../lib/types.ts";
 import { useGameDrawer } from "../router.tsx";
-import { openAddGame } from "./editor/store.ts";
+import { openAddGame, useEditGame } from "./editor/store.ts";
 import { GameArt } from "./GameArt.tsx";
 import { Icon, Kbd } from "./ui.tsx";
 
@@ -55,6 +57,16 @@ function PaletteBody({ onClose, onShortcuts }: { onClose: () => void; onShortcut
   const navigate = useNavigate();
   const drawer = useGameDrawer();
   const games = useGameIndex();
+  const editGame = useEditGame();
+  // Achievements and named runs come from the server (they aren't in the games list), once a couple of letters are typed.
+  const extraQ = q.trim();
+  const extras = useQuery({
+    queryKey: ["data", "search-extras", extraQ.toLowerCase()],
+    queryFn: () => api<{ achievements: { id: number; gameId: number; gameTitle: string; name: string }[]; runs: { playthroughId: number; gameId: number; gameTitle: string; name: string }[] }>("/api/search/extras", { query: { q: extraQ } }),
+    enabled: extraQ.length >= 2,
+    staleTime: 30_000,
+    placeholderData: (prev) => prev,
+  }).data;
   const listRef = useRef<HTMLUListElement>(null);
 
   const items = useMemo<Item[]>(() => {
@@ -93,8 +105,11 @@ function PaletteBody({ onClose, onShortcuts }: { onClose: () => void; onShortcut
     const exact = (games.data ?? []).some((g) => g.title.toLowerCase() === needle);
     // Nothing by that exact name: offer to add it, with the title already filled in.
     const addIt: Item[] = exact ? [] : [{ key: "c-add-q", group: "Commands", label: `Add “${q.trim()}” as a new game`, icon: Plus, run: () => openAddGame({ query: q.trim() }) }];
-    return [...sections.filter((i) => match(i.label)), ...gameItems, ...commands.filter((i) => match(i.label)), ...addIt];
-  }, [q, games.data, navigate, drawer, onShortcuts]);
+    const found = extraQ.length >= 2 ? extras : undefined;
+    const achItems: Item[] = (found?.achievements ?? []).map((a) => ({ key: `a${a.id}`, group: "Achievements", label: a.name, hint: a.gameTitle, hue: "goal", icon: Trophy, run: () => editGame(a.gameId, "achievements") }));
+    const runItems: Item[] = (found?.runs ?? []).map((r) => ({ key: `r${r.playthroughId}`, group: "Runs", label: r.name, hint: r.gameTitle, hue: "play", icon: RunIcon, run: () => editGame(r.gameId, "runs") }));
+    return [...sections.filter((i) => match(i.label)), ...gameItems, ...runItems, ...achItems, ...commands.filter((i) => match(i.label)), ...addIt];
+  }, [q, extraQ, extras, games.data, navigate, drawer, editGame, onShortcuts]);
 
   // Keep the highlighted row in view; no animation (keyboard moves must feel instant).
   useEffect(() => {

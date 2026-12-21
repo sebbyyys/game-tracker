@@ -19,6 +19,7 @@ import { registerEnrichRoutes } from "./routes/enrich.ts";
 import { registerGameInfoRoutes } from "./routes/gameinfo.ts";
 import { registerGamesRoutes } from "./routes/games.ts";
 import { registerLookupRoutes } from "./routes/lookup.ts";
+import { registerSearchRoutes } from "./routes/search.ts";
 import { registerSettingsRoutes } from "./routes/settings.ts";
 import { registerStatsRoutes } from "./routes/stats.ts";
 import { registerTagRoutes } from "./routes/tags.ts";
@@ -105,6 +106,7 @@ export function createApp(given: AppDeps) {
   registerCalendarRoutes(api);
   registerAchievementsRoutes(api);
   registerLookupRoutes(api);
+  registerSearchRoutes(api);
   registerSettingsRoutes(api);
   registerActivityRoutes(api);
   registerDataRoutes(api);

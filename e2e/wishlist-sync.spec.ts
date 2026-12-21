@@ -18,10 +18,14 @@ async function mock(page: Page, opts: { mode: "ask" | "auto" | "off"; pending?: 
   let pending = [...(opts.pending ?? [])];
   await page.route("**/api/settings", async (route) => {
     if (route.request().method() !== "GET") return route.continue();
-    const res = await route.fetch();
-    const body = await res.json();
-    body.steam = { ...body.steam, wishlistSync: opts.mode };
-    await route.fulfill({ response: res, json: body });
+    try {
+      const res = await route.fetch();
+      const body = await res.json();
+      body.steam = { ...body.steam, wishlistSync: opts.mode };
+      await route.fulfill({ response: res, json: body });
+    } catch {
+      /* the page navigated away or closed while this was in flight: the response is gone, nothing to answer */
+    }
   });
   await page.route("**/api/steam/sync/status", (r) => r.fulfill({ json: { configured: true, playtime: { lastRunAt: null, lastError: null }, wishlist: { lastRunAt: new Date().toISOString(), lastError: null, added: 0 } } }));
   await page.route("**/api/steam/wishlist/pending", (r) => r.fulfill({ json: { items: pending } }));

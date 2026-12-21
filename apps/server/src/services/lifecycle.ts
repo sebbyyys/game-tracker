@@ -421,7 +421,22 @@ export async function markComplete(
   input: MarkCompleteInput,
   source: ActivitySource,
 ): Promise<Mutation<CompleteResult>> {
-  const values = completionPatchValues({
+  completionValues(input);
+  return db.transaction(async (tx) => {
+    const undo: UndoOp[] = [];
+    const result = await markCompleteIn(tx, gameId, input, undo);
+    const activityId = await record(tx, {
+      action: "game.complete",
+      summary: `Completed ${result.game.title}`,
+      undo,
+      source,
+    });
+    return { result, activityId };
+  });
+}
+
+function completionValues(input: MarkCompleteInput) {
+  return completionPatchValues({
     startedOn: input.startedOn,
     completedOn: input.completedOn ?? input.today,
     playedMin: input.playedMin,
@@ -431,39 +446,32 @@ export async function markComplete(
     notes: input.notes,
     hltbMainMin: input.hltbMainMin,
   });
-  return db.transaction(async (tx) => {
-    const row = await requireGameRow(tx, gameId, true);
-    if (row.status === "completed") throw new ConflictError("This game is already completed.");
-    const undo: UndoOp[] = [];
-    let pt = await activePlaythrough(tx, gameId);
-    const startedOn = input.startedOn === undefined ? (pt?.startedOn ?? null) : (values.startedOn ?? null);
-    checkOrder(startedOn, values.completedOn!);
-    if (pt) pt = await setPlaythrough(tx, pt, { active: false }, undo);
-    const [c] = await tx
-      .insert(completions)
-      .values({
-        ...values,
-        startedOn,
-        completedOn: values.completedOn!,
-        gameId,
-        playthroughId: pt?.id ?? null,
-        // This run's time: the clock minus what was on it when the run started.
-        playedMin: input.playedMin === undefined ? (pt ? Math.max(0, pt.playedMin - pt.clockStartMin) : null) : (values.playedMin ?? null),
-      })
-      .returning();
-    undo.push({ op: "delete", table: "completions", id: c!.id });
-    const game = await setGame(tx, row, { status: "completed" }, undo);
-    const activityId = await record(tx, {
-      action: "game.complete",
-      summary: `Completed ${game.title}`,
-      undo,
-      source,
-    });
-    return {
-      result: { game: toGame(game), completion: toCompletion(c!), playthrough: pt ? toPlaythrough(pt) : null },
-      activityId,
-    };
-  });
+}
+
+/** The completion itself, inside a caller's transaction; undo ops are appended to `undo` and the caller records the activity. */
+async function markCompleteIn(tx: Tx, gameId: number, input: MarkCompleteInput, undo: UndoOp[]): Promise<CompleteResult> {
+  const values = completionValues(input);
+  const row = await requireGameRow(tx, gameId, true);
+  if (row.status === "completed") throw new ConflictError("This game is already completed.");
+  let pt = await activePlaythrough(tx, gameId);
+  const startedOn = input.startedOn === undefined ? (pt?.startedOn ?? null) : (values.startedOn ?? null);
+  checkOrder(startedOn, values.completedOn!);
+  if (pt) pt = await setPlaythrough(tx, pt, { active: false }, undo);
+  const [c] = await tx
+    .insert(completions)
+    .values({
+      ...values,
+      startedOn,
+      completedOn: values.completedOn!,
+      gameId,
+      playthroughId: pt?.id ?? null,
+      // This run's time: the clock minus what was on it when the run started.
+      playedMin: input.playedMin === undefined ? (pt ? Math.max(0, pt.playedMin - pt.clockStartMin) : null) : (values.playedMin ?? null),
+    })
+    .returning();
+  undo.push({ op: "delete", table: "completions", id: c!.id });
+  const game = await setGame(tx, row, { status: "completed" }, undo);
+  return { game: toGame(game), completion: toCompletion(c!), playthrough: pt ? toPlaythrough(pt) : null };
 }
 
 export interface EndRunInput {
@@ -475,23 +483,57 @@ export interface EndRunInput {
 
 /** playing → backlog as a dropped or shelved run: the playthrough is closed with a result and an end date. */
 export async function endRun(db: Db, gameId: number, input: EndRunInput, source: ActivitySource): Promise<Mutation<LifecycleResult>> {
-  const result = v.oneOf(RUN_RESULTS)(input.result, "Result") as RunResult;
-  const endedOn = v.date(input.endedOn ?? input.today, "Ended on") as string;
+  validateEnd(input);
   return db.transaction(async (tx) => {
-    const row = await requireGameRow(tx, gameId, true);
-    const pt = await activePlaythrough(tx, gameId);
-    if (row.status !== "playing" || !pt) throw new ConflictError("Only a game that is being played can be dropped or shelved.");
-    if (pt.startedOn && pt.startedOn > endedOn) throw new ValidationError("The end date can't be before the start date.");
     const undo: UndoOp[] = [];
-    const closed = await setPlaythrough(tx, pt, { active: false, result, endedOn }, undo);
-    const game = await setGame(tx, row, { status: "backlog" }, undo);
+    const result = await endRunIn(tx, gameId, input, undo);
     const activityId = await record(tx, {
-      action: result === "dropped" ? "game.drop" : "game.shelve",
-      summary: result === "dropped" ? `Dropped ${game.title}` : `Shelved ${game.title}`,
+      action: input.result === "dropped" ? "game.drop" : "game.shelve",
+      summary: input.result === "dropped" ? `Dropped ${result.game.title}` : `Shelved ${result.game.title}`,
       undo,
       source,
     });
-    return { result: { game: toGame(game), playthrough: toPlaythrough(closed) }, activityId };
+    return { result, activityId };
+  });
+}
+
+function validateEnd(input: EndRunInput) {
+  v.oneOf(RUN_RESULTS)(input.result, "Result");
+  v.date(input.endedOn ?? input.today, "Ended on");
+}
+
+async function endRunIn(tx: Tx, gameId: number, input: EndRunInput, undo: UndoOp[]): Promise<LifecycleResult> {
+  const endedOn = input.endedOn ?? input.today;
+  const row = await requireGameRow(tx, gameId, true);
+  const pt = await activePlaythrough(tx, gameId);
+  if (row.status !== "playing" || !pt) throw new ConflictError("Only a game that is being played can be dropped or shelved.");
+  if (pt.startedOn && pt.startedOn > endedOn) throw new ValidationError("The end date can't be before the start date.");
+  const closed = await setPlaythrough(tx, pt, { active: false, result: input.result, endedOn }, undo);
+  const game = await setGame(tx, row, { status: "backlog" }, undo);
+  return { game: toGame(game), playthrough: toPlaythrough(closed) };
+}
+
+export type BulkRunAction = "shelve" | "drop" | "complete";
+
+/**
+ * Shelve, drop or complete several games that are being played, in one transaction and one undoable activity.
+ * `date` is the end or completion date (default today). One game that can't be changed fails the whole batch.
+ */
+export async function bulkRunAction(db: Db, ids: number[], action: BulkRunAction, opts: { date?: string; today: string }, source: ActivitySource): Promise<Mutation<{ count: number }>> {
+  const unique = [...new Set(ids)];
+  if (unique.length === 0) throw new ValidationError("Select at least one game.");
+  const date = opts.date ?? opts.today;
+  v.date(date, "Date");
+  return db.transaction(async (tx) => {
+    const undo: UndoOp[] = [];
+    for (const id of unique.sort((a, b) => a - b)) {
+      if (action === "complete") await markCompleteIn(tx, id, { completedOn: date, today: opts.today }, undo);
+      else await endRunIn(tx, id, { result: action === "drop" ? "dropped" : "shelved", endedOn: date, today: opts.today }, undo);
+    }
+    const n = `${unique.length} ${unique.length === 1 ? "game" : "games"}`;
+    const word = action === "complete" ? "Completed" : action === "drop" ? "Dropped" : "Shelved";
+    const activityId = await record(tx, { action: action === "complete" ? "game.bulkComplete" : action === "drop" ? "game.bulkDrop" : "game.bulkShelve", summary: `${word} ${n}`, undo, source });
+    return { result: { count: unique.length }, activityId };
   });
 }
 
@@ -554,6 +596,26 @@ export async function updateCompletion(
       source,
     });
     return { result: toCompletion(updated), activityId };
+  });
+}
+
+/** Set the score of several completions at once (one undoable activity). `score: null` clears it. */
+export async function bulkUpdateCompletions(db: Db, ids: number[], patch: { score: number | null }, source: ActivitySource): Promise<Mutation<{ count: number }>> {
+  const unique = [...new Set(ids)];
+  if (unique.length === 0) throw new ValidationError("Select at least one completed game.");
+  const values = completionPatchValues({ score: patch.score });
+  return db.transaction(async (tx) => {
+    const undo: UndoOp[] = [];
+    for (const id of unique.sort((a, b) => a - b)) {
+      const { c } = await requireCompletion(tx, id);
+      const changes = changedValues(c, values);
+      if (Object.keys(changes).length === 0) continue;
+      undo.push(restoreOp("completions", c, changes));
+      await tx.update(completions).set(changes).where(eq(completions.id, id));
+    }
+    const n = `${unique.length} ${unique.length === 1 ? "game" : "games"}`;
+    const activityId = await record(tx, { action: "completion.bulkUpdate", summary: patch.score === null ? `Cleared the score of ${n}` : `Scored ${n} ${patch.score}/10`, undo, source });
+    return { result: { count: unique.length }, activityId };
   });
 }
 
