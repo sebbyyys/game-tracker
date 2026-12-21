@@ -9,6 +9,7 @@ import { ProfileSection } from "../components/settings/ProfileSection.tsx";
 import { PlatformIconsSection } from "../components/platforms/PlatformsSection.tsx";
 import { PricesSection } from "../components/settings/PricesSection.tsx";
 import { SteamSection } from "../components/settings/SteamSection.tsx";
+import { TimeSourcesSection } from "../components/settings/TimeSourcesSection.tsx";
 import { TagsSection } from "../components/settings/TagsSection.tsx";
 import { BackupSection, ImportSection } from "../components/settings/DataSections.tsx";
 import { SettingsForm } from "../components/settings/common.tsx";
@@ -34,6 +35,7 @@ const NAV = [
   ["backup", "Backup and restore"],
   ["import", "Import"],
   ["steam", "Steam"],
+  ["time", "Time sources"],
   ["activity", "Activity log"],
   ["api", "API and about"],
 ] as const;
@@ -124,6 +126,7 @@ export function SettingsPage() {
               <BackupSection />
               <ImportSection />
               <SteamSection />
+              <TimeSourcesSection />
               <ActivitySection />
               <AboutSection />
             </div>

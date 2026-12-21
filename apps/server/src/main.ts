@@ -23,6 +23,7 @@ import { startPriceScheduler } from "./backup/price-scheduler.ts";
 import { createWishlist, keysFromEnv } from "./wishlist/index.ts";
 import { Notifier, notifierConfigFromEnv } from "./notify/notifier.ts";
 import { startReleaseScheduler } from "./notify/releases.ts";
+import { startMinecraftScheduler } from "./time/minecraft.ts";
 import { seedExamplesIfEmpty } from "./import/examples.ts";
 
 const VERSION = process.env.APP_VERSION ?? "dev";
@@ -82,6 +83,8 @@ async function main() {
   const notifier = new Notifier({ db: handle.db, ...notifyConfig, log });
   const channels = notifier.channels();
   log(`Notifications: inbox on, ntfy ${channels.ntfy ? "on" : "off"}, Discord ${channels.discord ? "on" : "off"}.`);
+  const mcScheduler = env.MC_STATS_DIR ? startMinecraftScheduler({ db: handle.db, dir: env.MC_STATS_DIR, timeZone: env.TZ, log }) : null;
+  if (mcScheduler) log(`Minecraft play time is read hourly from ${env.MC_STATS_DIR}.`);
   const releaseScheduler = startReleaseScheduler({ db: handle.db, notifier, timeZone: env.TZ, log });
 
   let steamSync: SteamSync | undefined;
@@ -129,6 +132,7 @@ async function main() {
     scheduler.stop();
     priceScheduler?.stop();
     releaseScheduler.stop();
+    mcScheduler?.stop();
     achievementSync?.stop();
     steamSync?.stop();
     details?.stop();

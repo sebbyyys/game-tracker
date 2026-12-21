@@ -1,6 +1,6 @@
 /** Read-only views built on the calculation module: play sessions, pick for tonight, wrapped. */
 import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
-import { casePool, computeWrapped, parseDuration, pickForTonight, wrappedYears, yearOf } from "@gt/core";
+import { PLAY_SOURCES, casePool, computeWrapped, parseDuration, pickForTonight, wrappedYears, yearOf } from "@gt/core";
 import type { AppEnv } from "../http/context.ts";
 import { errorResponses, IsoDate, json } from "../http/schemas.ts";
 import { getSettings, listSessions, loadTrackerData } from "../services/index.ts";
@@ -13,7 +13,7 @@ const SessionModel = z
     playedOn: z.string().openapi({ format: "date" }),
     minutes: z.number().int(),
     note: z.string().nullable(),
-    source: z.enum(["manual", "steam"]),
+    source: z.enum(PLAY_SOURCES),
     playthroughId: z.number().int(),
     gameId: z.number().int(),
     title: z.string(),

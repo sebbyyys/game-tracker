@@ -1,4 +1,4 @@
-import { buildCalendar, formatDuration, levelFor, playStats, type PlayCalendarRow, type PlayDayGame } from "@gt/core";
+import { buildCalendar, SOURCE_LABEL, formatDuration, levelFor, playStats, type PlayCalendarRow, type PlayDayGame } from "@gt/core";
 import { ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useRunAction } from "../../lib/actions.ts";
@@ -172,7 +172,7 @@ export function GameCalendar({ d }: { d: DrawerData }) {
                 <ul className="dw-sessions">
                   {gameDay.entries.map((e) => (
                     <li key={e.id}>
-                      <span className={`src-tag ${e.source}`}>{e.source === "steam" ? "Steam" : "Logged"}</span>
+                      <span className={`src-tag ${e.source}`}>{SOURCE_LABEL[e.source]}</span>
                       <span className="num">{shortDur(e.minutes)}</span>
                       <span className="note" title={e.note ?? undefined}>{e.source === "manual" ? (e.note ?? "") : ""}</span>
                       <span className="dw-sess-act">
@@ -194,7 +194,7 @@ export function GameCalendar({ d }: { d: DrawerData }) {
                     </li>
                   ))}
                 </ul>
-                {gameDay.entries.some((e) => e.source === "steam") ? <p className="dw-note">Steam's days can't be edited. Use Log time to add your own on top.</p> : null}
+                {gameDay.entries.some((e) => e.source !== "manual") ? <p className="dw-note">Days from Steam and other trackers can't be edited. Use Log time to add your own on top.</p> : null}
               </>
             ) : (
               <p className="dw-note">Nothing played on this day.</p>

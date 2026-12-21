@@ -91,6 +91,7 @@ export default defineConfig({
   },
   server: {
     port: 5173,
-    proxy: { "/api": "http://127.0.0.1:8080", "/healthz": "http://127.0.0.1:8080" },
+    // API_PORT lets a second dev stack run beside the first.
+    proxy: { "/api": `http://127.0.0.1:${process.env.API_PORT ?? 8080}`, "/healthz": `http://127.0.0.1:${process.env.API_PORT ?? 8080}` },
   },
 });

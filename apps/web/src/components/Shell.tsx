@@ -14,6 +14,7 @@ import { AddGameHost } from "./editor/AddGameHost.tsx";
 import { GameDrawer } from "./GameDrawer.tsx";
 import { Menu } from "./Menu.tsx";
 import { NotificationBell } from "./NotificationBell.tsx";
+import { TimerChip } from "./time/TimerButton.tsx";
 import { PhoneAdd } from "./PhoneAdd.tsx";
 import { ShortcutsOverlay } from "./ShortcutsOverlay.tsx";
 import { Toaster } from "./Toaster.tsx";
@@ -140,6 +141,7 @@ export function Shell() {
                 <span className="lb">{me.displayName}</span>
               </Link>
             ) : null}
+            <TimerChip variant="side" />
             <NotificationBell variant="side" />
             <button className="nv" onClick={toggleTheme} title={rail ? "Switch theme" : undefined}>
               <Icon icon={theme === "dark" ? Sun : Moon} />
@@ -160,6 +162,7 @@ export function Shell() {
           <BrandMark size={26} className="brand-mark" />
           <span className="bt">Game Tracker</span>
         </Link>
+        <TimerChip variant="top" />
         <NotificationBell variant="top" />
         {me ? (
           <Link to="/settings" hash="profile" className="ibtn me" aria-label={`${me.displayName}, your profile`}>

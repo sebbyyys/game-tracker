@@ -13,6 +13,7 @@ import {
   RUN_RESULTS,
   TARGETS,
   UNSET_PRIORITY,
+  PLAY_SOURCES,
 } from "@gt/core";
 import { IsoDate, Minutes } from "./schemas.ts";
 
@@ -110,7 +111,7 @@ export const CountsModel = z
   .openapi("Counts", { description: "The numbers shown beside the sidebar sections." });
 
 export const PlaySessionModel = z
-  .object({ id: z.number().int(), playthroughId: z.number().int(), playedOn: IsoDate, minutes: Minutes, note: nStr, source: z.enum(["manual", "steam"]).openapi({ description: "steam: one row per playthrough per day from Steam sync; manual: logged by you." }) })
+  .object({ id: z.number().int(), playthroughId: z.number().int(), playedOn: IsoDate, minutes: Minutes, note: nStr, source: z.enum(PLAY_SOURCES).openapi({ description: "steam: one row per playthrough per day from Steam sync; manual: logged by you." }) })
   .openapi("PlaySession");
 
 export const PlaythroughModel = z

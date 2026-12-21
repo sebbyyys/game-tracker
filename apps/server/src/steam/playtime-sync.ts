@@ -20,9 +20,8 @@ import type { Db, Tx } from "../db/client.ts";
 import { activity, games, playSessions, playthroughs } from "../db/schema.ts";
 import type { OwnedGame } from "../import/steam.ts";
 import { getSettings } from "../services/settings.ts";
-import { startContext, startFromSteam } from "../services/lifecycle.ts";
+import { applyGain } from "../time/apply.ts";
 import { addSteamDays } from "./steam-days.ts";
-import { suggestStartPlaying } from "./suggestions.ts";
 
 export { addSteamDays };
 
@@ -79,9 +78,9 @@ export async function syncPlaytime(
       // The cache is refreshed whatever else happens (no activity of its own). When a small gain (under 10 minutes)
       // would act on this game, the minutes baseline stays put so they add up to 10 over later runs.
       const gain = g.steamPlaytimeMin == null ? 0 : o.playtimeMin - g.steamPlaytimeMin;
-      const wouldAct = mode !== "off" && (g.status === "playing" || (g.status === "backlog" && owned));
-      // Playing games take every gain; the 10-minute hold is only for the backlog auto-start / suggestion.
-      const hold = wouldAct && g.status === "backlog" && gain > 0 && gain < MIN_DELTA_MIN;
+      const wouldAct = mode !== "off" && (g.status === "playing" || g.status === "completed" || (g.status === "backlog" && owned));
+      // Playing games take every gain; the 10-minute hold is only for the backlog / completed suggestion and auto-start.
+      const hold = wouldAct && g.status !== "playing" && gain > 0 && gain < MIN_DELTA_MIN;
       await tx
         .update(games)
         .set({
@@ -96,31 +95,16 @@ export async function syncPlaytime(
       const delta = o.playtimeMin - g.steamPlaytimeMin;
       if (delta <= 0 || mode === "off") continue;
       const parts = splitPlayByDay(playEnd(o.lastPlayedAt, g.steamPlaytimeSyncedAt, opts.now), delta, opts.timeZone);
-      const latest = parts[parts.length - 1]?.date ?? today;
 
-      if (g.status === "playing") {
-        const [pt] = await tx.select().from(playthroughs).where(and(eq(playthroughs.gameId, g.id), eq(playthroughs.active, true))).for("update");
-        if (!pt) continue;
-        await addSteamDays(tx, pt.id, parts, undo);
-        const lastPlayedOn = pt.lastPlayedOn && pt.lastPlayedOn > latest ? pt.lastPlayedOn : latest;
-        const changes = { playedMin: pt.playedMin + delta, lastPlayedOn };
-        undo.push(restoreOp("playthroughs", pt, changes));
-        await tx.update(playthroughs).set(changes).where(eq(playthroughs.id, pt.id));
-        out.sessions++;
-        addedMin += delta;
-      } else if (g.status === "backlog" && owned) {
-        if (delta < MIN_DELTA_MIN) continue;
-        // Auto only starts a game with no earlier runs; one with runs asks (continue or new run).
-        const sc = await startContext(tx, g.id, today);
-        if (mode === "auto" && !sc.hasRuns) {
-          await startFromSteam(tx, g.id, { today, gainMin: delta, steamBeforeMin: g.steamPlaytimeMin, parts, mode: "new" }, undo);
-          out.started++;
-          addedMin += delta;
-        } else {
-          const r = await suggestStartPlaying(tx, g, { delta, steamPlaytimeMin: o.playtimeMin, beforeMin: g.steamPlaytimeMin, parts, ctx: sc }, { now: opts.now, timeZone: opts.timeZone });
-          if (r === "created") out.suggested++;
-        }
-      }
+      const r = await applyGain(
+        tx,
+        { game: g, source: "steam", label: "Steam", delta, parts, mode, today, now: opts.now, timeZone: opts.timeZone, beforeMin: g.steamPlaytimeMin, totalMin: o.playtimeMin, backlogOk: owned, minDelta: MIN_DELTA_MIN },
+        undo,
+      );
+      if (r === "session") out.sessions++;
+      else if (r === "started") out.started++;
+      else if (r === "suggested") out.suggested++;
+      if (r === "session" || r === "started") addedMin += delta;
     }
 
     if (out.sessions) notes.push(`${out.sessions} ${out.sessions === 1 ? "session" : "sessions"} added`);

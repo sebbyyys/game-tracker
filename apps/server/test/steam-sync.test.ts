@@ -45,7 +45,7 @@ describe("Steam play time sync", () => {
     expect(sessions).toHaveLength(1);
     expect(sessions[0]).toMatchObject({ minutes: 5, source: "steam" });
     expect((await t.row(g.id)).steamPlaytimeMin).toBe(605);
-    expect((await t.row(c.id)).steamPlaytimeMin).toBe(605);
+    expect((await t.row(c.id)).steamPlaytimeMin).toBe(600);
     expect((await t.row(b.id)).steamPlaytimeMin).toBe(600);
   });
 

@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import {
-  Archive, BookmarkPlus, Check, ChevronRight, CircleCheck, CircleX, Clock, Copy, ExternalLink, Flag, FolderInput, Gamepad2, Heart, Lock, Pause, Pencil, Pin, PinOff, Plus, Star, Trash2, Trophy, Unlock, X, type LucideIcon,
+  Archive, BookmarkPlus, Check, ChevronRight, CircleCheck, CircleX, Clock, Copy, ExternalLink, Flag, FolderInput, Gamepad2, Heart, Lock, Pause, Pencil, Pin, PinOff, Plus, Star, Timer, Trash2, Trophy, Unlock, X, type LucideIcon,
 } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Dialog } from "../Dialog.tsx";
@@ -17,13 +17,14 @@ import {
 } from "../../lib/contextmenu.ts";
 import { getPinned, setPinned } from "../../lib/pin.ts";
 import { keys } from "../../lib/queries.ts";
+import { useTimer, useTimerActions } from "../../lib/time.ts";
 import type { Game, GameDetail, Playthrough } from "../../lib/types.ts";
 import { toast } from "../../lib/undo.ts";
 import { useOpenGame } from "../../router.tsx";
 import "../../styles/contextmenu.css";
 
 const ICONS: Record<string, LucideIcon> = {
-  open: Gamepad2, edit: Pencil, playing: Gamepad2, completed: CircleCheck, backlog: Archive, wishlist: Heart, move: FolderInput, pin: Pin, trophy: Trophy, clock: Clock, pause: Pause, drop: CircleX,
+  open: Gamepad2, edit: Pencil, playing: Gamepad2, completed: CircleCheck, backlog: Archive, wishlist: Heart, move: FolderInput, pin: Pin, trophy: Trophy, clock: Clock, timer: Timer, pause: Pause, drop: CircleX,
   external: ExternalLink, copy: Copy, trash: Trash2, flag: Flag, star: Star, lock: Lock, check: Unlock, plus: Plus, add: BookmarkPlus,
 };
 
@@ -84,6 +85,10 @@ export function ContextMenuHost() {
   const qc = useQueryClient();
   const { run } = useRunAction();
   const targets = useTargetActions();
+  const timer = useTimer();
+  const timerRef = useRef(timer);
+  timerRef.current = timer;
+  const timerActions = useTimerActions();
   const openGame = useOpenGame();
   const editGame = useEditGame();
   const [menu, setMenu] = useState<OpenMenu | null>(null);
@@ -131,7 +136,7 @@ export function ContextMenuHost() {
           const d = await qc.fetchQuery({ queryKey: keys.game(id), queryFn: () => api<GameDetail>(`/api/games/${id}`), staleTime: 4000 });
           if (mine !== seq.current) return;
           const playthrough = d.playthroughs.find((p) => p.active) ?? null;
-          show({ ...base, label: d.game.title, items: buildGameMenu(asInfo(d.game), { pinned: getPinned() }), src: { kind: "game", game: d.game, playthrough } });
+          show({ ...base, label: d.game.title, items: buildGameMenu(asInfo(d.game), { pinned: getPinned(), timer: timerRef.current?.gameId ?? null }), src: { kind: "game", game: d.game, playthrough } });
         } catch {
           if (mine !== seq.current) return;
           show({ ...base, label: "Game", items: [{ kind: "item", id: "error", label: "Couldn't load this game", disabled: true }], src: { kind: "error" } });
@@ -252,6 +257,8 @@ export function ContextMenuHost() {
           case "open": return openGame(g.id);
           case "edit": return editGame(g.id, "game");
           case "start": return setStarting(g);
+          case "timer:start": return void timerActions.start(g.id, g.title);
+          case "timer:stop": return void timerActions.stop();
           case "logtime":
             if (!src.playthrough) return toast("Couldn't find the current playthrough. Open the game and try again.", { tone: "error" });
             return setLogging({ ptId: src.playthrough.id, title: g.title });

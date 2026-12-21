@@ -18,6 +18,7 @@ import { OverviewTab } from "./OverviewTab.tsx";
 import type { DrawerData } from "./shared.tsx";
 import { CloseBtn, DrawerSkeleton } from "./Skeleton.tsx";
 import { PlatformLabel } from "../platforms/PlatformIcon.tsx";
+import { TimerButton } from "../time/TimerButton.tsx";
 
 type TabProps = { d: DrawerData };
 // Everything but Overview loads on demand, so opening a game only pays for the tab you look at.
@@ -237,6 +238,7 @@ function Actions({ d, onClose, onEdit }: { d: DrawerData; onClose: () => void; o
           Start playing
         </button>
       ) : null}
+      {g.status !== "completed" && g.owned ? <TimerButton gameId={g.id} title={g.title} /> : null}
       {g.status === "playing" && play ? (
         <>
           <button className="btn primary" onClick={() => setDlg("complete")}>

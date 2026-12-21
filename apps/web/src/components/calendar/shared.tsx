@@ -76,6 +76,7 @@ export function DayGameRow({ g, date }: { g: PlayDayGame; date: string }) {
         </div>
         <div className="cal-game-src">
           {g.steamMin > 0 ? <span className="src-tag steam">Steam {shortDur(g.steamMin)}</span> : null}
+          {g.otherMin > 0 ? <span className="src-tag tracked">Tracked {shortDur(g.otherMin)}</span> : null}
           {g.manualMin > 0 ? <span className="src-tag manual">Logged {shortDur(g.manualMin)}</span> : null}
         </div>
       </div>

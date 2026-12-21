@@ -1,0 +1,42 @@
+/* Time sources (Settings) and the session timer. Tokens only. */
+.ts-note { color: var(--text2); font-size: var(--fs-sm); max-width: 72ch; margin: 0 0 var(--s-3); text-wrap: pretty; }
+.ts-list { list-style: none; margin: 0 0 var(--s-2); padding: 0; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--r-card, 12px); background: var(--surface2, transparent); }
+.ts-item { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-3) var(--s-4); min-width: 0; }
+.ts-item + .ts-item { border-top: 1px solid var(--line); }
+.ts-item-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ts-item-t strong { font-size: var(--fs-ui); font-weight: 600; overflow-wrap: anywhere; }
+.ts-item-t .muted { font-size: var(--fs-sm); }
+.ts-toggle { flex: none; }
+.ts-link { display: grid; grid-template-columns: minmax(120px, 1fr) minmax(200px, 320px) auto auto; }
+.ts-pick { min-width: 0; }
+.ts-pick .field { margin: 0; }
+.ts-pick label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.ts-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-4); margin-top: var(--s-3); }
+.ts-card { border: 1px solid var(--line); border-radius: var(--r-card, 12px); padding: var(--s-4); display: flex; flex-direction: column; gap: var(--s-3); min-width: 0; background: var(--surface2, transparent); }
+.ts-card h4 { font-size: var(--fs-ui); font-weight: 600; margin: 0; }
+.ts-card p { color: var(--text2); font-size: var(--fs-sm); margin: 0; text-wrap: pretty; }
+.ts-code { min-width: 0; border-radius: var(--r-ctl, 8px); background: var(--inset); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
+.ts-code-h > span { flex: 1; min-width: 0; }
+.ts-code-h .btn { flex: none; width: auto; }
+.ts-code-h { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); padding: var(--s-2) var(--s-3); font-size: var(--fs-sm); color: var(--text2); border-bottom: 1px solid var(--line); }
+.ts-code pre { margin: 0; padding: var(--s-3); max-height: 220px; overflow: auto; font-size: var(--fs-xs); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ts-code code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: none; padding: 0; }
+
+.timer-clock { font-variant-numeric: normal; }
+.btn.timer-on { box-shadow: inset 0 0 0 1px var(--h-play); }
+.btn .timer-clock { margin-left: var(--s-1); color: var(--text2); }
+.timer-chip .lb { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.timer-chip .cnt { flex: none; margin-left: 0; }
+.timer-chip svg.i { color: var(--h-play); fill: currentColor; }
+.timer-chip-top { width: auto; padding: 0 var(--s-2); gap: var(--s-1); display: inline-flex; align-items: center; font-size: var(--fs-sm); }
+.src-tag.tracked { color: var(--text); }
+
+@media (max-width: 900px) {
+  .ts-cards { grid-template-columns: minmax(0, 1fr); }
+  .ts-item { flex-wrap: wrap; }
+  .ts-link { grid-template-columns: minmax(0, 1fr) auto; }
+  .ts-link .ts-item-t, .ts-link .ts-pick { grid-column: 1 / -1; }
+}
+.btn.ts-sm { --btn-h: 28px; padding: 0 10px; font-size: var(--fs-sm); }
+@media (max-width: 900px) { .btn.ts-sm { --btn-h: 36px; } }

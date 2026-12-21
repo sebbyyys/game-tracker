@@ -254,7 +254,7 @@ export interface Suggestion {
   kind: SuggestionKind;
   /** Plain sentence, e.g. "You played 2h 10m on Steam since 3 Dec." */
   reason: string;
-  payload: { playedMin?: number; steamPlaytimeMin?: number; achievement?: string; beforeMin?: number; days?: { date: string; minutes: number }[]; runMode?: "continue" | "new"; runLabel?: string; hasRuns?: boolean };
+  payload: { playedMin?: number; steamPlaytimeMin?: number; achievement?: string; beforeMin?: number; days?: { date: string; minutes: number }[]; runMode?: "continue" | "new"; runLabel?: string; hasRuns?: boolean; source?: string };
   createdAt: string;
 }
 

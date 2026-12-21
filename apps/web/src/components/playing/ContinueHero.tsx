@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronRight, Check, Clock, Pencil, Pin, Play } from "luci
 import { useRef, useState } from "react";
 import { useGameDrawer } from "../../router.tsx";
 import { setPinned, usePinned } from "../../lib/pin.ts";
+import { TimerButton } from "../time/TimerButton.tsx";
 import { LogTimeDialog } from "../actions/LogTimeDialog.tsx";
 import { MarkCompleteDialog } from "../actions/MarkCompleteDialog.tsx";
 import { TargetsPreview } from "../achievements/TargetsPreview.tsx";
@@ -126,6 +127,7 @@ function Slide({ item, today, showLeft, dir, pinned, label }: { item: PlayingIte
           <button type="button" className="btn" onClick={() => setLogging(true)}>
             <Icon icon={Clock} /> Log time
           </button>
+          <TimerButton gameId={r.gameId} title={r.title} />
           <button type="button" className="btn ghost" onClick={() => drawer.open(r.gameId)}>
             Details
           </button>

@@ -1,6 +1,6 @@
 /** The play calendar: minutes per day and game, from the play sessions (Steam days and hand-logged time together). */
 import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
-import { buildCalendar, checkCalendarRange, CALENDAR_MAX_DAYS, type PlayCalendarRow } from "@gt/core";
+import { PLAY_SOURCES, buildCalendar, checkCalendarRange, CALENDAR_MAX_DAYS, type PlayCalendarRow } from "@gt/core";
 import { and, asc, eq, gte, isNull, lte } from "drizzle-orm";
 import { games, playSessions, playthroughs } from "../db/schema.ts";
 import type { AppEnv } from "../http/context.ts";
@@ -13,7 +13,7 @@ const EntryModel = z.object({
   id: z.number().int(),
   playthroughId: z.number().int(),
   minutes: z.number().int(),
-  source: z.enum(["manual", "steam"]),
+  source: z.enum(PLAY_SOURCES),
   note: z.string().nullable(),
 });
 const GameModel = z.object({

@@ -1,6 +1,6 @@
 import { Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { formatDuration } from "@gt/core";
+import { formatDuration, SOURCE_LABEL } from "@gt/core";
 import { api, type Mutation } from "../../lib/api.ts";
 import { useRunAction } from "../../lib/actions.ts";
 import type { PlaySession, Playthrough } from "../../lib/types.ts";
@@ -46,7 +46,7 @@ function Playthrough({ p, title, number }: { p: Playthrough & { sessions: PlaySe
         </button>
       ) : null}
       {dialog ? <LogTimeDialog playthroughId={p.id} title={title} edit={dialog === "add" ? undefined : dialog} onClose={() => setDialog(null)} /> : null}
-      {sessions.some((s) => s.source === "steam") ? <p className="dw-note">Steam's days can't be edited. Use Log time to add your own on top.</p> : null}
+      {sessions.some((s) => s.source !== "manual") ? <p className="dw-note">Days from Steam and other trackers can't be edited. Use Log time to add your own on top.</p> : null}
       {sessions.length ? (
         <ul className="dw-sessions">
           {shown.map((s) => (
@@ -54,7 +54,7 @@ function Playthrough({ p, title, number }: { p: Playthrough & { sessions: PlaySe
               <span className="num">{niceDate(s.playedOn)}</span>
               <span className="num">{formatDuration(s.minutes)}</span>
               <span className="note">
-                <span className={`src-tag ${s.source}`}>{s.source === "steam" ? "Steam" : "Logged"}</span>
+                <span className={`src-tag ${s.source}`}>{SOURCE_LABEL[s.source]}</span>
                 {s.source === "manual" && s.note ? ` ${s.note}` : ""}
               </span>
               <span className="dw-sess-act">

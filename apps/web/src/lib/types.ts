@@ -7,6 +7,7 @@ import type {
   Game,
   LookupItem,
   Playthrough,
+  PlaySource,
   PickSuggestion,
   PlayingRow,
   Settings,
@@ -30,7 +31,7 @@ export interface SessionItem {
   minutes: number;
   note: string | null;
   /** steam: one row per playthrough per day from Steam sync; manual: logged by you. */
-  source: "manual" | "steam";
+  source: PlaySource;
   playthroughId: number;
   gameId: number;
   title: string;
@@ -88,7 +89,7 @@ export interface PlaySession {
   playedOn: string;
   minutes: number;
   note: string | null;
-  source: "manual" | "steam";
+  source: PlaySource;
 }
 
 export interface GameDetail {
