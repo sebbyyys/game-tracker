@@ -119,3 +119,23 @@
   .wr-list button { grid-template-columns: 46px minmax(0, 1fr) auto; min-height: var(--hit); }
 }
 .wr-uniq { display: block; margin-top: var(--s-1); color: var(--text2); font-size: clamp(14px, 1.6vw, 18px); }
+
+/* Same visual language as the story: gradient numerals, a glow of the slide's hue, and (where the browser can) scroll-driven reveals. */
+.wr-num { background: linear-gradient(180deg, var(--h) 0%, color-mix(in oklab, var(--h) 45%, var(--text)) 85%); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; }
+.wr-slide { position: relative; isolation: isolate; background: radial-gradient(70% 90% at 12% 0%, color-mix(in srgb, var(--h) 22%, transparent), transparent 70%), radial-gradient(60% 80% at 100% 100%, color-mix(in srgb, var(--h) 14%, transparent), transparent 70%), color-mix(in srgb, var(--h) 8%, var(--panel)); }
+.wr-slide::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: .07; mix-blend-mode: overlay; background-size: 160px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .wr-rv, .wr-rv .wr-st { opacity: 1; translate: 0 0; transition: none; animation: wr-scroll-in linear both; animation-timeline: view(); animation-range: entry 0% entry 55%; }
+    .wr-rv:not([data-in]) .grow-x { transform: none; }
+    .wr-slide .wr-num { animation: wr-scroll-num linear both; animation-timeline: view(); animation-range: entry 10% cover 40%; }
+  }
+}
+@keyframes wr-scroll-in { from { opacity: 0; translate: 0 48px; filter: blur(8px); } }
+@keyframes wr-scroll-num { from { letter-spacing: .06em; opacity: .2; } }
+/* Style switches (Midnight resets h1/h2) must not shrink the showpiece type; the favourite's text gets a scrim so it reads over any cover. */
+.wr h1.wr-year { font: 650 clamp(112px, 24vw, 264px)/.8 var(--display); font-stretch: 72%; letter-spacing: -.03em; word-spacing: var(--display-ws); }
+.wr .wr-hero.compact h1.wr-year { font-size: clamp(72px, 14vw, 140px); }
+.wr .wr-fav h2 { font: 650 clamp(40px, 6.4vw, 84px)/.92 var(--display); font-stretch: 72%; letter-spacing: -.015em; word-spacing: var(--display-ws); }
+.wr-fav-in { background: linear-gradient(0deg, color-mix(in srgb, var(--panel) 78%, transparent), transparent); max-width: none; width: 100%; }
+.wr-fav-in > * { max-width: 880px; }
