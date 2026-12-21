@@ -185,12 +185,12 @@ test("settings: notification channels, send a test, key shop switch", async ({ p
   await page.goto("settings");
   const sec = page.locator("#notifications");
   await expect(sec.getByRole("heading", { name: "Notifications" })).toBeVisible();
-  await expect(sec.getByText("Price drops and release days are always listed under the bell")).toBeVisible();
+  await expect(sec.getByText("Price drops, release days, stale games and the weekly digest are always listed under the bell")).toBeVisible();
   await expect(sec.getByText("ntfy: On")).toBeVisible();
   await expect(sec.getByText("Discord: Off")).toBeVisible();
   await expect(sec.getByText("NTFY_URL")).toHaveCount(0); // setup keys are listed once, under Integrations
   await expect(page.locator("#sources")).toContainText("DISCORD_WEBHOOK_URL");
-  await sec.getByRole("button", { name: "Send a test" }).click();
+  await sec.getByRole("button", { name: "Send a test", exact: true }).click();
   await expect(page.getByText("Test sent to the bell and ntfy.")).toBeVisible();
   await sec.getByRole("switch", { name: "Count key shops for price alerts" }).click();
   await page.getByRole("button", { name: "Save changes" }).click();
