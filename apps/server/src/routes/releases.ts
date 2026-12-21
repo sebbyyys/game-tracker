@@ -1,7 +1,7 @@
 import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
 import type { AppEnv } from "../http/context.ts";
-import { errorResponses, json } from "../http/schemas.ts";
-import { listUpcoming } from "../notify/releases.ts";
+import { errorResponses, IsoDate, json } from "../http/schemas.ts";
+import { listRecent, listUpcoming } from "../notify/releases.ts";
 
 const UpcomingModel = z
   .object({
@@ -22,12 +22,36 @@ export function registerReleaseRoutes(app: OpenAPIHono<AppEnv>) {
       tags: ["Releases"],
       summary: "Games not out yet",
       description:
-        "Tracked games (not deleted or completed) releasing today or later, soonest first, then games with no exact date whose release year is this year or later (earliest year first).",
-      responses: { 200: json(z.object({ items: z.array(UpcomingModel) })), 401: errorResponses[401] },
+        "Tracked games (not deleted or completed) releasing today or later, soonest first, then games with no exact date whose release year is this year or later (earliest year first). With `recentDays`, `recent` also lists the ones that came out in that many days before today.",
+      request: {
+        query: z.object({
+          recentDays: z.coerce
+            .number()
+            .int()
+            .min(1)
+            .max(365)
+            .optional()
+            .openapi({ param: { name: "recentDays", in: "query" }, description: "Also return `recent`: games that came out in this many days before today.", example: 30 }),
+        }),
+      },
+      responses: {
+        200: json(
+          z.object({
+            today: IsoDate.openapi({ description: "The server's date (in its TZ) the lists were made for." }),
+            items: z.array(UpcomingModel),
+            recent: z.array(UpcomingModel).optional().openapi({ description: "Only with `recentDays`: newest first, not including today." }),
+          }),
+        ),
+        400: errorResponses[400],
+        401: errorResponses[401],
+      },
     }),
     async (c) => {
       const { db, today } = c.get("deps");
-      return c.json({ items: await listUpcoming(db, today()) }, 200);
+      const { recentDays } = c.req.valid("query");
+      const day = today();
+      const items = await listUpcoming(db, day);
+      return c.json({ today: day, items, ...(recentDays ? { recent: await listRecent(db, day, recentDays) } : {}) }, 200);
     },
   );
 }
