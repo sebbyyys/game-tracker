@@ -42,6 +42,14 @@ export function WeekChart({ date, byDate, dayMax, onSelect, onOpen, onMove }: { 
   return (
     <div className="cal-weekview" ref={root} onKeyDown={onKey}>
       <div className="cal-wk" role="group" aria-label={`Week of ${dayShort(start)}`}>
+        <div className="cal-axis" aria-hidden="true">
+          <span className="cal-wd-h" />
+          <span className="cal-wd-plot">
+            {[0, 0.5, 1].map((f) => (
+              <span key={f} className="cal-tick" style={{ bottom: `${f * 100}%` }}>{f === 0 ? "0" : shortDur(Math.round(scale * f))}</span>
+            ))}
+          </span>
+        </div>
         {dates.map((d, i) => {
           const day = days[i];
           const parts = [...(day?.games ?? [])].sort((a, b) => (idx.get(a.gameId) ?? 0) - (idx.get(b.gameId) ?? 0) || a.gameId - b.gameId);

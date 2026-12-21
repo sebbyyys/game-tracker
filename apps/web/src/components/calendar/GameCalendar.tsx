@@ -63,7 +63,7 @@ export function GameCalendar({ d }: { d: DrawerData }) {
   const labels: { col: number; name: string }[] = [];
   for (let c = 0, last = -9; c < weeks; c++) {
     const mon = addDays(gridStart, c * 7);
-    const first = [0, 1, 2, 3, 4, 5, 6].map((k) => addDays(mon, k)).find((x) => x.endsWith("-01") && x >= winStart);
+    const first = [0, 1, 2, 3, 4, 5, 6].map((k) => addDays(mon, k)).find((x) => x.endsWith("-01") && x >= winStart && x <= winEnd);
     if (!first || c - last < 3) continue;
     labels.push({ col: c, name: MONTH[Number(first.slice(5, 7)) - 1]! });
     last = c;
@@ -104,7 +104,7 @@ export function GameCalendar({ d }: { d: DrawerData }) {
         <Stat label="This month" value={shortDur(stats.thisMonthMin)} />
         <Stat label="All time" value={formatDuration(stats.allTimeMin)} />
         <Stat label="Days played" value={String(stats.daysPlayed)} />
-        <Stat label="Longest streak" value={stats.longestStreak ? plural(stats.longestStreak.days, "day", "days") : "None"} sub={stats.longestStreak && stats.longestStreak.days > 1 ? `${shortDay(stats.longestStreak.from)} to ${shortDay(stats.longestStreak.to)}` : undefined} />
+        <Stat label="Longest streak" value={stats.longestStreak ? plural(stats.longestStreak.days, "day", "days") : "None"} sub={stats.longestStreak && stats.longestStreak.days > 1 ? `${dayMonth(stats.longestStreak.from)} to ${dayMonth(stats.longestStreak.to)}` : undefined} />
         <Stat label="Best day" value={stats.bestDay ? shortDur(stats.bestDay.minutes) : "None"} sub={stats.bestDay ? shortDay(stats.bestDay.date) : undefined} />
       </dl>
 
@@ -116,16 +116,17 @@ export function GameCalendar({ d }: { d: DrawerData }) {
         </span>
       </div>
 
+      <div className="gc-wrap">
+        <div className="gc-dow" aria-hidden="true">
+          {[0, 2, 4].map((r) => (
+            <span key={r} style={{ gridRow: r + 1 }}>{weekdayShort(addDays(gridStart, r))}</span>
+          ))}
+        </div>
       <div className="gc-scroll" ref={scroller}>
         <div className="gc-plot" style={{ "--weeks": weeks } as React.CSSProperties}>
           <div className="gc-months" aria-hidden="true">
             {labels.map((l) => (
               <span key={l.col} style={{ gridColumn: l.col + 1 }}>{l.name}</span>
-            ))}
-          </div>
-          <div className="gc-dow" aria-hidden="true">
-            {[0, 2, 4].map((r) => (
-              <span key={r} style={{ gridRow: r + 1 }}>{weekdayShort(addDays(gridStart, r))}</span>
             ))}
           </div>
           <div className="gc-grid" role="group" aria-label={`Play per day, ${monthShortYear(winStart)} to ${monthShortYear(winEnd)}`} onKeyDown={onKey}>
@@ -151,6 +152,7 @@ export function GameCalendar({ d }: { d: DrawerData }) {
             })}
           </div>
         </div>
+      </div>
       </div>
       <CalendarLegend max={heatMax} per="day" />
 
@@ -212,6 +214,7 @@ export function GameCalendar({ d }: { d: DrawerData }) {
   );
 }
 
+const dayMonth = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 const shortDay = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
 function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {

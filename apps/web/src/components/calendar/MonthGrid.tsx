@@ -1,19 +1,20 @@
 import { formatDuration, levelBounds, levelFor, type PlayDay } from "@gt/core";
 import { useEffect, useRef, type KeyboardEvent } from "react";
 import { dayShort, monthWeeks, shortDur, todayLocal, weekdayShort } from "../../lib/calendar.ts";
-import { GameArt } from "../GameArt.tsx";
-import { artOf, dayLabel } from "./shared.tsx";
+import { dayLabel, seriesIndex } from "./shared.tsx";
 
 const HEAD = ["2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18", "2026-12-19", "2026-12-20"].map(weekdayShort); // Monday first
 
 /**
- * One month as a grid of days (Monday first). Each day shows its number, the time played and up to three covers; the fill is
- * the time (four steps of one hue). It is an ARIA grid with one tab stop: arrows move by a day or a week, PageUp/PageDown by a month, Enter opens the day.
+ * One month as a grid of days (Monday first). Each day shows its number, the time played and up to two game chips in the game's colour (then "+N more"); the fill is
+ * the time (four steps of one hue). On a phone the cell is just the number and one coloured dot per game. It is an ARIA grid with one tab stop: arrows move by a day or a week, PageUp/PageDown by a month, Enter opens the day.
  */
 export function MonthGrid({ date, byDate, dayMax, weekMins, weekMax, onWeek, onSelect, onOpen, onMove }: { date: string; byDate: Map<string, PlayDay>; dayMax: number; weekMins: Map<string, number>; weekMax: number; onWeek: (monday: string) => void; onSelect: (d: string) => void; onOpen: (d: string) => void; onMove: (key: string) => void }) {
   const { weeks } = monthWeeks(date);
   const month = date.slice(0, 7);
   const today = todayLocal();
+  // One colour per game for the whole month, the same order as the week chart.
+  const idx = seriesIndex(weeks.flat().map((d) => byDate.get(d)).filter((d): d is PlayDay => !!d));
   const kbd = useRef(false);
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -45,8 +46,10 @@ export function MonthGrid({ date, byDate, dayMax, weekMins, weekMax, onWeek, onS
           {w.map((d) => {
             const day = byDate.get(d);
             const lvl = levelFor(day?.minutes ?? 0, dayMax);
-            const shown = day?.games.slice(0, 3) ?? [];
-            const more = (day?.games.length ?? 0) - shown.length;
+            const games = [...(day?.games ?? [])].sort((a, b) => b.minutes - a.minutes || a.gameId - b.gameId);
+            const shown = games.slice(0, 2);
+            const more = games.length - shown.length;
+            const col = (id: number) => ({ "--c": `var(--cal-c${(idx.get(id) ?? 0) + 1})` }) as React.CSSProperties;
             return (
               <div key={d} role="gridcell" aria-selected={d === date} className="cal-gc">
                 <button
@@ -62,14 +65,17 @@ export function MonthGrid({ date, byDate, dayMax, weekMins, weekMax, onWeek, onS
                   <span className="cal-num">{Number(d.slice(8))}</span>
                   {day ? <span className="cal-hrs" title={formatDuration(day.minutes)}>{shortDur(day.minutes)}</span> : null}
                   {day ? (
-                    <span className="cal-thumbs" aria-hidden="true">
+                    <span className="cal-chips" aria-hidden="true">
                       {shown.map((g) => (
-                        <GameArt key={g.gameId} game={artOf(g)} w={28} />
+                        <span key={g.gameId} className="cal-gchip" style={col(g.gameId)}>
+                          <i />
+                          <span>{g.title}</span>
+                        </span>
                       ))}
-                      {more > 0 ? <span className="cal-more">+{more}</span> : null}
+                      {more > 0 ? <span className="cal-more">+{more} more</span> : null}
                     </span>
                   ) : null}
-                  {day ? <span className="cal-dots" aria-hidden="true">{day.games.slice(0, 3).map((g) => <i key={g.gameId} />)}</span> : null}
+                  {day ? <span className="cal-dots" aria-hidden="true">{games.slice(0, 3).map((g) => <i key={g.gameId} style={col(g.gameId)} />)}</span> : null}
                 </button>
               </div>
             );
@@ -101,7 +107,6 @@ export function CalendarLegend({ max, per = "day" }: { max: number; per?: string
         <i key={l} className={`cal-sw l${l}`} title={ranges[l]} aria-hidden="true" />
       ))}
       <span aria-hidden="true">More</span>
-      <small aria-hidden="true">{max > 0 ? `Per ${per}: ${ranges.slice(1).join(", ")}` : "No play yet"}</small>
     </div>
   );
 }
