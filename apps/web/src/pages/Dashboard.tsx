@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { AlertCircle, ChevronDown, ChevronUp, EyeOff, GripVertical, Plus, RotateCcw, SlidersHorizontal } from "lucide-react";
+import { AlertCircle, ChevronDown, ChevronUp, EyeOff, GripVertical, Plus, RotateCcw, SlidersHorizontal, Sparkles } from "lucide-react";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { formatDuration, formatNumber, formatPercent, formatYears, pluralize, yearOf } from "@gt/core";
 import type { Dashboard } from "../lib/types.ts";
@@ -242,12 +242,15 @@ export function DashboardPage() {
     <div className={`home${drag ? " is-dragging" : ""}`}>
       <PageHead title="Dashboard" sub={dayLong(today)}>
         {editing ? null : (
-          <button type="button" className="btn ghost" onClick={() => setEditing(true)}>
+          <button type="button" className="btn ghost dash-quiet" onClick={() => setEditing(true)}>
             <Icon icon={SlidersHorizontal} />
-            Edit dashboard
+            <span>Edit dashboard</span>
           </button>
         )}
-        <Link to="/wrapped" className="btn ghost">{yearOf(today)} in games</Link>
+        <Link to="/wrapped" className="btn ghost dash-quiet">
+          <Icon icon={Sparkles} className="dash-phone-i" />
+          <span>{yearOf(today)} in games</span>
+        </Link>
         <PickButton primary />
       </PageHead>
       <PickRoute />
