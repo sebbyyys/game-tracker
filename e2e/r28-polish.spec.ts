@@ -93,6 +93,18 @@ for (const size of PHONES)
           await expect.poll(async () => Math.abs((await box(row)).y - (await box(scroll)).y)).toBeLessThan(1);
         };
         await open(page, `./backlog?game=${g.id}`, style);
+        // Part of a further tab shows at the row's edge, so it is clear that the row scrolls.
+        await tab("Overview").waitFor();
+        const hinted = await row.evaluate((e) => {
+          const end = e.getBoundingClientRect().left + e.clientLeft + e.clientWidth;
+          return [...e.querySelectorAll('[role="tab"]')].some((t) => {
+            const label = document.createRange();
+            label.selectNodeContents(t);
+            const r = label.getBoundingClientRect();
+            return r.left < end - 12 && r.right > end - 8;
+          });
+        });
+        expect(hinted).toBe(true);
         await pin();
         // The row's scrolling area ends before the close button, however far it is scrolled.
         expect(await row.evaluate((e) => e.getBoundingClientRect().left + e.clientLeft + e.clientWidth)).toBeLessThanOrEqual((await box(close)).x);
