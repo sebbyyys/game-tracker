@@ -21,12 +21,12 @@ export interface Toast {
   /** How long it lasts in all, and how much of that was left when the timer last started or stopped (ms). */
   life: number;
   left: number;
-  /** In use (pointer or keyboard focus on it, or its Undo running): the timer is stopped. */
+  /** Waiting (pointer or keyboard focus on it, its Undo running, or a newer one covering it): the timer is stopped. */
   held: boolean;
 }
 
-/** What is keeping a toast open. */
-export type Hold = "pointer" | "focus" | "undo";
+/** What is keeping a toast open. "covered": on a phone, where only the newest shows, a newer one is over it. */
+export type Hold = "pointer" | "focus" | "undo" | "covered";
 
 let toasts: Toast[] = [];
 let nextId = 1;
@@ -46,6 +46,8 @@ function startClock(id: number, ms: number) {
   c.timer = setTimeout(() => dismiss(id), ms);
 }
 
+const inUse = (id: number) => [...(clocks.get(id)?.holds ?? [])].some((h) => h !== "covered");
+
 function patch(id: number, p: Partial<Toast>) {
   toasts = toasts.map((t) => (t.id === id ? { ...t, ...p } : t));
   emit();
@@ -54,9 +56,11 @@ function patch(id: number, p: Partial<Toast>) {
 export function toast(message: string, opts: { activityId?: number; tone?: Toast["tone"]; action?: ToastAction } = {}) {
   const life = opts.tone === "error" ? TTL * 1.5 : TTL;
   const t: Toast = { id: nextId++, message, activityId: opts.activityId, action: opts.action, tone: opts.tone ?? "info", life, left: life, held: false };
-  // Three at most: make room by dropping the oldest one that nobody is using.
+  // Three at most: make room by dropping the oldest one that nobody is using. Where some wait covered (phones), one with
+  // nothing to undo goes first: the new toast replaces it anyway.
   while (toasts.length > 2) {
-    const oldest = toasts.find((x) => !x.held);
+    const free = toasts.filter((x) => !inUse(x.id));
+    const oldest = (toasts.some((x) => clocks.get(x.id)?.holds.has("covered")) && free.find((x) => !x.activityId && !x.action)) || free[0];
     if (!oldest) break;
     dismiss(oldest.id);
   }
@@ -94,6 +98,15 @@ export function release(id: number, by: Hold) {
   const left = Math.max(MIN_AFTER_HOLD, t.left);
   patch(id, { held: false, left });
   startClock(id, left);
+}
+
+/** Puts a toast under a newer one, or brings it back. Nothing can be pointing at or focused on a toast that isn't shown. */
+export function cover(id: number, under: boolean) {
+  if (!under) return release(id, "covered");
+  hold(id, "covered");
+  const holds = clocks.get(id)?.holds;
+  holds?.delete("pointer");
+  holds?.delete("focus");
 }
 
 export async function undo(t: Toast) {
