@@ -3,13 +3,14 @@ import { ChevronLeft, ChevronRight, Table2 } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { addDays, formatDuration, maxOf, monthTotals, weekTotals, type PlayDay } from "@gt/core";
 import { DayTable } from "../components/calendar/DayTable.tsx";
-import { CalendarLegend, MonthGrid } from "../components/calendar/MonthGrid.tsx";
+import { CalendarLegend, MonthGrid, WeekGoalNote } from "../components/calendar/MonthGrid.tsx";
 import { MonthStrip } from "../components/calendar/MonthStrip.tsx";
 import { WeekStrip } from "../components/calendar/WeekStrip.tsx";
 import { DayDetail, plural } from "../components/calendar/shared.tsx";
 import { WeekCard } from "../components/calendar/WeekCard.tsx";
 import { WeekChart } from "../components/calendar/WeekChart.tsx";
 import { Button, ErrorState, Icon, PageHead } from "../components/ui.tsx";
+import { useSettings } from "../lib/queries.ts";
 import { addMonths, dayLong, useCalendar, dayShort, monthTitle, rangeOf, stepDate, yearRange, todayLocal, mondayOf, sundayOf, type CalendarView } from "../lib/calendar.ts";
 
 import "../styles/calendar.css";
@@ -51,6 +52,10 @@ export function CalendarPage() {
     const months = monthTotals(inYear);
     return { dayMax: maxOf(inYear.map((d) => d.minutes)), weeks, weekMax: maxOf(weeks.values()), months };
   }, [q.data, date]);
+
+  // No marks until the time is in, so a week never flashes as short of the goal.
+  const weekHours = useSettings().data?.goals?.weekHours;
+  const goalHours = q.data && weekHours ? weekHours : null;
 
   // The summary counts only the days that belong to the period (a month grid also shows a few days of the next and previous month).
   const period = view === "month" ? { from: `${date.slice(0, 7)}-01`, to: addDays(addMonths(`${date.slice(0, 7)}-01`, 1), -1) } : range;
@@ -128,7 +133,8 @@ export function CalendarPage() {
               </div>
             ) : view === "month" ? (
               <div className="pn cal-panel">
-                <MonthGrid date={date} byDate={byDate} dayMax={scales.dayMax} weekMins={scales.weeks} weekMax={scales.weekMax} onWeek={(m) => setWeekCard((c) => (c === m ? null : m))} onSelect={(d) => go({ date: d })} onOpen={(d) => go({ view: "day", date: d })} onMove={onMove} />
+                <MonthGrid date={date} byDate={byDate} dayMax={scales.dayMax} weekMins={scales.weeks} weekMax={scales.weekMax} goalHours={goalHours} onWeek={(m) => setWeekCard((c) => (c === m ? null : m))} onSelect={(d) => go({ date: d })} onOpen={(d) => go({ view: "day", date: d })} onMove={onMove} />
+                {goalHours ? <WeekGoalNote date={date} goalHours={goalHours} weekMins={scales.weeks} /> : null}
               </div>
             ) : (
               <div className="pn cal-panel">
