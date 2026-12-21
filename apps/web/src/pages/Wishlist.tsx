@@ -192,18 +192,20 @@ export function WishlistPage() {
           <div className="ttl">
             <GameArt game={r} w={art} />
             <span className="wl-ttl">
-              <span className="t" title={r.title}>
-                {r.title}
+              <span className="wl-ttl-line">
+                <span className="t" title={r.title}>
+                  {r.title}
+                </span>
+                {r.fromSteam ? <FromSteam /> : null}
               </span>
-              <DealMark item={r} />
+              <DealMark item={r} short />
             </span>
-            {r.fromSteam ? <FromSteam /> : null}
           </div>
         ),
       },
       { id: "year", header: "Released", sortLabel: "Release date", align: "right", width: 96, hideOnPhone: true, sort: (r) => releaseSortKey(r), csv: (r) => releaseText(r).text, cell: (r) => <ReleasedCell item={r} /> },
       { id: "platform", header: "Platform", width: 92, hideOnPhone: true, sort: (r) => r.platform ?? "", csv: (r) => r.platform ?? "", filter: { value: (r) => r.platform ?? "—", label: platformFacet }, cell: (r) => (r.platform ? <PlatformLabel name={r.platform} /> : dash) },
-      { id: "price", header: "Price", align: "right", width: 128, sort: (r) => r.price.effectiveMinor, csv: (r) => minorCsv(r.price.effectiveMinor, r.price.currency), cell: (r) => <PriceCell item={r} /> },
+      { id: "price", header: "Price", align: "right", width: 128, className: "wl-pcol", sort: (r) => r.price.effectiveMinor, csv: (r) => minorCsv(r.price.effectiveMinor, r.price.currency), cell: (r) => <PriceCell item={r} /> },
       ...shown.map(
         (name, i): Column<WishlistItem> => ({
           id: `shown-${i}`,

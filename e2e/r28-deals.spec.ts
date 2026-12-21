@@ -21,6 +21,8 @@ const CASES = [
   { current: 1500, regular: 3000, lowest: null, target: 2000, reason: null }, // low unknown
 ];
 
+const SHORT: Record<string, string> = { "At its lowest ever": "lowest ever", "Within 10% of its lowest ever": "near lowest", "At or under your target": "on target" };
+
 interface Game { id: number; title: string; reason: string | null }
 
 async function mock(page: Page): Promise<Game[]> {
@@ -76,6 +78,9 @@ test("the table marks good deals with the reason, and the filter shows only thos
     if (g.reason) {
       await expect(row).toContainText("Good deal");
       await expect(row).toContainText(g.reason);
+      // The table shows a few words on one line; the sentence is read out and shown on hover.
+      await expect(row.locator(".wl-deal-why")).toHaveText(SHORT[g.reason]!);
+      await expect(row.locator(".wl-deal")).toHaveAttribute("title", g.reason);
     } else {
       await expect(row).toBeVisible();
       await expect(row).not.toContainText("Good deal");

@@ -13,6 +13,9 @@ export const DEAL_REASON: Record<DealKind, string> = {
   target: "At or under your target",
 };
 
+/** For the narrow table column, where the full reason doesn't fit on one line. */
+export const DEAL_SHORT: Record<DealKind, string> = { lowest: "lowest ever", near: "near lowest", target: "on target" };
+
 /** The lowest store price seen: the stored low, or today's store price when that is under it. Null when no low is known. */
 export function lowestEver(p: Pick<WishlistPrice, "currentMinor" | "lowestMinor">): number | null {
   if (p.lowestMinor == null) return null;

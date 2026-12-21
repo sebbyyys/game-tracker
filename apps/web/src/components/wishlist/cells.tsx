@@ -1,6 +1,6 @@
 import { BadgeCheck, BellRing, ExternalLink, TrendingDown } from "lucide-react";
 import { Icon } from "../ui.tsx";
-import { DEAL_REASON, goodDeal, lowestEver } from "./deal.ts";
+import { DEAL_REASON, DEAL_SHORT, goodDeal, lowestEver } from "./deal.ts";
 import { findOffer } from "./history.ts";
 import { formatMinor, relativeTime, safeStoreUrl } from "./price.ts";
 import { atTarget, type WishlistItem } from "./queries.ts";
@@ -80,17 +80,26 @@ export const LowestCell = ({ item }: { item: Pick<WishlistItem, "price"> }) => {
   return low == null ? dash : <>{formatMinor(low, item.price.currency)}</>;
 };
 
-/** "Good deal" and why, in words. Nothing when the rule in deal.ts doesn't hold. */
-export function DealMark({ item }: { item: Pick<WishlistItem, "price" | "priceTargetMinor"> }) {
+/** "Good deal" and why, in words. Nothing when the rule in deal.ts doesn't hold. `short` is the table: a few words shown, the full reason for screen readers and on hover. */
+export function DealMark({ item, short = false }: { item: Pick<WishlistItem, "price" | "priceTargetMinor">; short?: boolean }) {
   const kind = goodDeal(item);
   if (!kind) return null;
   return (
-    <span className="wl-deal">
+    <span className="wl-deal" title={short ? DEAL_REASON[kind] : undefined}>
       <span className="wl-deal-tag">
         <Icon icon={BadgeCheck} size={12} />
         Good deal
       </span>{" "}
-      <span className="wl-deal-why">{DEAL_REASON[kind]}</span>
+      {short ? (
+        <>
+          <span className="wl-deal-why" aria-hidden="true">
+            {DEAL_SHORT[kind]}
+          </span>
+          <span className="vh">{DEAL_REASON[kind]}</span>
+        </>
+      ) : (
+        <span className="wl-deal-why">{DEAL_REASON[kind]}</span>
+      )}
     </span>
   );
 }
