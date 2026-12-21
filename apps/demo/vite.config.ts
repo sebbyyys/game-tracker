@@ -79,6 +79,7 @@ function pagesOutput(): Plugin {
     apply: "build",
     configResolved: (cfg) => void ((out = resolve(cfg.root, cfg.build.outDir)), (base = cfg.base.replace(/\/?$/, "/"))),
     closeBundle() {
+      if (!existsSync(out)) return; // the build failed: let its own error show
       for (const f of ["sw.js", "manifest.webmanifest"]) rmSync(resolve(out, f), { force: true });
       const to = JSON.stringify(base);
       writeFileSync(

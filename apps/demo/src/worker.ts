@@ -170,23 +170,31 @@ async function deleteStorage() {
   }
 }
 
+/** Requests being answered. Reset waits for them, so the database is never closed under a running query. */
+const running = new Set<Promise<unknown>>();
+let resetting = false;
+
 g.onmessage = async (ev) => {
   const msg = ev.data;
   if (msg.type === "reset") {
+    resetting = true;
     const s = await booting;
+    await Promise.allSettled(running);
     await s?.client.close().catch(() => {});
     await deleteStorage();
     send({ type: "reset-done" });
     return;
   }
   const s = await booting;
+  if (resetting) return; // the page reloads as soon as the reset is done
   if (!s) {
     const body = new TextEncoder().encode(JSON.stringify({ error: { code: "demo", message: "The demo couldn't start in this browser." } })).buffer as ArrayBuffer;
     send({ type: "response", id: msg.id, status: 503, statusText: "Unavailable", headers: [["content-type", "application/json"]], body }, [body]);
     return;
   }
   const hasBody = msg.method !== "GET" && msg.method !== "HEAD" && msg.body !== null;
-  const res = await s.app.fetch(new Request(`http://demo.local${msg.path}`, { method: msg.method, headers: msg.headers, body: hasBody ? msg.body : undefined }));
-  const body = res.status === 204 || res.status === 304 ? null : await res.arrayBuffer();
+  const answer = Promise.resolve(s.app.fetch(new Request(`http://demo.local${msg.path}`, { method: msg.method, headers: msg.headers, body: hasBody ? msg.body : undefined }))).then(async (res) => ({ res, body: res.status === 204 || res.status === 304 ? null : await res.arrayBuffer() }));
+  running.add(answer);
+  const { res, body } = await answer.finally(() => running.delete(answer));
   send({ type: "response", id: msg.id, status: res.status, statusText: res.statusText, headers: [...(res.headers as unknown as Iterable<[string, string]>)], body }, body ? [body] : []);
 };
