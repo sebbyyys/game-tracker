@@ -38,6 +38,8 @@ interface Mock {
   deals: ReturnType<typeof deal>[];
   failIgdb401Once: boolean;
   itadFound: boolean;
+  /** Currency of ITAD's historical low; GBP like the prices unless set. */
+  lowCurrency?: string;
 }
 
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4, 5]);
@@ -72,7 +74,7 @@ function makeFetch(m: Mock) {
     if (u.hostname === "api.isthereanydeal.com") {
       if (u.pathname === "/games/lookup/v1") return j(m.itadFound ? { found: true, game: { id: "itad-1", title: "x" } } : { found: false });
       if (u.pathname === "/games/prices/v3") {
-        return j([{ id: "itad-1", historyLow: { all: money(499) }, deals: m.deals }]);
+        return j([{ id: "itad-1", historyLow: { all: { ...money(499), currency: m.lowCurrency ?? "GBP" } }, deals: m.deals }]);
       }
       if (u.pathname === "/service/shops/v1") return j([{ id: 1, title: "Steam" }, { id: 2, title: "GOG" }, { id: 3, title: "Fanatical" }]);
     }
@@ -292,6 +294,21 @@ describe("wishlist API", () => {
 
     const stores = await (await api("/api/prices/stores")).json();
     expect(stores.stores).toEqual(expect.arrayContaining(["Fanatical", "GOG", "Steam"]));
+  });
+
+  it("treats a historical low in another currency as unknown", async () => {
+    const { api, db, wishlist, mock } = await setup();
+    mock.lowCurrency = "USD";
+    const { result } = await (await api("/api/wishlist", { method: "POST", json: { igdbId: 2001 } })).json();
+    await wishlist.refresher.drain();
+    let item = (await (await api("/api/wishlist")).json()).items[0];
+    expect(item.price).toMatchObject({ currentMinor: 1299, currency: "GBP", lowestMinor: null });
+    // The same when ITAD lists no price and Steam's (GBP) stands in.
+    mock.deals = [];
+    await db.execute(sql`update games set steam_app_id = 440 where id = ${result.id}`);
+    await api(`/api/games/${result.id}/price/refresh`, { method: "POST" });
+    item = (await (await api("/api/wishlist")).json()).items[0];
+    expect(item.price).toMatchObject({ currentMinor: 999, currency: "GBP", store: "Steam", lowestMinor: null });
   });
 
   it("falls back to Steam without an ITAD key", async () => {

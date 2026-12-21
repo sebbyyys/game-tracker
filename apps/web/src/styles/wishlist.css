@@ -241,3 +241,26 @@ a.wl-offer:hover .wl-price { text-decoration: underline; text-underline-offset: 
 .wl-rel2 { display: inline-flex; flex-direction: column; align-items: flex-end; line-height: 1.25; }
 .wl-rel-sub { color: var(--text3); font-size: var(--fs-xs); }
 .wl-gdate { color: var(--text2); font-size: var(--fs-sm); }
+
+/* "Good deal" and its reason: under the title in the table, over the art in the gallery, on its own line on a phone card. */
+.wl-ttl { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; line-height: 1.3; }
+.wl-ttl .t { max-width: 100%; }
+.wl-deal { display: inline-flex; align-items: center; gap: var(--s-2); min-width: 0; max-width: 100%; color: var(--text2); font-size: var(--fs-xs); white-space: nowrap; }
+.wl-deal-tag { flex: none; display: inline-flex; align-items: center; gap: 4px; height: 18px; padding: 0 6px; border: 1px solid color-mix(in srgb, var(--h-wish) 55%, transparent); border-radius: var(--r-sm); background: var(--t-wish); color: var(--text); font-weight: 600; }
+.wl-deal-tag svg.i { width: 12px; height: 12px; }
+.wl-deal-why { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+/* The title column is narrow on a laptop: the reason wraps under the tag instead of being cut off. */
+.wl-page .sheet td .wl-ttl { gap: 1px; line-height: 1.2; }
+.wl-ttl .wl-deal { display: block; white-space: normal; font-size: 11px; line-height: 13px; }
+.wl-ttl .wl-deal-tag { display: inline-flex; height: 13px; gap: 3px; margin-right: 2px; padding: 0 4px; border-radius: 4px; vertical-align: top; }
+.wl-ttl .wl-deal-tag svg.i { width: 9px; height: 9px; }
+.bc-facts .wl-deal { flex-basis: 100%; }
+.gl-over .wl-deal { flex-wrap: wrap; gap: 2px var(--s-2); padding: 3px 6px 3px 3px; border-radius: var(--r-ctl); background: rgb(0 0 0 / .72); color: #fff; white-space: normal; line-height: 1.3; }
+.gl-over .wl-deal-tag { border-color: rgb(255 255 255 / .4); background: none; color: #fff; }
+
+/* Price history marks: lowest ever is dotted, your target dash-dot, and both are labelled. */
+.wl-mark { stroke-width: 1.5; fill: none; }
+.wl-mark.low { stroke: var(--text2); stroke-dasharray: 2 4; }
+.wl-mark.target { stroke: var(--h-done); stroke-dasharray: 10 4 2 4; }
+.wl-mark-t { fill: var(--text); font: 560 11.5px var(--ui); paint-order: stroke; stroke: var(--panel); stroke-width: 4px; stroke-linejoin: round; pointer-events: none; }
+.wl-hist-marks { margin: 0; color: var(--text2); font-size: var(--fs-sm); }

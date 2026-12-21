@@ -8,7 +8,8 @@ import { useViewPref, ViewSwitcher, type GalleryConfig } from "../components/vie
 import { AddGameButton } from "../components/editor/AddGameButton.tsx";
 import { openAddGame } from "../components/editor/store.ts";
 import { AddSearch } from "../components/wishlist/AddSearch.tsx";
-import { CheckedCell, CutChip, LowestCell, OfferCell, PriceCell, ShownOffers, StoreCell } from "../components/wishlist/cells.tsx";
+import { CheckedCell, CutChip, DealMark, LowestCell, OfferCell, PriceCell, ShownOffers, StoreCell } from "../components/wishlist/cells.tsx";
+import { goodDeal, lowestEver } from "../components/wishlist/deal.ts";
 import { StoreList } from "../components/wishlist/StoreList.tsx";
 import { decadeOf, GROUP_LABEL, isNotOutYet, releaseSection, releaseSortKey, releaseText, sectionLabel, sortDecades, STATUS_ORDER, titleSortKey, type GroupBy } from "../components/wishlist/release.ts";
 import { TargetDialog } from "../components/wishlist/TargetEditor.tsx";
@@ -105,6 +106,7 @@ export function WishlistPage() {
   const [groupBy, setGroupByState] = useState<GroupBy>(readGroup);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(readCollapsed);
   const [decade, setDecade] = useState<string | null>(null);
+  const [dealsOnly, setDealsOnly] = useState(false);
   const [openRows, setOpenRows] = useState<ReadonlySet<number>>(() => new Set());
   const setGroupBy = useCallback((g: GroupBy) => {
     setGroupByState(g);
@@ -137,7 +139,13 @@ export function WishlistPage() {
     for (const i of items) m.set(decadeOf(i), (m.get(decadeOf(i)) ?? 0) + 1);
     return m;
   }, [items]);
-  const search = useMemo(() => (activeDecade ? (r: WishlistItem) => decadeOf(r) === activeDecade : undefined), [activeDecade]);
+  const dealCount = useMemo(() => items.filter((i) => goodDeal(i)).length, [items]);
+  // Like a decade, the deals filter stops applying once nothing matches it.
+  const activeDeals = dealsOnly && dealCount > 0;
+  const search = useMemo(
+    () => (activeDecade || activeDeals ? (r: WishlistItem) => (!activeDecade || decadeOf(r) === activeDecade) && (!activeDeals || goodDeal(r) != null) : undefined),
+    [activeDecade, activeDeals],
+  );
   const groupKey = useCallback((r: WishlistItem) => (groupBy === "decade" ? decadeOf(r) : sectionLabel(releaseSection(r))), [groupBy]);
   const groups = useMemo<TableGroups<WishlistItem> | undefined>(
     () =>
@@ -183,8 +191,11 @@ export function WishlistPage() {
         cell: (r) => (
           <div className="ttl">
             <GameArt game={r} w={art} />
-            <span className="t" title={r.title}>
-              {r.title}
+            <span className="wl-ttl">
+              <span className="t" title={r.title}>
+                {r.title}
+              </span>
+              <DealMark item={r} />
             </span>
             {r.fromSteam ? <FromSteam /> : null}
           </div>
@@ -207,7 +218,7 @@ export function WishlistPage() {
         }),
       ),
       { id: "cut", header: "Discount", align: "right", width: 96, sort: (r) => (r.price.overrideMinor != null ? null : r.price.cutPct), csv: (r) => (r.price.overrideMinor != null ? null : r.price.cutPct), cell: (r) => <CutChip item={r} /> },
-      { id: "lowest", header: "Lowest ever", align: "right", width: 76, hideOnPhone: true, sort: (r) => r.price.lowestMinor, csv: (r) => minorCsv(r.price.lowestMinor, r.price.currency), cell: (r) => <LowestCell item={r} /> },
+      { id: "lowest", header: "Lowest ever", align: "right", width: 76, hideOnPhone: true, sort: (r) => lowestEver(r.price), csv: (r) => minorCsv(lowestEver(r.price), r.price.currency), cell: (r) => <LowestCell item={r} /> },
       ...(shown.length
         ? []
         : [
@@ -250,6 +261,7 @@ export function WishlistPage() {
     () => ({
       art: (r) => r,
       title: (r) => r.title,
+      overlay: (r) => <DealMark item={r} />,
       facts: (r) => (
         <>
           <ReleaseNote item={r} />
@@ -276,6 +288,7 @@ export function WishlistPage() {
           <ReleaseNote item={r} />
           <PriceCell item={r} />
           <CutChip item={r} />
+          <DealMark item={r} />
           {r.price.store && !shown.length ? <span>{r.price.store}</span> : null}
           <ShownOffers item={r} stores={shown} />
           {known(r.hltbMainMin) != null ? <span>{formatDuration(r.hltbMainMin!)} main</span> : null}
@@ -330,7 +343,7 @@ export function WishlistPage() {
               Add games you want but don't own yet. The server checks their prices on IsThereAnyDeal or Steam, and you can set your own price by hand. Games you buy move to your backlog.
             </EmptyState>
           }
-          toolbar={(ctx) => <Toolbar ctx={ctx} phone={phone} total={items.length} loading={loading} inputRef={inputRef} view={view} setView={setView} all={all} groupBy={groupBy} setGroupBy={setGroupBy} decades={decades} decadeCounts={decadeCounts} decade={activeDecade} setDecade={setDecade} />}
+          toolbar={(ctx) => <Toolbar ctx={ctx} phone={phone} total={items.length} loading={loading} inputRef={inputRef} view={view} setView={setView} all={all} groupBy={groupBy} setGroupBy={setGroupBy} decades={decades} decadeCounts={decadeCounts} decade={activeDecade} setDecade={setDecade} dealCount={dealCount} dealsOnly={activeDeals} setDealsOnly={setDealsOnly} />}
           status={(ctx) => <Status ctx={ctx} total={items.length} />}
         />
       </div>
@@ -360,6 +373,9 @@ function Toolbar({
   decadeCounts,
   decade,
   setDecade,
+  dealCount,
+  dealsOnly,
+  setDealsOnly,
 }: {
   ctx: TableContext<WishlistItem>;
   phone: boolean;
@@ -375,6 +391,9 @@ function Toolbar({
   decadeCounts: ReadonlyMap<string, number>;
   decade: string | null;
   setDecade: (d: string | null) => void;
+  dealCount: number;
+  dealsOnly: boolean;
+  setDealsOnly: (on: boolean) => void;
 }) {
   const totals = sumByCurrency(ctx.rows);
   const unreleased = ctx.rows.filter((r) => isNotOutYet(r)).length;
@@ -442,6 +461,17 @@ function Toolbar({
                     <span className="wl-chip-n">{decadeCounts.get(d) ?? 0}</span>
                   </button>
                 ))}
+              </div>
+            </div>
+          ) : null}
+          {dealCount > 0 ? (
+            <div className="wl-gb-set" role="group" aria-label="Filter by price">
+              <span className="wl-gb-l">Price</span>
+              <div className="wl-chips">
+                <button type="button" className="wl-chip" aria-pressed={dealsOnly} onClick={() => setDealsOnly(!dealsOnly)}>
+                  Good deals
+                  <span className="wl-chip-n">{dealCount}</span>
+                </button>
               </div>
             </div>
           ) : null}

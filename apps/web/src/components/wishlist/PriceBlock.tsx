@@ -3,10 +3,10 @@ import { useState } from "react";
 import { FromSteam } from "../steam/wishlistSync.tsx";
 import { Icon, Skel } from "../ui.tsx";
 import { TargetEditor } from "./TargetEditor.tsx";
-import { CheckedCell, CutChip, PriceCell } from "./cells.tsx";
+import { CheckedCell, CutChip, DealMark, LowestCell, PriceCell } from "./cells.tsx";
 import { StoreList } from "./StoreList.tsx";
 import { EditPriceDialog } from "./EditPriceDialog.tsx";
-import { formatMinor, safeStoreUrl } from "./price.ts";
+import { safeStoreUrl } from "./price.ts";
 import { PriceHistory } from "./PriceHistory.tsx";
 import { useCheckPrice, useWishlistItem } from "./queries.ts";
 // The drawer can open this from any page, so it brings its own styles (Wishlist.tsx is not always loaded).
@@ -28,6 +28,7 @@ export function PriceBlock({ gameId }: { gameId: number }) {
       <div className="wl-pb-top">
         <PriceCell item={item} block />
         <CutChip item={item} />
+        <DealMark item={item} />
         {item.fromSteam ? <FromSteam words /> : null}
         {p.overrideMinor != null && p.overrideNote ? <span className="muted">{p.overrideNote}</span> : null}
       </div>
@@ -51,7 +52,9 @@ export function PriceBlock({ gameId }: { gameId: number }) {
         </div>
         <div>
           <dt>Lowest ever</dt>
-          <dd>{p.lowestMinor == null ? <span className="dash">—</span> : formatMinor(p.lowestMinor, p.currency)}</dd>
+          <dd>
+            <LowestCell item={item} />
+          </dd>
         </div>
         <div>
           <dt>Checked</dt>

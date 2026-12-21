@@ -193,7 +193,8 @@ export class PriceSources {
       currency: best.price.currency,
       currentMinor: best.price.amountInt,
       regularMinor: best.regular?.amountInt ?? best.price.amountInt,
-      lowestMinor: low?.amountInt ?? null,
+      // A low in another currency can't be compared with this price, so it counts as unknown.
+      lowestMinor: low && low.currency === best.price.currency ? low.amountInt : null,
       cutPct: best.cut ?? 0,
       store: best.shop.name,
       url: best.url ?? null,
