@@ -56,7 +56,7 @@ html[data-style="handheld"] .hh-goal-num { margin: 0; font-size: .875rem; color:
 html[data-style="handheld"] .hh-goal-num b { margin-right: 4px; font: 800 1.625rem/1 var(--display); font-stretch: 115%; color: var(--ink); }
 html[data-style="handheld"] .hh-gbar { position: relative; height: 22px; margin: 9px 0 24px; border-radius: 6px; background: var(--well); }
 html[data-style="handheld"] .hh-zone { position: absolute; top: 0; bottom: 0; }
-html[data-style="handheld"] .hh-zone.lo { border-radius: 6px 0 0 6px; background: color-mix(in srgb, var(--coral) 26%, var(--well)); }
+html[data-style="handheld"] .hh-zone.lo { border-radius: 6px 0 0 6px; background: color-mix(in srgb, var(--err) 26%, var(--well)); }
 html[data-style="handheld"] .hh-zone.on { border-inline: 2px solid var(--shell); background: color-mix(in srgb, var(--mari) 42%, var(--well)); }
 html[data-style="handheld"] .hh-zone.hi { border-radius: 0 6px 6px 0; background: color-mix(in srgb, var(--leaf) 30%, var(--well)); }
 html[data-style="handheld"] .hh-fill { position: absolute; top: 7px; bottom: 7px; left: 0; border-radius: 0 3px 3px 0; background: var(--ink); transition: width .5s cubic-bezier(.2, .85, .2, 1); }
@@ -64,7 +64,7 @@ html[data-style="handheld"] .hh-mark { position: absolute; top: -4px; bottom: -4
 html[data-style="handheld"] .hh-mark small { position: absolute; top: 100%; left: 50%; margin-top: 1px; font-size: .75rem; line-height: 1.2; color: var(--ink-3); translate: -50% 0; }
 html[data-style="handheld"] .hh-say { margin: 0; font-size: .875rem; color: var(--ink-2); }
 html[data-style="handheld"] .hh-say b { color: var(--leaf-text); }
-html[data-style="handheld"] .hh-say b[data-word="behind"] { color: var(--coral-text); }
+html[data-style="handheld"] .hh-say b[data-word="behind"] { color: var(--err); }
 html[data-style="handheld"] .hh-say b[data-word="on"] { color: var(--mari-text); }
 
 /* ── Last 7 days ── */
