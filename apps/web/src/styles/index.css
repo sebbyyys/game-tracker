@@ -4,6 +4,7 @@
 @import "./midnight.css";
 @import "./lamplight.css";
 @import "./handheld.css";
+@import "./phone.css";
 
 /* Let Tailwind utilities use the design tokens (e.g. text-text2, bg-panel). */
 @theme inline {

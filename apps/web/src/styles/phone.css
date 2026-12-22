@@ -1,0 +1,56 @@
+/* Shared phone rules for all four looks: nothing zooms on focus, everything can be tapped, and the installed app
+   behaves like one. Selectors start with `html` so they beat page and look styles that load later. */
+@media (max-width: 767px) {
+  /* iOS zooms into a field with text under 16px. */
+  html :is(input, select, textarea):not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"]) { font-size: 16px !important; }
+
+  /* At least 44px to tap: fields, segmented controls, filter chips and toggles. */
+  html :is(input:not([type="checkbox"], [type="radio"], [type="hidden"]), select, .sel-btn, .check, .seg-ctl button, .wl-seg button, .row3 button, .wl-chip, .np-links .chip, .ach-sync-chip) { min-height: 44px; }
+  html .sv-chip { min-height: 46px; } /* 44px inside its border */
+  html :is(.seg-ctl button, .wl-seg button, .wl-chip, .sv-x) { min-width: 44px; }
+  html .sv-x { justify-content: center; }
+  html .check { min-width: 44px; }
+  html summary { min-height: 44px; align-content: center; }
+
+  /* Buttons keep their size; an invisible layer makes the small ones 44px tall. (The selection bar's row scrolls, so it sizes its own.) */
+  html .btn:not(.bbar .btn)::after { inset: 50% auto auto 50%; width: calc(100% + 8px); height: max(44px, 100% + 8px); translate: -50% -50%; }
+  html .mtop { gap: 8px; }
+  html .mtop .brand { min-height: 44px; }
+
+  /* Small links, swatches and the profile button: the same idea, so the look stays tidy. */
+  html :is(.ph a, .pband-head a, .st-link, .st-sec span > a, .st-sec td > a, .ts-inline, dt > a, .mtop .me, .ac-sw, .pr-art) { position: relative; }
+  html :is(.ph a, .pband-head a, .st-link, .st-sec span > a, .st-sec td > a, .ts-inline, dt > a, .mtop .me, .ac-sw, .pr-art)::after {
+    content: ""; position: absolute; inset: 50% auto auto 50%; width: max(44px, 100%); height: max(44px, 100%); translate: -50% -50%;
+  }
+  html .ac-color { width: 44px; height: 44px; }
+  html .ac-swatches { gap: 12px; }
+  html .st-sec td.n { height: 48px; }
+
+  /* Titles that open a game (some are clipped with an ellipsis): grow the hit area, not the row. */
+  html :is(.upn-t, .cs-title, .pr-title button, .pk-title button, .ao-open, .ao-title-link, h2 > button) { padding-block: 13px; margin-block: -13px; }
+  /* The extra `body` outranks the look styles that load after this file. */
+  html[data-style="midnight"] body .mh-say button { padding-block: 13px; margin-block: -13px; }
+  html[data-style="handheld"] body .hh-row-text button { padding-block: 12px; margin-block: -12px; }
+  html[data-style="handheld"] body :is(.hh-now, .hh-play) h2 button { padding-block: 13px; margin-block: -13px; }
+  html .stat-row dt :is(small, small button) { padding-block: 13px; }
+  html .stat-row dt small { margin-block: -13px; }
+  /* A second row of hero buttons keeps clear of the first one's tap area. */
+  html .hero-act { row-gap: 10px; }
+
+  html .tl-row { height: 44px; }
+  html .tl-title { min-height: 44px; }
+  html .tl-bar { top: 17px; }
+  html .tl-bar::after { top: -17px; bottom: -17px; left: min(0px, 50% - 22px); right: min(0px, 50% - 22px); }
+  html .hero-thumb { min-height: 44px; }
+  html .hero-thumb .gart { width: 86px !important; }
+  html .ws-dots button { height: 44px; margin-block: -11px; }
+  html .ws-dots button::before, html .ws-dots button i { top: 20px; }
+
+  /* No grey flash on tap, no reload from an accidental pull, and a sheet does not scroll the page behind it. */
+  html { -webkit-tap-highlight-color: transparent; }
+  html, body { overscroll-behavior-y: contain; }
+  html:has(dialog[open]), html:has(.drawer) { overflow: hidden; }
+  html :is(.mdlg, .menu, .drawer) { overscroll-behavior: contain; }
+  /* The game panel reaches the bottom edge: keep its last row clear of the home indicator. */
+  html .drawer .dw-scroll { padding-bottom: env(safe-area-inset-bottom); }
+}
