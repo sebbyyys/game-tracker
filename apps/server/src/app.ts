@@ -14,6 +14,7 @@ import { registerOidcRoutes } from "./routes/oidc.ts";
 import { registerCalendarRoutes } from "./routes/calendar.ts";
 import { registerCommandRoutes } from "./routes/command.ts";
 import { registerDataRoutes } from "./routes/data.ts";
+import { registerDataCheckRoutes } from "./routes/data-check.ts";
 import { registerImportTemplateRoutes } from "./import/template.ts";
 import { registerDocsRoutes } from "./routes/docs.ts";
 import { registerEnrichRoutes } from "./routes/enrich.ts";
@@ -111,6 +112,7 @@ export function createApp(given: AppDeps) {
   registerSettingsRoutes(api);
   registerActivityRoutes(api);
   registerDataRoutes(api);
+  registerDataCheckRoutes(api);
   registerImportTemplateRoutes(api);
   registerSteamRoutes(api);
   registerPlayniteRoutes(api);
