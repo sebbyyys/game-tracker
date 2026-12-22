@@ -117,3 +117,24 @@ export function shelfSummary({ games, mainMin, perWeek }: { games: string; mainM
   const rate = perWeek < 60 ? `${Math.round(perWeek)}m` : `${Math.round(perWeek / 60)}h`;
   return `${total}: ${span(mainMin / perWeek)} at ${rate} a week.`;
 }
+
+/** The line under "Completed" while the wall shows. */
+export function wallSummary({ count, year, total, playedMin, average, full }: { count: number; year: number | "all"; total: number; playedMin: number; average: number | null; full: number }): string {
+  const parts = [`${count} ${count === 1 ? "game" : "games"}${year === "all" ? "" : ` in ${year}`}`];
+  if (playedMin) parts.push(`${formatDuration(playedMin)} of play`);
+  if (average != null) parts.push(`${average.toFixed(1)} average score`);
+  if (full) parts.push(`${full} at 100%`);
+  return `${parts.join(", ")}.${count < total ? ` ${total} in total.` : ""}`;
+}
+
+/** The titles finished in each month, one row per year (the chosen year, or every year that has any). Newest first. */
+export function wallMonths(done: readonly { completedOn: string | undefined; title: string }[], year: number | "all"): { year: number; months: { titles: string[] }[] }[] {
+  const years = year === "all" ? [...new Set(done.flatMap((d) => (d.completedOn ? [Number(d.completedOn.slice(0, 4))] : [])))].sort((a, b) => b - a) : [year];
+  return years.map((y) => ({
+    year: y,
+    months: Array.from({ length: 12 }, (_, m) => {
+      const prefix = `${y}-${String(m + 1).padStart(2, "0")}`;
+      return { titles: done.filter((d) => d.completedOn?.startsWith(prefix)).map((d) => d.title) };
+    }),
+  }));
+}

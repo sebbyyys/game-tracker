@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { contrast } from "../../../lib/accent.ts";
-import { dashSentence, expectedSoFar, flickDelay, flickPath, goalWord, goalZones, lastSevenDays, shelfSummary, shortHours, spineWidth, tintFrom, titleTint, type SentenceGame } from "./lib.ts";
+import { dashSentence, expectedSoFar, flickDelay, flickPath, goalWord, goalZones, lastSevenDays, shelfSummary, shortHours, spineWidth, tintFrom, titleTint, wallMonths, wallSummary, type SentenceGame } from "./lib.ts";
 
 const game = (title: string, playedMin: number, targetMin: number | null, extra: Partial<SentenceGame> = {}): SentenceGame => ({ title, playedMin, targetMin, target: "Main", ongoing: false, onHold: false, ...extra });
 const base = { done: 13, goal: 14, year: 2026, thisYear: 2026 };
@@ -100,6 +100,27 @@ describe("shelf", () => {
     const mix = (a: string, b: string, p: number) => `#${[1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * p + parseInt(b.slice(i, i + 2), 16) * (1 - p)).toString(16).padStart(2, "0")).join("")}`;
     for (const cover of ["#ffff00", "#ff0000", "#00ff00", "#00ffff", "#ff00ff", "#ffa500", "#808080"]) {
       expect(contrast("#ffb29c", mix(tintFrom(cover), "#0a191b", 0.48)), cover).toBeGreaterThanOrEqual(3);
+    }
+  });
+});
+
+describe("wall", () => {
+  it("sums up what is on it", () => {
+    expect(wallSummary({ count: 13, year: 2026, total: 32, playedMin: 21840, average: 8.3, full: 2 })).toBe("13 games in 2026, 364h 00m of play, 8.3 average score, 2 at 100%. 32 in total.");
+    expect(wallSummary({ count: 1, year: "all", total: 1, playedMin: 0, average: null, full: 0 })).toBe("1 game.");
+  });
+  it("sorts finished games into their months", () => {
+    const done = [{ completedOn: "2026-03-05", title: "A" }, { completedOn: "2025-12-31", title: "B" }, { completedOn: undefined, title: "C" }];
+    expect(wallMonths(done, "all").map((y) => y.year)).toEqual([2026, 2025]);
+    expect(wallMonths(done, 2026)[0]!.months[2]!.titles).toEqual(["A"]);
+  });
+  // The dark ink on a tinted cartridge, in both themes.
+  it("keeps the words on a cartridge readable", () => {
+    const mix = (a: string, b: string, p: number) => `#${[1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * p + parseInt(b.slice(i, i + 2), 16) * (1 - p)).toString(16).padStart(2, "0")).join("")}`;
+    for (const cover of ["#ffff00", "#ff0000", "#00ff00", "#0000ff", "#ff00ff", "#808080"]) {
+      const tint = tintFrom(cover);
+      expect(contrast("#10282c", mix(tint, "#f4f7f1", 0.34)), cover).toBeGreaterThanOrEqual(4.5);
+      expect(contrast("#f0f5ea", mix(tint, "#21464c", 0.34)), cover).toBeGreaterThanOrEqual(4.5);
     }
   });
 });

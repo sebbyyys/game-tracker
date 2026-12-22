@@ -24,3 +24,6 @@ export function useTint(game: ArtGame | null | undefined): string {
 }
 
 export const tintVar = (tint: string) => ({ "--tint": tint }) as CSSProperties;
+
+/** A spine or cartridge only shows the small header picture, so its colour is read from that rather than the big hero art. */
+export const headerOnly = <T extends ArtGame>(g: T): ArtGame => (g.artKinds?.includes("header") ? { ...g, artKinds: ["header"] } : g);

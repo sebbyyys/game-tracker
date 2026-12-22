@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowDown, ArrowUp } from "lucide-react";
-import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { ArrowDown, ArrowUp, MemoryStick } from "lucide-react";
+import { lazy, Suspense, useCallback, useMemo, useState, type ReactNode } from "react";
 import { formatDuration, formatNumber, formatRatio } from "@gt/core";
 import { MonthBars, type MonthBar } from "../components/charts/index.ts";
 import { ago, shortDate } from "../lib/dates.ts";
@@ -14,13 +14,18 @@ import { coverName, coverWidth, yearSections } from "../components/completed/wal
 import { CompletedBar } from "../components/completed/CompletedBar.tsx";
 import { useViewPref, ViewSwitcher, type GalleryConfig } from "../components/views/index.ts";
 import { AddGameButton } from "../components/editor/AddGameButton.tsx";
-import { EmptyState, ErrorState, GameArt, Icon, PageHead, Panel, Stars } from "../components/ui.tsx";
+import { EmptyState, ErrorState, GameArt, Icon, PageHead, Panel, Skel, Stars } from "../components/ui.tsx";
 import { useCompleted, useCounts, useEnrich, useSettings } from "../lib/queries.ts";
 import type { CompletedView } from "../lib/types.ts";
 import { usePhone } from "../lib/use-media.ts";
 import { useOpenGame } from "../router.tsx";
+import { useStyle } from "../lib/theme.ts";
+import { useOwnView } from "../components/looks/handheld/useOwnView.ts";
 import "../styles/completed.css";
 import { PlatformLabel, platformFacet } from "../components/platforms/PlatformIcon.tsx";
+
+// The Handheld look's own view of finished games, loaded only when it is on.
+const CartWall = lazy(() => import("../components/looks/handheld/CartWall.tsx"));
 
 type Item = CompletedView["rows"][number];
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -45,6 +50,23 @@ export function CompletedPage() {
   const [search, setSearch] = useState("");
   const [tagSel, setTagSel] = useState<string[]>([]);
   const [view, setView, shownView] = useViewPref("completed");
+  const handheld = useStyle() === "handheld";
+  // Cartridges are Handheld's own view, and what it starts on until you have picked any view here.
+  const [cartsPref, setCarts] = useOwnView("gt.completed.carts", () => localStorage.getItem("gt.completed.view") == null);
+  const carts = handheld && cartsPref;
+  const [subSlot, setSubSlot] = useState<HTMLSpanElement | null>(null);
+  const viewSwitch = (className?: string) => (
+    <ViewSwitcher
+      value={view}
+      onChange={(v) => {
+        if (handheld) setCarts(false);
+        setView(v);
+      }}
+      className={className}
+      wall
+      own={handheld ? { label: "Cartridges", icon: MemoryStick, on: carts, onPick: () => setCarts(true) } : undefined}
+    />
+  );
 
   const loaded = q.data?.rows;
   const rows = loaded ?? NO_ROWS;
@@ -52,7 +74,7 @@ export function CompletedPage() {
   const years = useMemo(() => [...new Set(rows.map((r) => r.row?.year).filter((y): y is number => y != null))].sort((a, b) => b - a), [rows]);
   const statsYear = settings.data?.effectiveStatsYear;
   // The wall is a shelf of everything, so it starts on All; the list views start on the stats year.
-  const year: number | "all" = yearSel ?? (shownView !== "wall" && statsYear != null && years.includes(statsYear) ? statsYear : "all");
+  const year: number | "all" = yearSel ?? ((carts || shownView !== "wall") && statsYear != null && years.includes(statsYear) ? statsYear : "all");
   const inYear = useMemo(() => rows.filter((r) => year === "all" || r.row?.year === year), [rows, year]);
   const needle = search.trim().toLowerCase();
   const shown = useMemo(() => inYear.filter((r) => hasAnyTag(r.game, tagSel) && (!needle || r.game.title.toLowerCase().includes(needle))), [inYear, needle, tagSel]);
@@ -293,19 +315,21 @@ export function CompletedPage() {
       <input className="inp srch-inp" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search titles" aria-label="Search completed titles" />
       <TagFilter options={tagOpts} selected={tagSel} onChange={setTagSel} />
       {chips}
-      {phone ? null : <ViewSwitcher value={view} onChange={setView} className="cp-view" wall />}
+      {phone ? null : viewSwitch("cp-view")}
       {tools}
     </div>
   );
 
   return (
     <>
-      <PageHead title="Completed" sub={sub}>
+      <PageHead title="Completed" sub={carts && !loading ? <span ref={setSubSlot} /> : sub}>
         <AddGameButton status="completed" primary />
       </PageHead>
-      <Panel title="Finished per month" hue="done" actions={yearSeg} className="cp-chart">
-        <MonthBars bars={bars} ariaLabel={`Games finished per month in ${chartYear}`} />
-      </Panel>
+      {carts ? null : (
+        <Panel title="Finished per month" hue="done" actions={yearSeg} className="cp-chart">
+          <MonthBars bars={bars} ariaLabel={`Games finished per month in ${chartYear}`} />
+        </Panel>
+      )}
       <div className="cp-table">
         <DataTable
           rows={inYear}
@@ -328,7 +352,7 @@ export function CompletedPage() {
           view={shownView}
           gallery={gallery}
           wall={wall}
-          barEnd={phone ? <ViewSwitcher value={view} onChange={setView} wall /> : null}
+          barEnd={phone ? viewSwitch() : null}
           loading={loading}
           skeletonRows={Math.min(counts.data?.completed ?? 12, 40)}
           skeletonArt={64}
@@ -338,6 +362,29 @@ export function CompletedPage() {
                 Pick another year, or mark a game complete.
               </EmptyState>
             ) : undefined
+          }
+          custom={
+            carts
+              ? (ctx) => (
+                  <Suspense fallback={<Skel h={360} />}>
+                    <CartWall
+                      rows={ctx.rows}
+                      loading={loading}
+                      today={today}
+                      year={year}
+                      total={rows.length}
+                      sort={ctx.sort}
+                      setSort={ctx.setSort}
+                      sortOptions={columns.filter((c) => c.sort).map((c) => ({ id: c.id, label: c.header, defaultDesc: c.align === "right" }))}
+                      yearSeg={yearSeg}
+                      switcher={viewSwitch()}
+                      subSlot={subSlot}
+                      empty={inYear.length === 0 ? `Nothing finished in ${year}.` : "Nothing matches these filters."}
+                      onOpen={openGame}
+                    />
+                  </Suspense>
+                )
+              : undefined
           }
           toolbar={(ctx) => bar(ctx.chips, ctx.tableTools)}
           status={(ctx) => {

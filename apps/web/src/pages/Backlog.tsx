@@ -1,8 +1,9 @@
-import { AlignJustify, Play, Plus, RotateCcw, Search, SlidersHorizontal, StretchHorizontal } from "lucide-react";
+import { AlignJustify, LibraryBig, Play, Plus, RotateCcw, Search, SlidersHorizontal, StretchHorizontal } from "lucide-react";
 import { lazy, Suspense, useCallback, useDeferredValue, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { usePhone } from "../lib/use-media.ts";
 import { useStyle } from "../lib/theme.ts";
+import { useOwnView } from "../components/looks/handheld/useOwnView.ts";
 import { pickTip } from "../lib/pickTip.ts";
 import { formatDuration, formatRatio, pluralize } from "@gt/core";
 import { Dialog } from "../components/Dialog.tsx";
@@ -37,8 +38,6 @@ type Density = "comfortable" | "compact";
 const PRI_ORDER = ["High", "Medium", "Low", "Not set"];
 const DENSITY_KEY = "gt.backlog.density";
 const SCOPE_KEY = "gt.backlog.scope";
-/** Handheld only: "0" once you pick Table or Gallery over the shelf. */
-const SHELF_KEY = "gt.backlog.shelf";
 /** What the list starts with: games you own. Wishlist games are in the backlog too (not owned) and show under All or Wishlist only. */
 const DEFAULT_SCOPE: Own = "owned";
 
@@ -60,14 +59,6 @@ const getRowId = (r: Row) => r.game.id;
 
 /** True when a column carries nothing: no rows yet, or every row has the same value (e.g. every pick rank "=1"). */
 const uniform = (rows: Row[], f: (r: Row) => unknown) => rows.length === 0 || rows.every((r) => f(r) === f(rows[0]!));
-
-function readShelf(): boolean {
-  try {
-    return localStorage.getItem(SHELF_KEY) !== "0";
-  } catch {
-    return true;
-  }
-}
 
 function readDensity(): Density {
   try {
@@ -113,19 +104,12 @@ export function BacklogPage() {
   const [sheet, setSheet] = useState(false);
   const [view, setView, shownView] = useViewPref("backlog");
   const handheld = useStyle() === "handheld";
-  const [shelfPref, setShelfPref] = useState(readShelf);
+  // The shelf is Handheld's own view and what it starts on.
+  const [shelfPref, setShelf] = useOwnView("gt.backlog.shelf");
   const shelf = handheld && shelfPref;
   // Where the shelf puts its sentence and order buttons in the page's bar.
   const [introSlot, setIntroSlot] = useState<HTMLDivElement | null>(null);
   const [sortSlot, setSortSlot] = useState<HTMLDivElement | null>(null);
-  const setShelf = (on: boolean) => {
-    setShelfPref(on);
-    try {
-      localStorage.setItem(SHELF_KEY, on ? "1" : "0");
-    } catch {
-      /* private mode: the choice just lasts for this visit */
-    }
-  };
   const viewSwitch = (
     <ViewSwitcher
       value={view}
@@ -133,7 +117,7 @@ export function BacklogPage() {
         if (handheld) setShelf(false);
         setView(v);
       }}
-      shelf={handheld ? { on: shelf, onPick: () => setShelf(true) } : undefined}
+      own={handheld ? { label: "Shelf", icon: LibraryBig, on: shelf, onPick: () => setShelf(true) } : undefined}
     />
   );
   const [density, setDensityState] = useState<Density>(readDensity);

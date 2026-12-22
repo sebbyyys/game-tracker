@@ -7,17 +7,20 @@ import { toast } from "../../../lib/undo.ts";
 import { usePhone } from "../../../lib/use-media.ts";
 import { KebabTrigger, type OpenRowPop, type Row } from "../../backlog/cells.tsx";
 import { niceDate } from "../../drawer/shared.tsx";
-import { GameArt, type ArtGame } from "../../GameArt.tsx";
+import { GameArt } from "../../GameArt.tsx";
 import { weightedIndex } from "../../pick/case-logic.ts";
 import { Icon, Skel } from "../../ui.tsx";
 import { SortControl, type SortOption } from "../../views/SortControl.tsx";
 import type { SortState } from "../../views/types.ts";
 import { coverSrc } from "../../wrapped/mood.ts";
 import { initials } from "../../../lib/art.ts";
+import { arrowTarget } from "./arrows.ts";
 import { shelfSummary, shortHours, spineWidth } from "./lib.ts";
 import { Roll } from "./Roll.tsx";
+import { SortSeg, type SortPreset } from "./SortSeg.tsx";
 import { useFlick } from "./useFlick.ts";
-import { tintVar, useTint } from "./useTint.ts";
+import { useSeen } from "./useSeen.ts";
+import { headerOnly, tintVar, useTint } from "./useTint.ts";
 import "./shelf.css";
 
 /* The backlog as a shelf: a preview screen, then one spine per game, thicker for a longer one. */
@@ -42,7 +45,7 @@ export interface ShelfProps {
   openPop: OpenRowPop;
 }
 
-const SORTS: { label: string; sort: SortState }[] = [
+const SORTS: SortPreset[] = [
   { label: "Pick order", sort: { id: "pick", desc: false } },
   { label: "Shortest", sort: { id: "main", desc: false } },
   { label: "Longest", sort: { id: "main", desc: true } },
@@ -63,39 +66,10 @@ function Pips({ n }: { n: number }) {
   );
 }
 
-// One observer for every spine: a cover is only read for its colour once its spine comes near the screen.
-const seeing = new WeakMap<Element, () => void>();
-let observer: IntersectionObserver | undefined;
-function useSeen() {
-  const ref = useRef<HTMLButtonElement>(null);
-  const [seen, setSeen] = useState(false);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    observer ??= new IntersectionObserver(
-      (entries) => {
-        for (const e of entries) {
-          if (!e.isIntersecting) continue;
-          seeing.get(e.target)?.();
-          observer?.unobserve(e.target);
-        }
-      },
-      { rootMargin: "300px" },
-    );
-    seeing.set(el, () => setSeen(true));
-    observer.observe(el);
-    return () => observer?.unobserve(el);
-  }, []);
-  return [ref, seen] as const;
-}
-
-/** The small header picture is all a spine needs, so its colour is read from that rather than the big hero art. */
-const headerOnly = (g: Row["game"]): ArtGame => (g.artKinds?.includes("header") ? { ...g, artKinds: ["header"] } : g);
-
 const lengthWords = (g: Row["game"]) => (g.ongoing ? "ongoing" : g.hltbMainMin ? `${formatDuration(g.hltbMainMin)} main story` : "no length yet");
 
 const Spine = memo(function Spine({ r, pos, of, current, lit }: { r: Row; pos: number; of: number; current: boolean; lit: boolean }) {
-  const [ref, seen] = useSeen();
+  const [ref, seen] = useSeen<HTMLButtonElement>();
   const g = r.game;
   // Without art the colour comes from the title, which costs nothing, so it needn't wait to be seen.
   const tint = useTint(seen || !coverSrc(g) ? headerOnly(g) : null);
@@ -209,24 +183,8 @@ export default function Shelf({ rows, loading, games, sort, setSort, sortOptions
       e.preventDefault();
       return;
     }
-    const all = [...e.currentTarget.querySelectorAll<HTMLButtonElement>(".hh-spine")];
-    const i = all.indexOf(at);
-    let to: HTMLButtonElement | undefined;
-    if (e.key === "ArrowRight") to = all[i + 1];
-    else if (e.key === "ArrowLeft") to = all[i - 1];
-    else if (e.key === "Home") to = all[0];
-    else if (e.key === "End") to = all[all.length - 1];
-    else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
-      // The nearest spine on the shelf above or below.
-      const down = e.key === "ArrowDown";
-      const top = (el: HTMLElement) => el.parentElement!.offsetTop;
-      const mid = (el: HTMLElement) => el.parentElement!.offsetLeft + el.parentElement!.offsetWidth / 2;
-      const x = mid(at);
-      let j = i;
-      while (all[j] && top(all[j]!) === top(at)) j += down ? 1 : -1;
-      const row = all[j] ? top(all[j]!) : null;
-      for (; all[j] && top(all[j]!) === row; j += down ? 1 : -1) if (!to || Math.abs(mid(all[j]!) - x) < Math.abs(mid(to) - x)) to = all[j];
-    } else return;
+    const to = arrowTarget([...e.currentTarget.querySelectorAll<HTMLElement>(".hh-spine")], at, e.key);
+    if (to === null) return;
     e.preventDefault();
     to?.focus();
   };
@@ -248,7 +206,6 @@ export default function Shelf({ rows, loading, games, sort, setSort, sortOptions
 
   if (loading) return <div className="hh-shelf-view" aria-busy="true"><Skel h={280} r={18} /><Skel h={262} r={12} /></div>;
 
-  const extra = sort && !SORTS.some((s) => s.sort.id === sort.id && s.sort.desc === sort.desc) ? sortOptions.find((o) => o.id === sort.id) : undefined;
   const head = (
     <div className="hh-shelf-head">
       <p>{shelfSummary({ games: games(rows.length), mainMin, perWeek: stats.data?.pace?.minPerWeek })}</p>
@@ -263,18 +220,7 @@ export default function Shelf({ rows, loading, games, sort, setSort, sortOptions
           {switcher}
         </>
       ) : (
-        <div className="seg-ctl lg" role="group" aria-label="Order of the shelf">
-          {SORTS.map((s) => (
-            <button key={s.label} type="button" aria-pressed={sort ? s.sort.id === sort.id && s.sort.desc === sort.desc : s.sort.id === "pick"} onClick={() => setSort(s.sort)}>
-              {s.label}
-            </button>
-          ))}
-          {extra && sort ? (
-            <button type="button" aria-pressed="true" onClick={() => setSort({ ...sort, desc: !sort.desc })}>
-              {extra.label} {sort.desc ? "↓" : "↑"}
-            </button>
-          ) : null}
-        </div>
+        <SortSeg presets={SORTS} sort={sort} setSort={setSort} options={sortOptions} label="Order of the shelf" />
       )}
     </div>
   );

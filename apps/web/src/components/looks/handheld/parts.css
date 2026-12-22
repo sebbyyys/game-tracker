@@ -1,4 +1,4 @@
-/* Pieces the Handheld views share: the dark screen, rolling digits and the small cartridge. */
+/* Pieces the Handheld views share: the dark screen, rolling digits, the small cartridge and the score sticker. */
 
 /* ── Screens: dark in both themes ── */
 html[data-style="handheld"] .hh-screen { position: relative; isolation: isolate; overflow: hidden; border: 5px solid var(--bezel); border-radius: 18px; background: color-mix(in srgb, var(--tint, #6a7b7d) 24%, var(--screen)); color: var(--screen-ink); transition: background-color .3s; }
@@ -45,6 +45,11 @@ html[data-style="handheld"] .hh-label .gart { width: 100%; border-radius: 4px 4p
 html[data-style="handheld"] .hh-mini { width: 92px; flex: none; padding: 3px; border-radius: 5px 5px 10px 10px; }
 html[data-style="handheld"] .hh-mini .hh-grip { height: 4px; margin-bottom: 3px; }
 html[data-style="handheld"] .hh-mini .hh-label .gart { border-radius: 3px 3px 7px 7px; }
+
+/* ── Score stickers ── */
+html[data-style="handheld"] .hh-sticker { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 50%; background: var(--key); box-shadow: 0 2px 0 var(--key-side); font: 800 1rem/1 var(--display); }
+html[data-style="handheld"] .hh-sticker[data-score="ten"] { background: var(--mari-bg); color: #2b1b00; }
+html[data-style="handheld"] .hh-sticker[data-score="nine"] { background: var(--leaf-bg); color: #052b14; }
 
 @media (max-width: 760px) {
   /* On a phone the art is a banner above the words, not behind them. */
