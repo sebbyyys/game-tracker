@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { contrast, oklchToHex } from "./accent.ts";
 import { CALM_HUE, hueFrom, roomVars } from "./room.ts";
+import css from "../styles/lamplight.css?raw";
 
 /** Every text colour against every surface it sits on. */
 const PAIRS: [string, string[]][] = [
@@ -29,5 +30,14 @@ describe("room colours", () => {
   });
   it("falls back to the calm lamp with no art or a grey cover", () => {
     for (const none of [null, undefined, "", "#808080", "#000000", "#FFFFFF", "#7A7C80"]) expect(hueFrom(none)).toEqual(CALM_HUE);
+  });
+});
+
+describe("lamplight.css", () => {
+  it("starts on the calm room, so the page looks right before any colour is painted", () => {
+    for (const theme of ["dark", "light"] as const) {
+      const block = new RegExp(`\\[data-theme="${theme}"\\] \\{([^}]*)\\}`).exec(css)![1]!;
+      for (const [k, v] of Object.entries(roomVars(CALM_HUE, theme))) expect(block, `${k} ${theme}`).toContain(`${k}: ${v};`);
+    }
   });
 });

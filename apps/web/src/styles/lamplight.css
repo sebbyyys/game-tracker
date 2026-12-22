@@ -1,0 +1,164 @@
+/*
+ * Lamplight: a dim room lit by the colour of the game you're playing. Everything here is scoped under
+ * html[data-style="lamplight"], so the other looks are untouched.
+ *
+ * The room variables (--room, --sleeve, --raise, --lamp ...) are put on <html> from the game's cover or your own lamp
+ * colour (lib/room.ts); the values below are the calm default. Their lightness is fixed per theme, so contrast is the
+ * same for every colour (lib/room.test.ts). The app's usual tokens (--panel, --text, --acc ...) point at them.
+ */
+@font-face { font-family: "Mona Sans"; src: url("../assets/fonts/mona-sans-latin-standard-normal.woff2") format("woff2-variations"); font-weight: 200 900; font-stretch: 75% 125%; font-style: normal; font-display: swap; }
+
+html[data-style="lamplight"] {
+  --ui: "Mona Sans", "Helvetica Neue", Arial, sans-serif;
+  --display: "Mona Sans", "Helvetica Neue", Arial, sans-serif;
+  --display-ws: 0;
+  --r-panel: 20px; --r-ctl: 14px; --r-sm: 10px;
+  --pad-panel: 22px;
+  --nav-h: 44px;
+  --fs-h1: 2.125rem; --fs-h2: 1.1875rem;
+
+  --page: var(--room); --panel: var(--sleeve); --pop: var(--sleeve); --side: var(--room); --nav-bg: var(--room);
+  --inset: color-mix(in srgb, var(--raise) 60%, var(--sleeve)); --inset2: var(--raise); --hover: color-mix(in srgb, var(--raise) 45%, var(--sleeve));
+  --line: color-mix(in srgb, var(--room-line) 60%, var(--sleeve)); --line2: color-mix(in srgb, var(--room-line) 80%, var(--sleeve)); --line3: var(--room-line);
+  --text: var(--room-ink); --text2: var(--room-ink2); --text3: var(--room-ink3);
+  --btn: var(--solid); --on-btn: var(--onsolid); --focus: var(--lamp);
+  --acc: var(--lamp); --acc2: var(--lamp); --acc3: var(--lamp); --acc-fill: var(--solid); --on-acc: var(--onsolid); --on-accent: var(--room);
+  --h-neutral: var(--room-ink2); --t-neutral: color-mix(in srgb, var(--room-ink) 8%, transparent);
+  --h-backlog: var(--lamp); --h-play: var(--lamp);
+  --t-backlog: color-mix(in srgb, var(--lamp) 14%, transparent); --t-play: color-mix(in srgb, var(--lamp) 14%, transparent);
+  --t-done: color-mix(in srgb, var(--h-done) 13%, transparent); --t-goal: color-mix(in srgb, var(--h-goal) 13%, transparent);
+  --t-lookup: color-mix(in srgb, var(--h-lookup) 13%, transparent); --t-warn: color-mix(in srgb, var(--h-warn) 13%, transparent);
+  --t-wish: color-mix(in srgb, var(--h-wish) 13%, transparent);
+  --warn: var(--h-warn);
+  --np: color-mix(in srgb, var(--lamp) 8%, var(--sleeve)); --np-border: color-mix(in srgb, var(--lamp) 30%, transparent); --np-line: color-mix(in srgb, var(--lamp) 16%, transparent);
+  --np-muted: var(--room-ink2); --np-track: var(--room-track); --np-fill: var(--lamp); --np-chip: color-mix(in srgb, var(--lamp) 40%, transparent); --np-chip-hover: color-mix(in srgb, var(--lamp) 14%, transparent);
+  --mo: var(--h-done); --mo-cur: color-mix(in srgb, var(--h-done) 60%, var(--room-ink)); --score: var(--lamp); --star: var(--h-goal); --star-off: var(--room-track);
+  --seg: var(--lamp); --on-seg: var(--onsolid); --seg-cur: var(--room-ink); --on-seg-cur: var(--room); --goal-ink: var(--h-goal);
+  --track: var(--room-track); --sel: color-mix(in srgb, var(--lamp) 16%, var(--sleeve));
+  --pri-low: var(--room-ink3);
+  --hl: none; --ind-a: 0%; --glow: 0%;
+  --art-ring: color-mix(in srgb, var(--room-ink) 10%, transparent);
+}
+html[data-style="lamplight"][data-theme="dark"] {
+  --room: #150A02; --sleeve: #231609; --raise: #332313; --room-line: #463525; --room-ink: #FAF3ED; --room-ink2: #DAC9B8; --room-ink3: #C3AE9B;
+  --lamp: #EFBA87; --solid: #F9C491; --onsolid: #210F00; --room-track: #493A2C;
+  --h-done: #72E1AA; --h-goal: #F0BE5C; --h-lookup: #7FD0E0; --h-warn: #FBB360; --h-wish: #C4DC7A; --err: #FF9C94;
+  --scrim: rgb(0 0 0 / .66); --sheen: rgb(255 255 255 / .05);
+  --shadow: 0 24px 50px -24px rgb(0 0 0 / .7);
+  --shadow-pop: 0 30px 70px -20px rgb(0 0 0 / .75), 0 2px 6px rgb(0 0 0 / .35);
+  --shadow-drawer: -24px 0 70px rgb(0 0 0 / .55);
+  --glow-a: 24%; --glow-b: 12%;
+}
+html[data-style="lamplight"][data-theme="light"] {
+  --room: #F6EFE8; --sleeve: #FDFAF8; --raise: #EDE1D6; --room-line: #D9CDC2; --room-ink: #241609; --room-ink2: #513C29; --room-ink3: #67523E;
+  --lamp: #784B16; --solid: #784B16; --onsolid: #FFF9F3; --room-track: #DDD0C4;
+  --h-done: #006D42; --h-goal: #855500; --h-lookup: #0A6680; --h-warn: #944E00; --h-wish: #45650E; --err: #B3261E;
+  --len-4: #A21CAF;
+  --scrim: rgb(36 22 9 / .4); --sheen: rgb(255 255 255 / .7);
+  --shadow: 0 18px 40px -24px rgb(60 35 10 / .35);
+  --shadow-pop: 0 24px 60px -20px rgb(60 35 10 / .35), 0 2px 6px rgb(60 35 10 / .12);
+  --shadow-drawer: -20px 0 60px rgb(60 35 10 / .2);
+  --glow-a: 11%; --glow-b: 6%;
+}
+
+/* ── The room light: a soft wash of the game's colour behind everything. Full, soft or off (data-glow). ── */
+html[data-style="lamplight"] body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(70% 62% at 84% -8%, color-mix(in srgb, var(--lamp) var(--glow-a), transparent), transparent 70%),
+    radial-gradient(52% 56% at 0% 108%, color-mix(in srgb, var(--solid) var(--glow-b), transparent), transparent 70%); }
+html[data-style="lamplight"][data-glow="soft"] body::before { opacity: .45; }
+html[data-style="lamplight"][data-glow="off"] body::before { content: none; }
+
+/* ── Base ── */
+html[data-style="lamplight"] body { font-feature-settings: normal; letter-spacing: 0; }
+html[data-style="lamplight"] h1 { font: 760 var(--fs-h1)/1.08 var(--display); font-stretch: 125%; letter-spacing: -.01em; word-spacing: 0; }
+html[data-style="lamplight"] h2 { font: 700 var(--fs-h2)/1.22 var(--display); font-stretch: 115%; letter-spacing: 0; word-spacing: 0; }
+html[data-style="lamplight"] h3 { font-weight: 700; font-stretch: 112%; }
+html[data-style="lamplight"] kbd { border-color: var(--line3); }
+html[data-style="lamplight"] ::selection { background: color-mix(in srgb, var(--lamp) 38%, transparent); }
+
+/* ── Navigation ── */
+html[data-style="lamplight"] .side-col { background: color-mix(in srgb, var(--room) 74%, transparent); border-right-color: var(--line); }
+html[data-style="lamplight"] .brand { font: 750 17px/1 var(--ui); font-stretch: 112%; letter-spacing: 0; word-spacing: 0; }
+html[data-style="lamplight"] .nv { border-radius: 12px; font-weight: 500; }
+html[data-style="lamplight"] .nv > svg.i { color: var(--text3); }
+html[data-style="lamplight"] .nv:hover { background: color-mix(in srgb, var(--raise) 70%, transparent); }
+html[data-style="lamplight"] .nv[aria-current="page"] { color: var(--text); font-weight: 650; }
+html[data-style="lamplight"] .nv[aria-current="page"]:hover { background: none; }
+html[data-style="lamplight"] .nv[aria-current="page"] > svg.i { color: var(--lamp); }
+html[data-style="lamplight"] .nv .cnt { background: none; min-width: 0; padding: 0; color: var(--text3); font-weight: 500; font-size: var(--fs-xs); }
+html[data-style="lamplight"] .nv-ind { background: var(--raise); border-radius: 12px; box-shadow: none; }
+html[data-style="lamplight"] .nv-ind::before { display: none; }
+html[data-style="lamplight"] .side-search { border-radius: var(--r-pill); border-color: var(--line3); background: color-mix(in srgb, var(--sleeve) 88%, transparent); }
+html[data-style="lamplight"] .side-foot { border-top-color: var(--line); }
+
+/* ── Panels and headers ── */
+html[data-style="lamplight"] .pn { border-radius: var(--r-panel); background: color-mix(in srgb, var(--sleeve) 93%, transparent); border-color: var(--line); box-shadow: none; }
+html[data-style="lamplight"] .pn.flush { overflow: hidden; }
+html[data-style="lamplight"] .ph h2 { font-size: 1.0625rem; }
+
+/* ── Buttons, chips, segmented controls ── */
+html[data-style="lamplight"] .btn { --btn-h: 36px; padding: 0 16px; border-radius: var(--r-pill); border-color: var(--line3); background: color-mix(in srgb, var(--sleeve) 82%, transparent); box-shadow: none; font-weight: 600; }
+html[data-style="lamplight"] .btn:hover { background: var(--raise); border-color: var(--line3); }
+html[data-style="lamplight"] .btn.primary, html[data-style="lamplight"] .btn.accent, html[data-style="lamplight"] .btn.play { background: var(--solid); border-color: transparent; color: var(--onsolid); font-weight: 650; }
+html[data-style="lamplight"] .btn.primary:hover, html[data-style="lamplight"] .btn.accent:hover, html[data-style="lamplight"] .btn.play:hover { background: color-mix(in srgb, var(--solid) 86%, var(--room-ink)); }
+html[data-style="lamplight"] .btn.ghost { background: none; border-color: transparent; }
+html[data-style="lamplight"] .btn.ghost:hover { background: var(--raise); }
+html[data-style="lamplight"] .btn.danger { background: transparent; border-color: color-mix(in srgb, var(--err) 45%, transparent); }
+html[data-style="lamplight"] .btn.sm { --btn-h: 30px; padding: 0 12px; }
+html[data-style="lamplight"] .btn.lg { --btn-h: 42px; padding: 0 20px; }
+/* The year story is always dark, whatever the theme. */
+html[data-style="lamplight"] .ws-btn, html[data-style="lamplight"] .ws-btn:hover { background: rgb(255 255 255 / .1); border-color: rgb(255 255 255 / .2); color: #fff; box-shadow: none; }
+html[data-style="lamplight"] .ws-btn:hover { background: rgb(255 255 255 / .18); }
+html[data-style="lamplight"] .chip { border-radius: var(--r-pill); border-color: var(--line3); }
+html[data-style="lamplight"] .chip.primary { background: var(--solid); color: var(--onsolid); border-color: transparent; }
+html[data-style="lamplight"] .fchip { border-radius: var(--r-pill); border-color: var(--line3); }
+html[data-style="lamplight"] .seg-ctl { padding: 3px; gap: 2px; border: 1px solid var(--line3); border-radius: 22px; background: color-mix(in srgb, var(--sleeve) 86%, transparent); overflow: visible; }
+html[data-style="lamplight"] .seg-ctl button { border-radius: var(--r-pill); }
+html[data-style="lamplight"] .seg-ctl button + button, html[data-style="lamplight"] .row3 button + button { border-left: 0; }
+html[data-style="lamplight"] .seg-ctl button[aria-pressed="true"], html[data-style="lamplight"] .seg-ctl button[aria-selected="true"], html[data-style="lamplight"] .row3 button[aria-pressed="true"] { background: var(--raise); color: var(--text); font-weight: 650; }
+html[data-style="lamplight"] .row3 { padding: 3px; gap: 2px; border-radius: var(--r-pill); border-color: var(--line3); }
+html[data-style="lamplight"] .row3 button { border-radius: var(--r-pill); }
+
+/* ── Inputs ── */
+html[data-style="lamplight"] .inp, html[data-style="lamplight"] .sel,
+html[data-style="lamplight"] :where(select, input[type=date], input[type=time], input[type=month], input[type=week], input[type=datetime-local], input[type=number]) { border-radius: var(--r-pill); border-color: var(--line3); background-color: color-mix(in srgb, var(--sleeve) 88%, transparent); box-shadow: none; }
+html[data-style="lamplight"] .txa { border-radius: 16px; border-color: var(--line3); background-color: var(--sleeve); }
+html[data-style="lamplight"] select option { background: var(--sleeve); color: var(--text); }
+
+/* ── Tables ── */
+html[data-style="lamplight"] .tpanel { border-radius: var(--r-panel); }
+html[data-style="lamplight"] .sheet thead th, html[data-style="lamplight"] .ct th, html[data-style="lamplight"] .table th { color: var(--text3); }
+
+/* ── Menus, dialogs, drawer, toasts ── */
+html[data-style="lamplight"] .menu, html[data-style="lamplight"] .cm-sub { border-radius: 18px; border-color: var(--line3); }
+html[data-style="lamplight"] .menu .opt { border-radius: 12px; }
+html[data-style="lamplight"] dialog.mdlg, html[data-style="lamplight"] dialog.pal { border-radius: 26px; border-color: var(--line3); background: var(--room); box-shadow: var(--shadow-pop); }
+html[data-style="lamplight"] .drawer { border-radius: 26px 0 0 26px; border-left-color: var(--line3); background: var(--room); }
+html[data-style="lamplight"] .dw-tabs, html[data-style="lamplight"] .dw-tabs-sk { background: var(--room); }
+html[data-style="lamplight"] .toast:not(.error) { border-radius: 26px; background: var(--room-ink); border-color: transparent; color: var(--room); font-weight: 550; box-shadow: var(--shadow-pop); }
+html[data-style="lamplight"] .toast:not(.error) button { border-radius: var(--r-pill); border-color: transparent; background: color-mix(in srgb, var(--room) 14%, transparent); color: var(--room); font-weight: 700; }
+html[data-style="lamplight"] .toast:not(.error) button:focus-visible { outline-color: var(--room); }
+html[data-style="lamplight"] .toast:not(.error) .bar { background: color-mix(in srgb, var(--room) 45%, transparent); }
+html[data-style="lamplight"] .toast.error { border-radius: 26px; }
+html[data-style="lamplight"] #tip { border-radius: 10px; }
+
+/* Light: the badges that carry a dark icon get a light one on the darker goal colour. */
+html[data-style="lamplight"][data-theme="light"] .ach-tile.on .ach-badge, html[data-style="lamplight"][data-theme="light"] .ach-tile.on .ach-badge svg.i,
+html[data-style="lamplight"][data-theme="light"] .ach-row.on .ach-badge svg.i { color: #fff; }
+
+@media (max-width: 760px) {
+  html[data-style="lamplight"] { --fs-h1: 1.75rem; --pad-panel: 16px; }
+  html[data-style="lamplight"] .btn { --btn-h: 44px; }
+  html[data-style="lamplight"] .btn.sm { --btn-h: 36px; }
+  html[data-style="lamplight"] .mtop { background: color-mix(in srgb, var(--room) 86%, transparent); border-bottom-color: var(--line); }
+  html[data-style="lamplight"] .tabbar { background: var(--room); border-top-color: var(--line); }
+  html[data-style="lamplight"] .tb { color: var(--text3); }
+  html[data-style="lamplight"] .tb svg.i { color: var(--text3); }
+  html[data-style="lamplight"] .tb[aria-current="page"] { color: var(--text); }
+  html[data-style="lamplight"] .tb[aria-current="page"] svg.i { background: var(--raise); color: var(--lamp); }
+  html[data-style="lamplight"] dialog.mdlg { border-radius: 26px 26px 0 0; }
+  html[data-style="lamplight"] dialog.pal { border-radius: 0 0 26px 26px; }
+  html[data-style="lamplight"] .drawer { border-radius: 26px 26px 0 0; }
+  html[data-style="lamplight"] .drawer::before { background: var(--room-ink3); }
+  html[data-style="lamplight"] .tpanel { border-radius: 0; }
+}
