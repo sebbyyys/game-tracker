@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { elapsed, eveningsText, heroFacts, usualEvening, verdict, zones } from "./lampData.ts";
+import { doneSentence, elapsed, eveningsText, heroFacts, usualEvening, verdict, zones } from "./lampData.ts";
 
 const day = (d: number, minutes: number) => ({ playedOn: `2026-12-${String(d).padStart(2, "0")}`, minutes });
 const base = { area: null, ago: "today", playedMin: 600, targetMin: 900, target: "Main" as const, ongoing: false, evening: null, unlocked: 0, achievements: 0 };
@@ -52,5 +52,16 @@ describe("goal zones", () => {
     expect(elapsed("week", "2026-12-21")).toBeCloseTo(1 / 7);
     expect(elapsed("week", "2026-12-27")).toBe(1);
     expect(elapsed("month", "2026-12-31")).toBe(1);
+  });
+});
+
+describe("Completed's sentence", () => {
+  const g = (title: string, score: number | null, playedMin: number | null) => ({ title, score, playedMin });
+  it("counts, averages the scored ones and names the long one", () => {
+    expect(doneSentence([g("A", 10, 600), g("B", 7, 5520), g("C", null, null)], 2026)).toBe("3 games finished in 2026, scored 8.5 out of 10 on average. B was the long one at 92h 00m.");
+  });
+  it("leaves out what it does not know", () => {
+    expect(doneSentence([g("A", null, null)], "all")).toBe("1 game finished.");
+    expect(doneSentence([], 2025)).toBe("Nothing finished in 2025.");
   });
 });

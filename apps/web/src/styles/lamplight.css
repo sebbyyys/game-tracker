@@ -80,6 +80,14 @@ html[data-style="lamplight"] body::before { content: ""; position: fixed; inset:
 html[data-style="lamplight"][data-glow="soft"] body::before { opacity: .45; }
 html[data-style="lamplight"][data-glow="off"] body::before { content: none; }
 
+/* ── The progress line of the dashboard's hero and the bottom bar (components/looks/lamplight) ── */
+html[data-style="lamplight"] .ll-meter { height: 6px; border-radius: 6px; background: var(--room-track); overflow: hidden; }
+html[data-style="lamplight"] .ll-meter i { display: block; height: 100%; border-radius: 6px; background: var(--lamp); transition: width .4s ease; }
+html[data-style="lamplight"] .ll-meter-text { display: flex; justify-content: space-between; gap: 12px; margin: 8px 0 0; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; color: var(--text2); }
+@media (prefers-reduced-motion: reduce) {
+  html[data-style="lamplight"] .ll-meter i { transition: none; }
+}
+
 /* ── Base ── */
 html[data-style="lamplight"] body { font-feature-settings: normal; letter-spacing: 0; }
 html[data-style="lamplight"] h1 { font: 760 var(--fs-h1)/1.08 var(--display); font-stretch: 125%; letter-spacing: -.01em; word-spacing: 0; }
@@ -174,4 +182,8 @@ html[data-style="lamplight"][data-theme="light"] .ach-row.on .ach-badge svg.i { 
   html[data-style="lamplight"] .drawer { border-radius: 26px 26px 0 0; }
   html[data-style="lamplight"] .drawer::before { background: var(--room-ink3); }
   html[data-style="lamplight"] .tpanel { border-radius: 0; }
+  /* Completed has a fourth view button here: it takes its own line when the sort box leaves no room. */
+  html[data-style="lamplight"] .cp-table .gl-bar { flex-wrap: wrap; }
+  html[data-style="lamplight"] .cp-table .gl-bar .vsw { flex: 1 0 100%; margin: 0 0 8px var(--s-3); }
+  html[data-style="lamplight"] .cp-table .gl-bar .vsw button { flex: 1; width: auto; }
 }

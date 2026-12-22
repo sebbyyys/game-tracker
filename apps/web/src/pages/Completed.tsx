@@ -20,6 +20,9 @@ import type { CompletedView } from "../lib/types.ts";
 import { usePhone } from "../lib/use-media.ts";
 import { useOpenGame } from "../router.tsx";
 import "../styles/completed.css";
+import { useStyle } from "../lib/theme.ts";
+import { salonWall } from "../components/looks/lamplight/salon.tsx";
+import { doneSentence } from "../components/looks/lamplight/lampData.ts";
 import { PlatformLabel, platformFacet } from "../components/platforms/PlatformIcon.tsx";
 
 type Item = CompletedView["rows"][number];
@@ -44,7 +47,11 @@ export function CompletedPage() {
   const [yearSel, setYearSel] = useState<number | "all" | null>(null);
   const [search, setSearch] = useState("");
   const [tagSel, setTagSel] = useState<string[]>([]);
-  const [view, setView, shownView] = useViewPref("completed");
+  // Lamplight starts on its salon hang until a view is picked; the other looks don't have it, so there it reads as the wall.
+  const lamp = useStyle() === "lamplight";
+  const [stored, setView, storedShown] = useViewPref("completed", lamp ? "salon" : "table");
+  const view = !lamp && stored === "salon" ? "wall" : stored;
+  const shownView = !lamp && storedShown === "salon" ? "wall" : storedShown;
 
   const loaded = q.data?.rows;
   const rows = loaded ?? NO_ROWS;
@@ -219,6 +226,7 @@ export function CompletedPage() {
         }) ?? null,
     };
   }, [today, portraits]);
+  const salon = useMemo(() => salonWall(today, shown.length), [today, shown.length]);
   /** Phone card row: art, title, the date and score, and where it was played. */
   const card = useCallback(
     (r: Item, open: (row: Item) => void) => (
@@ -293,20 +301,20 @@ export function CompletedPage() {
       <input className="inp srch-inp" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search titles" aria-label="Search completed titles" />
       <TagFilter options={tagOpts} selected={tagSel} onChange={setTagSel} />
       {chips}
-      {phone ? null : <ViewSwitcher value={view} onChange={setView} className="cp-view" wall />}
+      {phone ? null : <ViewSwitcher value={view} onChange={setView} className="cp-view" wall salon={lamp} />}
       {tools}
     </div>
   );
 
   return (
     <>
-      <PageHead title="Completed" sub={sub}>
+      <PageHead title="Completed" sub={lamp && !loading ? doneSentence(inYear.map((r) => ({ title: r.game.title, score: r.row?.score ?? null, playedMin: r.row?.playedMin ?? null })), year) : sub}>
         <AddGameButton status="completed" primary />
       </PageHead>
       <Panel title="Finished per month" hue="done" actions={yearSeg} className="cp-chart">
         <MonthBars bars={bars} ariaLabel={`Games finished per month in ${chartYear}`} />
       </Panel>
-      <div className="cp-table">
+      <div className={`cp-table${shownView === "salon" ? " is-salon" : ""}`}>
         <DataTable
           rows={inYear}
           columns={columns}
@@ -325,10 +333,10 @@ export function CompletedPage() {
           initialSort={{ id: "date", desc: true }}
           onOpen={onOpenRow}
           card={card}
-          view={shownView}
+          view={shownView === "salon" ? "wall" : shownView}
           gallery={gallery}
-          wall={wall}
-          barEnd={phone ? <ViewSwitcher value={view} onChange={setView} wall /> : null}
+          wall={shownView === "salon" ? salon : wall}
+          barEnd={phone ? <ViewSwitcher value={view} onChange={setView} wall salon={lamp} /> : null}
           loading={loading}
           skeletonRows={Math.min(counts.data?.completed ?? 12, 40)}
           skeletonArt={64}

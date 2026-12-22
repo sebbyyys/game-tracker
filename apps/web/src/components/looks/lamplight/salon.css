@@ -1,0 +1,35 @@
+/* The salon hang (salon.tsx, SalonCard.tsx): the wall view's rows melt into one grid, so a 10 can take four places. */
+html[data-style="lamplight"] .is-salon .gl.gl-wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 232px), 1fr)); grid-auto-flow: row dense; gap: 24px 18px; }
+html[data-style="lamplight"] .is-salon .gl-wall .gl-row { display: contents; }
+html[data-style="lamplight"] .is-salon .gl-wall .gl-card { display: flex; flex-direction: column; }
+html[data-style="lamplight"] .is-salon .gl-wall .gl-card.is-big { grid-column: span 2; grid-row: span 2; }
+html[data-style="lamplight"] .is-salon .gl-wall .gl-open { display: flex; flex: 1; flex-direction: column; padding: 0; border: 0; border-radius: 12px; background: none; color: var(--text); text-align: left; cursor: pointer; }
+html[data-style="lamplight"] .is-salon .sa-art { position: relative; display: block; width: 100%; aspect-ratio: 460 / 215; overflow: hidden; border-radius: 12px; background: var(--raise); box-shadow: 0 14px 30px -20px #000; transition: translate .2s ease, box-shadow .2s ease; }
+html[data-style="lamplight"] .is-salon .gl-card.is-big .sa-art { flex: 1; aspect-ratio: auto; min-height: 200px; }
+html[data-style="lamplight"] .is-salon .sa-art .gart { position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; }
+html[data-style="lamplight"] .is-salon .sa-art .gart img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 35%; }
+html[data-style="lamplight"] .is-salon .sa-art .gart.hero::before { display: none; }
+html[data-style="lamplight"] .is-salon .sa-noart { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; background: radial-gradient(60% 90% at 78% 18%, color-mix(in srgb, var(--lamp) 34%, transparent), transparent 70%); font: 800 2.5rem/1 var(--display); font-stretch: 122%; color: color-mix(in srgb, var(--text) 30%, transparent); user-select: none; }
+html[data-style="lamplight"] .is-salon .gl-card.is-big .sa-noart { font-size: 5rem; }
+html[data-style="lamplight"] .is-salon .sa-100 { position: absolute; top: 8px; right: 8px; padding: 2px 8px; border-radius: 999px; background: var(--room); color: var(--room-ink); font-size: var(--fs-xs); font-weight: 700; }
+html[data-style="lamplight"] .is-salon .gl-open:hover .sa-art { translate: 0 -3px; box-shadow: 0 20px 44px -16px color-mix(in srgb, var(--lamp) 60%, transparent); }
+html[data-style="lamplight"] .is-salon .gl-open:focus-visible { outline: 3px solid var(--lamp); outline-offset: 4px; }
+html[data-style="lamplight"] .is-salon .sa-label { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; padding-top: 10px; }
+html[data-style="lamplight"] .is-salon .sa-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 650; line-height: 1.3; }
+html[data-style="lamplight"] .is-salon .sa-meta { grid-column: 1; font-size: var(--fs-xs); color: var(--text2); font-variant-numeric: tabular-nums; }
+html[data-style="lamplight"] .is-salon .sa-score { grid-column: 2; grid-row: 1 / span 2; font: 800 1.125rem/1.1 var(--display); font-stretch: 120%; color: var(--lamp); font-variant-numeric: tabular-nums; }
+html[data-style="lamplight"] .is-salon .gl-card.is-big .sa-title { font-size: 1.375rem; font-weight: 750; font-stretch: 122%; }
+html[data-style="lamplight"] .is-salon .gl-card.is-big .sa-score { font-size: 2.125rem; }
+html[data-style="lamplight"] .is-salon .gl-skcover { aspect-ratio: 460 / 215; height: auto; }
+
+@media (max-width: 760px) {
+  html[data-style="lamplight"] .is-salon .gl.gl-wall { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 10px; }
+  html[data-style="lamplight"] .is-salon .gl-wall .gl-card.is-big { grid-column: 1 / -1; grid-row: auto; }
+  html[data-style="lamplight"] .is-salon .gl-card.is-big .sa-art { aspect-ratio: 460 / 260; flex: none; }
+  html[data-style="lamplight"] .is-salon .sa-title { font-size: .8125rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-style="lamplight"] .is-salon .sa-art { transition: none; }
+  html[data-style="lamplight"] .is-salon .gl-open:hover .sa-art { translate: none; }
+}

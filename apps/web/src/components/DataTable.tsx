@@ -223,6 +223,7 @@ export function DataTable<T>({
   wall,
   barEnd,
   tableId,
+  defaultHidden,
   groups,
   expanded,
 }: {
@@ -273,6 +274,8 @@ export function DataTable<T>({
   barEnd?: ReactNode;
   /** Short stable name ("backlog"). Turns on the Columns chooser (remembered as `gt.<tableId>.columns`) and Export CSV (`<tableId>-<date>.csv`). */
   tableId?: string;
+  /** Column ids that start hidden until the user chooses columns. */
+  defaultHidden?: readonly string[];
   /** Split the rows into collapsible sections (table and gallery). */
   groups?: TableGroups<T>;
   /** Extra content under a row (an expanded detail row). Return null for rows that are closed. Table view only. */
@@ -430,7 +433,7 @@ export function DataTable<T>({
       return n;
     });
 
-  const { prefs, setPrefs, applied } = useColumnPrefs(tableId, columns);
+  const { prefs, setPrefs, applied } = useColumnPrefs(tableId, columns, defaultHidden);
   const shownColumns = useMemo(() => (phone ? applied.filter((c) => !c.hideOnPhone) : applied), [applied, phone]);
 
   // Left offsets for frozen columns.

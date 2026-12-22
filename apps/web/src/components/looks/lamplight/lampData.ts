@@ -82,3 +82,13 @@ export function elapsed(period: "week" | "month", today: string): number {
 /** The range the evening length is read from. */
 export const EVENING_DAYS = 180;
 export const eveningFrom = (today: string) => addDays(today, -EVENING_DAYS);
+
+/** Completed's line under the title: how many, how they scored and the long one. */
+export function doneSentence(rows: readonly { title: string; score: number | null; playedMin: number | null }[], year: number | "all"): string {
+  if (!rows.length) return year === "all" ? "Nothing finished yet." : `Nothing finished in ${year}.`;
+  const scores = rows.map((r) => r.score).filter((s): s is number => s != null);
+  const scored = scores.length ? `, scored ${(scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(1)} out of 10 on average` : "";
+  const longest = rows.reduce((a, b) => ((b.playedMin ?? 0) > (a.playedMin ?? 0) ? b : a));
+  const long = rows.length > 1 && longest.playedMin ? ` ${longest.title} was the long one at ${formatDuration(longest.playedMin)}.` : "";
+  return `${rows.length} ${rows.length === 1 ? "game" : "games"} finished${year === "all" ? "" : ` in ${year}`}${scored}.${long}`;
+}

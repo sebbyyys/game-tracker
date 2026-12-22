@@ -1,18 +1,16 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowDown, ArrowUp, Check, Minus } from "lucide-react";
-import { useEffect, useMemo, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
 import { addDays, formatDuration, pluralize, SOURCE_LABEL, weekStartOf, weekSummary, type ExtraGoal } from "@gt/core";
 import { sessionsFrom } from "../../../lib/prefetch.ts";
 import { useAchievements, useGameIndex, useSessions, useSettings, useStats } from "../../../lib/queries.ts";
-import { hueFrom, roomVars } from "../../../lib/room.ts";
-import { useTheme } from "../../../lib/theme.ts";
 import type { Dashboard } from "../../../lib/types.ts";
 import { useGameDrawer } from "../../../router.tsx";
 import { agoWords } from "../../dashboard/rhythm.ts";
 import { GameArt, type ArtGame } from "../../GameArt.tsx";
-import { sampleMood } from "../../wrapped/mood.ts";
 import { Icon, Skeleton } from "../../ui.tsx";
 import { elapsed, eveningFrom, eveningsText, usualEvening, zones, type ZoneState } from "./lampData.ts";
+import { useSleeveTint } from "./tint.ts";
 
 const day = (iso: string, opts: Intl.DateTimeFormatOptions = { day: "numeric", month: "short" }) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { ...opts, timeZone: "UTC" });
 
@@ -271,16 +269,7 @@ export function Finished() {
 /* ── Something new tonight: the top three of the backlog as big sleeves, each in its own colour ── */
 
 function Pick({ game, title, sub, onOpen }: { game: ArtGame; title: string; sub: string; onOpen: () => void }) {
-  const theme = useTheme();
-  const [base, setBase] = useState<string | null>(null);
-  useEffect(() => {
-    let live = true;
-    void sampleMood(game).then((m) => live && setBase(m?.base ?? null));
-    return () => {
-      live = false;
-    };
-  }, [game.id, game.artVersion, game.artKinds?.length]); // eslint-disable-line react-hooks/exhaustive-deps
-  const vars = useMemo(() => roomVars(hueFrom(base), theme) as CSSProperties, [base, theme]);
+  const vars = useSleeveTint(game);
   return (
     <button type="button" className="ll-pick" style={vars} data-game-id={game.id} onClick={onOpen}>
       <GameArt game={game} variant="card" />

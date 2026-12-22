@@ -106,9 +106,6 @@ html[data-style="lamplight"] .ll-acts { display: flex; flex-wrap: wrap; align-it
 html[data-style="lamplight"] .ll-acts .btn { --btn-h: 48px; padding-inline: 24px; }
 html[data-style="lamplight"] .ll-synced { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; margin: 0; padding: 0 18px; border-radius: var(--r-pill); background: color-mix(in srgb, var(--room) 80%, transparent); font-weight: 600; }
 html[data-style="lamplight"] .ll-progress { max-width: 480px; margin-top: 22px; }
-html[data-style="lamplight"] .ll-meter { height: 6px; border-radius: 6px; background: var(--room-track); overflow: hidden; }
-html[data-style="lamplight"] .ll-meter i { display: block; height: 100%; border-radius: 6px; background: var(--lamp); transition: width .4s ease; }
-html[data-style="lamplight"] .ll-meter-text { display: flex; justify-content: space-between; gap: 12px; margin: 8px 0 0; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; color: var(--text2); }
 
 /* ── Where you left off, inside the hero: a quiet row under the progress, not a second block ── */
 html[data-style="lamplight"] .ll-lo { max-width: 940px; margin-top: 28px; padding-top: 14px; border-top: 1px solid var(--line3); container-type: inline-size; }
@@ -222,6 +219,6 @@ html[data-style="lamplight"] .ll-line-end { flex: none; font-weight: 750; font-s
 
 @media (prefers-reduced-motion: reduce) {
   html[data-style="lamplight"] .ll-art > .ll-art-in { animation: none; }
-  html[data-style="lamplight"] :is(.ll-meter i, .ll-pick) { transition: none; }
+  html[data-style="lamplight"] .ll-pick { transition: none; }
   html[data-style="lamplight"] .ll-pick:hover { translate: none; }
 }

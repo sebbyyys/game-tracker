@@ -1,5 +1,5 @@
 import { AlignJustify, Play, Plus, RotateCcw, Search, SlidersHorizontal, StretchHorizontal } from "lucide-react";
-import { useCallback, useDeferredValue, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useDeferredValue, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { usePhone } from "../lib/use-media.ts";
 import { pickTip } from "../lib/pickTip.ts";
@@ -26,7 +26,12 @@ import { useBacklog, useCounts, useSettings } from "../lib/queries.ts";
 import type { ViewGame } from "../lib/types.ts";
 import { useOpenGame, type RootSearch } from "../router.tsx";
 import "../styles/backlog.css";
+import { useStyle } from "../lib/theme.ts";
 import { PlatformLabel, platformFacet } from "../components/platforms/PlatformIcon.tsx";
+
+// Lamplight's side preview, loaded only in that look. Its table starts with the columns the preview doesn't repeat.
+const LampSleeve = lazy(() => import("../components/looks/lamplight/Sleeve.tsx"));
+const LAMP_HIDDEN = ["year", "linux", "next", "full", "ratio", "tags", "score"];
 
 type Own = "all" | "owned" | "wishlist";
 type Density = "comfortable" | "compact";
@@ -81,6 +86,7 @@ export function BacklogPage() {
   const openGame = useOpenGame();
   const navigate = useNavigate();
   const phone = usePhone();
+  const lamp = useStyle() === "lamplight";
   const [q, setQ] = useState("");
   const dq = useDeferredValue(q);
   const [own, setOwnState] = useState<Own>(readScope);
@@ -408,11 +414,12 @@ export function BacklogPage() {
           gameId={getRowId}
           label="Backlog table"
           tableId="backlog"
+          defaultHidden={lamp ? LAMP_HIDDEN : undefined}
           selectable
           density={density}
           virtual={density === "compact" ? { row: 36, head: 34 } : { row: 48, head: 40 }}
           fill
-          minWidth={phone ? 900 : 1000}
+          minWidth={phone ? 900 : lamp ? 760 : 1000}
           initialSort={{ id: "pick", desc: false }}
           onOpen={onOpenRow}
           search={search}
@@ -481,6 +488,11 @@ export function BacklogPage() {
           )}
           after={(ctx) => (
             <>
+              {lamp && !phone && backlog.data ? (
+                <Suspense fallback={null}>
+                  <LampSleeve rows={ctx.rows} today={backlog.data.today} onStart={startGame} onOpen={openGame} />
+                </Suspense>
+              ) : null}
               {ctx.selected.length ? <BulkBar selected={ctx.selected} onClear={ctx.clearSelection} onStart={startGame} /> : null}
               <FilterSheet open={sheet} onClose={() => setSheet(false)} ctx={ctx} q={q} setQ={setQ} own={own} setOwn={setOwn} kind={kind} setKind={setKind} tagOpts={tagOpts} tagSel={tagSel} setTagSel={setTagSel} />
             </>
