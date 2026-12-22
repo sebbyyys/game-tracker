@@ -96,7 +96,10 @@ describe("time for a completed game is a closed-run suggestion", () => {
     // Accepting Continue keeps the source on the day rows.
     expect((await accept(t, s!.id, "continue")).status).toBe(200);
     expect((await t.row(g.id)).status).toBe("playing");
-    expect((await t.db.select().from(playSessions))[0]).toMatchObject({ minutes: 60, source: "prism" });
+    // Just after midnight the hour is split over two days, so look at the total.
+    const kept = await t.db.select().from(playSessions);
+    expect(kept.reduce((n, x) => n + x.minutes, 0)).toBe(60);
+    expect(kept.every((x) => x.source === "prism")).toBe(true);
 
     const h = await t.completed("Inside");
     await t.api("/api/time/report", { method: "POST", json: { source: "Prism", key: "Inside", totalMin: 10 } });
@@ -105,7 +108,7 @@ describe("time for a completed game is a closed-run suggestion", () => {
     const sug = (await t.open()).find((x) => x.gameId === h.id)!;
     expect((await t.api(`/api/suggestions/${sug.id}/dismiss`, { method: "POST" })).status).toBe(200);
     expect((await t.row(h.id)).status).toBe("completed");
-    expect(await t.db.select().from(playSessions)).toHaveLength(1);
+    expect(await t.db.select().from(playSessions)).toHaveLength(kept.length);
   });
 });
 

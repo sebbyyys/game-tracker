@@ -190,9 +190,10 @@ a.wl-offer:hover .wl-price { text-decoration: underline; text-underline-offset: 
 .wl-page .gl-sec .gl-page { padding: 0 0 var(--s-3); }
 @media (max-width: 760px) {
   .wl-page .gl-groups { padding-inline: var(--gutter); }
-  .wl-gbar { gap: var(--s-2); padding-inline: var(--s-4); }
+  /* In line with the title and search. The chips scroll out to the screen's edge. */
+  .wl-gbar { gap: var(--s-2); }
   .wl-gb-set { width: 100%; }
-  .wl-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: calc(var(--s-4) * -1); padding-inline: var(--s-4); }
+  .wl-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: calc(var(--s-1) * -1) calc(var(--gutter) * -1); padding-inline: var(--s-1) var(--gutter); }
   .wl-chip { flex: none; }
   .gl-f .wl-cut ~ .wl-gstore { display: none; }
 }

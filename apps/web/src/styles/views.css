@@ -59,6 +59,7 @@
 
 .gl-card.skc { pointer-events: none; display: flex; flex-direction: column; }
 .gl-skart { display: block; width: 100%; aspect-ratio: 460 / 215; border-radius: 0; }
+.gl-skcover { display: block; width: 100%; aspect-ratio: 2 / 3; border-radius: var(--r-sm); }
 .gl-card.skc .gl-art { border-radius: var(--r-panel) var(--r-panel) 0 0; }
 .gl-card.skc .gl-meta { justify-content: center; gap: 0; }
 

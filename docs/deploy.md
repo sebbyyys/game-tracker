@@ -157,7 +157,7 @@ Database migrations run automatically on start. Check `docker compose logs -f ap
 
 | What | How |
 |---|---|
-| **Download a backup now** | Settings → Backup → *Download backup*, or `GET /api/backup`. One JSON file holds every game, playthrough, session, completion, achievement, lookup item, the settings and the activity log. |
+| **Download a backup now** | Settings → Backup → *Download backup*, or `GET /api/backup`. One JSON file holds every game, playthrough, session, completion, achievement, lookup item and the settings. |
 | **Daily automatic backups** | Written at `BACKUP_TIME` (03:30) in `TZ` to `data/backups/game-tracker-YYYY-MM-DD.json.gz`. The newest `BACKUP_KEEP` (14) are kept. Run one on demand with Settings → *Back up now* or `POST /api/backups/run`. |
 | **Restore** | Settings → Backup → *Restore from file*, then choose a `.json` or `.json.gz` backup. This **replaces everything** in the tracker. It's the one action that asks for confirmation, because undo can't reverse it. API: `POST /api/restore` (multipart `file`, or the JSON body). |
 
@@ -175,3 +175,69 @@ pg_dump -h <pg-host> -U game_tracker -Fc game_tracker > game_tracker-$(date +%F)
 ```bash
 pg_restore -h <pg-host> -U game_tracker -d game_tracker --clean --if-exists game_tracker-2026-12-12.dump
 ```
+
+### If the server dies
+
+**Keep these somewhere other than the server** (another machine, another disk or cloud storage):
+
+- `data/backups/`, the daily backup files. Copy them off regularly.
+- `.env`: the database address, the first sign-in, the API token and any keys. It holds secrets, so store it as carefully as a password.
+- The password or key of whatever encrypts your backups. Without it those copies can't be read, so don't keep it only on the server or inside the backups.
+- For your own covers and the exact same art: `data/art/`.
+
+A copy of Postgres's own data folder (such as `./pgdata`) taken while Postgres is running is **not** a safe backup: it can be inconsistent and fail to start. Use the backup files, or `pg_dump`.
+
+**From an empty machine to a working tracker**
+
+1. Install Docker Engine with the compose plugin and put this repository's files in a folder, in the same version as before or a newer one.
+2. Copy your saved `.env` into that folder. No copy? Run `cp .env.example .env` and fill it in as in [Configure and start](#configure-and-start). Either way it needs `APP_PASSWORD` or `APP_PASSWORD_HASH` for this first start (unless `AUTH_MODE=none`).
+3. Give it a new, empty database and point `DATABASE_URL` at it: either [create the role and database](#postgres) on a Postgres server, or use the bundled one (the `db` lines in `.env.example`, and add `--profile bundled-db` to the `docker compose` commands).
+4. Create the data folder. If you saved `data/art/`, copy it into `data/` now. Then give the folder to the container user (1000, or your `PUID` and `PGID`) and start:
+
+   ```bash
+   mkdir -p data && sudo chown -R 1000:1000 data
+   docker compose up -d --build
+   curl -fsS http://localhost:8080/healthz
+   ```
+
+5. Open the app on port 8080 (or your `HOST_PORT`) and sign in as `APP_USERNAME` (`admin` if unset) with the password from `.env`, even if you had changed it in the app. A few example games are there; restoring replaces them.
+6. In **Settings > Backup and restore > Restore from file**, choose your newest `game-tracker-YYYY-MM-DD.json.gz` from your own computer, then **Replace everything**.
+7. On the same screen click **Back up now**, then **Test latest backup now**, so the new server has a good backup of its own.
+
+**What doesn't come back**
+
+| Not in the backup | What to do |
+|---|---|
+| Accounts, passwords, two-step sign-in and the single sign-on link | The first account is made again from `.env`. Set your name, picture and password and turn two-step sign-in on in Settings > Profile. Single sign-on links again the next time you use it. Add other accounts with `docker compose exec app node cli.js create-user <username>`. |
+| Uploaded pictures: your profile picture and platform icons | Upload them again (Settings > Profile and Settings > Platform icons). Copying the files back isn't enough. |
+| Game art | Looked up again in the background, if `ENRICH` is `on` (the default). Covers you set yourself return only if you saved `data/art/`. |
+| The activity log, so undo for earlier changes, and past notifications | Nothing to do; they start fresh. |
+
+**Rehearse it** with a second copy that has its own folder, database and port:
+
+1. Put the repository's files in a new folder, for example `game-tracker-rehearsal`.
+2. Add `docker-compose.override.yml` there, so it doesn't clash with the real one:
+
+   ```yaml
+   services:
+     app:
+       container_name: game-tracker-rehearsal
+       image: game-tracker:rehearsal
+     db:
+       container_name: game-tracker-rehearsal-db
+   ```
+
+3. Write a small new `.env` there. Don't copy the real one: it points at your real database, and a restore replaces what is in it.
+
+   ```
+   DATABASE_URL=postgres://game_tracker:change-me@db:5432/game_tracker
+   APP_PASSWORD=rehearsal-only
+   HOST_PORT=8081
+   ENRICH=off
+   ```
+
+4. In that folder run `mkdir -p data && sudo chown -R 1000:1000 data`, then `docker compose --profile bundled-db up -d --build`.
+5. Open port 8081, sign in as `admin`, restore your newest backup as above and look around. Games show placeholders instead of art because `ENRICH=off`.
+6. Remove it with `docker compose --profile bundled-db down` in that folder, then delete the folder (`pgdata/` needs `sudo`).
+
+**Test the backup on the server:** Settings > Backup and restore > **Test latest backup now** unpacks the newest daily file and restores it in a trial run that is always undone, so nothing changes. The same test runs after each daily backup and sends a notification if it fails. It says nothing about your copies elsewhere; the rehearsal does.

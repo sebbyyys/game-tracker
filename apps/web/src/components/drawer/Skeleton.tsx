@@ -26,6 +26,7 @@ export function DrawerSkeleton({ titleId, onClose }: { titleId: string; onClose:
         <div className="dw-actions">
           <Skel w={132} h={32} r={8} />
         </div>
+        <div className="dw-roof" aria-hidden="true" />
         <div className="dw-tabs-sk">
           <Skel w="70%" h={14} r={6} />
         </div>

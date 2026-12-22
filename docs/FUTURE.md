@@ -29,11 +29,9 @@ Ideas parked for later. Sizes: S (under an hour), M (a few hours), L (a day or m
 - Share card: an image summing up a finished run (M)
 
 ## Completed
-- Gallery view: cover wall by year with score and 100%/Mastered badge, run summary on hover (M)
 - Score distribution and best-of lists per year and genre (S)
 
 ## Wishlist
-- Release calendar of upcoming launches by month (M)
 - Calendar feed (ICS): wishlist launch days in your own calendar app, behind a private link (M)
 
 ## Game drawer
@@ -70,7 +68,6 @@ Ideas parked for later. Sizes: S (under an hour), M (a few hours), L (a day or m
 
 ## Settings and data
 - One-click full export (CSV/JSON per section) (M)
-- "Check my data" page: missing lengths, duplicates, odd hours, play time not linked to a run (M)
 - Export runs and reviews as a Backloggd-style CSV (S)
 
 ## Needs new data

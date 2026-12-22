@@ -25,6 +25,7 @@ export const SETTINGS_LABELS: Record<keyof Settings, string> = {
   goals: "Goals",
   notify: "Notifications",
   backlog: "Backlog",
+  dataCheck: "Check my data",
 };
 
 /**
@@ -62,17 +63,21 @@ export async function getSettings(db: Db | Tx): Promise<Settings> {
 
 export type SettingsInput = Partial<Omit<Settings, "prices" | "details" | "steam" | "playing" | "goals" | "backlog" | "notify">> & { notify?: Partial<Settings["notify"]>; backlog?: Omit<Partial<Settings["backlog"]>, "whatNext"> & { whatNext?: Partial<Settings["backlog"]["whatNext"]> }; goals?: Partial<Settings["goals"]>; prices?: Partial<Settings["prices"]>; details?: Partial<Settings["details"]>; steam?: Partial<Settings["steam"]>; playing?: Partial<Settings["playing"]> };
 
-/** Save settings. `input` may be partial; missing keys keep their current values. */
+/**
+ * Save settings. `input` may be partial; missing keys keep their current values. Pass a function to work from the values
+ * stored right now (for adding to a list). `summary` replaces the "Changed settings: ..." line in the activity log.
+ */
 export async function saveSettings(
   db: Db,
-  input: SettingsInput,
+  input: SettingsInput | ((current: Settings) => SettingsInput),
   source: ActivitySource,
+  summary?: string,
 ): Promise<Mutation<Settings>> {
-  if (!input || typeof input !== "object" || Array.isArray(input)) throw new ValidationError("Settings must be a group of fields.");
+  if (!input || (typeof input !== "object" && typeof input !== "function") || Array.isArray(input)) throw new ValidationError("Settings must be a group of fields.");
   return db.transaction(async (tx) => {
     const [row] = await tx.select().from(schema.settings).where(eq(schema.settings.id, SETTINGS_ID)).for("update");
     const current = row ? coerceSettings(row.data) : coerceSettings(null);
-    const known = Object.fromEntries(Object.entries(input).filter(([k, v]) => k in DEFAULT_SETTINGS && v !== undefined));
+    const known = Object.fromEntries(Object.entries(typeof input === "function" ? input(current) : input).filter(([k, v]) => k in DEFAULT_SETTINGS && v !== undefined));
     // Price settings are merged field by field so a client that doesn't know every field doesn't reset the rest.
     if (known.prices && typeof known.prices === "object") known.prices = { ...current.prices, ...(known.prices as object) };
     if (known.details && typeof known.details === "object") known.details = { ...current.details, ...(known.details as object) };
@@ -97,7 +102,7 @@ export async function saveSettings(
       .join(", ");
     const activityId = await record(tx, {
       action: "settings.save",
-      summary: changed ? `Changed settings: ${changed}` : "Saved settings",
+      summary: summary ?? (changed ? `Changed settings: ${changed}` : "Saved settings"),
       undo,
       source,
     });

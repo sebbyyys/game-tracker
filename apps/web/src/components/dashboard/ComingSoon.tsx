@@ -1,5 +1,7 @@
+import { Link } from "@tanstack/react-router";
 import { countdown, useUpcoming } from "../../lib/notifications.ts";
 import { useGameIndex } from "../../lib/queries.ts";
+import { releaseWhere } from "../../lib/releases.ts";
 import { useGameDrawer } from "../../router.tsx";
 import { niceDate } from "../drawer/shared.tsx";
 import { GameArt } from "../GameArt.tsx";
@@ -17,6 +19,9 @@ export function ComingSoon({ today }: { today: string }) {
       <div className="cs-head">
         <span className="mark" aria-hidden="true" />
         <h2 id="h-cs">Coming soon</h2>
+        <Link to="/calendar" search={{ show: "releases" }} className="cs-all">
+          All releases
+        </Link>
       </div>
       <ul className="cs-list">
         {items.map((r) => (
@@ -26,7 +31,7 @@ export function ComingSoon({ today }: { today: string }) {
               <button type="button" className="cs-title" onClick={() => drawer.open(r.gameId)}>
                 {r.title}
               </button>
-              <p>{r.owned ? "In your backlog" : "On your wishlist"}</p>
+              <p>{releaseWhere(r)}</p>
             </div>
             <div className="cs-when">
               {r.releaseDate ? (
@@ -37,7 +42,7 @@ export function ComingSoon({ today }: { today: string }) {
               ) : (
                 <>
                   <b>{r.releaseYear ?? "Unknown"}</b>
-                  <span>date not announced</span>
+                  <span>{r.releaseYear === Number(today.slice(0, 4)) ? "exact date unknown" : "date not announced"}</span>
                 </>
               )}
             </div>

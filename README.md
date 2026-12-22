@@ -50,7 +50,7 @@ Check `docker compose logs -f app` for `Database connected and migrations applie
 
 ## Backup
 
-Daily automatic backups go to `data/backups/` (newest 14 kept). Settings → Backup downloads or restores one (`GET /api/backup`). Restore replaces everything. Raw `pg_dump` commands are in [docs/deploy.md](docs/deploy.md).
+Daily automatic backups go to `data/backups/` (newest 14 kept). Settings → Backup downloads or restores one (`GET /api/backup`). Restore replaces everything. Raw `pg_dump` commands are in [docs/deploy.md](docs/deploy.md), and so is [what to do if the server dies](docs/deploy.md#if-the-server-dies).
 
 ## More docs
 

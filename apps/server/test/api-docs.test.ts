@@ -37,6 +37,9 @@ describe("API docs", () => {
     expect(promote.description).toBeTruthy();
     expect(doc.tags.find((x: { name: string }) => x.name === "Lookup").description).toMatch(/Duplicate/);
     expect(doc.components.schemas).toHaveProperty("LookupItem");
+    const upcoming = doc.paths["/api/releases/upcoming"].get;
+    expect(upcoming.parameters).toEqual([expect.objectContaining({ name: "recentDays", in: "query", required: false })]);
+    expect(upcoming.description).toContain("recentDays");
     await t.close();
   });
 

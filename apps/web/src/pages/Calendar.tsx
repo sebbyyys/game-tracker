@@ -9,11 +9,13 @@ import { WeekStrip } from "../components/calendar/WeekStrip.tsx";
 import { DayDetail, plural } from "../components/calendar/shared.tsx";
 import { WeekCard } from "../components/calendar/WeekCard.tsx";
 import { WeekChart } from "../components/calendar/WeekChart.tsx";
+import { ReleasesView } from "../components/calendar/ReleasesView.tsx";
 import { Button, ErrorState, Icon, PageHead } from "../components/ui.tsx";
 import { useSettings } from "../lib/queries.ts";
 import { addMonths, dayLong, useCalendar, dayShort, monthTitle, rangeOf, stepDate, yearRange, todayLocal, mondayOf, sundayOf, type CalendarView } from "../lib/calendar.ts";
 
 import "../styles/calendar.css";
+import "../styles/releases.css";
 
 const VIEWS: { value: CalendarView; label: string }[] = [
   { value: "month", label: "Month" },
@@ -21,9 +23,18 @@ const VIEWS: { value: CalendarView; label: string }[] = [
   { value: "day", label: "Day" },
 ];
 
-/** /calendar: what you played, by month, week or day. The view and the date live in the URL (?view=month&date=2026-12-01). */
+const SHOWS = [
+  { value: false, label: "Played" },
+  { value: true, label: "Releases" },
+];
+
+/**
+ * /calendar: what you played, by month, week or day, or what's coming out (?show=releases).
+ * The view and the date live in the URL (?view=month&date=2026-12-01).
+ */
 export function CalendarPage() {
-  const search = useSearch({ strict: false }) as { view?: CalendarView; date?: string };
+  const search = useSearch({ strict: false }) as { view?: CalendarView; date?: string; show?: "releases" };
+  const releases = search.show === "releases";
   const navigate = useNavigate();
   const today = todayLocal();
   const view = search.view ?? "month";
@@ -89,62 +100,81 @@ export function CalendarPage() {
 
   return (
     <div className="cal-page">
-      <PageHead title="Calendar" sub={summary} />
-      <div className="cal-bar">
-        <div className="seg-ctl" role="group" aria-label="View">
-          {VIEWS.map((v) => (
-            <button key={v.value} type="button" aria-pressed={view === v.value} onClick={() => go({ view: v.value })}>
-              {v.label}
+      <PageHead title="Calendar" sub={releases ? "When the games you track come out." : summary}>
+        <div className="seg-ctl lg cal-show" role="group" aria-label="Show">
+          {SHOWS.map((s) => (
+            <button
+              key={s.label}
+              type="button"
+              aria-pressed={releases === s.value}
+              onClick={() => releases !== s.value && void navigate({ to: "/calendar", search: (prev: Record<string, unknown>) => ({ ...prev, show: s.value ? "releases" : undefined }) } as never)}
+            >
+              {s.label}
             </button>
           ))}
         </div>
-        <div className="cal-nav" role="group" aria-label="Move">
-          <button type="button" className="ibtn2" aria-label={`Previous ${view}`} title={`Previous ${view}`} onClick={() => go({ date: stepDate(view, date, -1) })}>
-            <Icon icon={ChevronLeft} />
-          </button>
-          <h2 className="cal-title" aria-live="polite">{title}</h2>
-          <button type="button" className="ibtn2" aria-label={`Next ${view}`} title={`Next ${view}`} onClick={() => go({ date: stepDate(view, date, 1) })}>
-            <Icon icon={ChevronRight} />
-          </button>
-        </div>
-        <Button onClick={() => go({ date: today })} disabled={date === today}>
-          Today
-        </Button>
-        {view !== "day" ? (
-          <button type="button" className="btn cal-tbl" aria-pressed={table} onClick={() => setTable((t) => !t)}>
-            <Icon icon={Table2} />
-            Table
-          </button>
-        ) : null}
-        {view === "month" && !table ? <CalendarLegend max={scales.dayMax} per="day" /> : null}
-      </div>
-
-      {q.isError && !q.data ? (
-        <ErrorState error={q.error} retry={() => void q.refetch()} />
+      </PageHead>
+      {releases ? (
+        <ReleasesView />
       ) : (
-        <div className={`cal-body v-${view}`}>
-          <div className="cal-main">
-            {view === "month" && !table ? <MonthStrip date={date} totals={scales.months} today={today} onPick={(d) => go({ date: d })} /> : null}
-            {view === "day" ? (
-              <div className="pn cal-panel">{dayPanel}</div>
-            ) : table ? (
-              <div className="pn flush">
-                <DayTable from={view === "month" ? period.from : range.from} to={view === "month" ? period.to : range.to} byDate={byDate} selected={date} onSelect={(d) => go({ date: d })} />
-              </div>
-            ) : view === "month" ? (
-              <div className="pn cal-panel">
-                <MonthGrid date={date} byDate={byDate} dayMax={scales.dayMax} weekMins={scales.weeks} weekMax={scales.weekMax} goalHours={goalHours} onWeek={(m) => setWeekCard((c) => (c === m ? null : m))} onSelect={(d) => go({ date: d })} onOpen={(d) => go({ view: "day", date: d })} onMove={onMove} />
-                {goalHours ? <WeekGoalNote date={date} goalHours={goalHours} weekMins={scales.weeks} /> : null}
-              </div>
-            ) : (
-              <div className="pn cal-panel">
-                <WeekStrip date={date} weekMins={scales.weeks} weekMax={scales.weekMax} current={mondayOf(date)} onPick={(m) => go({ date: m })} />
-                <WeekChart date={date} byDate={byDate} dayMax={scales.dayMax} onSelect={(d) => go({ date: d })} onOpen={(d) => go({ view: "day", date: d })} onMove={onMove} />
-              </div>
-            )}
+        <>
+          <div className="cal-bar">
+            <div className="seg-ctl" role="group" aria-label="View">
+              {VIEWS.map((v) => (
+                <button key={v.value} type="button" aria-pressed={view === v.value} onClick={() => go({ view: v.value })}>
+                  {v.label}
+                </button>
+              ))}
+            </div>
+            <div className="cal-nav" role="group" aria-label="Move">
+              <button type="button" className="ibtn2" aria-label={`Previous ${view}`} title={`Previous ${view}`} onClick={() => go({ date: stepDate(view, date, -1) })}>
+                <Icon icon={ChevronLeft} />
+              </button>
+              <h2 className="cal-title" aria-live="polite">{title}</h2>
+              <button type="button" className="ibtn2" aria-label={`Next ${view}`} title={`Next ${view}`} onClick={() => go({ date: stepDate(view, date, 1) })}>
+                <Icon icon={ChevronRight} />
+              </button>
+            </div>
+            <Button onClick={() => go({ date: today })} disabled={date === today}>
+              Today
+            </Button>
+            {view !== "day" ? (
+              <button type="button" className="btn cal-tbl" aria-pressed={table} onClick={() => setTable((t) => !t)}>
+                <Icon icon={Table2} />
+                Table
+              </button>
+            ) : null}
+            {view === "month" && !table ? <CalendarLegend max={scales.dayMax} per="day" /> : null}
           </div>
-          {view !== "day" ? <aside className="cal-side pn" aria-label="Selected day">{dayPanel}</aside> : null}
-        </div>
+
+          {q.isError && !q.data ? (
+            <ErrorState error={q.error} retry={() => void q.refetch()} />
+          ) : (
+            <div className={`cal-body v-${view}`}>
+              <div className="cal-main">
+                {view === "month" && !table ? <MonthStrip date={date} totals={scales.months} today={today} onPick={(d) => go({ date: d })} /> : null}
+                {view === "day" ? (
+                  <div className="pn cal-panel">{dayPanel}</div>
+                ) : table ? (
+                  <div className="pn flush">
+                    <DayTable from={view === "month" ? period.from : range.from} to={view === "month" ? period.to : range.to} byDate={byDate} selected={date} onSelect={(d) => go({ date: d })} />
+                  </div>
+                ) : view === "month" ? (
+                  <div className="pn cal-panel">
+                    <MonthGrid date={date} byDate={byDate} dayMax={scales.dayMax} weekMins={scales.weeks} weekMax={scales.weekMax} goalHours={goalHours} onWeek={(m) => setWeekCard((c) => (c === m ? null : m))} onSelect={(d) => go({ date: d })} onOpen={(d) => go({ view: "day", date: d })} onMove={onMove} />
+                    {goalHours ? <WeekGoalNote date={date} goalHours={goalHours} weekMins={scales.weeks} /> : null}
+                  </div>
+                ) : (
+                  <div className="pn cal-panel">
+                    <WeekStrip date={date} weekMins={scales.weeks} weekMax={scales.weekMax} current={mondayOf(date)} onPick={(m) => go({ date: m })} />
+                    <WeekChart date={date} byDate={byDate} dayMax={scales.dayMax} onSelect={(d) => go({ date: d })} onOpen={(d) => go({ view: "day", date: d })} onMove={onMove} />
+                  </div>
+                )}
+              </div>
+              {view !== "day" ? <aside className="cal-side pn" aria-label="Selected day">{dayPanel}</aside> : null}
+            </div>
+          )}
+        </>
       )}
     </div>
   );

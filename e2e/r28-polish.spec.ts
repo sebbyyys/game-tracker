@@ -84,33 +84,24 @@ for (const size of PHONES)
         const row = drawer.getByRole("tablist", { name: "Game details" });
         const close = drawer.getByRole("button", { name: "Close game details" });
         const tab = (name: string) => row.getByRole("tab", { name: new RegExp(`^${name}`) });
-        const inRow = (name: string) => tab(name).evaluate((e) => e.scrollIntoView({ block: "nearest", inline: "nearest" }));
-        /** On the Edit tab (the long one), scrolled until the tabs are pinned to the top. */
+        /** On the Edit tab (the long one), scrolled until the tabs are pinned under the top strip. */
         const pin = async () => {
           await tab("Edit").click();
           await expect(drawer.locator(".ed-sec").first()).toBeVisible();
           await scroll.evaluate((e) => (e.scrollTop = 600));
-          await expect.poll(async () => Math.abs((await box(row)).y - (await box(scroll)).y)).toBeLessThan(1);
+          await expect.poll(async () => Math.abs((await box(row)).y - (await box(scroll)).y - (await box(drawer.locator(".dw-grab"))).height)).toBeLessThan(1);
         };
         await open(page, `./backlog?game=${g.id}`, style);
-        // Part of a further tab shows at the row's edge, so it is clear that the row scrolls.
+        // Every tab is on screen at once, and the row has nothing to scroll in either direction.
         await tab("Overview").waitFor();
-        const hinted = await row.evaluate((e) => {
-          const end = e.getBoundingClientRect().left + e.clientLeft + e.clientWidth;
-          return [...e.querySelectorAll('[role="tab"]')].some((t) => {
-            const label = document.createRange();
-            label.selectNodeContents(t);
-            const r = label.getBoundingClientRect();
-            return r.left < end - 12 && r.right > end - 8;
-          });
-        });
-        expect(hinted).toBe(true);
+        const fits = () => row.evaluate((e) => ({ x: e.scrollWidth - e.clientWidth, y: e.scrollHeight - e.clientHeight, off: [...e.querySelectorAll('[role="tab"]')].filter((t) => t.getBoundingClientRect().left < 0 || t.getBoundingClientRect().right > window.innerWidth).length }));
+        expect(await fits()).toEqual({ x: 0, y: 0, off: 0 });
         await pin();
-        // The row's scrolling area ends before the close button, however far it is scrolled.
-        expect(await row.evaluate((e) => e.getBoundingClientRect().left + e.clientLeft + e.clientWidth)).toBeLessThanOrEqual((await box(close)).x);
+        expect(await fits()).toEqual({ x: 0, y: 0, off: 0 });
+        // Pinned, the whole row is below the close button.
+        expect((await box(row)).y).toBeGreaterThanOrEqual((await box(close)).y + (await box(close)).height);
 
         for (const name of ["Overview", "Edit", "Runs", "Play history", "Calendar", "Achievements"]) {
-          await inRow(name);
           const missed = await tab(name).evaluate((el) => {
             const r = el.getBoundingClientRect();
             return [r.top + 1, r.top + r.height / 2, r.bottom - 1].flatMap((y) => [0.2, 0.5, 0.8].filter((f) => !el.contains(document.elementFromPoint(r.left + r.width * f, y))));
@@ -121,7 +112,6 @@ for (const size of PHONES)
         // Real taps near the top and bottom edges.
         for (const [name, from] of [["Calendar", "top"], ["Achievements", "bottom"], ["Overview", "top"], ["Play history", "bottom"]] as const) {
           await pin();
-          await inRow(name);
           const b = await box(tab(name));
           await page.touchscreen.tap(b.x + b.width / 2, from === "top" ? b.y + 3 : b.y + b.height - 3);
           await expect(tab(name), `${name} from the ${from}`).toHaveAttribute("aria-selected", "true");

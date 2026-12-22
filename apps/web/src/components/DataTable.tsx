@@ -73,6 +73,22 @@ export interface TableGroups<T> {
   onToggle: (key: string) => void;
 }
 
+/** One headed part of a wall. */
+export interface WallSection<T> {
+  key: string;
+  /** Names the section's list for screen readers. */
+  label: string;
+  heading: ReactNode;
+  rows: T[];
+}
+
+export interface WallConfig<T> extends GalleryConfig<T> {
+  /** Cuts the sorted and filtered rows into headed sections; null gives one wall without headings. */
+  sections?: (rows: T[], sort: SortState | undefined) => WallSection<T>[] | null;
+  /** Narrowest a card gets on desktop for this many cards, so a short wall has larger covers. */
+  cardWidth?: (count: number) => number;
+}
+
 export interface TableContext<T> {
   rows: T[];
   selected: T[];
@@ -204,6 +220,7 @@ export function DataTable<T>({
   virtual,
   view = "table",
   gallery,
+  wall,
   barEnd,
   tableId,
   groups,
@@ -246,10 +263,12 @@ export function DataTable<T>({
    * above 50 rows; the browser's find-in-page can't see rows that are not mounted.
    */
   virtual?: { row: number; head: number };
-  /** Which layout to show. Only "gallery" with a `gallery` config changes anything. Default "table". */
+  /** Which layout to show. "gallery" needs a `gallery` config and "wall" a `wall` config. Default "table". */
   view?: ViewMode;
   /** What a card shows in the gallery view. Memoize it (useMemo) so cards are not all re-rendered. */
   gallery?: GalleryConfig<T>;
+  /** The wall view: a gallery of its own cards, optionally cut into headed sections. Memoize it too. */
+  wall?: WallConfig<T>;
   /** Extra controls at the end of the bar above the gallery or the phone list (e.g. the view switch on a phone). */
   barEnd?: ReactNode;
   /** Short stable name ("backlog"). Turns on the Columns chooser (remembered as `gt.<tableId>.columns`) and Export CSV (`<tableId>-<date>.csv`). */
@@ -260,7 +279,9 @@ export function DataTable<T>({
   expanded?: (row: T) => ReactNode;
 }) {
   const phone = usePhone();
-  const galleryOn = view === "gallery" && gallery != null;
+  const wallOn = view === "wall" && wall != null;
+  const cardCfg = wallOn ? wall : view === "gallery" ? gallery : undefined;
+  const galleryOn = cardCfg != null;
   const cards = phone && card != null && !galleryOn;
   const [sort, setSort] = useState<SortState | undefined>(initialSort);
   const [filters, setFilters] = useState<Record<string, string[]>>({});
@@ -350,6 +371,8 @@ export function DataTable<T>({
     }
     return out;
   }, [ordered, groups]);
+  const wallParts = useMemo(() => (wallOn && !loading ? (wall?.sections?.(visible, rowSort) ?? null) : null), [wallOn, loading, wall, visible, rowSort]);
+  const cardWidth = wallOn ? wall?.cardWidth?.(visible.length) : undefined;
   const visibleRef = useRef(visible);
   visibleRef.current = visible;
   const windowed = virtual != null && !groups && !expanded && !loading && !galleryOn && !(phone && card != null) && visible.length > 50;
@@ -572,7 +595,16 @@ export function DataTable<T>({
         {toolbar ? toolbar(ctx) : null}
         <div className={panelCls}>
           {bar}
-          {galleryOn && sections ? (
+          {wallParts?.length ? (
+            <div className="gl-groups">
+              {wallParts.map((sec) => (
+                <section key={sec.key} className="gl-sec" aria-label={sec.label}>
+                  {sec.heading}
+                  <Gallery<T> {...cardCfg!} minCardWidth={cardWidth} gameId={gameId} items={sec.rows} getId={getId} label={`${label}: ${sec.label}`} onOpen={onOpen} selectable={selectable} selectedIds={selectedIds} onToggle={onToggle} scroll="page" />
+                </section>
+              ))}
+            </div>
+          ) : galleryOn && !wallOn && sections ? (
             <div className="gl-groups">
               {loading
                 ? null
@@ -582,15 +614,16 @@ export function DataTable<T>({
                       <section key={sec.key} className="gl-sec" aria-label={String(sec.key)}>
                         {groupHead(sec.key, sec.rows.length, "div")}
                         {groups!.collapsed.has(sec.key) ? null : (
-                          <Gallery<T> {...gallery} gameId={gameId} items={sec.rows} getId={getId} label={`${label}: ${sec.key}`} onOpen={onOpen} selectable={selectable} selectedIds={selectedIds} onToggle={onToggle} scroll="page" />
+                          <Gallery<T> {...cardCfg!} gameId={gameId} items={sec.rows} getId={getId} label={`${label}: ${sec.key}`} onOpen={onOpen} selectable={selectable} selectedIds={selectedIds} onToggle={onToggle} scroll="page" />
                         )}
                       </section>
                     ))}
-              {loading ? <Gallery<T> {...gallery} gameId={gameId} items={[]} getId={getId} label={label} loading skeletonCount={Math.min(skeletonRows, 24)} scroll="page" /> : null}
+              {loading ? <Gallery<T> {...cardCfg!} gameId={gameId} items={[]} getId={getId} label={label} loading skeletonCount={Math.min(skeletonRows, 24)} scroll="page" /> : null}
             </div>
           ) : galleryOn ? (
             <Gallery<T>
-              {...gallery}
+              {...cardCfg!}
+              {...(cardWidth ? { minCardWidth: cardWidth } : null)}
               gameId={gameId}
               items={visible}
               getId={getId}
