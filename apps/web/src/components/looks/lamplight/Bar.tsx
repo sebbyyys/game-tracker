@@ -83,7 +83,7 @@ export default function Bar() {
       <button type="button" className="ll-bar-game" onClick={() => drawer.open(gameId)}>
         {item ? <GameArt game={item.game} variant="card" /> : null}
         <span className="ll-bar-name">
-          <b>{title}</b>
+          <b title={title}>{title}</b>
           <small>{sub}</small>
         </span>
       </button>
