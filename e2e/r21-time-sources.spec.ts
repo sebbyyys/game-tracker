@@ -41,10 +41,11 @@ test("a reported key is linked in Settings and its time lands in the game's hist
 
     await page.goto(`playing?game=${id}`);
     await page.getByRole("tab", { name: "Play history" }).click();
-    const li = page.locator(".dw-sessions li").first();
-    await expect(li).toContainText("45m");
-    await expect(li).toContainText("Prism");
-    await expect(li.getByRole("button", { name: /Edit the/ })).toHaveCount(0);
+    // Just after midnight the 45 minutes are split over two days, so add up the rows instead of reading one.
+    const rows = page.locator(".dw-sessions li").filter({ hasText: "Prism" });
+    const shown = async () => (await rows.allInnerTexts()).reduce((sum, t) => { const m = /(\d+)h (\d+)m/.exec(t.replace(/\b20\d\d/g, " ")); return sum + (m ? Number(m[1]) * 60 + Number(m[2]) : 0); }, 0);
+    await expect.poll(shown).toBe(45);
+    await expect(rows.getByRole("button", { name: /Edit the/ })).toHaveCount(0);
 
     // Undoing the link takes that time off again.
     const acts = (await (await page.request.get("api/activity", { params: { limit: "20" } })).json()).items as { id: number; action: string; undoneAt: string | null }[];
