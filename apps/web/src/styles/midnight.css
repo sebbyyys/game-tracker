@@ -189,3 +189,6 @@ html[data-style="midnight"][data-theme="light"] .pal-list button[aria-selected="
   html[data-style="midnight"] .tb[aria-current="page"] svg.i { background: var(--inset2); color: var(--acc2); }
   html[data-style="midnight"] .tpanel { border-radius: 0; }
 }
+
+/* A title that is one very long word wraps inside Continue playing instead of widening the page. */
+html[data-style="midnight"] .hc-title { overflow-wrap: anywhere; }

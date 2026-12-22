@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { AlertCircle, ChevronDown, ChevronUp, EyeOff, GripVertical, Plus, RotateCcw, SlidersHorizontal, Sparkles } from "lucide-react";
-import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { Fragment, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { formatDuration, formatNumber, formatPercent, pluralize, yearOf } from "@gt/core";
 import type { Dashboard } from "../lib/types.ts";
 import { GoalBar, HBarList, MonthBars, type HBarRow } from "../components/charts/index.ts";
@@ -18,7 +18,7 @@ import { SIZES, SIZE_LABEL, isVisible, moveTarget, sizeOf, useDashboardLayout, t
 import { PANEL_BY_ID } from "../components/dashboard/panels.ts";
 import { Menu, MenuOpt } from "../components/Menu.tsx";
 import { SessionsPanel } from "../components/sessions/SessionsPanel.tsx";
-import { BigDuration, DotLabel, ErrorState, Icon, PageHead, Panel, Skeleton, Stars, Warn } from "../components/ui.tsx";
+import { BigDuration, DotLabel, ErrorState, Icon, PageHead, Panel, Skel, Skeleton, Stars, Warn } from "../components/ui.tsx";
 import { useSettings, useStats } from "../lib/queries.ts";
 import { dashboardClear, sentence } from "../lib/forecast.ts";
 import { ExtraGoalRows, GoalEditor } from "../components/dashboard/ExtraGoals.tsx";
@@ -27,6 +27,9 @@ import { lookOf } from "../lib/looks.ts";
 import { useGameDrawer } from "../router.tsx";
 import "../styles/dashboard.css";
 import "../styles/dashboard-edit.css";
+
+/** Loaded only for the Midnight look. */
+const MidnightHero = lazy(() => import("../components/looks/midnight/MidnightHero.tsx"));
 
 const MONTH_LONG = Array.from({ length: 12 }, (_, i) => new Date(Date.UTC(2000, i, 1)).toLocaleDateString("en-GB", { month: "long", timeZone: "UTC" }));
 const MONTH_SHORT = MONTH_LONG.map((m) => m.slice(0, 3));
@@ -225,7 +228,7 @@ export function DashboardPage() {
   const stat = stats.data;
   const renderBlock = (id: string): ReactNode => {
     switch (id) {
-      case "hero": return <DashHero today={today} />;
+      case "hero": return style === "midnight" ? <Suspense fallback={<Skel h={430} r={26} />}><MidnightHero today={today} /></Suspense> : <DashHero today={today} />;
       case "leftoff": return <LeftOff today={today} />;
       case "suggestions": return <Suggestions today={today} />;
       case "nowplaying": return <NowPlayingBand />;
@@ -259,7 +262,7 @@ export function DashboardPage() {
         <PickButton primary />
       </PageHead>
       <PickRoute />
-      {lookOf(style).switcher && !editing ? <GameSwitch today={today} /> : null}
+      {lookOf(style).switcher && !editing && !(style === "midnight" && shown.includes("hero")) ? <GameSwitch today={today} /> : null}
       {editing ? (
         <div className="de-bar" role="region" aria-label="Edit dashboard">
           <p>Drag a panel by its handle or use the arrows to move it, pick a size for the cards, hide what you don't want, and add charts that are hidden. Changes save as you make them.</p>

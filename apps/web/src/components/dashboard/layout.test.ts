@@ -82,8 +82,16 @@ describe("dashboard layout per style", () => {
     expect(layoutKey("lamplight")).toBe("gt.dashboard.layout.lamplight");
     expect(layoutKey("handheld")).toBe("gt.dashboard.layout.handheld");
     expect(layoutKey("midnight")).toBe("gt.dashboard.layout.midnight");
-    for (const look of ["lamplight", "handheld"] as const) expect(isVisible(defaultLayout(PANELS, look), "leftoff")).toBe(true);
-    for (const look of ["classic", "midnight"] as const) expect(isVisible(defaultLayout(PANELS, look), "leftoff")).toBe(false);
+    for (const look of ["midnight", "lamplight", "handheld"] as const) expect(isVisible(defaultLayout(PANELS, look), "leftoff")).toBe(true);
+    expect(isVisible(defaultLayout(PANELS, "classic"), "leftoff")).toBe(false);
+  });
+  it("shows the new panel on a saved Midnight layout, and leaves it hidden once hidden", () => {
+    const order = PANELS.map((p) => p.id).filter((id) => id !== "leftoff").reverse();
+    const l = parseLayout(JSON.stringify({ order, vis: { goal: false, continue: true } }), PANELS, "midnight");
+    expect(l.order.indexOf("leftoff")).toBe(l.order.indexOf("hero") + 1);
+    expect(l.order.filter((id) => id !== "leftoff")).toEqual(order);
+    expect(l.vis).toEqual({ goal: false, continue: true, leftoff: true });
+    expect(isVisible(parseLayout(JSON.stringify(setShown(l, "leftoff", false)), PANELS, "midnight"), "leftoff")).toBe(false);
   });
   it("adds the new panel to a saved layout hidden, keeping the rest", () => {
     const saved = JSON.stringify({ order: PANELS.map((p) => p.id).filter((id) => id !== "leftoff").reverse(), vis: { goal: false } });

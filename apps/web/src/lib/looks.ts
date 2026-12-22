@@ -20,7 +20,7 @@ export interface Look {
 
 export const LOOKS: readonly Look[] = [
   { id: "classic", label: "Classic", description: "The original: compact, neutral and dense.", themeColor: { dark: "#0B0B0B", light: "#F7F7F7" }, colours: "none", quickAdd: true, switcher: false },
-  { id: "midnight", label: "Midnight", description: "Violet and rounded, with an accent you pick.", themeColor: { dark: "#0B0B0E", light: "#F6F6FA" }, colours: "accent", quickAdd: true, switcher: false },
+  { id: "midnight", label: "Midnight", description: "Violet and rounded, with an accent you pick.", themeColor: { dark: "#0B0B0E", light: "#F6F6FA" }, colours: "accent", quickAdd: true, switcher: true },
   { id: "lamplight", label: "Lamplight", description: "A dim room lit by the colour of your game.", themeColor: { dark: "#150A02", light: "#F6EFE8" }, colours: "lamp", quickAdd: false, switcher: true },
   { id: "handheld", label: "Handheld", description: "Plastic shell, raised keys and dark screens.", themeColor: { dark: "#11292D", light: "#D7DED7" }, colours: "shell", quickAdd: false, switcher: true },
 ];

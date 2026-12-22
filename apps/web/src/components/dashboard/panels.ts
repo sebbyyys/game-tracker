@@ -65,6 +65,7 @@ export const PANEL_BY_ID: ReadonlyMap<string, PanelDef> = new Map(PANELS.map((p)
  * Backlog stats, the Up next table) off. Classic keeps `defaultVisible` as it always was.
  */
 export const MIDNIGHT_VISIBLE: Readonly<Record<string, boolean>> = {
+  leftoff: true,
   continue: true,
   rhythm: true,
   kpis: true,
