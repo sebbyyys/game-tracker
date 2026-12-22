@@ -124,6 +124,8 @@
 /* A mask, not a colour, fades the art out, so it lands on whatever the look paints behind the window. */
 .dw-mid .dw-hero .gart { mask-image: linear-gradient(to bottom, #000 30%, rgb(0 0 0 / .5) 54%, rgb(0 0 0 / .2) 72%, rgb(0 0 0 / .08) 86%, transparent); }
 .dw-mid .dw-hero .gart::before, .dw-mid .dw-hd::before { display: none; }
+/* A soft wash behind the title and its details keeps them readable over any cover, even a plain white or black one. */
+.dw-mid .dw-hero.has-art .dw-hd::before { display: block; inset: -56px 0 0; background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--panel) 66%, transparent) 56px calc(100% - 40px), transparent); }
 .dw-mid .dw-hd { padding: var(--s-6) 34px var(--s-2); }
 .dw-mid .dw-title { font-size: clamp(30px, 4.4vw, 52px); padding-right: 0; }
 .dw-mid .dw-title.long { font-size: clamp(26px, 2.8vw, 34px); line-height: 1.1; }
