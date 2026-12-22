@@ -200,7 +200,9 @@ test("the bar waits for the hero to leave, logs time and holds the timer", async
   await bar.getByRole("button", { name: new RegExp(g.title) }).click();
   const drawer = page.getByRole("dialog", { name: g.title });
   await expect(drawer).toBeVisible();
-  await drawer.getByRole("button", { name: "Start timer" }).first().click();
+  // Lamplight has no quick-add buttons, so the panel keeps the timer under More.
+  await drawer.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Start timer" }).click();
   await page.keyboard.press("Escape");
   await expect(bar.getByRole("timer")).toBeVisible();
   await expect(page.getByRole("timer")).toHaveCount(1);

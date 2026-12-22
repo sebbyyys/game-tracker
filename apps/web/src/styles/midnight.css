@@ -311,7 +311,4 @@ html[data-style="midnight"] .hb-track b { z-index: 1; }
 
 /* Week and month goals follow your goal colour, like the figure above them. */
 html[data-style="midnight"] .xg-bar > span:not([data-done]) { background: var(--h-goal); }
-html[data-style="midnight"] .xg-bar > span[data-done] { background: color-mix(in srgb, var(--h-goal) 65
-/* Week and month goals follow your goal colour, like the figure above them. */
-html[data-style="midnight"] .xg-bar > span:not([data-done]) { background: var(--h-goal); }
 html[data-style="midnight"] .xg-bar > span[data-done] { background: color-mix(in srgb, var(--h-goal) 65%, var(--text)); }
