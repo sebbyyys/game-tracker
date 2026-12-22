@@ -36,11 +36,15 @@ Near-duplicates (for example "God of War Ragnarok" vs "God of War: Ragnarök") a
 
 The key stays on the server: the browser never sees it, and it's only sent to `api.steampowered.com`.
 
-### From Playnite (Epic, GOG, Xbox and the rest)
-Playnite has no export of its own, so install the **Library Exporter Advanced** add-on in Playnite and export your library as CSV (JSON works too). Then Settings → Import → **Playnite library** → choose the file → **Preview import**.
+### A game library (Heroic, Lutris, Playnite or your own file)
+Settings → Import → **Import a game library** → choose a CSV or JSON file → **Preview import**. The card has a small example CSV to download.
 
-- Columns are matched by name: `Name`, `Source`/`Library`, `GameId`, `Playtime`, `CompletionStatus`, `ReleaseDate`/`ReleaseYear`, `Platforms`, `LastActivity`, `Hidden` and a few common variants. If a required column is missing, the error lists the columns the file has.
-- Plain play-time numbers are read as seconds (Playnite's unit); the preview says so.
+- **Heroic and Lutris:** on the gaming PC, `python3 gt-launchers.py export my-games.csv` (see [time-sources.md](time-sources.md#heroic-and-lutris)).
+- **Playnite (Windows):** it has no export of its own, so install the **Library Exporter Advanced** add-on and export your library as CSV (JSON works too).
+- **Your own file:** a `Name` column is all it needs.
+
+- Columns are matched by name: `Name`, `Source`/`Library`, `GameId`, `Playtime`, `Playtime Minutes`/`Playtime Hours`, `CompletionStatus`, `ReleaseDate`/`ReleaseYear`, `Platforms`, `LastActivity`, `Hidden` and a few common variants. If there is no name column, the error lists the columns the file has.
+- A plain number in a `Playtime` column is read as seconds (Playnite's unit); the preview says so.
 - Games you already track are never duplicated; the only change to them is filling an empty platform or release year. Importing the same file again adds nothing.
 - Beaten and Completed games go to the backlog as *played before* unless you pick **Mark as completed** for that row. The whole import is one undoable change.
 

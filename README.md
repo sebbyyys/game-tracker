@@ -55,8 +55,8 @@ Daily automatic backups go to `data/backups/` (newest 14 kept). Settings → Bac
 ## More docs
 
 - [docs/deploy.md](docs/deploy.md): Proxmox LXC, Postgres, sign-in, reverse proxy, update, backup and restore
-- [docs/import.md](docs/import.md): Sheet, seed-data, Steam, Playnite, links, Backloggd, prices, launch days, Linux
-- [docs/time-sources.md](docs/time-sources.md): play time from Prism, Playnite, a Minecraft server, the session timer and any script
+- [docs/import.md](docs/import.md): Sheet, seed-data, Steam, game libraries, links, Backloggd, prices, launch days, Linux
+- [docs/time-sources.md](docs/time-sources.md): play time from Prism, Heroic, Lutris, a Minecraft server, the session timer and any script
 - [docs/api.md](docs/api.md): API, Hermes lookup workflow, art and links, logging play time
 - [docs/configuration.md](docs/configuration.md): every environment variable
 - [docs/development.md](docs/development.md): development, tests, compression and caching
