@@ -1,4 +1,5 @@
 import { QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
 import { api, type Mutation } from "./api.ts";
 import type {
   AchievementSummaryRow,
@@ -95,17 +96,35 @@ export const useGames = (q?: string) => useQuery(queryOptions.games(q));
 export const useGameIndex = ({ enabled = true }: { enabled?: boolean } = {}) => useQuery({ ...queryOptions.gameIndex(), enabled });
 /** Warm the game index (hover or focus on the search button) so the first Ctrl+K opens with data. */
 export const prefetchGameIndex = (qc: QueryClient = queryClient) => qc.prefetchQuery(queryOptions.gameIndex());
-/** `pollArt`: while the game's art is still being looked up, refetch every 3 seconds. */
-export const useGame = (id: number | null, pollArt = false) =>
-  useQuery({
+/**
+ * One game. Refetches every 3 seconds while its automatic lookups are under way (`lookingUp`, a newly added game), and,
+ * with `pollArt`, while its art is being looked up. What arrives refreshes the lists too.
+ */
+export const useGame = (id: number | null, pollArt = false) => {
+  const qc = useQueryClient();
+  const waiting = (d: GameDetail) => !!d.lookingUp || (pollArt && (d.game.artStatus == null || d.game.artStatus === "pending"));
+  const query = useQuery({
     queryKey: keys.game(id ?? 0),
     queryFn: () => api<GameDetail>(`/api/games/${id}`),
     enabled: id != null,
-    refetchInterval: (q) => {
-      const s = q.state.data?.game.artStatus;
-      return pollArt && q.state.data && (s == null || s === "pending") ? 3000 : false;
-    },
+    refetchInterval: (q) => (q.state.data && waiting(q.state.data) ? 3000 : false),
   });
+  const data = query.data;
+  const found = data ? arrived(data.game) : "";
+  const before = useRef<{ id: number; found: string; waiting: boolean } | null>(null);
+  useEffect(() => {
+    if (!data) return;
+    const was = before.current;
+    before.current = { id: data.game.id, found, waiting: waiting(data) };
+    if (was?.waiting && was.id === data.game.id && was.found !== found) {
+      void qc.invalidateQueries({ queryKey: ["data"], predicate: (q) => !(q.queryKey[1] === "game" && q.queryKey[2] === data.game.id) });
+    }
+  }, [data, found]); // eslint-disable-line react-hooks/exhaustive-deps
+  return query;
+};
+/** What the lookups have delivered so far; a change means the lists are out of date. */
+const arrived = (g: GameDetail["game"]) =>
+  [g.artStatus === "pending" ? null : g.artStatus, g.artVersion, g.detailsCheckedAt, g.compatCheckedAt, g.steamAppId].join("|");
 /** Art lookup status. Polls every 5 seconds only while games are queued or the lookup is paused. */
 export const useEnrich = () =>
   useQuery({

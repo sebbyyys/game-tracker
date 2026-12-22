@@ -95,7 +95,7 @@ test.describe("Linux compatibility", () => {
     }
   });
 
-  test("the drawer shows the rating and Check again posts to the compat route (mocked)", async ({ page }) => {
+  test("the drawer shows the rating and Check Linux again posts to the compat route (mocked)", async ({ page }) => {
     await signIn(page);
     const list = (await (await page.request.get("api/games")).json()) as { id: number; steamAppId: number | null }[];
     const id = list.find((g) => g.steamAppId != null)!.id;
@@ -108,7 +108,7 @@ test.describe("Linux compatibility", () => {
     await page.goto(`./backlog?game=${id}`);
     const drawer = page.getByRole("dialog");
     await expect(drawer.getByText(/^Checked |^Not checked yet/)).toBeVisible();
-    await drawer.getByRole("button", { name: "Check again" }).click();
+    await drawer.getByRole("button", { name: "Check Linux again" }).click();
     await expect.poll(() => posted).toBe(1);
   });
 });
