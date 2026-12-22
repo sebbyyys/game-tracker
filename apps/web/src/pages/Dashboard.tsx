@@ -1,12 +1,15 @@
 import { Link } from "@tanstack/react-router";
 import { AlertCircle, ChevronDown, ChevronUp, EyeOff, GripVertical, Plus, RotateCcw, SlidersHorizontal, Sparkles } from "lucide-react";
-import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { Fragment, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { formatDuration, formatNumber, formatPercent, pluralize, yearOf } from "@gt/core";
 import type { Dashboard } from "../lib/types.ts";
 import { GoalBar, HBarList, MonthBars, type HBarRow } from "../components/charts/index.ts";
 import { PickButton, PickRoute } from "../components/pick/PickRoute.tsx";
 import { Count, useFirstVisit } from "../components/playing/motion.tsx";
 import { DashHero } from "../components/dashboard/DashHero.tsx";
+import { GameSwitch } from "../components/dashboard/GameSwitch.tsx";
+import { LeftOff } from "../components/dashboard/LeftOff.tsx";
+import type { LampId } from "../components/looks/lamplight/LampPanel.tsx";
 import { Suggestions } from "../components/dashboard/Suggestions.tsx";
 import { NowPlayingBand } from "../components/playing/NowPlayingBand.tsx";
 import { ComingSoon } from "../components/dashboard/ComingSoon.tsx";
@@ -16,14 +19,21 @@ import { SIZES, SIZE_LABEL, isVisible, moveTarget, sizeOf, useDashboardLayout, t
 import { PANEL_BY_ID } from "../components/dashboard/panels.ts";
 import { Menu, MenuOpt } from "../components/Menu.tsx";
 import { SessionsPanel } from "../components/sessions/SessionsPanel.tsx";
-import { BigDuration, DotLabel, ErrorState, Icon, PageHead, Panel, Skeleton, Stars, Warn } from "../components/ui.tsx";
+import { BigDuration, DotLabel, ErrorState, Icon, PageHead, Panel, Skel, Skeleton, Stars, Warn } from "../components/ui.tsx";
 import { useSettings, useStats } from "../lib/queries.ts";
+import { usePhone } from "../lib/use-media.ts";
 import { dashboardClear, sentence } from "../lib/forecast.ts";
 import { ExtraGoalRows, GoalEditor } from "../components/dashboard/ExtraGoals.tsx";
 import { useStyle } from "../lib/theme.ts";
+import { lookOf } from "../lib/looks.ts";
 import { useGameDrawer } from "../router.tsx";
 import "../styles/dashboard.css";
 import "../styles/dashboard-edit.css";
+
+/** Loaded only for the Midnight look. */
+const MidnightHero = lazy(() => import("../components/looks/midnight/MidnightHero.tsx"));
+/** The Handheld look draws the dashboard its own way; other looks never load it. */
+const HandheldDashboard = lazy(() => import("../components/looks/handheld/HandheldDashboard.tsx"));
 
 const MONTH_LONG = Array.from({ length: 12 }, (_, i) => new Date(Date.UTC(2000, i, 1)).toLocaleDateString("en-GB", { month: "long", timeZone: "UTC" }));
 const MONTH_SHORT = MONTH_LONG.map((m) => m.slice(0, 3));
@@ -56,6 +66,14 @@ interface EditCtx {
   grab: (id: string, e: ReactPointerEvent) => void;
   drag: { id: string; target: string | null; after: boolean } | null;
 }
+
+// Lamplight's own pieces (components/looks/lamplight), loaded only in that look.
+const LampPanel = lazy(() => import("../components/looks/lamplight/LampPanel.tsx"));
+const lampPiece = (id: LampId, props: Omit<ComponentProps<typeof LampPanel>, "id">) => (
+  <Suspense fallback={<div className="ll-wait" aria-hidden="true" />}>
+    <LampPanel id={id} {...props} />
+  </Suspense>
+);
 
 /** In edit mode every panel gets a strip above it with its name and the move up, move down and hide buttons. */
 function Frame({ id, ctx, children }: { id: string; ctx: EditCtx; children: ReactNode }) {
@@ -120,8 +138,9 @@ export function DashboardPage() {
   const shown = layout.order.filter((id) => isVisible(layout, id));
   const hidden = layout.order.filter((id) => !isVisible(layout, id) && PANEL_BY_ID.has(id));
 
-  // Hub panels move within their own column; everything else moves among the other panels.
-  const group = useCallback((id: string) => { const d = PANEL_BY_ID.get(id); return d?.kind === "hub" ? `hub-${d.col}` : "flow"; }, []);
+  // Hub panels move within their own column; everything else moves among the other panels (Handheld has one column).
+  const handheld = style === "handheld";
+  const group = useCallback((id: string) => { const d = PANEL_BY_ID.get(id); return d?.kind === "hub" && !handheld ? `hub-${d.col}` : "flow"; }, [handheld]);
   const canMove = useCallback((id: string, dir: -1 | 1) => moveTarget(layout, id, dir, group) !== undefined, [layout, group]);
   const doMove = useCallback((id: string, dir: -1 | 1) => {
     focusAfter.current = { id, act: dir < 0 ? "up" : "down" };
@@ -220,9 +239,15 @@ export function DashboardPage() {
 
   const ctx: EditCtx = { editing, shown, move: doMove, canMove, hide: doHide, sizeOf: (id) => sizeOf(layout, id), resize: doResize, grab, drag };
   const stat = stats.data;
+  // In Lamplight "Where you left off" sits inside the hero when it comes straight after it.
+  const lamp = style === "lamplight";
+  const phone = usePhone();
+  const merged = lamp && !editing && shown.includes("hero") && shown[shown.indexOf("hero") + 1] === "leftoff";
   const renderBlock = (id: string): ReactNode => {
     switch (id) {
-      case "hero": return <DashHero today={today} />;
+      case "hero": return lamp ? lampPiece("hero", { today, merged, staged: !editing && shown[0] === "hero" }) : style === "midnight" ? <Suspense fallback={<Skel h={430} r={26} />}><MidnightHero today={today} /></Suspense> : <DashHero today={today} />;
+      case "leftoff": return merged ? null : <LeftOff today={today} act={!(lamp && shown.includes("hero"))} />;
+      case "picks": case "latest": return lampPiece(id, { today });
       case "suggestions": return <Suggestions today={today} />;
       case "nowplaying": return <NowPlayingBand />;
       case "continue": return <ContinuePanel today={today} />;
@@ -230,7 +255,7 @@ export function DashboardPage() {
       case "kpis": return <KpiPanel />;
       case "achievements": return <AchievementsPanel today={today} />;
       case "deal": return <DealPanel />;
-      case "sessions": return <SessionsPanel today={stats.data?.today} />;
+      case "sessions": return lamp ? lampPiece("sessions", { today }) : <SessionsPanel today={stats.data?.today} />;
       case "comingsoon": return <ComingSoon today={today} />;
       default: {
         const C = CHART_PANELS[id];
@@ -239,8 +264,33 @@ export function DashboardPage() {
     }
   };
 
+  const renderRun = (seg: Segment) => {
+    const key = seg.ids[0]!;
+    if (seg.kind === "block") return <Fragment key={key}><Frame id={key} ctx={ctx}>{renderBlock(key)}</Frame></Fragment>;
+    if (seg.kind === "hub")
+      return (
+        <HubRun key={key} ids={seg.ids} ctx={ctx} render={renderBlock} />
+      );
+    if (seg.kind === "mid")
+      return stats.isError ? (
+        <ErrorState key={key} error={stats.error} retry={() => void stats.refetch()} />
+      ) : (
+        <MidRun key={key} ids={seg.ids} stats={stat} year={yearOf(today)} ctx={ctx} zones={lamp && stat ? lampPiece("zones", { today, stats: stat }) : undefined} />
+      );
+    if (lamp && key === "recent") return <Frame key={key} id={key} ctx={ctx}>{lampPiece("recent", { today })}</Frame>;
+    return <CardRun key={key} ids={seg.ids} stats={stat} ctx={ctx} renderExtra={renderBlock} />;
+  };
+
+  /** Handheld: a panel with its edit strip, drawn that look's way when it has its own drawing, else the usual one. */
+  const panel = (id: string, own?: ReactNode): ReactNode => {
+    const kind = PANEL_BY_ID.get(id)?.kind;
+    if (own === undefined && kind === "mid") return <MidRun ids={[id]} stats={stat} year={yearOf(today)} ctx={ctx} />;
+    if (own === undefined && kind === "card") return <CardRun ids={[id]} stats={stat} ctx={ctx} renderExtra={renderBlock} />;
+    return <Frame id={id} ctx={ctx}>{own ?? renderBlock(id)}</Frame>;
+  };
+
   return (
-    <div className={`home${drag ? " is-dragging" : ""}`}>
+    <div className={`home${drag ? " is-dragging" : ""}${lamp ? " ll" : ""}`}>
       <PageHead title="Dashboard" sub={dayLong(today)}>
         {editing ? null : (
           <button type="button" className="btn ghost dash-quiet" onClick={() => setEditing(true)}>
@@ -255,6 +305,9 @@ export function DashboardPage() {
         <PickButton primary />
       </PageHead>
       <PickRoute />
+      {/* One switcher at a time. Midnight's sits under its hero, Handheld's cartridges are its switcher, and on a phone
+          Lamplight's sits inside its hero. The plain one stands in for Midnight and Handheld when the hero is hidden. */}
+      {!lookOf(style).switcher || editing || ((style === "midnight" || handheld || (lamp && phone)) && shown.includes("hero")) ? null : lamp ? lampPiece("switch", { today }) : <GameSwitch today={today} />}
       {editing ? (
         <div className="de-bar" role="region" aria-label="Edit dashboard">
           <p>Drag a panel by its handle or use the arrows to move it, pick a size for the cards, hide what you don't want, and add charts that are hidden. Changes save as you make them.</p>
@@ -279,33 +332,30 @@ export function DashboardPage() {
         </div>
       ) : null}
       <div className="vh" role="status" aria-live="polite">{said}</div>
-      {segments(shown).map((seg) => {
-        const key = seg.ids[0]!;
-        if (seg.kind === "block") return <Fragment key={key}><Frame id={key} ctx={ctx}>{renderBlock(key)}</Frame></Fragment>;
-        if (seg.kind === "hub")
-          return (
-            <HubRun key={key} ids={seg.ids} ctx={ctx} render={renderBlock} />
-          );
-        if (seg.kind === "mid")
-          return stats.isError ? (
-            <ErrorState key={key} error={stats.error} retry={() => void stats.refetch()} />
-          ) : (
-            <MidRun key={key} ids={seg.ids} stats={stat} year={yearOf(today)} ctx={ctx} />
-          );
-        return <CardRun key={key} ids={seg.ids} stats={stat} ctx={ctx} renderExtra={renderBlock} />;
-      })}
+      {handheld ? (
+        <Suspense fallback={null}>
+          <HandheldDashboard shown={shown} today={today} editing={editing} wide={(id) => sizeOf(layout, id) === "w"} panel={panel} />
+        </Suspense>
+      ) : lamp ? (
+        shown.map((id) => (
+          // One cell per panel: Lamplight lays them out in its own grid (components/looks/lamplight/dashboard.css).
+          <div key={id} className={`ll-cell ll-c-${id}`} data-kind={PANEL_BY_ID.get(id)?.kind} data-size={sizeOf(layout, id)}>{segments([id]).map(renderRun)}</div>
+        ))
+      ) : (
+        segments(shown).map(renderRun)
+      )}
       {editing && shown.length === 0 ? <p className="de-empty">Nothing is on the dashboard. Add a chart to start.</p> : null}
     </div>
   );
 }
 
 /** The goal beside the Finished and Backlog stacks. Without the goal the others sit in a row; without them the goal fills the width. */
-function MidRun({ ids, stats, year, ctx }: { ids: string[]; stats: Dashboard | undefined; year: number; ctx: EditCtx }) {
+function MidRun({ ids, stats, year, ctx, zones }: { ids: string[]; stats: Dashboard | undefined; year: number; ctx: EditCtx; zones?: ReactNode }) {
   const goal = ids.includes("goal");
   const side = ids.filter((id) => id !== "goal");
   return (
     <div className={`home-mid${goal ? "" : " no-goal"}${side.length ? "" : " no-side"}`}>
-      {goal ? <Frame id="goal" ctx={ctx}><GoalPanel stats={stats} year={year} /></Frame> : null}
+      {goal ? <Frame id="goal" ctx={ctx}><GoalPanel stats={stats} year={year} zones={zones} /></Frame> : null}
       {side.length ? (
         <div className="home-side">
           {side.map((id) => (
@@ -346,7 +396,7 @@ function LowerSkeleton() {
 
 /* ── Goal panel ── */
 
-function GoalPanel({ stats, year }: { stats: Dashboard | undefined; year: number }) {
+function GoalPanel({ stats, year, zones }: { stats: Dashboard | undefined; year: number; /** Lamplight's goal bars, drawn instead of the yearly bar and the other goals' rows. */ zones?: ReactNode }) {
   const first = useFirstVisit("goal");
   const [view, setView] = useState<"chart" | "table">("chart");
   const [toggled, setToggled] = useState(false);
@@ -399,10 +449,12 @@ function GoalPanel({ stats, year }: { stats: Dashboard | undefined; year: number
     <Panel
       className="goal goal-panel"
       hue="goal"
-      title={`${statsYear} goal`}
-      aside={goal.goal > goal.done ? `${goal.goal - goal.done} to go` : "Goal reached"}
+      title={zones ? "Goals" : `${statsYear} goal`}
+      aside={zones ? undefined : goal.goal > goal.done ? `${goal.goal - goal.done} to go` : "Goal reached"}
       actions={<GoalEditor stats={stats} settings={settings} />}
     >
+      {zones ?? (
+      <>
       <div className="goal-fig">
         <span className="big"><Count id="goal-done" to={goal.done} /></span>
         <span className="of">of {goal.goal} finished</span>
@@ -416,11 +468,13 @@ function GoalPanel({ stats, year }: { stats: Dashboard | undefined; year: number
         expectedTip={<><b>Expected by today</b><br />{expected} finished keeps pace for {goal.goal}</>}
         ariaLabel={`${goal.done} of ${goal.goal} games finished in ${statsYear}, by month.${expected !== null ? ` ${expected} expected by today.` : ""}`}
       />
+      </>
+      )}
       <div className="pace">
         <span>On pace for <b>{Math.round(tiles.onPaceFor.value)}</b>, about {tiles.onPaceFor.gamesPerMonth.toFixed(1)} a month</span>
         {behind > 0 ? <Warn>{behind} behind the pace for {goal.goal}</Warn> : null}
       </div>
-      <ExtraGoalRows rows={stats.extraGoals ?? []} />
+      {zones ? null : <ExtraGoalRows rows={stats.extraGoals ?? []} />}
       <div className="gsub">
         <h3 id="h-mo">Completions by month</h3>
         <div className="seg-ctl" role="group" aria-label="Show completions by month as">

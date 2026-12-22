@@ -46,6 +46,7 @@ import {
 import { ConflictError } from "../services/errors.ts";
 import { listRunEvents } from "../activity.ts";
 import { requireGameRow } from "../services/games.ts";
+import { serverSyncsSteam } from "../time/counting.ts";
 
 const RunEventModel = z
   .object({
@@ -340,7 +341,8 @@ export function registerGamesRoutes(app: OpenAPIHono<AppEnv>) {
     }),
     async (c) => {
       const { keepId, dropId } = c.req.valid("json");
-      return c.json(await mergeGames(c.get("deps").db, keepId, dropId, sourceOf(c.get("auth"))), 200);
+      const { db, env } = c.get("deps");
+      return c.json(await mergeGames(db, keepId, dropId, sourceOf(c.get("auth")), { steamConfigured: serverSyncsSteam(env) }), 200);
     },
   );
 

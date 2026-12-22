@@ -25,6 +25,7 @@ import { createWishlist, keysFromEnv } from "./wishlist/index.ts";
 import { Notifier, notifierConfigFromEnv } from "./notify/notifier.ts";
 import { startNudgeScheduler } from "./notify/nudges.ts";
 import { startReleaseScheduler } from "./notify/releases.ts";
+import { serverSyncsSteam } from "./time/counting.ts";
 import { startMinecraftScheduler } from "./time/minecraft.ts";
 import { seedExamplesIfEmpty } from "./import/examples.ts";
 
@@ -74,7 +75,7 @@ async function main() {
   }
 
   const steam =
-    env.STEAM_API_KEY && env.STEAM_ID ? new SteamImporter(handle.db, { apiKey: env.STEAM_API_KEY, steamId: env.STEAM_ID, timeZone: env.TZ }) : undefined;
+    env.STEAM_API_KEY && env.STEAM_ID ? new SteamImporter(handle.db, { apiKey: env.STEAM_API_KEY, steamId: env.STEAM_ID, timeZone: env.TZ, autoSync: env.ENRICH }) : undefined;
   if (steam) log("Steam import is available (Settings → Import).");
 
   let achievementSync: AchievementSync | undefined;
@@ -97,7 +98,7 @@ async function main() {
   notifierForChecks = notifier;
   const channels = notifier.channels();
   log(`Notifications: inbox on, ntfy ${channels.ntfy ? "on" : "off"}, Discord ${channels.discord ? "on" : "off"}.`);
-  const mcScheduler = env.MC_STATS_DIR ? startMinecraftScheduler({ db: handle.db, dir: env.MC_STATS_DIR, timeZone: env.TZ, log }) : null;
+  const mcScheduler = env.MC_STATS_DIR ? startMinecraftScheduler({ db: handle.db, dir: env.MC_STATS_DIR, timeZone: env.TZ, steamConfigured: serverSyncsSteam(env), log }) : null;
   if (mcScheduler) log(`Minecraft play time is read hourly from ${env.MC_STATS_DIR}.`);
   const releaseScheduler = startReleaseScheduler({ db: handle.db, notifier, timeZone: env.TZ, log });
   const nudgeScheduler = startNudgeScheduler({ db: handle.db, notifier, timeZone: env.TZ, log });

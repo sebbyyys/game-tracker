@@ -115,6 +115,15 @@ async function setup() {
   return { ...t, add, preview, apply, list };
 }
 
+describe("the example CSV offered for download", () => {
+  it("is read whole, with play time in minutes and no ignored column", () => {
+    const f = parsePlaynite(readFileSync(new URL("../../web/public/library-example.csv", import.meta.url), "utf8"));
+    expect(f.ignored).toEqual([]);
+    expect(f.blank).toBe(0);
+    expect(f.rows.map((r) => [r.title, r.sources, r.playtimeMin])).toEqual([["Example Adventure", ["Epic"], 95], ["Example Puzzler", ["GOG"], 0], ["Example Racer: Night Tour", ["Other"], 640]]);
+  });
+});
+
 describe("Playnite import API", () => {
   it("previews the sample: matches, platform suggestions, flags, and changes nothing", async () => {
     const t = await setup();

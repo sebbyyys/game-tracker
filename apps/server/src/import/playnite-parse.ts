@@ -129,7 +129,7 @@ export function readRows(input: string): RawRows {
     try {
       data = JSON.parse(text);
     } catch {
-      throw new PlayniteParseError("That file looks like JSON but can't be read. Export it again from Playnite.");
+      throw new PlayniteParseError("That file looks like JSON but can't be read. Export it again.");
     }
     let list: unknown = data;
     if (!Array.isArray(list) && list && typeof list === "object") {
@@ -342,7 +342,7 @@ export function parsePlaynite(input: string): PlayniteFile {
   }
   if (pt) {
     if (headerUnit) notes.push(`Play time is read as ${headerUnit}, from the "${pt}" column.`);
-    else if (guessedUnits.has("seconds")) notes.push(`Play time has no unit in the "${pt}" column, so plain numbers are read as seconds, which is what Playnite stores.${guessedUnits.has("hours") ? " Numbers with a decimal point are read as hours." : ""}`);
+    else if (guessedUnits.has("seconds")) notes.push(`Play time has no unit in the "${pt}" column, so plain numbers are read as seconds.${guessedUnits.has("hours") ? " Numbers with a decimal point are read as hours." : ""}`);
     else if (guessedUnits.has("hours")) notes.push(`Play time numbers with a decimal point in "${pt}" are read as hours.`);
     if (unreadable > 0) notes.push(`${unreadable} play time ${unreadable === 1 ? "value" : "values"} couldn't be read and count as zero.`);
   } else notes.push("There is no play time column, so every game counts as unplayed.");

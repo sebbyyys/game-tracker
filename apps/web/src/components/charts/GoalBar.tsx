@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { useSize } from "./useSize.ts";
 import { useTooltip } from "./Tooltip.tsx";
 
@@ -54,11 +54,13 @@ export function GoalBar({
     .forEach((p) => {
       if (placed.every((q) => p.left + approx + 6 <= q.left || p.left >= q.left + approx + 6)) placed.push(p);
     });
+  // One game's width (five when games would be slivers), for looks that draw the bar in cells.
+  const unit = x(1) < 8 ? x(5) : x(1);
   return (
     <div ref={ref}>
       {W > 0 ? (
         <>
-          <div className={`gbar${animate ? " in" : ""}`} role="group" aria-label={ariaLabel}>
+          <div className={`gbar${animate ? " in" : ""}`} role="group" aria-label={ariaLabel} style={{ "--unit": `${unit}px` } as CSSProperties}>
             <div className="trk" style={{ width: W }} />
             {placedSegs.map(({ s, i, left, w }) => (
               <div key={i} className={`seg${s.current ? " cur" : ""}`} style={{ left, width: w, ["--i" as string]: i }} tabIndex={0} role="img" aria-label={s.ariaLabel} {...bind(s.tip)}>

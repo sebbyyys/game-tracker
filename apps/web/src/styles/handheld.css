@@ -1,0 +1,304 @@
+/*
+ * Handheld: a plastic shell, raised keys and dark screens. Everything here is scoped under html[data-style="handheld"],
+ * so the other looks are untouched. Light is a sage putty shell, dark a petrol one.
+ *
+ * Shell and button colours can be changed (lib/lookColours.ts puts --shell, --ink, --coral ... on <html>); only their hue
+ * follows the pick, lightness stays, so contrast holds. Depth means "you can press this" (keys) or "this is a readout"
+ * (wells and screens). Coral logs and confirms, sky is playing and time, leaf is finished, marigold is goals and wishlist.
+ */
+@font-face { font-family: "Anybody"; src: url("../assets/fonts/anybody-latin-standard-normal.woff2") format("woff2-variations"); font-weight: 100 900; font-stretch: 50% 150%; font-style: normal; font-display: swap; }
+@font-face { font-family: "Rubik"; src: url("../assets/fonts/rubik-latin-wght-normal.woff2") format("woff2-variations"); font-weight: 300 900; font-style: normal; font-display: swap; }
+
+html[data-style="handheld"] {
+  --ui: "Rubik", "Segoe UI", system-ui, sans-serif;
+  --display: "Anybody", "Arial Narrow", system-ui, sans-serif;
+  --display-ws: 0;
+  --r-panel: 20px; --r-ctl: 11px; --r-sm: 8px;
+  --nav-h: 44px;
+  --fs-h1: 2.125rem; --fs-h2: 1.1875rem;
+
+  --page: var(--shell); --panel: var(--plate); --pop: var(--plate); --side: var(--shell-2); --nav-bg: var(--shell-2);
+  --inset: color-mix(in srgb, var(--well) 55%, var(--plate)); --inset2: var(--well); --hover: color-mix(in srgb, var(--key) 60%, var(--plate));
+  --line: color-mix(in srgb, var(--groove) 70%, var(--plate)); --line2: var(--groove); --line3: var(--ledge);
+  --text: var(--ink); --text2: var(--ink-2); --text3: var(--ink-3);
+  --btn: var(--coral); --on-btn: var(--coral-ink);
+  --acc: var(--coral-text); --acc2: var(--coral-text); --acc3: var(--coral-text); --acc-fill: var(--coral); --on-acc: var(--coral-ink); --on-accent: var(--shell);
+  --h-neutral: var(--ink-2); --t-neutral: color-mix(in srgb, var(--ink) 8%, transparent);
+  --h-backlog: var(--coral-text); --h-play: var(--sky-text); --h-done: var(--leaf-text); --h-goal: var(--mari-text);
+  --h-lookup: var(--sky-text); --h-warn: var(--mari-text); --h-wish: var(--mari-text);
+  --t-backlog: color-mix(in srgb, var(--coral) 16%, transparent); --t-play: color-mix(in srgb, var(--sky) 15%, transparent);
+  --t-done: color-mix(in srgb, var(--leaf) 15%, transparent); --t-goal: color-mix(in srgb, var(--mari) 16%, transparent);
+  --t-lookup: color-mix(in srgb, var(--sky) 15%, transparent); --t-warn: color-mix(in srgb, var(--mari) 16%, transparent);
+  --t-wish: color-mix(in srgb, var(--mari) 16%, transparent);
+  --warn: var(--coral-text);
+  --np: var(--plate); --np-border: var(--groove); --np-line: var(--groove); --np-muted: var(--ink-2); --np-track: var(--well); --np-fill: var(--sky);
+  --np-chip: var(--ledge); --np-chip-hover: var(--key);
+  --mo: var(--leaf); --mo-cur: var(--leaf-text); --score: var(--mari-text); --star: var(--mari-text); --star-off: var(--ledge);
+  --seg: var(--mari-bg); --on-seg: #2b1b00; --seg-cur: var(--coral); --on-seg-cur: var(--coral-ink); --goal-ink: var(--mari-text);
+  --track: var(--well); --sel: color-mix(in srgb, var(--sky) 18%, var(--plate));
+  --pri-low: var(--ink-3);
+  --hl: inset 0 1px 0 var(--lip); --ind-a: 0%; --glow: 0%;
+  --art-ring: var(--bezel);
+}
+html[data-style="handheld"][data-theme="light"] {
+  --shell: #d7ded7; --shell-2: #cdd6ce; --plate: #e5eae3; --key: #f4f7f1; --key-hi: #ffffff; --key-side: #98a89d; --well: #c5cfc7; --groove: #b9c5bc; --lip: #f0f4ee; --ledge: #aab8ad; --ledge-side: #8fa095;
+  --ink: #10282c; --ink-2: #29444a; --ink-3: #3c5659; --bezel: #2a4045;
+  --mo: #217845;
+  --coral: #ff7d5c; --coral-hi: #ff8f72; --coral-ink: #2b0b03; --coral-side: #b4492f; --coral-text: #96290f;
+  --sky: #126a94; --sky-text: #0d5274; --leaf: #2b8a52; --leaf-text: #16592f; --leaf-bg: #7edc9e; --leaf-side: #3d9461; --mari: #e0a21a; --mari-text: #6b4300; --mari-bg: #ffc650;
+  --screen: #0d2327; --screen-ink: #f1f6ec; --screen-ink-2: #c3d6d2;
+  --focus: #0b4f72; --err: #9b1c0e;
+  --len-4: #A21CAF;
+  --scrim: rgb(16 40 44 / .45); --sheen: rgb(255 255 255 / .6);
+  --shadow: 0 10px 28px rgb(20 40 36 / .18);
+  --shadow-pop: 0 0 0 2px var(--groove), 0 24px 56px rgb(20 40 36 / .28);
+  --shadow-drawer: -12px 0 40px rgb(20 40 36 / .25);
+}
+html[data-style="handheld"][data-theme="dark"] {
+  --shell: #11292d; --shell-2: #0d2125; --plate: #163338; --key: #21464c; --key-hi: #2a555c; --key-side: #061518; --well: #0a1d20; --groove: #081a1d; --lip: #1e3e43; --ledge: #2b555c; --ledge-side: #07181b;
+  --ink: #f0f5ea; --ink-2: #cadbd6; --ink-3: #9dbab5; --bezel: #050f11;
+  --coral: #ff7d5c; --coral-hi: #ff9174; --coral-ink: #2b0b03; --coral-side: #a53f27; --coral-text: #ff9d84;
+  --sky: #79c9f5; --sky-text: #8fd2f7; --leaf: #7edc9e; --leaf-text: #8ae3a8; --leaf-bg: #7edc9e; --leaf-side: #2e7a4c; --mari: #ffc650; --mari-text: #ffcf6b; --mari-bg: #ffc650;
+  --screen: #08191c; --screen-ink: #f1f6ec; --screen-ink-2: #c3d6d2;
+  --focus: #ffd27a; --err: #ffa294;
+  --scrim: rgb(3 14 16 / .68); --sheen: rgb(255 255 255 / .05);
+  --shadow: 0 12px 32px rgb(0 0 0 / .45);
+  --shadow-pop: 0 0 0 2px var(--groove), 0 24px 60px rgb(0 0 0 / .5);
+  --shadow-drawer: -12px 0 40px rgb(0 0 0 / .4);
+}
+
+/* ── Base ── */
+html[data-style="handheld"] body { font-feature-settings: normal; letter-spacing: 0; }
+html[data-style="handheld"] h1 { font: 800 var(--fs-h1)/1.08 var(--display); font-stretch: 112%; letter-spacing: 0; word-spacing: 0; }
+html[data-style="handheld"] h2 { font: 700 var(--fs-h2)/1.22 var(--display); font-stretch: 105%; letter-spacing: 0; word-spacing: 0; }
+html[data-style="handheld"] h3 { font-family: var(--display); font-weight: 700; }
+html[data-style="handheld"] kbd { border-color: transparent; border-radius: 5px; background: var(--shell); color: var(--ink-2); box-shadow: 0 2px 0 var(--key-side); }
+html[data-style="handheld"] ::selection { background: color-mix(in srgb, var(--coral) 40%, transparent); }
+
+/* ── Navigation ── */
+html[data-style="handheld"] .side-col { background: var(--shell-2); border-right: 2px solid var(--groove); box-shadow: inset -1px 0 0 var(--lip); }
+html[data-style="handheld"] .brand { font: 800 17px/1 var(--display); font-stretch: 100%; letter-spacing: 0; word-spacing: 0; }
+html[data-style="handheld"] .nv { border-radius: var(--r-ctl); }
+html[data-style="handheld"] .nv > svg.i { color: var(--text2); }
+html[data-style="handheld"] .nv:hover { background: var(--plate); }
+html[data-style="handheld"] .nv[aria-current="page"] { font-weight: 500; }
+html[data-style="handheld"] .nv[aria-current="page"]:hover { background: none; }
+html[data-style="handheld"] .nv[aria-current="page"] > svg.i { color: var(--coral-text); }
+html[data-style="handheld"] .nv .cnt { background: none; min-width: 0; padding: 0; color: var(--text3); font: 700 var(--fs-ui)/1 var(--display); }
+html[data-style="handheld"] .nv-ind { background: var(--well); border-radius: var(--r-ctl); box-shadow: inset 0 2px 5px rgb(0 0 0 / .22); }
+html[data-style="handheld"] .nv-ind::before { display: none; }
+html[data-style="handheld"] .side-search { border-color: transparent; border-radius: 12px; background: var(--well); color: var(--ink-2); box-shadow: inset 0 3px 7px rgb(0 0 0 / .22), 0 1px 0 var(--lip); }
+html[data-style="handheld"] .side-foot { border-top: 2px solid var(--groove); }
+
+/* ── Plates and headers ── */
+html[data-style="handheld"] .pn { border-radius: var(--r-panel); border-color: transparent; box-shadow: inset 0 1px 0 var(--lip), inset 0 -2px 0 var(--groove); }
+html[data-style="handheld"] .ph h2 { font-size: 1.0625rem; }
+
+/* ── Keys ── */
+html[data-style="handheld"] .btn { --btn-h: 36px; padding: 0 14px; border-color: transparent; border-radius: var(--r-ctl); background: var(--key); box-shadow: 0 3px 0 var(--key-side), inset 0 1px 0 rgb(255 255 255 / .12); font-weight: 500; transition: translate .07s, box-shadow .07s, background-color .12s; }
+html[data-style="handheld"] .btn:hover { background: var(--key-hi); border-color: transparent; }
+html[data-style="handheld"] .btn:active:not(:disabled), html[data-style="handheld"] .btn[aria-pressed="true"] { scale: 1; translate: 0 2px; box-shadow: 0 1px 0 var(--key-side), inset 0 1px 3px rgb(0 0 0 / .18); }
+html[data-style="handheld"] .btn:disabled { opacity: .5; box-shadow: 0 2px 0 var(--key-side); }
+html[data-style="handheld"] .btn.primary, html[data-style="handheld"] .btn.accent, html[data-style="handheld"] .btn.play { background: var(--coral); color: var(--coral-ink); box-shadow: 0 3px 0 var(--coral-side); }
+html[data-style="handheld"] .btn.primary:hover, html[data-style="handheld"] .btn.accent:hover, html[data-style="handheld"] .btn.play:hover { background: var(--coral-hi); }
+html[data-style="handheld"] .btn.primary:active:not(:disabled), html[data-style="handheld"] .btn.accent:active:not(:disabled), html[data-style="handheld"] .btn.play:active:not(:disabled) { box-shadow: 0 1px 0 var(--coral-side); }
+html[data-style="handheld"] .btn.ghost { background: none; box-shadow: none; color: var(--text2); }
+html[data-style="handheld"] .btn.ghost:hover { background: var(--key); color: var(--text); }
+html[data-style="handheld"] .btn.danger { background: var(--key); color: var(--err); border-color: transparent; box-shadow: 0 3px 0 var(--key-side); }
+html[data-style="handheld"] .btn.sm { --btn-h: 30px; padding: 0 11px; }
+html[data-style="handheld"] .btn.lg { --btn-h: 42px; padding: 0 18px; }
+/* The year story is always dark, whatever the theme. */
+html[data-style="handheld"] .ws-btn, html[data-style="handheld"] .ws-btn:hover { background: rgb(255 255 255 / .1); border-color: rgb(255 255 255 / .2); color: #fff; box-shadow: none; }
+html[data-style="handheld"] .ws-btn:hover { background: rgb(255 255 255 / .18); }
+html[data-style="handheld"] .chip { border-color: transparent; border-radius: 9px; background: var(--key); box-shadow: 0 2px 0 var(--key-side); }
+html[data-style="handheld"] .chip:hover { background: var(--key-hi); }
+html[data-style="handheld"] .chip.primary { background: var(--coral); color: var(--coral-ink); box-shadow: 0 2px 0 var(--coral-side); }
+html[data-style="handheld"] .fchip { border-color: var(--line3); border-radius: 9px; background: var(--key); }
+html[data-style="handheld"] .seg-ctl, html[data-style="handheld"] .row3 { padding: 3px; gap: 3px; border: 0; border-radius: 13px; background: var(--well); box-shadow: inset 0 2px 5px rgb(0 0 0 / .2); overflow: visible; }
+html[data-style="handheld"] .seg-ctl button, html[data-style="handheld"] .row3 button { border-radius: 10px; color: var(--ink-2); }
+html[data-style="handheld"] .seg-ctl button + button, html[data-style="handheld"] .row3 button + button { border-left: 0; }
+html[data-style="handheld"] .seg-ctl button[aria-pressed="true"], html[data-style="handheld"] .seg-ctl button[aria-selected="true"], html[data-style="handheld"] .row3 button[aria-pressed="true"] { background: var(--key); color: var(--ink); font-weight: 500; box-shadow: 0 2px 0 var(--key-side); }
+
+/* ── Inputs: slots cut into the shell ── */
+html[data-style="handheld"] .inp, html[data-style="handheld"] .sel, html[data-style="handheld"] .txa,
+html[data-style="handheld"] :where(select, input[type=date], input[type=time], input[type=month], input[type=week], input[type=datetime-local], input[type=number]) { border-radius: var(--r-ctl); border-color: var(--ledge); background-color: var(--well); box-shadow: inset 0 2px 5px rgb(0 0 0 / .18); }
+html[data-style="handheld"] select option { background: var(--plate); color: var(--ink); }
+
+/* ── Tables ── */
+html[data-style="handheld"] .tpanel { border-radius: var(--r-panel); border-color: var(--groove); box-shadow: inset 0 1px 0 var(--lip); }
+html[data-style="handheld"] .sheet thead th { border-bottom: 2px solid var(--groove); color: var(--text3); }
+html[data-style="handheld"] .ct th, html[data-style="handheld"] .table th { color: var(--text3); }
+
+/* ── Bars ── */
+html[data-style="handheld"] .track { height: 10px; border-radius: 4px; }
+html[data-style="handheld"] .track i { border-radius: 0 3px 3px 0; }
+
+/* ── Menus, dialogs, drawer, toasts ── */
+html[data-style="handheld"] .menu, html[data-style="handheld"] .cm-sub { border-color: transparent; border-radius: 14px; }
+html[data-style="handheld"] .menu .opt { border-radius: 9px; }
+html[data-style="handheld"] dialog.mdlg, html[data-style="handheld"] dialog.pal { border-color: transparent; border-radius: 24px; background: var(--shell); box-shadow: var(--shadow-pop); }
+html[data-style="handheld"] .drawer { border-left: 2px solid var(--groove); border-radius: 24px 0 0 24px; background: var(--shell); }
+html[data-style="handheld"] .dw-tabs, html[data-style="handheld"] .dw-tabs-sk { background: var(--shell); border-bottom: 2px solid var(--groove); }
+html[data-style="handheld"] .toast:not(.error) { border-color: transparent; border-radius: 14px; background: var(--ink); color: var(--shell); }
+html[data-style="handheld"] .toast:not(.error) button { border-color: transparent; background: var(--shell); color: var(--ink); }
+html[data-style="handheld"] .toast:not(.error) button:focus-visible { outline-color: var(--shell); }
+html[data-style="handheld"] .toast:not(.error) .bar { background: color-mix(in srgb, var(--shell) 45%, transparent); }
+html[data-style="handheld"] .toast.error { border-radius: 14px; }
+html[data-style="handheld"] #tip { border-radius: 9px; background: var(--ink); color: var(--shell); }
+
+html[data-style="handheld"][data-theme="light"] .home .gbar .seg { color: #fff; }
+/* Light: ticks and calendar days sit on dark fills here, so what is written on them is white, not the button's dark ink. */
+html[data-style="handheld"][data-theme="light"] :is(.ach-row, .ao-row, .tg-row, .cal-cell, .cal-chip, .cal-wk-chip, .cal-wd) { --on-btn: #fff; }
+/* Light: the badges that carry a dark icon get a light one on the darker goal colour. */
+html[data-style="handheld"][data-theme="light"] .ach-tile.on .ach-badge, html[data-style="handheld"][data-theme="light"] .ach-tile.on .ach-badge svg.i,
+html[data-style="handheld"][data-theme="light"] .ach-row.on .ach-badge svg.i { color: #fff; }
+
+@media (max-width: 760px) {
+  html[data-style="handheld"] { --fs-h1: 1.75rem; }
+  html[data-style="handheld"] .btn { --btn-h: 44px; }
+  html[data-style="handheld"] .btn.sm { --btn-h: 36px; }
+  html[data-style="handheld"] .mtop { background: var(--shell-2); border-bottom: 2px solid var(--groove); }
+  html[data-style="handheld"] .tabbar { background: var(--shell-2); border-top: 2px solid var(--groove); box-shadow: inset 0 1px 0 var(--lip); }
+  html[data-style="handheld"] .tb svg.i { color: var(--text2); }
+  html[data-style="handheld"] .tb[aria-current="page"] svg.i { background: var(--well); color: var(--coral-text); box-shadow: inset 0 2px 4px rgb(0 0 0 / .2); }
+  html[data-style="handheld"] dialog.mdlg { border-radius: 24px 24px 0 0; }
+  html[data-style="handheld"] dialog.pal { border-radius: 0 0 24px 24px; }
+  html[data-style="handheld"] .drawer { border-left: 0; border-radius: 24px 24px 0 0; }
+  html[data-style="handheld"] .drawer::before { background: var(--ledge-side); }
+  html[data-style="handheld"] .tpanel { border-radius: 0; }
+  /* Rubik is wider than the other faces: keep "No limit" on one line in the picker. */
+  html[data-style="handheld"] .pk-presets .pk-opt { padding-inline: 2px; white-space: nowrap; }
+}
+
+/* Page head actions that wrap stay on the right. */
+html[data-style="handheld"] .page-head > div { justify-content: flex-end; }
+
+/* ── The same finish on the plainer pages ── */
+/* Small pictures in lists are little cartridges. */
+html[data-style="handheld"] :is(.sheet tbody, .cal-day) .gart, html[data-style="handheld"] .ach-gthumb { border: solid var(--key); border-width: 6px 3px 3px; border-radius: 4px 4px 8px 8px; box-shadow: 0 2px 0 var(--key-side); }
+/* Calendar: days you played stand up like keys, quiet days are slots in the shell. */
+html[data-style="handheld"] .cal-month { gap: 8px; }
+html[data-style="handheld"] :is(.cal-head, .cal-week) { gap: 6px; }
+html[data-style="handheld"] .cal-cell { border-radius: 10px; box-shadow: 0 3px 0 var(--key-side), inset 0 1px 0 rgb(255 255 255 / .1); }
+html[data-style="handheld"] .cal-cell.l0 { box-shadow: inset 0 2px 5px rgb(0 0 0 / .2); }
+html[data-style="handheld"] .cal-cell.today { box-shadow: inset 0 0 0 2px var(--cal-hue), 0 3px 0 var(--key-side); }
+html[data-style="handheld"] .cal-cell.is-sel { box-shadow: 0 0 0 3px var(--ink); }
+/* Achievements: segmented bars, marigold until complete. */
+html[data-style="handheld"] .ach-bar { position: relative; height: 10px; border-radius: 4px; background: var(--well); }
+html[data-style="handheld"] .ach-bar.ao-prog { height: 16px; }
+html[data-style="handheld"] .ach-bar i { border-radius: 0; background: var(--mari); }
+html[data-style="handheld"] .ach-bar.done i { background: var(--leaf); }
+html[data-style="handheld"] .ach-bar::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 2px), var(--plate) calc(10% - 2px) 10%); }
+/* Settings: the section you are in is pressed into the shell. */
+html[data-style="handheld"] .st-nav a[aria-current="true"] { background: var(--well); box-shadow: inset 0 2px 5px rgb(0 0 0 / .22); }
+
+/* ── Wishlist, Calendar, Achievements and Settings: cartridges, grooves in the shell, screens and chunky figures ── */
+html[data-style="handheld"] :is(.cal-page, main:has(> :is(.ao-tabs, .st-layout))) > .page-head p { flex-basis: 100%; max-width: none; margin-top: -2px; color: var(--text2); font-size: 1rem; }
+/* Wide: the sentence goes under the title and the buttons stay beside it. Narrow: title, sentence, buttons. */
+@media (min-width: 761px) { html[data-style="handheld"] :is(.cal-page, main:has(> :is(.ao-tabs, .st-layout))) > .page-head p { order: 1; } }
+
+/* Wishlist: rows cut into the shell, each with its cartridge; group names on a plate. */
+html[data-style="handheld"] .wl-bar h1::before { content: none; }
+html[data-style="handheld"] .wl-page .tpanel { background: transparent; border: 0; border-radius: 0; box-shadow: none; }
+html[data-style="handheld"] .wl-page :where(.sheet th, .sheet td) { background: var(--shell); }
+html[data-style="handheld"] .wl-page .sheet tbody td { border-bottom: 2px solid var(--groove); }
+html[data-style="handheld"] .wl-page .sheet tbody .gart { height: 38px; aspect-ratio: auto; }
+html[data-style="handheld"] .wl-page .sheet tbody .wl-price { font: 800 0.9375rem/1.1 var(--display); }
+html[data-style="handheld"] .wl-page .grp th { background: var(--plate); border-bottom: 2px solid var(--groove); }
+html[data-style="handheld"] .wl-page .grp-btn { font: 800 0.9375rem/1.2 var(--display); font-stretch: 112%; }
+@media (min-width: 761px) {
+  html[data-style="handheld"] .wl-bar h1 { flex-basis: 100%; }
+  html[data-style="handheld"] .wl-bar .bl-end { display: contents; }
+  html[data-style="handheld"] .wl-bar .wl-sum { order: 1; flex-basis: 100%; margin-top: -4px; font-size: 1rem; white-space: normal; }
+  html[data-style="handheld"] .wl-bar .wl-add { order: 2; margin-right: auto; }
+  html[data-style="handheld"] .wl-bar .bl-end > :not(.wl-sum) { order: 3; }
+}
+@media (max-width: 760px) {
+  html[data-style="handheld"] .wl-page .cl .cr:not(.skr) { border-bottom: 2px solid var(--groove); }
+  html[data-style="handheld"] .wl-page .cr.selectable { grid-template-columns: var(--hit) 80px minmax(0, 1fr) auto; }
+  html[data-style="handheld"] .wl-page .cr.selectable > .gart { width: 80px !important; border: solid var(--key); border-width: 6px 3px 3px; border-radius: 4px 4px 8px 8px; box-shadow: 0 2px 0 var(--key-side); }
+  html[data-style="handheld"] .wl-page .cr .wl-price { font: 800 1rem/1.1 var(--display); }
+}
+
+/* Calendar: chunky figures; the months and the weeks are keys, the day is a plate. */
+html[data-style="handheld"] :is(.cal-title, .cal-day-h h2, .cal-wkcard h2) { font-weight: 800; font-stretch: 112%; }
+html[data-style="handheld"] :is(.cal-big, .cal-wk-stats dd, .gc-stat dd) { font-weight: 800; font-stretch: 105%; }
+html[data-style="handheld"] .cal-head span { font: 700 var(--fs-xs)/1.2 var(--display); }
+html[data-style="handheld"] .cal-num { font-family: var(--display); font-weight: 800; }
+html[data-style="handheld"] .cal-page .pn.cal-panel { padding-inline: 0; background: none; border: 0; box-shadow: none; }
+html[data-style="handheld"] .cal-page .cal-strip { border-color: transparent; box-shadow: inset 0 1px 0 var(--lip), inset 0 -2px 0 var(--groove); }
+html[data-style="handheld"] .cal-page .cal-chip { border-radius: 9px; }
+html[data-style="handheld"] .cal-page .cal-chip:not(.l0, .is-sel) { box-shadow: 0 2px 0 var(--key-side); }
+html[data-style="handheld"] .cal-page .cal-wk-chip { border-radius: 10px; font-family: var(--display); font-weight: 800; }
+html[data-style="handheld"] .cal-game { border-top: 2px solid var(--groove); }
+html[data-style="handheld"] .rel-row + .rel-row { margin-top: 0; border-top: 2px solid var(--groove); border-radius: 0; }
+html[data-style="handheld"] .rel-row .gart { border: solid var(--key); border-width: 6px 3px 3px; border-radius: 4px 4px 8px 8px; box-shadow: 0 2px 0 var(--key-side); }
+html[data-style="handheld"] .rel-when b { font: 800 1rem/1.2 var(--display); }
+@media (min-width: 761px) {
+  html[data-style="handheld"] .rel-row .gart { width: 92px !important; }
+}
+
+/* Achievements: a row a game, the cartridge, the segmented bar and a big count; grooves between. */
+html[data-style="handheld"] .ach-groups { grid-template-columns: minmax(0, 1fr); gap: 0; max-width: 980px; }
+html[data-style="handheld"] .ach-group.pn.flush { background: none; border: 0; border-bottom: 2px solid var(--groove); border-radius: 0; box-shadow: none; }
+html[data-style="handheld"] .ach-ghead { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(180px, 300px); align-content: center; align-items: center; column-gap: 16px; row-gap: 8px; min-height: 0; padding: 14px 4px; border-radius: 0; }
+html[data-style="handheld"] .ach-ghead::before, html[data-style="handheld"] .ach-ghead .ach-gbg { display: none; }
+html[data-style="handheld"] .ach-ghead .ach-gthumb { display: block; grid-column: 1; width: 92px; height: 52px; aspect-ratio: auto; }
+html[data-style="handheld"] .ach-gt { grid-column: 2; max-width: none; }
+html[data-style="handheld"] .ach-gt .rowlink { font: 800 1.0625rem/1.25 var(--display); font-stretch: 108%; word-spacing: 0; }
+html[data-style="handheld"] .ach-gfoot { position: static; grid-column: 3; }
+html[data-style="handheld"] .ach-gfoot .ach-bar { box-shadow: none; background: var(--well); }
+html[data-style="handheld"] .ach-gfoot .ach-bar::after { background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 2px), var(--shell) calc(10% - 2px) 10%); }
+html[data-style="handheld"] .ach-gpct { min-width: 52px; padding: 0; background: none; text-align: right; font: 800 1rem/1 var(--display); }
+html[data-style="handheld"] .ach-group.can-move .ach-ghead { grid-template-columns: auto auto minmax(0, 1fr) minmax(180px, 300px); }
+html[data-style="handheld"] .ach-group.can-move .ach-grip { grid-column: 1; margin: 0 -8px 0 0; }
+html[data-style="handheld"] .ach-group.can-move .ach-gthumb { grid-column: 2; }
+html[data-style="handheld"] .ach-group.can-move .ach-gt { grid-column: 3; }
+html[data-style="handheld"] .ach-group.can-move .ach-gfoot { grid-column: 4; }
+
+/* Hunting: each game is a cartridge plate with its name on a little screen. */
+html[data-style="handheld"] .tg-hgroup .tg-hhead { margin: 10px 10px 0; padding: 12px 14px; border: 0; border-radius: 12px; background: var(--screen); color: var(--screen-ink); }
+html[data-style="handheld"] .tg-hgroup .tg-htitle .rowlink { font: 800 1rem/1.25 var(--display); font-stretch: 108%; color: var(--screen-ink); white-space: normal; overflow-wrap: anywhere; }
+html[data-style="handheld"] .tg-hgroup .tg-hhead .dw-note { color: var(--screen-ink-2); }
+html[data-style="handheld"] .tg-hgroup .tg-hbar { background: rgb(255 255 255 / .16); }
+html[data-style="handheld"] .tg-hgroup .tg-hbar::after { background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 2px), var(--screen) calc(10% - 2px) 10%); }
+html[data-style="handheld"] .tg-hgroup .tg-hhead :focus-visible { outline-color: var(--screen-ink); }
+html[data-style="handheld"] .tg-hart { border: solid var(--key); border-width: 6px 3px 3px; border-radius: 4px 4px 8px 8px; width: 72px !important; height: 42px; aspect-ratio: auto; }
+
+html[data-style="handheld"] .ach-rcs-head h2, html[data-style="handheld"] .ach-tl-month h2 { font: 800 1.125rem/1.25 var(--display); font-stretch: 108%; }
+html[data-style="handheld"] .ach-rc { border-color: transparent; box-shadow: inset 0 1px 0 var(--lip), inset 0 -2px 0 var(--groove); }
+html[data-style="handheld"] .ach-rc.rare { border-color: color-mix(in srgb, var(--mari) 55%, transparent); }
+html[data-style="handheld"] .ach-rc-media { border: 4px solid var(--screen); }
+html[data-style="handheld"] .ach-tile:not(.rare) { border-color: transparent; }
+html[data-style="handheld"] .ach-tile { box-shadow: inset 0 1px 0 var(--lip), 0 3px 0 var(--key-side); }
+html[data-style="handheld"] .ach-tl-item { border-radius: 0; border-top: 2px solid var(--groove); }
+
+/* One game: the cartridge up top, achievements as rows with grooves between. */
+html[data-style="handheld"] .ao-art .gart { border: solid var(--key); border-width: 14px 7px 7px; border-radius: 8px 8px 18px 18px; box-shadow: 0 4px 0 var(--key-side); }
+html[data-style="handheld"] .ao-title h2 { font: 800 1.5rem/1.2 var(--display); font-stretch: 108%; }
+html[data-style="handheld"] .ao-fact-v { font: 800 0.9375rem/1.25 var(--display); }
+html[data-style="handheld"] .ao-prog-l { font: 800 1.125rem/1.3 var(--display); }
+html[data-style="handheld"] .ao-row { border-top: 2px solid var(--groove); }
+html[data-style="handheld"] .ao-row:first-child { border-top: 0; }
+@media (max-width: 760px) {
+  html[data-style="handheld"] .ach-ghead, html[data-style="handheld"] .ach-group.can-move .ach-ghead { grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; }
+  html[data-style="handheld"] .ach-group.can-move .ach-ghead { grid-template-columns: auto auto minmax(0, 1fr); }
+  html[data-style="handheld"] .ach-ghead .ach-gthumb { grid-row: 1 / span 2; width: 72px; height: 44px; }
+  html[data-style="handheld"] .ach-gfoot { grid-column: 2; }
+  html[data-style="handheld"] .ach-group.can-move .ach-gfoot { grid-column: 3; }
+  html[data-style="handheld"] .ach-group.can-move .ach-grip { grid-row: 1 / span 2; }
+  html[data-style="handheld"] .ach-gt .rowlink { font-size: 1rem; -webkit-line-clamp: 3; }
+}
+
+/* Settings: plates with grooves between their rows; the headings are stamped. */
+html[data-style="handheld"] .st-head h2 { font-size: 1.375rem; font-weight: 800; }
+html[data-style="handheld"] .st-srow + .st-srow { border-top: 2px solid var(--groove); box-shadow: inset 0 1px 0 var(--lip); }
+html[data-style="handheld"] .st-srow-t h3 { font-size: var(--fs-h3); font-weight: 800; }
+html[data-style="handheld"] .st-nav a { border-radius: var(--r-ctl); }
+@media (min-width: 901px) {
+  html[data-style="handheld"] .st-nav { gap: 4px; }
+  html[data-style="handheld"] .st-nav a { background: var(--plate); box-shadow: 0 2px 0 var(--key-side); color: var(--text); }
+  html[data-style="handheld"] .st-nav a[aria-current="true"] { background: var(--well); box-shadow: inset 0 2px 5px rgb(0 0 0 / .22); translate: 0 2px; }
+}
+/* Third heat level stays readable under light text */
+html[data-style="handheld"][data-theme="dark"] :is(.cal-page, .gc) { --cal-l3: color-mix(in srgb, var(--cal-hue) 40%, var(--panel)); }

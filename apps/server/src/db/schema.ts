@@ -238,7 +238,7 @@ export const playSessions = pgTable(
   },
   (t) => [
     index("play_sessions_pt_idx").on(t.playthroughId, t.playedOn),
-    check("play_sessions_source_chk", inList("source", ["manual", "steam", "prism", "playnite", "mcserver", "timer", "generic"])),
+    check("play_sessions_source_chk", inList("source", ["manual", "steam", "prism", "playnite", "heroic", "lutris", "mcserver", "timer", "generic"])),
     uniqueIndex("play_sessions_steam_day_idx").on(t.playthroughId, t.playedOn).where(sql`source = 'steam'`),
     uniqueIndex("play_sessions_src_day_idx").on(t.playthroughId, t.playedOn, t.source).where(sql`source <> 'manual' and source <> 'steam'`),
   ],
@@ -256,7 +256,7 @@ export const timeSources = pgTable(
     lastReportAt: timestamp("last_report_at", { withTimezone: true }),
     createdAt: createdAt(),
   },
-  (t) => [check("time_sources_kind_chk", inList("kind", ["prism", "playnite", "mcserver", "generic", "timer"])), uniqueIndex("time_sources_name_idx").on(sql`lower(${t.name})`)],
+  (t) => [check("time_sources_kind_chk", inList("kind", ["prism", "playnite", "heroic", "lutris", "mcserver", "generic", "timer"])), uniqueIndex("time_sources_name_idx").on(sql`lower(${t.name})`)],
 );
 
 /** One thing a source reports on (an instance, a game id, a player), optionally linked to a game. */
@@ -277,9 +277,31 @@ export const timeLinks = pgTable(
     /** Time reported while unlinked: [{ date, minutes }], at most 50 entries; applied when the key is linked. */
     pending: jsonb("pending").notNull().default(sql`'[]'::jsonb`),
     lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
+    /** When the key was linked to its game (null for links made before this was kept; createdAt stands in). */
+    linkedAt: timestamp("linked_at", { withTimezone: true }),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("time_links_key_idx").on(t.sourceId, t.externalKey), index("time_links_game_idx").on(t.gameId)],
+);
+
+/**
+ * Which one source adds play time to a game, when you picked: Steam (`steam`), one time source (`sourceId`), or neither
+ * of the two for Automatic. No row means Automatic too. Removing the picked source removes the row.
+ */
+export const timeChoices = pgTable(
+  "time_choices",
+  {
+    id: integer("id").primaryKey().generatedByDefaultAsIdentity(),
+    gameId: integer("game_id")
+      .notNull()
+      .references(() => games.id, { onDelete: "cascade" }),
+    steam: boolean("steam").notNull().default(false),
+    sourceId: integer("source_id").references(() => timeSources.id, { onDelete: "cascade" }),
+    /** When a pick last changed which source counts: the newly counting one only adds time from then on. */
+    since: timestamp("since", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("time_choices_game_idx").on(t.gameId), check("time_choices_one_chk", sql`not (${t.steam} and ${t.sourceId} is not null)`)],
 );
 
 export const completions = pgTable(

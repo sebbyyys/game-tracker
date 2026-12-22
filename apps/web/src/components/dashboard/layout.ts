@@ -1,10 +1,10 @@
 import { useCallback, useMemo, useState } from "react";
-import type { Style } from "../../lib/theme.ts";
-import { MIDNIGHT_VISIBLE, PANELS, PANEL_BY_ID, type PanelDef } from "./panels.ts";
+import type { Style } from "../../lib/looks.ts";
+import { LOOK_ORDER, LOOK_VISIBLE, PANELS, PANEL_BY_ID, type PanelDef } from "./panels.ts";
 
 export const LAYOUT_KEY = "gt.dashboard.layout";
-/** Each style keeps its own arrangement, so switching style never scrambles the other one. Classic keeps the original key. */
-export const layoutKey = (style: Style = "classic") => (style === "midnight" ? `${LAYOUT_KEY}.midnight` : LAYOUT_KEY);
+/** Each look keeps its own arrangement, so switching never scrambles another one. Classic keeps the original key. */
+export const layoutKey = (style: Style = "classic") => (style === "classic" ? LAYOUT_KEY : `${LAYOUT_KEY}.${style}`);
 
 /** order: every known panel id once. vis: explicit show/hide choices; a panel with no choice follows its default. */
 export interface Layout {
@@ -19,9 +19,17 @@ export type PanelSize = "s" | "m" | "w";
 export const SIZES: readonly PanelSize[] = ["s", "m", "w"];
 export const SIZE_LABEL: Record<PanelSize, string> = { s: "Small", m: "Medium", w: "Wide" };
 
+/** A look's panels in its own default order. */
+export function panelsFor(defs: readonly PanelDef[], style: Style): readonly PanelDef[] {
+  const mine = defs.filter((p) => !p.only || p.only.includes(style));
+  const first = LOOK_ORDER[style];
+  if (!first) return mine;
+  return [...first.flatMap((id) => mine.filter((p) => p.id === id)), ...mine.filter((p) => !first.includes(p.id))];
+}
+
 export const defaultLayout = (defs: readonly PanelDef[] = PANELS, style: Style = "classic"): Layout => ({
-  order: defs.map((p) => p.id),
-  vis: style === "midnight" ? Object.fromEntries(Object.entries(MIDNIGHT_VISIBLE).filter(([id]) => defs.some((p) => p.id === id))) : {},
+  order: panelsFor(defs, style).map((p) => p.id),
+  vis: Object.fromEntries(Object.entries(LOOK_VISIBLE[style] ?? {}).filter(([id]) => defs.some((p) => p.id === id))),
   size: {},
 });
 
@@ -31,11 +39,13 @@ export const isVisible = (l: Layout, id: string, defs: ReadonlyMap<string, Panel
 
 /**
  * Read a saved layout. Anything odd (bad JSON, wrong shapes, ids that no longer exist, repeats) is dropped, and panels the
- * save has never seen go back in at their default spot (after the panel that precedes them in the default order).
+ * save has never seen go back in at their default spot (after the panel that precedes them in the default order),
+ * shown if the look shows them by default.
  */
-export function parseLayout(raw: string | null, defs: readonly PanelDef[] = PANELS, style: Style = "classic"): Layout {
+export function parseLayout(raw: string | null, all: readonly PanelDef[] = PANELS, style: Style = "classic"): Layout {
+  const defs = panelsFor(all, style);
   const known = new Map(defs.map((p) => [p.id, p]));
-  const fresh = defaultLayout(defs, style);
+  const fresh = defaultLayout(all, style);
   let parsed: unknown;
   try {
     parsed = raw ? JSON.parse(raw) : null;
@@ -63,6 +73,7 @@ export function parseLayout(raw: string | null, defs: readonly PanelDef[] = PANE
       }
     }
     order.splice(at, 0, p.id);
+    if (!(p.id in vis) && fresh.vis[p.id]) vis[p.id] = true;
   });
   return { order, vis, size };
 }

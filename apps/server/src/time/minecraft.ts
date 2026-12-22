@@ -59,17 +59,17 @@ export async function readMinecraftStats(dir: string): Promise<McPlayer[]> {
 }
 
 /** Reads the stats folder and reports every player. Returns how many were read. */
-export async function syncMinecraft(db: Db, dir: string, o: { timeZone: string; now?: () => Date }): Promise<number> {
+export async function syncMinecraft(db: Db, dir: string, o: { timeZone: string; now?: () => Date; steamConfigured?: boolean }): Promise<number> {
   const players = await readMinecraftStats(dir);
   for (const p of players) {
-    await reportTime(db, { now: (o.now ?? (() => new Date()))(), timeZone: o.timeZone, actor: "system" }, { source: MC_SOURCE, kind: "mcserver", key: p.uuid, name: p.name ?? p.uuid, totalMin: p.totalMin });
+    await reportTime(db, { now: (o.now ?? (() => new Date()))(), timeZone: o.timeZone, actor: "system", steamConfigured: o.steamConfigured ?? true }, { source: MC_SOURCE, kind: "mcserver", key: p.uuid, name: p.name ?? p.uuid, totalMin: p.totalMin });
   }
   return players.length;
 }
 
 /** Hourly read; the first one a few seconds after start. */
-export function startMinecraftScheduler(o: { db: Db; dir: string; timeZone: string; log: (m: string) => void }): { stop: () => void } {
-  const run = () => syncMinecraft(o.db, o.dir, { timeZone: o.timeZone }).catch((e) => o.log(`Minecraft stats: ${(e as Error).message}`));
+export function startMinecraftScheduler(o: { db: Db; dir: string; timeZone: string; steamConfigured: boolean; log: (m: string) => void }): { stop: () => void } {
+  const run = () => syncMinecraft(o.db, o.dir, { timeZone: o.timeZone, steamConfigured: o.steamConfigured }).catch((e) => o.log(`Minecraft stats: ${(e as Error).message}`));
   const first = setTimeout(() => void run(), 10_000);
   const every = setInterval(() => void run(), 3_600_000);
   first.unref();

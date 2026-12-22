@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
-import { useEffect, useMemo } from "react";
+import { Monitor } from "lucide-react";
+import { lazy, Suspense, useEffect, useMemo } from "react";
 import { playingSummary } from "@gt/core";
 import { Switch } from "../components/playing/fields.tsx";
 import { LayoutSwitcher, useOpenParam, usePlayLayout } from "../components/playing/layoutBits.tsx";
@@ -13,6 +14,8 @@ import { type PlayingItem, useShowTimeLeft } from "../components/playing/parts.t
 import { PickButton, PickRoute } from "../components/pick/PickRoute.tsx";
 import { KindSeg } from "../components/backlog/OngoingBits.tsx";
 import { usePinCleanup } from "../lib/pin.ts";
+import { useStyle } from "../lib/theme.ts";
+import { useOwnView } from "../components/looks/handheld/useOwnView.ts";
 import { matchesKind, useKindPref } from "../lib/ongoing.ts";
 import { Select } from "../components/Select.tsx";
 import { AddGameButton } from "../components/editor/AddGameButton.tsx";
@@ -26,7 +29,8 @@ import "../styles/playing.css";
 import "../styles/playing-page.css";
 import "../styles/playing-select.css";
 
-
+// The Handheld look's own layout, loaded only when it is on.
+const PlayScreens = lazy(() => import("../components/looks/handheld/PlayScreens.tsx"));
 /**
  * Now playing: the games on the go in one of three layouts (list, two panes, cards), all sharing one editor.
  * The open game is kept in the URL (`?open=<playthroughId>`). Games on hold sit last, dimmed, and stay out of the time-left total.
@@ -38,6 +42,10 @@ export function PlayingPage() {
   const { run } = useRunAction();
   const [sort, setSort] = usePlaySort();
   const [layout, setLayout] = usePlayLayout();
+  const handheld = useStyle() === "handheld";
+  // Screens are Handheld's own layout, and what it starts on until you have picked any layout here.
+  const [screensPref, setScreens] = useOwnView("gt.playing.screens", () => localStorage.getItem("gt.playing.view") == null);
+  const screens = handheld && screensPref;
   const [kind, setKind] = useKindPref("gt.playing.kind");
   const [openId, setOpen] = useOpenParam();
   const first = useFirstVisit("playing");
@@ -78,7 +86,14 @@ export function PlayingPage() {
         {rows && rows.length > 0 ? (
           <>
             <KindSeg kind={kind} setKind={setKind} label="Show finishable or ongoing games" />
-            <LayoutSwitcher value={layout} onChange={setLayout} />
+            <LayoutSwitcher
+              value={layout}
+              onChange={(v) => {
+                if (handheld) setScreens(false);
+                setLayout(v);
+              }}
+              own={handheld ? { label: "Screens", icon: Monitor, on: screens, onPick: () => setScreens(true) } : undefined}
+            />
             {rows.length > 1 ? (
               <label className="play-sort">
                 <span>Sort</span>
@@ -140,8 +155,12 @@ export function PlayingPage() {
         </div>
       ) : (
         <>
-          {active.length > 1 ? <ContinueHero items={active} today={today} showLeft={showLeft} /> : null}
-          {layout === "panes" ? <PanesLayout {...props} /> : layout === "cards" ? <CardsLayout {...props} /> : <ListLayout {...props} />}
+          {!screens && active.length > 1 ? <ContinueHero items={active} today={today} showLeft={showLeft} /> : null}
+          {screens ? (
+            <Suspense fallback={<Skel h={360} r={18} />}>
+              <PlayScreens {...props} />
+            </Suspense>
+          ) : layout === "panes" ? <PanesLayout {...props} /> : layout === "cards" ? <CardsLayout {...props} /> : <ListLayout {...props} />}
           {picked.length ? <PlayingBar ids={picked} onClear={sel.clear} onDone={sel.clear} /> : null}
         </>
       )}

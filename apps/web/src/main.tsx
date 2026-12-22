@@ -5,17 +5,18 @@ import { createRoot } from "react-dom/client";
 import { Login } from "./components/Login.tsx";
 import { onUnauthorized } from "./lib/api.ts";
 import { readAuthHint, writeAuthHint } from "./lib/auth-hint.ts";
+import { startWithCoverMorph } from "./lib/coverMorph.ts";
 import { keys, queryClient, queryOptions, useAuthStatus } from "./lib/queries.ts";
 import { router } from "./router.tsx";
 import "./styles/index.css";
 
 // Route changes use view transitions. When a navigation starts before the previous transition finished, the
 // browser skips the old one and rejects its promises ("Transition was skipped"). That's expected, so swallow it
-// instead of logging an unhandled rejection.
+// instead of logging an unhandled rejection. Opening or closing the game window also morphs its cover here.
 if (typeof document.startViewTransition === "function") {
   const start = document.startViewTransition.bind(document);
   document.startViewTransition = ((arg?: Parameters<typeof start>[0]) => {
-    const t = start(arg);
+    const t = startWithCoverMorph(start, arg, (router.latestLocation.search as { game?: unknown }).game);
     for (const p of [t.ready, t.finished, t.updateCallbackDone]) p.catch(() => {});
     return t;
   }) as typeof document.startViewTransition;

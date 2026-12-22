@@ -1,16 +1,20 @@
 import { useState } from "react";
 import { DEFAULT_ACCENT, PRESETS, parseHex, type AccentPrefs } from "../../lib/accent.ts";
-import { setAccentPrefs, setStyle, setTheme, useAccentPrefs, useStyle, useTheme, type Style, type Theme } from "../../lib/theme.ts";
+import { PALETTES, SHELLS, type LookPrefs, type Preset } from "../../lib/lookColours.ts";
+import { setOpenIn, useOpenIn, type OpenIn } from "../../lib/openGames.ts";
+import { setLookPrefs, setTheme, useLookPrefs, useStyle, useTheme, type Theme } from "../../lib/theme.ts";
 import "../../styles/accent.css";
 import { Section, SRow } from "./common.tsx";
+import { LookPicker } from "./LookPicker.tsx";
 
-const STYLES: [Style, string][] = [
-  ["midnight", "Midnight"],
-  ["classic", "Classic"],
-];
 const THEMES: [Theme, string][] = [
   ["dark", "Dark"],
   ["light", "Light"],
+];
+
+const OPEN_IN: [OpenIn, string][] = [
+  ["middle", "In the middle"],
+  ["side", "At the side"],
 ];
 
 const ADVANCED: { key: keyof AccentPrefs; label: string; help: string; fallback: string }[] = [
@@ -47,25 +51,140 @@ function ColourField({ label, value, fallback, onChange }: { label: string; valu
   );
 }
 
-/** Look of the app. Style and theme apply at once; accent colours are Midnight-only. All are remembered in this browser only. */
-export function AppearanceSection() {
-  const style = useStyle();
-  const theme = useTheme();
-  const prefs = useAccentPrefs();
-  const set = (patch: Partial<Record<keyof AccentPrefs, string | undefined>>) => setAccentPrefs({ ...prefs, ...patch });
-  const current = prefs.accent ?? DEFAULT_ACCENT;
-  const hasAny = Object.keys(prefs).length > 0;
+/** A row of round colour buttons. */
+function Swatches({ label, presets, current, onPick }: { label: string; presets: readonly Preset[]; current: string; onPick: (p: Preset) => void }) {
   return (
-    <Section id="appearance" title="Appearance">
-      <SRow title="Style" help="Midnight is the look with rounder panels and a colour you can change. Classic is the original look.">
-        <div className="seg-ctl" role="group" aria-label="Style">
-          {STYLES.map(([v, label]) => (
-            <button key={v} type="button" aria-pressed={style === v} onClick={() => setStyle(v)}>
-              {label}
+    <div className="ac-swatches" role="group" aria-label={label}>
+      {presets.map((p) => (
+        <button key={p.id} type="button" className="ac-sw" style={{ background: p.hex }} aria-label={p.label} aria-pressed={current.toUpperCase() === p.hex.toUpperCase()} title={p.label} onClick={() => onPick(p)} />
+      ))}
+    </div>
+  );
+}
+
+function Reset({ disabled, onClick }: { disabled: boolean; onClick: () => void }) {
+  return (
+    <div>
+      <button type="button" className="btn" disabled={disabled} onClick={onClick}>
+        Reset colours for this look
+      </button>
+    </div>
+  );
+}
+
+function MidnightColours() {
+  const prefs = useLookPrefs("midnight");
+  const set = (patch: Partial<Record<keyof AccentPrefs, string | undefined>>) => setLookPrefs("midnight", { ...prefs, ...patch });
+  const current = prefs.accent ?? DEFAULT_ACCENT;
+  return (
+    <SRow title="Accent colour" help="The main colour of buttons, selections, links and the calendar. Text colours adjust themselves to stay readable.">
+      <div className="ac">
+        <Swatches label="Accent colour" presets={PRESETS} current={current} onPick={(p) => set({ accent: p.id === "violet" ? undefined : p.hex })} />
+        <ColourField label="Custom accent" value={current} fallback={DEFAULT_ACCENT} onChange={(hex) => set({ accent: hex })} />
+        <details className="ac-adv">
+          <summary>Advanced colours</summary>
+          <div className="ac-adv-list">
+            {ADVANCED.map((a) => (
+              <div key={a.key} className="ac-adv-row">
+                <div className="ac-adv-t">
+                  <b>{a.label}</b>
+                  <span>{a.help}</span>
+                </div>
+                <ColourField label={a.label} value={prefs[a.key]} fallback={a.fallback} onChange={(hex) => set({ [a.key]: hex })} />
+                <button type="button" className="btn sm ghost" disabled={!prefs[a.key]} aria-label={`Reset ${a.label.toLowerCase()}`} onClick={() => set({ [a.key]: undefined })}>
+                  Reset
+                </button>
+              </div>
+            ))}
+          </div>
+        </details>
+        <Reset disabled={Object.keys(prefs).length === 0} onClick={() => setLookPrefs("midnight", {})} />
+      </div>
+    </SRow>
+  );
+}
+
+const GLOWS: { id: "full" | "soft" | "off"; label: string }[] = [
+  { id: "full", label: "Full" },
+  { id: "soft", label: "Soft" },
+  { id: "off", label: "Off" },
+];
+
+function LamplightColours() {
+  const prefs = useLookPrefs("lamplight");
+  const set = (patch: LookPrefs) => setLookPrefs("lamplight", { ...prefs, ...patch });
+  const own = prefs.mode === "own";
+  const current = prefs.accent ?? PALETTES.lamplight.accent;
+  return (
+    <>
+      <SRow title="Room colour" help="The room takes its colour from the cover of the game you are playing, or from one you choose.">
+        <div className="ac">
+          <div className="seg-ctl" role="group" aria-label="Room colour">
+            <button type="button" aria-pressed={!own} onClick={() => set({ mode: undefined })}>
+              Colour follows the game
+            </button>
+            <button type="button" aria-pressed={own} onClick={() => set({ mode: "own" })}>
+              My own colour
+            </button>
+          </div>
+          {own ? (
+            <>
+              <Swatches label="Lamp colour" presets={PALETTES.lamplight.presets} current={current} onPick={(p) => set({ accent: p.hex })} />
+              <ColourField label="Custom lamp colour" value={current} fallback={PALETTES.lamplight.accent} onChange={(hex) => set({ accent: hex })} />
+            </>
+          ) : null}
+          <Reset disabled={!own && !prefs.accent} onClick={() => setLookPrefs("lamplight", { glow: prefs.glow })} />
+        </div>
+      </SRow>
+      <SRow title="Room light" help="The soft glow behind the page.">
+        <div className="seg-ctl" role="group" aria-label="Room light">
+          {GLOWS.map((g) => (
+            <button key={g.id} type="button" aria-pressed={(prefs.glow ?? "full") === g.id} onClick={() => set({ glow: g.id === "full" ? undefined : g.id })}>
+              {g.label}
             </button>
           ))}
         </div>
       </SRow>
+    </>
+  );
+}
+
+function HandheldColours() {
+  const prefs = useLookPrefs("handheld");
+  const set = (patch: LookPrefs) => setLookPrefs("handheld", { ...prefs, ...patch });
+  const shell = prefs.shell ?? SHELLS[0]!.hex;
+  const button = prefs.accent ?? PALETTES.handheld.accent;
+  return (
+    <>
+      <SRow title="Shell colour" help="The colour of the plastic. Only the colour changes: dark and light keep their own brightness.">
+        <div className="ac">
+          <Swatches label="Shell colour" presets={SHELLS} current={shell} onPick={(p) => set({ shell: p.hex })} />
+          <ColourField label="Custom shell colour" value={shell} fallback={SHELLS[0]!.hex} onChange={(hex) => set({ shell: hex })} />
+        </div>
+      </SRow>
+      <SRow title="Button colour" help="The keys that log and confirm. Their labels adjust to stay readable.">
+        <div className="ac">
+          <Swatches label="Button colour" presets={PALETTES.handheld.presets} current={button} onPick={(p) => set({ accent: p.hex })} />
+          <ColourField label="Custom button colour" value={button} fallback={PALETTES.handheld.accent} onChange={(hex) => set({ accent: hex })} />
+          <Reset disabled={Object.keys(prefs).length === 0} onClick={() => setLookPrefs("handheld", {})} />
+        </div>
+      </SRow>
+    </>
+  );
+}
+
+/** Look of the app. Style, theme and colours apply at once. Each look keeps its own colours; all of it lives in this browser only. */
+export function AppearanceSection() {
+  const style = useStyle();
+  const theme = useTheme();
+  const openIn = useOpenIn(style);
+  return (
+    <Section id="appearance" title="Appearance">
+      <div className="lp-row">
+        <h3>Style</h3>
+        <p>How the app looks. Each style keeps its own colours, and your games and settings stay the same.</p>
+        <LookPicker style={style} theme={theme} />
+      </div>
       <SRow title="Theme" help="Dark or light. It stays the same whichever style you pick.">
         <div className="seg-ctl" role="group" aria-label="Theme">
           {THEMES.map(([v, label]) => (
@@ -75,50 +194,23 @@ export function AppearanceSection() {
           ))}
         </div>
       </SRow>
+      <SRow title="Open games" help="Where a game's details appear. Each style remembers its own choice. On phones they always open from the bottom.">
+        <div className="seg-ctl" role="group" aria-label="Open games">
+          {OPEN_IN.map(([v, label]) => (
+            <button key={v} type="button" aria-pressed={openIn === v} onClick={() => setOpenIn(style, v)}>
+              {label}
+            </button>
+          ))}
+        </div>
+      </SRow>
       {style === "midnight" ? (
-        <SRow title="Accent colour" help="The main colour of buttons, selections, links and the calendar. Text colours adjust themselves to stay readable.">
-          <div className="ac">
-            <div className="ac-swatches" role="group" aria-label="Accent colour">
-              {PRESETS.map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  className="ac-sw"
-                  style={{ background: p.hex }}
-                  aria-label={p.label}
-                  aria-pressed={current.toUpperCase() === p.hex.toUpperCase()}
-                  title={p.label}
-                  onClick={() => set({ accent: p.id === "violet" ? undefined : p.hex })}
-                />
-              ))}
-            </div>
-            <ColourField label="Custom accent" value={current} fallback={DEFAULT_ACCENT} onChange={(hex) => set({ accent: hex })} />
-            <details className="ac-adv">
-              <summary>Advanced colours</summary>
-              <div className="ac-adv-list">
-                {ADVANCED.map((a) => (
-                  <div key={a.key} className="ac-adv-row">
-                    <div className="ac-adv-t">
-                      <b>{a.label}</b>
-                      <span>{a.help}</span>
-                    </div>
-                    <ColourField label={a.label} value={prefs[a.key]} fallback={a.fallback} onChange={(hex) => set({ [a.key]: hex })} />
-                    <button type="button" className="btn sm ghost" disabled={!prefs[a.key]} aria-label={`Reset ${a.label.toLowerCase()}`} onClick={() => set({ [a.key]: undefined })}>
-                      Reset
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </details>
-            <div>
-              <button type="button" className="btn sm" disabled={!hasAny} onClick={() => setAccentPrefs({})}>
-                Reset all to Midnight defaults
-              </button>
-            </div>
-          </div>
-        </SRow>
+        <MidnightColours />
+      ) : style === "lamplight" ? (
+        <LamplightColours />
+      ) : style === "handheld" ? (
+        <HandheldColours />
       ) : (
-        <SRow title="Accent colour" help="Accent colours are part of the Midnight style. Switch to Midnight to change them." children={null} />
+        <SRow title="Colours" help="Classic has one set of colours. The other styles let you change them." children={null} />
       )}
     </Section>
   );

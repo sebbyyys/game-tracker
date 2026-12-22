@@ -13,6 +13,7 @@ describe("web UI serving", () => {
     mkdirSync(join(dir, "assets"));
     writeFileSync(join(dir, "index.html"), "<!doctype html><html><head></head><body>app</body></html>");
     writeFileSync(join(dir, "assets", "index-abc123.js"), "console.log(1)");
+    writeFileSync(join(dir, "gt-launchers.py"), "#!/usr/bin/env python3\n");
     app = new Hono();
     serveWebApp(app, { staticDir: dir, base: "", version: "test" });
   });
@@ -36,6 +37,13 @@ describe("web UI serving", () => {
     serveWebApp(open, { staticDir: dir, base: "", version: "test", authMode: "none" });
     expect(await (await open.request("/")).text()).toContain('<meta name="gt-auth" content="none">');
     expect(await (await app.request("/")).text()).not.toContain("gt-auth");
+  });
+
+  it("serves a file from the web folder, such as the launcher script, not the SPA page", async () => {
+    const r = await app.request("/gt-launchers.py");
+    expect(r.status).toBe(200);
+    expect(r.headers.get("content-type") ?? "").not.toContain("text/html");
+    expect(await r.text()).toBe("#!/usr/bin/env python3\n");
   });
 
   it("still falls back to the SPA for client-side routes", async () => {

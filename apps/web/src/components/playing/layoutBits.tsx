@@ -1,5 +1,5 @@
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { LayoutGrid, PanelLeft, Rows3 } from "lucide-react";
+import { LayoutGrid, PanelLeft, Rows3, type LucideIcon } from "lucide-react";
 import { useCallback, useState, type ReactNode } from "react";
 import { formatDuration } from "@gt/core";
 import { shortDate } from "../../lib/dates.ts";
@@ -40,12 +40,18 @@ export function usePlayLayout(): [PlayLayout, (v: PlayLayout) => void] {
   ];
 }
 
-/** List / Two panes / Cards switch, styled like the other view switches. */
-export function LayoutSwitcher({ value, onChange }: { value: PlayLayout; onChange: (v: PlayLayout) => void }) {
+/** List / Two panes / Cards switch, styled like the other view switches. `own` is a look's own layout, such as Handheld's screens. */
+export function LayoutSwitcher({ value, onChange, own }: { value: PlayLayout; onChange: (v: PlayLayout) => void; own?: { label: string; icon: LucideIcon; on: boolean; onPick: () => void } }) {
   return (
     <div className="seg-ctl vsw" role="group" aria-label="Layout">
+      {own ? (
+        <button type="button" aria-pressed={own.on} aria-label={`${own.label} layout`} title={`${own.label} layout`} onClick={own.onPick}>
+          <Icon icon={own.icon} />
+          <span className="vsw-l">{own.label}</span>
+        </button>
+      ) : null}
       {LAYOUTS.map((l) => (
-        <button key={l.value} type="button" aria-pressed={value === l.value} aria-label={`${l.label} layout`} title={`${l.label} layout`} onClick={() => onChange(l.value)}>
+        <button key={l.value} type="button" aria-pressed={!own?.on && value === l.value} aria-label={`${l.label} layout`} title={`${l.label} layout`} onClick={() => onChange(l.value)}>
           <Icon icon={l.icon} />
           <span className="vsw-l">{l.label}</span>
         </button>

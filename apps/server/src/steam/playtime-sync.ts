@@ -9,6 +9,7 @@
  *  - backlog and owned, gain of 10 minutes or more: started right away ("auto", with the same per-day rows), or offered as
  *    a suggestion ("ask"); nothing when "off";
  *  - completed: cache only.
+ * A game whose time comes from another source (time/counting.ts) only has the cache refreshed.
  * A tracked game that isn't marked owned but shows up in the Steam library becomes owned.
  * Everything a run changes (apart from the cache) is one undoable activity, "steam.playtime". The first run after local
  * midnight also writes one plain note ("steam.daily", no undo) listing yesterday's Steam time per game.
@@ -21,6 +22,7 @@ import { activity, games, playSessions, playthroughs } from "../db/schema.ts";
 import type { OwnedGame } from "../import/steam.ts";
 import { getSettings } from "../services/settings.ts";
 import { applyGain } from "../time/apply.ts";
+import { countingFor, noteSteamTakeover, notYetCounted, sinceSwitch } from "../time/counting.ts";
 import { addSteamDays } from "./steam-days.ts";
 
 export { addSteamDays };
@@ -60,6 +62,10 @@ export async function syncPlaytime(
     const undo: UndoOp[] = [];
     const notes: string[] = [];
     let addedMin = 0;
+    const steamOn = mode !== "off";
+    const readNow = new Map(rows.flatMap((g) => (byApp.has(g.steamAppId!) ? [[g.id, byApp.get(g.steamAppId!)!.playtimeMin] as const] : [])));
+    const counting = await countingFor(tx, rows.map((g) => g.id), steamOn, readNow);
+    const firstTime: number[] = [];
 
     for (const g of rows) {
       const o = byApp.get(g.steamAppId!);
@@ -78,7 +84,9 @@ export async function syncPlaytime(
       // The cache is refreshed whatever else happens (no activity of its own). When a small gain (under 10 minutes)
       // would act on this game, the minutes baseline stays put so they add up to 10 over later runs.
       const gain = g.steamPlaytimeMin == null ? 0 : o.playtimeMin - g.steamPlaytimeMin;
-      const wouldAct = mode !== "off" && (g.status === "playing" || g.status === "completed" || (g.status === "backlog" && owned));
+      const c = counting.get(g.id);
+      const counts = !c || c.counting === null || c.counting === "steam";
+      const wouldAct = counts && mode !== "off" && (g.status === "playing" || g.status === "completed" || (g.status === "backlog" && owned));
       // Playing games take every gain; the 10-minute hold is only for the backlog / completed suggestion and auto-start.
       const hold = wouldAct && g.status !== "playing" && gain > 0 && gain < MIN_DELTA_MIN;
       await tx
@@ -91,10 +99,17 @@ export async function syncPlaytime(
         })
         .where(eq(games.id, g.id));
 
+      if (!hold && o.playtimeMin > 0 && (g.steamPlaytimeMin ?? 0) <= 0) firstTime.push(g.id);
       if (g.steamPlaytimeMin == null) continue; // first time seen: baseline only
-      const delta = o.playtimeMin - g.steamPlaytimeMin;
-      if (delta <= 0 || mode === "off") continue;
-      const parts = splitPlayByDay(playEnd(o.lastPlayedAt, g.steamPlaytimeSyncedAt, opts.now), delta, opts.timeZone);
+      if (o.playtimeMin <= g.steamPlaytimeMin || mode === "off" || !counts) continue;
+      let delta = sinceSwitch(o.playtimeMin - g.steamPlaytimeMin, opts.now, c?.since ?? null);
+      let parts = splitPlayByDay(playEnd(o.lastPlayedAt, g.steamPlaytimeSyncedAt, opts.now), delta, opts.timeZone);
+      if (g.steamPlaytimeMin === 0) {
+        // Steam's first time for this game: another source may have added the same play already.
+        parts = await notYetCounted(tx, g.id, parts, "steam");
+        delta = parts.reduce((n, p) => n + p.minutes, 0);
+      }
+      if (delta <= 0) continue;
 
       const r = await applyGain(
         tx,
@@ -106,6 +121,8 @@ export async function syncPlaytime(
       else if (r === "suggested") out.suggested++;
       if (r === "session" || r === "started") addedMin += delta;
     }
+
+    await noteSteamTakeover(tx, firstTime, { steamOn, actor: opts.source ?? "system" });
 
     if (out.sessions) notes.push(`${out.sessions} ${out.sessions === 1 ? "session" : "sessions"} added`);
     if (out.started) notes.push(`${out.started} ${out.started === 1 ? "game" : "games"} started`);

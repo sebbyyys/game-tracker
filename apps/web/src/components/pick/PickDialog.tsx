@@ -3,10 +3,13 @@ import { useEffect, useMemo, useState } from "react";
 import { formatDuration, MOOD_TAGS, tagKey } from "@gt/core";
 import { actions, addedText, useRunAction } from "../../lib/actions.ts";
 import { useDurationField } from "../../lib/duration-field.ts";
+import { lookOf } from "../../lib/looks.ts";
 import { hueVars } from "../../lib/nav.ts";
 import { useGameIndex, usePick, usePlaying, useTags, type PickQuery } from "../../lib/queries.ts";
+import { useStyle } from "../../lib/theme.ts";
 import type { GameIndexItem, PickSuggestion } from "../../lib/types.ts";
 import type { DialogGame } from "../actions/shared.tsx";
+import { LogTimeDialog } from "../actions/LogTimeDialog.tsx";
 import { StartPlayingDialog } from "../actions/StartPlayingDialog.tsx";
 import { Dialog } from "../Dialog.tsx";
 import { DurationField } from "../DurationField.tsx";
@@ -53,6 +56,7 @@ export function PickDialog({ onClose, onOpenGame }: { onClose: () => void; onOpe
   const [linux, setLinux] = useState(false);
   const [seed, setSeed] = useState(0);
   const [starting, setStarting] = useState<DialogGame | null>(null);
+  const [logging, setLogging] = useState<{ ptId: number; title: string } | null>(null);
   const [spins, setSpins] = useState(0);
   const [view, setView] = useState<"ideas" | "case">("ideas");
   const tags = useTags();
@@ -183,7 +187,7 @@ export function PickDialog({ onClose, onOpenGame }: { onClose: () => void; onOpe
             // A new set of ideas remounts the list, so its cards fade up one after another; the old set dims while the next loads.
             <ul className="pk-list stagger" key={list.map((x) => x.gameId).join()} data-stale={pick.isPlaceholderData || undefined}>
               {list.map((s) => (
-                <PickCard key={s.gameId} s={s} art={index.get(s.gameId)} onOpen={() => onOpenGame(s.gameId)} onStart={setStarting} />
+                <PickCard key={s.gameId} s={s} art={index.get(s.gameId)} onOpen={() => onOpenGame(s.gameId)} onStart={setStarting} onLog={setLogging} />
               ))}
             </ul>
           )}
@@ -192,6 +196,7 @@ export function PickDialog({ onClose, onOpenGame }: { onClose: () => void; onOpe
         <div className="pk-fade" aria-hidden="true" />
       </Dialog>
       {starting ? <StartPlayingDialog game={starting} onClose={() => setStarting(null)} onDone={onClose} /> : null}
+      {logging ? <LogTimeDialog playthroughId={logging.ptId} title={logging.title} onClose={() => setLogging(null)} /> : null}
     </>
   );
 }
@@ -209,9 +214,10 @@ function Empty({ mode, tag, linux }: { mode: string; tag: string; linux: boolean
   return <EmptyState title="Nothing to suggest yet.">{why}</EmptyState>;
 }
 
-function PickCard({ s, art, onOpen, onStart }: { s: PickSuggestion; art: GameIndexItem | undefined; onOpen: () => void; onStart: (g: DialogGame) => void }) {
+function PickCard({ s, art, onOpen, onStart, onLog }: { s: PickSuggestion; art: GameIndexItem | undefined; onOpen: () => void; onStart: (g: DialogGame) => void; onLog: (l: { ptId: number; title: string }) => void }) {
   const playing = usePlaying();
   const { run, busy } = useRunAction();
+  const { quickAdd } = lookOf(useStyle());
   const pt = s.kind === "continue" ? playing.data?.rows.find((r) => r.game.id === s.gameId) : undefined;
   const isNew = s.kind === "new";
   const game = { id: s.gameId, title: s.title, artVersion: art?.artVersion, artKinds: art?.artKinds };
@@ -238,6 +244,8 @@ function PickCard({ s, art, onOpen, onStart }: { s: PickSuggestion; art: GameInd
         <div className="pk-act">
           {isNew ? (
             <button type="button" className="btn primary" onClick={() => onStart(game)}>Start playing</button>
+          ) : pt && !quickAdd ? (
+            <button type="button" className="btn primary" onClick={() => onLog({ ptId: pt.playthrough.id, title: s.title })}>Log time</button>
           ) : pt ? (
             [30, 60, 120].map((m) => (
               <button

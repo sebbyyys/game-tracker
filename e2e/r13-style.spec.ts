@@ -9,25 +9,27 @@ test.describe("style switch", () => {
     await page.goto("/settings");
     await expect(html(page)).toHaveAttribute("data-style", "classic");
     expect(await bodyFont(page)).toContain("Schibsted");
-    await page.getByRole("group", { name: "Style" }).getByRole("button", { name: "Midnight" }).click();
+    await page.getByRole("radiogroup", { name: "Style" }).getByRole("radio", { name: "Midnight" }).check();
     await expect(html(page)).toHaveAttribute("data-style", "midnight");
     expect(await bodyFont(page)).toContain("Geist");
   });
 
   test("choosing Classic in Settings applies at once and survives a reload", async ({ page }) => {
     await page.goto("/settings");
-    const group = page.getByRole("group", { name: "Style" });
-    await group.getByRole("button", { name: "Classic" }).click();
+    const group = page.getByRole("radiogroup", { name: "Style" });
+    // A radio only reports a change, so leave Classic first.
+    await group.getByRole("radio", { name: "Midnight" }).check();
+    await group.getByRole("radio", { name: "Classic" }).check();
     await expect(html(page)).toHaveAttribute("data-style", "classic");
-    await expect(group.getByRole("button", { name: "Classic" })).toHaveAttribute("aria-pressed", "true");
+    await expect(group.getByRole("radio", { name: "Classic" })).toBeChecked();
     expect(await bodyFont(page)).toContain("Schibsted");
     expect(await page.evaluate(() => localStorage.getItem("gt-style"))).toBe("classic");
 
     await page.reload();
     await expect(html(page)).toHaveAttribute("data-style", "classic");
-    await expect(page.getByRole("group", { name: "Style" }).getByRole("button", { name: "Classic" })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("radiogroup", { name: "Style" }).getByRole("radio", { name: "Classic" })).toBeChecked();
 
-    await page.getByRole("group", { name: "Style" }).getByRole("button", { name: "Midnight" }).click();
+    await page.getByRole("radiogroup", { name: "Style" }).getByRole("radio", { name: "Midnight" }).check();
     await expect(html(page)).toHaveAttribute("data-style", "midnight");
     await page.reload();
     await expect(html(page)).toHaveAttribute("data-style", "midnight");
@@ -36,12 +38,12 @@ test.describe("style switch", () => {
   test("style and theme are independent, and the theme-color meta follows both", async ({ page }) => {
     await page.goto("/settings");
     const meta = page.locator('meta[name="theme-color"]');
-    await page.getByRole("group", { name: "Style" }).getByRole("button", { name: "Midnight" }).click();
+    await page.getByRole("radiogroup", { name: "Style" }).getByRole("radio", { name: "Midnight" }).check();
     await page.getByRole("group", { name: "Theme" }).getByRole("button", { name: "Light" }).click();
     await expect(html(page)).toHaveAttribute("data-theme", "light");
     await expect(html(page)).toHaveAttribute("data-style", "midnight");
     await expect(meta).toHaveAttribute("content", "#F6F6FA");
-    await page.getByRole("group", { name: "Style" }).getByRole("button", { name: "Classic" }).click();
+    await page.getByRole("radiogroup", { name: "Style" }).getByRole("radio", { name: "Classic" }).check();
     await expect(html(page)).toHaveAttribute("data-theme", "light");
     await expect(meta).toHaveAttribute("content", "#F7F7F7");
     await page.getByRole("group", { name: "Theme" }).getByRole("button", { name: "Dark" }).click();

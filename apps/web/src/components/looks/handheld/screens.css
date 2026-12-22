@@ -1,0 +1,49 @@
+/* Handheld Now playing: one screen per game on a plate, its keys under it. */
+
+html[data-style="handheld"] .hh-screens { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; margin-bottom: 24px; }
+html[data-style="handheld"] .hh-screens-hold { grid-column: 1 / -1; margin: 8px 0 -6px; font: 800 1.25rem/1.2 var(--display); }
+html[data-style="handheld"] .hh-play { position: relative; display: flex; flex-direction: column; min-width: 0; margin: 0; padding: 7px 7px 10px; }
+html[data-style="handheld"] .hh-play.wide { grid-column: 1 / -1; }
+html[data-style="handheld"] .hh-play.picked { box-shadow: 0 0 0 3px var(--coral); }
+html[data-style="handheld"] .hh-play-screen { display: flex; flex: 1; flex-direction: column; }
+html[data-style="handheld"] .hh-play-art { position: relative; aspect-ratio: 460 / 180; }
+html[data-style="handheld"] .hh-play-art img, html[data-style="handheld"] .hh-play-art .hh-noart { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; -webkit-mask-image: linear-gradient(#000 64%, transparent); mask-image: linear-gradient(#000 64%, transparent); }
+html[data-style="handheld"] .hh-play-art .hh-noart { font-size: 4rem; }
+html[data-style="handheld"] .hh-play-body { min-width: 0; padding: 4px 18px 16px; }
+html[data-style="handheld"] .hh-play-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 6px; }
+html[data-style="handheld"] .hh-play-tags span { padding: 1px 8px; border-radius: 4px; background: rgb(0 0 0 / .35); color: var(--screen-ink); font-size: .75rem; font-weight: 500; }
+html[data-style="handheld"] .hh-play h2 { margin: 0; font: 800 1.5rem/1.15 var(--display); font-stretch: 106%; color: var(--screen-ink); text-wrap: balance; }
+html[data-style="handheld"] .hh-play h2 button { padding: 0; border: 0; background: none; font: inherit; font-stretch: inherit; color: inherit; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+html[data-style="handheld"] .hh-play h2 button:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+html[data-style="handheld"] .hh-play-big { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: 12px 0 8px; color: var(--screen-ink-2); }
+html[data-style="handheld"] .hh-play-big b { font: 800 2.5rem/1 var(--display); font-stretch: 118%; font-variant-numeric: tabular-nums; color: var(--screen-ink); }
+html[data-style="handheld"] .hh-play-big .of { margin-left: auto; font-variant-numeric: tabular-nums; }
+html[data-style="handheld"] .hh-month-tape { display: grid; grid-template-columns: repeat(28, minmax(0, 1fr)); gap: 3px; height: 38px; margin: 14px 0 6px; }
+html[data-style="handheld"] .hh-month-tape i { display: flex; flex-direction: column; justify-content: flex-end; border-bottom: 3px solid rgb(255 255 255 / .18); }
+html[data-style="handheld"] .hh-month-tape b { border-radius: 2px 2px 0 0; background: color-mix(in srgb, var(--tint) 45%, #fff); }
+html[data-style="handheld"] .hh-play-line { margin: 2px 0 0; font-size: .8125rem; color: var(--screen-ink-2); }
+html[data-style="handheld"] .hh-play-line.quiet { color: #ffc56e; }
+html[data-style="handheld"] .hh-play-note { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; margin: 10px 0 0; font-size: .875rem; overflow-wrap: anywhere; }
+html[data-style="handheld"] .hh-play-keys { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 3px 0; }
+html[data-style="handheld"] .hh-play-synced { display: flex; align-items: center; gap: 6px; margin: 0 6px 0 2px; font-size: .875rem; color: var(--ink-2); }
+html[data-style="handheld"] .hh-play-more { min-width: var(--btn-h); margin-left: auto; justify-content: center; }
+html[data-style="handheld"] .hh-play-pick { position: absolute; inset: 0; z-index: 3; border: 0; border-radius: inherit; background: none; cursor: pointer; }
+html[data-style="handheld"] .hh-play-pick .sel-mark { top: 18px; left: 18px; width: 30px; height: 30px; }
+html[data-style="handheld"] .hh-play.picked .sel-mark { background: var(--coral); border-color: var(--coral); color: var(--coral-ink); }
+
+@media (min-width: 900px) {
+  /* The wide screen: art on the left, the words beside it. */
+  html[data-style="handheld"] .hh-play.wide .hh-play-screen { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr); }
+  html[data-style="handheld"] .hh-play.wide .hh-play-art { min-height: 320px; height: 100%; aspect-ratio: auto; }
+  html[data-style="handheld"] .hh-play.wide .hh-play-art img, html[data-style="handheld"] .hh-play.wide .hh-play-art .hh-noart { -webkit-mask-image: linear-gradient(90deg, #000 70%, transparent); mask-image: linear-gradient(90deg, #000 70%, transparent); }
+  html[data-style="handheld"] .hh-play.wide .hh-play-body { align-self: center; padding: 16px 22px 16px 4px; }
+}
+@media (max-width: 760px) {
+  html[data-style="handheld"] .hh-screens { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  html[data-style="handheld"] .hh-play-big b { font-size: 2rem; }
+  html[data-style="handheld"] .hh-play-body { padding: 2px 14px 14px; }
+}
+@media (max-width: 420px) {
+  html[data-style="handheld"] .hh-play-keys { gap: 6px; }
+  html[data-style="handheld"] .hh-play-keys .btn { padding-inline: 11px; }
+}

@@ -1,0 +1,124 @@
+/*
+ * Midnight's hero. The card is a lit screen: dark in both themes, so text over any cover stays readable (the scrim is
+ * at least 70% opaque behind every word). Only the art and the glow take the game's colour (--glow); the bar and the
+ * selected switcher cell use the user's accent.
+ */
+html[data-style="midnight"] .pn.mh { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: var(--s-5) var(--s-7); align-items: start; padding: 0 !important; margin-block: var(--s-1) var(--s-3); background: none !important; border: 0 !important; box-shadow: none !important; }
+html[data-style="midnight"] .mh-main { min-width: 0; display: flex; flex-direction: column; gap: var(--s-5); }
+html[data-style="midnight"] .mh-card {
+  --glow: var(--acc);
+  --mh-base: color-mix(in srgb, var(--panel) 6%, #0d0d11);
+  --mh-text: #f6f6f9;
+  --mh-text2: #d6d6e0;
+  --mh-acc: color-mix(in srgb, var(--acc-fill) 55%, #fff);
+  position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: flex-end; min-height: 430px; padding: var(--s-7); border-radius: 26px; background: var(--mh-base); color: var(--mh-text);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--glow) 48%, transparent), 0 26px 90px -24px var(--glow), 0 0 60px -20px color-mix(in srgb, var(--glow) 85%, transparent);
+}
+html[data-style="midnight"][data-theme="dark"] .mh-card { --mh-base: color-mix(in srgb, var(--panel) 60%, #07070a); }
+html[data-style="midnight"] .mh-card::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--mh-base) 94%, transparent) 0%, color-mix(in srgb, var(--mh-base) 86%, transparent) 46%, color-mix(in srgb, var(--mh-base) 60%, transparent) 64%, color-mix(in srgb, var(--mh-base) 6%, transparent) 86%, transparent 100%),
+    linear-gradient(0deg, color-mix(in srgb, var(--mh-base) 92%, transparent) 0%, color-mix(in srgb, var(--mh-base) 62%, transparent) 30%, transparent 66%);
+}
+html[data-style="midnight"] .mh-card .mh-art { z-index: -2; background: var(--mh-base); }
+html[data-style="midnight"] .mh-card .mh-art::before { display: none; }
+html[data-style="midnight"] .mh-card .mh-art img { object-position: 60% 22%; }
+/* No art: the accent washes the screen and the game's initials stand where the picture would. */
+html[data-style="midnight"] .mh-card .mh-art[data-art="none"] { background: radial-gradient(90% 120% at 85% 15%, color-mix(in srgb, var(--acc-fill) 55%, transparent), transparent 70%), var(--mh-base); }
+html[data-style="midnight"] .mh-card .mh-art[data-art="none"] .gi { display: grid; place-items: start end; padding: var(--s-6) var(--s-7); font-size: 150px; letter-spacing: -.04em; color: rgb(255 255 255 / .12); }
+html[data-style="midnight"] .mh-body { min-width: 0; width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-3); }
+html[data-style="midnight"] .mh-body > :not(.mh-acts) { max-width: min(540px, 58%); }
+html[data-style="midnight"] .mh-body p { margin: 0; }
+html[data-style="midnight"] .mh-kicker { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; color: var(--mh-text2); font-size: var(--fs-ui); }
+html[data-style="midnight"] .mh-title { margin: 0; font-size: 42px; font-weight: 660; letter-spacing: -.028em; line-height: 1.06; overflow-wrap: anywhere; text-wrap: balance; }
+html[data-style="midnight"] .mh-title.long { font-size: 30px; line-height: 1.12; }
+html[data-style="midnight"] .mh-title button { all: unset; cursor: pointer; border-radius: var(--r-sm); }
+html[data-style="midnight"] .mh-title button:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; }
+html[data-style="midnight"] .mh-last { color: var(--mh-text2); font-size: var(--fs-body); }
+html[data-style="midnight"] .mh-nums { display: flex; flex-wrap: wrap; gap: var(--s-3) 26px; margin: var(--s-2) 0 0; }
+html[data-style="midnight"] .mh-body > .mh-nums { max-width: min(600px, 68%); }
+html[data-style="midnight"] .mh-nums div { display: flex; flex-direction: column; gap: 2px; }
+html[data-style="midnight"] .mh-nums dt, html[data-style="midnight"] .mh-nums small { color: var(--mh-text2); font-size: var(--fs-xs); }
+html[data-style="midnight"] .mh-nums dd { margin: 0; font-size: 28px; font-weight: 620; letter-spacing: -.02em; line-height: 1.15; font-variant-numeric: tabular-nums; white-space: nowrap; }
+html[data-style="midnight"] .mh-body > .mh-prog { width: 100%; }
+/* Midnight's dotted progress, with the length marks on the same scale. */
+html[data-style="midnight"] .mh-bar { height: 12px; background: radial-gradient(circle, rgb(255 255 255 / .3) 1.15px, transparent 1.6px) 0 0 / 6px 6px; }
+html[data-style="midnight"] .mh-bar i { display: block; height: 100%; background: radial-gradient(circle, var(--mh-acc) 1.6px, transparent 2.1px) 0 0 / 6px 6px; }
+html[data-style="midnight"] .mh-marks { position: relative; height: 16px; color: var(--mh-text2); font-size: var(--fs-2xs); }
+html[data-style="midnight"] .mh-marks span { position: absolute; top: 2px; translate: -50% 0; white-space: nowrap; }
+html[data-style="midnight"] .mh-marks span.end { right: 0; translate: none; }
+html[data-style="midnight"] .mh-of { color: var(--mh-text2); font-size: var(--fs-xs); margin-top: 4px; }
+html[data-style="midnight"] .mh-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); margin-top: var(--s-2); }
+html[data-style="midnight"] .mh-card .btn { height: 40px; padding-inline: 18px; border-radius: var(--r-pill); }
+html[data-style="midnight"] .mh-card .btn.mh-log { background: #f6f6f9; border-color: #f6f6f9; color: #0b0b0e; }
+html[data-style="midnight"] .mh-card .btn.mh-log:hover { background: #fff; }
+html[data-style="midnight"] .mh-card .mh-alt, html[data-style="midnight"] .mh-ico { background: rgb(255 255 255 / .12); border: 1px solid rgb(255 255 255 / .18); color: var(--mh-text); text-decoration: none; }
+html[data-style="midnight"] .mh-card .mh-alt:hover, html[data-style="midnight"] .mh-ico:hover { background: rgb(255 255 255 / .22); }
+html[data-style="midnight"] .mh-ico { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: 50%; padding: 0; cursor: pointer; }
+html[data-style="midnight"] .mh-ico[aria-pressed="true"] { background: var(--acc-fill); border-color: var(--acc-fill); color: var(--on-acc); }
+html[data-style="midnight"] .mh-card :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+html[data-style="midnight"] .mh-synced { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding-inline: 4px 8px; color: var(--mh-text); font-weight: 550; }
+
+/* The switcher: five cells of one size, however many games are on the go. */
+html[data-style="midnight"] .mh-sw { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--s-2); }
+html[data-style="midnight"] .mh-sw button { all: unset; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 6px 6px 8px; border: 1px solid transparent; border-radius: 16px; cursor: pointer; transition: background-color var(--dur-fast) linear, border-color var(--dur-fast) linear; }
+html[data-style="midnight"] .mh-sw button:hover { background: var(--hover); }
+html[data-style="midnight"] .mh-sw button[aria-pressed="true"] { border-color: var(--acc); background: var(--t-backlog); }
+html[data-style="midnight"] .mh-sw button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+html[data-style="midnight"] .mh-sw .gart { width: 100%; border-radius: 11px; }
+html[data-style="midnight"] .mh-sw button[aria-pressed="false"] .gart { opacity: .72; }
+html[data-style="midnight"] .mh-sw button:hover .gart { opacity: 1; }
+html[data-style="midnight"] .mh-sw b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-ui); font-weight: 560; padding-inline: 2px; }
+html[data-style="midnight"] .mh-sub { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding-inline: 2px; min-width: 0; }
+html[data-style="midnight"] .mh-sub small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text2); font-size: var(--fs-xs); }
+html[data-style="midnight"] .mh-sub kbd { flex: none; color: var(--text2); }
+
+/* "This week" sits on the page itself, without a card of its own. */
+html[data-style="midnight"] .mh .dh-week { border: 0; background: none; box-shadow: none; border-radius: 0; padding: var(--s-2) 0 0; overflow: visible; gap: var(--s-4); }
+html[data-style="midnight"] .mh .dh-big b { font-size: 46px; font-weight: 660; letter-spacing: -.03em; }
+html[data-style="midnight"] .mh .dh-facts dd { font-size: 20px; letter-spacing: -.01em; }
+
+html[data-style="midnight"] .mh-say { grid-column: 1 / -1; margin: var(--s-2) 0 0; max-width: 62ch; min-height: 1.35em; font-size: 27px; font-weight: 560; letter-spacing: -.018em; line-height: 1.35; text-wrap: balance; overflow-wrap: anywhere; }
+html[data-style="midnight"] .mh-say button { all: unset; cursor: pointer; text-decoration: underline; text-decoration-color: var(--acc); text-decoration-thickness: 2px; text-underline-offset: 6px; border-radius: var(--r-sm); }
+html[data-style="midnight"] .mh-say button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+html[data-style="midnight"] .mh-none { display: grid; place-items: center; min-height: 260px; border: 1px solid var(--line); border-radius: 26px; background: var(--panel); }
+
+/* The hero already has the one Log time button. */
+html[data-style="midnight"] .home:has(.mh-card) .lo .lo-act { display: none; }
+/* The goal panel draws the same hours and achievement bars. Without that panel, the week keeps them. */
+html[data-style="midnight"] .home:has(.goal-panel) .mh .xgoals { display: none; }
+
+@container main (max-width: 980px) {
+  html[data-style="midnight"] .pn.mh { grid-template-columns: minmax(0, 1fr); }
+  html[data-style="midnight"] .mh .dh-week { border-top: 1px solid var(--line); padding-top: var(--s-4); }
+}
+/* Narrow: the art on top, the words under it on solid dark. */
+@container main (max-width: 640px) {
+  html[data-style="midnight"] .mh-card { min-height: 0; padding: 160px var(--s-4) var(--s-4); border-radius: 22px; }
+  html[data-style="midnight"] .mh-card .mh-art { inset: 0 0 auto 0; height: 224px; }
+  html[data-style="midnight"] .mh-card::before { background: linear-gradient(180deg, transparent 0, color-mix(in srgb, var(--mh-base) 30%, transparent) 100px, color-mix(in srgb, var(--mh-base) 84%, transparent) 162px, var(--mh-base) 222px); }
+  html[data-style="midnight"] .mh-card .mh-art img { object-position: 50% 22%; }
+  html[data-style="midnight"] .mh-card .mh-art[data-art="none"] .gi { font-size: 96px; padding: var(--s-4); }
+  html[data-style="midnight"] .mh-body > :not(.mh-acts), html[data-style="midnight"] .mh-body > .mh-nums { max-width: 100%; }
+  html[data-style="midnight"] .mh-title { font-size: 30px; }
+  html[data-style="midnight"] .mh-title.long { font-size: 24px; }
+  html[data-style="midnight"] .mh-nums { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+  html[data-style="midnight"] .mh-nums dd { font-size: 24px; }
+  html[data-style="midnight"] .mh-card .btn, html[data-style="midnight"] .mh-synced { height: var(--hit); }
+  /* Pin and the game menu move up onto the art, so the buttons below fit one row. */
+  html[data-style="midnight"] .mh-ico { position: absolute; top: var(--s-3); right: var(--s-3); width: var(--hit); height: var(--hit); background: rgb(0 0 0 / .62); }
+  html[data-style="midnight"] .mh-ico.hero-pin { right: calc(var(--s-3) + var(--hit) + var(--s-2)); }
+  html[data-style="midnight"] .mh-ico[aria-pressed="true"] { background: var(--acc-fill); }
+  html[data-style="midnight"] .mh-sw { gap: 4px; }
+  html[data-style="midnight"] .mh-sw button { padding: 3px 3px 6px; border-radius: 12px; gap: 4px; }
+  html[data-style="midnight"] .mh-sw .gart { border-radius: 8px; }
+  html[data-style="midnight"] .mh-sw b { font-size: var(--fs-2xs); }
+  html[data-style="midnight"] .mh-sub { justify-content: center; }
+  html[data-style="midnight"] .mh-sub small { display: none; }
+  html[data-style="midnight"] .mh-say { font-size: 20px; }
+}
+
+@media (hover: none) {
+  html[data-style="midnight"] .mh-sub kbd { display: none; }
+}

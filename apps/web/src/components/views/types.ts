@@ -4,5 +4,5 @@ export interface SortState {
   desc: boolean;
 }
 
-/** "wall" is the cover wall; only Completed offers it. */
-export type ViewMode = "table" | "gallery" | "wall";
+/** "wall" is the cover wall and "salon" Lamplight's hang; only Completed offers them. */
+export type ViewMode = "table" | "gallery" | "wall" | "salon";

@@ -13,3 +13,51 @@
 .ac-adv-t { display: grid; gap: 2px; min-width: 0; }
 .ac-adv-t span { color: var(--text3); font-size: 12.5px; }
 @media (max-width: 760px) { .ac-adv-row { grid-template-columns: 1fr auto; } .ac-adv-row .ac-field { grid-column: 1; } }
+
+/* Settings > Appearance: the four style preview cards. Colours come in as --pv-* from LookPicker. */
+.lp-row { padding-bottom: var(--s-4); }
+.lp-row h3 { font-size: var(--fs-ui); font-weight: 600; }
+.lp-row > p { color: var(--text2); font-size: var(--fs-sm); margin-top: 2px; max-width: 64ch; text-wrap: pretty; }
+.lp { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+.lp-card { position: relative; display: grid; grid-template-rows: auto 1fr; gap: 8px; padding: 8px; border: 1px solid var(--line3); border-radius: var(--r-panel); cursor: pointer; min-width: 0; }
+.lp-card:hover { background: var(--hover); }
+.lp-card:has(input:checked) { border-color: var(--text); box-shadow: 0 0 0 1px var(--text); }
+.lp-card:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 3px; }
+.lp-card > input[type=radio] { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.lp-t { display: grid; align-content: start; gap: 2px; min-width: 0; }
+.lp-t b { font-size: var(--fs-ui); font-weight: 600; }
+.lp-t > span { color: var(--text2); font-size: var(--fs-sm); line-height: 1.4; }
+.lp-on { position: absolute; top: 14px; right: 14px; display: none; place-items: center; width: 22px; height: 22px; border-radius: 999px; background: var(--btn); color: var(--on-btn); }
+.lp-on svg.i { width: 14px; height: 14px; }
+.lp-card:has(input:checked) .lp-on { display: grid; }
+
+.lp-pv { display: grid; grid-template-columns: 22% 1fr; aspect-ratio: 16 / 10; overflow: hidden; border: 1px solid var(--pv-edge); border-radius: 6px; background: var(--pv-page); }
+.lp-pv i { display: block; }
+.lp-side { display: grid; align-content: start; gap: 5px; padding: 8px 5px; background: var(--pv-side); border-right: 1px solid var(--pv-edge); }
+.lp-side i { height: 4px; border-radius: 2px; background: var(--pv-muted); opacity: .7; }
+.lp-side i:first-child { background: var(--pv-text); opacity: 1; }
+.lp-main { display: grid; grid-template-rows: auto 1fr; gap: 6px; padding: 8px; min-width: 0; }
+.lp-h { width: 48%; height: 7px; border-radius: 2px; background: var(--pv-text); }
+.lp-panel { display: grid; align-content: center; justify-items: start; gap: 6px; padding: 7px; border: 1px solid var(--pv-edge); border-radius: 3px; background: var(--pv-panel); }
+.lp-line { width: 64%; height: 4px; border-radius: 2px; background: var(--pv-muted); }
+.lp-bar { width: 100%; height: 5px; border-radius: 2px; background: linear-gradient(90deg, var(--pv-bar) 62%, var(--pv-edge) 62%); }
+.lp-key { width: 36%; height: 11px; border-radius: 3px; background: var(--pv-key); }
+.lp-midnight .lp-panel { border-radius: 7px; }
+.lp-midnight .lp-key, .lp-midnight .lp-h { border-radius: 4px; }
+/* Midnight's card: the dark art hero with its glow, dotted bar, and the switcher under it. */
+.lp-midnight .lp-main { grid-template-rows: auto 1fr auto; }
+.lp-midnight .lp-main::after { content: ""; height: 13px; border-radius: 3px; background: repeating-linear-gradient(90deg, var(--pv-edge) 0 calc(25% - 4px), transparent calc(25% - 4px) 25%); }
+.lp-midnight .lp-panel { align-content: end; border: 0; background: radial-gradient(60% 90% at 82% 25%, color-mix(in srgb, var(--pv-bar) 75%, transparent), transparent 75%), #101016; box-shadow: 0 5px 16px -7px var(--pv-bar); }
+.lp-midnight .lp-line { height: 5px; background: #F6F6F9; }
+.lp-midnight .lp-bar { background: linear-gradient(90deg, var(--pv-bar) 62%, #6A6A7C 62%); -webkit-mask: radial-gradient(circle, #000 1.3px, transparent 1.7px) 0 0 / 5px 5px; mask: radial-gradient(circle, #000 1.3px, transparent 1.7px) 0 0 / 5px 5px; }
+.lp-midnight .lp-key { border-radius: 999px; background: #F6F6F9; }
+.lp-lamplight { background: radial-gradient(80% 70% at 90% 0%, color-mix(in srgb, var(--pv-bar) 34%, transparent), transparent 70%), var(--pv-page); border-radius: 10px; }
+.lp-lamplight .lp-side { background: none; }
+.lp-lamplight .lp-panel { border-radius: 9px; }
+.lp-lamplight .lp-key, .lp-lamplight .lp-bar { border-radius: 999px; }
+.lp-handheld { border-radius: 10px; border-width: 2px; }
+.lp-handheld .lp-panel { border: 0; border-radius: 8px; box-shadow: inset 0 -2px 0 var(--pv-edge); }
+.lp-handheld .lp-line { width: 100%; height: 12px; border-radius: 3px; background: #0D2327; box-shadow: inset 8px 0 0 #0D2327, inset 40px 0 0 #79C9F5; }
+.lp-handheld .lp-key { border-radius: 4px; box-shadow: 0 2px 0 var(--pv-edge); }
+
+@media (max-width: 1100px) { .lp { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

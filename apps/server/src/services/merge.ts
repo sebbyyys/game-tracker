@@ -1,6 +1,6 @@
 /**
  * Merging two games that are really one: everything of the second game (runs, completions, achievements, tags, time keys,
- * prices) moves onto the first, empty fields are filled from it, and it is soft-deleted. One activity, one undo.
+ * prices, the "Time comes from" pick) moves onto the first, empty fields are filled from it, and it is soft-deleted. One activity, one undo.
  */
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { normalizeTags, similarTitleKey, tagKey, type Game } from "@gt/core";
@@ -8,10 +8,12 @@ import { record, restoreOp, toJsonRow, type ActivitySource, type Mutation, type 
 import type { Db } from "../db/client.ts";
 import * as schema from "../db/schema.ts";
 import { toGame } from "../db/mappers.ts";
+import { countingFor, noteSteamTakeover, steamSyncOn } from "../time/counting.ts";
 import { ConflictError, ValidationError } from "./errors.ts";
 import { requireGameRow } from "./games.ts";
+import { getSettings } from "./settings.ts";
 
-const { games, playthroughs, playSessions, completions, achievements, lookupItems, gamePrices, pricePoints, timeLinks } = schema;
+const { games, playthroughs, playSessions, completions, achievements, lookupItems, gamePrices, pricePoints, timeLinks, timeChoices } = schema;
 
 /** What a game has that a merge would move. */
 export interface MergeInfo {
@@ -175,7 +177,7 @@ const STEAM_SET = [
  * Move everything from `dropId` onto `keepId`. Refuses (409) when both have a run in progress.
  * Undoing the one activity puts every row back exactly as it was.
  */
-export async function mergeGames(db: Db, keepId: number, dropId: number, source: ActivitySource): Promise<Mutation<MergeResult>> {
+export async function mergeGames(db: Db, keepId: number, dropId: number, source: ActivitySource, o: { steamConfigured?: boolean } = {}): Promise<Mutation<MergeResult>> {
   if (keepId === dropId) throw new ValidationError("Choose two different games to merge.");
   return db.transaction(async (tx) => {
     const [first, second] = keepId < dropId ? [keepId, dropId] : [dropId, keepId];
@@ -185,6 +187,9 @@ export async function mergeGames(db: Db, keepId: number, dropId: number, source:
     const drop = a.id === keepId ? b : a;
     const ops: UndoOp[] = [];
     const moved = { runs: 0, completions: 0, achievements: 0, achievementsMerged: 0, timeKeys: 0, lookupItems: 0 };
+
+    const steamOn = steamSyncOn(await getSettings(tx), o.steamConfigured);
+    const countedBefore = [...(await countingFor(tx, [keepId, dropId], steamOn)).values()];
 
     // Runs (their sessions follow).
     const keepRuns = await tx.select().from(playthroughs).where(eq(playthroughs.gameId, keepId));
@@ -212,6 +217,13 @@ export async function mergeGames(db: Db, keepId: number, dropId: number, source:
     for (const l of dropKeys) ops.push(restoreOp("timeLinks", l, { gameId: keepId }));
     if (dropKeys.length) await tx.update(timeLinks).set({ gameId: keepId }).where(eq(timeLinks.gameId, dropId));
     moved.timeKeys = dropKeys.length;
+    // The pick follows its keys, unless the kept game has one.
+    const picks = await tx.select().from(timeChoices).where(inArray(timeChoices.gameId, [keepId, dropId]));
+    const dropPick = picks.find((p) => p.gameId === dropId);
+    if (dropPick && !picks.some((p) => p.gameId === keepId)) {
+      ops.push(restoreOp("timeChoices", dropPick, { gameId: keepId }));
+      await tx.update(timeChoices).set({ gameId: keepId }).where(eq(timeChoices.id, dropPick.id));
+    }
 
     // Price: only when the kept game has none (otherwise the dropped game's stays with it, hidden).
     const [keepPrice] = await tx.select({ id: gamePrices.gameId }).from(gamePrices).where(eq(gamePrices.gameId, keepId));
@@ -293,6 +305,9 @@ export async function mergeGames(db: Db, keepId: number, dropId: number, source:
     if (drop.steamAppId != null) ops.push(restoreOp("games", drop, { steamAppId: null }));
     ops.push({ op: "undelete", table: "games", id: dropId });
     await tx.update(games).set(gone).where(and(eq(games.id, dropId), isNull(games.deletedAt)));
+
+    // A time source that was counting may now give way to the other game's Steam time.
+    if (countedBefore.some((c) => typeof c.counting === "number")) await noteSteamTakeover(tx, [keepId], { steamOn, actor: source });
 
     const activityId = await record(tx, {
       action: "game.merge",

@@ -6,3 +6,5 @@
 .sess-note-cell { display: flex; align-items: center; gap: var(--s-2); min-width: 0; }
 .dw-sess-act { display: inline-flex; align-items: center; gap: var(--s-1, 4px); justify-self: end; }
 .dw-pt > .btn.sm { width: auto; justify-self: start; align-self: flex-start; display: inline-flex; margin: var(--s-2) 0; }
+/* "Log 45m to <game>" in search wraps, so the whole title is always there. */
+.pal-list .pal-log .tl { white-space: normal; overflow-wrap: anywhere; }

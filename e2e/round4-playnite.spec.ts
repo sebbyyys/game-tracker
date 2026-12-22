@@ -36,20 +36,20 @@ test("import a Playnite export: review, pick, apply and undo", async ({ page }) 
   });
 
   await page.goto("settings");
-  await page.getByLabel("Playnite export file").setInputFiles(SAMPLE);
+  await page.getByLabel("Game library file").setInputFiles(SAMPLE);
   await page.getByRole("button", { name: "Preview import" }).click();
-  const list = page.getByRole("group", { name: "Playnite library" });
+  const list = page.getByRole("group", { name: "Games in the file" });
   await expect(list).toBeVisible();
   await expect(page.getByText(/Read 15 games from 6 libraries/)).toBeVisible();
   await expect(page.getByText(/plain numbers are read as seconds/)).toBeVisible();
 
-  // Hidden games are listed but start unticked; Stray is Beaten in Playnite.
+  // Hidden games are listed but start unticked; the file marks Stray as Beaten.
   const fortnite = list.locator(".pn-row", { hasText: "Fortnite" });
-  await expect(fortnite).toContainText("Hidden in Playnite");
+  await expect(fortnite).toContainText("Hidden in the file");
   await expect(fortnite.getByRole("checkbox")).not.toBeChecked();
   const stray = list.locator(".pn-row", { hasText: "Stray" });
   await expect(stray.getByRole("checkbox")).toBeChecked();
-  await expect(stray).toContainText("Beaten in Playnite");
+  await expect(stray).toContainText("Beaten in the file");
 
   // Select none and all only touch what is shown; filter by library first.
   await page.locator(".sv-selbar").getByRole("button", { name: "Select none" }).click();
@@ -72,7 +72,7 @@ test("import a Playnite export: review, pick, apply and undo", async ({ page }) 
 
   await expect(page.locator(".sv-apply").getByText(/1 game to add/)).toBeVisible();
   await page.getByRole("button", { name: "Add 1 game" }).click();
-  await expect(page.getByRole("heading", { name: "Imported from Playnite" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Library imported" })).toBeVisible();
   expect(applied).toHaveLength(1);
   expect(applied[0]!.rows).toMatchObject([{ title: "Stray", action: "completed" }]);
 
@@ -84,7 +84,7 @@ test("import a Playnite export: review, pick, apply and undo", async ({ page }) 
 test("a bad file gets a plain explanation", async ({ page }) => {
   await signIn(page);
   await page.goto("settings");
-  await page.getByLabel("Playnite export file").setInputFiles({ name: "x.csv", mimeType: "text/csv", buffer: Buffer.from("Foo,Bar\n1,2\n") });
+  await page.getByLabel("Game library file").setInputFiles({ name: "x.csv", mimeType: "text/csv", buffer: Buffer.from("Foo,Bar\n1,2\n") });
   await page.getByRole("button", { name: "Preview import" }).click();
   await expect(page.getByRole("alert")).toContainText("No game name column");
 });

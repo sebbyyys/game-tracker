@@ -81,7 +81,11 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(req)
         .then((res) => {
-          if (res.ok) caches.open(SHELL).then((c) => c.put("./", res.clone()));
+          // Only a page is the shell: opening a file such as gt-launchers.py must not replace it.
+          if (res.ok && res.headers.get("content-type")?.includes("text/html")) {
+            const copy = res.clone();
+            caches.open(SHELL).then((c) => c.put("./", copy));
+          }
           return res;
         })
         .catch(async () => (await caches.match("./", { cacheName: SHELL })) ?? Response.error()),
