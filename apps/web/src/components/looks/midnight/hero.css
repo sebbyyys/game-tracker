@@ -86,6 +86,8 @@ html[data-style="midnight"] .mh-none { display: grid; place-items: center; min-h
 
 /* The hero already has the one Log time button. */
 html[data-style="midnight"] .home:has(.mh-card) .lo .lo-act { display: none; }
+/* The goal panel draws the same hours and achievement bars. Without that panel, the week keeps them. */
+html[data-style="midnight"] .home:has(.goal-panel) .mh .xgoals { display: none; }
 
 @container main (max-width: 980px) {
   html[data-style="midnight"] .pn.mh { grid-template-columns: minmax(0, 1fr); }
