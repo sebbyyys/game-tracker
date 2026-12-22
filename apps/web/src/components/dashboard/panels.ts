@@ -80,5 +80,10 @@ export const MIDNIGHT_VISIBLE: Readonly<Record<string, boolean>> = {
 export const LOOK_VISIBLE: Readonly<Partial<Record<Style, Readonly<Record<string, boolean>>>>> = {
   midnight: MIDNIGHT_VISIBLE,
   lamplight: { leftoff: true },
-  handheld: { leftoff: true },
+  handheld: { leftoff: true, rhythm: true, kpis: true, nowplaying: false, finished: false, backlog: false, breakdown: false, scores: false, platform: false, facts: false, timeline: false },
+};
+
+/** Panels a look starts with first, in this order; the rest follow as listed above. */
+export const LOOK_ORDER: Readonly<Partial<Record<Style, readonly string[]>>> = {
+  handheld: ["hero", "leftoff", "suggestions", "goal", "sessions", "rhythm", "upnext", "recent", "kpis", "comingsoon"],
 };

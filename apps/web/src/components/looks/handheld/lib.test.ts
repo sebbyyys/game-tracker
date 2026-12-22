@@ -1,0 +1,83 @@
+import { describe, expect, it } from "vitest";
+import { contrast } from "../../../lib/accent.ts";
+import { dashSentence, expectedSoFar, flickDelay, flickPath, goalWord, goalZones, lastSevenDays, tintFrom, titleTint, type SentenceGame } from "./lib.ts";
+
+const game = (title: string, playedMin: number, targetMin: number | null, extra: Partial<SentenceGame> = {}): SentenceGame => ({ title, playedMin, targetMin, target: "Main", ongoing: false, onHold: false, ...extra });
+const base = { done: 13, goal: 14, year: 2026, thisYear: 2026 };
+
+describe("dashSentence", () => {
+  it("names the game closest to done", () => {
+    expect(dashSentence({ ...base, games: [game("Far", 60, 600), game("Near", 390, 600)] })).toBe("One more finish makes 14 for 2026, and Near is 3h 30m from done.");
+    expect(dashSentence({ ...base, done: 11, games: [game("Near", 390, 600)] })).toBe("3 more finishes make 14 for 2026, and Near is 3h 30m from done.");
+  });
+  it("says when a game is past its target", () => {
+    expect(dashSentence({ ...base, games: [game("Long one", 700, 600, { target: "100%" })] })).toBe("Long one is past its 100% time. Finishing it makes 14 of 14 for 2026.");
+  });
+  it("leaves out ongoing, paused and untimed games", () => {
+    const games = [game("Forever", 0, 60, { ongoing: true }), game("Paused", 0, 60, { onHold: true }), game("Unknown", 30, null)];
+    expect(dashSentence({ ...base, games })).toBe("1 more finish will make 14 for 2026.");
+  });
+  it("covers a reached goal and a past year", () => {
+    expect(dashSentence({ ...base, done: 15, games: [] })).toBe("That is 15 of 14: your 2026 goal is done.");
+    expect(dashSentence({ ...base, year: 2025, games: [] })).toBe("You finished 13 of 14 games in 2025.");
+  });
+});
+
+describe("goals", () => {
+  it("words the pace", () => {
+    expect(goalWord(32, 40, 39, 0.5)).toBe("behind");
+    expect(goalWord(39, 40, 39, 0.5)).toBe("on");
+    expect(goalWord(39, 45, 30, 0.5)).toBe("ahead");
+    expect(goalWord(40, 40, 39, 0.5)).toBe("done");
+    expect(goalWord(1, 40, null, 0.5)).toBe("on");
+  });
+  it("keeps the zones inside the bar", () => {
+    const z = goalZones(60, 40, 39, 0.5);
+    expect(z.max).toBe(60);
+    expect(z.fill).toBe(100);
+    expect(z.lo).toBeLessThan(z.hi);
+    expect(z.mark).toBeCloseTo(66.67, 1);
+  });
+  it("shares a week and a month out by day", () => {
+    expect(expectedSoFar("week", 7, "2026-12-21")).toBe(1); // a Monday
+    expect(expectedSoFar("week", 7, "2026-12-27")).toBe(7);
+    expect(expectedSoFar("month", 31, "2026-12-10")).toBe(10);
+  });
+});
+
+it("totals the last seven days, oldest first", () => {
+  const days = lastSevenDays([{ playedOn: "2026-12-22", minutes: 30 }, { playedOn: "2026-12-22", minutes: 15 }, { playedOn: "2026-12-10", minutes: 99 }], "2026-12-22");
+  expect(days).toHaveLength(7);
+  expect(days[0]!.date).toBe("2026-12-16");
+  expect(days.map((d) => d.minutes)).toEqual([0, 0, 0, 0, 0, 0, 45]);
+});
+
+describe("flick", () => {
+  it("ends on the winner", () => {
+    expect(flickPath(100, 40, 4)).toEqual([37, 38, 39, 40]);
+    expect(flickPath(3, 0, 5)).toEqual([2, 0, 1, 2, 0]);
+    expect(flickPath(1, 0)).toEqual([0]);
+    expect(flickPath(0, 0)).toEqual([]);
+  });
+  it("slows down", () => {
+    expect(flickDelay(1, 18)).toBeLessThan(flickDelay(17, 18));
+  });
+});
+
+describe("tints", () => {
+  // The two surfaces text sits on: the dark screen and the spine, each mixed with the tint.
+  const mix = (a: string, b: string, p: number) => `#${[1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * p + parseInt(b.slice(i, i + 2), 16) * (1 - p)).toString(16).padStart(2, "0")).join("")}`;
+  it("keeps light text readable on any cover colour", () => {
+    for (const cover of ["#ffff00", "#ff0000", "#00ff00", "#00ffff", "#ffffff", "#808080", "#000000", "#ff00ff", "#ffa500"]) {
+      const tint = tintFrom(cover);
+      expect(contrast("#c3d6d2", mix(tint, "#08191c", 0.24)), cover).toBeGreaterThanOrEqual(4.5);
+      expect(contrast("#f5f8f0", mix(tint, "#0a191b", 0.48)), cover).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+  it("keeps grey art grey and gives a title one colour", () => {
+    const [r, , b] = [1, 3, 5].map((i) => parseInt(tintFrom("#777777").slice(i, i + 2), 16));
+    expect(Math.abs(r! - b!)).toBeLessThan(20);
+    expect(titleTint("Celeste")).toBe(titleTint("Celeste"));
+    expect(titleTint("Celeste")).not.toBe(titleTint("Hades"));
+  });
+});

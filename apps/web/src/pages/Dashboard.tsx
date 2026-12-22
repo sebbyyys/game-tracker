@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { AlertCircle, ChevronDown, ChevronUp, EyeOff, GripVertical, Plus, RotateCcw, SlidersHorizontal, Sparkles } from "lucide-react";
-import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { Fragment, Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { formatDuration, formatNumber, formatPercent, pluralize, yearOf } from "@gt/core";
 import type { Dashboard } from "../lib/types.ts";
 import { GoalBar, HBarList, MonthBars, type HBarRow } from "../components/charts/index.ts";
@@ -27,6 +27,9 @@ import { lookOf } from "../lib/looks.ts";
 import { useGameDrawer } from "../router.tsx";
 import "../styles/dashboard.css";
 import "../styles/dashboard-edit.css";
+
+/** The Handheld look draws the dashboard its own way; other looks never load it. */
+const HandheldDashboard = lazy(() => import("../components/looks/handheld/HandheldDashboard.tsx"));
 
 const MONTH_LONG = Array.from({ length: 12 }, (_, i) => new Date(Date.UTC(2000, i, 1)).toLocaleDateString("en-GB", { month: "long", timeZone: "UTC" }));
 const MONTH_SHORT = MONTH_LONG.map((m) => m.slice(0, 3));
@@ -123,8 +126,9 @@ export function DashboardPage() {
   const shown = layout.order.filter((id) => isVisible(layout, id));
   const hidden = layout.order.filter((id) => !isVisible(layout, id) && PANEL_BY_ID.has(id));
 
-  // Hub panels move within their own column; everything else moves among the other panels.
-  const group = useCallback((id: string) => { const d = PANEL_BY_ID.get(id); return d?.kind === "hub" ? `hub-${d.col}` : "flow"; }, []);
+  // Hub panels move within their own column; everything else moves among the other panels (Handheld has one column).
+  const handheld = style === "handheld";
+  const group = useCallback((id: string) => { const d = PANEL_BY_ID.get(id); return d?.kind === "hub" && !handheld ? `hub-${d.col}` : "flow"; }, [handheld]);
   const canMove = useCallback((id: string, dir: -1 | 1) => moveTarget(layout, id, dir, group) !== undefined, [layout, group]);
   const doMove = useCallback((id: string, dir: -1 | 1) => {
     focusAfter.current = { id, act: dir < 0 ? "up" : "down" };
@@ -243,6 +247,14 @@ export function DashboardPage() {
     }
   };
 
+  /** A panel with its edit strip: this look's own drawing when it has one, else the usual one. */
+  const panel = (id: string, own?: ReactNode): ReactNode => {
+    const kind = PANEL_BY_ID.get(id)?.kind;
+    if (own === undefined && kind === "mid") return <MidRun ids={[id]} stats={stat} year={yearOf(today)} ctx={ctx} />;
+    if (own === undefined && kind === "card") return <CardRun ids={[id]} stats={stat} ctx={ctx} renderExtra={renderBlock} />;
+    return <Frame id={id} ctx={ctx}>{own ?? renderBlock(id)}</Frame>;
+  };
+
   return (
     <div className={`home${drag ? " is-dragging" : ""}`}>
       <PageHead title="Dashboard" sub={dayLong(today)}>
@@ -259,7 +271,8 @@ export function DashboardPage() {
         <PickButton primary />
       </PageHead>
       <PickRoute />
-      {lookOf(style).switcher && !editing ? <GameSwitch today={today} /> : null}
+      {/* Handheld's cartridges are its switcher; the plain one stands in when that panel is hidden. */}
+      {lookOf(style).switcher && !editing && !(handheld && shown.includes("hero")) ? <GameSwitch today={today} /> : null}
       {editing ? (
         <div className="de-bar" role="region" aria-label="Edit dashboard">
           <p>Drag a panel by its handle or use the arrows to move it, pick a size for the cards, hide what you don't want, and add charts that are hidden. Changes save as you make them.</p>
@@ -284,7 +297,11 @@ export function DashboardPage() {
         </div>
       ) : null}
       <div className="vh" role="status" aria-live="polite">{said}</div>
-      {segments(shown).map((seg) => {
+      {handheld ? (
+        <Suspense fallback={null}>
+          <HandheldDashboard shown={shown} today={today} editing={editing} wide={(id) => sizeOf(layout, id) === "w"} panel={panel} />
+        </Suspense>
+      ) : segments(shown).map((seg) => {
         const key = seg.ids[0]!;
         if (seg.kind === "block") return <Fragment key={key}><Frame id={key} ctx={ctx}>{renderBlock(key)}</Frame></Fragment>;
         if (seg.kind === "hub")

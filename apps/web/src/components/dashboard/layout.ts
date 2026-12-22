@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 import type { Style } from "../../lib/looks.ts";
-import { LOOK_VISIBLE, PANELS, PANEL_BY_ID, type PanelDef } from "./panels.ts";
+import { LOOK_ORDER, LOOK_VISIBLE, PANELS, PANEL_BY_ID, type PanelDef } from "./panels.ts";
 
 export const LAYOUT_KEY = "gt.dashboard.layout";
 /** Each look keeps its own arrangement, so switching never scrambles another one. Classic keeps the original key. */
@@ -19,8 +19,14 @@ export type PanelSize = "s" | "m" | "w";
 export const SIZES: readonly PanelSize[] = ["s", "m", "w"];
 export const SIZE_LABEL: Record<PanelSize, string> = { s: "Small", m: "Medium", w: "Wide" };
 
+const defaultOrder = (defs: readonly PanelDef[], style: Style) => {
+  const all = defs.map((p) => p.id);
+  const first = (LOOK_ORDER[style] ?? []).filter((id) => all.includes(id));
+  return [...first, ...all.filter((id) => !first.includes(id))];
+};
+
 export const defaultLayout = (defs: readonly PanelDef[] = PANELS, style: Style = "classic"): Layout => ({
-  order: defs.map((p) => p.id),
+  order: defaultOrder(defs, style),
   vis: Object.fromEntries(Object.entries(LOOK_VISIBLE[style] ?? {}).filter(([id]) => defs.some((p) => p.id === id))),
   size: {},
 });

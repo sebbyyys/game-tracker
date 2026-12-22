@@ -1,0 +1,93 @@
+import { addDays, formatDuration, type Target } from "@gt/core";
+import { hexToOklch, oklchToHex } from "../../../lib/accent.ts";
+
+/* Pure helpers for the Handheld look, tested in lib.test.ts. */
+
+/** What a target is called in a sentence. */
+export const targetWords = (t: Target | null) => (t === "100%" ? "100% time" : t === "Main+Extra" ? "main and extras time" : "main story time");
+
+export interface SentenceGame {
+  title: string;
+  target: Target | null;
+  targetMin: number | null;
+  playedMin: number;
+  ongoing: boolean;
+  onHold: boolean;
+}
+
+/** The dashboard's one line: where the year's goal stands, and the game closest to done. */
+export function dashSentence({ done, goal, year, thisYear, games }: { done: number; goal: number; year: number; thisYear: number; games: readonly SentenceGame[] }): string {
+  if (year < thisYear) return `You finished ${done} of ${goal} games in ${year}.`;
+  if (done >= goal) return `That is ${done} of ${goal}: your ${year} goal is done.`;
+  const open = games.filter((g): g is SentenceGame & { targetMin: number } => !g.ongoing && !g.onHold && (g.targetMin ?? 0) > 0);
+  const past = open.find((g) => g.playedMin >= g.targetMin);
+  if (past) return `${past.title} is past its ${targetWords(past.target)}. Finishing it makes ${done + 1} of ${goal} for ${year}.`;
+  const left = goal - done;
+  const near = [...open].sort((a, b) => a.targetMin - a.playedMin - (b.targetMin - b.playedMin))[0];
+  if (!near) return `${left} more ${left === 1 ? "finish" : "finishes"} will make ${goal} for ${year}.`;
+  const lead = left === 1 ? `One more finish makes ${goal} for ${year}` : `${left} more finishes make ${goal} for ${year}`;
+  return `${lead}, and ${near.title} is ${formatDuration(near.targetMin - near.playedMin)} from done.`;
+}
+
+export type GoalWord = "done" | "behind" | "on" | "ahead";
+export const GOAL_WORDS: Record<GoalWord, string> = { done: "Done", behind: "Behind", on: "On pace", ahead: "Ahead" };
+
+/** Where a goal stands against an even pace. `expected` null (no pace to hold it to) reads as on pace. */
+export function goalWord(value: number, goal: number, expected: number | null, slack: number): GoalWord {
+  if (value >= goal) return "done";
+  if (expected == null) return "on";
+  if (value < expected - slack) return "behind";
+  return value > expected + slack ? "ahead" : "on";
+}
+
+/** The bar's width and where the behind, on pace and ahead bands start and end, as percentages of it. */
+export function goalZones(value: number, goal: number, expected: number | null, slack: number) {
+  const max = Math.max(goal * 1.12, value, 1);
+  const at = (v: number) => (Math.min(max, Math.max(0, v)) / max) * 100;
+  const e = expected ?? 0;
+  return { max, lo: at(e - slack), hi: at(e + slack), fill: at(value), mark: at(goal) };
+}
+
+/** An even pace's share of a week or month goal by today (weeks start on Monday). */
+export function expectedSoFar(period: "week" | "month", goal: number, today: string): number {
+  const d = new Date(`${today}T00:00:00Z`);
+  if (period === "week") return (goal * (((d.getUTCDay() + 6) % 7) + 1)) / 7;
+  const days = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+  return (goal * d.getUTCDate()) / days;
+}
+
+/** The seven days ending today with the minutes played on each. */
+export function lastSevenDays(sessions: readonly { playedOn: string; minutes: number }[], today: string): { date: string; minutes: number }[] {
+  return Array.from({ length: 7 }, (_, i) => {
+    const date = addDays(today, i - 6);
+    return { date, minutes: sessions.reduce((sum, s) => (s.playedOn === date ? sum + s.minutes : sum), 0) };
+  });
+}
+
+/** The items a "Pick for me" flick lights, ending on the winner: at most `steps` of them, wrapping round a short list. */
+export function flickPath(count: number, winner: number, steps = 18): number[] {
+  if (count <= 0) return [];
+  if (count === 1) return [0];
+  const w = Math.min(Math.max(winner, 0), count - 1);
+  return Array.from({ length: steps }, (_, i) => (((w - (steps - 1 - i)) % count) + count) % count);
+}
+
+/** How long the flick rests on step `i` of `steps`, in ms: quick at first, slowing into the winner. */
+export const flickDelay = (i: number, steps: number) => 45 + (i / Math.max(1, steps)) ** 3 * 220;
+
+/**
+ * A cartridge's plastic colour from its art: the art's hue at one steady lightness and a limited strength, so text on a
+ * tinted surface keeps its contrast whatever the cover is. Grey art stays grey.
+ */
+export function tintFrom(hex: string): string {
+  const o = hexToOklch(hex);
+  if (o.c < 0.025) return oklchToHex({ l: 0.58, c: 0.012, h: 200 });
+  return oklchToHex({ l: 0.58, c: Math.min(0.13, Math.max(0.075, o.c * 1.3)), h: o.h });
+}
+
+/** The colour of a game with no art: a steady one picked from its title. */
+export function titleTint(title: string): string {
+  let h = 2166136261;
+  for (let i = 0; i < title.length; i++) h = Math.imul(h ^ title.charCodeAt(i), 16777619);
+  return oklchToHex({ l: 0.56, c: 0.075, h: (h >>> 0) % 360 });
+}
