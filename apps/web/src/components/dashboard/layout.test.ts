@@ -69,8 +69,12 @@ describe("dashboard layout per style", () => {
   });
   it("starts Midnight on the hub and leaves out what it replaces", () => {
     const l = defaultLayout(PANELS, "midnight");
-    for (const id of ["continue", "rhythm", "kpis", "achievements", "deal"]) expect(isVisible(l, id)).toBe(true);
-    for (const id of ["nowplaying", "finished", "backlog", "upnext"]) expect(isVisible(l, id)).toBe(false);
+    for (const id of ["hero", "leftoff", "kpis", "goal", "rhythm", "achievements", "deal"]) expect(isVisible(l, id)).toBe(true);
+    // The hero shows what Continue playing did.
+    for (const id of ["continue", "nowplaying", "finished", "backlog", "upnext"]) expect(isVisible(l, id)).toBe(false);
+    expect(l.order.slice(0, 2)).toEqual(["hero", "leftoff"]);
+    expect(l.order.indexOf("kpis")).toBeLessThan(l.order.indexOf("goal"));
+    expect([...l.order].sort()).toEqual(PANELS.map((p) => p.id).sort());
     expect(isVisible(l, "goal")).toBe(true);
     expect(parseLayout(null, PANELS, "midnight")).toEqual(l);
   });
@@ -101,7 +105,7 @@ describe("dashboard layout per style", () => {
     expect(l.vis).toEqual({ goal: false });
   });
   it("moves a hub panel only within its own column", () => {
-    const l = defaultLayout(PANELS, "midnight");
+    const l = setShown(defaultLayout(PANELS, "midnight"), "continue", true);
     const group = (id: string) => { const d = PANELS.find((p) => p.id === id); return d?.kind === "hub" ? `hub-${d.col}` : "flow"; };
     expect(moveTarget(l, "rhythm", -1, group)).toBe("continue");
     expect(moveTarget(l, "rhythm", 1, group)).toBeUndefined();

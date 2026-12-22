@@ -192,3 +192,61 @@ html[data-style="midnight"][data-theme="light"] .pal-list button[aria-selected="
 
 /* A title that is one very long word wraps inside Continue playing instead of widening the page. */
 html[data-style="midnight"] .hc-title { overflow-wrap: anywhere; }
+
+/* ── Dashboard: fewer boxes, big plain numbers, goal bars in cells ── */
+
+/* The icon tiles in panel headings put a box inside every box. */
+html[data-style="midnight"] .home .ph .mark, html[data-style="midnight"] .home .hub-ico { display: none; }
+html[data-style="midnight"][data-theme="dark"] .home .pn { border-color: transparent; }
+html[data-style="midnight"] .home .hc-stats, html[data-style="midnight"] .home .hc-stat { border: 0; }
+html[data-style="midnight"] .home .hc-stat { padding-inline: 0 var(--s-3); }
+html[data-style="midnight"] .home .ac-facts { border: 0; }
+html[data-style="midnight"] .home .ac-facts > div { padding-inline: 0; }
+html[data-style="midnight"] .home .rh-facts > div { border-bottom: 0; }
+
+/* Key numbers sit on the page itself, four in a row when the hub has one column. */
+html[data-style="midnight"] .home .kp { background: none; border: 0; box-shadow: none; overflow: visible; }
+html[data-style="midnight"] .home .kp-grid { gap: var(--s-4) 0; }
+html[data-style="midnight"] .home .kp-tile { border: 0; border-left: 1px solid var(--line2); padding: var(--s-1) var(--s-5) var(--s-2); }
+html[data-style="midnight"] .home .kp-tile:nth-child(odd) { border-left: 0; padding-left: var(--s-1); }
+html[data-style="midnight"] .home a.kp-tile:hover { background: var(--hover); }
+html[data-style="midnight"] .home .kp-label { font-size: var(--fs-body); }
+html[data-style="midnight"] .home .kp-value { margin: 4px 0 6px; font-size: 52px; font-weight: 660; letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
+html[data-style="midnight"] .home .kp-note { color: var(--text2); }
+@container main (min-width: 760px) {
+  html[data-style="midnight"] .home .home-hub.one .kp-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  html[data-style="midnight"] .home .home-hub.one .kp-tile:nth-child(odd) { border-left: 1px solid var(--line2); padding-left: var(--s-5); }
+  html[data-style="midnight"] .home .home-hub.one .kp-tile:first-child { border-left: 0; padding-left: var(--s-1); }
+}
+@container main (max-width: 560px) {
+  html[data-style="midnight"] .home .kp-tile { padding-inline: var(--s-3); }
+  html[data-style="midnight"] .home .kp-value { font-size: 38px; }
+}
+
+/* Yearly goal: a tall bar in one-game cells, and a solid mark for where an even pace would be today. */
+html[data-style="midnight"] .home .goal-fig .big { font-size: 80px; letter-spacing: -.04em; }
+html[data-style="midnight"] .home .gbar { height: 32px; margin-top: 52px; }
+html[data-style="midnight"] .home .gbar .trk, html[data-style="midnight"] .home .gbar .seg {
+  border-radius: 4px;
+  -webkit-mask-image: repeating-linear-gradient(90deg, #000 0 calc(var(--unit) - 2px), transparent calc(var(--unit) - 2px) var(--unit));
+  mask-image: repeating-linear-gradient(90deg, #000 0 calc(var(--unit) - 2px), transparent calc(var(--unit) - 2px) var(--unit));
+}
+html[data-style="midnight"] .home .gbar .seg { line-height: 32px; }
+/* The month's count would be cut by the cells; the axis and the chart below carry it. */
+html[data-style="midnight"] .home .gbar .seg { font-size: 0; }
+html[data-style="midnight"] .home .gbar .ref.goalline { top: -48px; }
+html[data-style="midnight"] .home .gbar .ref.exp { top: -10px; bottom: -8px; z-index: 1; width: 3px; margin-left: -1.5px; border: 0; border-radius: 2px; background: var(--text); }
+html[data-style="midnight"] .home .gbar .ref.exp span { top: -20px; right: -4px; padding: 3px 9px; border-radius: var(--r-pill); background: var(--text); color: var(--page); font-weight: 600; }
+
+/* Week and month goals: cells and the same mark. */
+html[data-style="midnight"] .xg-bar { position: relative; height: 10px; margin-top: 8px; overflow: visible; background: none; }
+html[data-style="midnight"] .xg-bar::before, html[data-style="midnight"] .xg-bar > span {
+  -webkit-mask-image: repeating-linear-gradient(90deg, #000 0 calc(100% / var(--cells) - 2px), transparent calc(100% / var(--cells) - 2px) calc(100% / var(--cells)));
+  mask-image: repeating-linear-gradient(90deg, #000 0 calc(100% / var(--cells) - 2px), transparent calc(100% / var(--cells) - 2px) calc(100% / var(--cells)));
+}
+html[data-style="midnight"] .xg-bar::before { content: ""; position: absolute; inset: 0; background: var(--track); }
+html[data-style="midnight"] .xg-bar > span { position: relative; width: 100% !important; border-radius: 0; clip-path: inset(0 calc(100% - var(--fill) * 100%) 0 0); }
+html[data-style="midnight"] .xg-bar::after { content: ""; position: absolute; top: -4px; bottom: -4px; left: calc(var(--mark) * 100%); width: 3px; margin-left: -1.5px; border-radius: 2px; background: var(--text); }
+
+/* A short hub column stretches to its neighbour's height. */
+html[data-style="midnight"] .home .home-hub:not(.one) .hub-col > :last-child { flex: 1; }

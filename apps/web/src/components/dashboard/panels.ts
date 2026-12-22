@@ -62,11 +62,12 @@ export const PANEL_BY_ID: ReadonlyMap<string, PanelDef> = new Map(PANELS.map((p)
 
 /**
  * Midnight's own starting layout: the hub panels on, and the panels they replace (the Now playing band, the Finished and
- * Backlog stats, the Up next table) off. Classic keeps `defaultVisible` as it always was.
+ * Backlog stats, the Up next table) off. Continue playing is off too: the hero shows the same game and numbers.
+ * Classic keeps `defaultVisible` as it always was.
  */
 export const MIDNIGHT_VISIBLE: Readonly<Record<string, boolean>> = {
   leftoff: true,
-  continue: true,
+  continue: false,
   rhythm: true,
   kpis: true,
   achievements: true,
@@ -75,6 +76,11 @@ export const MIDNIGHT_VISIBLE: Readonly<Record<string, boolean>> = {
   finished: false,
   backlog: false,
   upnext: false,
+};
+
+/** A look's own starting order: the panels named here come first, the rest follow as in PANELS. */
+export const LOOK_ORDER: Readonly<Partial<Record<Style, readonly string[]>>> = {
+  midnight: ["hero", "leftoff", "suggestions", "nowplaying", "continue", "kpis", "goal", "finished", "backlog", "rhythm", "achievements", "deal"],
 };
 
 /** What each look starts with, over the panels' own `defaultVisible`. A look not listed starts like Classic. */

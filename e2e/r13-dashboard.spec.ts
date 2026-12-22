@@ -11,6 +11,8 @@ test.describe("Midnight dashboard", () => {
   });
 
   test("Continue playing shows the game and its stats", async ({ page }) => {
+    // Off by default since the hero shows the same game; it can still be added.
+    await page.addInitScript(() => localStorage.setItem("gt.dashboard.layout.midnight", JSON.stringify({ order: [], vis: { continue: true, nowplaying: false }, size: {} })));
     await page.goto("/");
     const hero = page.getByRole("region", { name: "Continue playing" }).or(page.locator("section.hc"));
     await expect(hero.first().getByRole("heading", { name: "Continue playing" })).toBeVisible();
