@@ -98,6 +98,9 @@ const fields = {
         .openapi({ description: "How much each thing counts in the Backlog \"What next\" ranking (0 = ignore, 1 = normal, up to 3)." }),
     })
     .openapi({ description: "Backlog page: saved views and the \"What next\" weights." }),
+  dataCheck: z
+    .object({ hidden: z.array(z.string()).openapi({ description: "Keys of the findings marked as fine (see GET /api/data/check). Sending the list replaces it." }) })
+    .openapi({ description: "Check my data." }),
 };
 
 const SettingsModel = z

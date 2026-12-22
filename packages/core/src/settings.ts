@@ -30,7 +30,11 @@ export const DEFAULT_SETTINGS: Settings = {
   goals: {},
   notify: { digestDay: 1, digestHour: 9 },
   backlog: { views: null, whatNext: { priority: 1, length: 1, waiting: 0.5, owned: 1, price: 0.5 } },
+  dataCheck: { hidden: [] },
 };
+
+/** How many findings "Check my data" remembers as fine; past this the oldest is forgotten. */
+export const MAX_HIDDEN_FINDINGS = 2000;
 
 /** Steam wishlist sync mode. Older settings stored a boolean: true meant "auto", false meant "off". */
 export const wishlistSyncSchema = z.preprocess((v) => (v === true ? "auto" : v === false ? "off" : v), z.enum(["ask", "auto", "off"])).default("ask");
@@ -110,6 +114,9 @@ export const settingsSchema = z
           .default({ priority: 1, length: 1, waiting: 0.5, owned: 1, price: 0.5 }),
       })
       .default({ views: null, whatNext: { priority: 1, length: 1, waiting: 0.5, owned: 1, price: 0.5 } }),
+    dataCheck: z
+      .object({ hidden: z.array(z.string().max(80)).max(MAX_HIDDEN_FINDINGS).default([]) })
+      .default({ hidden: [] }),
   })
   .transform((s) => normalizeSettings(s));
 

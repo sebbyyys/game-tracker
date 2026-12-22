@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, Download, ShieldCheck, TriangleAlert, Upload } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { CheckCircle2, Download, ListChecks, ShieldCheck, TriangleAlert, Upload } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import { Dialog } from "../Dialog.tsx";
 import { Icon } from "../ui.tsx";
@@ -140,6 +141,12 @@ export function BackupSection() {
       ) : (
         <p className="muted st-none">{backups.isLoading ? "Loading…" : "No daily backups yet."}</p>
       )}
+      <SRow title="Check my data" help="Lists games with something missing or wrong, such as no length, a likely duplicate or a date in the future.">
+        <Link to="/data-check" className="btn">
+          <Icon icon={ListChecks} />
+          Check my data
+        </Link>
+      </SRow>
 
       <Dialog
         open={file !== null}
