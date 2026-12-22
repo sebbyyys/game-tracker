@@ -87,6 +87,7 @@ function PaletteBody({ onClose, onShortcuts }: { onClose: () => void; onShortcut
       { key: "c-wrapped", group: "Commands", label: "See your year in games (Wrapped)", run: () => void navigate({ to: "/wrapped" }) },
       ...(onShortcuts ? [{ key: "c-keys", group: "Commands", label: "Keyboard shortcuts", hint: "?", run: onShortcuts }] : []),
       { key: "c-activity", group: "Commands", label: "Open the activity log", run: () => void navigate({ to: "/activity" }) },
+      { key: "c-check", group: "Commands", label: "Check my data", run: () => void navigate({ to: "/data-check" }) },
     ];
     if (!needle) return [...sections, ...commands];
     const match = (s: string) => s.toLowerCase().includes(needle);
