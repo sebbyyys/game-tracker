@@ -72,6 +72,8 @@ function numbersNamed(title: string, query: string): boolean {
 
 export interface LogOffers<T> {
   minutes: number;
+  /** From a plain number, so the text may yet be a title: keep offering to add it as a game. */
+  bare: boolean;
   targets: T[];
   /** List them above the games. Off when the whole text also finds a game by name. */
   first: boolean;
@@ -88,5 +90,5 @@ export function logOffers<T extends { title: string; synced: boolean }>(query: s
   if (typed.bare && named) return null;
   const matching = typed.rest ? playing.filter((g) => titleMatches(g.title, typed.rest) && (!typed.bare || numbersNamed(g.title, typed.rest))) : [...playing];
   const targets = [...matching.filter((g) => !g.synced), ...matching.filter((g) => g.synced)].slice(0, typed.rest ? 3 : 5);
-  return targets.length ? { minutes: typed.minutes, targets, first: !named } : null;
+  return targets.length ? { minutes: typed.minutes, bare: typed.bare, targets, first: !named } : null;
 }

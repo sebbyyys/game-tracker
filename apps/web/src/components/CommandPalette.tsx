@@ -139,7 +139,7 @@ function PaletteBody({ onClose, onShortcuts }: { onClose: () => void; onShortcut
       }));
     const exact = (games.data ?? []).some((g) => g.title.toLowerCase() === needle);
     // Nothing by that exact name: offer to add it, with the title already filled in.
-    const addIt: Item[] = exact || log?.first ? [] : [{ key: "c-add-q", group: "Commands", label: `Add “${q.trim()}” as a new game`, icon: Plus, run: () => openAddGame({ query: q.trim() }) }];
+    const addIt: Item[] = exact || (log?.first && !log.bare) ? [] : [{ key: "c-add-q", group: "Commands", label: `Add “${q.trim()}” as a new game`, icon: Plus, run: () => openAddGame({ query: q.trim() }) }];
     const found = extraQ.length >= 2 ? extras : undefined;
     const achItems: Item[] = (found?.achievements ?? []).map((a) => ({ key: `a${a.id}`, group: "Achievements", label: a.name, hint: a.gameTitle, hue: "goal", icon: Trophy, run: () => editGame(a.gameId, "achievements") }));
     const runItems: Item[] = (found?.runs ?? []).map((r) => ({ key: `r${r.playthroughId}`, group: "Runs", label: r.name, hint: r.gameTitle, hue: "play", icon: RunIcon, run: () => editGame(r.gameId, "runs") }));

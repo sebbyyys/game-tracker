@@ -52,10 +52,11 @@ test("titleMatches reads initials, word starts and Roman numerals", () => {
 
 describe("logOffers", () => {
   test("a name picks the game; a time alone offers everything on the go", () => {
-    expect(offers("silksong 45m")).toEqual({ minutes: 45, targets: [SILK], first: true });
+    expect(offers("silksong 45m")).toEqual({ minutes: 45, bare: false, targets: [SILK], first: true });
     expect(names("bg3 1h 20")).toEqual(["Baldur's Gate 3"]);
     expect(names("45m")).toEqual(["Hollow Knight: Silksong", "Baldur's Gate 3", "Fallout 4", "Hades II"]);
     expect(names("silksong 45")).toEqual(["Hollow Knight: Silksong"]);
+    expect(offers("silksong 45")?.bare).toBe(true); // the palette still offers to add it as a game
     expect(names("bg3 45")).toEqual(["Baldur's Gate 3"]);
   });
 
