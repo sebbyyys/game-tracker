@@ -40,7 +40,13 @@ html.dw-morph::view-transition-old(dw-cover), html.dw-morph::view-transition-new
 @media (max-width: 760px) {
   .drawer.dw { --dw-grab: 24px; height: calc(100dvh - var(--s-5) - env(safe-area-inset-top)); border-left: 0; border-top: 1px solid var(--line2); border-radius: 16px 16px 0 0; }
   .dw-grab { display: block; position: absolute; z-index: 6; top: 0; left: 0; right: 56px; height: var(--dw-grab); touch-action: none; cursor: grab; }
+  /* Two heights to rest at (useSheetDrag; 58% is HALF in lib/gestures.ts). A released sheet slides to the nearer one. */
+  .dw-root:not(.dw-ghost) .drawer.dw { transition: translate var(--dur-slow) var(--ease-emph-out), height var(--dur-slow) var(--ease-emph-out), opacity var(--dur-base) var(--ease-linear); }
+  .drawer.dw[data-detent="half"] { height: 58dvh; }
   .dw-grab::before { content: ""; position: absolute; top: 8px; left: calc(50% + 28px); translate: -50% 0; width: 36px; height: 4px; border-radius: 2px; background: var(--line3); }
   .dw-ghost .drawer { animation-name: dw-out-y; }
+}
+@media (max-width: 760px) and (prefers-reduced-motion: reduce) {
+  .dw-root:not(.dw-ghost) .drawer.dw { transition: none; }
 }
 

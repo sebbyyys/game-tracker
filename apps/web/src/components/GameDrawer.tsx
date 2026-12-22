@@ -1,9 +1,10 @@
-import { lazy, Suspense, useEffect, useId, useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { useOpenIn } from "../lib/openGames.ts";
 import { useStyle } from "../lib/theme.ts";
 import { usePhone } from "../lib/use-media.ts";
 import "../styles/drawer.css";
 import { DrawerSkeleton } from "./drawer/Skeleton.tsx";
+import { useSheetDrag } from "./drawer/useSheetDrag.ts";
 
 const loadPanel = () => import("./drawer/DrawerPanel.tsx");
 const DrawerPanel = lazy(loadPanel);
@@ -37,7 +38,7 @@ export function GameDrawer({ gameId, onClose }: { gameId: number; onClose: () =>
   const phone = usePhone();
   const mid = openIn === "middle" && !phone;
   return (
-    <DrawerShell onClose={onClose} mid={mid} game={gameId}>
+    <DrawerShell onClose={onClose} mid={mid} game={gameId} detents>
       {(titleId) => (
         <Suspense fallback={<DrawerSkeleton titleId={titleId} onClose={onClose} />}>
           <DrawerPanel gameId={gameId} onClose={onClose} titleId={titleId} mid={mid} />
@@ -47,8 +48,11 @@ export function GameDrawer({ gameId, onClose }: { gameId: number; onClose: () =>
   );
 }
 
-/** The drawer's frame, shared with the Add game sheet so both open the same way. `children` gets the id the dialog is named by. */
-export function DrawerShell({ onClose, mid = false, game, children }: { onClose: () => void; mid?: boolean; game?: number; children: (titleId: string) => ReactNode }) {
+/**
+ * The drawer's frame, shared with the Add game sheet so both open the same way. `children` gets the id the dialog is named by.
+ * `detents`: the phone sheet also rests at half height (see useSheetDrag).
+ */
+export function DrawerShell({ onClose, mid = false, game, detents = false, children }: { onClose: () => void; mid?: boolean; game?: number; detents?: boolean; children: (titleId: string) => ReactNode }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const ref = useRef<HTMLElement>(null);
   const titleId = useId();
@@ -105,33 +109,13 @@ export function DrawerShell({ onClose, mid = false, game, children }: { onClose:
     else if (!e.shiftKey && active === last) (e.preventDefault(), first.focus());
   };
 
-  // Phone: drag the grab handle down to dismiss.
-  const drag = useRef<{ y: number; dy: number } | null>(null);
-  const down = (e: PointerEvent<HTMLDivElement>) => {
-    e.currentTarget.setPointerCapture(e.pointerId);
-    drag.current = { y: e.clientY, dy: 0 };
-    if (ref.current) ref.current.style.transition = "none";
-  };
-  const move = (e: PointerEvent<HTMLDivElement>) => {
-    const s = drag.current;
-    if (!s || !ref.current) return;
-    s.dy = Math.max(0, e.clientY - s.y);
-    ref.current.style.translate = `0 ${s.dy}px`;
-  };
-  const up = () => {
-    const s = drag.current;
-    drag.current = null;
-    if (!s || !ref.current) return;
-    if (s.dy > 96) return onClose(); // the clone plays the exit from where the finger left it
-    ref.current.style.transition = "";
-    ref.current.style.translate = "";
-  };
+  const sheet = useSheetDrag(ref, { phone: usePhone(), detents, onClose });
 
   return (
     <div ref={rootRef} className={mid ? "dw-root dw-mid" : "dw-root"}>
       <div className="drawer-back" onClick={onClose} aria-hidden="true" />
-      <aside ref={ref} className="drawer dw" data-game={game} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} onKeyDown={trap}>
-        <div className="dw-grab" aria-hidden="true" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} />
+      <aside ref={ref} className="drawer dw" data-game={game} data-detent={sheet.detent} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} onKeyDown={trap} onFocus={sheet.onFocus}>
+        <div className="dw-grab" aria-hidden="true" />
         {children(titleId)}
       </aside>
     </div>

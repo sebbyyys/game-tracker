@@ -44,7 +44,7 @@ export function useRunAction() {
         const m = await request;
         if (rollback) void invalidateData(qc, skip); // settle in the background, the screen is already right
         else await invalidateData(qc, skip);
-        toast(typeof message === "function" ? message(m.result) : message, { activityId: m.activityId, action: action?.(m.result) });
+        toast(typeof message === "function" ? message(m.result) : message, { activityId: m.activityId, thenUndo: m.thenUndo, action: action?.(m.result) });
         return m.result;
       } catch (e) {
         rollback?.();

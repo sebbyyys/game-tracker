@@ -70,4 +70,6 @@ export async function api<T>(path: string, opts: RequestOptions = {}): Promise<T
 export interface Mutation<T> {
   result: T;
   activityId: number;
+  /** For a change made in two calls (start, then log): the earlier activity, undone after this one. */
+  thenUndo?: number[];
 }
