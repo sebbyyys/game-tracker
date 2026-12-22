@@ -92,7 +92,7 @@ export function Shell() {
 
   const current = SECTIONS.find((s) => (s.to === "/" ? path === "/" || path === "" : path.startsWith(s.to)));
   useEffect(() => {
-    const extra = path.startsWith("/wrapped") ? "Wrapped" : path.startsWith("/activity") ? "Activity log" : path.startsWith("/lookup") ? "Lookup" : null;
+    const extra = path.startsWith("/wrapped") ? "Wrapped" : path.startsWith("/activity") ? "Activity log" : path.startsWith("/lookup") ? "Lookup" : path.startsWith("/data-check") ? "Check my data" : null;
     document.title = extra ? `${extra} · Game Tracker` : current && current.to !== "/" ? `${current.label} · Game Tracker` : "Game Tracker";
   }, [current, path]);
 

@@ -42,7 +42,7 @@ export function ComingSoon({ today }: { today: string }) {
               ) : (
                 <>
                   <b>{r.releaseYear ?? "Unknown"}</b>
-                  <span>date not announced</span>
+                  <span>{r.releaseYear === Number(today.slice(0, 4)) ? "exact date unknown" : "date not announced"}</span>
                 </>
               )}
             </div>

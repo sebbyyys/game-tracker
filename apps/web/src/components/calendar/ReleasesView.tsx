@@ -76,7 +76,7 @@ export function ReleasesView() {
             </Panel>
           ))}
           {years.map(({ year, games }) => (
-            <Panel key={year} title={`${year}, date not announced`}>
+            <Panel key={year} title={year === Number(today.slice(0, 4)) ? `${year}, exact date unknown` : `${year}, date not announced`}>
               {list(games)}
             </Panel>
           ))}

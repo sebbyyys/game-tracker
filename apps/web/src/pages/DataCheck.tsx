@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { CheckCircle2, Merge } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { DATA_CHECKS, formatDuration, type DataCheckGame, type DataCheckId, type DataCheckResult, type DataDateKind, type DataFinding, type DataIssue } from "@gt/core";
 import { useEditGame } from "../components/editor/store.ts";
 import { MergeDialog } from "../components/merge/MergeDialog.tsx";
@@ -122,12 +122,6 @@ export function DataCheckPage() {
   const { run, busy } = useRunAction();
   const [merging, setMerging] = useState<DataFinding | null>(null);
   const [showHidden, setShowHidden] = useState(false);
-
-  // After the shell's own title effect, which doesn't know this page.
-  useEffect(() => {
-    const t = setTimeout(() => (document.title = "Check my data · Game Tracker"));
-    return () => clearTimeout(t);
-  }, []);
 
   const mark = (f: DataFinding, fine: boolean) =>
     void run(
