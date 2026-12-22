@@ -29,7 +29,6 @@ Ideas parked for later. Sizes: S (under an hour), M (a few hours), L (a day or m
 - Share card: an image summing up a finished run (M)
 
 ## Completed
-- Gallery view: cover wall by year with score and 100%/Mastered badge, run summary on hover (M)
 - Score distribution and best-of lists per year and genre (S)
 
 ## Wishlist

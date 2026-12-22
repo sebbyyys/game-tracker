@@ -7,7 +7,7 @@ function read(page: string, fallback: ViewMode): ViewMode {
   try {
     const v = localStorage.getItem(keyOf(page));
     // "grid" is what the Completed page stored before the shared view system.
-    return v === "gallery" || v === "grid" ? "gallery" : v === "table" ? "table" : fallback;
+    return v === "gallery" || v === "grid" ? "gallery" : v === "table" || v === "wall" ? v : fallback;
   } catch {
     return fallback;
   }

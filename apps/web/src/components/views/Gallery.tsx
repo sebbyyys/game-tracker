@@ -28,6 +28,15 @@ export interface GalleryConfig<T> {
   minCardWidth?: number;
   /** The game a card is about (data-game-id, for the right-click menu). */
   gameId?: (item: T) => number | undefined;
+  /**
+   * Draws the whole card instead of the art and text block, for a wall of portrait covers: tighter gaps, three columns on
+   * phones and never windowed. `peek` is true while the card is hovered or focused. Plain content only, as above.
+   */
+  cover?: (item: T, peek: boolean) => ReactNode;
+  /** Accessible name of a card, when its content does not read well as one. */
+  name?: (item: T) => string;
+  /** Id of an element with more about the card, read after its name. */
+  describedBy?: (item: T) => string | undefined;
 }
 
 export interface GalleryProps<T> extends GalleryConfig<T> {
@@ -81,6 +90,9 @@ const Card = memo(function Card<T>({ item, id, index, size, isSel, isActive, cfg
   const facts = cfg.facts?.(item);
   const actions = cfg.actions?.(item);
   const extra = cfg.className?.(item);
+  const [hover, setHover] = useState(false);
+  const [focus, setFocus] = useState(false);
+  const peekable = cfg.cover != null;
   return (
     <div role="listitem" aria-setsize={size} aria-posinset={index + 1} data-id={id} data-game-id={cfg.gameId?.(item)} className={`gl-card${isSel ? " is-sel" : ""}${extra ? ` ${extra}` : ""}`}>
       <button
@@ -88,31 +100,45 @@ const Card = memo(function Card<T>({ item, id, index, size, isSel, isActive, cfg
         className="gl-open"
         data-index={index}
         tabIndex={isActive ? 0 : -1}
+        aria-label={cfg.name?.(item)}
+        aria-describedby={cfg.describedBy?.(item)}
         onClick={() => onOpen(item)}
         onFocus={() => {
           onActive(index);
+          if (peekable) setFocus(true);
           if (warm) preloadGameDrawer();
         }}
-        onPointerEnter={warm ? preloadGameDrawer : undefined}
+        onBlur={peekable ? () => setFocus(false) : undefined}
+        onPointerEnter={(e) => {
+          if (peekable && e.pointerType === "mouse") setHover(true);
+          if (warm) preloadGameDrawer();
+        }}
+        onPointerLeave={peekable ? () => setHover(false) : undefined}
       >
-        <span className="gl-art">
-          <GameArt game={cfg.art(item)} variant="card" style={{ width: "100%" }} />
-          {cfg.overlay ? <span className="gl-over">{cfg.overlay(item)}</span> : null}
-          {accent ? (
-            <i className="gl-accent" style={{ background: accent }} title={accentLabel}>
-              {accentLabel ? <span className="vh">{accentLabel}</span> : null}
-            </i>
-          ) : null}
-        </span>
-        <span className="gl-meta">
-          <span className="gl-t">
-            <span className="t" title={title}>
-              {title}
+        {cfg.cover ? (
+          cfg.cover(item, hover || focus)
+        ) : (
+          <>
+            <span className="gl-art">
+              <GameArt game={cfg.art(item)} variant="card" style={{ width: "100%" }} />
+              {cfg.overlay ? <span className="gl-over">{cfg.overlay(item)}</span> : null}
+              {accent ? (
+                <i className="gl-accent" style={{ background: accent }} title={accentLabel}>
+                  {accentLabel ? <span className="vh">{accentLabel}</span> : null}
+                </i>
+              ) : null}
             </span>
-            {cfg.badges?.(item)}
-          </span>
-          {facts ? <span className="gl-f">{facts}</span> : null}
-        </span>
+            <span className="gl-meta">
+              <span className="gl-t">
+                <span className="t" title={title}>
+                  {title}
+                </span>
+                {cfg.badges?.(item)}
+              </span>
+              {facts ? <span className="gl-f">{facts}</span> : null}
+            </span>
+          </>
+        )}
       </button>
       {selectable ? <input type="checkbox" className="cb gl-chk" tabIndex={-1} checked={isSel} onChange={() => onToggle(id)} aria-label={`Select ${title}`} /> : null}
       {actions ? <span className="gl-act">{actions}</span> : null}
@@ -120,7 +146,13 @@ const Card = memo(function Card<T>({ item, id, index, size, isSel, isActive, cfg
   );
 }) as <T>(p: CardProps<T>) => ReactNode;
 
-function SkeletonCard() {
+function SkeletonCard({ cover }: { cover: boolean }) {
+  if (cover)
+    return (
+      <div className="gl-card skc" aria-hidden="true">
+        <span className="skel gl-skcover" />
+      </div>
+    );
   return (
     <div className="gl-card skc" aria-hidden="true">
       <span className="gl-art">
@@ -155,7 +187,8 @@ export function Gallery<T>({
   ...cfgParts
 }: GalleryProps<T>) {
   const phone = usePhone();
-  const gap = phone ? 12 : 16;
+  const wall = cfgParts.cover != null;
+  const gap = wall ? (phone ? 8 : 10) : phone ? 12 : 16;
   const self = scroll === "self";
   const hostRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -164,13 +197,13 @@ export function Gallery<T>({
   const [active, setActive] = useState(0);
 
   // The same math as `repeat(auto-fill, minmax(min, 1fr))`, so the first measured layout matches the CSS fallback.
-  const cols = phone ? 2 : Math.max(1, Math.floor((width + gap) / (minCardWidth + gap)));
+  const cols = phone ? (wall ? 3 : 2) : Math.max(1, Math.floor((width + gap) / (minCardWidth + gap)));
   const cardW = width > 0 ? (width - gap * (cols - 1)) / cols : 0;
   const cardH = Math.round(cardW * ART_RATIO) + META_H;
   const rowH = cardH + gap;
   const n = loading ? skeletonCount : items.length;
   const rowCount = Math.ceil(n / cols);
-  const windowed = !loading && width > 0 && items.length > WINDOW_ABOVE;
+  const windowed = !wall && !loading && width > 0 && items.length > WINDOW_ABOVE;
 
   useLayoutEffect(() => {
     const el = hostRef.current;
@@ -215,9 +248,9 @@ export function Gallery<T>({
   const open = useCallback((item: T) => latest.current.onOpen?.(item), []);
   const toggle = useCallback((id: number | string) => latest.current.onToggle?.(id), []);
   const cfg = useMemo<GalleryConfig<T>>(
-    () => ({ art: cfgParts.art, title: cfgParts.title, overlay: cfgParts.overlay, badges: cfgParts.badges, facts: cfgParts.facts, accent: cfgParts.accent, accentLabel: cfgParts.accentLabel, actions: cfgParts.actions, className: cfgParts.className, gameId: cfgParts.gameId }),
+    () => ({ art: cfgParts.art, title: cfgParts.title, overlay: cfgParts.overlay, badges: cfgParts.badges, facts: cfgParts.facts, accent: cfgParts.accent, accentLabel: cfgParts.accentLabel, actions: cfgParts.actions, className: cfgParts.className, gameId: cfgParts.gameId, cover: cfgParts.cover, name: cfgParts.name, describedBy: cfgParts.describedBy }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [cfgParts.art, cfgParts.title, cfgParts.overlay, cfgParts.badges, cfgParts.facts, cfgParts.accent, cfgParts.accentLabel, cfgParts.actions, cfgParts.className, cfgParts.gameId],
+    [cfgParts.art, cfgParts.title, cfgParts.overlay, cfgParts.badges, cfgParts.facts, cfgParts.accent, cfgParts.accentLabel, cfgParts.actions, cfgParts.className, cfgParts.gameId, cfgParts.cover, cfgParts.name, cfgParts.describedBy],
   );
 
   const focusIndex = (i: number) => {
@@ -273,7 +306,7 @@ export function Gallery<T>({
       body = Array.from({ length: rowCount }, (_, r) => (
         <div role="none" className="gl-row" key={r} style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
           {Array.from({ length: Math.min(cols, n - r * cols) }, (_, c) => (
-            <SkeletonCard key={c} />
+            <SkeletonCard key={c} cover={wall} />
           ))}
         </div>
       ));
@@ -304,7 +337,7 @@ export function Gallery<T>({
       role="list"
       aria-label={label}
       aria-busy={loading || undefined}
-      className={`gl${windowed ? " gl-virt" : ""}${selectedIds && selectedIds.size > 0 ? " any-sel" : ""}`}
+      className={`gl${wall ? " gl-wall" : ""}${windowed ? " gl-virt" : ""}${selectedIds && selectedIds.size > 0 ? " any-sel" : ""}`}
       style={{ ["--gl-gap" as string]: `${gap}px`, ...(windowed ? { height: Math.max(0, virt.getTotalSize() - gap) } : null) }}
       onKeyDown={onKeyDown}
       onKeyUp={onKeyUp}
