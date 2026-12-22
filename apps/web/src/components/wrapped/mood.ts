@@ -5,6 +5,8 @@ import type { ArtGame } from "../GameArt.tsx";
 export interface Mood {
   mood: string;
   deep: string;
+  /** The cover's own average colour, not nudged: grey stays grey (lib/room.ts reads it). */
+  base: string;
 }
 
 /** The big cover for backgrounds: hero art when there is some, else the header. Null when the game has no art. */
@@ -52,8 +54,11 @@ export function sampleMood(g: ArtGame): Promise<Mood | null> {
         }
         const n = px.length / 4;
         const [h, s0] = w > 0 ? toHsl(r / w, gg / w, b / w) : toHsl(r2 / n, g2 / n, b2 / n);
+        // A few coloured pixels on a grey cover don't make it colourful: below a 4% weight, use the plain average.
+        const avg = w > n * 0.04 ? [r / w, gg / w, b / w] : [r2 / n, g2 / n, b2 / n];
+        const base = `#${avg.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")}`;
         const s = Math.round(Math.min(0.85, Math.max(0.5, s0)) * 100);
-        resolve({ mood: `hsl(${Math.round(h)} ${s}% 58%)`, deep: `hsl(${Math.round(h)} ${s}% 20%)` });
+        resolve({ mood: `hsl(${Math.round(h)} ${s}% 58%)`, deep: `hsl(${Math.round(h)} ${s}% 20%)`, base });
       } catch {
         resolve(null);
       }

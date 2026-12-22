@@ -1,10 +1,10 @@
 import { useCallback, useMemo, useState } from "react";
-import type { Style } from "../../lib/theme.ts";
-import { MIDNIGHT_VISIBLE, PANELS, PANEL_BY_ID, type PanelDef } from "./panels.ts";
+import type { Style } from "../../lib/looks.ts";
+import { LOOK_VISIBLE, PANELS, PANEL_BY_ID, type PanelDef } from "./panels.ts";
 
 export const LAYOUT_KEY = "gt.dashboard.layout";
-/** Each style keeps its own arrangement, so switching style never scrambles the other one. Classic keeps the original key. */
-export const layoutKey = (style: Style = "classic") => (style === "midnight" ? `${LAYOUT_KEY}.midnight` : LAYOUT_KEY);
+/** Each look keeps its own arrangement, so switching never scrambles another one. Classic keeps the original key. */
+export const layoutKey = (style: Style = "classic") => (style === "classic" ? LAYOUT_KEY : `${LAYOUT_KEY}.${style}`);
 
 /** order: every known panel id once. vis: explicit show/hide choices; a panel with no choice follows its default. */
 export interface Layout {
@@ -21,7 +21,7 @@ export const SIZE_LABEL: Record<PanelSize, string> = { s: "Small", m: "Medium", 
 
 export const defaultLayout = (defs: readonly PanelDef[] = PANELS, style: Style = "classic"): Layout => ({
   order: defs.map((p) => p.id),
-  vis: style === "midnight" ? Object.fromEntries(Object.entries(MIDNIGHT_VISIBLE).filter(([id]) => defs.some((p) => p.id === id))) : {},
+  vis: Object.fromEntries(Object.entries(LOOK_VISIBLE[style] ?? {}).filter(([id]) => defs.some((p) => p.id === id))),
   size: {},
 });
 

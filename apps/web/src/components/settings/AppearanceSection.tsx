@@ -1,13 +1,10 @@
 import { useState } from "react";
 import { DEFAULT_ACCENT, PRESETS, parseHex, type AccentPrefs } from "../../lib/accent.ts";
-import { setAccentPrefs, setStyle, setTheme, useAccentPrefs, useStyle, useTheme, type Style, type Theme } from "../../lib/theme.ts";
+import { LOOKS } from "../../lib/looks.ts";
+import { setLookPrefs, setStyle, setTheme, useLookPrefs, useStyle, useTheme, type Theme } from "../../lib/theme.ts";
 import "../../styles/accent.css";
 import { Section, SRow } from "./common.tsx";
 
-const STYLES: [Style, string][] = [
-  ["midnight", "Midnight"],
-  ["classic", "Classic"],
-];
 const THEMES: [Theme, string][] = [
   ["dark", "Dark"],
   ["light", "Light"],
@@ -51,17 +48,17 @@ function ColourField({ label, value, fallback, onChange }: { label: string; valu
 export function AppearanceSection() {
   const style = useStyle();
   const theme = useTheme();
-  const prefs = useAccentPrefs();
-  const set = (patch: Partial<Record<keyof AccentPrefs, string | undefined>>) => setAccentPrefs({ ...prefs, ...patch });
+  const prefs = useLookPrefs("midnight");
+  const set = (patch: Partial<Record<keyof AccentPrefs, string | undefined>>) => setLookPrefs("midnight", { ...prefs, ...patch });
   const current = prefs.accent ?? DEFAULT_ACCENT;
   const hasAny = Object.keys(prefs).length > 0;
   return (
     <Section id="appearance" title="Appearance">
       <SRow title="Style" help="Midnight is the look with rounder panels and a colour you can change. Classic is the original look.">
         <div className="seg-ctl" role="group" aria-label="Style">
-          {STYLES.map(([v, label]) => (
-            <button key={v} type="button" aria-pressed={style === v} onClick={() => setStyle(v)}>
-              {label}
+          {LOOKS.map((l) => (
+            <button key={l.id} type="button" aria-pressed={style === l.id} onClick={() => setStyle(l.id)}>
+              {l.label}
             </button>
           ))}
         </div>
@@ -111,7 +108,7 @@ export function AppearanceSection() {
               </div>
             </details>
             <div>
-              <button type="button" className="btn sm" disabled={!hasAny} onClick={() => setAccentPrefs({})}>
+              <button type="button" className="btn sm" disabled={!hasAny} onClick={() => setLookPrefs("midnight", {})}>
                 Reset all to Midnight defaults
               </button>
             </div>
