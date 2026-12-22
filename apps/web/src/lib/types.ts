@@ -101,6 +101,8 @@ export interface GameDetail {
   playthroughs: (Playthrough & { sessions: PlaySession[] })[];
   completions: Completion[];
   achievements: Achievement[];
+  /** Automatic lookups for a newly added game are still under way. */
+  lookingUp?: boolean;
 }
 
 export interface BacklogView {

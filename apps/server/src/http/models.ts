@@ -194,6 +194,7 @@ export const GameDetailModel = z
     playthroughs: z.array(PlaythroughModel.extend({ sessions: z.array(PlaySessionModel) })),
     completions: z.array(CompletionModel),
     achievements: z.array(AchievementModel),
+    lookingUp: z.boolean().openapi({ description: "True for about two minutes after the game was added while art, details or Linux ratings are still on their way. Poll until false." }),
   })
   .openapi("GameDetail");
 

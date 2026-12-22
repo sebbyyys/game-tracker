@@ -219,6 +219,8 @@ export interface Settings {
   /** Start years of each era, ascending, e.g. [1980, 1990, ...]. */
   releaseEras: number[];
   platforms: string[];
+  /** The platform every newly added game gets (one of `platforms`); null = none. */
+  defaultPlatform: string | null;
   /** Wishlist price tracking. */
   prices: PriceSettings;
   /** Automatic game details. */

@@ -70,6 +70,19 @@ async function setup(f: Fake, steamId = "me") {
 }
 
 describe("Steam import", () => {
+  it("gives added games your default platform unless the import names one", async () => {
+    const t = await setup({ requests: [] });
+    await t.api("/api/settings", { method: "PUT", json: { defaultPlatform: "Linux" } });
+    const apply = async (add: number[], extra: object) => {
+      const job = await t.steam!.previewNow();
+      expect((await t.api("/api/import/steam/apply", { method: "POST", json: { previewId: job.id, add, ...extra } })).status).toBe(200);
+    };
+    await apply([504230], {});
+    await apply([620], { platform: "Windows" });
+    const list: { title: string; platform: string | null }[] = await body(await t.api("/api/games"));
+    expect(Object.fromEntries(list.map((g) => [g.title, g.platform]))).toEqual({ Celeste: "Linux", "Portal 2": "Windows" });
+  });
+
   it("previews library and achievements, then applies what you pick as one undoable change", async () => {
     const f: Fake = { requests: [] };
     const t = await setup(f);

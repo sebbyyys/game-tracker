@@ -96,14 +96,16 @@ export function SourceFacts({ d, children }: { d: DrawerData; children?: React.R
         </button>
         {g.steamAppId != null ? (
           <button type="button" className="btn" disabled={busy != null} onClick={() => void compat()}>
-            Check again
+            Check Linux again
           </button>
         ) : null}
         <button type="button" className="btn" disabled={busy != null} onClick={() => void art()}>
           Refresh art
         </button>
       </div>
-      <p className="dw-note">Fill in details adds a missing year, genre and lengths from outside sources. It never changes what you have entered.</p>
+      <p className="dw-note">
+        {d.detail.lookingUp ? "Looking up details…" : "Fill in details adds a missing year, genre and lengths from outside sources. It never changes what you have entered."}
+      </p>
     </section>
   );
 }

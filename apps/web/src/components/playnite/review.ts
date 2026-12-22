@@ -69,7 +69,14 @@ export const defaultSelection = (rows: PlayniteRow[]): Set<string> => new Set(ro
 
 export const platformFor = (r: PlayniteRow, mode: PlatformMode): string | null => (mode === "suggested" ? r.platform : mode || null);
 
-export function applyBody(rows: PlayniteRow[], selected: Set<string>, actions: Map<string, PlayniteAction>, mode: PlatformMode) {
+/** The platform sent for a row. A default platform never fills a game you already have; a new game with none in the file gets it. */
+function sentPlatform(r: PlayniteRow, mode: PlatformMode, preferred: string | null): string | null {
+  if (preferred && r.match && mode === preferred) return r.platform;
+  if (preferred && !r.match && mode === "suggested") return r.platform ?? preferred;
+  return platformFor(r, mode);
+}
+
+export function applyBody(rows: PlayniteRow[], selected: Set<string>, actions: Map<string, PlayniteAction>, mode: PlatformMode, preferred: string | null = null) {
   return {
     rows: rows
       .filter((r) => selected.has(r.key) && pickable(r))
@@ -78,7 +85,7 @@ export function applyBody(rows: PlayniteRow[], selected: Set<string>, actions: M
         steamAppId: r.steamAppId,
         playtimeMin: r.playtimeMin,
         action: r.match ? ("backlog" as const) : (actions.get(r.key) ?? "backlog"),
-        platform: platformFor(r, mode),
+        platform: sentPlatform(r, mode, preferred),
         releaseYear: r.releaseYear,
         completedOn: r.lastActivity,
       })),

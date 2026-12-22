@@ -3,6 +3,7 @@ import { GAME_TYPES, ORIGINS, PRIORITIES, RECOMMEND, RUN_RESULTS, STATUSES, TARG
 import { sourceOf, type AppEnv } from "../http/context.ts";
 import { CompatBusyError, compatFor } from "../enrich/compat.ts";
 import { DetailsBusyError, detailsFor } from "../enrich/details.ts";
+import { lookingUp } from "../enrich/looking.ts";
 import {
   CompleteResultModel,
   CompletionModel,
@@ -397,7 +398,11 @@ export function registerGamesRoutes(app: OpenAPIHono<AppEnv>) {
       request: { params: IdParam },
       responses: { 200: json(GameDetailModel), ...errs },
     }),
-    async (c) => c.json(await getGame(c.get("deps").db, c.req.valid("param").id), 200),
+    async (c) => {
+      const { db, enricher } = c.get("deps");
+      const detail = await getGame(db, c.req.valid("param").id);
+      return c.json({ ...detail, lookingUp: await lookingUp(db, detail.game, enricher) }, 200);
+    },
   );
 
   app.openapi(

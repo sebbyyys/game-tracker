@@ -1,5 +1,6 @@
 /**
- * Automatic game details: release year and date, genre, type (DLC), IGDB and Steam ids, lengths and platform.
+ * Automatic game details: release year and date, genre, type (DLC), IGDB and Steam ids, lengths and platform
+ * (for a Steam game with none: your default platform, else the one most of your Steam games are on).
  *
  * Rules:
  *  - only empty fields are filled; a value you (or the sheet) set is never overwritten;
@@ -7,6 +8,7 @@
  *    appdetails API (keyless, only for games with a Steam app). HowLongToBeat is never contacted;
  *  - a game that changed gets one undoable activity ("details.fill"); the lookup time itself is not an activity;
  *  - transient trouble (429, 5xx, timeouts) stops the run and leaves that game's lookup time untouched.
+ * It is kicked after changes and by the art lookup, and in turn kicks the Linux compatibility lookup (see pace.ts).
  */
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { todayIn, type Game } from "@gt/core";
@@ -19,6 +21,7 @@ import { getSettings } from "../services/settings.ts";
 import { AuthError, TransientError } from "../wishlist/http.ts";
 import { isDlcType, type IgdbClient, type IgdbGame, type IgdbRichGame } from "../wishlist/igdb.ts";
 import { expandAbbreviations, pickBest, plainQuery } from "./match.ts";
+import { Pace } from "./pace.ts";
 import { HttpClient, RateLimitedError, type FetchLike } from "./sources.ts";
 
 const DAY_MS = 86_400_000;
@@ -89,8 +92,11 @@ export interface DetailsOptions {
   now?: () => Date;
   timeZone?: string;
   log?: (msg: string) => void;
+  /** Called when there may be a Steam game for the compatibility lookup: after every run, and after a single fill. */
+  onSteamGame?: () => void;
   /** Test hooks: timer lengths in ms. */
   kickDelayMs?: number;
+  restMs?: number;
 }
 
 /** Thrown by fillOne when lookups are off. */
@@ -248,15 +254,16 @@ export class DetailsFiller {
   private igdbBroken = false;
   private http: HttpClient;
   private opts: DetailsOptions;
-  private running = false;
+  private pace: Pace;
   private lastRun: RunSummary | null = null;
-  private timers: { first?: NodeJS.Timeout; every?: NodeJS.Timeout; kick?: NodeJS.Timeout } = {};
+  private timers: { first?: NodeJS.Timeout; every?: NodeJS.Timeout } = {};
 
   constructor(db: Db, opts: DetailsOptions = {}) {
     this.db = db;
     this.opts = opts;
     this.igdb = opts.igdb ?? null;
     this.http = new HttpClient(opts.fetch, opts.gaps);
+    this.pace = new Pace({ run: () => this.run(), kickMs: opts.kickDelayMs ?? KICK_DELAY_MS, restMs: opts.restMs ?? CONTINUE_DELAY_MS, cap: MAX_PER_RUN });
   }
 
   get enabled(): boolean {
@@ -418,10 +425,11 @@ export class DetailsFiller {
       throw e;
     }
     const checkedAt = this.now();
-    return this.db.transaction(async (tx) => {
+    const done = await this.db.transaction(async (tx) => {
       const [row] = await tx.select().from(games).where(eq(games.id, gameId)).for("update");
       if (!row || row.deletedAt) throw new NotFoundError("That game doesn't exist.");
-      const platform = blank(row.platform) && (row.steamAppId != null || f.steamAppId != null) ? await this.commonPlatform(tx) : null;
+      const wantsPlatform = blank(row.platform) && (row.steamAppId != null || f.steamAppId != null);
+      const platform = wantsPlatform ? ((await getSettings(tx)).defaultPlatform ?? (await this.commonPlatform(tx))) : null;
       const changes = planFill(row, f, platform, opts.manual);
       const filled = Object.keys(changes);
       // Steam store extras are server-kept facts: refreshed every time, not undoable, never an activity.
@@ -454,6 +462,8 @@ export class DetailsFiller {
       const [after] = await tx.select().from(games).where(eq(games.id, gameId));
       return { result: toGame(after!), activityId, filled };
     });
+    if (done.result.steamAppId != null && done.result.compatCheckedAt == null) this.opts.onSteamGame?.();
+    return done;
   }
 
   // --- a run over the games that are due ---------------------------------------------------------------------
@@ -487,15 +497,21 @@ export class DetailsFiller {
 
   async run(): Promise<RunSummary> {
     const out: RunSummary = { at: this.now().toISOString(), checked: 0, filled: 0, stoppedBecause: null };
-    if (this.running) return { ...out, stoppedBecause: "A lookup is already running." };
     if (!this.enabled) return { ...out, stoppedBecause: "Lookups are off (ENRICH=off)." };
-    this.running = true;
-    let hitCap = false;
+    const cap = this.pace.begin();
+    if (!cap) {
+      this.opts.onSteamGame?.(); // compatibility has its own sources; it need not wait for ours
+      return { ...out, stoppedBecause: "A lookup is already running, or the next one is waiting its turn." };
+    }
+    let tried = 0;
+    let more = false;
+    let busy = false;
     try {
       if (!(await getSettings(this.db)).details.autoFill) return { ...out, stoppedBecause: "Automatic details are off in Settings." };
-      const ids = await this.due();
-      hitCap = ids.length >= MAX_PER_RUN;
-      for (const id of ids) {
+      const ids = await this.due(cap + 1);
+      more = ids.length > cap;
+      for (const id of ids.slice(0, cap)) {
+        tried++;
         try {
           const r = await this.fillOne(id, "system");
           out.checked++;
@@ -503,7 +519,7 @@ export class DetailsFiller {
         } catch (e) {
           if (e instanceof DetailsBusyError) {
             out.stoppedBecause = "A source is busy; the rest will be looked up on the next run.";
-            hitCap = false;
+            busy = true;
             break;
           }
           if (e instanceof NotFoundError) continue; // deleted while we were running
@@ -512,31 +528,21 @@ export class DetailsFiller {
       }
     } catch (e) {
       out.stoppedBecause = `Details lookup failed: ${(e as Error).message}`;
-      hitCap = false;
+      more = false;
     } finally {
-      this.running = false;
+      this.pace.end({ tried, more, busy });
       this.lastRun = out;
+      this.opts.onSteamGame?.();
     }
     if (out.filled || out.stoppedBecause) {
       this.opts.log?.(`Game details: looked up ${out.checked}, filled ${out.filled}${out.stoppedBecause ? `. Stopped: ${out.stoppedBecause}` : ""}`);
     }
-    if (hitCap) this.schedule(CONTINUE_DELAY_MS);
     return out;
   }
 
-  private schedule(ms: number) {
-    if (this.timers.kick) return;
-    this.timers.kick = setTimeout(() => {
-      this.timers.kick = undefined;
-      void this.run().catch((e) => this.opts.log?.(`Game details failed: ${(e as Error).message}`));
-    }, ms);
-    this.timers.kick.unref();
-  }
-
-  /** A change may have added games: look soon (debounced). */
+  /** A change may have added games, or the art lookup finished one: look soon (debounced). */
   kick(): void {
-    if (!this.enabled) return;
-    this.schedule(this.opts.kickDelayMs ?? KICK_DELAY_MS);
+    if (this.enabled) this.pace.kick();
   }
 
   /** First run a minute after start, then every 6 hours. */
@@ -554,8 +560,7 @@ export class DetailsFiller {
   stop() {
     clearTimeout(this.timers.first);
     clearInterval(this.timers.every);
-    clearTimeout(this.timers.kick);
-    this.timers.kick = undefined;
+    this.pace.stop();
   }
 }
 
