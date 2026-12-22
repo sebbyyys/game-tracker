@@ -1,4 +1,4 @@
-/** Pure helpers for the Playnite import review: filtering, default selection and the apply body. */
+/** Pure helpers for the game library import review: filtering, default selection and the apply body. */
 export type PlayniteAction = "backlog" | "playing" | "completed";
 
 export interface PlayniteRow {
@@ -64,7 +64,7 @@ export function filterRows(rows: PlayniteRow[], f: Filters): PlayniteRow[] {
     .sort((a, b) => a.title.localeCompare(b.title));
 }
 
-/** New games that aren't hidden in Playnite, plus tracked games with something to fill in. */
+/** New games that aren't hidden in the file, plus tracked games with something to fill in. */
 export const defaultSelection = (rows: PlayniteRow[]): Set<string> => new Set(rows.filter((r) => pickable(r) && !(r.hidden && isNew(r))).map((r) => r.key));
 
 export const platformFor = (r: PlayniteRow, mode: PlatformMode): string | null => (mode === "suggested" ? r.platform : mode || null);

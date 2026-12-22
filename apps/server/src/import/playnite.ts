@@ -356,7 +356,7 @@ export async function applyPlaynite(db: Db, rows: PlayniteApplyRow[], today: str
       out.filled && `filled in ${out.filled}`,
     ].filter(Boolean);
     // Nothing changed (the file was imported before): no activity, so there is nothing to undo.
-    const activityId = undo.length === 0 ? null : await record(tx, { action: "playnite.import", summary: `Playnite import: ${parts.join(", ")}`, undo, source });
+    const activityId = undo.length === 0 ? null : await record(tx, { action: "playnite.import", summary: `Library import: ${parts.join(", ")}`, undo, source });
     return { result: out, activityId };
   });
 }

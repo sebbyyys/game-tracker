@@ -17,11 +17,30 @@
 .ts-card h4 { font-size: var(--fs-ui); font-weight: 600; margin: 0; }
 .ts-card p { color: var(--text2); font-size: var(--fs-sm); margin: 0; text-wrap: pretty; }
 .ts-code { min-width: 0; border-radius: var(--r-ctl, 8px); background: var(--inset); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
+/* The two-step code input in profile.css has the same class name; a command reads left to right, unspaced. */
+div.ts-code { text-align: left; letter-spacing: normal; }
 .ts-code-h > span { flex: 1; min-width: 0; }
 .ts-code-h .btn { flex: none; width: auto; }
 .ts-code-h { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); padding: var(--s-2) var(--s-3); font-size: var(--fs-sm); color: var(--text2); border-bottom: 1px solid var(--line); }
 .ts-code pre { margin: 0; padding: var(--s-3); max-height: 220px; overflow: auto; font-size: var(--fs-xs); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 .ts-code code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: none; padding: 0; }
+
+.ts-wide { grid-column: 1 / -1; }
+.ts-inline { color: var(--text); text-decoration: underline; text-underline-offset: 2px; }
+
+/* "Time comes from": which one source adds time to a game. */
+.ts-choice > .ts-from { flex: none; width: min(280px, 100%); }
+.ts-sees { list-style: none; margin: var(--s-1) 0 0; padding: 0; color: var(--text2); font-size: var(--fs-sm); max-width: 72ch; }
+.ts-sees b { font-weight: 600; }
+.ts-game { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-2); margin: var(--s-3) 0; min-width: 0; }
+.ts-game-l { font-size: var(--fs-sm); color: var(--text2); }
+.ts-game-note { margin: 0; color: var(--text2); font-size: var(--fs-sm); }
+.ts-game .ts-sees { margin-top: 0; }
+.ts-ask { border: 0; margin: 0; padding: 0; min-width: 0; display: flex; flex-direction: column; gap: var(--s-2); }
+.ts-ask-o { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-3); min-height: var(--hit); border: 1px solid var(--line); border-radius: var(--r-ctl, 8px); cursor: pointer; }
+.ts-ask-o span { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: var(--fs-ui); overflow-wrap: anywhere; }
+.ts-ask-o b { font-weight: 600; }
+.ts-ask-o small { color: var(--text2); font-size: var(--fs-sm); }
 
 .timer-clock { font-variant-numeric: normal; }
 .btn.timer-on { box-shadow: inset 0 0 0 1px var(--h-play); }
@@ -37,6 +56,8 @@
   .ts-item { flex-wrap: wrap; }
   .ts-link { grid-template-columns: minmax(0, 1fr) auto; }
   .ts-link .ts-item-t, .ts-link .ts-pick { grid-column: 1 / -1; }
+  .ts-choice .ts-item-t { flex-basis: 100%; }
+  .ts-choice > .ts-from { width: 100%; }
 }
 .btn.ts-sm { --btn-h: 28px; padding: 0 10px; font-size: var(--fs-sm); }
 @media (max-width: 900px) { .btn.ts-sm { --btn-h: 36px; } }
