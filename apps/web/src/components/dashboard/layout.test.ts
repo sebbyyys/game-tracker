@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import { defaultLayout, isVisible, layoutKey, moveShown, moveTarget, moveTo, parseLayout, setShown, setSize, sizeOf } from "./layout.ts";
 import { PANELS } from "./panels.ts";
 
+/** Classic's panels: all but the ones only some look has. */
+const CLASSIC = PANELS.filter((p) => !p.only);
+
 describe("dashboard layout", () => {
   it("defaults to the built-in arrangement with optional charts hidden", () => {
     const l = defaultLayout();
@@ -13,15 +16,15 @@ describe("dashboard layout", () => {
     expect(parseLayout("{nope")).toEqual(defaultLayout());
     expect(parseLayout("42")).toEqual(defaultLayout());
     const l = parseLayout(JSON.stringify({ order: ["x", "facts", "facts", 3], vis: { x: true, facts: "no", goal: false } }));
-    expect(l.order).toHaveLength(PANELS.length);
-    expect(new Set(l.order).size).toBe(PANELS.length);
+    expect(l.order).toHaveLength(CLASSIC.length);
+    expect(new Set(l.order).size).toBe(CLASSIC.length);
     expect(l.vis).toEqual({ goal: false });
   });
   it("puts panels the save has not seen at their default spot", () => {
     const saved = JSON.stringify({ order: ["facts", "upnext"], vis: {} });
     const l = parseLayout(saved);
     expect(l.order.indexOf("hoursweek")).toBe(l.order.indexOf("facts") + 1);
-    expect(l.order).toHaveLength(PANELS.length);
+    expect(l.order).toHaveLength(CLASSIC.length);
   });
   it("moves past hidden panels and stops at the ends", () => {
     let l = setShown(defaultLayout(), "nowplaying", false);
@@ -91,6 +94,12 @@ describe("dashboard layout per style", () => {
     expect(l.order.indexOf("leftoff")).toBe(l.order.indexOf("hero") + 1);
     expect(isVisible(l, "leftoff")).toBe(false);
     expect(l.vis).toEqual({ goal: false });
+  });
+  it("starts Lamplight in its own order, with its own panels, which no other look lists", () => {
+    const l = defaultLayout(PANELS, "lamplight");
+    expect(l.order.filter((id) => isVisible(l, id))).toEqual(["hero", "leftoff", "suggestions", "goal", "sessions", "picks", "latest", "recent"]);
+    expect(l.order).toHaveLength(PANELS.length);
+    expect(parseLayout(JSON.stringify({ order: ["picks", "hero"] }), PANELS).order).not.toContain("picks");
   });
   it("moves a hub panel only within its own column", () => {
     const l = defaultLayout(PANELS, "midnight");

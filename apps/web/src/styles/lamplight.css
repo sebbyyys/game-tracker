@@ -61,6 +61,18 @@ html[data-style="lamplight"][data-theme="light"] {
   --glow-a: 11%; --glow-b: 6%;
 }
 
+/* The room's colours are typed so a change of game can fade between them (components/RoomLight.tsx). */
+@property --room { syntax: "<color>"; inherits: true; initial-value: #150A02; }
+@property --sleeve { syntax: "<color>"; inherits: true; initial-value: #231609; }
+@property --raise { syntax: "<color>"; inherits: true; initial-value: #332313; }
+@property --room-line { syntax: "<color>"; inherits: true; initial-value: #463525; }
+@property --lamp { syntax: "<color>"; inherits: true; initial-value: #EFBA87; }
+@property --solid { syntax: "<color>"; inherits: true; initial-value: #F9C491; }
+@property --room-track { syntax: "<color>"; inherits: true; initial-value: #493A2C; }
+@media (prefers-reduced-motion: no-preference) {
+  html[data-style="lamplight"].lamp-fade { transition: --room .7s ease, --sleeve .7s ease, --raise .7s ease, --room-line .7s ease, --lamp .7s ease, --solid .7s ease, --room-track .7s ease; }
+}
+
 /* ── The room light: a soft wash of the game's colour behind everything. Full, soft or off (data-glow). ── */
 html[data-style="lamplight"] body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
   background: radial-gradient(70% 62% at 84% -8%, color-mix(in srgb, var(--lamp) var(--glow-a), transparent), transparent 70%),

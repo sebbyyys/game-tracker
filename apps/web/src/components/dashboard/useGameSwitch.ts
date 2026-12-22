@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { setPinned, usePinned } from "../../lib/pin.ts";
 import { usePlaying } from "../../lib/queries.ts";
 import { pickHero, sortPlaying, withSteamPlayed } from "../playing/order.ts";
@@ -26,4 +26,29 @@ export function useGameSwitch(today: string) {
     return { hero, choices: switchChoices(rows, hero, day) };
   }, [q.data, pinned, day]);
   return { loading: !q.data, day, hero, choices, choose: setPinned };
+}
+
+/**
+ * Keys 1 to 5 pick the game while the switcher that calls this is on screen. They follow the GlobalShortcuts rules (not
+ * while typing, in a dialog, or with Ctrl/Alt/⌘ held). Returns the words to announce after a switch.
+ */
+export function useSwitchKeys(choices: readonly PlayingItem[], choose: (gameId: number) => void): string {
+  const [said, setSaid] = useState("");
+  const live = useRef(choices);
+  live.current = choices.length > 1 ? choices : [];
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || e.defaultPrevented) return;
+      const t = e.target as HTMLElement | null;
+      if (t?.closest("input, textarea, select, [contenteditable=true], dialog[open]") || document.querySelector("dialog[open]")) return;
+      const pick = live.current[Number(e.key) - 1];
+      if (!pick) return;
+      e.preventDefault();
+      choose(pick.row.gameId);
+      setSaid(`Showing ${pick.row.title}`);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [choose]);
+  return said;
 }

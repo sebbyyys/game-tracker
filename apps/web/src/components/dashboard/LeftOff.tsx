@@ -24,7 +24,7 @@ const FAILED = "That didn't save. Check the message above and try again.";
  * session, the next achievement and one way to log time. The timer is not here; it is on the game's right-click or
  * long-press menu, which works anywhere on this panel.
  */
-export function LeftOff({ today }: { today: string }) {
+export function LeftOff({ today, act = true }: { today: string; /** False where another block on the page already offers Log time. */ act?: boolean }) {
   const { loading, day, hero } = useGameSwitch(today);
   const drawer = useGameDrawer();
   return (
@@ -33,14 +33,14 @@ export function LeftOff({ today }: { today: string }) {
         <h2 id="lo-h">Where you left off</h2>
         {hero ? <button type="button" className="rowlink lo-game" onClick={() => drawer.open(hero.row.gameId)}>{hero.row.title}</button> : null}
       </div>
-      {loading ? <Skel h={180} r={12} /> : hero ? <Body key={hero.playthrough.id} item={hero} today={day} /> : (
+      {loading ? <Skel h={180} r={12} /> : hero ? <LeftOffBody key={hero.playthrough.id} item={hero} today={day} act={act} /> : (
         <EmptyState row title="Nothing on the go."><Link to="/backlog">Pick something from the backlog.</Link></EmptyState>
       )}
     </section>
   );
 }
 
-function Body({ item, today }: { item: PlayingItem; today: string }) {
+export function LeftOffBody({ item, today, act = true }: { item: PlayingItem; today: string; act?: boolean }) {
   const { row: r, game: g, playthrough: pt } = item;
   const { run } = useRunAction();
   const sessions = useSessions({ gameId: r.gameId });
@@ -85,13 +85,15 @@ function Body({ item, today }: { item: PlayingItem; today: string }) {
             </p>
           )}
         </div>
-        <div className="lo-act">
-          {synced ? (
-            <p className="lo-synced"><Icon icon={RefreshCw} size={14} /> Synced from Steam</p>
-          ) : (
-            <button type="button" className="btn primary" onClick={() => setLogging(true)}><Icon icon={Clock} /> Log time</button>
-          )}
-        </div>
+        {act ? (
+          <div className="lo-act">
+            {synced ? (
+              <p className="lo-synced"><Icon icon={RefreshCw} size={14} /> Synced from Steam</p>
+            ) : (
+              <button type="button" className="btn primary" onClick={() => setLogging(true)}><Icon icon={Clock} /> Log time</button>
+            )}
+          </div>
+        ) : null}
       </div>
       {logging ? <LogTimeDialog playthroughId={pt.id} title={r.title} onClose={() => setLogging(false)} /> : null}
     </div>

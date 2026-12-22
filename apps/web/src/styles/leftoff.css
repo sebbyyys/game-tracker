@@ -21,7 +21,7 @@
 .gsw-b { display: flex; align-items: center; gap: var(--s-2); min-width: 0; min-height: 36px; padding: var(--s-1) var(--s-3); border: 1px solid var(--line2); border-radius: var(--r-ctl); background: var(--panel); color: var(--text); font: inherit; font-size: var(--fs-ui); text-align: left; cursor: pointer; }
 .gsw-b:hover { border-color: var(--line3); background: var(--inset); }
 .gsw-b[aria-pressed="true"] { background: var(--btn); border-color: var(--btn); color: var(--on-btn); font-weight: 600; }
-.gsw-b kbd { flex: none; min-width: 1.6em; font: inherit; font-size: var(--fs-2xs); text-align: center; border: 1px solid currentColor; border-radius: var(--r-sm); }
+.gsw-b kbd { flex: none; min-width: 1.6em; color: inherit; font: inherit; font-size: var(--fs-2xs); text-align: center; border: 1px solid currentColor; border-radius: var(--r-sm); }
 .gsw-b span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 @media (max-width: 900px) {
