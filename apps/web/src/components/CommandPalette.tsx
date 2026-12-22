@@ -1,6 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Plus, Route as RunIcon, Search, Trophy } from "lucide-react";
+import { Plus, Route as RunIcon, Search, Trophy, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { formatDuration } from "@gt/core";
 import { actions, addedText, useRunAction } from "../lib/actions.ts";
@@ -16,6 +16,7 @@ import { useGameDrawer } from "../router.tsx";
 import { steamSynced } from "./dashboard/leftOff.ts";
 import { openAddGame, useEditGame } from "./editor/store.ts";
 import "../styles/log-time.css";
+import "../styles/search-phone.css";
 import { GameArt } from "./GameArt.tsx";
 import { pickHero, sortPlaying } from "./playing/order.ts";
 import type { PlayingItem } from "./playing/parts.tsx";
@@ -52,8 +53,26 @@ export function CommandPalette({ open, onClose, onShortcuts }: { open: boolean; 
     }
   }, [open, mounted]);
 
+  // Phones dock the palette above the on-screen keyboard, which only the visual viewport knows about (iOS keeps the layout one).
+  useEffect(() => {
+    const d = ref.current;
+    const vv = window.visualViewport;
+    if (!open || !d || !vv) return;
+    const fit = () => {
+      d.style.setProperty("--kb", `${Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop))}px`);
+      d.style.setProperty("--vvh", `${Math.round(vv.height)}px`);
+    };
+    fit();
+    vv.addEventListener("resize", fit);
+    vv.addEventListener("scroll", fit);
+    return () => {
+      vv.removeEventListener("resize", fit);
+      vv.removeEventListener("scroll", fit);
+    };
+  }, [open]);
+
   return (
-    <dialog ref={ref} className="pal" aria-label="Search" onClose={onClose} onClick={(e) => e.target === ref.current && onClose()}>
+    <dialog ref={ref} className="pal pal-dock" aria-label="Search" onClose={onClose} onClick={(e) => e.target === ref.current && onClose()}>
       {mounted ? <PaletteBody onClose={onClose} onShortcuts={onShortcuts} /> : null}
     </dialog>
   );
@@ -194,6 +213,9 @@ function PaletteBody({ onClose, onShortcuts }: { onClose: () => void; onShortcut
           }}
         />
         <Kbd>Esc</Kbd>
+        <button type="button" className="ibtn2 pal-close" aria-label="Close search" onClick={onClose}>
+          <Icon icon={X} />
+        </button>
       </div>
       <ul id="pal-list" ref={listRef} className="pal-list" role="listbox" aria-label="Results">
         {items.length === 0 ? <li className="pal-empty">{games.isPending ? "Searching…" : `No matches for “${q}”.`}</li> : null}
