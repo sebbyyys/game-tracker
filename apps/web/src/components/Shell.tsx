@@ -195,12 +195,14 @@ export function Shell() {
   );
 }
 
-const PHONE_TABS: Section["to"][] = ["/", "/playing", "/backlog", "/completed"];
+// With "Add" after Playing and "More" at the end these make five equal columns, so Add sits in the middle of the screen.
+const PHONE_TABS: Section["to"][] = ["/", "/playing", "/backlog"];
 
 function PhoneTabs({ current }: { current?: Section["to"] }) {
   const [more, setMore] = useState(false);
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
-  const extra = SECTIONS.filter((s) => !PHONE_TABS.includes(s.to));
+  // Everything else, with Completed first: it is the one used most.
+  const extra = SECTIONS.filter((s) => !PHONE_TABS.includes(s.to)).sort((a, b) => Number(b.to === "/completed") - Number(a.to === "/completed"));
   const inMore = current != null && !PHONE_TABS.includes(current);
   return (
     <nav className="tabbar" aria-label="Sections">
