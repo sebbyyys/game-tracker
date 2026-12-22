@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowDown, ArrowUp, MemoryStick } from "lucide-react";
+import { ArrowDown, ArrowUp, MemoryStick, RotateCcw } from "lucide-react";
 import { lazy, Suspense, useCallback, useMemo, useState, type ReactNode } from "react";
 import { formatDuration, formatNumber, formatRatio } from "@gt/core";
 import { MonthBars, type MonthBar } from "../components/charts/index.ts";
@@ -14,6 +14,8 @@ import { coverName, coverWidth, yearSections } from "../components/completed/wal
 import { CompletedBar } from "../components/completed/CompletedBar.tsx";
 import { useViewPref, ViewSwitcher, type GalleryConfig } from "../components/views/index.ts";
 import { AddGameButton } from "../components/editor/AddGameButton.tsx";
+import { StartPlayingDialog } from "../components/actions/StartPlayingDialog.tsx";
+import type { SwipeActions } from "../components/rows/useSwipe.tsx";
 import { EmptyState, ErrorState, GameArt, Icon, PageHead, Panel, Skel, Stars } from "../components/ui.tsx";
 import { useCompleted, useCounts, useEnrich, useSettings } from "../lib/queries.ts";
 import type { CompletedView } from "../lib/types.ts";
@@ -207,6 +209,12 @@ export function CompletedPage() {
   );
 
   const onOpenRow = useCallback((r: Item) => openGame(r.game.id), [openGame]);
+  const [replaying, setReplaying] = useState<Item["game"] | null>(null);
+  /** Phone rows: swipe left to play it again. */
+  const swipe = useCallback(
+    (r: Item): SwipeActions => ({ end: { label: "Play again", name: `Play again: ${r.game.title}`, icon: RotateCcw, run: () => setReplaying(r.game) } }),
+    [],
+  );
   const tableSearch = useMemo(
     () => (needle || tagSel.length ? (r: Item) => hasAnyTag(r.game, tagSel) && r.game.title.toLowerCase().includes(needle) : undefined),
     [needle, tagSel],
@@ -358,6 +366,7 @@ export function CompletedPage() {
           initialSort={{ id: "date", desc: true }}
           onOpen={onOpenRow}
           card={card}
+          swipe={swipe}
           view={shownView === "salon" ? "wall" : shownView}
           gallery={gallery}
           wall={shownView === "salon" ? salon : wall}
@@ -409,6 +418,7 @@ export function CompletedPage() {
           }}
         />
       </div>
+      {replaying ? <StartPlayingDialog game={replaying} onClose={() => setReplaying(null)} /> : null}
     </>
   );
 }

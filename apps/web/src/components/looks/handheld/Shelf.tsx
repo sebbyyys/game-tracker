@@ -6,6 +6,7 @@ import { useGame, useStats } from "../../../lib/queries.ts";
 import { toast } from "../../../lib/undo.ts";
 import { usePhone } from "../../../lib/use-media.ts";
 import { KebabTrigger, type OpenRowPop, type Row } from "../../backlog/cells.tsx";
+import { useSwipe, type SwipeActions } from "../../rows/useSwipe.tsx";
 import { niceDate } from "../../drawer/shared.tsx";
 import { GameArt } from "../../GameArt.tsx";
 import { weightedIndex } from "../../pick/case-logic.ts";
@@ -43,6 +44,8 @@ export interface ShelfProps {
   onOpen: (id: number) => void;
   onStart: (game: Row["game"]) => void;
   openPop: OpenRowPop;
+  /** Phones: what swiping a spine sideways uncovers. */
+  swipe?: (r: Row) => SwipeActions;
 }
 
 const SORTS: SortPreset[] = [
@@ -68,8 +71,10 @@ function Pips({ n }: { n: number }) {
 
 const lengthWords = (g: Row["game"]) => (g.ongoing ? "ongoing" : g.hltbMainMin ? `${formatDuration(g.hltbMainMin)} main story` : "no length yet");
 
-const Spine = memo(function Spine({ r, pos, of, current, lit }: { r: Row; pos: number; of: number; current: boolean; lit: boolean }) {
+const Spine = memo(function Spine({ r, pos, of, current, lit, swipe }: { r: Row; pos: number; of: number; current: boolean; lit: boolean; swipe?: ShelfProps["swipe"] }) {
   const [ref, seen] = useSeen<HTMLButtonElement>();
+  const acts = swipe?.(r) ?? null;
+  const sw = useSwipe<HTMLLIElement>(acts);
   const g = r.game;
   // Without art the colour comes from the title, which costs nothing, so it needn't wait to be seen.
   const tint = useTint(seen || !coverSrc(g) ? headerOnly(g) : null);
@@ -77,7 +82,8 @@ const Spine = memo(function Spine({ r, pos, of, current, lit }: { r: Row; pos: n
   const width = spineWidth(main);
   const label = [g.title, lengthWords(g), g.priority ? `${g.priority.toLowerCase()} priority` : null, g.platform, r.row.wishlist ? "on the wishlist" : null, g.type === "DLC" ? "DLC" : null].filter(Boolean).join(", ");
   return (
-    <li>
+    <li ref={sw.ref} {...sw.handlers} className={acts ? "cr-swipe" : undefined}>
+      {sw.buttons}
       <button
         ref={ref}
         type="button"
@@ -153,7 +159,7 @@ function Preview({ r, place, onOpen, onStart, openPop }: { r: Row; place: string
   );
 }
 
-export default function Shelf({ rows, loading, games, sort, setSort, sortOptions, empty, switcher, introSlot, sortSlot, onOpen, onStart, openPop }: ShelfProps) {
+export default function Shelf({ rows, loading, games, sort, setSort, sortOptions, empty, switcher, introSlot, sortSlot, onOpen, onStart, openPop, swipe }: ShelfProps) {
   const phone = usePhone();
   const stats = useStats();
   const list = useRef<HTMLUListElement>(null);
@@ -247,7 +253,7 @@ export default function Shelf({ rows, loading, games, sort, setSort, sortOptions
             onKeyDown={onKeyDown}
           >
             {rows.map((r, i) => (
-              <Spine key={r.game.id} r={r} pos={i + 1} of={rows.length} current={r.game.id === current.game.id} lit={r.game.id === lit} />
+              <Spine key={r.game.id} r={r} pos={i + 1} of={rows.length} current={r.game.id === current.game.id} lit={r.game.id === lit} swipe={swipe} />
             ))}
           </ul>
           <p className="hh-legend">

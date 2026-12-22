@@ -10,6 +10,9 @@ import { Dialog } from "../components/Dialog.tsx";
 import { DataTable, type Column, type TableContext } from "../components/DataTable.tsx";
 import { useViewPref, ViewSwitcher, WishlistChip, type GalleryConfig, type ViewMode } from "../components/views/index.ts";
 import { StartPlayingDialog } from "../components/actions/StartPlayingDialog.tsx";
+import { StartAndLogDialog } from "../components/actions/StartAndLogDialog.tsx";
+import { MarkCompleteDialog } from "../components/actions/MarkCompleteDialog.tsx";
+import type { SwipeActions } from "../components/rows/useSwipe.tsx";
 import { openAddGame } from "../components/editor/store.ts";
 import { SavedViewChips, SavedViewsButton, useSavedViews, type SavedView } from "../components/backlog/SavedViews.tsx";
 import { UpNext } from "../components/backlog/UpNext.tsx";
@@ -107,6 +110,8 @@ export function BacklogPage() {
   const [tagSel, setTagSel] = useState<string[]>([]);
   const saved = useSavedViews();
   const [starting, setStarting] = useState<ViewGame | null>(null);
+  const [logging, setLogging] = useState<ViewGame | null>(null);
+  const [finishing, setFinishing] = useState<ViewGame | null>(null);
   const [sheet, setSheet] = useState(false);
   const [view, setView, shownView] = useViewPref("backlog");
   // The shelf is Handheld's own view and what it starts on.
@@ -144,6 +149,14 @@ export function BacklogPage() {
   }, []);
   const closePop = useCallback(() => setPopOpen(false), []);
   const startGame = useCallback((g: ViewGame) => setStarting(g), []);
+  /** Phone rows: swipe right to start, left to log time. */
+  const swipe = useCallback(
+    (r: Row): SwipeActions => ({
+      start: { label: "Start playing", name: `Start playing ${r.game.title}`, icon: Play, run: () => startGame(r.game) },
+      end: r.row.owned ? { label: "Log time", name: `Log time on ${r.game.title}`, icon: Plus, run: () => setLogging(r.game) } : undefined,
+    }),
+    [startGame],
+  );
 
   // `?add=1` (command palette) opens the Add game dialog, then tidies the URL.
   // `?addq=` (the phone share target) also fills the search box with a title or a shared link.
@@ -473,6 +486,7 @@ export function BacklogPage() {
           onOpen={onOpenRow}
           search={search}
           card={card}
+          swipe={swipe}
           view={shownView}
           gallery={gallery}
           rowClassName={rowClassName}
@@ -499,6 +513,7 @@ export function BacklogPage() {
                       onOpen={openGame}
                       onStart={startGame}
                       openPop={openPop}
+                      swipe={phone ? swipe : undefined}
                     />
                   </Suspense>
                 )
@@ -554,7 +569,9 @@ export function BacklogPage() {
           status={(ctx) => <Status ctx={ctx} total={total} />}
         />
       </div>
-      <RowMenus pop={pop} open={popOpen} onClose={closePop} onStart={startGame} onEdit={openGame} />
+      <RowMenus pop={pop} open={popOpen} onClose={closePop} onStart={startGame} onEdit={openGame} onLog={phone ? setLogging : undefined} onFinish={phone ? setFinishing : undefined} />
+      {logging ? <StartAndLogDialog game={logging} onClose={() => setLogging(null)} /> : null}
+      {finishing ? <MarkCompleteDialog game={finishing} today={backlog.data?.today ?? new Date().toLocaleDateString("sv")} onClose={() => setFinishing(null)} /> : null}
       {starting ? <StartPlayingDialog game={starting} onClose={() => setStarting(null)} /> : null}
     </>
   );
