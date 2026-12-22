@@ -77,7 +77,8 @@ describe("dashboard layout per style", () => {
     for (const id of ["continue", "nowplaying", "finished", "backlog", "upnext"]) expect(isVisible(l, id)).toBe(false);
     expect(l.order.slice(0, 2)).toEqual(["hero", "leftoff"]);
     expect(l.order.indexOf("kpis")).toBeLessThan(l.order.indexOf("goal"));
-    expect([...l.order].sort()).toEqual(PANELS.map((p) => p.id).sort());
+    // Lamplight-only panels (picks, latest) are not part of Midnight.
+    expect([...l.order].sort()).toEqual(PANELS.filter((p) => !p.only || p.only.includes("midnight")).map((p) => p.id).sort());
     expect(isVisible(l, "goal")).toBe(true);
     expect(parseLayout(null, PANELS, "midnight")).toEqual(l);
   });
@@ -93,7 +94,7 @@ describe("dashboard layout per style", () => {
     expect(isVisible(defaultLayout(PANELS, "classic"), "leftoff")).toBe(false);
   });
   it("shows the new panel on a saved Midnight layout, and leaves it hidden once hidden", () => {
-    const order = PANELS.map((p) => p.id).filter((id) => id !== "leftoff").reverse();
+    const order = PANELS.filter((p) => !p.only || p.only.includes("midnight")).map((p) => p.id).filter((id) => id !== "leftoff").reverse();
     const l = parseLayout(JSON.stringify({ order, vis: { goal: false, continue: true } }), PANELS, "midnight");
     expect(l.order.indexOf("leftoff")).toBe(l.order.indexOf("hero") + 1);
     expect(l.order.filter((id) => id !== "leftoff")).toEqual(order);
