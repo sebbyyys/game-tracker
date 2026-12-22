@@ -150,6 +150,7 @@ html[data-style="lamplight"][data-theme="light"] .ach-row.on .ach-badge svg.i { 
   html[data-style="lamplight"] { --fs-h1: 1.75rem; --pad-panel: 16px; }
   html[data-style="lamplight"] .btn { --btn-h: 44px; }
   html[data-style="lamplight"] .btn.sm { --btn-h: 36px; }
+  html[data-style="lamplight"] .dh-acts .btn { padding-inline: 12px; }
   html[data-style="lamplight"] .mtop { background: color-mix(in srgb, var(--room) 86%, transparent); border-bottom-color: var(--line); }
   html[data-style="lamplight"] .tabbar { background: var(--room); border-top-color: var(--line); }
   html[data-style="lamplight"] .tb { color: var(--text3); }

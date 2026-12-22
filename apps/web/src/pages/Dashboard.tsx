@@ -7,6 +7,8 @@ import { GoalBar, HBarList, MonthBars, type HBarRow } from "../components/charts
 import { PickButton, PickRoute } from "../components/pick/PickRoute.tsx";
 import { Count, useFirstVisit } from "../components/playing/motion.tsx";
 import { DashHero } from "../components/dashboard/DashHero.tsx";
+import { GameSwitch } from "../components/dashboard/GameSwitch.tsx";
+import { LeftOff } from "../components/dashboard/LeftOff.tsx";
 import { Suggestions } from "../components/dashboard/Suggestions.tsx";
 import { NowPlayingBand } from "../components/playing/NowPlayingBand.tsx";
 import { ComingSoon } from "../components/dashboard/ComingSoon.tsx";
@@ -21,6 +23,7 @@ import { useSettings, useStats } from "../lib/queries.ts";
 import { dashboardClear, sentence } from "../lib/forecast.ts";
 import { ExtraGoalRows, GoalEditor } from "../components/dashboard/ExtraGoals.tsx";
 import { useStyle } from "../lib/theme.ts";
+import { lookOf } from "../lib/looks.ts";
 import { useGameDrawer } from "../router.tsx";
 import "../styles/dashboard.css";
 import "../styles/dashboard-edit.css";
@@ -223,6 +226,7 @@ export function DashboardPage() {
   const renderBlock = (id: string): ReactNode => {
     switch (id) {
       case "hero": return <DashHero today={today} />;
+      case "leftoff": return <LeftOff today={today} />;
       case "suggestions": return <Suggestions today={today} />;
       case "nowplaying": return <NowPlayingBand />;
       case "continue": return <ContinuePanel today={today} />;
@@ -255,6 +259,7 @@ export function DashboardPage() {
         <PickButton primary />
       </PageHead>
       <PickRoute />
+      {lookOf(style).switcher && !editing ? <GameSwitch today={today} /> : null}
       {editing ? (
         <div className="de-bar" role="region" aria-label="Edit dashboard">
           <p>Drag a panel by its handle or use the arrows to move it, pick a size for the cards, hide what you don't want, and add charts that are hidden. Changes save as you make them.</p>

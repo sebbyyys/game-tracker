@@ -1,6 +1,8 @@
 import { Fragment } from "react";
 import { Dialog } from "./Dialog.tsx";
 import { Kbd } from "./ui.tsx";
+import { lookOf } from "../lib/looks.ts";
+import { useStyle } from "../lib/theme.ts";
 import "../styles/shortcuts.css";
 
 interface Shortcut {
@@ -11,7 +13,7 @@ interface Shortcut {
 const MOD = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl";
 
 /** Every key handler in the app, grouped by where it works. Keep it in step with the handlers (Shell, DataTable, GameDrawer, palette, Now playing, Pick, Achievements). */
-const GROUPS: { title: string; items: Shortcut[] }[] = [
+const GROUPS: { title: string; items: Shortcut[]; /** Only in looks with the game switcher. */ switcher?: boolean }[] = [
   {
     title: "Anywhere",
     items: [
@@ -30,6 +32,11 @@ const GROUPS: { title: string; items: Shortcut[] }[] = [
       { keys: [["?"]], what: "Show this list" },
       { keys: [["Esc"]], what: "Close the open game, dialog or menu" },
     ],
+  },
+  {
+    title: "Dashboard",
+    switcher: true,
+    items: [{ keys: [["1"], ["2"], ["3"], ["4"], ["5"]], what: "Switch to that game on the go" }],
   },
   {
     title: "Search",
@@ -73,6 +80,7 @@ const GROUPS: { title: string; items: Shortcut[] }[] = [
 
 /** The "?" overlay: all the keyboard shortcuts. Opens from Shell on "?" and from the command palette. */
 export function ShortcutsOverlay({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const switcher = lookOf(useStyle()).switcher;
   return (
     <Dialog
       open={open}
@@ -87,7 +95,7 @@ export function ShortcutsOverlay({ open, onClose }: { open: boolean; onClose: ()
       }
     >
       <div className="kb">
-        {GROUPS.map((g) => (
+        {GROUPS.filter((g) => switcher || !g.switcher).map((g) => (
           <section key={g.title} aria-labelledby={`kb-${g.title}`}>
             <h3 id={`kb-${g.title}`}>{g.title}</h3>
             <dl>
