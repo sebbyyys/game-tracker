@@ -70,7 +70,6 @@ Ideas parked for later. Sizes: S (under an hour), M (a few hours), L (a day or m
 
 ## Settings and data
 - One-click full export (CSV/JSON per section) (M)
-- "Check my data" page: missing lengths, duplicates, odd hours, play time not linked to a run (M)
 - Export runs and reviews as a Backloggd-style CSV (S)
 
 ## Needs new data
