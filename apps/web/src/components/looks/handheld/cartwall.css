@@ -1,0 +1,53 @@
+/* The Handheld completed wall: months, then cartridges standing on ledges. */
+
+html[data-style="handheld"] .hh-wall-view { display: flex; flex-direction: column; gap: 18px; min-width: 0; margin-bottom: 24px; }
+html[data-style="handheld"] .hh-wall-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+html[data-style="handheld"] .hh-wall-bar .seg-ctl { margin: 0; }
+html[data-style="handheld"] .hh-wall-phone { display: contents; }
+html[data-style="handheld"] .hh-wall-empty { padding: 40px 0; text-align: center; color: var(--ink-2); }
+
+/* ── Months ── */
+html[data-style="handheld"] .hh-months { display: grid; gap: 8px; }
+html[data-style="handheld"] .hh-month-row { display: grid; grid-template-columns: 48px minmax(0, 1fr); align-items: end; }
+html[data-style="handheld"] .hh-month-row > span { padding-bottom: 3px; font: 800 .9375rem/1 var(--display); }
+html[data-style="handheld"] .hh-month-row ol { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 4px; margin: 0; padding: 0; list-style: none; }
+html[data-style="handheld"] .hh-month-row button { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 3px; width: 100%; min-height: 48px; padding: 2px 0; border: 0; border-radius: 6px; background: none; font: inherit; font-size: .75rem; color: var(--ink-3); cursor: pointer; }
+html[data-style="handheld"] .hh-month-row button[aria-disabled] { cursor: default; }
+html[data-style="handheld"] .hh-month-row button:hover:not([aria-disabled]), html[data-style="handheld"] .hh-month-row button[aria-pressed="true"] { background: var(--plate); color: var(--ink); }
+html[data-style="handheld"] .hh-cells { display: flex; flex-direction: column-reverse; gap: 2px; width: 100%; }
+html[data-style="handheld"] .hh-cells i { height: 9px; border-radius: 3px; background: var(--well); }
+html[data-style="handheld"] .hh-cells i.on { background: var(--leaf); }
+
+/* ── The wall: every cartridge stands on a ledge ── */
+html[data-style="handheld"] .hh-wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(232px, 100%), 1fr)); gap: 34px 16px; margin: 0; padding: 0 8px 14px; list-style: none; }
+html[data-style="handheld"] .hh-wall.few { grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr)); }
+html[data-style="handheld"] .hh-wall.huge { grid-template-columns: repeat(auto-fill, minmax(min(460px, 100%), 1fr)); }
+html[data-style="handheld"] .hh-wall > li { position: relative; min-width: 0; }
+html[data-style="handheld"] .hh-wall > li::after { content: ""; position: absolute; right: -8px; bottom: -15px; left: -8px; height: 4px; background: var(--ledge); box-shadow: 0 7px 0 var(--ledge-side); }
+html[data-style="handheld"] .hh-done { width: 100%; height: 100%; padding: 7px 7px 8px; font: inherit; text-align: left; cursor: pointer; content-visibility: auto; contain-intrinsic-size: auto 210px; scroll-margin: 90px 0; transition: translate .12s, box-shadow .12s; }
+html[data-style="handheld"] .hh-done:hover { translate: 0 -2px; }
+html[data-style="handheld"] .hh-done[data-lit] { box-shadow: 0 0 0 3px var(--coral); }
+html[data-style="handheld"] .hh-done:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+html[data-style="handheld"] .hh-cart-foot { display: flex; flex: 1; align-items: center; gap: 8px; padding: 8px 4px 1px; }
+html[data-style="handheld"] .hh-cart-text { flex: 1; min-width: 0; }
+html[data-style="handheld"] .hh-cart-text b { display: block; overflow: hidden; font-size: .875rem; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+html[data-style="handheld"] .hh-cart-text > span { display: block; font-size: .8125rem; }
+html[data-style="handheld"] .hh-cart-text em { display: inline-block; margin-left: 8px; padding: 0 6px; border-radius: 4px; background: var(--mari-bg); color: #2b1b00; font-size: .75rem; font-style: normal; font-weight: 600; }
+
+@media (max-width: 760px) {
+  html[data-style="handheld"] .hh-month-row { grid-template-columns: 40px minmax(0, 1fr); }
+  html[data-style="handheld"] .hh-month-row ol { gap: 2px; }
+  html[data-style="handheld"] .hh-wall { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 10px; padding: 0 5px 14px; }
+  html[data-style="handheld"] .hh-wall.few, html[data-style="handheld"] .hh-wall.huge { grid-template-columns: minmax(0, 1fr); }
+  html[data-style="handheld"] .hh-wall > li::after { right: -5px; left: -5px; }
+  html[data-style="handheld"] .hh-wall.many .hh-done { padding: 5px 5px 7px; }
+  html[data-style="handheld"] .hh-wall.many .hh-cart-foot { align-items: flex-start; gap: 6px; padding: 6px 2px 0; }
+  html[data-style="handheld"] .hh-wall.many .hh-cart-text b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; line-height: 1.25; white-space: normal; }
+  html[data-style="handheld"] .hh-wall.many .hh-cart-text > span { font-size: .75rem; }
+  html[data-style="handheld"] .hh-wall.many .hh-cart-text em { margin: 0 0 0 4px; }
+  html[data-style="handheld"] .hh-wall.many .hh-sticker { width: 30px; height: 30px; font-size: .875rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-style="handheld"] .hh-done { transition: none; }
+  html[data-style="handheld"] .hh-done:hover { translate: none; }
+}

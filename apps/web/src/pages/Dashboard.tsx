@@ -32,6 +32,8 @@ import "../styles/dashboard-edit.css";
 
 /** Loaded only for the Midnight look. */
 const MidnightHero = lazy(() => import("../components/looks/midnight/MidnightHero.tsx"));
+/** The Handheld look draws the dashboard its own way; other looks never load it. */
+const HandheldDashboard = lazy(() => import("../components/looks/handheld/HandheldDashboard.tsx"));
 
 const MONTH_LONG = Array.from({ length: 12 }, (_, i) => new Date(Date.UTC(2000, i, 1)).toLocaleDateString("en-GB", { month: "long", timeZone: "UTC" }));
 const MONTH_SHORT = MONTH_LONG.map((m) => m.slice(0, 3));
@@ -136,8 +138,9 @@ export function DashboardPage() {
   const shown = layout.order.filter((id) => isVisible(layout, id));
   const hidden = layout.order.filter((id) => !isVisible(layout, id) && PANEL_BY_ID.has(id));
 
-  // Hub panels move within their own column; everything else moves among the other panels.
-  const group = useCallback((id: string) => { const d = PANEL_BY_ID.get(id); return d?.kind === "hub" ? `hub-${d.col}` : "flow"; }, []);
+  // Hub panels move within their own column; everything else moves among the other panels (Handheld has one column).
+  const handheld = style === "handheld";
+  const group = useCallback((id: string) => { const d = PANEL_BY_ID.get(id); return d?.kind === "hub" && !handheld ? `hub-${d.col}` : "flow"; }, [handheld]);
   const canMove = useCallback((id: string, dir: -1 | 1) => moveTarget(layout, id, dir, group) !== undefined, [layout, group]);
   const doMove = useCallback((id: string, dir: -1 | 1) => {
     focusAfter.current = { id, act: dir < 0 ? "up" : "down" };
@@ -278,6 +281,14 @@ export function DashboardPage() {
     return <CardRun key={key} ids={seg.ids} stats={stat} ctx={ctx} renderExtra={renderBlock} />;
   };
 
+  /** Handheld: a panel with its edit strip, drawn that look's way when it has its own drawing, else the usual one. */
+  const panel = (id: string, own?: ReactNode): ReactNode => {
+    const kind = PANEL_BY_ID.get(id)?.kind;
+    if (own === undefined && kind === "mid") return <MidRun ids={[id]} stats={stat} year={yearOf(today)} ctx={ctx} />;
+    if (own === undefined && kind === "card") return <CardRun ids={[id]} stats={stat} ctx={ctx} renderExtra={renderBlock} />;
+    return <Frame id={id} ctx={ctx}>{own ?? renderBlock(id)}</Frame>;
+  };
+
   return (
     <div className={`home${drag ? " is-dragging" : ""}${lamp ? " ll" : ""}`}>
       <PageHead title="Dashboard" sub={dayLong(today)}>
@@ -294,8 +305,9 @@ export function DashboardPage() {
         <PickButton primary />
       </PageHead>
       <PickRoute />
-      {/* One switcher at a time. On a phone Lamplight's sits inside its hero; Midnight's sits under its hero. */}
-      {!lookOf(style).switcher || editing || (style === "midnight" && shown.includes("hero")) ? null : !lamp ? <GameSwitch today={today} /> : phone && shown.includes("hero") ? null : lampPiece("switch", { today })}
+      {/* One switcher at a time. Midnight's sits under its hero, Handheld's cartridges are its switcher, and on a phone
+          Lamplight's sits inside its hero. The plain one stands in for Midnight and Handheld when the hero is hidden. */}
+      {!lookOf(style).switcher || editing || ((style === "midnight" || handheld || (lamp && phone)) && shown.includes("hero")) ? null : lamp ? lampPiece("switch", { today }) : <GameSwitch today={today} />}
       {editing ? (
         <div className="de-bar" role="region" aria-label="Edit dashboard">
           <p>Drag a panel by its handle or use the arrows to move it, pick a size for the cards, hide what you don't want, and add charts that are hidden. Changes save as you make them.</p>
@@ -320,12 +332,18 @@ export function DashboardPage() {
         </div>
       ) : null}
       <div className="vh" role="status" aria-live="polite">{said}</div>
-      {lamp
-        ? shown.map((id) => (
-            // One cell per panel: Lamplight lays them out in its own grid (components/looks/lamplight/dashboard.css).
-            <div key={id} className={`ll-cell ll-c-${id}`} data-kind={PANEL_BY_ID.get(id)?.kind} data-size={sizeOf(layout, id)}>{segments([id]).map(renderRun)}</div>
-          ))
-        : segments(shown).map(renderRun)}
+      {handheld ? (
+        <Suspense fallback={null}>
+          <HandheldDashboard shown={shown} today={today} editing={editing} wide={(id) => sizeOf(layout, id) === "w"} panel={panel} />
+        </Suspense>
+      ) : lamp ? (
+        shown.map((id) => (
+          // One cell per panel: Lamplight lays them out in its own grid (components/looks/lamplight/dashboard.css).
+          <div key={id} className={`ll-cell ll-c-${id}`} data-kind={PANEL_BY_ID.get(id)?.kind} data-size={sizeOf(layout, id)}>{segments([id]).map(renderRun)}</div>
+        ))
+      ) : (
+        segments(shown).map(renderRun)
+      )}
       {editing && shown.length === 0 ? <p className="de-empty">Nothing is on the dashboard. Add a chart to start.</p> : null}
     </div>
   );

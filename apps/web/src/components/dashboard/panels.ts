@@ -87,11 +87,12 @@ export const LOOK_VISIBLE: Readonly<Partial<Record<Style, Readonly<Record<string
   midnight: MIDNIGHT_VISIBLE,
   // Lamplight's home is short: the hero, goals, time played, picks and two lists. The rest is under Edit dashboard.
   lamplight: { leftoff: true, nowplaying: false, finished: false, backlog: false, upnext: false, breakdown: false, scores: false, platform: false, facts: false, timeline: false, comingsoon: false },
-  handheld: { leftoff: true },
+  handheld: { leftoff: true, rhythm: true, kpis: true, nowplaying: false, finished: false, backlog: false, breakdown: false, scores: false, platform: false, facts: false, timeline: false },
 };
 
 /** The panels a look starts with first, in its own order; the rest follow in the order above. */
 export const LOOK_ORDER: Readonly<Partial<Record<Style, readonly string[]>>> = {
   midnight: ["hero", "leftoff", "suggestions", "nowplaying", "continue", "kpis", "goal", "finished", "backlog", "rhythm", "achievements", "deal"],
   lamplight: ["hero", "leftoff", "suggestions", "goal", "sessions", "picks", "latest", "recent"],
+  handheld: ["hero", "leftoff", "suggestions", "goal", "sessions", "rhythm", "upnext", "recent", "kpis", "comingsoon"],
 };

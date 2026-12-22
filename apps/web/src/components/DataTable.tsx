@@ -219,6 +219,7 @@ export function DataTable<T>({
   skeletonArt,
   virtual,
   view = "table",
+  custom,
   gallery,
   wall,
   barEnd,
@@ -264,6 +265,8 @@ export function DataTable<T>({
    * above 50 rows; the browser's find-in-page can't see rows that are not mounted.
    */
   virtual?: { row: number; head: number };
+  /** The page's own layout of the same filtered, sorted rows, in place of every built-in view (Handheld's shelf). */
+  custom?: (ctx: TableContext<T>) => ReactNode;
   /** Which layout to show. "gallery" needs a `gallery` config and "wall" a `wall` config. Default "table". */
   view?: ViewMode;
   /** What a card shows in the gallery view. Memoize it (useMemo) so cards are not all re-rendered. */
@@ -484,7 +487,7 @@ export function DataTable<T>({
   const clearFilters = useCallback(() => setFilters({}), []);
   const exportCsv = () => downloadCsv(`${tableId}-${isoDay()}.csv`, csvText(shownColumns, ordered));
   const tableTools = tableId ? (
-    <TableTools columns={columns} prefs={prefs} setPrefs={setPrefs} showColumns={!galleryOn && !cards} onExport={exportCsv} canExport={!loading && ordered.length > 0} />
+    <TableTools columns={columns} prefs={prefs} setPrefs={setPrefs} showColumns={!galleryOn && !cards && !custom} onExport={exportCsv} canExport={!loading && ordered.length > 0} />
   ) : null;
   const ctx: TableContext<T> = {
     tableTools,
@@ -591,6 +594,16 @@ export function DataTable<T>({
       {barEnd}
     </div>
   );
+
+  if (custom) {
+    return (
+      <>
+        {toolbar ? toolbar(ctx) : null}
+        {custom(ctx)}
+        {after ? after(ctx) : null}
+      </>
+    );
+  }
 
   if (galleryOn || cards) {
     return (

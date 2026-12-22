@@ -1,7 +1,9 @@
-import { AlignJustify, Play, Plus, RotateCcw, Search, SlidersHorizontal, StretchHorizontal } from "lucide-react";
+import { AlignJustify, LibraryBig, Play, Plus, RotateCcw, Search, SlidersHorizontal, StretchHorizontal } from "lucide-react";
 import { lazy, Suspense, useCallback, useDeferredValue, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { usePhone } from "../lib/use-media.ts";
+import { useStyle } from "../lib/theme.ts";
+import { useOwnView } from "../components/looks/handheld/useOwnView.ts";
 import { pickTip } from "../lib/pickTip.ts";
 import { formatDuration, formatRatio, pluralize } from "@gt/core";
 import { Dialog } from "../components/Dialog.tsx";
@@ -21,17 +23,18 @@ import { TagChips } from "../components/tags/TagChips.tsx";
 import { TagFilter, TagFilterGroup } from "../components/tags/TagFilter.tsx";
 import { hasAnyTag, tagOptions } from "../components/tags/helpers.ts";
 import { PriorityLabel, bucketColor, shortBucket } from "../components/backlog/shared.tsx";
-import { EmptyState, ErrorState, GameArt, Icon, Kbd } from "../components/ui.tsx";
+import { EmptyState, ErrorState, GameArt, Icon, Kbd, Skel } from "../components/ui.tsx";
 import { useBacklog, useCounts, useSettings } from "../lib/queries.ts";
 import type { ViewGame } from "../lib/types.ts";
 import { useOpenGame, type RootSearch } from "../router.tsx";
 import "../styles/backlog.css";
-import { useStyle } from "../lib/theme.ts";
 import { PlatformLabel, platformFacet } from "../components/platforms/PlatformIcon.tsx";
 
 // Lamplight's side preview, loaded only in that look. Its table starts with the columns the preview doesn't repeat.
 const LampSleeve = lazy(() => import("../components/looks/lamplight/Sleeve.tsx"));
 const LAMP_HIDDEN = ["year", "linux", "next", "full", "ratio", "tags", "score"];
+// The Handheld look's own view of the backlog, loaded only when it is on.
+const Shelf = lazy(() => import("../components/looks/handheld/Shelf.tsx"));
 
 type Own = "all" | "owned" | "wishlist";
 type Density = "comfortable" | "compact";
@@ -86,7 +89,9 @@ export function BacklogPage() {
   const openGame = useOpenGame();
   const navigate = useNavigate();
   const phone = usePhone();
-  const lamp = useStyle() === "lamplight";
+  const style = useStyle();
+  const lamp = style === "lamplight";
+  const handheld = style === "handheld";
   const [q, setQ] = useState("");
   const dq = useDeferredValue(q);
   const [own, setOwnState] = useState<Own>(readScope);
@@ -104,6 +109,22 @@ export function BacklogPage() {
   const [starting, setStarting] = useState<ViewGame | null>(null);
   const [sheet, setSheet] = useState(false);
   const [view, setView, shownView] = useViewPref("backlog");
+  // The shelf is Handheld's own view and what it starts on.
+  const [shelfPref, setShelf] = useOwnView("gt.backlog.shelf");
+  const shelf = handheld && shelfPref;
+  // Where the shelf puts its sentence and order buttons in the page's bar.
+  const [introSlot, setIntroSlot] = useState<HTMLDivElement | null>(null);
+  const [sortSlot, setSortSlot] = useState<HTMLDivElement | null>(null);
+  const viewSwitch = (
+    <ViewSwitcher
+      value={view}
+      onChange={(v) => {
+        if (handheld) setShelf(false);
+        setView(v);
+      }}
+      own={handheld ? { label: "Shelf", icon: LibraryBig, on: shelf, onPick: () => setShelf(true) } : undefined}
+    />
+  );
   const [density, setDensityState] = useState<Density>(readDensity);
   const setDensity = (d: Density) => {
     setDensityState(d);
@@ -391,10 +412,38 @@ export function BacklogPage() {
 
   const loading = backlog.isLoading;
   const total = rows.length;
+  const emptyList =
+    allRows.length === 0 ? (
+      <EmptyState title="Your backlog is empty" action={<button className="btn primary" onClick={() => openAddGame({ status: "backlog" })}>Add your first game</button>}>
+        Add the games you want to play. They get a pick rank once you've set a priority.
+      </EmptyState>
+    ) : (
+      <>
+        No games match these filters.{" "}
+        <button
+          className="btn"
+          onClick={() => {
+            setQ("");
+            setOwn(DEFAULT_SCOPE);
+            setKind("all");
+            setTagSel([]);
+          }}
+        >
+          Clear search
+        </button>
+      </>
+    );
+  /** Up next and the forecast: above the table, under the shelf. */
+  const extras = (
+    <>
+      <UpNext rows={rows} onStart={startGame} onOpen={(g) => openGame(g.id)} />
+      <Forecast rows={allRows} onStart={startGame} onOpen={(g) => openGame(g.id)} />
+    </>
+  );
   return (
     <>
       <div
-        className="bl-table"
+        className={shelf ? "bl-table hh-bl" : "bl-table"}
         onKeyDown={(e) => {
           // P starts the keyboard row (the highlighted one) playing.
           if (e.key.toLowerCase() !== "p" || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -427,31 +476,33 @@ export function BacklogPage() {
           view={shownView}
           gallery={gallery}
           rowClassName={rowClassName}
-          barEnd={phone ? <ViewSwitcher value={view} onChange={setView} /> : null}
+          barEnd={phone ? viewSwitch : null}
           loading={loading}
           skeletonRows={Math.min(counts.data?.backlog ?? 24, 24)}
           skeletonArt={art}
-          empty={
-            allRows.length === 0 ? (
-              <EmptyState title="Your backlog is empty" action={<button className="btn primary" onClick={() => openAddGame({ status: "backlog" })}>Add your first game</button>}>
-                Add the games you want to play. They get a pick rank once you've set a priority.
-              </EmptyState>
-            ) : (
-              <>
-                No games match these filters.{" "}
-                <button
-                  className="btn"
-                  onClick={() => {
-                    setQ("");
-                    setOwn(DEFAULT_SCOPE);
-                    setKind("all");
-                    setTagSel([]);
-                  }}
-                >
-                  Clear search
-                </button>
-              </>
-            )
+          empty={emptyList}
+          custom={
+            shelf
+              ? (ctx) => (
+                  <Suspense fallback={<Skel h={280} />}>
+                    <Shelf
+                      rows={ctx.rows}
+                      loading={loading}
+                      games={(n) => (n === total ? `${pluralize(n, own === "wishlist" ? "wishlist game" : "game")}${own === "owned" ? " owned" : ""}` : `${n} of ${total} games`)}
+                      sort={ctx.sort}
+                      setSort={ctx.setSort}
+                      sortOptions={columns.filter((c) => c.sort).map((c) => ({ id: c.id, label: c.sortLabel ?? c.header, defaultDesc: c.align === "right" }))}
+                      empty={emptyList}
+                      switcher={viewSwitch}
+                      introSlot={introSlot}
+                      sortSlot={sortSlot}
+                      onOpen={openGame}
+                      onStart={startGame}
+                      openPop={openPop}
+                    />
+                  </Suspense>
+                )
+              : undefined
           }
           toolbar={(ctx) => (
             <Toolbar
@@ -472,7 +523,10 @@ export function BacklogPage() {
               density={density}
               setDensity={setDensity}
               view={view}
-              setView={setView}
+              viewSwitch={viewSwitch}
+              shelf={shelf}
+              intro={shelf ? <div ref={setIntroSlot} className="hh-bl-intro" /> : null}
+              order={shelf ? <div ref={setSortSlot} className="hh-bl-sort" /> : null}
               saved={saved}
               onAdd={() => openAddGame({ status: "backlog" })}
               onSheet={() => setSheet(true)}
@@ -480,8 +534,7 @@ export function BacklogPage() {
               below={
                 <>
                   <OngoingSuggestions />
-                  <UpNext rows={rows} onStart={startGame} onOpen={(g) => openGame(g.id)} />
-                  <Forecast rows={allRows} onStart={startGame} onOpen={(g) => openGame(g.id)} />
+                  {shelf ? null : extras}
                 </>
               }
             />
@@ -493,6 +546,7 @@ export function BacklogPage() {
                   <LampSleeve rows={ctx.rows} today={backlog.data.today} onStart={startGame} onOpen={openGame} />
                 </Suspense>
               ) : null}
+              {shelf ? extras : null}
               {ctx.selected.length ? <BulkBar selected={ctx.selected} onClear={ctx.clearSelection} onStart={startGame} /> : null}
               <FilterSheet open={sheet} onClose={() => setSheet(false)} ctx={ctx} q={q} setQ={setQ} own={own} setOwn={setOwn} kind={kind} setKind={setKind} tagOpts={tagOpts} tagSel={tagSel} setTagSel={setTagSel} />
             </>
@@ -565,7 +619,10 @@ function Toolbar({
   density,
   setDensity,
   view,
-  setView,
+  viewSwitch,
+  shelf,
+  intro,
+  order,
   saved,
   onAdd,
   onSheet,
@@ -589,7 +646,12 @@ function Toolbar({
   density: Density;
   setDensity: (d: Density) => void;
   view: ViewMode;
-  setView: (v: ViewMode) => void;
+  viewSwitch: ReactNode;
+  /** Handheld's shelf is showing, so the column chooser, row density and header filters aren't there. */
+  shelf: boolean;
+  /** The shelf's own places: under the title, and beside the other controls. */
+  intro: ReactNode;
+  order: ReactNode;
   saved: ReturnType<typeof useSavedViews>;
   onAdd: () => void;
   onSheet: () => void;
@@ -619,6 +681,7 @@ function Toolbar({
     <>
     <div className="bl-bar">
       <h1>Backlog</h1>
+      {intro}
       {phone ? (
         <div className="bl-end">
           <button type="button" className="btn bl-fbtn" onClick={onSheet}>
@@ -644,6 +707,7 @@ function Toolbar({
               </button>
             ) : null}
           </div>
+          {order}
           <div className="bl-end">
             <span className="bl-count" aria-live="polite">
               {loading ? "" : ctx.rows.length === total ? pluralize(total, "game") : `${ctx.rows.length} of ${total}`}
@@ -655,8 +719,14 @@ function Toolbar({
               onApply={applyView}
             />
             {ctx.tableTools}
-            {view === "table" ? <DensityToggle density={density} setDensity={setDensity} /> : null}
-            <ViewSwitcher value={view} onChange={setView} />
+            {shelf ? (
+              <button type="button" className="btn" aria-haspopup="dialog" onClick={onSheet}>
+                <Icon icon={SlidersHorizontal} />
+                Filters{ctx.filtersActive ? " (on)" : ""}
+              </button>
+            ) : null}
+            {view === "table" && !shelf ? <DensityToggle density={density} setDensity={setDensity} /> : null}
+            {viewSwitch}
             <button type="button" className="btn primary" onClick={onAdd}>
               <Icon icon={Plus} />
               Add game
@@ -667,6 +737,7 @@ function Toolbar({
       {phone && ctx.chips ? <div className="bl-chips">{ctx.chips}</div> : null}
     </div>
     <SavedViewChips views={saved.views} commit={saved.commit} onApply={applyView} />
+    {phone ? order : null}
     {below}
     </>
   );

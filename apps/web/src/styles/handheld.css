@@ -169,3 +169,25 @@ html[data-style="handheld"][data-theme="light"] .ach-row.on .ach-badge svg.i { c
   /* Rubik is wider than the other faces: keep "No limit" on one line in the picker. */
   html[data-style="handheld"] .pk-presets .pk-opt { padding-inline: 2px; white-space: nowrap; }
 }
+
+/* Page head actions that wrap stay on the right. */
+html[data-style="handheld"] .page-head > div { justify-content: flex-end; }
+
+/* ── The same finish on the plainer pages ── */
+/* Small pictures in lists are little cartridges. */
+html[data-style="handheld"] :is(.sheet tbody, .cal-day) .gart, html[data-style="handheld"] .ach-gthumb { border: solid var(--key); border-width: 6px 3px 3px; border-radius: 4px 4px 8px 8px; box-shadow: 0 2px 0 var(--key-side); }
+/* Calendar: days you played stand up like keys, quiet days are slots in the shell. */
+html[data-style="handheld"] .cal-month { gap: 8px; }
+html[data-style="handheld"] :is(.cal-head, .cal-week) { gap: 6px; }
+html[data-style="handheld"] .cal-cell { border-radius: 10px; box-shadow: 0 3px 0 var(--key-side), inset 0 1px 0 rgb(255 255 255 / .1); }
+html[data-style="handheld"] .cal-cell.l0 { box-shadow: inset 0 2px 5px rgb(0 0 0 / .2); }
+html[data-style="handheld"] .cal-cell.today { box-shadow: inset 0 0 0 2px var(--cal-hue), 0 3px 0 var(--key-side); }
+html[data-style="handheld"] .cal-cell.is-sel { box-shadow: 0 0 0 3px var(--ink); }
+/* Achievements: segmented bars, marigold until complete. */
+html[data-style="handheld"] .ach-bar { position: relative; height: 10px; border-radius: 4px; background: var(--well); }
+html[data-style="handheld"] .ach-bar.ao-prog { height: 16px; }
+html[data-style="handheld"] .ach-bar i { border-radius: 0; background: var(--mari); }
+html[data-style="handheld"] .ach-bar.done i { background: var(--leaf); }
+html[data-style="handheld"] .ach-bar::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 2px), var(--plate) calc(10% - 2px) 10%); }
+/* Settings: the section you are in is pressed into the shell. */
+html[data-style="handheld"] .st-nav a[aria-current="true"] { background: var(--well); box-shadow: inset 0 2px 5px rgb(0 0 0 / .22); }

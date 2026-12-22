@@ -1,0 +1,70 @@
+/* The Handheld backlog: a preview screen over shelves of spines. */
+
+/* The title takes its own line, with the sentence under it; the order buttons sit in the bar with the other controls. */
+html[data-style="handheld"] .hh-bl .bl-count { display: none; }
+html[data-style="handheld"] .hh-bl .bl-bar h1, html[data-style="handheld"] .hh-bl-intro { flex-basis: 100%; min-width: 0; }
+html[data-style="handheld"] .hh-bl-intro:empty, html[data-style="handheld"] .hh-bl-sort:empty { display: none; }
+html[data-style="handheld"] .hh-shelf-view { display: flex; flex-direction: column; gap: 14px; min-width: 0; margin-bottom: 24px; }
+html[data-style="handheld"] .hh-shelf-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
+html[data-style="handheld"] .hh-shelf-head p { margin: 0; color: var(--ink-2); }
+html[data-style="handheld"] .hh-shelf-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+html[data-style="handheld"] .hh-shelf-bar .seg-ctl { margin: 0; }
+html[data-style="handheld"] .hh-shelf-empty { padding: 40px 0; text-align: center; color: var(--ink-2); }
+
+/* ── Preview screen ── */
+html[data-style="handheld"] .hh-preview { min-height: 280px; }
+html[data-style="handheld"] .hh-note { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; max-width: 60ch; overflow-wrap: anywhere; }
+html[data-style="handheld"] .hh-prio { padding: 0; border: 0; background: none; font: inherit; font-stretch: inherit; color: inherit; cursor: pointer; }
+html[data-style="handheld"] .hh-prio:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+html[data-style="handheld"] .hh-pv-keys { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; text-shadow: none; }
+html[data-style="handheld"] .hh-pv-keys .btn:not(.primary) { background: #e9efe7; color: #10282c; box-shadow: 0 3px 0 #6d8582; }
+html[data-style="handheld"] .hh-pv-keys .btn:not(.primary):hover { background: #fff; }
+html[data-style="handheld"] .hh-pv-keys .btn:not(.primary):active { box-shadow: 0 1px 0 #6d8582; }
+html[data-style="handheld"] .hh-pv-keys .ibtn2 { color: var(--screen-ink); }
+html[data-style="handheld"] .hh-pv-keys .ibtn2:hover { background: rgb(255 255 255 / .14); color: #fff; }
+
+/* ── Shelves: every row of spines stands on a ledge ── */
+html[data-style="handheld"] .hh-shelf { --row: 262px; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 30px 5px; margin: 16px 0 0; padding: 0 6px 14px; list-style: none;
+  background: repeating-linear-gradient(to bottom, transparent 0 var(--row), var(--ledge) var(--row) calc(var(--row) + 4px), var(--ledge-side) calc(var(--row) + 4px) calc(var(--row) + 12px), transparent calc(var(--row) + 12px) calc(var(--row) + 30px)); }
+html[data-style="handheld"] .hh-shelf > li { flex: none; height: var(--row); }
+html[data-style="handheld"] .hh-spine { display: flex; flex-direction: column; width: var(--w); height: 100%; padding: 0; overflow: hidden; border: 0; border-radius: 8px 8px 3px 3px; background: color-mix(in srgb, var(--tint) 48%, #0a191b); color: #f5f8f0; box-shadow: inset 3px 0 0 rgb(255 255 255 / .12), inset -4px 0 0 rgb(0 0 0 / .26); cursor: pointer; content-visibility: auto; scroll-margin: 90px 0; transition: translate .16s cubic-bezier(.2, .9, .3, 1.2); }
+html[data-style="handheld"] .hh-spine.none { background: repeating-linear-gradient(135deg, #2c4044 0 8px, #25373b 8px 16px); }
+html[data-style="handheld"] .hh-spine-art { display: block; flex: none; width: 100%; height: 62px; overflow: hidden; }
+html[data-style="handheld"] .hh-spine-art .gart { display: block; width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; }
+html[data-style="handheld"] .hh-spine-art img { width: 100%; height: 100%; object-fit: cover; }
+html[data-style="handheld"] .hh-spine-art .gi { color: rgb(245 248 240 / .72); }
+html[data-style="handheld"] .hh-spine-art .gart::after { display: none; }
+html[data-style="handheld"] .hh-spine-art .gart[data-art="none"] { background: rgb(255 255 255 / .08); }
+html[data-style="handheld"] .hh-spine-title { display: flex; flex: 1; align-items: center; justify-content: center; min-height: 0; margin: 9px 0 4px; writing-mode: vertical-rl; }
+html[data-style="handheld"] .hh-spine-title > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; max-height: 100%; overflow: hidden; font: 700 .9375rem/1.12 var(--display); font-stretch: 78%; overflow-wrap: anywhere; }
+html[data-style="handheld"] .hh-spine-foot { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 4px 0 9px; }
+html[data-style="handheld"] .hh-spine-foot b { font: 800 .8125rem/1 var(--display); font-stretch: 68%; white-space: nowrap; }
+html[data-style="handheld"] .hh-spine:hover, html[data-style="handheld"] .hh-spine[data-current] { translate: 0 -10px; }
+html[data-style="handheld"] .hh-spine[data-current] { box-shadow: inset 0 0 0 2px #f5f8f0; }
+html[data-style="handheld"] .hh-spine[data-lit] { translate: 0 -16px; box-shadow: inset 0 0 0 4px var(--coral); }
+html[data-style="handheld"] .hh-spine:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+html[data-style="handheld"] .hh-pips { display: inline-flex; flex-direction: column-reverse; gap: 2px; width: 16px; vertical-align: middle; }
+html[data-style="handheld"] .hh-pips i { display: block; height: 3px; border-radius: 2px; background: rgb(127 150 148 / .45); }
+html[data-style="handheld"] .hh-pips[data-n="3"] i, html[data-style="handheld"] .hh-pips[data-n="2"] i:nth-child(-n+2), html[data-style="handheld"] .hh-pips[data-n="1"] i:first-child { background: #ffb29c; }
+html[data-style="handheld"] .hh-legend { margin: 0; font-size: .8125rem; color: var(--ink-3); }
+html[data-style="handheld"] .hh-legend .hh-pips { margin: 0 5px 0 12px; }
+html[data-style="handheld"][data-theme="light"] .hh-legend .hh-pips[data-n="3"] i, html[data-style="handheld"][data-theme="light"] .hh-legend .hh-pips[data-n="2"] i:nth-child(-n+2), html[data-style="handheld"][data-theme="light"] .hh-legend .hh-pips[data-n="1"] i:first-child { background: var(--coral-text); }
+
+/* ── On a phone the spines lie flat in a stack; thicker is still longer ── */
+@media (max-width: 760px) {
+  html[data-style="handheld"] .hh-bl-sort { flex-basis: 100%; }
+  html[data-style="handheld"] .hh-shelf { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; margin: 10px 0 0; padding: 0 0 10px; background: none; border-bottom: 8px solid var(--ledge); }
+  html[data-style="handheld"] .hh-shelf > li { height: auto; min-width: 0; }
+  html[data-style="handheld"] .hh-spine { flex-direction: row; align-items: stretch; width: 100%; height: calc(48px + var(--frac) * 66px); border-radius: 4px 10px 10px 4px; box-shadow: inset 0 3px 0 rgb(255 255 255 / .12), inset 0 -4px 0 rgb(0 0 0 / .26); }
+  html[data-style="handheld"] .hh-spine-art { width: 62px; height: 100%; }
+  html[data-style="handheld"] .hh-spine-title { justify-content: flex-start; min-width: 0; margin: 0; padding: 0 10px; writing-mode: horizontal-tb; text-align: left; }
+  html[data-style="handheld"] .hh-spine-title > span { font-size: 1rem; font-stretch: 85%; }
+  html[data-style="handheld"] .hh-spine-foot { flex-direction: row; align-items: center; gap: 9px; padding: 0 14px 0 0; }
+  html[data-style="handheld"] .hh-spine-foot b { min-width: 40px; text-align: right; font-size: .9375rem; font-stretch: 80%; }
+  html[data-style="handheld"] .hh-spine:hover, html[data-style="handheld"] .hh-spine[data-current] { translate: none; }
+  html[data-style="handheld"] .hh-spine[data-current] { box-shadow: inset 0 3px 0 rgb(255 255 255 / .12), inset 0 -4px 0 rgb(0 0 0 / .26); }
+  html[data-style="handheld"] .hh-spine[data-lit] { translate: none; box-shadow: inset 0 0 0 4px var(--coral); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-style="handheld"] .hh-spine { transition: none; }
+}

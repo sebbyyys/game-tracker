@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { readHint } from "../playing/order.ts";
 import type { PlayingItem } from "../playing/parts.tsx";
 import { useGameSwitch, useSwitchKeys } from "./useGameSwitch.ts";
