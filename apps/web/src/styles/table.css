@@ -41,3 +41,12 @@
 .tw-box::after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; width: 36px; pointer-events: none; z-index: 5; opacity: 0; transition: opacity var(--dur-fast) linear; background: linear-gradient(to right, transparent, color-mix(in srgb, var(--panel) 92%, #000 8%)); box-shadow: inset -1px 0 0 var(--line2); }
 .tw-box.more-r::after { opacity: 1; }
 .tpanel.cards .tw-box { display: block; }
+/* Phones: "Select" in the list bar brings the checkboxes (DataTable). The view switch steps aside while picking, and takes
+   its own line where the bar has no room for it. */
+.cl-bar .cl-select { flex: none; min-height: var(--hit); }
+.cl-bar .cl-select:first-child { margin-left: var(--s-3); }
+.cl-bar.picking .vsw { display: none; }
+@media (max-width: 760px) {
+  .cl-bar.gl-bar { flex-wrap: wrap; justify-content: flex-end; row-gap: var(--s-1); }
+  .cl-bar .vsw { flex: none; }
+}

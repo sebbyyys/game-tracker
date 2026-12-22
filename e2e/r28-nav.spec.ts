@@ -294,8 +294,15 @@ for (const size of PHONES)
           await settled(page);
           if (scrolled) await pin(page);
           expect((await box(grab)).height).toBeGreaterThanOrEqual(44);
-          const from = await centre(grab);
-          await finger(page, from, { x: from.x, y: from.y + 240 });
+          // The sheet rests at half height on the way down: the first pull takes it there, the next one closes it.
+          const pull = async () => {
+            const from = await centre(grab);
+            await finger(page, from, { x: from.x, y: from.y + 240 });
+          };
+          await pull();
+          await expect(drawerParts(page).drawer).toHaveAttribute("data-detent", "half");
+          await page.waitForTimeout(500);
+          await pull();
           await expect(page).not.toHaveURL(/game=/);
         }
       });
@@ -356,6 +363,7 @@ for (const size of PHONES)
         for (const name of ["E2E nav Copy A", "E2E nav Copy B", "E2E nav Copy C"]) games.push(await game(page, name));
         await open(page, "./backlog");
         const rows = games.map((g) => page.locator(`li.cr[data-game-id="${g.id}"]`));
+        await page.getByRole("button", { name: "Select", exact: true }).tap(); // phones show the checkboxes on request
         for (const r of rows) await r.getByRole("checkbox").check();
 
         // The middle of the screen, clear of the bars at either end; a long press is dropped if anything scrolls during it.

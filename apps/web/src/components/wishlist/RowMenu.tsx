@@ -23,6 +23,13 @@ export function Kebab({ item, onOpen }: { item: WishlistItem; onOpen: (item: Wis
   );
 }
 
+/** Bought: the game moves to the backlog, with Undo. */
+export const markBought = (run: ReturnType<typeof useRunAction>["run"], item: WishlistItem) =>
+  void run(
+    () => api<Mutation<Game>>(`/api/games/${item.id}`, { method: "PATCH", json: { owned: true } }),
+    `Marked ${item.title} as bought${item.price.effectiveMinor != null ? ` at ${formatMinor(item.price.effectiveMinor, item.price.currency)}` : ""}. It's in your backlog now.`,
+  );
+
 /** One actions menu for the whole list, anchored to whichever button was clicked. */
 export function RowMenu({
   pop,
@@ -67,15 +74,7 @@ export function RowMenu({
       <MenuOpt onSelect={act(() => onCheck(item))}>
         <Icon icon={RefreshCw} /> Check price now
       </MenuOpt>
-      <MenuOpt
-        onSelect={act(
-          () =>
-            void run(
-              () => api<Mutation<Game>>(`/api/games/${item.id}`, { method: "PATCH", json: { owned: true } }),
-              `Marked ${item.title} as bought${item.price.effectiveMinor != null ? ` at ${formatMinor(item.price.effectiveMinor, item.price.currency)}` : ""}. It's in your backlog now.`,
-            ),
-        )}
-      >
+      <MenuOpt onSelect={act(() => markBought(run, item))}>
         <Icon icon={BadgeCheck} /> Mark as bought
       </MenuOpt>
       <MenuOpt onSelect={act(() => onAlert(item))}>

@@ -1,4 +1,5 @@
 import { X } from "lucide-react";
+import { usePhone } from "../../lib/use-media.ts";
 import { Icon, Skel } from "../ui.tsx";
 
 export function CloseBtn({ onClose }: { onClose: () => void }) {
@@ -11,6 +12,12 @@ export function CloseBtn({ onClose }: { onClose: () => void }) {
 
 /** Same boxes as the loaded drawer (hero, title, actions, tabs, rows), so nothing jumps when the content arrives. */
 export function DrawerSkeleton({ titleId, onClose }: { titleId: string; onClose: () => void }) {
+  const phone = usePhone();
+  const actions = (
+    <div className={phone ? "dw-actions dw-bar" : "dw-actions"}>
+      <Skel w={132} h={phone ? 48 : 32} r={8} />
+    </div>
+  );
   return (
     <div className="dw-panel" aria-busy="true">
       <div className="dw-scroll">
@@ -23,9 +30,7 @@ export function DrawerSkeleton({ titleId, onClose }: { titleId: string; onClose:
             <Skel w="38%" h={16} r={6} style={{ marginTop: 10 }} />
           </div>
         </div>
-        <div className="dw-actions">
-          <Skel w={132} h={32} r={8} />
-        </div>
+        {phone ? null : actions}
         <div className="dw-roof" aria-hidden="true" />
         <div className="dw-tabs-sk">
           <Skel w="70%" h={14} r={6} />
@@ -35,6 +40,7 @@ export function DrawerSkeleton({ titleId, onClose }: { titleId: string; onClose:
           <Skel h={160} r={8} style={{ marginTop: 16 }} />
         </div>
       </div>
+      {phone ? actions : null}
       <CloseBtn onClose={onClose} />
     </div>
   );

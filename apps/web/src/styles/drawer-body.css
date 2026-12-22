@@ -162,17 +162,16 @@
   .dw-hero-sk .dw-hd { padding-top: 120px; }
   .dw-title { font-size: 26px; }
   .dw-close { top: 2px; right: 4px; }
-  /* The action row stays on one line. */
-  .dw-actions { padding: var(--s-1) var(--s-4) var(--s-4); flex-wrap: nowrap; gap: 6px; }
-  .dw-actions > button.btn { flex: none; white-space: nowrap; padding-inline: 12px; }
-  /* A game on the go has more actions than fit, so the side ones show their icon only. The label stays for screen readers. */
-  .dw-actions:has(> .chips, > button:nth-of-type(3)) > button.btn:is(.ml-auto, .dw-timer, .timer-on),
-  .dw-actions:has(> .timer-on) > button.btn:not(.primary),
-  .dw-actions:has(> .timer-on) .addtime { flex: none; width: var(--hit); padding-inline: 0; justify-content: center; gap: 0; font-size: 0; }
-  .dw-actions:has(> .chips, > button:nth-of-type(3)) > button.btn.timer-on { width: auto; padding-inline: 10px; gap: 6px; }
+  /* The main actions are a bar at the foot of the sheet, above the home indicator; the content scrolls above it. */
+  .dw-actions.dw-bar { position: relative; z-index: 6; flex: none; flex-wrap: nowrap; gap: var(--s-2); padding: var(--s-2) var(--s-3) calc(var(--s-2) + env(safe-area-inset-bottom)); border-top: 1px solid var(--line2); }
+  .dw-actions.dw-bar > button.btn { flex: none; min-width: var(--hit); min-height: 48px; justify-content: center; white-space: nowrap; padding-inline: 12px; }
+  /* The status button and Log time share the room; the side ones follow them and show their icon only. The label stays for screen readers. */
+  .dw-actions.dw-bar > button.btn:is(.primary, .dw-log) { flex: 1 1 auto; }
+  .dw-actions.dw-bar > button:is(.dw-timer, .timer-on) { order: 1; }
+  .dw-actions.dw-bar > button.ml-auto { order: 2; }
+  .dw-actions.dw-bar:has(> button:nth-of-type(3)) > button.btn:is(.ml-auto, .dw-timer) { width: 48px; padding-inline: 0; gap: 0; font-size: 0; }
+  .dw-actions.dw-bar > button.btn.timer-on { width: auto; padding-inline: 10px; gap: 6px; }
   .dw-actions .timer-clock { font-size: var(--fs-ui); }
-  /* An opened "Add time" needs the width, so only then may the row wrap. */
-  .dw-actions:has(.chips.open, .custom-form) { flex-wrap: wrap; }
   /* The top strip holds the drag handle (drawer.css) and the close button, so it is as tall as a touch target. */
   .drawer.dw:has(.dw-tabs, .dw-tabs-sk) { --dw-grab: 44px; }
   .dw-close::after { inset: -2px; }
@@ -194,8 +193,8 @@
 }
 
 @media (max-width: 380px) {
-  .dw-actions:has(> .chips, > button:nth-of-type(3)) { padding-inline: 12px; }
-  .dw-actions:has(> .chips) > button.primary svg { display: none; }
+  .dw-actions.dw-bar { gap: 6px; padding-inline: 8px; }
+  .dw-actions.dw-bar:has(> .timer-on) > button.btn:is(.primary, .dw-log) svg { display: none; }
   .dw-tabs button { font-size: var(--fs-xs); }
 }
 

@@ -113,8 +113,8 @@ test.describe("phone", () => {
     test.skip(playing.rows.length === 0, "Nothing in Now playing");
     const { game, playthrough } = playing.rows[0];
     await page.goto(`playing?game=${game.id}`);
-    await page.getByRole("dialog", { name: game.title }).getByRole("button", { name: "Log time", exact: true }).click(); // one tap
-    await expect(page.getByRole("textbox", { name: "How long" })).toBeFocused();
+    await page.locator(".dw-bar").getByRole("button", { name: "Log time" }).click(); // one tap
+    await expect(page.getByRole("dialog", { name: "Log time" }).getByLabel("How long")).toBeFocused();
     await page.keyboard.type("30m");
     await page.keyboard.press("Enter");
     const toast = page.locator(".toast", { hasText: `to ${game.title}` });

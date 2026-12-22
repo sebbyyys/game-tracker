@@ -1,4 +1,4 @@
-import { ChevronDown, Play, Pencil, Trash2 } from "lucide-react";
+import { ChevronDown, CircleCheck, Play, Pencil, Plus, Trash2 } from "lucide-react";
 import { useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { actions, useRunAction } from "../../lib/actions.ts";
 import type { BacklogRow, ViewGame } from "../../lib/types.ts";
@@ -73,7 +73,24 @@ export function KebabTrigger({ game, onOpen }: { game: ViewGame; onOpen: OpenRow
  * The single priority / row-actions menu for the whole table, mounted once and anchored to whichever trigger was clicked.
  * `pop` keeps the last target while the menu leaves, `open` says whether it is showing.
  */
-export function RowMenus({ pop, open, onClose, onStart, onEdit }: { pop: RowPop | null; open: boolean; onClose: () => void; onStart: (g: ViewGame) => void; onEdit: (id: number) => void }) {
+export function RowMenus({
+  pop,
+  open,
+  onClose,
+  onStart,
+  onEdit,
+  onLog,
+  onFinish,
+}: {
+  pop: RowPop | null;
+  open: boolean;
+  onClose: () => void;
+  onStart: (g: ViewGame) => void;
+  onEdit: (id: number) => void;
+  /** Phones: the row menu also logs time (owned games) and completes. */
+  onLog?: (g: ViewGame) => void;
+  onFinish?: (g: ViewGame) => void;
+}) {
   const { run } = useRunAction();
   if (!pop) return null;
   const { game, anchor, kind } = pop;
@@ -102,6 +119,26 @@ export function RowMenus({ pop, open, onClose, onStart, onEdit }: { pop: RowPop 
       >
         <Icon icon={Play} /> Start playing
       </MenuOpt>
+      {onLog && game.owned ? (
+        <MenuOpt
+          onSelect={() => {
+            onClose();
+            onLog(game);
+          }}
+        >
+          <Icon icon={Plus} /> Log time
+        </MenuOpt>
+      ) : null}
+      {onFinish ? (
+        <MenuOpt
+          onSelect={() => {
+            onClose();
+            onFinish(game);
+          }}
+        >
+          <Icon icon={CircleCheck} /> Mark complete
+        </MenuOpt>
+      ) : null}
       <MenuOpt
         onSelect={() => {
           onClose();

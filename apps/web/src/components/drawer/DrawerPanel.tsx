@@ -1,4 +1,4 @@
-import { AppWindow, CircleCheck, CircleX, MoreHorizontal, PanelRight, Pause, Pencil, Play, RotateCcw, Timer, Trash2, Undo2 } from "lucide-react";
+import { AppWindow, CircleCheck, CircleX, MoreHorizontal, PanelRight, Pause, Pencil, Play, Plus, RotateCcw, Timer, Trash2, Undo2 } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ComponentType, type KeyboardEvent } from "react";
 import { ApiError } from "../../lib/api.ts";
 import { actions, useRunAction } from "../../lib/actions.ts";
@@ -12,7 +12,9 @@ import { useTimer, useTimerActions } from "../../lib/time.ts";
 import { usePhone } from "../../lib/use-media.ts";
 import "../../styles/drawer-body.css";
 import { AddTime } from "../actions/AddTime.tsx";
+import { LogTimeDialog } from "../actions/LogTimeDialog.tsx";
 import { MarkCompleteDialog } from "../actions/MarkCompleteDialog.tsx";
+import { StartAndLogDialog } from "../actions/StartAndLogDialog.tsx";
 import { StartPlayingDialog } from "../actions/StartPlayingDialog.tsx";
 import { clearEditIntent, useEditIntent, type EditorSection } from "../editor/store.ts";
 import { GameArt } from "../GameArt.tsx";
@@ -53,6 +55,7 @@ const SHORT: Partial<Record<TabId, string>> = { history: "History" };
 /** The drawer's body: hero, actions, tabs. Loaded on demand by GameDrawer. */
 export default function DrawerPanel({ gameId, onClose, titleId, mid }: { gameId: number; onClose: () => void; titleId: string; mid: boolean }) {
   const [tab, setTab] = useState<TabId>("overview");
+  const phone = usePhone();
   const enrich = useEnrich();
   const game = useGame(gameId, enrich.data?.enabled === true && !enrich.data.paused);
   const backlog = useBacklog();
@@ -145,6 +148,8 @@ export default function DrawerPanel({ gameId, onClose, titleId, mid }: { gameId:
 
   const g = data.game;
   const hasArt = g.artKinds.length > 0;
+  // Under the hero; on phones it is a bar at the foot of the sheet, in thumb reach.
+  const actionRow = <Actions d={data} onClose={onClose} onEdit={editSection} />;
   const Tab = tab === "overview" || tab === "edit" ? null : LazyTabs[tab];
   return (
     <ArtScope game={g}>
@@ -159,7 +164,7 @@ export default function DrawerPanel({ gameId, onClose, titleId, mid }: { gameId:
           </div>
           <LayoutSwitch mid={mid} />
         </div>
-        <Actions d={data} onClose={onClose} onEdit={editSection} />
+        {phone ? null : actionRow}
         <div className="dw-roof" aria-hidden="true" />
         <div className="dw-tabs" role="tablist" aria-label="Game details" onKeyDown={onTabKey}>
           {TABS.map(([id, label]) => (
@@ -204,6 +209,7 @@ export default function DrawerPanel({ gameId, onClose, titleId, mid }: { gameId:
           </div>
         </div>
       </div>
+      {phone ? actionRow : null}
       <CloseBtn onClose={onClose} />
     </ArtScope>
   );
@@ -256,7 +262,8 @@ function Meta({ d }: { d: DrawerData }) {
 function Actions({ d, onClose, onEdit }: { d: DrawerData; onClose: () => void; onEdit: (s: EditorSection) => void }) {
   const g = d.game;
   const { run } = useRunAction();
-  const [dlg, setDlg] = useState<"start" | "complete" | null>(null);
+  const [dlg, setDlg] = useState<"start" | "complete" | "log" | "startlog" | null>(null);
+  const phone = usePhone();
   const [more, setMore] = useState(false);
   const moreRef = useRef<HTMLButtonElement>(null);
   const play = d.playing?.playthrough ?? d.active;
@@ -266,14 +273,21 @@ function Actions({ d, onClose, onEdit }: { d: DrawerData; onClose: () => void; o
   const { start } = useTimerActions();
   const timeable = g.status !== "completed" && g.owned;
   const timerHere = timeable && (quickAdd || timer?.gameId === g.id);
+  const logButton = (what: "log" | "startlog") => (
+    <button type="button" className="btn dw-log" onClick={() => setDlg(what)}>
+      <Icon icon={Plus} />
+      Log time
+    </button>
+  );
   return (
-    <div className="dw-actions">
+    <div className={phone ? "dw-actions dw-bar" : "dw-actions"}>
       {g.status === "backlog" ? (
         <button className="btn primary" onClick={() => setDlg("start")}>
           <Icon icon={Play} />
           Start playing
         </button>
       ) : null}
+      {phone && g.status === "backlog" && g.owned ? logButton("startlog") : null}
       {timerHere ? <TimerButton gameId={g.id} title={g.title} className="btn dw-timer" /> : null}
       {g.status === "playing" && play ? (
         <>
@@ -281,7 +295,7 @@ function Actions({ d, onClose, onEdit }: { d: DrawerData; onClose: () => void; o
             <Icon icon={CircleCheck} />
             Mark complete
           </button>
-          <AddTime playthroughId={play.id} title={g.title} compact />
+          {phone ? logButton("log") : <AddTime playthroughId={play.id} title={g.title} compact />}
         </>
       ) : null}
       {g.status === "completed" ? (
@@ -351,6 +365,8 @@ function Actions({ d, onClose, onEdit }: { d: DrawerData; onClose: () => void; o
         </MenuOpt>
       </Menu>
       {dlg === "start" ? <StartPlayingDialog game={g} onClose={() => setDlg(null)} /> : null}
+      {dlg === "log" && play ? <LogTimeDialog playthroughId={play.id} title={g.title} onClose={() => setDlg(null)} /> : null}
+      {dlg === "startlog" ? <StartAndLogDialog game={g} onClose={() => setDlg(null)} /> : null}
       {dlg === "complete" ? <MarkCompleteDialog game={g} playthrough={play} playedMin={d.playing?.row.playedMin} today={d.today} onClose={() => setDlg(null)} /> : null}
     </div>
   );
