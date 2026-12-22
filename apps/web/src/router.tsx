@@ -2,6 +2,7 @@ import { createRootRoute, createRoute, createRouter, lazyRouteComponent, useNavi
 import { useCallback, useMemo } from "react";
 import { Shell } from "./components/Shell.tsx";
 import { BASE } from "./lib/api.ts";
+import { launchAction, type LaunchAction } from "./lib/launch.ts";
 import {
   prefetchAchievements,
   prefetchBacklog,
@@ -32,6 +33,8 @@ export interface RootSearch {
   tag?: string;
   /** Now playing: the playthrough whose editor is open. */
   open?: number;
+  /** Starts something at once (the app icon's shortcuts): `log` opens Log time. */
+  do?: LaunchAction;
 }
 
 // Loaders only start the requests (nothing is awaited): the page renders at once and its hooks share the same queries.
@@ -48,6 +51,8 @@ const rootRoute = createRootRoute({
     if (typeof s.tag === "string" && s.tag.trim() && s.tag.length <= 64) out.tag = s.tag.trim();
     const o = Number(s.open);
     if (Number.isInteger(o) && o > 0) out.open = o;
+    const action = launchAction(s.do);
+    if (action) out.do = action;
     return out;
   },
 });

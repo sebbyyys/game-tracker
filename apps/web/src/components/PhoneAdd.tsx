@@ -1,10 +1,10 @@
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import { Gamepad2, Plus, Timer } from "lucide-react";
 import { useState } from "react";
 import { actions, addedText, useRunAction } from "../lib/actions.ts";
 import { useDurationField } from "../lib/duration-field.ts";
-import { lookOf } from "../lib/looks.ts";
 import { usePlaying } from "../lib/queries.ts";
-import { useStyle } from "../lib/theme.ts";
+import type { RootSearch } from "../router.tsx";
 import { openAddGame } from "./editor/store.ts";
 import { Dialog } from "./Dialog.tsx";
 import { DurationField } from "./DurationField.tsx";
@@ -12,12 +12,6 @@ import { GameArt } from "./GameArt.tsx";
 import { Menu } from "./Menu.tsx";
 import { Icon } from "./ui.tsx";
 import "../styles/phone-add.css";
-
-const PRESETS = [
-  { label: "30m", minutes: 30 },
-  { label: "1h", minutes: 60 },
-  { label: "2h", minutes: 120 },
-];
 
 /** The phone bottom bar's "+" button: a small menu with Add game and Log time. Rendered inside the tab bar. */
 export function PhoneAdd() {
@@ -45,14 +39,22 @@ export function PhoneAdd() {
   );
 }
 
-/** Pick a game you are playing, then add time with a chip or a typed duration (typed only in looks without quick-add). */
+/** `?do=log` (the app icon's "Log time" shortcut) opens the same sheet; closing it drops the parameter. */
+export function LogLaunch() {
+  const search = useSearch({ strict: false }) as RootSearch;
+  const navigate = useNavigate();
+  if (search.do !== "log") return null;
+  const drop = ({ do: _do, ...rest }: Record<string, unknown>) => rest;
+  return <LogTimeDialog onClose={() => void navigate({ to: ".", replace: true, search: drop } as never)} />;
+}
+
+/** Pick a game you are playing, then type how long. */
 function LogTimeDialog({ onClose }: { onClose: () => void }) {
   const playing = usePlaying();
   const items = playing.data?.rows ?? [];
   const [pickedId, setPickedId] = useState<number | null>(null);
   const picked = items.find((i) => i.row.playthroughId === pickedId) ?? (items.length === 1 ? items[0] : undefined);
   const custom = useDurationField(null);
-  const { quickAdd } = lookOf(useStyle());
   const { run, busy } = useRunAction();
 
   const log = async (minutes: number) => {
@@ -98,16 +100,7 @@ function LogTimeDialog({ onClose }: { onClose: () => void }) {
               Choose a different game
             </button>
           ) : null}
-          {quickAdd ? (
-            <div className="pa-chips" role="group" aria-label={`Add time to ${picked.game.title}`}>
-              {PRESETS.map((p) => (
-                <button key={p.label} type="button" className="btn" disabled={busy} onClick={() => void log(p.minutes)}>
-                  +{p.label}
-                </button>
-              ))}
-            </div>
-          ) : null}
-          <DurationField label={quickAdd ? "Or type a time" : "How long"} field={custom} placeholder="e.g. 1h 30m" autoFocus={!quickAdd} />
+          <DurationField label="How long" field={custom} placeholder="e.g. 1h 30m" autoFocus />
           <button className="btn primary" disabled={busy || !customOk}>
             Add time
           </button>

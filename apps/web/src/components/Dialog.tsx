@@ -38,7 +38,7 @@ export function Dialog({
     if (open && !d.open) {
       d.showModal();
       // The body's first control, if it is a field (a row of option buttons first means: leave focus on the dialog, no ring).
-      const first = d.querySelector<HTMLElement>("[data-autofocus], .db :is(input:not([type=hidden]), textarea, select, button, [href], [tabindex]):not([disabled]):not([tabindex='-1'])");
+      const first = d.querySelector<HTMLElement>("[data-autofocus]") ?? d.querySelector<HTMLElement>(".db :is(input:not([type=hidden]), textarea, select, button, [href], [tabindex]):not([disabled]):not([tabindex='-1'])");
       const field = first?.matches("[data-autofocus], input, textarea, select") ? first : null;
       (field ?? d).focus({ preventScroll: true });
     }
