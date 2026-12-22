@@ -191,3 +191,114 @@ html[data-style="handheld"] .ach-bar.done i { background: var(--leaf); }
 html[data-style="handheld"] .ach-bar::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 2px), var(--plate) calc(10% - 2px) 10%); }
 /* Settings: the section you are in is pressed into the shell. */
 html[data-style="handheld"] .st-nav a[aria-current="true"] { background: var(--well); box-shadow: inset 0 2px 5px rgb(0 0 0 / .22); }
+
+/* ── Wishlist, Calendar, Achievements and Settings: cartridges, grooves in the shell, screens and chunky figures ── */
+html[data-style="handheld"] :is(.cal-page, main:has(> :is(.ao-tabs, .st-layout))) > .page-head p { flex-basis: 100%; max-width: none; margin-top: -2px; color: var(--text2); font-size: 1rem; }
+/* Wide: the sentence goes under the title and the buttons stay beside it. Narrow: title, sentence, buttons. */
+@media (min-width: 761px) { html[data-style="handheld"] :is(.cal-page, main:has(> :is(.ao-tabs, .st-layout))) > .page-head p { order: 1; } }
+
+/* Wishlist: rows cut into the shell, each with its cartridge; group names on a plate. */
+html[data-style="handheld"] .wl-bar h1::before { content: none; }
+html[data-style="handheld"] .wl-page .tpanel { background: transparent; border: 0; border-radius: 0; box-shadow: none; }
+html[data-style="handheld"] .wl-page :where(.sheet th, .sheet td) { background: var(--shell); }
+html[data-style="handheld"] .wl-page .sheet tbody td { border-bottom: 2px solid var(--groove); }
+html[data-style="handheld"] .wl-page .sheet tbody .gart { height: 38px; aspect-ratio: auto; }
+html[data-style="handheld"] .wl-page .sheet tbody .wl-price { font: 800 0.9375rem/1.1 var(--display); }
+html[data-style="handheld"] .wl-page .grp th { background: var(--plate); border-bottom: 2px solid var(--groove); }
+html[data-style="handheld"] .wl-page .grp-btn { font: 800 0.9375rem/1.2 var(--display); font-stretch: 112%; }
+@media (min-width: 761px) {
+  html[data-style="handheld"] .wl-bar h1 { flex-basis: 100%; }
+  html[data-style="handheld"] .wl-bar .bl-end { display: contents; }
+  html[data-style="handheld"] .wl-bar .wl-sum { order: 1; flex-basis: 100%; margin-top: -4px; font-size: 1rem; white-space: normal; }
+  html[data-style="handheld"] .wl-bar .wl-add { order: 2; margin-right: auto; }
+  html[data-style="handheld"] .wl-bar .bl-end > :not(.wl-sum) { order: 3; }
+}
+@media (max-width: 760px) {
+  html[data-style="handheld"] .wl-page .cl .cr:not(.skr) { border-bottom: 2px solid var(--groove); }
+  html[data-style="handheld"] .wl-page .cr.selectable { grid-template-columns: var(--hit) 80px minmax(0, 1fr) auto; }
+  html[data-style="handheld"] .wl-page .cr.selectable > .gart { width: 80px !important; border: solid var(--key); border-width: 6px 3px 3px; border-radius: 4px 4px 8px 8px; box-shadow: 0 2px 0 var(--key-side); }
+  html[data-style="handheld"] .wl-page .cr .wl-price { font: 800 1rem/1.1 var(--display); }
+}
+
+/* Calendar: chunky figures; the months and the weeks are keys, the day is a plate. */
+html[data-style="handheld"] :is(.cal-title, .cal-day-h h2, .cal-wkcard h2) { font-weight: 800; font-stretch: 112%; }
+html[data-style="handheld"] :is(.cal-big, .cal-wk-stats dd, .gc-stat dd) { font-weight: 800; font-stretch: 105%; }
+html[data-style="handheld"] .cal-head span { font: 700 var(--fs-xs)/1.2 var(--display); }
+html[data-style="handheld"] .cal-num { font-family: var(--display); font-weight: 800; }
+html[data-style="handheld"] .cal-page .pn.cal-panel { padding-inline: 0; background: none; border: 0; box-shadow: none; }
+html[data-style="handheld"] .cal-page .cal-strip { border-color: transparent; box-shadow: inset 0 1px 0 var(--lip), inset 0 -2px 0 var(--groove); }
+html[data-style="handheld"] .cal-page .cal-chip { border-radius: 9px; }
+html[data-style="handheld"] .cal-page .cal-chip:not(.l0, .is-sel) { box-shadow: 0 2px 0 var(--key-side); }
+html[data-style="handheld"] .cal-page .cal-wk-chip { border-radius: 10px; font-family: var(--display); font-weight: 800; }
+html[data-style="handheld"] .cal-game { border-top: 2px solid var(--groove); }
+html[data-style="handheld"] .rel-row + .rel-row { margin-top: 0; border-top: 2px solid var(--groove); border-radius: 0; }
+html[data-style="handheld"] .rel-row .gart { border: solid var(--key); border-width: 6px 3px 3px; border-radius: 4px 4px 8px 8px; box-shadow: 0 2px 0 var(--key-side); }
+html[data-style="handheld"] .rel-when b { font: 800 1rem/1.2 var(--display); }
+@media (min-width: 761px) {
+  html[data-style="handheld"] .rel-row .gart { width: 92px !important; }
+}
+
+/* Achievements: a row a game, the cartridge, the segmented bar and a big count; grooves between. */
+html[data-style="handheld"] .ach-groups { grid-template-columns: minmax(0, 1fr); gap: 0; max-width: 980px; }
+html[data-style="handheld"] .ach-group.pn.flush { background: none; border: 0; border-bottom: 2px solid var(--groove); border-radius: 0; box-shadow: none; }
+html[data-style="handheld"] .ach-ghead { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(180px, 300px); align-content: center; align-items: center; column-gap: 16px; row-gap: 8px; min-height: 0; padding: 14px 4px; border-radius: 0; }
+html[data-style="handheld"] .ach-ghead::before, html[data-style="handheld"] .ach-ghead .ach-gbg { display: none; }
+html[data-style="handheld"] .ach-ghead .ach-gthumb { display: block; grid-column: 1; width: 92px; height: 52px; aspect-ratio: auto; }
+html[data-style="handheld"] .ach-gt { grid-column: 2; max-width: none; }
+html[data-style="handheld"] .ach-gt .rowlink { font: 800 1.0625rem/1.25 var(--display); font-stretch: 108%; word-spacing: 0; }
+html[data-style="handheld"] .ach-gfoot { position: static; grid-column: 3; }
+html[data-style="handheld"] .ach-gfoot .ach-bar { box-shadow: none; background: var(--well); }
+html[data-style="handheld"] .ach-gfoot .ach-bar::after { background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 2px), var(--shell) calc(10% - 2px) 10%); }
+html[data-style="handheld"] .ach-gpct { min-width: 52px; padding: 0; background: none; text-align: right; font: 800 1rem/1 var(--display); }
+html[data-style="handheld"] .ach-group.can-move .ach-ghead { grid-template-columns: auto auto minmax(0, 1fr) minmax(180px, 300px); }
+html[data-style="handheld"] .ach-group.can-move .ach-grip { grid-column: 1; margin: 0 -8px 0 0; }
+html[data-style="handheld"] .ach-group.can-move .ach-gthumb { grid-column: 2; }
+html[data-style="handheld"] .ach-group.can-move .ach-gt { grid-column: 3; }
+html[data-style="handheld"] .ach-group.can-move .ach-gfoot { grid-column: 4; }
+
+/* Hunting: each game is a cartridge plate with its name on a little screen. */
+html[data-style="handheld"] .tg-hgroup .tg-hhead { margin: 10px 10px 0; padding: 12px 14px; border: 0; border-radius: 12px; background: var(--screen); color: var(--screen-ink); }
+html[data-style="handheld"] .tg-hgroup .tg-htitle .rowlink { font: 800 1rem/1.25 var(--display); font-stretch: 108%; color: var(--screen-ink); white-space: normal; overflow-wrap: anywhere; }
+html[data-style="handheld"] .tg-hgroup .tg-hhead .dw-note { color: var(--screen-ink-2); }
+html[data-style="handheld"] .tg-hgroup .tg-hbar { background: rgb(255 255 255 / .16); }
+html[data-style="handheld"] .tg-hgroup .tg-hbar::after { background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 2px), var(--screen) calc(10% - 2px) 10%); }
+html[data-style="handheld"] .tg-hgroup .tg-hhead :focus-visible { outline-color: var(--screen-ink); }
+html[data-style="handheld"] .tg-hart { border: solid var(--key); border-width: 6px 3px 3px; border-radius: 4px 4px 8px 8px; width: 72px !important; height: 42px; aspect-ratio: auto; }
+
+html[data-style="handheld"] .ach-rcs-head h2, html[data-style="handheld"] .ach-tl-month h2 { font: 800 1.125rem/1.25 var(--display); font-stretch: 108%; }
+html[data-style="handheld"] .ach-rc { border-color: transparent; box-shadow: inset 0 1px 0 var(--lip), inset 0 -2px 0 var(--groove); }
+html[data-style="handheld"] .ach-rc.rare { border-color: color-mix(in srgb, var(--mari) 55%, transparent); }
+html[data-style="handheld"] .ach-rc-media { border: 4px solid var(--screen); }
+html[data-style="handheld"] .ach-tile:not(.rare) { border-color: transparent; }
+html[data-style="handheld"] .ach-tile { box-shadow: inset 0 1px 0 var(--lip), 0 3px 0 var(--key-side); }
+html[data-style="handheld"] .ach-tl-item { border-radius: 0; border-top: 2px solid var(--groove); }
+
+/* One game: the cartridge up top, achievements as rows with grooves between. */
+html[data-style="handheld"] .ao-art .gart { border: solid var(--key); border-width: 14px 7px 7px; border-radius: 8px 8px 18px 18px; box-shadow: 0 4px 0 var(--key-side); }
+html[data-style="handheld"] .ao-title h2 { font: 800 1.5rem/1.2 var(--display); font-stretch: 108%; }
+html[data-style="handheld"] .ao-fact-v { font: 800 0.9375rem/1.25 var(--display); }
+html[data-style="handheld"] .ao-prog-l { font: 800 1.125rem/1.3 var(--display); }
+html[data-style="handheld"] .ao-row { border-top: 2px solid var(--groove); }
+html[data-style="handheld"] .ao-row:first-child { border-top: 0; }
+@media (max-width: 760px) {
+  html[data-style="handheld"] .ach-ghead, html[data-style="handheld"] .ach-group.can-move .ach-ghead { grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; }
+  html[data-style="handheld"] .ach-group.can-move .ach-ghead { grid-template-columns: auto auto minmax(0, 1fr); }
+  html[data-style="handheld"] .ach-ghead .ach-gthumb { grid-row: 1 / span 2; width: 72px; height: 44px; }
+  html[data-style="handheld"] .ach-gfoot { grid-column: 2; }
+  html[data-style="handheld"] .ach-group.can-move .ach-gfoot { grid-column: 3; }
+  html[data-style="handheld"] .ach-group.can-move .ach-grip { grid-row: 1 / span 2; }
+  html[data-style="handheld"] .ach-gt .rowlink { font-size: 1rem; -webkit-line-clamp: 3; }
+}
+
+/* Settings: plates with grooves between their rows; the headings are stamped. */
+html[data-style="handheld"] .st-head h2 { font-size: 1.375rem; font-weight: 800; }
+html[data-style="handheld"] .st-srow + .st-srow { border-top: 2px solid var(--groove); box-shadow: inset 0 1px 0 var(--lip); }
+html[data-style="handheld"] .st-srow-t h3 { font-size: var(--fs-h3); font-weight: 800; }
+html[data-style="handheld"] .st-nav a { border-radius: var(--r-ctl); }
+@media (min-width: 901px) {
+  html[data-style="handheld"] .st-nav { gap: 4px; }
+  html[data-style="handheld"] .st-nav a { background: var(--plate); box-shadow: 0 2px 0 var(--key-side); color: var(--text); }
+  html[data-style="handheld"] .st-nav a[aria-current="true"] { background: var(--well); box-shadow: inset 0 2px 5px rgb(0 0 0 / .22); translate: 0 2px; }
+}
+/* Third heat level stays readable under light text */
+html[data-style="handheld"][data-theme="dark"] :is(.cal-page, .gc) { --cal-l3: color-mix(in srgb, var(--cal-hue) 40%, var(--panel)); }
