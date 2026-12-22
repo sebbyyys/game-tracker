@@ -3,14 +3,22 @@ import { useQuery } from "@tanstack/react-query";
 import { Plus, Route as RunIcon, Search, Trophy } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { formatDuration } from "@gt/core";
+import { actions, addedText, useRunAction } from "../lib/actions.ts";
 import { SECTIONS, STATUS_HUE, STATUS_LABEL, hueVars } from "../lib/nav.ts";
 import { api } from "../lib/api.ts";
-import { prefetchGameIndex, useGameIndex } from "../lib/queries.ts";
+import { logOffers } from "../lib/logCommand.ts";
+import { usePinned } from "../lib/pin.ts";
+import { prefetchGameIndex, useGameIndex, usePlaying, useSettings } from "../lib/queries.ts";
+import { useEnrichSources } from "../lib/sources.ts";
 import { toggleTheme } from "../lib/theme.ts";
 import type { GameIndexItem } from "../lib/types.ts";
 import { useGameDrawer } from "../router.tsx";
+import { steamSynced } from "./dashboard/leftOff.ts";
 import { openAddGame, useEditGame } from "./editor/store.ts";
+import "../styles/log-time.css";
 import { GameArt } from "./GameArt.tsx";
+import { pickHero, sortPlaying } from "./playing/order.ts";
+import type { PlayingItem } from "./playing/parts.tsx";
 import { Icon, Kbd } from "./ui.tsx";
 
 /** Warm the games list when the search button is hovered or focused, so the palette opens with results ready. */
@@ -67,6 +75,22 @@ function PaletteBody({ onClose, onShortcuts }: { onClose: () => void; onShortcut
     staleTime: 30_000,
     placeholderData: (prev) => prev,
   }).data;
+  // Games being played, for logging time by typing ("silksong 45m"): the dashboard's current game first, then by last played.
+  const playing = usePlaying().data;
+  const pinned = usePinned();
+  const settings = useSettings().data;
+  const steam = useEnrichSources().data?.steam;
+  const { run: write } = useRunAction();
+  const onTheGo = useMemo(() => {
+    const rows = (playing?.rows ?? []) as PlayingItem[];
+    const hero = pickHero(rows, pinned, playing?.today ?? "");
+    const others = sortPlaying(rows.filter((i) => i.row.gameId !== hero?.row.gameId), "recent").sort((a, b) => Number(a.row.onHold) - Number(b.row.onHold));
+    return (hero ? [hero, ...others] : others).map((i) => ({
+      ...i,
+      title: i.row.title,
+      synced: steamSynced({ source: i.row.playedSource, game: i.game, mode: settings?.steam.playtimeSync, configured: !!steam }),
+    }));
+  }, [playing, pinned, settings, steam]);
   const listRef = useRef<HTMLUListElement>(null);
 
   const items = useMemo<Item[]>(() => {
@@ -90,6 +114,16 @@ function PaletteBody({ onClose, onShortcuts }: { onClose: () => void; onShortcut
       { key: "c-check", group: "Commands", label: "Check my data", run: () => void navigate({ to: "/data-check" }) },
     ];
     if (!needle) return [...sections, ...commands];
+    const log = logOffers(q, onTheGo, (games.data ?? []).map((g) => g.title));
+    const logItems: Item[] = (log?.targets ?? []).map((t) => ({
+      key: `l${t.row.gameId}`,
+      group: "Log time",
+      label: `Log ${formatDuration(log!.minutes)} to ${t.title}`,
+      hint: t.synced ? "Synced from Steam" : t.game.ongoing ? "Ongoing" : t.row.hoursLeftMin != null ? `${formatDuration(t.row.hoursLeftMin)} left now` : "Now playing",
+      hue: "play",
+      game: t.game,
+      run: () => void write(() => actions.addSession(t.playthrough.id, log!.minutes), addedText(log!.minutes, t.title)),
+    }));
     const match = (s: string) => s.toLowerCase().includes(needle);
     const gameItems: Item[] = (games.data ?? [])
       .filter((g) => match(g.title))
@@ -105,12 +139,14 @@ function PaletteBody({ onClose, onShortcuts }: { onClose: () => void; onShortcut
       }));
     const exact = (games.data ?? []).some((g) => g.title.toLowerCase() === needle);
     // Nothing by that exact name: offer to add it, with the title already filled in.
-    const addIt: Item[] = exact ? [] : [{ key: "c-add-q", group: "Commands", label: `Add “${q.trim()}” as a new game`, icon: Plus, run: () => openAddGame({ query: q.trim() }) }];
+    const addIt: Item[] = exact || log?.first ? [] : [{ key: "c-add-q", group: "Commands", label: `Add “${q.trim()}” as a new game`, icon: Plus, run: () => openAddGame({ query: q.trim() }) }];
     const found = extraQ.length >= 2 ? extras : undefined;
     const achItems: Item[] = (found?.achievements ?? []).map((a) => ({ key: `a${a.id}`, group: "Achievements", label: a.name, hint: a.gameTitle, hue: "goal", icon: Trophy, run: () => editGame(a.gameId, "achievements") }));
     const runItems: Item[] = (found?.runs ?? []).map((r) => ({ key: `r${r.playthroughId}`, group: "Runs", label: r.name, hint: r.gameTitle, hue: "play", icon: RunIcon, run: () => editGame(r.gameId, "runs") }));
-    return [...sections.filter((i) => match(i.label)), ...gameItems, ...runItems, ...achItems, ...commands.filter((i) => match(i.label)), ...addIt];
-  }, [q, extraQ, extras, games.data, navigate, drawer, editGame, onShortcuts]);
+    const above = log?.first ? logItems : [];
+    const below = log?.first ? [] : logItems;
+    return [...above, ...sections.filter((i) => match(i.label)), ...gameItems, ...below, ...runItems, ...achItems, ...commands.filter((i) => match(i.label)), ...addIt];
+  }, [q, extraQ, extras, games.data, navigate, drawer, editGame, onShortcuts, onTheGo, write]);
 
   // Keep the highlighted row in view; no animation (keyboard moves must feel instant).
   useEffect(() => {
@@ -173,6 +209,7 @@ function PaletteBody({ onClose, onShortcuts }: { onClose: () => void; onShortcut
                 role="option"
                 tabIndex={-1}
                 aria-selected={idx === sel}
+                className={i.group === "Log time" ? "pal-log" : undefined}
                 style={i.hue ? hueVars(i.hue) : undefined}
                 onMouseMove={(e) => (e.movementX || e.movementY) && sel !== idx && setSel(idx)}
                 onClick={() => run(i)}
@@ -207,11 +244,12 @@ function PaletteBody({ onClose, onShortcuts }: { onClose: () => void; onShortcut
           <Kbd>↓</Kbd> to move
         </span>
         <span>
-          <Kbd>Enter</Kbd> to open
+          <Kbd>Enter</Kbd> {items[sel]?.group === "Log time" ? "to log" : "to open"}
         </span>
         <span>
           <Kbd>Esc</Kbd> to close
         </span>
+        {!q && onTheGo.length ? <span>Type “45m” to log time</span> : null}
       </div>
     </>
   );
