@@ -1,5 +1,6 @@
 /**
- * Automatic game details: release year and date, genre, type (DLC), IGDB and Steam ids, lengths and platform.
+ * Automatic game details: release year and date, genre, type (DLC), IGDB and Steam ids, lengths and platform
+ * (for a Steam game with none: your default platform, else the one most of your Steam games are on).
  *
  * Rules:
  *  - only empty fields are filled; a value you (or the sheet) set is never overwritten;
@@ -427,7 +428,8 @@ export class DetailsFiller {
     const done = await this.db.transaction(async (tx) => {
       const [row] = await tx.select().from(games).where(eq(games.id, gameId)).for("update");
       if (!row || row.deletedAt) throw new NotFoundError("That game doesn't exist.");
-      const platform = blank(row.platform) && (row.steamAppId != null || f.steamAppId != null) ? await this.commonPlatform(tx) : null;
+      const wantsPlatform = blank(row.platform) && (row.steamAppId != null || f.steamAppId != null);
+      const platform = wantsPlatform ? ((await getSettings(tx)).defaultPlatform ?? (await this.commonPlatform(tx))) : null;
       const changes = planFill(row, f, platform, opts.manual);
       const filled = Object.keys(changes);
       // Steam store extras are server-kept facts: refreshed every time, not undoable, never an activity.

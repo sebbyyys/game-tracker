@@ -4,7 +4,8 @@
  * Preview reads an exported file (see playnite-parse.ts) and changes nothing: each game is matched to the tracker by
  * Steam app id (Steam rows only), then exact title, then edition-aware title, exactly like the Steam import.
  * Apply takes the rows you ticked and matches them again, so the result never depends on a stale preview:
- *  - games the tracker doesn't have are added as owned games (backlog by default, playing or completed when you pick);
+ *  - games the tracker doesn't have are added as owned games (backlog by default, playing or completed when you pick), on the
+ *    platform sent for them; a row that sends none gets your default platform (the web sends the default unless you choose the file's);
  *  - games it already has are left alone, except an empty platform or release year, which are filled in;
  *  - re-importing the same file adds nothing.
  * A game Playnite calls Beaten or Completed is never made a completion on its own: you opt in per game, and the
@@ -330,7 +331,7 @@ export async function applyPlaynite(db: Db, rows: PlayniteApplyRow[], today: str
         title,
         owned: true,
         playedBefore: r.playtimeMin >= PLAYED_BEFORE_MIN,
-        platform: r.platform ?? null,
+        platform: r.platform,
         releaseYear: r.releaseYear ?? null,
         addedOn: today,
         status,
@@ -347,7 +348,7 @@ export async function applyPlaynite(db: Db, rows: PlayniteApplyRow[], today: str
         undo.push({ op: "delete", table: "completions", id: c!.id });
         out.completed++;
       } else if (status === "playing") out.playing++;
-      index.add({ id: created.row.id, title, steamAppId: r.steamAppId ?? null, platform: r.platform ?? null, releaseYear: r.releaseYear ?? null, status });
+      index.add({ id: created.row.id, title, steamAppId: r.steamAppId ?? null, platform: created.row.platform, releaseYear: r.releaseYear ?? null, status });
       out.added++;
     }
     const parts = [

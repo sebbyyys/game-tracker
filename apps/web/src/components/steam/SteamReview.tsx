@@ -16,11 +16,11 @@ export interface ReviewState {
   platform: string;
 }
 
-export const initialReview = (p: SteamPreview, platforms: string[]): ReviewState => ({
+export const initialReview = (p: SteamPreview, platforms: string[], preferred: string | null = null): ReviewState => ({
   add: new Set(),
   link: new Set(p.link.map((l) => l.gameId)),
   ach: new Map(p.achievements.map((a) => [a.gameId, { updates: a.updates.length > 0, addUnlocked: a.unlocked.length > 0 && a.tracked > 0 }])),
-  platform: platforms.includes("PC") ? "PC" : "",
+  platform: preferred ?? (platforms.includes("PC") ? "PC" : ""),
 });
 
 export const achCounts = (p: SteamPreview, s: ReviewState) => {

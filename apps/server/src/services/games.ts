@@ -19,6 +19,7 @@ import {
   type GameRow,
   type PlaySession,
 } from "../db/mappers.ts";
+import { getSettings } from "./settings.ts";
 import { NotFoundError, ValidationError } from "./errors.ts";
 
 const { games, playthroughs, playSessions, completions, achievements } = schema;
@@ -133,6 +134,12 @@ export async function insertGame(tx: Tx, input: GameInput): Promise<{ row: GameR
   const values = gameInsertValues(input);
   values.status ??= "backlog";
   values.origin ??= "backlog";
+  // A new game that names no platform gets your default one. An explicit null stays empty, so the details lookup leaves it.
+  const fallback = (await getSettings(tx)).defaultPlatform;
+  if (fallback) {
+    if (input.platform === null) values.detailsSkip = ["platform"];
+    else values.platform ??= fallback;
+  }
   const [row] = await tx.insert(games).values(values).returning();
   const undo: UndoOp[] = [{ op: "delete", table: "games", id: row!.id }];
   if (row!.status === "playing") {

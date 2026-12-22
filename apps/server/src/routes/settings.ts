@@ -28,6 +28,7 @@ const fields = {
     .openapi({ description: "Labels for completion scores 1–10. Sorted by fromScore." }),
   releaseEras: z.array(z.number().int()).openapi({ description: "Start years of each release era, ascending." }),
   platforms: z.array(z.string()).openapi({ description: "Platform choices offered in the UI." }),
+  defaultPlatform: z.string().nullable().openapi({ description: "The platform newly added games get, whatever the source says (restores, seeds and sheet imports keep their own). Must be one of platforms, else stored as null. Null = no default." }),
   prices: z
     .object({
       excludedStores: z.array(z.string()).openapi({ description: "Store names (see GET /api/prices/stores) ignored when picking the lowest price." }),

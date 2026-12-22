@@ -54,7 +54,7 @@ export function SteamSection() {
   };
 
   // Seed the review once the preview arrives.
-  if (preview && jobId && (!review || review.id !== jobId)) setReview({ id: jobId, state: initialReview(preview, platforms) });
+  if (preview && jobId && (!review || review.id !== jobId)) setReview({ id: jobId, state: initialReview(preview, platforms, settings.data?.defaultPlatform ?? null) });
 
   const apply = async () => {
     if (!preview || !state || !jobId) return;

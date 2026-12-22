@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Plus, Star, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Icon } from "../ui.tsx";
 import type { Settings } from "../../lib/types.ts";
@@ -204,18 +204,21 @@ export function BandsSection({ s }: { s: Settings }) {
 }
 
 export function PlatformsSection({ s }: { s: Settings }) {
-  const draft = useDraft(s.platforms);
-  const { draft: list, setDraft: setList } = draft;
+  // `def` is the row new games get (-1 = none), so it survives a rename and follows a move.
+  const draft = useDraft({ list: s.platforms, def: s.defaultPlatform == null ? -1 : s.platforms.indexOf(s.defaultPlatform) });
+  const { list, def } = draft.draft;
+  const setList = (list: string[], at = def) => draft.setDraft({ list, def: at });
   const [error, setError] = useState<string | null>(null);
-  const { save } = useSlice("platforms", "Platforms", draft, (l) => ({ platforms: l.map((p) => p.trim()) }));
+  const { save } = useSlice("platforms", "Platforms", draft, (d) => ({ platforms: d.list.map((p) => p.trim()), defaultPlatform: d.list[d.def]?.trim() || null }));
   const [next, setNext] = useState("");
   const move = (i: number, by: number) => {
     const a = [...list];
     const j = i + by;
     if (j < 0 || j >= a.length) return;
     [a[i], a[j]] = [a[j]!, a[i]!];
-    setList(a);
+    setList(a, def === i ? j : def === j ? i : def);
   };
+  const remove = (i: number) => setList(list.filter((_, j) => j !== i), def === i ? -1 : def > i ? def - 1 : def);
   const add = () => {
     const v = next.trim();
     if (!v) return;
@@ -225,15 +228,16 @@ export function PlatformsSection({ s }: { s: Settings }) {
     setNext("");
   };
   return (
-    <Section id="platforms" title="Platforms" help="The choices offered when you add a game or start playing one.">
+    <Section id="platforms" title="Platforms" help={`The choices offered when you add a game or start playing one. ${list[def] ? `New games get ${list[def]}.` : "Star one to use it for new games."}`}>
       <form onSubmit={(e) => { e.preventDefault(); void save(); }} className="st-form">
         <ul className="st-rows st-plat" aria-label="Platforms">
           {list.map((p, i) => (
             <li className="st-row st-p" key={i}>
               <input className="inp" aria-label={`Platform ${i + 1}`} value={p} onChange={(e) => setList(list.map((x, j) => (j === i ? e.target.value : x)))} />
+              <button type="button" className="ibtn2 st-def" aria-label={`Use ${p} for new games`} title="Use for new games" aria-pressed={def === i} onClick={() => setList(list, def === i ? -1 : i)}><Icon icon={Star} /></button>
               <button type="button" className="ibtn2" aria-label={`Move ${p} up`} disabled={i === 0} onClick={() => move(i, -1)}><Icon icon={ArrowUp} /></button>
               <button type="button" className="ibtn2" aria-label={`Move ${p} down`} disabled={i === list.length - 1} onClick={() => move(i, 1)}><Icon icon={ArrowDown} /></button>
-              <button type="button" className="ibtn2" aria-label={`Remove ${p}`} onClick={() => setList(list.filter((_, j) => j !== i))}><Icon icon={Trash2} /></button>
+              <button type="button" className="ibtn2" aria-label={`Remove ${p}`} onClick={() => remove(i)}><Icon icon={Trash2} /></button>
             </li>
           ))}
         </ul>

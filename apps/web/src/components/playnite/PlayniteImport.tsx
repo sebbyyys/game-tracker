@@ -58,11 +58,11 @@ function Row({ r, on, h, idx, action, onAction, onPick, style }: { r: PlayniteRo
   );
 }
 
-function Review({ p, platforms, onDone }: { p: PlaynitePreview; platforms: string[]; onDone: (r: PlayniteApplyResult, activityId: number | null) => void }) {
+function Review({ p, platforms, preferred, onDone }: { p: PlaynitePreview; platforms: string[]; preferred: string | null; onDone: (r: PlayniteApplyResult, activityId: number | null) => void }) {
   const [f, setF] = useState<Filters>(defaultFilters);
   const [selected, setSelected] = useState(() => defaultSelection(p.rows));
   const [actions, setActions] = useState<Map<string, PlayniteAction>>(new Map());
-  const [mode, setMode] = useState<PlatformMode>("suggested");
+  const [mode, setMode] = useState<PlatformMode>(preferred ?? "suggested");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -98,7 +98,7 @@ function Review({ p, platforms, onDone }: { p: PlaynitePreview; platforms: strin
     setBusy(true);
     setErr(null);
     try {
-      const m = await api<{ result: PlayniteApplyResult; activityId: number | null }>("/api/import/playnite/apply", { method: "POST", json: applyBody(p.rows, selected, actions, mode) });
+      const m = await api<{ result: PlayniteApplyResult; activityId: number | null }>("/api/import/playnite/apply", { method: "POST", json: applyBody(p.rows, selected, actions, mode, preferred) });
       onDone(m.result, m.activityId ?? null);
     } catch (e) {
       setErr((e as Error).message);
@@ -137,6 +137,12 @@ function Review({ p, platforms, onDone }: { p: PlaynitePreview; platforms: strin
           <Select id="pn-plat" value={mode} onChange={setMode} options={[{ value: "suggested", label: "Suggested for each library" }, { value: "", label: "No platform" }, ...strOptions(platforms)]} />
         </div>
       </div>
+      {preferred ? (
+        <label className="pn-file">
+          <input type="checkbox" className="sv-chk" checked={mode === "suggested"} onChange={(e) => setMode(e.target.checked ? "suggested" : preferred)} />
+          Use the platforms in the file
+        </label>
+      ) : null}
       <div className="sv-chips" role="group" aria-label="Filter the list">
         {chip("Already in tracker", f.tracked, () => set({ tracked: !f.tracked }))}
         {chip("Hidden in the file", f.hidden, () => set({ hidden: !f.hidden }))}
@@ -177,7 +183,8 @@ function Review({ p, platforms, onDone }: { p: PlaynitePreview; platforms: strin
 /** Settings → Import → Import a game library: read a CSV or JSON list, review it row by row, then apply as one undoable change. */
 export function PlayniteImport() {
   const qc = useQueryClient();
-  const platforms = useSettings().data?.platforms ?? [];
+  const settings = useSettings().data;
+  const platforms = settings?.platforms ?? [];
   const ref = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<PlaynitePreview | null>(null);
@@ -244,7 +251,7 @@ export function PlayniteImport() {
           )}
         </div>
       ) : null}
-      {preview ? <Review p={preview} platforms={platforms} onDone={(r, id) => void finished(r, id)} /> : null}
+      {preview ? <Review p={preview} platforms={platforms} preferred={settings?.defaultPlatform ?? null} onDone={(r, id) => void finished(r, id)} /> : null}
     </div>
   );
 }

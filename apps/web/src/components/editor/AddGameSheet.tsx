@@ -66,6 +66,12 @@ function Body({ request, onClose, titleId }: { request: AddRequest; onClose: () 
   const [picked, setPicked] = useState<Candidate | null>(null);
   const [ids, setIds] = useState<{ igdbId: number | null; steamAppId: number | null }>({ igdbId: null, steamAppId: null });
   const [vals, setVals] = useState<GameValues>(BLANK);
+  // Your default platform is preselected. Once you choose or clear the platform yourself, nothing else changes it.
+  const preferred = settings.data?.defaultPlatform ?? null;
+  const ownPlatform = useRef(false);
+  useEffect(() => {
+    if (preferred && !ownPlatform.current) setVals((v) => ({ ...v, platform: preferred }));
+  }, [preferred]);
   const [tagsText, setTagsText] = useState("");
   const [busy, setBusy] = useState(false);
   // Play (Now playing)
@@ -78,13 +84,16 @@ function Body({ request, onClose, titleId }: { request: AddRequest; onClose: () 
   const [comp, setComp] = useState<CompletionValues>({ startedOn: null, completedOn: today, playedMin: null, score: null, hundredPercent: false, recommend: null as Recommend | null, notes: null });
   const bodyRef = useRef<HTMLDivElement>(null);
 
-  const set = (patch: Partial<GameValues>) => setVals((v) => ({ ...v, ...patch }));
+  const set = (patch: Partial<GameValues>) => {
+    if ("platform" in patch) ownPlatform.current = true;
+    setVals((v) => ({ ...v, ...patch }));
+  };
   const focusTitle = () => requestAnimationFrame(() => bodyRef.current?.querySelector<HTMLInputElement>("#df-title")?.focus());
   const pick = (c: Candidate) => {
     const f = prefillFrom(c, settings.data?.platforms ?? []);
     setPicked(c);
     setIds({ igdbId: f.igdbId, steamAppId: f.steamAppId });
-    setVals((v) => ({ ...v, title: f.title, releaseYear: f.year ? Number(f.year) : null, platform: f.platform || null, genre: f.genre || null, type: f.type, hltbMainMin: f.mainMin, hltbExtraMin: f.extraMin, hltb100Min: f.fullMin }));
+    setVals((v) => ({ ...v, title: f.title, releaseYear: f.year ? Number(f.year) : null, platform: ownPlatform.current ? v.platform : (preferred ?? (f.platform || null)), genre: f.genre || null, type: f.type, hltbMainMin: f.mainMin, hltbExtraMin: f.extraMin, hltb100Min: f.fullMin }));
     setStep("form");
     focusTitle();
   };
@@ -114,11 +123,13 @@ function Body({ request, onClose, titleId }: { request: AddRequest; onClose: () 
     setBusy(true);
     const title = vals.title.trim();
     const done: number[] = [];
+    // Cleared by you: empty. Never chosen: left out, so the server can apply the default.
+    const platform = vals.platform?.trim() || (ownPlatform.current ? null : undefined);
     try {
       const m = await actions.createGame({
         title,
         releaseYear: vals.releaseYear,
-        platform: vals.platform?.trim() || null,
+        platform,
         type: vals.type,
         owned: status !== "wishlist",
         playedBefore: vals.playedBefore,
@@ -140,7 +151,7 @@ function Body({ request, onClose, titleId }: { request: AddRequest; onClose: () 
       let problem: string | null = null;
       try {
         if (status === "playing") {
-          const s = await actions.start(game.id, { target, platform: vals.platform?.trim() || null, startedOn: startedOn || today, clockStart: clockMin ?? undefined });
+          const s = await actions.start(game.id, { target, platform, startedOn: startedOn || today, clockStart: clockMin ?? undefined });
           done.push(s.activityId);
           if (area || ptNotes) done.push((await actions.updatePlaythrough(s.result.playthrough.id, { currentArea: area, notes: ptNotes })).activityId);
         } else if (status === "completed") {

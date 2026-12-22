@@ -18,6 +18,7 @@ export const SETTINGS_LABELS: Record<keyof Settings, string> = {
   scoreBands: "Score bands",
   releaseEras: "Release eras",
   platforms: "Platforms",
+  defaultPlatform: "Default platform",
   prices: "Price tracking",
   details: "Automatic details",
   steam: "Steam sync",

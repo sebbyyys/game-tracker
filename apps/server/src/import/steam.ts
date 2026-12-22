@@ -393,7 +393,7 @@ export class SteamImporter {
           title: o.name,
           owned: true,
           playedBefore: o.playedBefore,
-          platform: sel.platform ?? null,
+          platform: sel.platform, // left out: your default platform, if any
           addedOn: today,
           status: "backlog",
           origin: "backlog",
