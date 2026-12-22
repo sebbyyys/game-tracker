@@ -8,12 +8,14 @@ import { ScoreCell } from "../components/completed/ScoreCell.tsx";
 import { TagChips } from "../components/tags/TagChips.tsx";
 import { TagFilter } from "../components/tags/TagFilter.tsx";
 import { hasAnyTag, tagOptions } from "../components/tags/helpers.ts";
-import { DataTable, type Column } from "../components/DataTable.tsx";
+import { DataTable, type Column, type WallConfig } from "../components/DataTable.tsx";
+import { CoverCard, WallHeading } from "../components/completed/CoverWall.tsx";
+import { coverName, coverWidth, yearSections } from "../components/completed/wall.ts";
 import { CompletedBar } from "../components/completed/CompletedBar.tsx";
 import { useViewPref, ViewSwitcher, type GalleryConfig } from "../components/views/index.ts";
 import { AddGameButton } from "../components/editor/AddGameButton.tsx";
 import { EmptyState, ErrorState, GameArt, Icon, PageHead, Panel, Stars } from "../components/ui.tsx";
-import { useCompleted, useCounts, useSettings } from "../lib/queries.ts";
+import { useCompleted, useCounts, useEnrich, useSettings } from "../lib/queries.ts";
 import type { CompletedView } from "../lib/types.ts";
 import { usePhone } from "../lib/use-media.ts";
 import { useOpenGame } from "../router.tsx";
@@ -24,6 +26,8 @@ type Item = CompletedView["rows"][number];
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const getItemId = (r: Item) => r.completion?.id ?? `g${r.game.id}`;
 const getGameId = (r: Item) => r.game.id;
+const count = (n: number) => `${n} ${n === 1 ? "game" : "games"}`;
+const loggedMin = (rows: Item[]) => rows.reduce((s, r) => s + (r.row?.playedMin ?? 0), 0);
 const NO_ROWS: Item[] = [];
 
 /** A column is worth showing only when some row has a value for it. */
@@ -35,6 +39,8 @@ export function CompletedPage() {
   const counts = useCounts();
   const openGame = useOpenGame();
   const phone = usePhone();
+  // Steam's tall covers are only asked for when the server does outside lookups.
+  const portraits = useEnrich().data?.enabled === true;
   const [yearSel, setYearSel] = useState<number | "all" | null>(null);
   const [search, setSearch] = useState("");
   const [tagSel, setTagSel] = useState<string[]>([]);
@@ -45,7 +51,8 @@ export function CompletedPage() {
   const today = q.data?.today ?? "";
   const years = useMemo(() => [...new Set(rows.map((r) => r.row?.year).filter((y): y is number => y != null))].sort((a, b) => b - a), [rows]);
   const statsYear = settings.data?.effectiveStatsYear;
-  const year: number | "all" = yearSel ?? (statsYear != null && years.includes(statsYear) ? statsYear : "all");
+  // The wall is a shelf of everything, so it starts on All; the list views start on the stats year.
+  const year: number | "all" = yearSel ?? (shownView !== "wall" && statsYear != null && years.includes(statsYear) ? statsYear : "all");
   const inYear = useMemo(() => rows.filter((r) => year === "all" || r.row?.year === year), [rows, year]);
   const needle = search.trim().toLowerCase();
   const shown = useMemo(() => inYear.filter((r) => hasAnyTag(r.game, tagSel) && (!needle || r.game.title.toLowerCase().includes(needle))), [inYear, needle, tagSel]);
@@ -194,6 +201,24 @@ export function CompletedPage() {
     }),
     [today],
   );
+  /** The cover wall: portrait covers, by year finished while sorted by date. */
+  const wall = useMemo<WallConfig<Item>>(() => {
+    const detailsId = (r: Item) => `cw-${getItemId(r)}`;
+    return {
+      art: (r) => r.game,
+      title: (r) => r.game.title,
+      name: (r) => coverName(r.game.title, r.row?.score, r.row?.year, r.row?.hundredPercent),
+      describedBy: detailsId,
+      cover: (r, peek) => <CoverCard item={r} today={today} portraits={portraits} peek={peek} detailsId={detailsId(r)} />,
+      cardWidth: coverWidth,
+      sections: (sorted, sort) =>
+        yearSections(sorted, (r) => r.row?.year, sort)?.map(({ year: y, rows: list }) => {
+          const title = y == null ? "No date" : String(y);
+          const hours = list.some((r) => r.row?.playedMin != null) ? `${formatDuration(loggedMin(list))} logged` : "no hours logged";
+          return { key: title, label: title, rows: list, heading: <WallHeading title={title} summary={`${count(list.length)}, ${hours}`} /> };
+        }) ?? null,
+    };
+  }, [today, portraits]);
   /** Phone card row: art, title, the date and score, and where it was played. */
   const card = useCallback(
     (r: Item, open: (row: Item) => void) => (
@@ -223,9 +248,8 @@ export function CompletedPage() {
     );
 
   const loading = !loaded;
-  const totalMin = rows.reduce((s, r) => s + (r.row?.playedMin ?? 0), 0);
-  const yearMin = inYear.reduce((s, r) => s + (r.row?.playedMin ?? 0), 0);
-  const count = (n: number) => `${n} ${n === 1 ? "game" : "games"}`;
+  const totalMin = loggedMin(rows);
+  const yearMin = loggedMin(inYear);
   const sub = loading ? (
     <span className="skel" aria-hidden="true" style={{ display: "inline-block", width: 190, height: 14, verticalAlign: "middle" }} />
   ) : rows.length === 0 ? (
@@ -269,7 +293,7 @@ export function CompletedPage() {
       <input className="inp srch-inp" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search titles" aria-label="Search completed titles" />
       <TagFilter options={tagOpts} selected={tagSel} onChange={setTagSel} />
       {chips}
-      {phone ? null : <ViewSwitcher value={view} onChange={setView} className="cp-view" />}
+      {phone ? null : <ViewSwitcher value={view} onChange={setView} className="cp-view" wall />}
       {tools}
     </div>
   );
@@ -303,7 +327,8 @@ export function CompletedPage() {
           card={card}
           view={shownView}
           gallery={gallery}
-          barEnd={phone ? <ViewSwitcher value={view} onChange={setView} /> : null}
+          wall={wall}
+          barEnd={phone ? <ViewSwitcher value={view} onChange={setView} wall /> : null}
           loading={loading}
           skeletonRows={Math.min(counts.data?.completed ?? 12, 40)}
           skeletonArt={64}
@@ -317,7 +342,7 @@ export function CompletedPage() {
           toolbar={(ctx) => bar(ctx.chips, ctx.tableTools)}
           status={(ctx) => {
             const scored = ctx.rows.map((r) => r.row?.score).filter((s): s is number => s != null);
-            const hours = ctx.rows.reduce((s, r) => s + (r.row?.playedMin ?? 0), 0);
+            const hours = loggedMin(ctx.rows);
             return (
               <>
                 <span><b>{ctx.rows.length}</b> {ctx.rows.length === 1 ? "game" : "games"}</span>

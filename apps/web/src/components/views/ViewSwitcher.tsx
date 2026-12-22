@@ -1,10 +1,10 @@
-import { LayoutGrid, Rows3 } from "lucide-react";
+import { LayoutGrid, Library, Rows3 } from "lucide-react";
 import { Icon } from "../ui.tsx";
 import type { ViewMode } from "./types.ts";
 import "../../styles/views.css";
 
-/** Segmented Table / Gallery switch. Icons always, the words too above phone width. */
-export function ViewSwitcher({ value, onChange, className = "" }: { value: ViewMode; onChange: (v: ViewMode) => void; className?: string }) {
+/** Segmented Table / Gallery switch, plus Wall where a page offers it. Icons always, the words too above phone width. */
+export function ViewSwitcher({ value, onChange, className = "", wall = false }: { value: ViewMode; onChange: (v: ViewMode) => void; className?: string; wall?: boolean }) {
   return (
     <div className={`seg-ctl vsw ${className}`} role="group" aria-label="View">
       <button type="button" aria-pressed={value === "table"} aria-label="Table view" title="Table view" onClick={() => onChange("table")}>
@@ -15,6 +15,12 @@ export function ViewSwitcher({ value, onChange, className = "" }: { value: ViewM
         <Icon icon={LayoutGrid} />
         <span className="vsw-l">Gallery</span>
       </button>
+      {wall ? (
+        <button type="button" aria-pressed={value === "wall"} aria-label="Wall view" title="Wall view" onClick={() => onChange("wall")}>
+          <Icon icon={Library} />
+          <span className="vsw-l">Wall</span>
+        </button>
+      ) : null}
     </div>
   );
 }

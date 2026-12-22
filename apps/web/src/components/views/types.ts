@@ -4,4 +4,5 @@ export interface SortState {
   desc: boolean;
 }
 
-export type ViewMode = "table" | "gallery";
+/** "wall" is the cover wall; only Completed offers it. */
+export type ViewMode = "table" | "gallery" | "wall";
