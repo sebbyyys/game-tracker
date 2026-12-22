@@ -19,7 +19,7 @@ import { SIZES, SIZE_LABEL, isVisible, moveTarget, sizeOf, useDashboardLayout, t
 import { PANEL_BY_ID } from "../components/dashboard/panels.ts";
 import { Menu, MenuOpt } from "../components/Menu.tsx";
 import { SessionsPanel } from "../components/sessions/SessionsPanel.tsx";
-import { BigDuration, DotLabel, ErrorState, Icon, PageHead, Panel, Skeleton, Stars, Warn } from "../components/ui.tsx";
+import { BigDuration, DotLabel, ErrorState, Icon, PageHead, Panel, Skel, Skeleton, Stars, Warn } from "../components/ui.tsx";
 import { useSettings, useStats } from "../lib/queries.ts";
 import { usePhone } from "../lib/use-media.ts";
 import { dashboardClear, sentence } from "../lib/forecast.ts";
@@ -29,6 +29,9 @@ import { lookOf } from "../lib/looks.ts";
 import { useGameDrawer } from "../router.tsx";
 import "../styles/dashboard.css";
 import "../styles/dashboard-edit.css";
+
+/** Loaded only for the Midnight look. */
+const MidnightHero = lazy(() => import("../components/looks/midnight/MidnightHero.tsx"));
 
 const MONTH_LONG = Array.from({ length: 12 }, (_, i) => new Date(Date.UTC(2000, i, 1)).toLocaleDateString("en-GB", { month: "long", timeZone: "UTC" }));
 const MONTH_SHORT = MONTH_LONG.map((m) => m.slice(0, 3));
@@ -239,7 +242,7 @@ export function DashboardPage() {
   const merged = lamp && !editing && shown.includes("hero") && shown[shown.indexOf("hero") + 1] === "leftoff";
   const renderBlock = (id: string): ReactNode => {
     switch (id) {
-      case "hero": return lamp ? lampPiece("hero", { today, merged, staged: !editing && shown[0] === "hero" }) : <DashHero today={today} />;
+      case "hero": return lamp ? lampPiece("hero", { today, merged, staged: !editing && shown[0] === "hero" }) : style === "midnight" ? <Suspense fallback={<Skel h={430} r={26} />}><MidnightHero today={today} /></Suspense> : <DashHero today={today} />;
       case "leftoff": return merged ? null : <LeftOff today={today} act={!(lamp && shown.includes("hero"))} />;
       case "picks": case "latest": return lampPiece(id, { today });
       case "suggestions": return <Suggestions today={today} />;
@@ -291,8 +294,8 @@ export function DashboardPage() {
         <PickButton primary />
       </PageHead>
       <PickRoute />
-      {/* One switcher at a time. On a phone Lamplight's sits inside its hero. */}
-      {!lookOf(style).switcher || editing ? null : !lamp ? <GameSwitch today={today} /> : phone && shown.includes("hero") ? null : lampPiece("switch", { today })}
+      {/* One switcher at a time. On a phone Lamplight's sits inside its hero; Midnight's sits under its hero. */}
+      {!lookOf(style).switcher || editing || (style === "midnight" && shown.includes("hero")) ? null : !lamp ? <GameSwitch today={today} /> : phone && shown.includes("hero") ? null : lampPiece("switch", { today })}
       {editing ? (
         <div className="de-bar" role="region" aria-label="Edit dashboard">
           <p>Drag a panel by its handle or use the arrows to move it, pick a size for the cards, hide what you don't want, and add charts that are hidden. Changes save as you make them.</p>

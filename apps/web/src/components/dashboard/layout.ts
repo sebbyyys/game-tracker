@@ -39,7 +39,8 @@ export const isVisible = (l: Layout, id: string, defs: ReadonlyMap<string, Panel
 
 /**
  * Read a saved layout. Anything odd (bad JSON, wrong shapes, ids that no longer exist, repeats) is dropped, and panels the
- * save has never seen go back in at their default spot (after the panel that precedes them in the default order).
+ * save has never seen go back in at their default spot (after the panel that precedes them in the default order),
+ * shown if the look shows them by default.
  */
 export function parseLayout(raw: string | null, all: readonly PanelDef[] = PANELS, style: Style = "classic"): Layout {
   const defs = panelsFor(all, style);
@@ -72,6 +73,7 @@ export function parseLayout(raw: string | null, all: readonly PanelDef[] = PANEL
       }
     }
     order.splice(at, 0, p.id);
+    if (!(p.id in vis) && fresh.vis[p.id]) vis[p.id] = true;
   });
   return { order, vis, size };
 }

@@ -44,6 +44,13 @@
 .lp-key { width: 36%; height: 11px; border-radius: 3px; background: var(--pv-key); }
 .lp-midnight .lp-panel { border-radius: 7px; }
 .lp-midnight .lp-key, .lp-midnight .lp-h { border-radius: 4px; }
+/* Midnight's card: the dark art hero with its glow, dotted bar, and the switcher under it. */
+.lp-midnight .lp-main { grid-template-rows: auto 1fr auto; }
+.lp-midnight .lp-main::after { content: ""; height: 13px; border-radius: 3px; background: repeating-linear-gradient(90deg, var(--pv-edge) 0 calc(25% - 4px), transparent calc(25% - 4px) 25%); }
+.lp-midnight .lp-panel { align-content: end; border: 0; background: radial-gradient(60% 90% at 82% 25%, color-mix(in srgb, var(--pv-bar) 75%, transparent), transparent 75%), #101016; box-shadow: 0 5px 16px -7px var(--pv-bar); }
+.lp-midnight .lp-line { height: 5px; background: #F6F6F9; }
+.lp-midnight .lp-bar { background: linear-gradient(90deg, var(--pv-bar) 62%, #6A6A7C 62%); -webkit-mask: radial-gradient(circle, #000 1.3px, transparent 1.7px) 0 0 / 5px 5px; mask: radial-gradient(circle, #000 1.3px, transparent 1.7px) 0 0 / 5px 5px; }
+.lp-midnight .lp-key { border-radius: 999px; background: #F6F6F9; }
 .lp-lamplight { background: radial-gradient(80% 70% at 90% 0%, color-mix(in srgb, var(--pv-bar) 34%, transparent), transparent 70%), var(--pv-page); border-radius: 10px; }
 .lp-lamplight .lp-side { background: none; }
 .lp-lamplight .lp-panel { border-radius: 9px; }

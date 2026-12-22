@@ -72,8 +72,12 @@ describe("dashboard layout per style", () => {
   });
   it("starts Midnight on the hub and leaves out what it replaces", () => {
     const l = defaultLayout(PANELS, "midnight");
-    for (const id of ["continue", "rhythm", "kpis", "achievements", "deal"]) expect(isVisible(l, id)).toBe(true);
-    for (const id of ["nowplaying", "finished", "backlog", "upnext"]) expect(isVisible(l, id)).toBe(false);
+    for (const id of ["hero", "leftoff", "kpis", "goal", "rhythm", "achievements", "deal"]) expect(isVisible(l, id)).toBe(true);
+    // The hero shows what Continue playing did.
+    for (const id of ["continue", "nowplaying", "finished", "backlog", "upnext"]) expect(isVisible(l, id)).toBe(false);
+    expect(l.order.slice(0, 2)).toEqual(["hero", "leftoff"]);
+    expect(l.order.indexOf("kpis")).toBeLessThan(l.order.indexOf("goal"));
+    expect([...l.order].sort()).toEqual(PANELS.map((p) => p.id).sort());
     expect(isVisible(l, "goal")).toBe(true);
     expect(parseLayout(null, PANELS, "midnight")).toEqual(l);
   });
@@ -85,8 +89,16 @@ describe("dashboard layout per style", () => {
     expect(layoutKey("lamplight")).toBe("gt.dashboard.layout.lamplight");
     expect(layoutKey("handheld")).toBe("gt.dashboard.layout.handheld");
     expect(layoutKey("midnight")).toBe("gt.dashboard.layout.midnight");
-    for (const look of ["lamplight", "handheld"] as const) expect(isVisible(defaultLayout(PANELS, look), "leftoff")).toBe(true);
-    for (const look of ["classic", "midnight"] as const) expect(isVisible(defaultLayout(PANELS, look), "leftoff")).toBe(false);
+    for (const look of ["midnight", "lamplight", "handheld"] as const) expect(isVisible(defaultLayout(PANELS, look), "leftoff")).toBe(true);
+    expect(isVisible(defaultLayout(PANELS, "classic"), "leftoff")).toBe(false);
+  });
+  it("shows the new panel on a saved Midnight layout, and leaves it hidden once hidden", () => {
+    const order = PANELS.map((p) => p.id).filter((id) => id !== "leftoff").reverse();
+    const l = parseLayout(JSON.stringify({ order, vis: { goal: false, continue: true } }), PANELS, "midnight");
+    expect(l.order.indexOf("leftoff")).toBe(l.order.indexOf("hero") + 1);
+    expect(l.order.filter((id) => id !== "leftoff")).toEqual(order);
+    expect(l.vis).toEqual({ goal: false, continue: true, leftoff: true });
+    expect(isVisible(parseLayout(JSON.stringify(setShown(l, "leftoff", false)), PANELS, "midnight"), "leftoff")).toBe(false);
   });
   it("adds the new panel to a saved layout hidden, keeping the rest", () => {
     const saved = JSON.stringify({ order: PANELS.map((p) => p.id).filter((id) => id !== "leftoff").reverse(), vis: { goal: false } });
@@ -102,7 +114,7 @@ describe("dashboard layout per style", () => {
     expect(parseLayout(JSON.stringify({ order: ["picks", "hero"] }), PANELS).order).not.toContain("picks");
   });
   it("moves a hub panel only within its own column", () => {
-    const l = defaultLayout(PANELS, "midnight");
+    const l = setShown(defaultLayout(PANELS, "midnight"), "continue", true);
     const group = (id: string) => { const d = PANELS.find((p) => p.id === id); return d?.kind === "hub" ? `hub-${d.col}` : "flow"; };
     expect(moveTarget(l, "rhythm", -1, group)).toBe("continue");
     expect(moveTarget(l, "rhythm", 1, group)).toBeUndefined();

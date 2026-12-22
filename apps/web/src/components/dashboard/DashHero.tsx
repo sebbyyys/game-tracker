@@ -73,7 +73,7 @@ function Hero({ item, today }: { item: PlayingItem; today: string }) {
   );
 }
 
-function WeekStrip({ today }: { today: string }) {
+export function WeekStrip({ today }: { today: string }) {
   const sessions = useSessions({ from: addDays(today, -13), to: today });
   const ach = useAchievements();
   const stats = useStats();

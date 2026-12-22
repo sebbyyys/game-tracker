@@ -1,8 +1,9 @@
 import { Pencil, Plus, X } from "lucide-react";
-import { useRef, useState } from "react";
-import { formatPercent, type ExtraGoal, type GoalKind } from "@gt/core";
+import { useRef, useState, type CSSProperties } from "react";
+import { daysBetween, formatPercent, type ExtraGoal, type GoalKind } from "@gt/core";
 import { api, type Mutation } from "../../lib/api.ts";
 import { keys, queryClient } from "../../lib/queries.ts";
+import { useStyle } from "../../lib/theme.ts";
 import { toast } from "../../lib/undo.ts";
 import type { Dashboard, Settings } from "../../lib/types.ts";
 import { Menu } from "../Menu.tsx";
@@ -107,20 +108,32 @@ function GoalField({ id, label, value, step, min, onCommit, onRemove }: { id: st
 
 const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
+/** How much of a goal's week or month has gone, counting today: where an even pace would be. */
+export function paceShare(g: Pick<ExtraGoal, "kind" | "from">, today: string): number {
+  const days = g.kind === "weekHours" ? 7 : new Date(Date.UTC(Number(g.from.slice(0, 4)), Number(g.from.slice(5, 7)), 0)).getUTCDate();
+  return Math.min(1, Math.max(0, (daysBetween(g.from, today) + 1) / days));
+}
+
 /** The week and month goals that are on, as slim progress rows under the yearly bar. */
 export function ExtraGoalRows({ rows }: { rows: ExtraGoal[] }) {
+  // Midnight draws the bar in cells with a mark for today.
+  const marked = useStyle() === "midnight";
   if (!rows.length) return null;
+  const today = new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
   return (
     <ul className="xgoals" aria-label="Other goals">
       {rows.map((g) => {
         const unit = KINDS.find((k) => k.kind === g.kind)!.unit;
+        const share = marked ? paceShare(g, today) : null;
+        const even = share === null ? "" : `, ${fmt(Math.round(g.goal * share * 10) / 10)} by today at an even pace`;
+        const cells = share === null ? undefined : ({ "--cells": Number.isInteger(g.goal) && g.goal <= 40 ? g.goal : 20, "--mark": share, "--fill": Math.min(1, g.pct) } as CSSProperties);
         return (
           <li key={g.kind} data-kind={g.kind}>
             <div className="xg-head">
               <span>{g.label}</span>
               <span className="xg-fig"><b>{fmt(g.done)}</b> of {fmt(g.goal)} {unit} · {formatPercent(g.pct)}</span>
             </div>
-            <div className="xg-bar" role="progressbar" aria-label={g.label} aria-valuemin={0} aria-valuemax={g.goal} aria-valuenow={Math.min(g.done, g.goal)} aria-valuetext={`${fmt(g.done)} of ${fmt(g.goal)} ${unit}`}>
+            <div className="xg-bar" style={cells} title={share === null ? undefined : even.slice(2)} role="progressbar" aria-label={g.label} aria-valuemin={0} aria-valuemax={g.goal} aria-valuenow={Math.min(g.done, g.goal)} aria-valuetext={`${fmt(g.done)} of ${fmt(g.goal)} ${unit}${even}`}>
               <span style={{ width: `${Math.min(100, g.pct * 100)}%` }} data-done={g.pct >= 1 ? "" : undefined} />
             </div>
           </li>
