@@ -173,6 +173,14 @@ describe("limits", () => {
     expect(await count(t.db, column)).toBe(40);
   });
 
+  it("a game added behind a big import is looked up before the rest of it", async () => {
+    const t = await setup({ restMs: 60_000 });
+    await addMany(t.db, 45);
+    const mine = await add(t.db, { title: "Chain Game", steamAppId: 10 });
+    expect((await t.details.due(1))[0]).toBe(mine.id);
+    expect((await t.compat.due(1))[0]).toBe(mine.id);
+  });
+
   it("the rest of a bulk import follows after the rest", async () => {
     const t = await setup({ restMs: 100 });
     await addMany(t.db, 45);

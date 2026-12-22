@@ -10,7 +10,7 @@
  *  - transient trouble (429, 5xx, timeouts) stops the run and leaves that game's lookup time untouched.
  * It is kicked after changes and by the art lookup, and in turn kicks the Linux compatibility lookup (see pace.ts).
  */
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { todayIn, type Game } from "@gt/core";
 import { record, restoreOp, type ActivitySource, type UndoOp } from "../activity.ts";
 import type { Db, Tx } from "../db/client.ts";
@@ -490,7 +490,7 @@ export class DetailsFiller {
             or (${games.steamAppId} is not null and ${games.steamExtrasCheckedAt} is null))`,
         ),
       )
-      .orderBy(sql`${games.detailsCheckedAt} asc nulls first`, games.id)
+      .orderBy(sql`${games.detailsCheckedAt} asc nulls first`, desc(games.id)) // the newest game first, so one you just added does not wait behind an import
       .limit(limit);
     return rows.map((r) => r.id);
   }

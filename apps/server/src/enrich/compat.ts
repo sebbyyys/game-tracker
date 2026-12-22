@@ -6,7 +6,7 @@
  * The details lookup kicks it when there may be a Steam game it has not checked (see pace.ts for the timing).
  * Only the Steam app id is sent. Nothing here is an activity: like art, this is cached outside your own data.
  */
-import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import type { Game } from "@gt/core";
 import type { Db } from "../db/client.ts";
 import { toGame } from "../db/mappers.ts";
@@ -128,7 +128,7 @@ export class CompatChecker {
           sql`(${games.compatCheckedAt} is null or ${games.compatCheckedAt} < case when ${games.status} = 'completed' then ${completed}::timestamptz else ${normal}::timestamptz end)`,
         ),
       )
-      .orderBy(sql`${games.compatCheckedAt} asc nulls first`, asc(games.id))
+      .orderBy(sql`${games.compatCheckedAt} asc nulls first`, desc(games.id)) // the newest game first, as in details
       .limit(limit);
     return rows.map((r) => r.id);
   }
@@ -169,7 +169,7 @@ export class CompatChecker {
     return out;
   }
 
-  /** A Steam game may not have been checked yet: look soon (debounced). Never-checked games go first. */
+  /** A Steam game may not have been checked yet: look soon (debounced). Never-checked games go first, newest first. */
   kick(): void {
     if (this.enabled) this.pace.kick();
   }

@@ -116,8 +116,8 @@ describe("CompatChecker", () => {
   });
   it("a run checks the due games and stops on a busy source", async () => {
     const { db, checker } = await setup({ proton: { 21: { tier: "silver" } }, deck: { 21: 2, 22: 500 } });
-    const a = await add(db, { title: "a", steamAppId: 21 });
     const b = await add(db, { title: "b", steamAppId: 22 });
+    const a = await add(db, { title: "a", steamAppId: 21 }); // the newest goes first
     const out = await checker.run();
     expect(out.checked).toBe(1);
     expect(out.stoppedBecause).toMatch(/busy/);
