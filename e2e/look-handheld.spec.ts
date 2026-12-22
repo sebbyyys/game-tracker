@@ -87,11 +87,14 @@ test("now playing: screens by default, a long title whole, its menu and Log time
 });
 
 test("backlog: a shelf you can walk with the arrows, and the table is one click away", async ({ page }) => {
-  await add(page, "Spine one");
+  const one = await add(page, "Spine one");
   await add(page, "Spine two");
   await open(page, "backlog");
   const spines = page.locator(".hh-spine");
   await expect(spines.first()).toHaveAccessibleName(/1 of \d+\.$/);
+  // No length yet: striped. And every spine is painted, on the screen or far below it.
+  await expect(page.locator(`.hh-spine[data-game-id="${one.id}"]`)).toHaveClass(/\bnone\b/);
+  expect(await spines.evaluateAll((els) => els.filter((e) => !e.querySelector(".hh-spine-title > span")!.checkVisibility({ contentVisibilityAuto: true })).length)).toBe(0);
   await spines.first().focus();
   await page.keyboard.press("ArrowRight");
   await expect(spines.nth(1)).toBeFocused();
