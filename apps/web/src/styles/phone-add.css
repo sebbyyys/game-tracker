@@ -8,8 +8,6 @@
 .pa-t { min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pa-time { display: grid; gap: var(--s-4); }
 .pa-change { justify-self: start; }
-.pa-chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s-2); }
-.pa-chips .btn { height: 44px; }
 @media (max-width: 760px) {
   .tb-add { display: flex; }
   /* The extra class keeps the plus readable in Midnight, whose own bar icon colour would otherwise win. */

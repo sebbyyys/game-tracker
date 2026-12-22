@@ -20,6 +20,7 @@
     "params": { "title": "title", "text": "text", "url": "url" }
   },
   "shortcuts": [
+    { "name": "Log time", "url": "./?do=log", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
     { "name": "Now playing", "url": "./playing", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
     { "name": "Pick for tonight", "url": "./?pick=1", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] }
   ]

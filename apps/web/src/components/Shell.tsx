@@ -16,7 +16,7 @@ import { GlobalShortcuts } from "./GlobalShortcuts.tsx";
 import { Menu } from "./Menu.tsx";
 import { NotificationBell } from "./NotificationBell.tsx";
 import { TimerChip } from "./time/TimerButton.tsx";
-import { PhoneAdd } from "./PhoneAdd.tsx";
+import { LogLaunch, PhoneAdd } from "./PhoneAdd.tsx";
 import { RoomLight } from "./RoomLight.tsx";
 import { ShortcutsOverlay } from "./ShortcutsOverlay.tsx";
 import { Toaster } from "./Toaster.tsx";
@@ -191,6 +191,7 @@ export function Shell() {
       {gameId != null ? <GameDrawer gameId={gameId} onClose={close} /> : null}
       <AddGameHost />
       <GlobalShortcuts />
+      <LogLaunch />
       <ContextMenuHost />
       {style === "lamplight" ? <RoomLight /> : null}
       <Toaster />

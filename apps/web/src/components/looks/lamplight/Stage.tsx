@@ -13,7 +13,6 @@ import { GameArt, type ArtGame } from "../../GameArt.tsx";
 import type { PlayingItem } from "../../playing/parts.tsx";
 import { sampleMood } from "../../wrapped/mood.ts";
 import { Icon, Skel } from "../../ui.tsx";
-import { setHeroActs } from "./heroActs.ts";
 import { eveningFrom, heroFacts, usualEvening, verdict } from "./lampData.ts";
 import { useSynced } from "./synced.ts";
 import { Tonight } from "./Switch.tsx";
@@ -77,7 +76,7 @@ function Feature({ item, today, merged, children }: { item: PlayingItem; today: 
           <button type="button" onClick={() => drawer.open(r.gameId)}>{r.title}</button>
         </h2>
         <p className="ll-facts">{facts}</p>
-        <div className="ll-acts" ref={setHeroActs}>
+        <div className="ll-acts">
           {synced ? (
             <p className="ll-synced"><Icon icon={RefreshCw} size={15} /> Synced from Steam</p>
           ) : (

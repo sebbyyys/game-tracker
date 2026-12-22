@@ -47,3 +47,7 @@
 
 /* Pick for tonight: mood chips */
 .pk-moods { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+
+/* Phone: one row that opens the filters, so the suggestion shows first. */
+.pk-toggle svg.i { transition: rotate var(--dur-fast) var(--ease-out); }
+.pk-toggle[aria-expanded="true"] svg.i { rotate: 180deg; }
