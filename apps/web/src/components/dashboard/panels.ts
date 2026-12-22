@@ -1,3 +1,5 @@
+import type { Style } from "../../lib/looks.ts";
+
 /**
  * Every dashboard panel, in the default order. This list is the registry: the layout (order, hidden panels) is saved
  * against these ids, and the page draws whatever is visible.
@@ -27,6 +29,7 @@ export interface PanelDef {
 
 export const PANELS: readonly PanelDef[] = [
   { id: "hero", title: "Now and this week", kind: "block", defaultVisible: true },
+  { id: "leftoff", title: "Where you left off", kind: "block", defaultVisible: false },
   { id: "suggestions", title: "Suggestions", kind: "block", defaultVisible: true },
   { id: "nowplaying", title: "Now playing", kind: "block", defaultVisible: true },
   { id: "continue", title: "Continue playing", kind: "hub", col: "main", defaultVisible: false },
@@ -71,4 +74,11 @@ export const MIDNIGHT_VISIBLE: Readonly<Record<string, boolean>> = {
   finished: false,
   backlog: false,
   upnext: false,
+};
+
+/** What each look starts with, over the panels' own `defaultVisible`. A look not listed starts like Classic. */
+export const LOOK_VISIBLE: Readonly<Partial<Record<Style, Readonly<Record<string, boolean>>>>> = {
+  midnight: MIDNIGHT_VISIBLE,
+  lamplight: { leftoff: true },
+  handheld: { leftoff: true },
 };

@@ -78,6 +78,20 @@ describe("dashboard layout per style", () => {
     expect(layoutKey("classic")).toBe("gt.dashboard.layout");
     expect(layoutKey("midnight")).not.toBe(layoutKey("classic"));
   });
+  it("gives the new looks their own key and default, with Where you left off on", () => {
+    expect(layoutKey("lamplight")).toBe("gt.dashboard.layout.lamplight");
+    expect(layoutKey("handheld")).toBe("gt.dashboard.layout.handheld");
+    expect(layoutKey("midnight")).toBe("gt.dashboard.layout.midnight");
+    for (const look of ["lamplight", "handheld"] as const) expect(isVisible(defaultLayout(PANELS, look), "leftoff")).toBe(true);
+    for (const look of ["classic", "midnight"] as const) expect(isVisible(defaultLayout(PANELS, look), "leftoff")).toBe(false);
+  });
+  it("adds the new panel to a saved layout hidden, keeping the rest", () => {
+    const saved = JSON.stringify({ order: PANELS.map((p) => p.id).filter((id) => id !== "leftoff").reverse(), vis: { goal: false } });
+    const l = parseLayout(saved);
+    expect(l.order.indexOf("leftoff")).toBe(l.order.indexOf("hero") + 1);
+    expect(isVisible(l, "leftoff")).toBe(false);
+    expect(l.vis).toEqual({ goal: false });
+  });
   it("moves a hub panel only within its own column", () => {
     const l = defaultLayout(PANELS, "midnight");
     const group = (id: string) => { const d = PANELS.find((p) => p.id === id); return d?.kind === "hub" ? `hub-${d.col}` : "flow"; };

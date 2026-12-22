@@ -1,0 +1,36 @@
+/* "Where you left off" and the game switcher (components/dashboard/LeftOff.tsx, GameSwitch.tsx). Tokens only. */
+.lo { display: flex; flex-direction: column; }
+.lo .ph { justify-content: space-between; min-width: 0; }
+.lo .ph h2 { flex: none; }
+.lo .lo-game { color: var(--text2); font-size: var(--fs-sm); min-width: 0; min-height: 28px; }
+.lo-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: var(--s-6); }
+.lo-notes, .lo-side { display: flex; flex-direction: column; gap: var(--s-3); min-width: 0; }
+.lo .field .hint:empty { min-height: 0; }
+.lo-side h3 { margin: 0 0 var(--s-1); font-size: var(--fs-sm); font-weight: 500; color: var(--text2); }
+.lo-side p { margin: 0; overflow-wrap: anywhere; }
+.lo-none, .lo-why, .lo-synced { color: var(--text3); }
+.lo-why { font-size: var(--fs-xs); }
+.lo-ach { display: flex; gap: var(--s-3); align-items: flex-start; }
+.lo-ach .ach-ico, .lo-ico { width: 40px; height: 40px; flex: none; border-radius: var(--r-sm); background: var(--inset); object-fit: cover; }
+.lo-ico { display: grid; place-items: center; color: var(--text3); }
+.lo-act { margin-top: auto; }
+.lo-synced { display: flex; align-items: center; gap: 6px; min-height: var(--s-7); font-size: var(--fs-sm); }
+
+.gsw { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--s-2); margin-bottom: var(--gap); }
+.gsw-wait { min-height: 36px; }
+.gsw-b { display: flex; align-items: center; gap: var(--s-2); min-width: 0; min-height: 36px; padding: var(--s-1) var(--s-3); border: 1px solid var(--line2); border-radius: var(--r-ctl); background: var(--panel); color: var(--text); font: inherit; font-size: var(--fs-ui); text-align: left; cursor: pointer; }
+.gsw-b:hover { border-color: var(--line3); background: var(--inset); }
+.gsw-b[aria-pressed="true"] { background: var(--btn); border-color: var(--btn); color: var(--on-btn); font-weight: 600; }
+.gsw-b kbd { flex: none; min-width: 1.6em; font: inherit; font-size: var(--fs-2xs); text-align: center; border: 1px solid currentColor; border-radius: var(--r-sm); }
+.gsw-b span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+@media (max-width: 900px) {
+  .lo-grid { grid-template-columns: minmax(0, 1fr); gap: var(--s-4); }
+}
+@media (max-width: 760px) {
+  .gsw-wait, .gsw-b, .lo .lo-game { min-height: 44px; }
+  .lo-act .btn { width: 100%; min-height: 44px; }
+}
+@media (hover: none) {
+  .gsw-b kbd { display: none; }
+}

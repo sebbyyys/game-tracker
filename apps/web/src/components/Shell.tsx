@@ -7,7 +7,7 @@ import { Fragment, useEffect, useState, type CSSProperties } from "react";
 import { useGameDrawer } from "../router.tsx";
 import { SECTIONS, hueVars, type Section } from "../lib/nav.ts";
 import { useCounts, useCurrentUser } from "../lib/queries.ts";
-import { setRail, toggleTheme, useRail, useTheme } from "../lib/theme.ts";
+import { setRail, toggleTheme, useRail, useStyle, useTheme } from "../lib/theme.ts";
 import { CommandPalette, prefetchPaletteGames } from "./CommandPalette.tsx";
 import { ContextMenuHost } from "./contextmenu/ContextMenu.tsx";
 import { AddGameHost } from "./editor/AddGameHost.tsx";
@@ -17,6 +17,7 @@ import { Menu } from "./Menu.tsx";
 import { NotificationBell } from "./NotificationBell.tsx";
 import { TimerChip } from "./time/TimerButton.tsx";
 import { PhoneAdd } from "./PhoneAdd.tsx";
+import { RoomLight } from "./RoomLight.tsx";
 import { ShortcutsOverlay } from "./ShortcutsOverlay.tsx";
 import { Toaster } from "./Toaster.tsx";
 import "../styles/profile.css";
@@ -59,6 +60,7 @@ function useEllipsisTitles() {
 export function Shell() {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const theme = useTheme();
+  const style = useStyle();
   const rail = useRail();
   const counts = useNavCounts();
   const me = useCurrentUser();
@@ -190,6 +192,7 @@ export function Shell() {
       <AddGameHost />
       <GlobalShortcuts />
       <ContextMenuHost />
+      {style === "lamplight" ? <RoomLight /> : null}
       <Toaster />
     </div>
   );

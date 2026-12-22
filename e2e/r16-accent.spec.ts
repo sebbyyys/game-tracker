@@ -68,7 +68,7 @@ test("custom hex, ?accent=, and reset", async ({ page }) => {
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("gt-accent") || "{}").accent)).toBe("#22C55E");
   expect(await inlineVar(page, "--acc-fill")).not.toBe("");
 
-  await page.getByRole("button", { name: "Reset all to Midnight defaults" }).click();
+  await page.getByRole("button", { name: "Reset colours for this look" }).click();
   expect(await page.evaluate(() => localStorage.getItem("gt-accent"))).toBeNull();
   expect(await inlineVar(page, "--acc-fill")).toBe("");
   await expect(swatch(page, "Violet")).toHaveAttribute("aria-pressed", "true");
@@ -88,10 +88,10 @@ test("advanced overrides apply and reset one by one", async ({ page }) => {
 test("Classic hides the accent controls and keeps its own colours", async ({ page }) => {
   await page.goto("/settings");
   await swatch(page, "Blue").click();
-  await page.getByRole("group", { name: "Style" }).getByRole("button", { name: "Classic" }).click();
-  await expect(page.getByText("Accent colours are part of the Midnight style", { exact: false })).toBeVisible();
+  await page.getByRole("radiogroup", { name: "Style" }).getByRole("radio", { name: "Classic" }).check();
+  await expect(page.getByText("Classic has one set of colours", { exact: false })).toBeVisible();
   expect(await inlineVar(page, "--acc-fill")).toBe("");
-  await page.getByRole("group", { name: "Style" }).getByRole("button", { name: "Midnight" }).click();
+  await page.getByRole("radiogroup", { name: "Style" }).getByRole("radio", { name: "Midnight" }).check();
   expect(await inlineVar(page, "--acc-fill")).not.toBe("");
 });
 

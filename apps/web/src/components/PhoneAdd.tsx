@@ -2,7 +2,9 @@ import { Gamepad2, Plus, Timer } from "lucide-react";
 import { useState } from "react";
 import { actions, addedText, useRunAction } from "../lib/actions.ts";
 import { useDurationField } from "../lib/duration-field.ts";
+import { lookOf } from "../lib/looks.ts";
 import { usePlaying } from "../lib/queries.ts";
+import { useStyle } from "../lib/theme.ts";
 import { openAddGame } from "./editor/store.ts";
 import { Dialog } from "./Dialog.tsx";
 import { DurationField } from "./DurationField.tsx";
@@ -43,13 +45,14 @@ export function PhoneAdd() {
   );
 }
 
-/** Pick a game you are playing, then add time with a chip or a typed duration. */
+/** Pick a game you are playing, then add time with a chip or a typed duration (typed only in looks without quick-add). */
 function LogTimeDialog({ onClose }: { onClose: () => void }) {
   const playing = usePlaying();
   const items = playing.data?.rows ?? [];
   const [pickedId, setPickedId] = useState<number | null>(null);
   const picked = items.find((i) => i.row.playthroughId === pickedId) ?? (items.length === 1 ? items[0] : undefined);
   const custom = useDurationField(null);
+  const { quickAdd } = lookOf(useStyle());
   const { run, busy } = useRunAction();
 
   const log = async (minutes: number) => {
@@ -95,14 +98,16 @@ function LogTimeDialog({ onClose }: { onClose: () => void }) {
               Choose a different game
             </button>
           ) : null}
-          <div className="pa-chips" role="group" aria-label={`Add time to ${picked.game.title}`}>
-            {PRESETS.map((p) => (
-              <button key={p.label} type="button" className="btn" disabled={busy} onClick={() => void log(p.minutes)}>
-                +{p.label}
-              </button>
-            ))}
-          </div>
-          <DurationField label="Or type a time" field={custom} placeholder="e.g. 1h 30m" />
+          {quickAdd ? (
+            <div className="pa-chips" role="group" aria-label={`Add time to ${picked.game.title}`}>
+              {PRESETS.map((p) => (
+                <button key={p.label} type="button" className="btn" disabled={busy} onClick={() => void log(p.minutes)}>
+                  +{p.label}
+                </button>
+              ))}
+            </div>
+          ) : null}
+          <DurationField label={quickAdd ? "Or type a time" : "How long"} field={custom} placeholder="e.g. 1h 30m" autoFocus={!quickAdd} />
           <button className="btn primary" disabled={busy || !customOk}>
             Add time
           </button>

@@ -1,0 +1,31 @@
+/**
+ * Every selectable look, in the order Appearance shows them. A look is `html[data-style="<id>"]`; dark / light is separate.
+ * public/boot.js can't import this, so it repeats the ids and theme colours; lib/looks.test.ts fails if the two disagree.
+ */
+export type Style = "classic" | "midnight" | "lamplight" | "handheld";
+
+export interface Look {
+  id: Style;
+  label: string;
+  description: string;
+  /** Browser-chrome colour per theme. Lamplight and Handheld override it with the painted surface when it differs. */
+  themeColor: { dark: string; light: string };
+  /** Which colour controls Appearance shows under the picker. */
+  colours: "none" | "accent" | "lamp" | "shell";
+  /** Offers one-tap "+30m" style time buttons. Looks without them log time by typing it. */
+  quickAdd: boolean;
+  /** Has the game switcher on the dashboard (keys 1 to 5). */
+  switcher: boolean;
+}
+
+export const LOOKS: readonly Look[] = [
+  { id: "classic", label: "Classic", description: "The original: compact, neutral and dense.", themeColor: { dark: "#0B0B0B", light: "#F7F7F7" }, colours: "none", quickAdd: true, switcher: false },
+  { id: "midnight", label: "Midnight", description: "Violet and rounded, with an accent you pick.", themeColor: { dark: "#0B0B0E", light: "#F6F6FA" }, colours: "accent", quickAdd: true, switcher: false },
+  { id: "lamplight", label: "Lamplight", description: "A dim room lit by the colour of your game.", themeColor: { dark: "#150A02", light: "#F6EFE8" }, colours: "lamp", quickAdd: false, switcher: true },
+  { id: "handheld", label: "Handheld", description: "Plastic shell, raised keys and dark screens.", themeColor: { dark: "#11292D", light: "#D7DED7" }, colours: "shell", quickAdd: false, switcher: true },
+];
+
+/** The look a fresh browser gets. Keep in step with DEFAULT_STYLE in public/boot.js. */
+export const DEFAULT_STYLE: Style = "classic";
+export const isStyle = (s: unknown): s is Style => LOOKS.some((l) => l.id === s);
+export const lookOf = (s: Style): Look => LOOKS.find((l) => l.id === s)!;

@@ -1,27 +1,27 @@
 import { useSyncExternalStore } from "react";
-import { ALL_VAR_NAMES, buildStored, normalizePrefs, parseHex, type AccentPrefs, type AccentStored } from "./accent.ts";
+import { parseHex } from "./accent.ts";
+import { LOOK_VAR_NAMES, buildLook, colourKey, normalizeLook, type LookPrefs, type LookStored } from "./lookColours.ts";
+import { DEFAULT_STYLE, isStyle, lookOf, type Style } from "./looks.ts";
+import { readRoom, writeRoom, type RoomHue } from "./room.ts";
 
 export type Theme = "dark" | "light";
-export type Style = "classic" | "midnight";
-/** The style a fresh browser gets. Keep in step with DEFAULT_STYLE in public/boot.js. */
-export const DEFAULT_STYLE: Style = "classic";
+export { DEFAULT_STYLE, type Style };
 const listeners = new Set<() => void>();
 const read = (): Theme => (document.documentElement.dataset.theme === "light" ? "light" : "dark");
-const readStyle = (): Style => (document.documentElement.dataset.style === "classic" ? "classic" : document.documentElement.dataset.style === "midnight" ? "midnight" : DEFAULT_STYLE);
-
-/** Browser-chrome colour per style and theme (matches --side / --page). */
-const THEME_COLOR: Record<Style, Record<Theme, string>> = {
-  classic: { dark: "#0B0B0B", light: "#F7F7F7" },
-  midnight: { dark: "#0B0B0E", light: "#F6F6FA" },
+const readStyle = (): Style => {
+  const s = document.documentElement.dataset.style;
+  return isStyle(s) ? s : DEFAULT_STYLE;
 };
+
+/** Browser-chrome colour: the look's own, or the painted room or shell when the picks change it. */
 function paintMeta() {
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", THEME_COLOR[readStyle()][read()]);
+  const painted = document.documentElement.style.getPropertyValue("--room") || document.documentElement.style.getPropertyValue("--shell");
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", painted || lookOf(readStyle()).themeColor[read()]);
 }
 
 export function setTheme(t: Theme) {
   document.documentElement.dataset.theme = t;
-  paintMeta();
-  paintAccent();
+  paint();
   try {
     localStorage.setItem("gt-theme", t);
   } catch {}
@@ -30,8 +30,7 @@ export function setTheme(t: Theme) {
 
 export function setStyle(s: Style) {
   document.documentElement.dataset.style = s;
-  paintMeta();
-  paintAccent();
+  paint();
   try {
     localStorage.setItem("gt-style", s);
   } catch {}
@@ -72,74 +71,85 @@ export function useRail(): boolean {
 }
 
 /**
- * Custom accent colours (Midnight only), stored per browser as JSON in `gt-accent`: the picks plus the finished CSS
- * variables for both themes, so public/boot.js can paint them before the app loads. Classic never gets them.
+ * Each look's own colours (see lib/lookColours.ts), stored per browser as JSON: the picks plus the finished CSS
+ * variables for both themes, so public/boot.js can paint them before the app loads. Classic never gets any.
  */
-const ACCENT_KEY = "gt-accent";
-const accentListeners = new Set<() => void>();
-const readAccentRaw = (): string | null => {
+const colourListeners = new Set<() => void>();
+const subscribeColours = (l: () => void) => {
+  colourListeners.add(l);
+  return () => colourListeners.delete(l);
+};
+const readRaw = (look: Style): string | null => {
   try {
-    return localStorage.getItem(ACCENT_KEY);
+    return localStorage.getItem(colourKey(look));
   } catch {
     return null;
   }
 };
-function parseStored(raw: string | null): AccentStored | null {
+function parseStored(raw: string | null): LookStored | null {
   if (!raw) return null;
   try {
-    const o = JSON.parse(raw) as AccentStored;
+    const o = JSON.parse(raw) as LookStored;
     return o && typeof o === "object" ? o : null;
   } catch {
     return null;
   }
 }
 /** The picks as stored (stable object between changes, for useSyncExternalStore). */
-let prefsSnap: AccentPrefs = {};
-let prefsSnapRaw: string | null = null;
-const readAccentPrefs = (): AccentPrefs => {
-  const raw = readAccentRaw();
-  if (raw !== prefsSnapRaw) {
-    prefsSnapRaw = raw;
-    const { v: _v, ...p } = parseStored(raw) ?? {};
-    prefsSnap = normalizePrefs(p);
-  }
-  return prefsSnap;
-};
+const snaps = new Map<Style, { raw: string | null; prefs: LookPrefs }>();
+export function readLookPrefs(look: Style): LookPrefs {
+  const raw = readRaw(look);
+  const hit = snaps.get(look);
+  if (hit && hit.raw === raw) return hit.prefs;
+  const { v: _v, ...p } = parseStored(raw) ?? {};
+  const prefs = normalizeLook(look, p);
+  snaps.set(look, { raw, prefs });
+  return prefs;
+}
 
-/** Puts the stored variables on <html> for the current style and theme (Classic gets none). */
-export function paintAccent() {
+/** Puts the current look's variables on <html> (and Lamplight's `data-glow`), then matches the browser chrome. */
+export function paint() {
   const root = document.documentElement;
-  for (const n of ALL_VAR_NAMES) root.style.removeProperty(n);
-  if (readStyle() !== "midnight") return;
-  const stored = buildStored(readAccentPrefs());
-  const vars = stored?.v?.[read()] ?? {};
-  for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v);
+  const look = readStyle();
+  for (const n of LOOK_VAR_NAMES) root.style.removeProperty(n);
+  delete root.dataset.glow;
+  if (look !== "classic") {
+    const prefs = readLookPrefs(look);
+    if (look === "lamplight") root.dataset.glow = prefs.glow ?? "full";
+    const follows = look === "lamplight" && prefs.mode !== "own";
+    const vars = (follows ? readRoom()?.v[read()] : buildLook(look, prefs)?.v?.[read()]) ?? {};
+    for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v);
+  }
+  paintMeta();
 }
 
-export function setAccentPrefs(p: AccentPrefs) {
-  const stored = buildStored(p);
+export function setLookPrefs(look: Style, p: LookPrefs) {
+  const stored = buildLook(look, p);
   try {
-    if (stored) localStorage.setItem(ACCENT_KEY, JSON.stringify(stored));
-    else localStorage.removeItem(ACCENT_KEY);
+    if (stored) localStorage.setItem(colourKey(look), JSON.stringify(stored));
+    else localStorage.removeItem(colourKey(look));
   } catch {}
-  paintAccent();
-  accentListeners.forEach((l) => l());
+  paint();
+  colourListeners.forEach((l) => l());
 }
 
-export function useAccentPrefs(): AccentPrefs {
-  return useSyncExternalStore((l) => {
-    accentListeners.add(l);
-    return () => accentListeners.delete(l);
-  }, readAccentPrefs);
+export function useLookPrefs(look: Style): LookPrefs {
+  return useSyncExternalStore(subscribeColours, () => readLookPrefs(look));
 }
 
-/** On load: `?accent=hex` sets the accent (like ?style), and variables missing from storage are rebuilt. */
-function initAccent() {
+/** Lamplight follows the game: remember its hue and repaint (called by components/RoomLight.tsx). */
+export function setRoom(hue: RoomHue) {
+  writeRoom(hue);
+  paint();
+}
+
+/** On load: `?accent=hex` sets Midnight's accent (like ?style), and variables missing from storage are rebuilt. */
+function initColours() {
   try {
     const q = new URLSearchParams(location.search).get("accent");
     const hex = q ? parseHex(q) : null;
-    if (hex) setAccentPrefs({ ...readAccentPrefs(), accent: hex });
-    else paintAccent();
+    if (hex) setLookPrefs("midnight", { ...readLookPrefs("midnight"), accent: hex });
+    else paint();
   } catch {}
 }
-initAccent();
+initColours();

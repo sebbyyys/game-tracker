@@ -2,7 +2,10 @@ import { Check, Plus } from "lucide-react";
 import { useState } from "react";
 import { parseDuration } from "@gt/core";
 import { actions, addedText, useRunAction } from "../../lib/actions.ts";
+import { lookOf } from "../../lib/looks.ts";
+import { useStyle } from "../../lib/theme.ts";
 import { Icon } from "../ui.tsx";
+import { LogTimeDialog } from "./LogTimeDialog.tsx";
 
 const PRESETS = [
   { label: "+30m", minutes: 30 },
@@ -14,12 +17,15 @@ const PRESETS = [
  * "+ time" quick logging for a playthrough: +30m / +1h / +2h / Custom.
  * On phones the chips hide behind one "Add time" button, so logging is two taps.
  * Must sit inside a `.chips` grid area (np-row) or any flex container.
+ * Looks without quick-add buttons get one "Log time" button that opens the typed dialog.
  */
 export function AddTime({ playthroughId, title, compact, startOpen, onDone }: { playthroughId: number; title: string; compact?: boolean; startOpen?: boolean; onDone?: () => void }) {
   const { run, busy } = useRunAction();
   const [open, setOpen] = useState(!!startOpen);
   const [custom, setCustom] = useState<string | null>(null);
   const parsed = custom ? parseDuration(custom) : null;
+  const { quickAdd } = lookOf(useStyle());
+  const [typing, setTyping] = useState(false);
 
   const log = async (minutes: number) => {
     const r = await run(() => actions.addSession(playthroughId, minutes), addedText(minutes, title));
@@ -29,6 +35,17 @@ export function AddTime({ playthroughId, title, compact, startOpen, onDone }: { 
       onDone?.();
     }
   };
+
+  if (!quickAdd) {
+    return (
+      <>
+        <button type="button" className="btn" onClick={() => setTyping(true)}>
+          <Icon icon={Plus} /> Log time
+        </button>
+        {typing ? <LogTimeDialog playthroughId={playthroughId} title={title} onClose={() => (setTyping(false), onDone?.())} /> : null}
+      </>
+    );
+  }
 
   if (custom !== null) {
     return (
