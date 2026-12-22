@@ -37,7 +37,7 @@ export function GameDrawer({ gameId, onClose }: { gameId: number; onClose: () =>
   const phone = usePhone();
   const mid = openIn === "middle" && !phone;
   return (
-    <DrawerShell onClose={onClose} mid={mid}>
+    <DrawerShell onClose={onClose} mid={mid} game={gameId}>
       {(titleId) => (
         <Suspense fallback={<DrawerSkeleton titleId={titleId} onClose={onClose} />}>
           <DrawerPanel gameId={gameId} onClose={onClose} titleId={titleId} mid={mid} />
@@ -48,7 +48,7 @@ export function GameDrawer({ gameId, onClose }: { gameId: number; onClose: () =>
 }
 
 /** The drawer's frame, shared with the Add game sheet so both open the same way. `children` gets the id the dialog is named by. */
-export function DrawerShell({ onClose, mid = false, children }: { onClose: () => void; mid?: boolean; children: (titleId: string) => ReactNode }) {
+export function DrawerShell({ onClose, mid = false, game, children }: { onClose: () => void; mid?: boolean; game?: number; children: (titleId: string) => ReactNode }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const ref = useRef<HTMLElement>(null);
   const titleId = useId();
@@ -130,7 +130,7 @@ export function DrawerShell({ onClose, mid = false, children }: { onClose: () =>
   return (
     <div ref={rootRef} className={mid ? "dw-root dw-mid" : "dw-root"}>
       <div className="drawer-back" onClick={onClose} aria-hidden="true" />
-      <aside ref={ref} className="drawer dw" role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} onKeyDown={trap}>
+      <aside ref={ref} className="drawer dw" data-game={game} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} onKeyDown={trap}>
         <div className="dw-grab" aria-hidden="true" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} />
         {children(titleId)}
       </aside>
