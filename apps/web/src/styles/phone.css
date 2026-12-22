@@ -26,12 +26,13 @@
   html .ac-swatches { gap: 12px; }
   html .st-sec td.n { height: 48px; }
 
-  /* Titles that open a game (some are clipped with an ellipsis): grow the hit area, not the row. */
-  html :is(.upn-t, .cs-title, .pr-title button, .pk-title button, .ao-open, .ao-title-link, h2 > button) { padding-block: 13px; margin-block: -13px; }
+  /* Titles that open a game: grow the hit area, not the row. A clear border rather than padding, because a title cut
+     after two lines would show the top of its third line in the padding. */
+  html :is(.upn-t, .cs-title, .pr-title button, .pk-title button, .ao-open, .ao-title-link, h2 > button) { border-block: 13px solid transparent; margin-block: -13px; background-clip: padding-box; }
   /* The extra `body` outranks the look styles that load after this file. */
-  html[data-style="midnight"] body .mh-say button { padding-block: 13px; margin-block: -13px; }
-  html[data-style="handheld"] body .hh-row-text button { padding-block: 12px; margin-block: -12px; }
-  html[data-style="handheld"] body :is(.hh-now, .hh-play) h2 button { padding-block: 13px; margin-block: -13px; }
+  html[data-style="midnight"] body .mh-say button { border-block: 13px solid transparent; margin-block: -13px; }
+  html[data-style="handheld"] body .hh-row-text button { border-block: 12px solid transparent; margin-block: -12px; background-clip: padding-box; }
+  html[data-style="handheld"] body :is(.hh-now, .hh-play) h2 button { border-block: 13px solid transparent; margin-block: -13px; background-clip: padding-box; }
   html .stat-row dt :is(small, small button) { padding-block: 13px; }
   html .stat-row dt small { margin-block: -13px; }
   /* A second row of hero buttons keeps clear of the first one's tap area. */
@@ -45,6 +46,9 @@
   html .hero-thumb .gart { width: 86px !important; }
   html .ws-dots button { height: 44px; margin-block: -11px; }
   html .ws-dots button::before, html .ws-dots button i { top: 20px; }
+
+  /* With fields this size the sort and view controls above a gallery need a second line on narrow phones. */
+  html .gl-bar, html .tpanel.cards .gl-bar { flex-wrap: wrap; justify-content: flex-end; row-gap: 4px; padding-block: 4px; }
 
   /* A sheet taller than the screen still sits on the bottom edge. */
   html dialog.mdlg { top: auto; }
