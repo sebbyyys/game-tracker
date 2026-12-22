@@ -4,8 +4,9 @@
  *
  * A source reports either a lifetime total for a key ("totalMin": the gain since the last report is the new play time; the
  * first report only sets the baseline, unless it says what the baseline was, "baselineMin") or a start/stop pair. A key is linked to a game by you; time reported before that is
- * kept (at most 50 day entries) and applied when you link it. Linked time goes through the same rules as Steam's
- * (applyGain): an open run gets it, a backlog game is started or suggested.
+ * kept (at most 50 day entries) and applied when you link it. Only one source adds time to a game (counting.ts); the
+ * others just have their totals noted. Linked time goes through the same rules as Steam's (applyGain): an open run gets
+ * it, a backlog game is started or suggested.
  */
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { formatDuration, SOURCE_LABEL, splitPlayByDay, todayIn, type DayMinutes, type PlaySource } from "@gt/core";
@@ -15,6 +16,7 @@ import { games, timeLinks, timeSources } from "../db/schema.ts";
 import { ConflictError, NotFoundError, ValidationError } from "../services/errors.ts";
 import { getSettings } from "../services/settings.ts";
 import { applyGain, type GainResult } from "./apply.ts";
+import { countingFor, countingOf, countName, notYetCounted, setPick, sinceSwitch, steamSyncOn, type Counting, type CountPick } from "./counting.ts";
 
 export const TIME_KINDS = ["prism", "playnite", "heroic", "lutris", "mcserver", "generic", "timer"] as const;
 export type TimeKind = (typeof TIME_KINDS)[number];
@@ -31,6 +33,8 @@ export interface TimeCtx {
   timeZone: string;
   /** Activity-log source: "api", "ui" or "system". */
   actor: string;
+  /** False when the server has no Steam key, so Steam can't be the counting source. */
+  steamConfigured?: boolean;
 }
 
 export interface ReportInput {
@@ -53,7 +57,7 @@ export interface ReportResult {
   /** Minutes this report added to a game (0 for a baseline, a start, an unlinked key, or a game that can't take time). */
   addedMin: number;
   /** What happened to the minutes. */
-  outcome: GainResult | "baseline" | "started-session" | "kept" | "ignored" | "empty";
+  outcome: GainResult | "baseline" | "started-session" | "kept" | "ignored" | "empty" | "not-counted";
   activityId: number | null;
 }
 
@@ -146,23 +150,34 @@ export async function reportTime(db: Db, ctx: TimeCtx, input: ReportInput): Prom
     }
 
     const at = input.at && input.at.getTime() <= ctx.now.getTime() + 5 * 60_000 ? input.at : ctx.now;
-    let parts: DayMinutes[] = [];
+    let minutes = 0;
     const set: Partial<typeof timeLinks.$inferInsert> = { ...seen };
     let outcome: ReportResult["outcome"] = "empty";
     if (input.event === "start") {
       set.openSessionAt = at;
       outcome = "started-session";
     } else if (input.event === "stop") {
-      if (link.openSessionAt) parts = splitPlayByDay(at, sessionMinutes(link.openSessionAt, at), ctx.timeZone);
+      if (link.openSessionAt) minutes = sessionMinutes(link.openSessionAt, at);
       set.openSessionAt = null;
     } else if (input.totalMin !== undefined) {
       const total = input.totalMin;
       // baselineMin only stands in while the key has no total of its own.
       const before = link.lastTotalMin ?? input.baselineMin ?? null;
       if (before == null || total < before) outcome = "baseline";
-      else if (total > before) parts = splitPlayByDay(at, total - before, ctx.timeZone);
+      else minutes = total - before;
       set.lastTotalMin = total;
     }
+    if (minutes > 0 && link.gameId && source.kind !== "timer") {
+      const c = await countingOf(tx, link.gameId, steamSyncOn(await getSettings(tx), ctx.steamConfigured));
+      if (c.counting !== null && c.counting !== source.id) {
+        minutes = 0;
+        outcome = "not-counted";
+      } else {
+        // A total's `at` can be when the game was launched, so only the time of this report bounds it.
+        minutes = sinceSwitch(minutes, input.event ? at : ctx.now, c.since);
+      }
+    }
+    const parts = splitPlayByDay(at, minutes, ctx.timeZone);
     const delta = sum(parts);
 
     if (delta === 0) {
@@ -206,9 +221,16 @@ export interface LinkInfo {
   ignored: boolean;
   pendingMin: number;
   lastSeenAt: string | null;
+  /** The source that counts for the game instead of this key's, or null when this one does. */
+  countsFrom: string | null;
+}
+/** A game with more than one source of play time: the only case where there is something to pick. */
+export interface GameCounting extends Omit<Counting, "since"> {
+  gameId: number;
+  title: string;
 }
 
-export async function listTime(db: Db): Promise<{ sources: SourceInfo[]; links: LinkInfo[] }> {
+export async function listTime(db: Db, o: { steamConfigured?: boolean } = {}): Promise<{ sources: SourceInfo[]; links: LinkInfo[]; games: GameCounting[] }> {
   const srcs = await db.select().from(timeSources).where(sql`${timeSources.kind} <> 'timer'`).orderBy(timeSources.id);
   const links = await db
     .select({ l: timeLinks, title: games.title })
@@ -216,13 +238,21 @@ export async function listTime(db: Db): Promise<{ sources: SourceInfo[]; links: 
     .leftJoin(games, and(eq(games.id, timeLinks.gameId), isNull(games.deletedAt)))
     .orderBy(timeLinks.id);
   const ok = new Set(srcs.map((s) => s.id));
+  const titles = new Map(links.filter((r) => r.title !== null && r.l.gameId !== null).map((r) => [r.l.gameId!, r.title!]));
+  const counting = await countingFor(db, [...titles.keys()], steamSyncOn(await getSettings(db), o.steamConfigured));
   return {
+    games: [...counting]
+      .filter(([, c]) => c.options.length > 1)
+      .map(([gameId, { since: _since, ...c }]) => ({ gameId, title: titles.get(gameId)!, ...c }))
+      .sort((a, b) => a.title.localeCompare(b.title)),
     sources: srcs.map((s) => ({ id: s.id, kind: s.kind, name: s.name, enabled: s.enabled, lastReportAt: s.lastReportAt?.toISOString() ?? null, linkCount: links.filter((r) => r.l.sourceId === s.id).length })),
     links: links
       .filter((r) => ok.has(r.l.sourceId))
       .map((r) => {
         const s = srcs.find((x) => x.id === r.l.sourceId)!;
-        return { id: r.l.id, sourceId: s.id, sourceName: s.name, sourceKind: s.kind, key: r.l.externalKey, displayName: r.l.displayName, gameId: r.title === null ? null : r.l.gameId, gameTitle: r.title, ignored: r.l.ignored, pendingMin: sum(pendingOf(r.l)), lastSeenAt: r.l.lastSeenAt?.toISOString() ?? null };
+        const c = r.l.gameId !== null && !r.l.ignored && s.enabled ? counting.get(r.l.gameId) : undefined;
+        const countsFrom = c && c.counting !== null && c.counting !== s.id ? countName(c, c.counting) : null;
+        return { countsFrom, id: r.l.id, sourceId: s.id, sourceName: s.name, sourceKind: s.kind, key: r.l.externalKey, displayName: r.l.displayName, gameId: r.title === null ? null : r.l.gameId, gameTitle: r.title, ignored: r.l.ignored, pendingMin: sum(pendingOf(r.l)), lastSeenAt: r.l.lastSeenAt?.toISOString() ?? null };
       }),
   };
 }
@@ -247,13 +277,17 @@ export async function deleteSource(db: Db, id: number): Promise<{ id: number }> 
   return row;
 }
 
-/** Link a key to a game (null unlinks), or ignore/unignore it. Linking applies the time kept while it was unlinked. */
+/**
+ * Link a key to a game (null unlinks), ignore/unignore it, or say which source counts for the game (`from`).
+ * Linking applies the time kept while it was unlinked, unless another source counts for that game. Minutes another source
+ * already added on the same days are left out.
+ */
 export async function updateLink(
   db: Db,
   ctx: TimeCtx,
   id: number,
-  patch: { gameId?: number | null | undefined; ignored?: boolean | undefined },
-): Promise<{ link: { id: number; gameId: number | null; ignored: boolean }; activityId: number | null; addedMin: number }> {
+  patch: { gameId?: number | null | undefined; ignored?: boolean | undefined; from?: CountPick | undefined },
+): Promise<{ link: { id: number; gameId: number | null; ignored: boolean }; activityId: number | null; addedMin: number; skippedMin: number; countsFrom: string | null }> {
   return db.transaction(async (tx) => {
     const [link] = await tx.select().from(timeLinks).where(eq(timeLinks.id, id)).for("update");
     if (!link) throw new NotFoundError("That key doesn't exist.");
@@ -265,14 +299,35 @@ export async function updateLink(
     const gameId = patch.gameId === undefined ? link.gameId : patch.gameId;
     const ignored = patch.ignored ?? (patch.gameId ? false : link.ignored);
     const pending = pendingOf(link);
-    const applyNow = gameId !== null && gameId !== link.gameId && pending.length > 0 && !ignored;
-    await tx.update(timeLinks).set({ gameId, ignored, ...(applyNow || ignored ? { pending: [] } : {}) }).where(eq(timeLinks.id, id));
-    if (!applyNow) return { link: { id, gameId, ignored }, activityId: null, addedMin: 0 };
+    const linking = gameId !== null && gameId !== link.gameId;
+    const applyNow = linking && pending.length > 0 && !ignored;
+    const steamOn = steamSyncOn(await getSettings(tx), ctx.steamConfigured);
+    const before = linking ? await countingOf(tx, gameId, steamOn) : undefined;
+    const linkedAt = gameId === null ? null : linking ? ctx.now : link.linkedAt;
+    await tx.update(timeLinks).set({ gameId, ignored, linkedAt, ...(applyNow || ignored ? { pending: [] } : {}) }).where(eq(timeLinks.id, id));
+
+    const done = { link: { id, gameId, ignored }, activityId: null as number | null, addedMin: 0, skippedMin: 0, countsFrom: null as string | null };
+    if (gameId === null || (patch.from === undefined && !applyNow)) return done;
     const undo: UndoOp[] = [];
-    const { result, title } = await deliver(tx, { link: { ...link, gameId }, source: source!, parts: pending, ctx, undo });
-    const delta = sum(pending);
-    const activityId = await logActivity(tx, { action: "time.link", summary: `${source!.name}: ${title ?? "a game"} ${timeText(delta)}${result === "started" ? " (started)" : ""}`, undo, ctx });
-    return { link: { id, gameId, ignored }, activityId, addedMin: result === "session" || result === "started" ? delta : 0 };
+    if (patch.from !== undefined) await setPick(tx, gameId, patch.from, { steamOn, now: ctx.now, ...(before ? { before } : {}) }, undo);
+    const after = await countingOf(tx, gameId, steamOn);
+    const [game] = await tx.select({ title: games.title }).from(games).where(eq(games.id, gameId));
+    let summary = `Time for ${game!.title} now comes from ${countName(after, after.counting)}`;
+    if (applyNow) {
+      if (after.counting !== null && after.counting !== source!.id) {
+        done.skippedMin = sum(pending);
+        done.countsFrom = countName(after, after.counting);
+      } else {
+        const parts = await notYetCounted(tx, gameId, pending, playSource(source!.kind));
+        const delta = sum(parts);
+        done.skippedMin = sum(pending) - delta;
+        const { result } = await deliver(tx, { link: { ...link, gameId }, source: source!, parts, ctx, undo });
+        if (result === "session" || result === "started") done.addedMin = delta;
+        if (delta > 0) summary = `${source!.name}: ${game!.title} ${timeText(delta)}${result === "started" ? " (started)" : ""}`;
+      }
+    }
+    done.activityId = await logActivity(tx, { action: "time.link", summary, undo, ctx });
+    return done;
   });
 }
 

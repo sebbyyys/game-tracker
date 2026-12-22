@@ -20,6 +20,8 @@ import { rankTitle } from "../enrich/match.ts";
 import { HttpClient, RateLimitedError, type FetchLike } from "../enrich/sources.ts";
 import { insertGame } from "../services/games.ts";
 import { ConflictError, NotFoundError, ValidationError } from "../services/errors.ts";
+import { getSettings } from "../services/settings.ts";
+import { noteSteamTakeover, steamSyncOn } from "../time/counting.ts";
 
 const API = "https://api.steampowered.com";
 
@@ -28,6 +30,8 @@ export interface SteamConfig {
   /** SteamID64, a vanity name, or a profile link. */
   steamId: string;
   timeZone: string;
+  /** False when the server won't sync play time on its own (ENRICH=off), so Steam doesn't take a game's time over. */
+  autoSync?: boolean;
   fetch?: FetchLike;
   gaps?: Record<string, number>;
 }
@@ -398,6 +402,10 @@ export class SteamImporter {
         undo.push(...created.undo);
         added++;
       }
+      // Games with no Steam time until now: under "Automatic" their time now comes from Steam, which the log says.
+      const played = p.tracked.filter((t) => t.playtimeMin > 0).map((t) => t.gameId);
+      const had = played.length ? await tx.select({ id: games.id, min: games.steamPlaytimeMin }).from(games).where(and(inArray(games.id, played), isNull(games.deletedAt))) : [];
+      const firstTime = had.filter((g) => (g.min ?? 0) <= 0).map((g) => g.id);
       if (toLink.length) {
         const rows = await tx.select().from(games).where(and(inArray(games.id, toLink.map((l) => l.gameId)), isNull(games.deletedAt))).for("update");
         for (const l of toLink) {
@@ -416,6 +424,7 @@ export class SteamImporter {
         if (handled.has(t.gameId)) continue;
         await tx.update(games).set(playOf(t)).where(and(eq(games.id, t.gameId), isNull(games.deletedAt)));
       }
+      await noteSteamTakeover(tx, firstTime, { steamOn: steamSyncOn(await getSettings(tx), this.cfg.autoSync), actor: source });
       for (const a of toAch) {
         const s = achSel.get(a.gameId)!;
         if (s.updates) {
