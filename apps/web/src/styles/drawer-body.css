@@ -24,6 +24,8 @@
 
 .dw-close { position: absolute; z-index: 5; top: 6px; right: var(--s-2); background: var(--panel); box-shadow: 0 0 0 1px var(--line2), 0 2px 8px rgb(0 0 0 / .25); }
 .dw-close:hover { background: var(--panel); }
+.dw-swap { position: absolute; z-index: 5; top: 6px; right: calc(var(--s-2) + 38px); background: var(--panel); box-shadow: 0 0 0 1px var(--line2), 0 2px 8px rgb(0 0 0 / .25); }
+.dw-swap:hover { background: var(--panel); }
 
 .dw-actions { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; padding: var(--s-1) var(--s-5) var(--s-4); }
 .dw-actions .chips { grid-area: auto; }
@@ -44,6 +46,8 @@
 .dw-pane:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 
 .dw-sec { display: flex; flex-direction: column; gap: var(--s-5); }
+/* The two columns of the window's Overview are invisible at the side: everything stacks as one column there. */
+.dw-col { display: contents; }
 .dw-h3 { font: 600 var(--fs-ui)/1.2 var(--ui); color: var(--text2); margin-bottom: var(--s-2); }
 .dw-prose { white-space: pre-wrap; color: var(--text); font-size: var(--fs-body); line-height: 1.5; }
 
@@ -113,6 +117,44 @@
 .dw-art-btns { display: flex; gap: var(--s-2); flex-wrap: wrap; margin-top: 6px; }
 
 .dw-form .hint { min-height: 14px; }
+
+/* ── The window in the middle ── */
+.dw-mid .dw-hero { min-height: 160px; }
+.dw-mid .dw-hero.has-art { min-height: clamp(220px, 38dvh, 340px); }
+/* A mask, not a colour, fades the art out, so it lands on whatever the look paints behind the window. */
+.dw-mid .dw-hero .gart { mask-image: linear-gradient(to bottom, #000 30%, rgb(0 0 0 / .5) 54%, rgb(0 0 0 / .2) 72%, rgb(0 0 0 / .08) 86%, transparent); }
+.dw-mid .dw-hero .gart::before, .dw-mid .dw-hd::before { display: none; }
+/* A soft wash behind the title and its details keeps them readable over any cover, even a plain white or black one. */
+.dw-mid .dw-hero.has-art .dw-hd::before { display: block; inset: -56px 0 0; background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--panel) 66%, transparent) 56px calc(100% - 40px), transparent); }
+.dw-mid .dw-hd { padding: var(--s-6) 34px var(--s-2); }
+.dw-mid .dw-title { font-size: clamp(30px, 4.4vw, 52px); padding-right: 0; }
+.dw-mid .dw-title.long { font-size: clamp(26px, 2.8vw, 34px); line-height: 1.1; }
+.dw-mid .dw-hero:not(.has-art) .dw-hd { padding-top: 64px; }
+.dw-mid .dw-meta { margin-top: var(--s-3); }
+.dw-mid .dw-close, .dw-mid .dw-swap { top: 8px; width: 40px; height: 40px; border-radius: 50%; background: color-mix(in srgb, var(--panel) 78%, transparent); }
+.dw-mid .dw-close { right: 18px; }
+.dw-mid .dw-swap { right: 66px; }
+.dw-mid .dw-close:hover, .dw-mid .dw-swap:hover { background: var(--panel); }
+.dw-mid .dw-actions { padding: var(--s-2) 34px var(--s-5); }
+.dw-mid .dw-actions .btn { min-height: 40px; }
+.dw-mid .dw-actions > .ml-auto { margin-left: 0; }
+.dw-mid .dw-tabs, .dw-mid .dw-tabs-sk { height: 56px; padding: 0 124px 0 22px; mask-image: none; }
+.dw-mid .dw-tabs button { padding: 0 var(--s-4); }
+.dw-mid .dw-pane { padding: var(--s-6) 34px 40px; container: dw-pane / inline-size; }
+.dw-mid .dw-ov { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 36px; }
+.dw-mid .dw-col { display: flex; flex-direction: column; gap: var(--s-6); min-width: 0; }
+@container dw-pane (max-width: 700px) {
+  .dw-mid .dw-ov { grid-template-columns: minmax(0, 1fr); gap: var(--s-6); }
+}
+.dw-mid .dw-h3 { font-size: var(--fs-body); color: var(--text); }
+.dw-mid .dw-col .dw-facts { margin-bottom: var(--s-3); }
+/* The few achievements in the window: no empty trophy box beside the lock. */
+.dw-glance .dw-ach.tg-list li.tg-row:has(> .tg-ph) { grid-template-columns: 28px minmax(0, 1fr) 36px; }
+.dw-glance .tg-ph { display: none; }
+.dw-recent { list-style: none; margin: 0; padding: 0; font-size: var(--fs-ui); }
+.dw-recent li { display: grid; grid-template-columns: minmax(0, 1fr) auto 76px; align-items: center; gap: var(--s-3); min-height: 40px; border-top: 1px solid var(--line); }
+.dw-recent b { text-align: right; font-weight: 600; }
+.dw-more { margin-top: var(--s-2); }
 
 @media (max-width: 760px) {
   .dw-hero.has-art { min-height: 188px; }

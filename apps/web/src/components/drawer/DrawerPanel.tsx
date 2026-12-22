@@ -1,10 +1,15 @@
-import { CircleCheck, CircleX, MoreHorizontal, Pause, Pencil, Play, RotateCcw, Trash2, Undo2 } from "lucide-react";
+import { AppWindow, CircleCheck, CircleX, MoreHorizontal, PanelRight, Pause, Pencil, Play, RotateCcw, Timer, Trash2, Undo2 } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ComponentType, type KeyboardEvent } from "react";
 import { ApiError } from "../../lib/api.ts";
 import { actions, useRunAction } from "../../lib/actions.ts";
 import { artLookingUp, artUrl } from "../../lib/art.ts";
+import { lookOf } from "../../lib/looks.ts";
 import { STATUS_HUE, STATUS_LABEL } from "../../lib/nav.ts";
+import { setOpenIn } from "../../lib/openGames.ts";
 import { useBacklog, useCompleted, useEnrich, useGame, usePlaying } from "../../lib/queries.ts";
+import { useStyle } from "../../lib/theme.ts";
+import { useTimer, useTimerActions } from "../../lib/time.ts";
+import { usePhone } from "../../lib/use-media.ts";
 import "../../styles/drawer-body.css";
 import { AddTime } from "../actions/AddTime.tsx";
 import { MarkCompleteDialog } from "../actions/MarkCompleteDialog.tsx";
@@ -46,7 +51,7 @@ type TabId = (typeof TABS)[number][0];
 const SHORT: Partial<Record<TabId, string>> = { history: "History" };
 
 /** The drawer's body: hero, actions, tabs. Loaded on demand by GameDrawer. */
-export default function DrawerPanel({ gameId, onClose, titleId }: { gameId: number; onClose: () => void; titleId: string }) {
+export default function DrawerPanel({ gameId, onClose, titleId, mid }: { gameId: number; onClose: () => void; titleId: string; mid: boolean }) {
   const [tab, setTab] = useState<TabId>("overview");
   const enrich = useEnrich();
   const game = useGame(gameId, enrich.data?.enabled === true && !enrich.data.paused);
@@ -147,11 +152,12 @@ export default function DrawerPanel({ gameId, onClose, titleId }: { gameId: numb
         <div className={`dw-hero${hasArt ? " has-art" : ""}`}>
           <GameArt game={g} variant="hero" fadeTo="var(--panel)" alt={`${g.title} cover art`} />
           <div className="dw-hd">
-            <h2 id={titleId} className="dw-title">
+            <h2 id={titleId} className={g.title.length > 48 ? "dw-title long" : "dw-title"}>
               {g.title}
             </h2>
             <Meta d={data} />
           </div>
+          <LayoutSwitch mid={mid} />
         </div>
         <Actions d={data} onClose={onClose} onEdit={editSection} />
         <div className="dw-roof" aria-hidden="true" />
@@ -193,13 +199,25 @@ export default function DrawerPanel({ gameId, onClose, titleId }: { gameId: numb
                 <Tab d={data} />
               </Suspense>
             ) : (
-              <OverviewTab d={data} />
+              <OverviewTab d={data} mid={mid} onTab={setTab} />
             )}
           </div>
         </div>
       </div>
       <CloseBtn onClose={onClose} />
     </ArtScope>
+  );
+}
+
+/** Moves the open game between the side and the middle, and remembers it for this look. Phones keep the bottom sheet. */
+function LayoutSwitch({ mid }: { mid: boolean }) {
+  const style = useStyle();
+  if (usePhone()) return null;
+  const label = mid ? "Open at the side" : "Open in the middle";
+  return (
+    <button type="button" className="ibtn2 dw-swap" aria-label={label} title={label} onClick={() => setOpenIn(style, mid ? "side" : "middle")}>
+      <Icon icon={mid ? PanelRight : AppWindow} />
+    </button>
   );
 }
 
@@ -242,6 +260,12 @@ function Actions({ d, onClose, onEdit }: { d: DrawerData; onClose: () => void; o
   const [more, setMore] = useState(false);
   const moreRef = useRef<HTMLButtonElement>(null);
   const play = d.playing?.playthrough ?? d.active;
+  // Looks without quick-add buttons keep the timer in the More menu; a running one stays in view so it can be stopped.
+  const { quickAdd } = lookOf(useStyle());
+  const timer = useTimer();
+  const { start } = useTimerActions();
+  const timeable = g.status !== "completed" && g.owned;
+  const timerHere = timeable && (quickAdd || timer?.gameId === g.id);
   return (
     <div className="dw-actions">
       {g.status === "backlog" ? (
@@ -250,7 +274,7 @@ function Actions({ d, onClose, onEdit }: { d: DrawerData; onClose: () => void; o
           Start playing
         </button>
       ) : null}
-      {g.status !== "completed" && g.owned ? <TimerButton gameId={g.id} title={g.title} /> : null}
+      {timerHere ? <TimerButton gameId={g.id} title={g.title} /> : null}
       {g.status === "playing" && play ? (
         <>
           <button className="btn primary" onClick={() => setDlg("complete")}>
@@ -279,6 +303,16 @@ function Actions({ d, onClose, onEdit }: { d: DrawerData; onClose: () => void; o
         >
           <Icon icon={Pencil} /> {g.status === "playing" ? "Edit play details" : "Edit game"}
         </MenuOpt>
+        {timeable && !timerHere ? (
+          <MenuOpt
+            onSelect={() => {
+              setMore(false);
+              void start(g.id, g.title);
+            }}
+          >
+            <Icon icon={Timer} /> Start timer
+          </MenuOpt>
+        ) : null}
         {g.status === "playing" && play ? (
           <>
             <MenuOpt

@@ -20,7 +20,7 @@ export function releaseText(date: string, today: string) {
 }
 
 /** Steam play time and release date (only when known), plus the two lookups: fill in details, refresh art. */
-export function SourceFacts({ d }: { d: DrawerData }) {
+export function SourceFacts({ d, children }: { d: DrawerData; children?: React.ReactNode }) {
   const qc = useQueryClient();
   const g = d.game as GameExtra;
   const [busy, setBusy] = useState<"details" | "art" | "compat" | null>(null);
@@ -71,6 +71,7 @@ export function SourceFacts({ d }: { d: DrawerData }) {
       <h3 id="dw-src" className="dw-h3">
         Details
       </h3>
+      {children}
       {hasSteam || g.releaseDate || g.steamAppId != null ? (
         <dl className="dw-facts dw-srcfacts">
           {hasSteam ? (

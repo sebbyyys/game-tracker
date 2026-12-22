@@ -43,6 +43,7 @@ const GROUPS: { title: string; items: Shortcut[]; /** Only in looks with the gam
     items: [
       { keys: [["↑"], ["↓"]], what: "Move through the results" },
       { keys: [["Enter"]], what: "Open the highlighted result" },
+      { keys: [["45m"]], what: "Log time to a game you are playing: type a time, or a name and a time" },
     ],
   },
   {

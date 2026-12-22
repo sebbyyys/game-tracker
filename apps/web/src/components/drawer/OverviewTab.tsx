@@ -1,21 +1,26 @@
 import { ExternalLink } from "lucide-react";
 import { useMemo } from "react";
-import { buildRuns, earlierScoredRuns, formatDuration, formatPercent, formatRatio, pluralize } from "@gt/core";
+import { buildRuns, earlierScoredRuns, formatDuration, formatPercent, formatRatio, pluralize, SOURCE_LABEL } from "@gt/core";
 import { STATUS_HUE } from "../../lib/nav.ts";
 import { useSettings } from "../../lib/queries.ts";
 import { pickTip } from "../../lib/pickTip.ts";
+import { useTargetActions } from "../achievements/targetActions.ts";
+import { TargetRow } from "../achievements/TargetRow.tsx";
+import { drawerSections, targetCounts } from "../achievements/targets.ts";
 import { LengthLabel, PriorityLabel, backloggdUrl, hltbUrl } from "../backlog/shared.tsx";
 import { Icon, Stars, Warn } from "../ui.tsx";
 import { PriceBlock } from "../wishlist/PriceBlock.tsx";
 import { Fact, Key, niceDate, type DrawerData } from "./shared.tsx";
 import { SourceFacts } from "./SourceFacts.tsx";
 import "../../styles/runs.css";
+import "../../styles/ach-targets.css";
 import { OngoingHint } from "./OngoingField.tsx";
 
 const dash = <span className="dash">—</span>;
 const fmt = (m: number | null | undefined) => (m == null ? dash : formatDuration(m));
 
-export function OverviewTab({ d }: { d: DrawerData }) {
+/** `mid` is the window in the middle: two columns, with recent play history and achievements added. At the side nothing changes. */
+export function OverviewTab({ d, mid, onTab }: { d: DrawerData; mid: boolean; onTab: (tab: "history" | "achievements") => void }) {
   const settings = useSettings();
   const { game, backlog, playing, completed } = d;
   const status = game.status;
@@ -23,171 +28,251 @@ export function OverviewTab({ d }: { d: DrawerData }) {
   const totalNote = playing && playing.row.totalMin > playing.row.playedMin ? `${formatDuration(playing.row.totalMin)} total` : undefined;
   const played = status === "playing" ? (playing?.row.playedMin ?? null) : status === "completed" ? (completed?.row?.playedMin ?? d.latest?.playedMin ?? null) : null;
 
+  // The facts sit under the headline figures at the side, and under "Details" in the right column of the window.
+  let facts: React.ReactNode = null;
+  if (status === "backlog")
+    facts = (
+      <dl className="dw-facts">
+        <Fact label="Pick score">{backlog?.pickScore ?? dash}</Fact>
+        <Fact label="Priority">
+          <PriorityLabel priority={game.priority} />
+        </Fact>
+        <Fact label="Main + extra">{fmt(game.hltbExtraMin)}</Fact>
+        <Fact label="100%">{fmt(game.hltb100Min)}</Fact>
+        <Fact label="100% ÷ main">{formatRatio(backlog?.completionistRatio)}</Fact>
+        <Fact label="Age">{backlog?.releaseAge == null ? dash : pluralize(backlog.releaseAge, "year")}</Fact>
+        <Fact label="Added">{niceDate(game.addedOn)}</Fact>
+      </dl>
+    );
+  else if (status === "playing" && playing && !game.ongoing)
+    facts = (
+      <dl className="dw-facts">
+        <Fact label="Target">{playing.row.target}</Fact>
+        <Fact label="Started">{niceDate(d.playing?.playthrough.startedOn)}</Fact>
+        <Fact label="Days active">{playing.row.daysActive ?? dash}</Fact>
+        <Fact label="Pace per week">{fmt(playing.row.paceMinPerWeek)}</Fact>
+        <Fact label="Estimated finish" sub={playing.row.onHold ? "On hold" : undefined}>
+          {playing.row.onHold ? dash : niceDate(playing.row.estFinish)}
+        </Fact>
+        <Fact label="Last played" sub={playing.row.stale ? <Warn>{playing.row.daysSincePlayed == null ? "Not played yet" : `Not played for ${pluralize(playing.row.daysSincePlayed, "day")}`}</Warn> : undefined}>
+          {niceDate(playing.row.lastPlayedOn)}
+        </Fact>
+      </dl>
+    );
+  else if (status === "playing" && playing)
+    facts = (
+      <dl className="dw-facts">
+        <Fact label="Started">{niceDate(d.playing?.playthrough.startedOn)}</Fact>
+        <Fact label="Last played">{niceDate(playing.row.lastPlayedOn)}</Fact>
+      </dl>
+    );
+  else if (status === "completed")
+    facts = (
+      <dl className="dw-facts">
+        <Fact label="Rating">{d.latest?.score == null ? dash : <Stars value={completed?.row?.stars} />}</Fact>
+        <Fact label="Recommend">{d.latest?.recommend ?? dash}</Fact>
+        <Fact label="Pace vs HLTB" sub={completed?.row?.paceFlag ? (completed.row.paceFlag === "slow" ? "Slower than HLTB main" : "Faster than HLTB main") : undefined}>
+          {formatRatio(completed?.row?.paceVsHltb)}
+        </Fact>
+        <Fact label="100%">{d.latest?.hundredPercent == null ? dash : d.latest.hundredPercent ? "Yes" : "No"}</Fact>
+        <Fact label="Achievements">{completed?.row?.achievementsLabel ?? dash}</Fact>
+        <Fact label="Released">{game.releaseYear ?? dash}</Fact>
+        <Fact label="Added">{niceDate(game.addedOn)}</Fact>
+      </dl>
+    );
+
+  const notes = game.notes ? (
+      <section aria-labelledby="dw-notes">
+        <h3 id="dw-notes" className="dw-h3">
+          Notes
+        </h3>
+        <p className="dw-prose">{game.notes}</p>
+      </section>
+    ) : null;
+
   return (
-    <div className="dw-sec">
-      <OngoingHint game={game} />
-      {status === "backlog" && (
-        <>
-          <dl className="dw-keys">
-            <Key
-              hero
-              label="Pick rank"
-              title={backlog ? pickTip({ game, row: backlog }, d.pickTies, settings.data?.priorityPoints) : undefined}
-              sub={game.ongoing ? "Ongoing, not ranked" : backlog?.pickRank == null ? (game.owned ? "No priority yet" : "Wishlist, not ranked") : d.pickTies > 1 ? `Tied with ${d.pickTies - 1} other${d.pickTies === 2 ? "" : "s"}` : undefined}
-            >
-              {backlog?.pickRank == null ? dash : `${d.pickTies > 1 ? "=" : "#"}${backlog.pickRank}`}
-            </Key>
-            <Key label="Main story">{fmt(game.hltbMainMin)}</Key>
-            <Key label="Length">
-              <LengthLabel settings={settings.data} bucket={backlog?.lengthBucket ?? null} />
-            </Key>
-          </dl>
-          <dl className="dw-facts">
-            <Fact label="Pick score">{backlog?.pickScore ?? dash}</Fact>
-            <Fact label="Priority">
-              <PriorityLabel priority={game.priority} />
-            </Fact>
-            <Fact label="Main + extra">{fmt(game.hltbExtraMin)}</Fact>
-            <Fact label="100%">{fmt(game.hltb100Min)}</Fact>
-            <Fact label="100% ÷ main">{formatRatio(backlog?.completionistRatio)}</Fact>
-            <Fact label="Age">{backlog?.releaseAge == null ? dash : pluralize(backlog.releaseAge, "year")}</Fact>
-            <Fact label="Added">{niceDate(game.addedOn)}</Fact>
-          </dl>
-        </>
-      )}
-      {status === "playing" && playing && !game.ongoing && (
-        <>
-          <dl className="dw-keys">
-            <Key hero label="Progress" sub={`to ${playing.row.target}`}>
-              {formatPercent(playing.row.progress)}
-            </Key>
-            <Key label="Played" sub={totalNote}>
-              {fmt(playing.row.playedMin)}
-            </Key>
-            <Key label="Hours left">{fmt(playing.row.hoursLeftMin)}</Key>
-          </dl>
-          <div className="dw-prog" role="img" aria-label={`Progress to ${playing.row.target}: ${formatPercent(playing.row.progress)}`}>
-            <i className="grow-x" style={{ ["--p" as string]: Math.min(1, Math.max(0, playing.row.progress ?? 0)) }} />
-          </div>
-          <dl className="dw-facts">
-            <Fact label="Target">{playing.row.target}</Fact>
-            <Fact label="Started">{niceDate(d.playing?.playthrough.startedOn)}</Fact>
-            <Fact label="Days active">{playing.row.daysActive ?? dash}</Fact>
-            <Fact label="Pace per week">{fmt(playing.row.paceMinPerWeek)}</Fact>
-            <Fact label="Estimated finish" sub={playing.row.onHold ? "On hold" : undefined}>
-              {playing.row.onHold ? dash : niceDate(playing.row.estFinish)}
-            </Fact>
-            <Fact label="Last played" sub={playing.row.stale ? <Warn>{playing.row.daysSincePlayed == null ? "Not played yet" : `Not played for ${pluralize(playing.row.daysSincePlayed, "day")}`}</Warn> : undefined}>
-              {niceDate(playing.row.lastPlayedOn)}
-            </Fact>
-          </dl>
-        </>
-      )}
-      {status === "playing" && playing && game.ongoing && (
-        <>
-          <dl className="dw-keys">
-            <Key hero label="Played" sub={totalNote ?? "Ongoing, no end"}>
-              {fmt(playing.row.playedMin)}
-            </Key>
-            <Key label="Days active">{playing.row.daysActive ?? dash}</Key>
-            <Key label="Pace per week">{fmt(playing.row.paceMinPerWeek)}</Key>
-          </dl>
-          <dl className="dw-facts">
-            <Fact label="Started">{niceDate(d.playing?.playthrough.startedOn)}</Fact>
-            <Fact label="Last played">{niceDate(playing.row.lastPlayedOn)}</Fact>
-          </dl>
-        </>
-      )}
-      {status === "completed" && (
-        <>
-          <dl className="dw-keys">
-            <Key
-              hero
-              label="Score"
-              sub={
-                completed?.row?.ratingLabel || earlier.length ? (
+    <div className="dw-sec dw-ov">
+      <div className="dw-col">
+        <OngoingHint game={game} />
+        {status === "backlog" && (
+          <>
+            <dl className="dw-keys">
+              <Key
+                hero
+                label="Pick rank"
+                title={backlog ? pickTip({ game, row: backlog }, d.pickTies, settings.data?.priorityPoints) : undefined}
+                sub={game.ongoing ? "Ongoing, not ranked" : backlog?.pickRank == null ? (game.owned ? "No priority yet" : "Wishlist, not ranked") : d.pickTies > 1 ? `Tied with ${d.pickTies - 1} other${d.pickTies === 2 ? "" : "s"}` : undefined}
+              >
+                {backlog?.pickRank == null ? dash : `${d.pickTies > 1 ? "=" : "#"}${backlog.pickRank}`}
+              </Key>
+              <Key label="Main story">{fmt(game.hltbMainMin)}</Key>
+              <Key label="Length">
+                <LengthLabel settings={settings.data} bucket={backlog?.lengthBucket ?? null} />
+              </Key>
+            </dl>
+            {mid ? null : facts}
+          </>
+        )}
+        {status === "playing" && playing && !game.ongoing && (
+          <>
+            <dl className="dw-keys">
+              <Key hero label="Progress" sub={`to ${playing.row.target}`}>
+                {formatPercent(playing.row.progress)}
+              </Key>
+              <Key label="Played" sub={totalNote}>
+                {fmt(playing.row.playedMin)}
+              </Key>
+              <Key label="Hours left">{fmt(playing.row.hoursLeftMin)}</Key>
+            </dl>
+            <div className="dw-prog" role="img" aria-label={`Progress to ${playing.row.target}: ${formatPercent(playing.row.progress)}`}>
+              <i className="grow-x" style={{ ["--p" as string]: Math.min(1, Math.max(0, playing.row.progress ?? 0)) }} />
+            </div>
+            {mid ? null : facts}
+          </>
+        )}
+        {status === "playing" && playing && game.ongoing && (
+          <>
+            <dl className="dw-keys">
+              <Key hero label="Played" sub={totalNote ?? "Ongoing, no end"}>
+                {fmt(playing.row.playedMin)}
+              </Key>
+              <Key label="Days active">{playing.row.daysActive ?? dash}</Key>
+              <Key label="Pace per week">{fmt(playing.row.paceMinPerWeek)}</Key>
+            </dl>
+            {mid ? null : facts}
+          </>
+        )}
+        {status === "completed" && (
+          <>
+            <dl className="dw-keys">
+              <Key
+                hero
+                label="Score"
+                sub={
+                  completed?.row?.ratingLabel || earlier.length ? (
+                    <>
+                      {completed?.row?.ratingLabel}
+                      {earlier.map((r) => (
+                        <span key={r.key} className="run-hint" title={r.review ? r.review.slice(0, 160) : undefined}>
+                          Run {r.number}: {r.score}/10
+                        </span>
+                      ))}
+                    </>
+                  ) : undefined
+                }
+              >
+                {d.latest?.score == null ? (
+                  dash
+                ) : (
                   <>
-                    {completed?.row?.ratingLabel}
-                    {earlier.map((r) => (
-                      <span key={r.key} className="run-hint" title={r.review ? r.review.slice(0, 160) : undefined}>
-                        Run {r.number}: {r.score}/10
-                      </span>
-                    ))}
+                    {d.latest.score}
+                    <small>/10</small>
                   </>
-                ) : undefined
-              }
-            >
-              {d.latest?.score == null ? (
-                dash
-              ) : (
-                <>
-                  {d.latest.score}
-                  <small>/10</small>
-                </>
-              )}
-            </Key>
-            <Key label="Played">{fmt(played)}</Key>
-            <Key label="Completed" sub={completed?.row ? pluralize(completed.row.daysAgo, "day ago", "days ago") : undefined}>
-              {niceDate(d.latest?.completedOn)}
-            </Key>
-          </dl>
-          <dl className="dw-facts">
-            <Fact label="Rating">{d.latest?.score == null ? dash : <Stars value={completed?.row?.stars} />}</Fact>
-            <Fact label="Recommend">{d.latest?.recommend ?? dash}</Fact>
-            <Fact label="Pace vs HLTB" sub={completed?.row?.paceFlag ? (completed.row.paceFlag === "slow" ? "Slower than HLTB main" : "Faster than HLTB main") : undefined}>
-              {formatRatio(completed?.row?.paceVsHltb)}
-            </Fact>
-            <Fact label="100%">{d.latest?.hundredPercent == null ? dash : d.latest.hundredPercent ? "Yes" : "No"}</Fact>
-            <Fact label="Achievements">{completed?.row?.achievementsLabel ?? dash}</Fact>
-            <Fact label="Released">{game.releaseYear ?? dash}</Fact>
-            <Fact label="Added">{niceDate(game.addedOn)}</Fact>
-          </dl>
-        </>
-      )}
+                )}
+              </Key>
+              <Key label="Played">{fmt(played)}</Key>
+              <Key label="Completed" sub={completed?.row ? pluralize(completed.row.daysAgo, "day ago", "days ago") : undefined}>
+                {niceDate(d.latest?.completedOn)}
+              </Key>
+            </dl>
+            {mid ? null : facts}
+          </>
+        )}
 
-      {status === "backlog" && !game.owned ? (
-        <section aria-labelledby="dw-price">
-          <h3 id="dw-price" className="dw-h3">
-            Price
+        {status === "backlog" && !game.owned ? (
+          <section aria-labelledby="dw-price">
+            <h3 id="dw-price" className="dw-h3">
+              Price
+            </h3>
+            <PriceBlock gameId={game.id} />
+          </section>
+        ) : null}
+
+        <section aria-labelledby="dw-hltb">
+          <h3 id="dw-hltb" className="dw-h3">
+            How long to beat
           </h3>
-          <PriceBlock gameId={game.id} />
+          <HltbBars game={d.game} played={played} hue={STATUS_HUE[status]} />
         </section>
-      ) : null}
+        {mid ? <RecentPlay d={d} onAll={() => onTab("history")} /> : null}
+      </div>
 
-      <section aria-labelledby="dw-hltb">
-        <h3 id="dw-hltb" className="dw-h3">
-          How long to beat
-        </h3>
-        <HltbBars game={d.game} played={played} hue={STATUS_HUE[status]} />
-      </section>
+      <div className="dw-col">
+        {mid ? notes : null}
+        {mid ? <AchievementGlance d={d} onAll={() => onTab("achievements")} /> : null}
+        <SourceFacts d={d}>{mid ? facts : null}</SourceFacts>
 
-      <SourceFacts d={d} />
-
-      <section aria-labelledby="dw-links">
-        <h3 id="dw-links" className="dw-h3">
-          Links
-        </h3>
-        <div className="dw-links">
-          <ExtLink href={backloggdUrl(game.title, game.backloggdUrl)} stored={!!game.backloggdUrl}>
-            Backloggd
-          </ExtLink>
-          <ExtLink href={hltbUrl(game.title, game.hltbUrl)} stored={!!game.hltbUrl}>
-            HowLongToBeat
-          </ExtLink>
-        </div>
-        <p className="dw-note">Opens in a new tab. Without a saved link, the button searches the site.</p>
-      </section>
-
-      {game.notes ? (
-        <section aria-labelledby="dw-notes">
-          <h3 id="dw-notes" className="dw-h3">
-            Notes
+        <section aria-labelledby="dw-links">
+          <h3 id="dw-links" className="dw-h3">
+            Links
           </h3>
-          <p className="dw-prose">{game.notes}</p>
+          <div className="dw-links">
+            <ExtLink href={backloggdUrl(game.title, game.backloggdUrl)} stored={!!game.backloggdUrl}>
+              Backloggd
+            </ExtLink>
+            <ExtLink href={hltbUrl(game.title, game.hltbUrl)} stored={!!game.hltbUrl}>
+              HowLongToBeat
+            </ExtLink>
+          </div>
+          <p className="dw-note">Opens in a new tab. Without a saved link, the button searches the site.</p>
         </section>
-      ) : null}
-      {game.genre ? <p className="dw-note">Genre: {game.genre}</p> : null}
+
+        {mid ? null : notes}
+        {game.genre ? <p className="dw-note">Genre: {game.genre}</p> : null}
+      </div>
     </div>
+  );
+}
+
+const RECENT = 6;
+const GLANCE = 5;
+
+/** The last days played, newest first. The Play history tab has them all, with editing. */
+function RecentPlay({ d, onAll }: { d: DrawerData; onAll: () => void }) {
+  const list = d.detail.playthroughs.flatMap((p) => p.sessions).sort((a, b) => b.playedOn.localeCompare(a.playedOn) || b.id - a.id);
+  if (!list.length) return null;
+  return (
+    <section aria-labelledby="dw-recent">
+      <h3 id="dw-recent" className="dw-h3">
+        Recent play history
+      </h3>
+      <ul className="dw-recent">
+        {list.slice(0, RECENT).map((s) => (
+          <li key={s.id}>
+            <span>{s.playedOn === d.today ? "Today" : niceDate(s.playedOn)}</span>
+            <span className={`src-tag ${s.source}`}>{SOURCE_LABEL[s.source]}</span>
+            <b className="num">{formatDuration(s.minutes)}</b>
+          </li>
+        ))}
+      </ul>
+      <button type="button" className="btn sm dw-more" onClick={onAll}>
+        All play history
+      </button>
+    </section>
+  );
+}
+
+/** A few achievements (targets first, then locked, then the newest unlocked), with the same rows as the Achievements tab. */
+function AchievementGlance({ d, onAll }: { d: DrawerData; onAll: () => void }) {
+  const tg = useTargetActions();
+  const list = d.achievements;
+  if (!list.length) return null;
+  const { going, locked, unlocked } = drawerSections(list);
+  const counts = targetCounts(list);
+  return (
+    <section aria-labelledby="dw-glance" className="dw-glance">
+      <h3 id="dw-glance" className="dw-h3">
+        Achievements, {counts.unlocked} of {counts.all}
+      </h3>
+      <ul className="dw-ach tg-list">
+        {[...going, ...locked, ...unlocked].slice(0, GLANCE).map((a) => (
+          <TargetRow key={a.id} a={a} today={d.today} busy={tg.busy} onTarget={(x) => void tg.setTarget(x, !x.target)} />
+        ))}
+      </ul>
+      <button type="button" className="btn sm dw-more" onClick={onAll}>
+        All achievements
+      </button>
+    </section>
   );
 }
 
