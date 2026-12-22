@@ -213,3 +213,113 @@ html[data-style="lamplight"] .hero-side { grid-column: 2; grid-template-columns:
   html[data-style="lamplight"] .hero-art .gart { width: 100% !important; }
   html[data-style="lamplight"] .hero-body { margin-top: -40px; }
 }
+
+/* ── Wishlist, Calendar, Achievements and Settings: a wide title with its sentence under it, and calm rows on the room ── */
+html[data-style="lamplight"] :is(.cal-page, main:has(> :is(.ao-tabs, .st-layout))) > .page-head p { flex-basis: 100%; max-width: none; margin-top: -2px; color: var(--text2); font-size: 1.0625rem; }
+/* Wide: the sentence goes under the title and the buttons stay beside it. Narrow: title, sentence, buttons. */
+@media (min-width: 761px) { html[data-style="lamplight"] :is(.cal-page, main:has(> :is(.ao-tabs, .st-layout))) > .page-head p { order: 1; } }
+
+/* Wishlist: the total is the sentence under the title, the list is one quiet sleeve with the covers lit. */
+html[data-style="lamplight"] .wl-bar h1::before { content: none; }
+html[data-style="lamplight"] .wl-page .sheet tbody .gart { border-radius: 8px; }
+html[data-style="lamplight"] .wl-page .sheet tbody .wl-price { font-size: var(--fs-body); font-weight: 700; }
+html[data-style="lamplight"] .wl-page .grp th { background: var(--sleeve); }
+html[data-style="lamplight"] .wl-page .grp-btn { font: 750 var(--fs-h3)/1.2 var(--display); font-stretch: 115%; }
+@media (min-width: 761px) {
+  html[data-style="lamplight"] .wl-bar h1 { flex-basis: 100%; }
+  html[data-style="lamplight"] .wl-bar .bl-end { display: contents; }
+  html[data-style="lamplight"] .wl-bar .wl-sum { order: 1; flex-basis: 100%; margin-top: -4px; font-size: 1.0625rem; white-space: normal; }
+  html[data-style="lamplight"] .wl-bar .wl-add { order: 2; margin-right: auto; }
+  html[data-style="lamplight"] .wl-bar .bl-end > :not(.wl-sum) { order: 3; }
+}
+@media (max-width: 760px) {
+  html[data-style="lamplight"] .wl-page .cr.selectable { grid-template-columns: var(--hit) 80px minmax(0, 1fr) auto; }
+  html[data-style="lamplight"] .wl-page .cr.selectable > .gart { width: 80px !important; border-radius: 10px; }
+}
+
+/* Calendar: the month sits on the room, longer days are brighter. */
+html[data-style="lamplight"] :is(.cal-title, .cal-day-h h2, .cal-wkcard h2) { font-weight: 750; font-stretch: 115%; }
+html[data-style="lamplight"] :is(.cal-big, .cal-wk-stats dd, .gc-stat dd) { font-weight: 700; font-stretch: 112%; }
+html[data-style="lamplight"] .cal-page :is(.pn.cal-panel, .pn.cal-side, .cal-strip) { background: none; border: 0; border-radius: 0; padding-inline: 0; }
+html[data-style="lamplight"] .cal-page .cal-strip { padding-top: 0; }
+html[data-style="lamplight"] .cal-page .cal-cell, html[data-style="lamplight"] .cal-page .cal-wk-chip { border-radius: 14px; }
+html[data-style="lamplight"] .cal-page .cal-chip { border-radius: 12px; }
+html[data-style="lamplight"] .cal-page :is(.cal-cell, .cal-chip, .cal-wk-chip).l0 { background: color-mix(in srgb, var(--sleeve) 72%, transparent); }
+html[data-style="lamplight"] .cal-game-art .gart { border-radius: 10px; }
+html[data-style="lamplight"] .rel .pn { background: none; border: 0; border-radius: 0; padding-inline: 0; }
+html[data-style="lamplight"] .rel-list { margin-inline: 0; }
+html[data-style="lamplight"] .rel-row { border-radius: 0; border-top: 1px solid var(--line); }
+html[data-style="lamplight"] .rel-row:first-child { border-top: 0; }
+html[data-style="lamplight"] .rel-row + .rel-row { margin-top: 0; }
+html[data-style="lamplight"] .rel-row.soon { border-radius: 14px; background: color-mix(in srgb, var(--lamp) 9%, transparent); }
+html[data-style="lamplight"] .rel .rel-recent .rel-list { padding-inline: 0; }
+html[data-style="lamplight"] .rel .rel-recent > summary { padding-inline: 0; }
+html[data-style="lamplight"] .rel-row .gart { border-radius: 10px; }
+@media (min-width: 761px) {
+  html[data-style="lamplight"] .rel-row .gart { width: 112px !important; }
+  html[data-style="lamplight"] .cal-page :is(.cal-head, .cal-week) { gap: 6px; }
+  html[data-style="lamplight"] .cal-page .cal-month { gap: 6px; }
+}
+
+/* Achievements: one open row a game, its picture, its bar, its count. */
+html[data-style="lamplight"] .ach-groups { grid-template-columns: minmax(0, 1fr); gap: 0; max-width: 920px; }
+html[data-style="lamplight"] .ach-group.pn.flush { background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; }
+html[data-style="lamplight"] .ach-ghead { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: center; align-items: center; column-gap: 16px; row-gap: 8px; min-height: 0; padding: 14px 4px; border-radius: 0; }
+html[data-style="lamplight"] .ach-ghead::before, html[data-style="lamplight"] .ach-ghead .ach-gbg { display: none; }
+html[data-style="lamplight"] .ach-ghead .ach-gthumb { display: block; grid-column: 1; grid-row: 1 / span 2; width: 120px; border-radius: 10px; }
+html[data-style="lamplight"] .ach-gt { grid-column: 2; max-width: none; }
+html[data-style="lamplight"] .ach-gt .rowlink { font: 700 1.0625rem/1.25 var(--display); font-stretch: 112%; word-spacing: 0; }
+html[data-style="lamplight"] .ach-gfoot { position: static; grid-column: 2; }
+html[data-style="lamplight"] .ach-gfoot .ach-bar { box-shadow: none; background: var(--room-track); }
+html[data-style="lamplight"] .ach-gpct { min-width: 48px; padding: 0; background: none; text-align: right; font-weight: 700; }
+html[data-style="lamplight"] .ach-group.can-move .ach-ghead { grid-template-columns: auto auto minmax(0, 1fr); }
+html[data-style="lamplight"] .ach-group.can-move .ach-grip { grid-column: 1; grid-row: 1 / span 2; margin: 0 -8px 0 0; }
+html[data-style="lamplight"] .ach-group.can-move .ach-gthumb { grid-column: 2; }
+html[data-style="lamplight"] .ach-group.can-move :is(.ach-gt, .ach-gfoot) { grid-column: 3; }
+
+html[data-style="lamplight"] .tg-hunt { grid-template-columns: minmax(0, 1fr); gap: 28px; max-width: 920px; }
+html[data-style="lamplight"] .tg-hgroup.pn { padding: 0; background: none; border: 0; border-radius: 0; }
+html[data-style="lamplight"] .tg-hhead { gap: 16px; padding: 0 0 12px; }
+html[data-style="lamplight"] .tg-hart { width: 120px !important; border-radius: 10px; }
+html[data-style="lamplight"] .tg-htitle .rowlink { font: 700 1.0625rem/1.25 var(--display); font-stretch: 112%; }
+html[data-style="lamplight"] .tg-hgroup .tg-list { padding: var(--s-1) 0; }
+html[data-style="lamplight"] .tg-hgroup .tg-hbar { background: var(--room-track); }
+
+html[data-style="lamplight"] .ach-rcs-head h2 { font: 750 1.1875rem/1.25 var(--display); font-stretch: 115%; }
+html[data-style="lamplight"] .ach-rc { border-color: transparent; box-shadow: none; }
+html[data-style="lamplight"] .ach-rc.rare { border-color: color-mix(in srgb, var(--h-goal) 45%, transparent); }
+html[data-style="lamplight"] .ach-tile { border-radius: 20px; box-shadow: none; }
+html[data-style="lamplight"] .ach-tl { max-width: 920px; gap: 28px; }
+html[data-style="lamplight"] .ach-tl-month.pn { padding: 0; background: none; border: 0; border-radius: 0; }
+html[data-style="lamplight"] .ach-tl-month h2 { margin-inline: 4px; font: 750 1.1875rem/1.25 var(--display); font-stretch: 115%; }
+html[data-style="lamplight"] .ach-tl-item { border-radius: 0; border-top: 1px solid var(--line); padding-inline: 4px; }
+
+/* One game: its picture lit at the top, then open rows. */
+html[data-style="lamplight"] .ao-title h2 { font: 750 1.5rem/1.2 var(--display); font-stretch: 115%; }
+html[data-style="lamplight"] .ao-art .gart { border-radius: 14px; box-shadow: 0 24px 50px -24px color-mix(in srgb, var(--lamp) 70%, transparent); }
+html[data-style="lamplight"] .pn.flush.ao-list { background: none; border: 0; border-radius: 0; }
+html[data-style="lamplight"] .ao-row { padding-inline: 4px; }
+html[data-style="lamplight"] .ao-side > .pn { background: none; border: 0; border-radius: 0; padding-inline: 0; border-top: 1px solid var(--line); }
+html[data-style="lamplight"] .ao-side .ph h2 { font-size: 1.1875rem; }
+@media (min-width: 761px) {
+  html[data-style="lamplight"] .ao-art .gart { width: 220px !important; }
+}
+@media (max-width: 760px) {
+  html[data-style="lamplight"] .ach-ghead { column-gap: 12px; }
+  html[data-style="lamplight"] .ach-ghead .ach-gthumb { width: 88px; }
+  html[data-style="lamplight"] .ach-gt .rowlink { font-size: 1rem; }
+  html[data-style="lamplight"] .tg-hart { width: 88px !important; }
+}
+
+/* Settings: open sections and rows divided by thin lines, not boxes. */
+html[data-style="lamplight"] .st-body { gap: 0; max-width: 920px; }
+html[data-style="lamplight"] .st-sec.pn { padding: 30px 0; background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; }
+html[data-style="lamplight"] .st-sec.pn:first-child { padding-top: 0; }
+html[data-style="lamplight"] .st-sec.pn:last-child { border-bottom: 0; }
+html[data-style="lamplight"] .st-head h2 { font-size: 1.375rem; }
+html[data-style="lamplight"] .st-srow-t h3 { font-size: var(--fs-h3); font-weight: 650; }
+html[data-style="lamplight"] .st-nav a { border-radius: var(--r-pill); }
+html[data-style="lamplight"] .st-nav a[aria-current="true"] { background: var(--raise); font-weight: 650; }
+html[data-style="lamplight"] .st-stats { border-radius: 16px; }
+/* Third heat level stays readable under light text */
+html[data-style="lamplight"][data-theme="dark"] :is(.cal-page, .gc) { --cal-l3: color-mix(in srgb, var(--cal-hue) 48%, var(--panel)); }
