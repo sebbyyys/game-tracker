@@ -91,3 +91,29 @@ export function titleTint(title: string): string {
   for (let i = 0; i < title.length; i++) h = Math.imul(h ^ title.charCodeAt(i), 16777619);
   return oklchToHex({ l: 0.56, c: 0.075, h: (h >>> 0) % 360 });
 }
+
+/** A spine's width in px: thicker is a longer game, between 46 and 132. No length (or no end) gets one neutral width. */
+export function spineWidth(mainMin: number | null | undefined): number {
+  if (!mainMin) return 52;
+  return Math.min(132, Math.max(46, Math.round(40 + mainMin / 30)));
+}
+
+/** A length that fits the foot of a spine: "45m", "12h". */
+export const shortHours = (min: number) => (min < 60 ? `${min}m` : `${Math.round(min / 60)}h`);
+
+function span(weeks: number): string {
+  if (weeks < 1.5) return "about a week";
+  if (weeks < 9) return `about ${Math.round(weeks)} weeks`;
+  if (weeks < 46) return `about ${Math.round(weeks / 4.35)} months`;
+  if (weeks < 79) return "about a year";
+  return `about ${Math.round(weeks / 52)} years`;
+}
+
+/** The line under "Backlog": how many games, how long they are together, and how long that is at your pace. */
+export function shelfSummary({ games, mainMin, perWeek }: { games: string; mainMin: number; perWeek: number | null | undefined }): string {
+  if (!mainMin) return `${games}.`;
+  const total = `${games}, ${formatDuration(mainMin)} of main story`;
+  if (!perWeek || perWeek <= 0) return `${total}.`;
+  const rate = perWeek < 60 ? `${Math.round(perWeek)}m` : `${Math.round(perWeek / 60)}h`;
+  return `${total}: ${span(mainMin / perWeek)} at ${rate} a week.`;
+}

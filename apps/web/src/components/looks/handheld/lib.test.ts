@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { contrast } from "../../../lib/accent.ts";
-import { dashSentence, expectedSoFar, flickDelay, flickPath, goalWord, goalZones, lastSevenDays, tintFrom, titleTint, type SentenceGame } from "./lib.ts";
+import { dashSentence, expectedSoFar, flickDelay, flickPath, goalWord, goalZones, lastSevenDays, shelfSummary, shortHours, spineWidth, tintFrom, titleTint, type SentenceGame } from "./lib.ts";
 
 const game = (title: string, playedMin: number, targetMin: number | null, extra: Partial<SentenceGame> = {}): SentenceGame => ({ title, playedMin, targetMin, target: "Main", ongoing: false, onHold: false, ...extra });
 const base = { done: 13, goal: 14, year: 2026, thisYear: 2026 };
@@ -79,5 +79,27 @@ describe("tints", () => {
     expect(Math.abs(r! - b!)).toBeLessThan(20);
     expect(titleTint("Celeste")).toBe(titleTint("Celeste"));
     expect(titleTint("Celeste")).not.toBe(titleTint("Hades"));
+  });
+});
+
+describe("shelf", () => {
+  it("makes a longer game a thicker spine, within limits", () => {
+    expect(spineWidth(null)).toBe(52);
+    expect(spineWidth(60)).toBe(46);
+    expect(spineWidth(600)).toBe(60);
+    expect(spineWidth(1800)).toBe(100);
+    expect(spineWidth(60000)).toBe(132);
+    expect([shortHours(45), shortHours(750)]).toEqual(["45m", "13h"]);
+  });
+  it("sums up the shelf in one sentence", () => {
+    expect(shelfSummary({ games: "21 games owned", mainMin: 27210, perWeek: 540 })).toBe("21 games owned, 453h 30m of main story: about a year at 9h a week.");
+    expect(shelfSummary({ games: "2 games", mainMin: 600, perWeek: null })).toBe("2 games, 10h 00m of main story.");
+    expect(shelfSummary({ games: "1 game", mainMin: 0, perWeek: 540 })).toBe("1 game.");
+  });
+  it("keeps the priority marks visible on any spine", () => {
+    const mix = (a: string, b: string, p: number) => `#${[1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * p + parseInt(b.slice(i, i + 2), 16) * (1 - p)).toString(16).padStart(2, "0")).join("")}`;
+    for (const cover of ["#ffff00", "#ff0000", "#00ff00", "#00ffff", "#ff00ff", "#ffa500", "#808080"]) {
+      expect(contrast("#ffb29c", mix(tintFrom(cover), "#0a191b", 0.48)), cover).toBeGreaterThanOrEqual(3);
+    }
   });
 });
