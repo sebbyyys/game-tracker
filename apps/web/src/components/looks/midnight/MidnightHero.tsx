@@ -34,7 +34,7 @@ export default function MidnightHero({ today }: { today: string }) {
     <section className="pn mh" aria-label="This week and the game on the go" aria-busy={loading}>
       <div className="mh-main">
         {loading ? <Skel className="mh-sk" h={420} r={26} /> : hero ? <Card key={hero.playthrough.id} item={hero} today={day} /> : (
-          <div className="mh-none"><EmptyState row title="Nothing on the go."><Link to="/backlog">Pick something from the backlog.</Link></EmptyState></div>
+          <div className="mh-none"><EmptyState title="Nothing on the go."><Link to="/backlog">Pick something from the backlog.</Link></EmptyState></div>
         )}
         <GameSwitch today={today} draw={(v) => <Switcher {...v} />} />
       </div>
