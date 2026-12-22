@@ -132,10 +132,17 @@ for (const size of PHONES)
           await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
           await cdp.detach();
         };
+        /** The sheet has two heights: one pull takes it to half, the next closes it. */
+        const pullAway = async () => {
+          await swipe();
+          await expect(page.locator(".drawer.dw")).toHaveAttribute("data-detent", "half");
+          await page.waitForTimeout(500);
+          await swipe();
+        };
         await open(page, `./backlog?game=${g.id}`, style);
         await expect(drawer.locator(".dw-tabs")).toBeVisible();
         await page.waitForTimeout(500); // the sheet slides in
-        await swipe();
+        await pullAway();
         await expect(page).not.toHaveURL(/game=/);
 
         await page.goto(`./backlog?game=${g.id}`);
@@ -143,7 +150,7 @@ for (const size of PHONES)
         await expect(drawer.locator(".ed-sec").first()).toBeVisible();
         await page.waitForTimeout(500);
         await drawer.locator(".dw-scroll").evaluate((e) => (e.scrollTop = 600));
-        await swipe();
+        await pullAway();
         await expect(page).not.toHaveURL(/game=/);
       });
 
@@ -172,6 +179,7 @@ for (const size of PHONES)
         const other = await game(page, "E2E r28 Bystander");
         await page.clock.install();
         await open(page, "./backlog", style);
+        await page.getByRole("button", { name: "Select", exact: true }).tap(); // phones show the checkboxes on request
         for (const g of [a, b]) await page.locator(`[data-game-id="${g.id}"]`).first().getByRole("checkbox").check();
         const bar = page.getByRole("region", { name: "Edit selected rows" });
         const shown = page.locator(".toasts .toast:visible");

@@ -519,7 +519,8 @@ export function DataTable<T>({
     facets,
   };
 
-  const open = useCallback((row: T) => latest.current.onOpen?.(row), []);
+  // A card row's title button.
+  const open = useCallback((row: T) => (latest.current.tick ? onToggle(latest.current.getId(row)) : latest.current.onOpen?.(row)), [onToggle]);
   const onRowClick = useCallback((row: T, e: MouseEvent<HTMLElement>) => {
     setActive(visibleRef.current.indexOf(row));
     if ((e.target as HTMLElement).closest("button, a, input, select, label, .no-open")) return;

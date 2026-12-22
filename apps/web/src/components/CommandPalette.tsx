@@ -213,7 +213,7 @@ function PaletteBody({ onClose, onShortcuts }: { onClose: () => void; onShortcut
           }}
         />
         <Kbd>Esc</Kbd>
-        <button type="button" className="ibtn2 pal-close" aria-label="Close search" onClick={onClose}>
+        <button type="button" className="ibtn2 pal-close" aria-label="Close" onClick={onClose}>
           <Icon icon={X} />
         </button>
       </div>
