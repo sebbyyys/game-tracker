@@ -25,9 +25,11 @@ export function dashSentence({ done, goal, year, thisYear, games }: { done: numb
   if (past) return `${past.title} is past its ${targetWords(past.target)}. Finishing it makes ${done + 1} of ${goal} for ${year}.`;
   const left = goal - done;
   const near = [...open].sort((a, b) => a.targetMin - a.playedMin - (b.targetMin - b.playedMin))[0];
-  if (!near) return `${left} more ${left === 1 ? "finish" : "finishes"} will make ${goal} for ${year}.`;
+  const fromDone = near && `${near.title} is ${formatDuration(near.targetMin - near.playedMin)} from done`;
+  if (done === 0) return `Nothing finished yet towards ${goal} for ${year}${fromDone ? `, and ${fromDone}` : ""}.`;
+  if (!fromDone) return `${left} more ${left === 1 ? "finish" : "finishes"} will make ${goal} for ${year}.`;
   const lead = left === 1 ? `One more finish makes ${goal} for ${year}` : `${left} more finishes make ${goal} for ${year}`;
-  return `${lead}, and ${near.title} is ${formatDuration(near.targetMin - near.playedMin)} from done.`;
+  return `${lead}, and ${fromDone}.`;
 }
 
 export type GoalWord = "done" | "behind" | "on" | "ahead";

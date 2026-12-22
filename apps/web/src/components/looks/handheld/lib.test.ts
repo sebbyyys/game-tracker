@@ -20,6 +20,8 @@ describe("dashSentence", () => {
   it("covers a reached goal and a past year", () => {
     expect(dashSentence({ ...base, done: 15, games: [] })).toBe("That is 15 of 14: your 2026 goal is done.");
     expect(dashSentence({ ...base, year: 2025, games: [] })).toBe("You finished 13 of 14 games in 2025.");
+    expect(dashSentence({ ...base, done: 0, games: [] })).toBe("Nothing finished yet towards 14 for 2026.");
+    expect(dashSentence({ ...base, done: 0, games: [game("Near", 390, 600)] })).toBe("Nothing finished yet towards 14 for 2026, and Near is 3h 30m from done.");
   });
 });
 

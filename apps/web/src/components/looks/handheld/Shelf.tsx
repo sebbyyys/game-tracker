@@ -216,7 +216,8 @@ export default function Shelf({ rows, loading, games, sort, setSort, sortOptions
     <div className="hh-shelf-bar">
       {phone ? (
         <>
-          <SortControl options={sortOptions} sort={sort} onChange={setSort} />
+          {/* Where every game ties there is no "pick" column: the list is then in pick order anyway. */}
+          <SortControl options={sortOptions} sort={sortOptions.some((o) => o.id === sort?.id) ? sort : undefined} onChange={setSort} defaultLabel="Pick order" />
           {switcher}
         </>
       ) : (

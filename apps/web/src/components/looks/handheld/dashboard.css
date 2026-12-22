@@ -13,7 +13,7 @@ html[data-style="handheld"] .hh-deck-side { min-width: 0; }
 html[data-style="handheld"] .hh-deck-side .lo { margin: 0; }
 html[data-style="handheld"] .hh-deck-side .lo-grid { grid-template-columns: minmax(0, 1fr); }
 html[data-style="handheld"] .hh-deck-side .ph { flex-wrap: wrap; row-gap: 0; }
-html[data-style="handheld"] .hh-deck-side .lo-game { max-width: 100%; }
+html[data-style="handheld"] .hh-deck-side .lo-game { max-width: 100%; text-align: left; white-space: normal; overflow-wrap: anywhere; }
 
 /* ── Cartridge slots ── */
 html[data-style="handheld"] .hh-slots { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
