@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
-import { Monitor } from "lucide-react";
-import { lazy, Suspense, useEffect, useMemo } from "react";
+import { Monitor, SlidersHorizontal } from "lucide-react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { playingSummary } from "@gt/core";
 import { Switch } from "../components/playing/fields.tsx";
 import { LayoutSwitcher, useOpenParam, usePlayLayout } from "../components/playing/layoutBits.tsx";
@@ -19,10 +19,12 @@ import { useOwnView } from "../components/looks/handheld/useOwnView.ts";
 import { matchesKind, useKindPref } from "../lib/ongoing.ts";
 import { Select } from "../components/Select.tsx";
 import { AddGameButton } from "../components/editor/AddGameButton.tsx";
-import { EmptyState, ErrorState, PageHead, Skel } from "../components/ui.tsx";
+import { Dialog } from "../components/Dialog.tsx";
+import { EmptyState, ErrorState, Icon, PageHead, Skel } from "../components/ui.tsx";
 import { useRunAction } from "../lib/actions.ts";
 import { api, type Mutation } from "../lib/api.ts";
 import { usePlaying, useSettings } from "../lib/queries.ts";
+import { useSmallScreen } from "../lib/use-media.ts";
 import type { Settings } from "../lib/types.ts";
 import "../styles/backlog.css";
 import "../styles/playing.css";
@@ -50,6 +52,8 @@ export function PlayingPage() {
   const [openId, setOpen] = useOpenParam();
   const first = useFirstVisit("playing");
   const sel = usePlaySelect();
+  const small = useSmallScreen();
+  const [viewOpen, setViewOpen] = useState(false);
   const rows = q.data?.rows;
   const hint = useMemo(readHint, []).playing;
   useEffect(() => {
@@ -80,35 +84,78 @@ export function PlayingPage() {
 
   const props = { active, held, today, openId, setOpen, showLeft, enter: first, select: sel.select };
   const picked = sorted.filter((i) => sel.ids.has(i.row.gameId)).map((i) => i.row.gameId);
+  const some = !!rows && rows.length > 0;
+  const toggleSelect = () => {
+    if (!sel.select.on) setOpen(null);
+    sel.select.on ? sel.clear() : sel.setOn(true);
+    setViewOpen(false);
+  };
+  const kindSeg = <KindSeg kind={kind} setKind={setKind} label="Show finishable or ongoing games" />;
+  const layouts = (
+    <LayoutSwitcher
+      value={layout}
+      onChange={(v) => {
+        if (handheld) setScreens(false);
+        setLayout(v);
+      }}
+      own={handheld ? { label: "Screens", icon: Monitor, on: screens, onPick: () => setScreens(true) } : undefined}
+    />
+  );
+  const sorter = rows && rows.length > 1 ? (
+    <label className="play-sort">
+      <span>Sort</span>
+      <Select className="sm" fit="min" aria-label="Sort" value={sort} onChange={(v) => setSort(v as PlaySort)} options={SORTS.map((s) => ({ value: s.value, label: s.label }))} />
+    </label>
+  ) : null;
+  const selectButton = (
+    <button type="button" className="btn" aria-pressed={sel.select.on} onClick={toggleSelect}>
+      {sel.select.on ? "Done selecting" : "Select"}
+    </button>
+  );
+  const timeLeft = <Switch label="Show time left" checked={showLeft} onChange={setShowLeft} />;
   return (
     <>
       <PageHead title="Now playing" sub={sub}>
-        {rows && rows.length > 0 ? (
+        {!some ? null : small ? (
+          // On a phone the view controls fold into one button, so the first game is at the top.
           <>
-            <KindSeg kind={kind} setKind={setKind} label="Show finishable or ongoing games" />
-            <LayoutSwitcher
-              value={layout}
-              onChange={(v) => {
-                if (handheld) setScreens(false);
-                setLayout(v);
-              }}
-              own={handheld ? { label: "Screens", icon: Monitor, on: screens, onPick: () => setScreens(true) } : undefined}
-            />
-            {rows.length > 1 ? (
-              <label className="play-sort">
-                <span>Sort</span>
-                <Select className="sm" fit="min" aria-label="Sort" value={sort} onChange={(v) => setSort(v as PlaySort)} options={SORTS.map((s) => ({ value: s.value, label: s.label }))} />
-              </label>
-            ) : null}
-            <button type="button" className="btn" aria-pressed={sel.select.on} onClick={() => { if (!sel.select.on) setOpen(null); sel.select.on ? sel.clear() : sel.setOn(true); }}>
-              {sel.select.on ? "Done selecting" : "Select"}
+            <button type="button" className="btn" aria-haspopup="dialog" onClick={() => setViewOpen(true)}>
+              <Icon icon={SlidersHorizontal} /> View
             </button>
-            <Switch label="Show time left" checked={showLeft} onChange={setShowLeft} />
+            {sel.select.on ? selectButton : null}
           </>
-        ) : null}
+        ) : (
+          <>
+            {kindSeg}
+            {layouts}
+            {sorter}
+            {selectButton}
+            {timeLeft}
+          </>
+        )}
         <AddGameButton status="playing" />
         <PickButton primary />
       </PageHead>
+      {small && some ? (
+        <Dialog
+          open={viewOpen}
+          onClose={() => setViewOpen(false)}
+          title="View"
+          footer={
+            <button type="button" className="btn primary" onClick={() => setViewOpen(false)}>
+              Done
+            </button>
+          }
+        >
+          <div className="pl-view">
+            {kindSeg}
+            {layouts}
+            {sorter}
+            {timeLeft}
+            {selectButton}
+          </div>
+        </Dialog>
+      ) : null}
       <PickRoute />
       {rows && rows.length === 0 ? (
         <div className="pn">
