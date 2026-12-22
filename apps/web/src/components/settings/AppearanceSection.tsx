@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { DEFAULT_ACCENT, PRESETS, parseHex, type AccentPrefs } from "../../lib/accent.ts";
 import { PALETTES, SHELLS, type LookPrefs, type Preset } from "../../lib/lookColours.ts";
+import { setOpenIn, useOpenIn, type OpenIn } from "../../lib/openGames.ts";
 import { setLookPrefs, setTheme, useLookPrefs, useStyle, useTheme, type Theme } from "../../lib/theme.ts";
 import "../../styles/accent.css";
 import { Section, SRow } from "./common.tsx";
@@ -9,6 +10,11 @@ import { LookPicker } from "./LookPicker.tsx";
 const THEMES: [Theme, string][] = [
   ["dark", "Dark"],
   ["light", "Light"],
+];
+
+const OPEN_IN: [OpenIn, string][] = [
+  ["middle", "In the middle"],
+  ["side", "At the side"],
 ];
 
 const ADVANCED: { key: keyof AccentPrefs; label: string; help: string; fallback: string }[] = [
@@ -171,6 +177,7 @@ function HandheldColours() {
 export function AppearanceSection() {
   const style = useStyle();
   const theme = useTheme();
+  const openIn = useOpenIn(style);
   return (
     <Section id="appearance" title="Appearance">
       <div className="lp-row">
@@ -182,6 +189,15 @@ export function AppearanceSection() {
         <div className="seg-ctl" role="group" aria-label="Theme">
           {THEMES.map(([v, label]) => (
             <button key={v} type="button" aria-pressed={theme === v} onClick={() => setTheme(v)}>
+              {label}
+            </button>
+          ))}
+        </div>
+      </SRow>
+      <SRow title="Open games" help="Where a game's details appear. Each style remembers its own choice. On phones they always open from the bottom.">
+        <div className="seg-ctl" role="group" aria-label="Open games">
+          {OPEN_IN.map(([v, label]) => (
+            <button key={v} type="button" aria-pressed={openIn === v} onClick={() => setOpenIn(style, v)}>
               {label}
             </button>
           ))}

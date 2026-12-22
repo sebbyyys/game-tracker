@@ -1,4 +1,7 @@
 import { lazy, Suspense, useEffect, useId, useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { useOpenIn } from "../lib/openGames.ts";
+import { useStyle } from "../lib/theme.ts";
+import { usePhone } from "../lib/use-media.ts";
 import "../styles/drawer.css";
 import { DrawerSkeleton } from "./drawer/Skeleton.tsx";
 
@@ -24,16 +27,20 @@ if (typeof window !== "undefined") {
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /**
- * Right-side game detail panel (bottom sheet on phones), opened by `?game=<id>` over any page.
+ * Game detail panel, opened by `?game=<id>` over any page: at the side or in a window in the middle (the "Open games"
+ * setting), and always a bottom sheet on phones.
  * This shell is small and always in the entry chunk; the panel inside is lazy. The shell owns focus, Esc, the Tab trap and
  * the exit: when it unmounts it leaves an inert copy behind that plays the exit animation, then removes itself.
  */
 export function GameDrawer({ gameId, onClose }: { gameId: number; onClose: () => void }) {
+  const openIn = useOpenIn(useStyle());
+  const phone = usePhone();
+  const mid = openIn === "middle" && !phone;
   return (
-    <DrawerShell onClose={onClose}>
+    <DrawerShell onClose={onClose} mid={mid}>
       {(titleId) => (
         <Suspense fallback={<DrawerSkeleton titleId={titleId} onClose={onClose} />}>
-          <DrawerPanel gameId={gameId} onClose={onClose} titleId={titleId} />
+          <DrawerPanel gameId={gameId} onClose={onClose} titleId={titleId} mid={mid} />
         </Suspense>
       )}
     </DrawerShell>
@@ -41,7 +48,7 @@ export function GameDrawer({ gameId, onClose }: { gameId: number; onClose: () =>
 }
 
 /** The drawer's frame, shared with the Add game sheet so both open the same way. `children` gets the id the dialog is named by. */
-export function DrawerShell({ onClose, children }: { onClose: () => void; children: (titleId: string) => ReactNode }) {
+export function DrawerShell({ onClose, mid = false, children }: { onClose: () => void; mid?: boolean; children: (titleId: string) => ReactNode }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const ref = useRef<HTMLElement>(null);
   const titleId = useId();
@@ -121,7 +128,7 @@ export function DrawerShell({ onClose, children }: { onClose: () => void; childr
   };
 
   return (
-    <div ref={rootRef} className="dw-root">
+    <div ref={rootRef} className={mid ? "dw-root dw-mid" : "dw-root"}>
       <div className="drawer-back" onClick={onClose} aria-hidden="true" />
       <aside ref={ref} className="drawer dw" role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} onKeyDown={trap}>
         <div className="dw-grab" aria-hidden="true" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} />
