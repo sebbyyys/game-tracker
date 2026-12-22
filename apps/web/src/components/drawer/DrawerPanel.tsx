@@ -274,7 +274,7 @@ function Actions({ d, onClose, onEdit }: { d: DrawerData; onClose: () => void; o
           Start playing
         </button>
       ) : null}
-      {timerHere ? <TimerButton gameId={g.id} title={g.title} /> : null}
+      {timerHere ? <TimerButton gameId={g.id} title={g.title} className="btn dw-timer" /> : null}
       {g.status === "playing" && play ? (
         <>
           <button className="btn primary" onClick={() => setDlg("complete")}>
