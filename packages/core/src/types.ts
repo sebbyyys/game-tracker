@@ -233,6 +233,13 @@ export interface Settings {
   notify: NotifySettings;
   /** Backlog page: "What next" weights and saved views. */
   backlog: BacklogSettings;
+  /** "Check my data": findings marked as fine. */
+  dataCheck: DataCheckSettings;
+}
+
+export interface DataCheckSettings {
+  /** Keys of the findings marked as fine, oldest first. */
+  hidden: string[];
 }
 
 /** `stale` and `digest` left unset mean "on when a phone or Discord channel is set up". Day is 1 (Monday) to 7 (Sunday). */
