@@ -32,6 +32,16 @@ export interface UpcomingRelease {
   status: string;
 }
 
+export interface Releases {
+  /** The server's date the lists were made for. */
+  today: string;
+  items: UpcomingRelease[];
+  recent?: UpcomingRelease[];
+}
+
+/** How far back "Out recently" looks. */
+export const RECENT_DAYS = 30;
+
 /** Not under "data": the badge polls on its own timer, and ordinary edits shouldn't refetch it. */
 export const notificationKeys = {
   unread: ["notifications", "unread"] as const,
@@ -85,6 +95,13 @@ export const useUpcoming = () =>
     queryKey: upcomingKey,
     queryFn: async () => (await orNull(() => api<{ items: UpcomingRelease[] }>("/api/releases/upcoming")))?.items ?? [],
     retry: false,
+  });
+
+/** For the Calendar's Releases view: the upcoming list plus what came out recently. */
+export const useReleases = () =>
+  useQuery({
+    queryKey: [...upcomingKey, "recent"] as const,
+    queryFn: () => api<Releases>("/api/releases/upcoming", { query: { recentDays: RECENT_DAYS } }),
   });
 
 /** Whole days from `today` to `date` (both yyyy-mm-dd). */

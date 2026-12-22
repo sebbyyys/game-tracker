@@ -3,7 +3,8 @@
  * deleted or completed and hasn't been notified yet gets one "is out today" notification. Changing a release date resets that
  * (see services/games.ts and enrich/details.ts). Only exact dates notify; a bare release year never does.
  */
-import { and, asc, eq, gte, isNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, isNull, lt, ne, or, sql } from "drizzle-orm";
+import { addDays } from "@gt/core";
 import type { Db } from "../db/client.ts";
 import { games } from "../db/schema.ts";
 import { localClock } from "../backup/scheduler.ts";
@@ -18,28 +19,38 @@ export interface UpcomingRelease {
   status: "backlog" | "playing" | "completed";
 }
 
+const columns = { id: games.id, title: games.title, date: games.releaseDate, year: games.releaseYear, owned: games.owned, status: games.status };
+
+const toUpcoming = (r: { id: number; title: string; date: string | null; year: number | null; owned: boolean; status: string }): UpcomingRelease => ({
+  gameId: r.id,
+  title: r.title,
+  releaseDate: r.date,
+  releaseYear: r.year ?? (r.date ? Number(r.date.slice(0, 4)) : null),
+  owned: r.owned,
+  status: r.status as UpcomingRelease["status"],
+});
+
+const tracked = () => and(isNull(games.deletedAt), ne(games.status, "completed"));
+
 /** Tracked games (not deleted or completed) releasing today or later, then undated ones from this year on; unknown dates last. */
 export async function listUpcoming(db: Db, today: string): Promise<UpcomingRelease[]> {
   const year = Number(today.slice(0, 4));
   const rows = await db
-    .select({ id: games.id, title: games.title, date: games.releaseDate, year: games.releaseYear, owned: games.owned, status: games.status })
+    .select(columns)
     .from(games)
-    .where(
-      and(
-        isNull(games.deletedAt),
-        ne(games.status, "completed"),
-        or(gte(games.releaseDate, today), and(isNull(games.releaseDate), gte(games.releaseYear, year))),
-      ),
-    )
+    .where(and(tracked(), or(gte(games.releaseDate, today), and(isNull(games.releaseDate), gte(games.releaseYear, year)))))
     .orderBy(sql`${games.releaseDate} asc nulls last`, asc(games.releaseYear), asc(games.titleKey), asc(games.id));
-  return rows.map((r) => ({
-    gameId: r.id,
-    title: r.title,
-    releaseDate: r.date,
-    releaseYear: r.year ?? (r.date ? Number(r.date.slice(0, 4)) : null),
-    owned: r.owned,
-    status: r.status as UpcomingRelease["status"],
-  }));
+  return rows.map(toUpcoming);
+}
+
+/** Tracked games that came out in the `days` days before today, newest first. Today's releases are in `listUpcoming`. */
+export async function listRecent(db: Db, today: string, days: number): Promise<UpcomingRelease[]> {
+  const rows = await db
+    .select(columns)
+    .from(games)
+    .where(and(tracked(), gte(games.releaseDate, addDays(today, -days)), lt(games.releaseDate, today)))
+    .orderBy(desc(games.releaseDate), asc(games.titleKey), asc(games.id));
+  return rows.map(toUpcoming);
 }
 
 /** Notify games releasing today. Returns how many notifications were sent. */

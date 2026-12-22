@@ -9,7 +9,7 @@ import { games, notifications } from "../src/db/schema.ts";
 import { loadEnv } from "../src/env.ts";
 import { checkPriceAlert, formatMoney } from "../src/notify/alerts.ts";
 import { Notifier } from "../src/notify/notifier.ts";
-import { notifyReleases, startReleaseScheduler, listUpcoming } from "../src/notify/releases.ts";
+import { notifyReleases, startReleaseScheduler, listRecent, listUpcoming } from "../src/notify/releases.ts";
 import { createWishlist } from "../src/wishlist/index.ts";
 import { KEYSHOPS_STORE, type PriceQuote, type StoreEntry } from "../src/wishlist/prices.ts";
 import { savePriceCheck } from "../src/wishlist/service.ts";
@@ -251,5 +251,32 @@ describe("releases", () => {
     expect(body.items[0]).toMatchObject({ releaseDate: "2026-12-12", releaseYear: 2026, owned: true, status: "backlog" });
     expect(body.items[3]).toMatchObject({ releaseDate: null, releaseYear: 2026 });
     expect(await listUpcoming(t.db, "2026-12-12")).toHaveLength(5);
+  });
+
+  it("recentDays adds what came out before today, newest first; without it the response has no `recent`", async () => {
+    const t = await setup();
+    await addDated(t, "Today", "2026-12-12");
+    await addDated(t, "Yesterday", "2026-12-11", { owned: false });
+    await addDated(t, "Thirty days ago", "2026-11-12", { status: "playing" });
+    await addDated(t, "Thirty one days ago", "2026-11-11");
+    await addDated(t, "Done", "2026-12-01", { status: "completed" });
+    await addDated(t, "Deleted", "2026-12-01", { deletedAt: new Date() });
+    await addDated(t, "Year only", null, { releaseYear: 2026 });
+
+    const plain = await (await t.api("/api/releases/upcoming")).json();
+    expect(plain.today).toBe("2026-12-12");
+    expect(plain).not.toHaveProperty("recent");
+
+    const body = await (await t.api("/api/releases/upcoming?recentDays=30")).json();
+    expect(body.items).toEqual(plain.items);
+    expect(body.recent.map((i: { title: string }) => i.title)).toEqual(["Yesterday", "Thirty days ago"]);
+    expect(body.recent[0]).toMatchObject({ releaseDate: "2026-12-11", releaseYear: 2026, owned: false, status: "backlog" });
+    // across a year end and a leap day
+    await addDated(t, "New year", "2027-12-31");
+    await addDated(t, "Leap day", "2028-02-29");
+    expect((await listRecent(t.db, "2028-01-02", 30)).map((i) => i.title)).toEqual(["New year"]);
+    expect((await listRecent(t.db, "2028-03-01", 1)).map((i) => i.title)).toEqual(["Leap day"]);
+
+    for (const bad of ["0", "366", "1.5", "month"]) expect((await t.api(`/api/releases/upcoming?recentDays=${bad}`)).status, bad).toBe(400);
   });
 });

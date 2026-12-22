@@ -24,6 +24,8 @@ html.rail .nt-btn .nt-dot { display: block; position: absolute; top: 9px; left: 
 .cs-head { display: flex; align-items: center; gap: var(--s-3); padding-bottom: var(--s-2); min-height: 28px; }
 .cs-head .mark { width: 8px; height: 8px; border-radius: 2px; background: var(--h-wish, var(--h-lookup)); flex: none; }
 .cs-head h2 { font-size: var(--fs-h2); }
+.cs-all { margin: -8px 0 -8px auto; display: inline-flex; align-items: center; min-height: 44px; color: var(--text2); font-size: var(--fs-sm); text-decoration: none; white-space: nowrap; }
+.cs-all:hover { color: var(--text); text-decoration: underline; }
 .cs-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
 .cs-row { display: flex; align-items: center; gap: var(--s-4); padding: var(--s-3) 0; border-top: 1px solid var(--line); }
 .cs-row:first-child { border-top: 0; }

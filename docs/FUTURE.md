@@ -33,7 +33,6 @@ Ideas parked for later. Sizes: S (under an hour), M (a few hours), L (a day or m
 - Score distribution and best-of lists per year and genre (S)
 
 ## Wishlist
-- Release calendar of upcoming launches by month (M)
 - Calendar feed (ICS): wishlist launch days in your own calendar app, behind a private link (M)
 
 ## Game drawer
