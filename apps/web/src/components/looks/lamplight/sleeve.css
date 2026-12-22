@@ -1,0 +1,25 @@
+/* The Lamplight backlog: the table and, on wide screens, the sleeve beside it (Sleeve.tsx). */
+html[data-style="lamplight"] .ll-sleeve { display: none; }
+
+@media (min-width: 1240px) {
+  html[data-style="lamplight"] .bl-table:has(> .ll-sleeve:not([hidden])) { display: grid; grid-template-columns: minmax(0, 1fr) 320px; column-gap: 20px; align-content: start; }
+  html[data-style="lamplight"] .bl-table:has(> .ll-sleeve:not([hidden])) > * { grid-column: 1 / -1; min-width: 0; }
+  html[data-style="lamplight"] .bl-table:has(> .ll-sleeve:not([hidden])) > .tpanel { grid-column: 1; }
+  html[data-style="lamplight"] .bl-table > .ll-sleeve:not([hidden]) { display: block; grid-column: 2; align-self: start; position: sticky; top: 12px; max-height: calc(100dvh - 120px); overflow-y: auto; }
+}
+
+html[data-style="lamplight"] .ll-sleeve { border: 1px solid var(--room-line); border-radius: 20px; background: var(--sleeve); color: var(--room-ink); }
+html[data-style="lamplight"] .ll-sleeve .gart { display: block; width: 100%; height: auto; aspect-ratio: 460 / 215; border-radius: 0; }
+html[data-style="lamplight"] .ll-sleeve .gart img { width: 100%; height: 100%; object-fit: cover; }
+html[data-style="lamplight"] .ll-sleeve .gart .gi { font: 800 2.5rem/1 var(--display); font-stretch: 125%; }
+html[data-style="lamplight"] .ll-sleeve-body { padding: 16px 20px 20px; }
+html[data-style="lamplight"] .ll-sleeve h2 { margin: 0 0 6px; font: 800 1.625rem/1.1 var(--display); font-stretch: 120%; overflow-wrap: anywhere; text-wrap: balance; }
+html[data-style="lamplight"] .ll-sleeve p { margin: 0 0 10px; font-size: var(--fs-sm); color: var(--room-ink2); }
+html[data-style="lamplight"] .ll-sleeve .ll-sleeve-len { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 14px 0; }
+html[data-style="lamplight"] .ll-sleeve-len b { font: 800 2.5rem/1 var(--display); font-stretch: 120%; color: var(--lamp); }
+html[data-style="lamplight"] .ll-sleeve dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 16px; margin: 0 0 12px; padding-top: 12px; border-top: 1px solid var(--room-line); font-size: var(--fs-sm); }
+html[data-style="lamplight"] .ll-sleeve dt { color: var(--room-ink2); }
+html[data-style="lamplight"] .ll-sleeve dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+html[data-style="lamplight"] .ll-sleeve-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+html[data-style="lamplight"] .ll-sleeve .btn { --btn-h: 44px; }
+html[data-style="lamplight"] .ll-sleeve .btn.primary { background: var(--solid); color: var(--onsolid); }

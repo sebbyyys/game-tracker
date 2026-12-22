@@ -1,0 +1,224 @@
+/*
+ * The Lamplight dashboard: the game's art fills the top of the page and fades into the room, then the goals, the weeks,
+ * something new, and what happened lately. Everything is scoped under the look.
+ */
+
+/* ── The grid: one cell per panel, some side by side ── */
+html[data-style="lamplight"] .home.ll { --gap: 48px; position: relative; isolation: isolate; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: clamp(28px, 4vw, 64px); align-items: start; align-content: start; }
+html[data-style="lamplight"] .home.ll > * { grid-column: 1 / -1; min-width: 0; }
+html[data-style="lamplight"] .home.ll > .ll-cell:empty { display: none; }
+html[data-style="lamplight"] .home.ll > :is(.ll-c-goal, .ll-c-sessions, .ll-c-latest, .ll-c-recent, .ll-c-finished, .ll-c-backlog, [data-kind="card"][data-size="s"]) { grid-column: span 6; }
+html[data-style="lamplight"] .home.ll > [data-kind="card"][data-size="m"] { grid-column: span 8; }
+html[data-style="lamplight"] .home.ll .home-mid { grid-template-columns: minmax(0, 1fr); }
+html[data-style="lamplight"] .home.ll .home-side { flex-direction: column; }
+html[data-style="lamplight"] .home.ll .home-hub { grid-template-columns: minmax(0, 1fr); }
+html[data-style="lamplight"] .home.ll .grid3 { grid-template-columns: minmax(0, 1fr); }
+html[data-style="lamplight"] .ll-wait { min-height: 120px; }
+html[data-style="lamplight"] .ll-c-hero .ll-wait { min-height: 520px; }
+@container main (max-width: 940px) {
+  html[data-style="lamplight"] .home.ll > .ll-cell.ll-cell { grid-column: 1 / -1; }
+}
+
+/* The art runs under the menu: no edge through the picture. */
+html[data-style="lamplight"]:has(.ll-hero.staged) .side-col { border-right-color: transparent; background: color-mix(in srgb, var(--room) 46%, transparent); }
+
+/* Sections sit straight on the room, without boxes. */
+html[data-style="lamplight"] .home.ll .pn:not(.dh) { background: none; border: 0; border-radius: 0; padding: 0; box-shadow: none; overflow: visible; }
+html[data-style="lamplight"] .home.ll .ph .mark { display: none; }
+html[data-style="lamplight"] .home.ll :is(.ph h2, .ll-head h2) { font: 750 1.3rem/1.2 var(--display); font-stretch: 115%; margin: 0; }
+html[data-style="lamplight"] .home.ll .ll-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; min-height: 44px; margin-bottom: 12px; }
+html[data-style="lamplight"] .home.ll .ll-head .btn { padding-inline: 10px; margin-right: -10px; text-decoration: underline; text-underline-offset: 3px; }
+html[data-style="lamplight"] .ll-none { margin: 0; color: var(--text2); }
+
+/* ── Heading row: the page's name on the left, Tonight on the right ── */
+html[data-style="lamplight"] .home.ll > .page-head { grid-column: 1 / span 5; grid-row: 1; flex-direction: column; align-items: flex-start; gap: 4px; margin: 0; align-self: start; }
+html[data-style="lamplight"] .home.ll > .page-head h1 { font-size: 1.25rem; }
+html[data-style="lamplight"] .home.ll > .page-head p { color: var(--text); }
+html[data-style="lamplight"] .home.ll > .page-head > div { margin: 0 0 0 -10px; gap: 2px; }
+html[data-style="lamplight"] .home.ll > .page-head .btn { background: none; border-color: transparent; color: var(--text); padding-inline: 10px; font-weight: 600; }
+html[data-style="lamplight"] .home.ll > .page-head .btn:hover { background: var(--raise); }
+html[data-style="lamplight"] .home.ll > .ll-tonight, html[data-style="lamplight"] .home.ll > .ll-wait { grid-column: 6 / -1; grid-row: 1; justify-self: end; align-self: start; min-height: 0; }
+@container main (max-width: 940px) {
+  html[data-style="lamplight"] .home.ll > .page-head { grid-column: 1 / -1; }
+  html[data-style="lamplight"] .home.ll > .ll-tonight { grid-column: 1 / -1; grid-row: auto; justify-self: start; }
+}
+
+html[data-style="lamplight"] .ll-tonight { display: flex; align-items: center; gap: 6px; padding: 5px; border-radius: 18px; background: color-mix(in srgb, var(--room) 86%, transparent); max-width: 100%; }
+html[data-style="lamplight"] .ll-tonight-l { padding: 0 8px 0 7px; font-size: var(--fs-sm); font-weight: 650; color: var(--text); }
+html[data-style="lamplight"] .ll-tonight button { position: relative; display: block; flex: 0 1 auto; width: 80px; min-width: 0; height: 44px; padding: 0; border: 0; border-radius: 12px; background: var(--raise); cursor: pointer; overflow: hidden; }
+html[data-style="lamplight"] .ll-tonight button .gart { position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto; border-radius: inherit; }
+html[data-style="lamplight"] .ll-tonight button .gart img { width: 100%; height: 100%; object-fit: cover; }
+html[data-style="lamplight"] .ll-tonight button kbd { position: absolute; left: 3px; bottom: 3px; min-width: 17px; padding: 2px 3px; border: 0; border-radius: 6px; background: var(--room); color: var(--room-ink); font-size: 11px; font-weight: 700; }
+html[data-style="lamplight"] .ll-tonight button:hover { filter: brightness(1.14); }
+html[data-style="lamplight"] .ll-tonight button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--room), 0 0 0 4px var(--lamp); }
+html[data-style="lamplight"] .ll-tonight button[aria-pressed="true"] kbd { background: var(--solid); color: var(--onsolid); }
+html[data-style="lamplight"] .ll-tonight button:focus-visible { outline: 3px solid var(--room-ink); outline-offset: 2px; }
+@media (hover: none) {
+  html[data-style="lamplight"] .ll-tonight button kbd { display: none; }
+}
+
+/* ── The stage ── */
+html[data-style="lamplight"] .ll-hero { --o: 0px; min-width: 0; }
+html[data-style="lamplight"] .ll-hero.staged { --o: calc(var(--sw) + var(--gutter)); padding-top: clamp(24px, 13vh, 130px); }
+html[data-style="lamplight"] .ll-hero.card { position: relative; isolation: isolate; overflow: hidden; border: 1px solid var(--line); border-radius: 24px; padding: 110px 28px 28px; background: var(--room); }
+
+html[data-style="lamplight"] .ll-art { position: absolute; z-index: -1; pointer-events: none; overflow: hidden; }
+html[data-style="lamplight"] .ll-hero.staged .ll-art { top: calc(-1 * var(--s-6)); left: calc(-1 * var(--o)); right: calc(-1 * var(--gutter)); height: clamp(580px, 84vh, 760px); -webkit-mask-image: linear-gradient(to bottom, #000 64%, transparent 99%); mask-image: linear-gradient(to bottom, #000 64%, transparent 99%); }
+html[data-style="lamplight"] .ll-hero.card .ll-art { inset: 0; }
+html[data-style="lamplight"] .ll-art > div:not(.ll-scrim), html[data-style="lamplight"] .ll-art .gart { position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; }
+html[data-style="lamplight"] .ll-art .gart img { width: 100%; height: 100%; object-fit: cover; object-position: 62% 28%; }
+/* A header picture carries the game's lettering and is small: kept soft. A game with no art has only the room's light. */
+html[data-style="lamplight"] .ll-art .gart[data-art="header"] img { filter: blur(5px) saturate(1.1); transform: scale(1.04); }
+html[data-style="lamplight"] .ll-art .gart[data-art="none"] { background: radial-gradient(60% 80% at 74% 30%, color-mix(in srgb, var(--lamp) 24%, transparent), transparent 70%); }
+html[data-style="lamplight"] .ll-art .gart[data-art="none"] .gi { position: absolute; right: 12%; top: 16%; font: 800 clamp(90px, 16vw, 220px)/1 var(--display); font-stretch: 125%; color: color-mix(in srgb, var(--lamp) 22%, transparent); }
+html[data-style="lamplight"][data-theme="dark"] .ll-art .gart img { filter: brightness(.92) saturate(1.06); }
+html[data-style="lamplight"][data-theme="dark"] .ll-art.is-bright .gart img { filter: brightness(.74) saturate(1.1); }
+html[data-style="lamplight"][data-theme="dark"] .ll-art .gart[data-art="header"] img { filter: blur(5px) brightness(.8) saturate(1.1); }
+html[data-style="lamplight"][data-glow="soft"] .ll-art > div:not(.ll-scrim) { opacity: .7; }
+html[data-style="lamplight"][data-glow="off"] .ll-art > div:not(.ll-scrim) { opacity: .5; }
+html[data-style="lamplight"] .ll-art > .ll-art-in { animation: ll-fade .6s ease both; }
+html[data-style="lamplight"][data-glow="soft"] .ll-art > .ll-art-in { animation-name: ll-fade-soft; }
+html[data-style="lamplight"][data-glow="off"] .ll-art > .ll-art-in { animation-name: ll-fade-off; }
+@keyframes ll-fade { from { opacity: 0; } }
+@keyframes ll-fade-soft { from { opacity: 0; } to { opacity: .7; } }
+@keyframes ll-fade-off { from { opacity: 0; } to { opacity: .5; } }
+
+/* The fade behind the words: the room's own colour, so the text reads on any picture. */
+html[data-style="lamplight"] .ll-scrim { position: absolute; inset: 0; background:
+  linear-gradient(90deg, color-mix(in srgb, var(--room) 94%, transparent) 0, color-mix(in srgb, var(--room) 88%, transparent) calc(var(--o) + 220px), color-mix(in srgb, var(--room) 70%, transparent) calc(var(--o) + 480px), color-mix(in srgb, var(--room) 46%, transparent) calc(var(--o) + 620px), color-mix(in srgb, var(--room) 8%, transparent) calc(var(--o) + 860px), transparent),
+  linear-gradient(0deg, color-mix(in srgb, var(--room) 76%, transparent) 0, transparent 46%),
+  linear-gradient(180deg, color-mix(in srgb, var(--room) 70%, transparent) 0, transparent 150px); }
+/* Daylight needs a more solid sheet behind the words, then lets the picture run at full colour. */
+html[data-style="lamplight"][data-theme="light"] .ll-scrim { background:
+  linear-gradient(90deg, color-mix(in srgb, var(--room) 96%, transparent) 0, color-mix(in srgb, var(--room) 92%, transparent) calc(var(--o) + 440px), color-mix(in srgb, var(--room) 82%, transparent) calc(var(--o) + 620px), transparent calc(var(--o) + 880px)),
+  linear-gradient(0deg, color-mix(in srgb, var(--room) 76%, transparent) 0, transparent 44%),
+  linear-gradient(180deg, color-mix(in srgb, var(--room) 90%, transparent) 0, color-mix(in srgb, var(--room) 74%, transparent) 96px, transparent 190px); }
+
+html[data-style="lamplight"] .ll-feature { max-width: 600px; }
+html[data-style="lamplight"] .ll-title { margin: 0; font: 800 clamp(2.25rem, 5.2vw, 4.75rem)/.98 var(--display); font-stretch: 125%; letter-spacing: -.012em; overflow-wrap: anywhere; text-wrap: balance; }
+html[data-style="lamplight"] .ll-title.is-long { font-size: clamp(2rem, 4vw, 3.5rem); line-height: 1.02; }
+html[data-style="lamplight"] .ll-title button { all: unset; cursor: pointer; border-radius: 8px; }
+html[data-style="lamplight"] .ll-title button:hover { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 6px; }
+html[data-style="lamplight"] .ll-title button:focus-visible { outline: 3px solid var(--lamp); outline-offset: 4px; }
+html[data-style="lamplight"] .ll-facts { margin: 18px 0 0; max-width: 46ch; font-size: 1.0625rem; line-height: 1.5; color: var(--text); text-wrap: pretty; }
+html[data-style="lamplight"] .ll-facts a { color: inherit; }
+html[data-style="lamplight"] .ll-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 20px; }
+html[data-style="lamplight"] .ll-acts .btn { --btn-h: 48px; padding-inline: 24px; }
+html[data-style="lamplight"] .ll-synced { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; margin: 0; padding: 0 18px; border-radius: var(--r-pill); background: color-mix(in srgb, var(--room) 80%, transparent); font-weight: 600; }
+html[data-style="lamplight"] .ll-progress { max-width: 480px; margin-top: 22px; }
+
+/* ── Where you left off, inside the hero: a quiet row under the progress, not a second block ── */
+html[data-style="lamplight"] .ll-lo { max-width: 940px; margin-top: 28px; padding-top: 14px; border-top: 1px solid var(--line3); container-type: inline-size; }
+html[data-style="lamplight"] .ll-lo h3 { margin: 0 0 8px; font-size: var(--fs-body); }
+html[data-style="lamplight"] .ll-lo .lo-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, .8fr) minmax(0, 1.2fr); gap: 12px 20px; align-items: start; }
+html[data-style="lamplight"] .ll-lo :is(.lo-notes, .lo-side) { display: contents; }
+html[data-style="lamplight"] .ll-lo .field { margin: 0; min-width: 0; }
+html[data-style="lamplight"] .ll-lo .field .hint:empty { min-height: 0; margin: 0; }
+html[data-style="lamplight"] .ll-lo .txa { min-height: 56px; }
+html[data-style="lamplight"] .ll-lo .lo-side p { font-size: var(--fs-sm); }
+html[data-style="lamplight"] .ll-lo .lo-side :is(h3, .lo-none, .lo-why) { color: var(--text2); }
+@container (max-width: 720px) {
+  html[data-style="lamplight"] .ll-lo .lo-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
+@container (max-width: 440px) {
+  html[data-style="lamplight"] .ll-lo .lo-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ── The sentence under the hero ── */
+html[data-style="lamplight"] .ll-verdict { max-width: 30em; margin: 44px 0 0; font: 700 clamp(1.5rem, 2.7vw, 2.375rem)/1.22 var(--display); font-stretch: 112%; letter-spacing: -.008em; text-wrap: balance; }
+html[data-style="lamplight"] .ll-verdict button { display: inline; padding: 0; border: 0; background: none; font: inherit; font-stretch: inherit; letter-spacing: inherit; color: inherit; cursor: pointer; text-align: left; text-decoration: underline; text-decoration-color: var(--lamp); text-decoration-thickness: 2px; text-underline-offset: 5px; }
+
+/* ── Goals ── */
+html[data-style="lamplight"] .ll-goals { display: flex; flex-direction: column; gap: 22px; margin-bottom: 20px; }
+html[data-style="lamplight"] .ll-goal p { margin: 0; }
+html[data-style="lamplight"] .ll-goal-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; margin-bottom: 8px !important; font-weight: 650; }
+html[data-style="lamplight"] .ll-goal-val { font-weight: 500; color: var(--text2); }
+html[data-style="lamplight"] .ll-goal-val b { margin-right: 4px; font-size: 1.75rem; font-weight: 800; font-stretch: 118%; color: var(--text); }
+html[data-style="lamplight"] .ll-zones { position: relative; display: flex; gap: 2px; height: 22px; border-radius: 6px; overflow: hidden; }
+html[data-style="lamplight"] :is(.ll-zones, .ll-zone-key) .z-behind { background: color-mix(in srgb, var(--h-warn) 20%, var(--room)); }
+html[data-style="lamplight"] :is(.ll-zones, .ll-zone-key) .z-on { background: color-mix(in srgb, var(--room-ink) 30%, var(--room)); }
+html[data-style="lamplight"] :is(.ll-zones, .ll-zone-key) .z-ahead { background: color-mix(in srgb, var(--h-done) 24%, var(--room)); }
+html[data-style="lamplight"] .ll-zones .z-ahead { flex: 1; }
+html[data-style="lamplight"] .ll-zones i { position: absolute; left: 0; top: 7px; height: 8px; min-width: 4px; border-radius: 0 5px 5px 0; background: var(--room-ink); box-shadow: 0 0 0 2px var(--room); }
+html[data-style="lamplight"] .ll-goal-say { display: flex; align-items: baseline; gap: 8px; margin-top: 8px !important; font-size: var(--fs-sm); color: var(--text2); }
+html[data-style="lamplight"] .ll-goal-say svg { align-self: center; flex: none; }
+html[data-style="lamplight"] .ll-goal-say b { color: var(--text); }
+html[data-style="lamplight"] .ll-goal-say.is-behind svg { color: var(--h-warn); }
+html[data-style="lamplight"] .ll-goal-say:is(.is-ahead, .is-done) svg { color: var(--h-done); }
+html[data-style="lamplight"] .ll-zone-key { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0; font-size: var(--fs-xs); color: var(--text2); }
+html[data-style="lamplight"] .ll-zone-key span { display: inline-flex; align-items: center; gap: 7px; }
+html[data-style="lamplight"] .ll-zone-key i { width: 12px; height: 9px; border-radius: 3px; }
+
+/* ── Time played ── */
+html[data-style="lamplight"] .ll-read { min-height: 3em; margin: 0 0 8px; font-size: var(--fs-sm); color: var(--text2); text-wrap: pretty; }
+html[data-style="lamplight"] .ll-chart { position: relative; height: 196px; border-bottom: 1px solid var(--line3); border-radius: 4px; }
+html[data-style="lamplight"] .ll-grid { position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid var(--line); }
+html[data-style="lamplight"] .ll-grid small { position: absolute; right: 0; bottom: 2px; font-size: var(--fs-2xs); color: var(--text3); }
+html[data-style="lamplight"] .ll-grid.is-goal { border-top: 1px dashed var(--room-ink3); }
+html[data-style="lamplight"] .ll-cols { position: absolute; inset: 0 52px 0 0; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
+html[data-style="lamplight"] .ll-cols span { display: flex; align-items: flex-end; justify-content: center; cursor: pointer; }
+html[data-style="lamplight"] .ll-cols i { width: min(34px, 66%); border-radius: 5px 5px 0 0; background: color-mix(in srgb, var(--lamp) 62%, var(--room)); }
+html[data-style="lamplight"] .ll-cols .is-now i { background: var(--lamp); }
+html[data-style="lamplight"] .ll-cols .is-at i { background: var(--room-ink); }
+html[data-style="lamplight"] .ll-chart-x { display: flex; justify-content: space-between; margin: 6px 52px 0 0; font-size: var(--fs-xs); color: var(--text2); }
+html[data-style="lamplight"] .ll-unlocks { margin: 14px 0 0; font-size: var(--fs-sm); color: var(--text2); }
+html[data-style="lamplight"] .ll-unlocks button { display: inline; min-height: 24px; padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--text); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+
+/* ── Picks: big sleeves, each lit by its own cover ── */
+html[data-style="lamplight"] .ll-picks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+html[data-style="lamplight"] .ll-pick { display: flex; flex-direction: column; min-width: 0; padding: 0; border: 1px solid var(--room-line); border-radius: 18px; overflow: hidden; background: var(--sleeve); color: var(--room-ink); font: inherit; text-align: left; cursor: pointer; transition: translate .2s ease; }
+html[data-style="lamplight"] .ll-pick:hover { translate: 0 -3px; }
+html[data-style="lamplight"] .ll-pick .gart { width: 100%; height: auto; aspect-ratio: 460 / 215; border-radius: 0; }
+html[data-style="lamplight"] .ll-pick .gart img { width: 100%; height: 100%; object-fit: cover; }
+html[data-style="lamplight"] .ll-pick .gart .gi { font: 800 2rem/1 var(--display); font-stretch: 125%; }
+html[data-style="lamplight"] .ll-pick-body { display: flex; flex-direction: column; gap: 3px; padding: 12px 16px 16px; }
+html[data-style="lamplight"] .ll-pick-body b { font-size: 1.125rem; font-weight: 750; font-stretch: 115%; overflow-wrap: anywhere; }
+html[data-style="lamplight"] .ll-pick-body small { font-size: var(--fs-sm); color: var(--room-ink2); }
+@container main (max-width: 680px) {
+  html[data-style="lamplight"] .ll-picks { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+}
+
+/* ── Two plain lists ── */
+html[data-style="lamplight"] .ll-lines { list-style: none; margin: 0; padding: 0; }
+html[data-style="lamplight"] .ll-lines li + li { border-top: 1px solid var(--line); }
+html[data-style="lamplight"] .ll-lines button { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 58px; padding: 8px 4px; border: 0; border-radius: 10px; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+html[data-style="lamplight"] .ll-lines button:hover { background: color-mix(in srgb, var(--raise) 60%, transparent); }
+html[data-style="lamplight"] .ll-lines .gart { width: 72px; height: 34px; flex: none; border-radius: 7px; aspect-ratio: auto; }
+html[data-style="lamplight"] .ll-lines .gart img { width: 100%; height: 100%; object-fit: cover; }
+html[data-style="lamplight"] .ll-lines .gart .gi { font-size: 12px; font-weight: 800; }
+html[data-style="lamplight"] .ll-line-main { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+html[data-style="lamplight"] .ll-line-main :is(b, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html[data-style="lamplight"] .ll-line-main b { font-weight: 650; }
+html[data-style="lamplight"] .ll-line-main small { font-size: var(--fs-xs); color: var(--text2); }
+html[data-style="lamplight"] .ll-line-end { flex: none; font-weight: 750; font-stretch: 112%; }
+
+/* ── Phone: the art is the top of the page, the words come under it ── */
+@media (max-width: 760px) {
+  html[data-style="lamplight"] .home.ll { --gap: 36px; column-gap: 0; }
+  html[data-style="lamplight"] .ll-hero.staged { --o: 0px; padding-top: 112px; }
+  html[data-style="lamplight"] .ll-hero.staged .ll-art { top: calc(-1 * var(--s-6)); left: calc(-1 * var(--gutter)); right: calc(-1 * var(--gutter)); height: 390px; -webkit-mask-image: linear-gradient(to bottom, #000 62%, transparent 99%); mask-image: linear-gradient(to bottom, #000 62%, transparent 99%); }
+  html[data-style="lamplight"] .ll-hero.staged .ll-scrim { background: linear-gradient(180deg, color-mix(in srgb, var(--room) 84%, transparent) 0, transparent 128px), linear-gradient(0deg, var(--room) 3%, color-mix(in srgb, var(--room) 72%, transparent) 34%, transparent 62%); }
+  html[data-style="lamplight"][data-theme="light"] .ll-hero.staged .ll-scrim { background: linear-gradient(180deg, color-mix(in srgb, var(--room) 94%, transparent) 0, color-mix(in srgb, var(--room) 86%, transparent) 88px, transparent 160px), linear-gradient(0deg, var(--room) 3%, color-mix(in srgb, var(--room) 84%, transparent) 36%, transparent 64%); }
+  html[data-style="lamplight"] .ll-hero.card { padding: 90px 16px 16px; }
+  /* The quiet buttons sit on the picture here, so each keeps a patch of the room behind it. */
+  html[data-style="lamplight"] .home.ll > .page-head .btn { min-width: 44px; min-height: 44px; background: color-mix(in srgb, var(--room) 84%, transparent); }
+  html[data-style="lamplight"] .home.ll > .page-head > div { margin: 6px 0 0; gap: 6px; }
+  html[data-style="lamplight"] .ll-facts { margin-top: 12px; font-size: .9375rem; }
+  html[data-style="lamplight"] .ll-acts { display: grid; grid-template-columns: 1fr 1fr; margin-top: 16px; }
+  html[data-style="lamplight"] .ll-acts .btn { justify-content: center; }
+  html[data-style="lamplight"] .ll-synced { justify-content: center; }
+  html[data-style="lamplight"] .ll-progress { max-width: none; }
+  html[data-style="lamplight"] .ll-hero .ll-tonight { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-top: 20px; padding: 0; background: none; }
+  html[data-style="lamplight"] .ll-hero .ll-tonight-l { display: none; }
+  html[data-style="lamplight"] .ll-hero .ll-tonight button { width: auto; height: 48px; }
+  html[data-style="lamplight"] .ll-lo { margin-top: 22px; }
+  html[data-style="lamplight"] .ll-verdict { margin-top: 30px; }
+  html[data-style="lamplight"] .home.ll .ll-head .btn { min-height: 44px; }
+  html[data-style="lamplight"] .ll-unlocks button { min-height: 44px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-style="lamplight"] .ll-art > .ll-art-in { animation: none; }
+  html[data-style="lamplight"] .ll-pick { transition: none; }
+  html[data-style="lamplight"] .ll-pick:hover { translate: none; }
+}

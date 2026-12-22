@@ -61,12 +61,32 @@ html[data-style="lamplight"][data-theme="light"] {
   --glow-a: 11%; --glow-b: 6%;
 }
 
+/* The room's colours are typed so a change of game can fade between them (components/RoomLight.tsx). */
+@property --room { syntax: "<color>"; inherits: true; initial-value: #150A02; }
+@property --sleeve { syntax: "<color>"; inherits: true; initial-value: #231609; }
+@property --raise { syntax: "<color>"; inherits: true; initial-value: #332313; }
+@property --room-line { syntax: "<color>"; inherits: true; initial-value: #463525; }
+@property --lamp { syntax: "<color>"; inherits: true; initial-value: #EFBA87; }
+@property --solid { syntax: "<color>"; inherits: true; initial-value: #F9C491; }
+@property --room-track { syntax: "<color>"; inherits: true; initial-value: #493A2C; }
+@media (prefers-reduced-motion: no-preference) {
+  html[data-style="lamplight"].lamp-fade { transition: --room .7s ease, --sleeve .7s ease, --raise .7s ease, --room-line .7s ease, --lamp .7s ease, --solid .7s ease, --room-track .7s ease; }
+}
+
 /* ── The room light: a soft wash of the game's colour behind everything. Full, soft or off (data-glow). ── */
 html[data-style="lamplight"] body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
   background: radial-gradient(70% 62% at 84% -8%, color-mix(in srgb, var(--lamp) var(--glow-a), transparent), transparent 70%),
     radial-gradient(52% 56% at 0% 108%, color-mix(in srgb, var(--solid) var(--glow-b), transparent), transparent 70%); }
 html[data-style="lamplight"][data-glow="soft"] body::before { opacity: .45; }
 html[data-style="lamplight"][data-glow="off"] body::before { content: none; }
+
+/* ── The progress line of the dashboard's hero and the bottom bar (components/looks/lamplight) ── */
+html[data-style="lamplight"] .ll-meter { height: 6px; border-radius: 6px; background: var(--room-track); overflow: hidden; }
+html[data-style="lamplight"] .ll-meter i { display: block; height: 100%; border-radius: 6px; background: var(--lamp); transition: width .4s ease; }
+html[data-style="lamplight"] .ll-meter-text { display: flex; justify-content: space-between; gap: 12px; margin: 8px 0 0; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; color: var(--text2); }
+@media (prefers-reduced-motion: reduce) {
+  html[data-style="lamplight"] .ll-meter i { transition: none; }
+}
 
 /* ── Base ── */
 html[data-style="lamplight"] body { font-feature-settings: normal; letter-spacing: 0; }
@@ -162,4 +182,34 @@ html[data-style="lamplight"][data-theme="light"] .ach-row.on .ach-badge svg.i { 
   html[data-style="lamplight"] .drawer { border-radius: 26px 26px 0 0; }
   html[data-style="lamplight"] .drawer::before { background: var(--room-ink3); }
   html[data-style="lamplight"] .tpanel { border-radius: 0; }
+  /* Completed has a fourth view button here: it takes its own line when the sort box leaves no room. */
+  html[data-style="lamplight"] .cp-table .gl-bar { flex-wrap: wrap; }
+  html[data-style="lamplight"] .cp-table .gl-bar .vsw { flex: 1 0 100%; margin: 0 0 8px var(--s-3); }
+  html[data-style="lamplight"] .cp-table .gl-bar .vsw button { flex: 1; width: auto; }
+}
+
+/* Band titles are buttons, which the heading's ellipsis can't reach. */
+html[data-style="lamplight"] .pr-title button { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Now playing: the big art across the card, its title over the faded foot. */
+html[data-style="lamplight"] .hero { background: var(--np); }
+html[data-style="lamplight"] .hero-slide { grid-template-columns: minmax(0, 1fr) minmax(300px, 400px); row-gap: 0; align-items: start; }
+html[data-style="lamplight"] .hero-art { position: relative; grid-column: 1 / -1; height: clamp(180px, 21vw, 290px); margin-inline: calc(-1 * var(--s-4)); border-radius: 0; }
+/* The picture's own "hero" variant shares its class name with this card, so the card's box is taken off it again. */
+html[data-style="lamplight"] .hero-art .gart.hero { display: block; margin: 0; padding: 0; border: 0; }
+html[data-style="lamplight"] .hero-art .gart.hero img { object-position: 50% 30%; }
+html[data-style="lamplight"] .hero-art .gart.hero::before { background: linear-gradient(to bottom, transparent 38%, color-mix(in srgb, var(--np) 90%, transparent) 76%, var(--np) 97%); }
+html[data-style="lamplight"] .hero-body { position: relative; z-index: 1; margin-top: -56px; }
+html[data-style="lamplight"] .hero-title { font: 800 clamp(1.75rem, 3vw, 2.5rem)/1.1 var(--display); font-stretch: 118%; overflow-wrap: anywhere; }
+html[data-style="lamplight"] .hero-stats { justify-self: stretch; column-gap: 40px; }
+html[data-style="lamplight"] .hero-side { grid-column: 2; grid-template-columns: minmax(0, 1fr); padding: var(--s-4) 0 0 var(--s-6); border-left: 1px solid var(--np-line); border-top: 0; }
+@media (max-width: 1180px) {
+  html[data-style="lamplight"] .hero-slide { grid-template-columns: minmax(0, 1fr); }
+  html[data-style="lamplight"] .hero-side { grid-column: 1; margin-top: var(--s-4); padding-left: 0; border-left: 0; border-top: 1px solid var(--np-line); }
+}
+@media (max-width: 760px) {
+  html[data-style="lamplight"] .hero-slide { grid-template-columns: minmax(0, 1fr); }
+  html[data-style="lamplight"] .hero-art { height: 170px; margin-inline: calc(-1 * var(--s-3)); }
+  html[data-style="lamplight"] .hero-art .gart { width: 100% !important; }
+  html[data-style="lamplight"] .hero-body { margin-top: -40px; }
 }

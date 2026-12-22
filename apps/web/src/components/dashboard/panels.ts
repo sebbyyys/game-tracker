@@ -25,6 +25,8 @@ export interface PanelDef {
   defaultVisible: boolean;
   /** Hub panels only: which column they sit in. */
   col?: "main" | "side";
+  /** Only these looks have it; the others never list it. */
+  only?: readonly Style[];
 }
 
 export const PANELS: readonly PanelDef[] = [
@@ -41,6 +43,8 @@ export const PANELS: readonly PanelDef[] = [
   { id: "finished", title: "Finished", kind: "mid", defaultVisible: true },
   { id: "backlog", title: "Backlog", kind: "mid", defaultVisible: true },
   { id: "sessions", title: "Play sessions", kind: "block", defaultVisible: true },
+  { id: "picks", title: "Something new tonight", kind: "block", defaultVisible: true, only: ["lamplight"] },
+  { id: "latest", title: "Recent sessions", kind: "block", defaultVisible: true, only: ["lamplight"] },
   { id: "heatmap", title: "Play calendar", kind: "block", defaultVisible: false },
   { id: "upnext", title: "Up next", kind: "card", defaultVisible: true },
   { id: "recent", title: "Recently finished", kind: "card", defaultVisible: true },
@@ -79,6 +83,12 @@ export const MIDNIGHT_VISIBLE: Readonly<Record<string, boolean>> = {
 /** What each look starts with, over the panels' own `defaultVisible`. A look not listed starts like Classic. */
 export const LOOK_VISIBLE: Readonly<Partial<Record<Style, Readonly<Record<string, boolean>>>>> = {
   midnight: MIDNIGHT_VISIBLE,
-  lamplight: { leftoff: true },
+  // Lamplight's home is short: the hero, goals, time played, picks and two lists. The rest is under Edit dashboard.
+  lamplight: { leftoff: true, nowplaying: false, finished: false, backlog: false, upnext: false, breakdown: false, scores: false, platform: false, facts: false, timeline: false, comingsoon: false },
   handheld: { leftoff: true },
+};
+
+/** The panels a look starts with first, in its own order; the rest follow in the order above. */
+export const LOOK_ORDER: Readonly<Partial<Record<Style, readonly string[]>>> = {
+  lamplight: ["hero", "leftoff", "suggestions", "goal", "sessions", "picks", "latest", "recent"],
 };
