@@ -1,8 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { Clock, RefreshCw } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { formatDuration, type PlayingRow } from "@gt/core";
-import { shortDate } from "../../../lib/dates.ts";
+import { formatDuration } from "@gt/core";
 import { initials } from "../../../lib/art.ts";
 import { useSettings } from "../../../lib/queries.ts";
 import { useEnrichSources } from "../../../lib/sources.ts";
@@ -16,7 +15,7 @@ import { GameArt } from "../../GameArt.tsx";
 import { useShowTimeLeft, type PlayingItem } from "../../playing/parts.tsx";
 import { Icon, Skel } from "../../ui.tsx";
 import { coverSrc } from "../../wrapped/mood.ts";
-import { targetWords } from "./lib.ts";
+import { paceLine } from "./lib.ts";
 import { Roll } from "./Roll.tsx";
 import { tintVar, useTint } from "./useTint.ts";
 
@@ -71,15 +70,6 @@ function Slot({ item: { row: r, game: g }, n, pressed, onChoose }: { item: Playi
       <span className="vh">, {r.title}</span>
     </button>
   );
-}
-
-function paceLine(r: PlayingRow, ongoing: boolean, today: string): string {
-  if (r.onHold) return "On hold.";
-  if (ongoing) return "Ongoing, so there is no finish line.";
-  if (r.targetMin == null) return "No target time for this game yet.";
-  if (r.playedMin >= r.targetMin) return `Past its ${targetWords(r.target)}.`;
-  if (r.paceMinPerWeek && r.estFinish) return `At ${formatDuration(Math.round(r.paceMinPerWeek))} a week, done around ${shortDate(r.estFinish, today)}.`;
-  return "No finish date yet: log some time and one appears.";
 }
 
 const OF_WORDS = { Main: "Of main story", "Main+Extra": "Of main and extras", "100%": "Of 100% time" } as const;

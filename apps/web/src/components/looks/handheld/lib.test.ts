@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { contrast } from "../../../lib/accent.ts";
-import { dashSentence, expectedSoFar, flickDelay, flickPath, goalWord, goalZones, lastSevenDays, shelfSummary, shortHours, spineWidth, tintFrom, titleTint, wallMonths, wallSummary, type SentenceGame } from "./lib.ts";
+import { dashSentence, expectedSoFar, flickDelay, flickPath, gameDays, goalWord, goalZones, lastSevenDays, shelfSummary, shortHours, spineWidth, tintFrom, titleTint, wallMonths, wallSummary, type SentenceGame } from "./lib.ts";
 
 const game = (title: string, playedMin: number, targetMin: number | null, extra: Partial<SentenceGame> = {}): SentenceGame => ({ title, playedMin, targetMin, target: "Main", ongoing: false, onHold: false, ...extra });
 const base = { done: 13, goal: 14, year: 2026, thisYear: 2026 };
@@ -122,5 +122,22 @@ describe("wall", () => {
       expect(contrast("#10282c", mix(tint, "#f4f7f1", 0.34)), cover).toBeGreaterThanOrEqual(4.5);
       expect(contrast("#f0f5ea", mix(tint, "#21464c", 0.34)), cover).toBeGreaterThanOrEqual(4.5);
     }
+  });
+});
+
+describe("four weeks of one game", () => {
+  it("adds up each day and counts the days played", () => {
+    const s = [
+      { gameId: 1, playedOn: "2026-12-22", minutes: 30 },
+      { gameId: 1, playedOn: "2026-12-22", minutes: 15 },
+      { gameId: 1, playedOn: "2026-11-25", minutes: 60 },
+      { gameId: 1, playedOn: "2026-11-24", minutes: 60 },
+      { gameId: 2, playedOn: "2026-12-20", minutes: 99 },
+    ];
+    const r = gameDays(s, 1, "2026-12-22");
+    expect(r.days).toHaveLength(28);
+    expect(r.days[0]).toEqual({ date: "2026-11-25", minutes: 60 });
+    expect(r.days[27]).toEqual({ date: "2026-12-22", minutes: 45 });
+    expect(r.played).toBe(2);
   });
 });

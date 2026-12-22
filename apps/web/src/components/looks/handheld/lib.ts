@@ -1,5 +1,6 @@
-import { addDays, formatDuration, type Target } from "@gt/core";
+import { addDays, formatDuration, type PlayingRow, type Target } from "@gt/core";
 import { hexToOklch, oklchToHex } from "../../../lib/accent.ts";
+import { shortDate } from "../../../lib/dates.ts";
 
 /* Pure helpers for the Handheld look, tested in lib.test.ts. */
 
@@ -137,4 +138,26 @@ export function wallMonths(done: readonly { completedOn: string | undefined; tit
       return { titles: done.filter((d) => d.completedOn?.startsWith(prefix)).map((d) => d.title) };
     }),
   }));
+}
+
+/** A game's minutes on each of the last `days` days ending today, oldest first, and on how many it was played. */
+export function gameDays(sessions: readonly { gameId: number; playedOn: string; minutes: number }[], gameId: number, today: string, days = 28): { days: { date: string; minutes: number }[]; played: number } {
+  const out = Array.from({ length: days }, (_, i) => ({ date: addDays(today, i - days + 1), minutes: 0 }));
+  const at = new Map(out.map((d) => [d.date, d]));
+  for (const s of sessions) {
+    const d = s.gameId === gameId ? at.get(s.playedOn) : undefined;
+    if (d) d.minutes += s.minutes;
+  }
+  return { days: out, played: out.filter((d) => d.minutes > 0).length };
+}
+
+/** The sentence under a progress bar: when the game would be done at its pace, or why there is no date. */
+export function paceLine(r: PlayingRow, ongoing: boolean, today: string): string {
+  if (r.onHold) return "On hold.";
+  if (ongoing) return "Ongoing, so there is no finish line.";
+  if (r.targetMin == null) return "No target time for this game yet.";
+  if (r.playedMin >= r.targetMin) return `Past its ${targetWords(r.target)}.`;
+  if (r.paceMinPerWeek && r.estFinish) return `At ${formatDuration(Math.round(r.paceMinPerWeek))} a week, done around ${shortDate(r.estFinish, today)}.`;
+  const why = r.daysActive == null ? "no start date" : r.daysActive <= 0 ? "started today" : "nothing logged yet";
+  return `No finish date yet: ${why}.`;
 }

@@ -169,3 +169,6 @@ html[data-style="handheld"][data-theme="light"] .ach-row.on .ach-badge svg.i { c
   /* Rubik is wider than the other faces: keep "No limit" on one line in the picker. */
   html[data-style="handheld"] .pk-presets .pk-opt { padding-inline: 2px; white-space: nowrap; }
 }
+
+/* Page head actions that wrap stay on the right. */
+html[data-style="handheld"] .page-head > div { justify-content: flex-end; }
