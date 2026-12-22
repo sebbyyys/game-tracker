@@ -5,6 +5,7 @@ import { api } from "../../lib/api.ts";
 import { keys } from "../../lib/queries.ts";
 import { filledText, LOOKUPS_OFF_TEXT, lookupsOff, type DetailsFill, type GameExtra } from "../../lib/sources.ts";
 import { CompatBadge } from "../CompatBadge.tsx";
+import { GameTimeFrom } from "../time/TimeFrom.tsx";
 import { relativeTime } from "../../lib/suggestions.ts";
 import { countdown } from "../../lib/notifications.ts";
 import { toast } from "../../lib/undo.ts";
@@ -87,6 +88,7 @@ export function SourceFacts({ d }: { d: DrawerData }) {
           {g.releaseDate ? <Fact label="Release date">{releaseText(g.releaseDate, d.today)}</Fact> : null}
         </dl>
       ) : null}
+      <GameTimeFrom gameId={g.id} title={g.title} />
       <div className="dw-links dw-srcbtns">
         <button type="button" className="btn" disabled={busy != null} onClick={() => void fill()}>
           Fill in details

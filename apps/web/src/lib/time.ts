@@ -16,13 +16,25 @@ export interface TimeLink {
   ignored: boolean;
   pendingMin: number;
   lastSeenAt: string | null;
+  /** Set when another source counts for the game, so this key's time isn't added. */
+  countsFrom: string | null;
 }
 export interface Timer { gameId: number; title: string; startedAt: string }
-export interface TimeOverview { sources: TimeSource[]; links: TimeLink[]; timer: Timer | null; minecraftConfigured: boolean; appUrl: string | null }
+export interface TimeOverview { sources: TimeSource[]; links: TimeLink[]; games: GameCounting[]; timer: Timer | null; minecraftConfigured: boolean; appUrl: string | null }
+
+/** Steam, or a time source's id. */
+export type CountRef = "steam" | number;
+export interface CountOption { from: CountRef; kind: string; name: string }
+/** Which one source adds time to a game. */
+export interface Counting { options: CountOption[]; automatic: CountRef | null; choice: "auto" | CountRef; counting: CountRef | null }
+export interface GameCounting extends Counting { gameId: number; title: string }
 
 /** Sources, their keys and the running timer. Every key starts with "data", so any change refreshes it. */
 export const useTimeOverview = () => useQuery({ queryKey: ["data", "time"], queryFn: () => api<TimeOverview>("/api/time/sources"), staleTime: 10_000 });
 export const useTimer = () => useTimeOverview().data?.timer ?? null;
+const countingPath = (gameId: number) => `/api/time/games/${gameId}`;
+export const fetchCounting = (gameId: number) => api<Counting>(countingPath(gameId));
+export const useCounting = (gameId: number) => useQuery({ queryKey: ["data", "time", "game", gameId], queryFn: () => fetchCounting(gameId), staleTime: 10_000 });
 
 /** Seconds since `startedAt`, ticking once a second. */
 export function useElapsedSec(startedAt: string | null): number {

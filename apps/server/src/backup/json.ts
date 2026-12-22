@@ -53,6 +53,7 @@ export interface BackupFile {
   /** Time sources and their keys (added in v1.6): names, links to games, kept and open time. No tokens or secrets are stored. Older backups don't have them, and restoring one leaves your sources alone. */
   timeSources: JsonRow[];
   timeLinks: JsonRow[];
+  timeChoices: JsonRow[];
 }
 
 export interface RestoreCounts {
@@ -67,7 +68,7 @@ export interface RestoreCounts {
 }
 
 /** The row-list sections of a backup file, for counting rows (tables a restore fills). */
-export const COUNTED_SECTIONS = ["games", "playthroughs", "playSessions", "completions", "achievements", "lookupItems", "gamePrices", "pricePoints", "steamWishlistItems", "timeSources", "timeLinks"] as const;
+export const COUNTED_SECTIONS = ["games", "playthroughs", "playSessions", "completions", "achievements", "lookupItems", "gamePrices", "pricePoints", "steamWishlistItems", "timeSources", "timeLinks", "timeChoices"] as const;
 export type SectionCounts = Record<(typeof COUNTED_SECTIONS)[number], number>;
 
 /** Rows per section of a backup (an export or a raw parsed file; a missing section counts 0). */
@@ -142,6 +143,7 @@ export async function exportBackup(db: Db | Tx): Promise<BackupFile> {
     platforms: (await db.select().from(schema.platforms).orderBy(asc(schema.platforms.id))).map((p) => ({ name: p.name, key: p.nameKey, hasIcon: p.iconPath != null })),
     timeSources: (await db.select().from(schema.timeSources).orderBy(asc(schema.timeSources.id))).map(toJsonRow),
     timeLinks: (await db.select().from(schema.timeLinks).orderBy(asc(schema.timeLinks.id))).map((r) => toJsonRow({ ...r, gameId: r.gameId != null && liveIds.has(r.gameId) ? r.gameId : null })),
+    timeChoices: (await db.select().from(schema.timeChoices).orderBy(asc(schema.timeChoices.id))).filter((r) => liveIds.has(r.gameId)).map(toJsonRow),
     // A lookup item may point at a soft-deleted game, which isn't exported.
     lookupItems: lookupRows.map((r) => toJsonRow({ ...r, gameId: r.gameId != null && liveIds.has(r.gameId) ? r.gameId : null })),
   };
@@ -331,7 +333,7 @@ const wishItemRow = z.object({
 
 const timeSourceRow = z.object({
   id,
-  kind: z.enum(["prism", "playnite", "mcserver", "generic", "timer"]),
+  kind: z.enum(["prism", "playnite", "heroic", "lutris", "mcserver", "generic", "timer"]),
   name: z.string().trim().min(1),
   enabled: z.boolean(),
   config: z.record(z.string(), z.unknown()).default({}),
@@ -349,6 +351,15 @@ const timeLinkRow = z.object({
   openSessionAt: ts.nullable().optional(),
   pending: z.array(z.object({ date: isoDate, minutes: z.number().int().min(1) })).max(50).default([]),
   lastSeenAt: ts.nullable().optional(),
+  linkedAt: ts.nullable().optional(),
+  createdAt: optTs,
+});
+const timeChoiceRow = z.object({
+  id,
+  gameId: id,
+  steam: z.boolean().default(false),
+  sourceId: id.nullable(),
+  since: ts.nullable().optional(),
   createdAt: optTs,
 });
 
@@ -376,6 +387,7 @@ const backupSchema = z.object({
   platforms: z.array(platformRow).default([]),
   timeSources: z.array(timeSourceRow).default([]),
   timeLinks: z.array(timeLinkRow).default([]),
+  timeChoices: z.array(timeChoiceRow).default([]),
 });
 export type ParsedBackup = z.output<typeof backupSchema>;
 
@@ -390,6 +402,7 @@ const SECTION_LABELS: Record<string, string> = {
   gamePrices: "Prices",
   pricePoints: "Price history",
   steamWishlistItems: "Steam wishlist items",
+  timeChoices: "Time source picks",
 };
 
 /** Validate an uploaded backup; throws ValidationError with a plain message. */
@@ -492,6 +505,10 @@ function checkReferences(b: ParsedBackup) {
     if (!sourceIds.has(l.sourceId)) throw missing("time key", l.id, "time source", l.sourceId);
     if (l.gameId != null && !gameIds.has(l.gameId)) throw missing("time key", l.id, "game", l.gameId);
   }
+  for (const c of b.timeChoices) {
+    if (!gameIds.has(c.gameId)) throw missing("time source pick", c.id, "game", c.gameId);
+    if (c.sourceId != null && !sourceIds.has(c.sourceId)) throw missing("time source pick", c.id, "time source", c.sourceId);
+  }
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -548,13 +565,14 @@ export async function restoreInto(
     if (hasTime) {
       await insertAll(tx, schema.timeSources, b.timeSources);
       await insertAll(tx, schema.timeLinks, b.timeLinks);
+      await insertAll(tx, schema.timeChoices, b.timeChoices);
     }
   } catch (e) {
     const detail = e instanceof Error ? e.message.split("\n")[0] : String(e);
     throw new ValidationError(`The backup couldn't be restored because some of its data isn't valid (${detail}).`);
   }
   await tx.insert(schema.settings).values({ id: 1, data: settings });
-  if (resetSequences) await resetIdSequences(tx, [games, playthroughs, playSessions, completions, achievements, lookupItems, pricePoints, schema.activity, ...(hasTime ? [schema.timeSources, schema.timeLinks] : [])]);
+  if (resetSequences) await resetIdSequences(tx, [games, playthroughs, playSessions, completions, achievements, lookupItems, pricePoints, schema.activity, ...(hasTime ? [schema.timeSources, schema.timeLinks, schema.timeChoices] : [])]);
   const activityId = await record(tx, {
     action: "backup.restore",
     summary: `Restored backup from ${b.exportedAt}`,

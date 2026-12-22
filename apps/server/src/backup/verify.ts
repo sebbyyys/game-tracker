@@ -49,6 +49,7 @@ const SECTION_TABLES: Record<(typeof COUNTED_SECTIONS)[number], PgTable> = {
   steamWishlistItems: schema.steamWishlistItems,
   timeSources: schema.timeSources,
   timeLinks: schema.timeLinks,
+  timeChoices: schema.timeChoices,
 };
 const LABELS: Record<(typeof COUNTED_SECTIONS)[number], string> = {
   games: "games",
@@ -62,6 +63,7 @@ const LABELS: Record<(typeof COUNTED_SECTIONS)[number], string> = {
   steamWishlistItems: "Steam wishlist items",
   timeSources: "time sources",
   timeLinks: "time keys",
+  timeChoices: "time source picks",
 };
 
 const failed = (detail: string): CheckOutcome => ({ status: "failed", detail });
@@ -121,7 +123,7 @@ export async function verifyBackupFile(db: Db, path: string, opts: VerifyOptions
       await restoreInto(tx, parsed, json, "system", false);
       const got: Partial<SectionCounts> = {};
       for (const k of COUNTED_SECTIONS) {
-        if (!hasTime && (k === "timeSources" || k === "timeLinks")) continue;
+        if (!hasTime && (k === "timeSources" || k === "timeLinks" || k === "timeChoices")) continue;
         const [r] = await tx.select({ n: sql<number>`count(*)::int` }).from(SECTION_TABLES[k]);
         got[k] = r?.n ?? 0;
       }

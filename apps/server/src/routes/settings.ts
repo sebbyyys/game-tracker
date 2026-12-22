@@ -5,6 +5,7 @@ import { sourceOf, type AppEnv } from "../http/context.ts";
 import { apiError } from "../http/errors.ts";
 import { errorResponses, json, mutation } from "../http/schemas.ts";
 import { describeZodIssue, getSettings, saveSettings, SETTINGS_LABELS } from "../services/index.ts";
+import { noteSteamSyncOn, serverSyncsSteam, steamSyncOn } from "../time/counting.ts";
 
 const TAG = "Settings";
 
@@ -155,8 +156,11 @@ export function registerSettingsRoutes(app: OpenAPIHono<AppEnv>) {
       responses: { 200: json(mutation(SettingsModel)), 400: errorResponses[400], 401: errorResponses[401] },
     }),
     async (c) => {
-      const { db, today } = c.get("deps");
+      const { db, today, env } = c.get("deps");
+      const steamWasOff = (await getSettings(db)).steam.playtimeSync === "off";
       const r = await saveSettings(db, c.req.valid("json"), sourceOf(c.get("auth")));
+      // Switching Steam play time back on can move a game's time to Steam; say so.
+      if (steamWasOff) await noteSteamSyncOn(db, { steamOn: steamSyncOn(r.result, serverSyncsSteam(env)), actor: sourceOf(c.get("auth")) });
       return c.json({ result: withEffective(r.result, today()), activityId: r.activityId }, 200);
     },
     settingsHook,

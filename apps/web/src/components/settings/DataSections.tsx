@@ -334,7 +334,7 @@ function TemplateLinks() {
 
 export function ImportSection() {
   return (
-    <Section id="import" title="Import" help="Bring in data from the old spreadsheet or from Playnite. You see a plan first and nothing changes until you confirm.">
+    <Section id="import" title="Import" help="Bring in data from the old spreadsheet or a list of your games. You see a plan first and nothing changes until you confirm.">
       <div className="st-cards">
         <ImportCard title="seed-data.json" help="The JSON export of the spreadsheet." endpoint="/api/import/seed" field="file" accept=".json,application/json" withSettings />
         <ImportCard title="Sheet export" help="One .xlsx file, or one .csv per tab (named after the tab)." endpoint="/api/import/sheet" field="files" multiple accept=".xlsx,.csv" extra={<TemplateLinks />} />

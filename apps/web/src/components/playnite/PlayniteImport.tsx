@@ -1,11 +1,11 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { Upload } from "lucide-react";
+import { Download, Upload } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { formatDuration } from "@gt/core";
 import { GameArt } from "../GameArt.tsx";
 import { Icon } from "../ui.tsx";
-import { api } from "../../lib/api.ts";
+import { api, BASE } from "../../lib/api.ts";
 import { undoActivity, useSettings } from "../../lib/queries.ts";
 import { toast } from "../../lib/undo.ts";
 import "../../styles/steam.css";
@@ -30,8 +30,8 @@ function Row({ r, on, h, idx, action, onAction, onPick, style }: { r: PlayniteRo
         : null
     : null;
   const tags: string[] = [];
-  if (r.status && r.status.toLowerCase() !== "not played") tags.push(`${r.status} in Playnite`);
-  if (r.hidden) tags.push("Hidden in Playnite");
+  if (r.status && r.status.toLowerCase() !== "not played") tags.push(`${r.status} in the file`);
+  if (r.hidden) tags.push("Hidden in the file");
   return (
     <div className={`pn-row${on ? " on" : ""}${can ? "" : " tracked"}`} data-index={idx} style={{ minHeight: h, ...style }} onClick={can ? onPick : undefined}>
       {can ? <input type="checkbox" className="sv-chk" checked={on} onChange={() => {}} aria-label={`Select ${r.title}`} /> : <span className="sv-chk-pad" aria-hidden="true" />}
@@ -139,7 +139,7 @@ function Review({ p, platforms, onDone }: { p: PlaynitePreview; platforms: strin
       </div>
       <div className="sv-chips" role="group" aria-label="Filter the list">
         {chip("Already in tracker", f.tracked, () => set({ tracked: !f.tracked }))}
-        {chip("Hidden in Playnite", f.hidden, () => set({ hidden: !f.hidden }))}
+        {chip("Hidden in the file", f.hidden, () => set({ hidden: !f.hidden }))}
       </div>
       <div className="sv-selbar">
         <span className="sv-showing" aria-live="polite">{rows.length} shown, {shownOn} of them selected</span>
@@ -148,11 +148,11 @@ function Review({ p, platforms, onDone }: { p: PlaynitePreview; platforms: strin
           <button type="button" className="btn ghost" disabled={shownOn === 0} onClick={() => setSelected((s) => withKeys(s, shownPick, false))}>Select none</button>
         </span>
       </div>
-      <p className="muted sv-help">Hidden games start unticked. Games Playnite calls Beaten or Completed are added to the backlog as played before; choose Mark as completed on a row to add a completion dated by its last played date.</p>
+      <p className="muted sv-help">Hidden games start unticked. Games the file marks Beaten or Completed are added to the backlog as played before; choose Mark as completed on a row to add a completion dated by its last played date.</p>
       {rows.length === 0 ? (
         <p className="muted sv-none">No games match these filters.</p>
       ) : (
-        <div ref={scroller} className="sv-scroll" role="group" aria-label="Playnite library">
+        <div ref={scroller} className="sv-scroll" role="group" aria-label="Games in the file">
           {virtual ? (
             <div style={{ height: virt.getTotalSize(), position: "relative" }}>
               {virt.getVirtualItems().map((v) => item(v.index, { position: "absolute", top: 0, left: 0, width: "100%", height: v.size, transform: `translateY(${v.start}px)` }))}
@@ -174,7 +174,7 @@ function Review({ p, platforms, onDone }: { p: PlaynitePreview; platforms: strin
   );
 }
 
-/** Settings → Import → Playnite: read an exported library, review it row by row, then apply as one undoable change. */
+/** Settings → Import → Import a game library: read a CSV or JSON list, review it row by row, then apply as one undoable change. */
 export function PlayniteImport() {
   const qc = useQueryClient();
   const platforms = useSettings().data?.platforms ?? [];
@@ -206,7 +206,7 @@ export function PlayniteImport() {
     setFile(null);
     if (ref.current) ref.current.value = "";
     setDone({ r, activityId, undone: false });
-    toast(activityId == null ? "Nothing new to import from Playnite." : `Imported from Playnite: ${plural(r.added, "game")} added${r.filled ? `, ${r.filled} filled in` : ""}.`, { activityId: activityId ?? undefined });
+    toast(activityId == null ? "Nothing new to import from that file." : `Imported: ${plural(r.added, "game")} added${r.filled ? `, ${r.filled} filled in` : ""}.`, { activityId: activityId ?? undefined });
   };
   const undo = async () => {
     if (!done?.activityId) return;
@@ -221,9 +221,13 @@ export function PlayniteImport() {
 
   return (
     <div className="st-block pn-card" id="playnite-import">
-      <h3>Playnite library</h3>
-      <p className="muted">Epic, GOG, Xbox, EA, Ubisoft Connect and your other stores in one go. In Playnite, install the Library Exporter Advanced add-on, export your library as CSV, then choose the file here. A JSON list of games works too.</p>
-      <input ref={ref} type="file" accept=".csv,.tsv,.txt,.json,text/csv,application/json" aria-label="Playnite export file" className="st-file" onChange={(e) => { setFile(e.target.files?.[0] ?? null); setErr(null); setPreview(null); setDone(null); }} />
+      <h3>Import a game library</h3>
+      <p className="muted">Any CSV or JSON list of games: a Heroic and Lutris export (the script is under Time sources), a Playnite export, or a file you made yourself.</p>
+      <p className="muted">It needs a Name column. It also reads Source, Platforms, Playtime Minutes or Playtime Hours, Last Activity, Completion Status, Release Year and Hidden.</p>
+      <a className="btn" href={`${BASE}/library-example.csv`} download="library-example.csv">
+        <Icon icon={Download} />Download an example CSV
+      </a>
+      <input ref={ref} type="file" accept=".csv,.tsv,.txt,.json,text/csv,application/json" aria-label="Game library file" className="st-file" onChange={(e) => { setFile(e.target.files?.[0] ?? null); setErr(null); setPreview(null); setDone(null); }} />
       <p className="hint">You see every game before anything is added. Games you already track are never changed, apart from filling in an empty platform or release year, and importing the same file twice adds nothing.</p>
       {err ? <p className="st-err" role="alert">{err}</p> : null}
       <button type="button" className="btn" disabled={!file || busy} onClick={() => void read()}>
@@ -231,7 +235,7 @@ export function PlayniteImport() {
       </button>
       {done ? (
         <div className="sv-done" role="status">
-          <h3 className="st-sub">{done.undone ? "Import undone" : done.activityId == null ? "Nothing new" : "Imported from Playnite"}</h3>
+          <h3 className="st-sub">{done.undone ? "Import undone" : done.activityId == null ? "Nothing new" : "Library imported"}</h3>
           {done.undone ? <p>Nothing from that import is left in your tracker.</p> : done.activityId == null ? <p>Every game in that file is already in your tracker.</p> : (
             <>
               <p>Added {plural(done.r.added, "game")}{done.r.completed ? ` (${done.r.completed} as completed)` : ""}{done.r.playing ? `, ${done.r.playing} as playing` : ""}, filled in details on {done.r.filled} and left {done.r.skipped} alone.</p>
