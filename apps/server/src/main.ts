@@ -14,7 +14,7 @@ import { startBackupScheduler } from "./backup/scheduler.ts";
 import { runBackupCheck } from "./backup/verify.ts";
 import { connect } from "./db/client.ts";
 import { Enricher } from "./enrich/enricher.ts";
-import { DetailsFiller, registerDetails } from "./enrich/details.ts";
+import { detailsFor, DetailsFiller, registerDetails } from "./enrich/details.ts";
 import { CompatChecker, registerCompat } from "./enrich/compat.ts";
 import { AchievementSync, registerSync } from "./achievements/steam-sync.ts";
 import { SteamSync, registerSteamSync } from "./steam/sync.ts";
@@ -65,7 +65,8 @@ async function main() {
 
   let enricher: Enricher | undefined;
   if (env.ENRICH) {
-    enricher = new Enricher({ db: handle.db, dataDir: env.DATA_DIR, log, steamGridDbKey: env.STEAMGRIDDB_API_KEY });
+    // Art, then details, then Linux compatibility: each finished lookup kicks the next.
+    enricher = new Enricher({ db: handle.db, dataDir: env.DATA_DIR, log, steamGridDbKey: env.STEAMGRIDDB_API_KEY, onDone: () => detailsFor(handle.db)?.kick() });
     const pruned = await enricher.pruneCache().catch(() => 0);
     if (pruned) log(`Removed cached art for ${pruned} Steam app${pruned === 1 ? "" : "s"} no game uses.`);
     enricher.start();
@@ -108,7 +109,16 @@ async function main() {
   enricher?.setIgdb(wishlist.igdb);
   let details: DetailsFiller | undefined;
   if (env.ENRICH) {
-    details = new DetailsFiller(handle.db, { igdb: wishlist.igdb, timeZone: env.TZ, log });
+    details = new DetailsFiller(handle.db, {
+      igdb: wishlist.igdb,
+      timeZone: env.TZ,
+      log,
+      // A Steam app found here also needs its art (enricher) and its Linux ratings (compat).
+      onSteamGame: () => {
+        compat?.kick();
+        enricher?.kick();
+      },
+    });
     registerDetails(handle.db, details);
     details.start();
     log(`Game details (year, genre, type, lengths, ids) fill in automatically from ${wishlist.igdb ? "IGDB, then " : ""}the Steam store; switch off in Settings.`);

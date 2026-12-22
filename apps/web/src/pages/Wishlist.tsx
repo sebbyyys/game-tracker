@@ -1,4 +1,4 @@
-import { Bookmark, ChevronDown, Plus, RefreshCw } from "lucide-react";
+import { BadgeCheck, Bookmark, ChevronDown, Plus, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { formatDuration } from "@gt/core";
@@ -18,7 +18,9 @@ import { formatMinor, formatTotals, sumByCurrency } from "../components/wishlist
 import { PriceHistoryDialog } from "../components/wishlist/PriceHistory.tsx";
 import { findOffer } from "../components/wishlist/history.ts";
 import { useCheckAll, useCheckPrice, useShownStores, useWishlist, type WishlistItem } from "../components/wishlist/queries.ts";
-import { Kebab, RowMenu, type RowPop } from "../components/wishlist/RowMenu.tsx";
+import { Kebab, markBought, RowMenu, type RowPop } from "../components/wishlist/RowMenu.tsx";
+import type { SwipeActions } from "../components/rows/useSwipe.tsx";
+import { useRunAction } from "../lib/actions.ts";
 import { FromSteam, SteamSyncNote, SteamWishlistBanner } from "../components/steam/wishlistSync.tsx";
 import { EmptyState, ErrorState, GameArt, Icon } from "../components/ui.tsx";
 import { usePhone } from "../lib/use-media.ts";
@@ -176,6 +178,12 @@ export function WishlistPage() {
   }, []);
   const closeMenu = useCallback(() => setPopOpen(false), []);
   const onOpenRow = useCallback((r: WishlistItem) => openGame(r.id), [openGame]);
+  const { run } = useRunAction();
+  /** Phone rows: swipe left once you've bought it. */
+  const swipe = useCallback(
+    (r: WishlistItem): SwipeActions => ({ end: { label: "To backlog", name: `Move to backlog: ${r.title}`, icon: BadgeCheck, run: () => markBought(run, r) } }),
+    [run],
+  );
   const editPrice = useCallback((i: WishlistItem) => setEditing(i.id), []);
   const showHistory = useCallback((i: WishlistItem) => setHistory(i.id), []);
 
@@ -325,6 +333,7 @@ export function WishlistPage() {
           initialSort={{ id: "title", desc: false }}
           onOpen={onOpenRow}
           card={card}
+          swipe={swipe}
           view={shownView}
           gallery={gallery}
           barEnd={phone ? <ViewSwitcher value={view} onChange={setView} /> : null}

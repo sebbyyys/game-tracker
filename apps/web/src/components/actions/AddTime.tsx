@@ -3,6 +3,7 @@ import { useState } from "react";
 import { parseDuration } from "@gt/core";
 import { actions, addedText, useRunAction } from "../../lib/actions.ts";
 import { lookOf } from "../../lib/looks.ts";
+import { useSmallScreen } from "../../lib/use-media.ts";
 import { useStyle } from "../../lib/theme.ts";
 import { Icon } from "../ui.tsx";
 import { LogTimeDialog } from "./LogTimeDialog.tsx";
@@ -15,9 +16,8 @@ const PRESETS = [
 
 /**
  * "+ time" quick logging for a playthrough: +30m / +1h / +2h / Custom.
- * On phones the chips hide behind one "Add time" button, so logging is two taps.
  * Must sit inside a `.chips` grid area (np-row) or any flex container.
- * Looks without quick-add buttons get one "Log time" button that opens the typed dialog.
+ * Looks without quick-add buttons, and every look on a phone, get one "Log time" button that opens the typed dialog.
  */
 export function AddTime({ playthroughId, title, compact, startOpen, onDone }: { playthroughId: number; title: string; compact?: boolean; startOpen?: boolean; onDone?: () => void }) {
   const { run, busy } = useRunAction();
@@ -25,6 +25,7 @@ export function AddTime({ playthroughId, title, compact, startOpen, onDone }: { 
   const [custom, setCustom] = useState<string | null>(null);
   const parsed = custom ? parseDuration(custom) : null;
   const { quickAdd } = lookOf(useStyle());
+  const small = useSmallScreen();
   const [typing, setTyping] = useState(false);
 
   const log = async (minutes: number) => {
@@ -36,7 +37,7 @@ export function AddTime({ playthroughId, title, compact, startOpen, onDone }: { 
     }
   };
 
-  if (!quickAdd) {
+  if (!quickAdd || small) {
     return (
       <>
         <button type="button" className="btn" onClick={() => setTyping(true)}>

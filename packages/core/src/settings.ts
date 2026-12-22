@@ -23,6 +23,7 @@ export const DEFAULT_SETTINGS: Settings = {
   ],
   releaseEras: [1980, 1990, 2000, 2010, 2020],
   platforms: ["Linux", "Windows", "Xbox Series X", "PS2", "Xbox 360", "Emulator", "Mobile"],
+  defaultPlatform: null,
   prices: { excludedStores: [], region: "GB", shownStores: [], alertKeyshops: true, showKeyshops: true },
   details: { autoFill: true },
   steam: { playtimeSync: "ask", wishlistSync: "ask" },
@@ -69,6 +70,7 @@ export const settingsSchema = z
       .min(1),
     releaseEras: z.array(z.number().int().min(1950).max(2100)).min(1),
     platforms: z.array(z.string().trim().min(1)),
+    defaultPlatform: z.string().trim().min(1).nullable().default(null),
     prices: z
       .object({
         excludedStores: z.array(z.string().trim().min(1).max(100)).max(200).default([]),
@@ -128,6 +130,8 @@ export function normalizeSettings(s: Settings): Settings {
     scoreBands: [...s.scoreBands].sort((a, b) => a.fromScore - b.fromScore),
     releaseEras: [...new Set(s.releaseEras)].sort((a, b) => a - b),
     platforms: [...new Set(s.platforms)],
+    // Removing the platform from the list clears the default.
+    defaultPlatform: s.defaultPlatform != null && s.platforms.includes(s.defaultPlatform) ? s.defaultPlatform : null,
     prices: { ...s.prices, excludedStores: [...new Set(s.prices.excludedStores)] },
   };
 }

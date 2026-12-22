@@ -14,3 +14,6 @@ export function useMedia(query: string): boolean {
 
 /** Phone layout breakpoint used across the app (matches the CSS). */
 export const usePhone = () => useMedia("(max-width: 760px)");
+
+/** Narrower than 768px: the screens the rules in styles/phone.css apply to. */
+export const useSmallScreen = () => useMedia("(max-width: 767px)");

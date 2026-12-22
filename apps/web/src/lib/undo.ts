@@ -15,6 +15,8 @@ export interface Toast {
   id: number;
   message: string;
   activityId?: number;
+  /** Earlier activities the same Undo takes back, after `activityId`. */
+  thenUndo?: number[];
   action?: ToastAction;
   tone: "info" | "error";
   undone?: boolean;
@@ -53,9 +55,9 @@ function patch(id: number, p: Partial<Toast>) {
   emit();
 }
 
-export function toast(message: string, opts: { activityId?: number; tone?: Toast["tone"]; action?: ToastAction } = {}) {
+export function toast(message: string, opts: { activityId?: number; thenUndo?: number[]; tone?: Toast["tone"]; action?: ToastAction } = {}) {
   const life = opts.tone === "error" ? TTL * 1.5 : TTL;
-  const t: Toast = { id: nextId++, message, activityId: opts.activityId, action: opts.action, tone: opts.tone ?? "info", life, left: life, held: false };
+  const t: Toast = { id: nextId++, message, activityId: opts.activityId, thenUndo: opts.thenUndo, action: opts.action, tone: opts.tone ?? "info", life, left: life, held: false };
   // Three at most: make room by dropping the oldest one that nobody is using. Where some wait covered (phones), one with
   // nothing to undo goes first: the new toast replaces it anyway.
   while (toasts.length > 2) {
@@ -113,7 +115,7 @@ export async function undo(t: Toast) {
   if (!t.activityId) return;
   hold(t.id, "undo"); // the message must not run out while the request is on its way
   try {
-    await undoActivity(t.activityId);
+    for (const id of [t.activityId, ...(t.thenUndo ?? [])]) await undoActivity(id);
     patch(t.id, { message: "Undone.", undone: true, activityId: undefined, action: undefined, life: UNDONE_TTL, left: UNDONE_TTL });
     await queryClient.invalidateQueries({ queryKey: ["data"] });
     release(t.id, "undo");

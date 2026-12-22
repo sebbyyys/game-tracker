@@ -1,4 +1,4 @@
-import { Check, Dices } from "lucide-react";
+import { Check, ChevronDown, Dices } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { formatDuration, MOOD_TAGS, tagKey } from "@gt/core";
 import { actions, addedText, useRunAction } from "../../lib/actions.ts";
@@ -7,6 +7,7 @@ import { lookOf } from "../../lib/looks.ts";
 import { hueVars } from "../../lib/nav.ts";
 import { useGameIndex, usePick, usePlaying, useTags, type PickQuery } from "../../lib/queries.ts";
 import { useStyle } from "../../lib/theme.ts";
+import { useSmallScreen } from "../../lib/use-media.ts";
 import type { GameIndexItem, PickSuggestion } from "../../lib/types.ts";
 import type { DialogGame } from "../actions/shared.tsx";
 import { LogTimeDialog } from "../actions/LogTimeDialog.tsx";
@@ -59,6 +60,9 @@ export function PickDialog({ onClose, onOpenGame }: { onClose: () => void; onOpe
   const [logging, setLogging] = useState<{ ptId: number; title: string } | null>(null);
   const [spins, setSpins] = useState(0);
   const [view, setView] = useState<"ideas" | "case">("ideas");
+  const small = useSmallScreen();
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filtersShown = !small || filtersOpen;
   const tags = useTags();
   const indexQ = useGameIndex();
   const index = useMemo(() => new Map((indexQ.data ?? []).map((g) => [g.id, g])), [indexQ.data]);
@@ -111,62 +115,71 @@ export function PickDialog({ onClose, onOpenGame }: { onClose: () => void; onOpe
             <button type="button" aria-pressed={view === "ideas"} onClick={() => setView("ideas")}>Suggestions</button>
             <button type="button" aria-pressed={view === "case"} onClick={() => setView("case")}>Open a case</button>
           </div>
-          <div className="field">
-            <span className="lbl" id="pk-time">How much time do you have?</span>
-            <div className="pk-presets" role="group" aria-labelledby="pk-time">
-              {PRESETS.map((p) => (
-                <button
-                  type="button"
-                  key={p.label}
-                  className="pk-opt"
-                  aria-pressed={!customOn && preset === p.minutes}
-                  onClick={() => { custom.reset(); setPreset(p.minutes); }}
-                >
-                  {p.label}
-                </button>
-              ))}
-            </div>
-          </div>
-          {view === "ideas" ? (
-          <div className="field">
-            <span className="lbl" id="pk-mode">What do you feel like?</span>
-            <div className="pk-presets pk-modes" role="group" aria-labelledby="pk-mode">
-              {MODES.map((m) => (
-                <button type="button" key={m.id} className="pk-opt" aria-pressed={mode === m.id} onClick={() => setMode(m.id)}>
-                  {m.label}
-                </button>
-              ))}
-            </div>
-          </div>
+          {small ? (
+            <button type="button" className="btn pk-toggle" aria-expanded={filtersOpen} onClick={() => setFiltersOpen((o) => !o)}>
+              Change filters <Icon icon={ChevronDown} />
+            </button>
           ) : null}
-          <label className="check pk-linux">
-            <input type="checkbox" checked={linux} onChange={(e) => setLinux(e.target.checked)} /> Runs well on Linux
-          </label>
-          {view === "ideas" || view === "case" ? (
+          {filtersShown ? (
+          <>
             <div className="field">
-              <span className="lbl" id="pk-mood">Mood</span>
-              <div className="pk-presets pk-moods" role="group" aria-labelledby="pk-mood">
-                {MOOD_TAGS.map((m) => {
-                  const found = tagList.find((t) => tagKey(t.name) === m);
-                  const on = tagKey(tag) === m;
-                  return (
-                    <button type="button" key={m} className="pk-opt" aria-pressed={on} disabled={!found && !on} title={found ? `${found.count} tagged ${m}` : `No game is tagged ${m} yet`} onClick={() => setTag(on ? "" : (found?.name ?? m))}>
-                      {m[0]!.toUpperCase() + m.slice(1)}{found ? ` (${found.count})` : ""}
-                    </button>
-                  );
-                })}
+              <span className="lbl" id="pk-time">How much time do you have?</span>
+              <div className="pk-presets" role="group" aria-labelledby="pk-time">
+                {PRESETS.map((p) => (
+                  <button
+                    type="button"
+                    key={p.label}
+                    className="pk-opt"
+                    aria-pressed={!customOn && preset === p.minutes}
+                    onClick={() => { custom.reset(); setPreset(p.minutes); }}
+                  >
+                    {p.label}
+                  </button>
+                ))}
               </div>
             </div>
-          ) : null}
-          <div className="pk-more">
-            <DurationField label="Or type a length" field={custom} placeholder="e.g. 1h 30m" />
-            {tagList.length > 0 ? (
+            {view === "ideas" ? (
+            <div className="field">
+              <span className="lbl" id="pk-mode">What do you feel like?</span>
+              <div className="pk-presets pk-modes" role="group" aria-labelledby="pk-mode">
+                {MODES.map((m) => (
+                  <button type="button" key={m.id} className="pk-opt" aria-pressed={mode === m.id} onClick={() => setMode(m.id)}>
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            ) : null}
+            <label className="check pk-linux">
+              <input type="checkbox" checked={linux} onChange={(e) => setLinux(e.target.checked)} /> Runs well on Linux
+            </label>
+            {view === "ideas" || view === "case" ? (
               <div className="field">
-                <label htmlFor="pk-tag">Only games tagged</label>
-                <Select id="pk-tag" className="pk-sel" value={tag} onChange={setTag} options={[{ value: "", label: "Any tag" }, ...tagList.map((t) => ({ value: t.name, label: `${t.name} (${t.count})` }))]} />
+                <span className="lbl" id="pk-mood">Mood</span>
+                <div className="pk-presets pk-moods" role="group" aria-labelledby="pk-mood">
+                  {MOOD_TAGS.map((m) => {
+                    const found = tagList.find((t) => tagKey(t.name) === m);
+                    const on = tagKey(tag) === m;
+                    return (
+                      <button type="button" key={m} className="pk-opt" aria-pressed={on} disabled={!found && !on} title={found ? `${found.count} tagged ${m}` : `No game is tagged ${m} yet`} onClick={() => setTag(on ? "" : (found?.name ?? m))}>
+                        {m[0]!.toUpperCase() + m.slice(1)}{found ? ` (${found.count})` : ""}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             ) : null}
-          </div>
+            <div className="pk-more">
+              <DurationField label="Or type a length" field={custom} placeholder="e.g. 1h 30m" />
+              {tagList.length > 0 ? (
+                <div className="field">
+                  <label htmlFor="pk-tag">Only games tagged</label>
+                  <Select id="pk-tag" className="pk-sel" value={tag} onChange={setTag} options={[{ value: "", label: "Any tag" }, ...tagList.map((t) => ({ value: t.name, label: `${t.name} (${t.count})` }))]} />
+                </div>
+              ) : null}
+            </div>
+          </>
+          ) : null}
         </div>
 
         {view === "case" ? (
@@ -218,6 +231,7 @@ function PickCard({ s, art, onOpen, onStart, onLog }: { s: PickSuggestion; art: 
   const playing = usePlaying();
   const { run, busy } = useRunAction();
   const { quickAdd } = lookOf(useStyle());
+  const small = useSmallScreen();
   const pt = s.kind === "continue" ? playing.data?.rows.find((r) => r.game.id === s.gameId) : undefined;
   const isNew = s.kind === "new";
   const game = { id: s.gameId, title: s.title, artVersion: art?.artVersion, artKinds: art?.artKinds };
@@ -244,7 +258,7 @@ function PickCard({ s, art, onOpen, onStart, onLog }: { s: PickSuggestion; art: 
         <div className="pk-act">
           {isNew ? (
             <button type="button" className="btn primary" onClick={() => onStart(game)}>Start playing</button>
-          ) : pt && !quickAdd ? (
+          ) : pt && (!quickAdd || small) ? (
             <button type="button" className="btn primary" onClick={() => onLog({ ptId: pt.playthrough.id, title: s.title })}>Log time</button>
           ) : pt ? (
             [30, 60, 120].map((m) => (

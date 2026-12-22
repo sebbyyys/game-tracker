@@ -5,6 +5,7 @@ import type { Db } from "../db/client.ts";
 import { toGame } from "../db/mappers.ts";
 import * as schema from "../db/schema.ts";
 import { insertGame, requireGameRow } from "../services/games.ts";
+import { getSettings } from "../services/settings.ts";
 import { ConflictError, ValidationError } from "../services/errors.ts";
 import { isDlcType, mapPlatform, type IgdbGame } from "./igdb.ts";
 import type { HistoryPoint, PriceQuote, StoreEntry } from "./prices.ts";
@@ -149,6 +150,8 @@ export async function addToWishlist(db: Db, input: WishlistAdd, today: string, s
       )
       .limit(1);
     if (dup) throw new DuplicateGameError(dup.id, dup.title);
+    // With a default platform set, leave it to insertGame rather than taking IGDB's.
+    const guess = (await getSettings(tx)).defaultPlatform ? undefined : igdb ? mapPlatform(igdb.platforms) : null;
     const { row, undo } = await insertGame(tx, {
       title,
       status: "backlog",
@@ -156,7 +159,7 @@ export async function addToWishlist(db: Db, input: WishlistAdd, today: string, s
       addedOn: today,
       type: igdb && isDlcType(igdb.gameType) ? "DLC" : "Game",
       releaseYear: input.year ?? igdb?.year ?? null,
-      platform: input.platform !== undefined ? input.platform : igdb ? mapPlatform(igdb.platforms) : null,
+      platform: input.platform !== undefined ? input.platform : guess,
       genre: igdb?.genres[0] ?? null,
     });
     let out = row;

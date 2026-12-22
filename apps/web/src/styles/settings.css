@@ -25,7 +25,9 @@
 .st-row.st-b { grid-template-columns: minmax(0, 2fr) 110px 110px 36px; }
 .st-row.st-s { grid-template-columns: minmax(0, 1fr) 110px 36px; }
 .st-row.st-e { grid-template-columns: 120px 36px; }
-.st-row.st-p { grid-template-columns: minmax(0, 1fr) 36px 36px 36px; }
+.st-row.st-p { grid-template-columns: minmax(0, 1fr) 36px 36px 36px 36px; }
+.st-p .st-def[aria-pressed="true"] { color: var(--text); background: var(--inset); }
+.st-p .st-def[aria-pressed="true"] svg { fill: currentColor; }
 .st-hd { color: var(--text3); font-size: var(--fs-xs); }
 .st-add, .st-addrow { margin-top: var(--s-3); }
 .st-addrow { display: flex; gap: var(--s-2); max-width: 420px; }
@@ -108,7 +110,8 @@
   .st-row.st-b { grid-template-columns: minmax(0, 1fr) 76px 64px 44px; }
   .st-row.st-s { grid-template-columns: minmax(0, 1fr) 84px 44px; }
   .st-row.st-e { grid-template-columns: 1fr 44px; }
-  .st-row.st-p { grid-template-columns: minmax(0, 1fr) 44px 44px 44px; }
+  .st-row.st-p { grid-template-columns: minmax(0, 1fr) 44px 44px 44px 44px; column-gap: 0; }
+  .st-row.st-p .inp { padding-inline: var(--s-2); margin-right: var(--s-1); min-width: 0; }
   .st-srow { flex-direction: column; align-items: stretch; }
   .st-srow-c { flex-wrap: wrap; }
   .st-srow-c input[type=file] { max-width: 100%; width: 100%; }

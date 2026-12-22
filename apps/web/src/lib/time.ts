@@ -1,7 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { api, type Mutation } from "./api.ts";
-import { undoActivity } from "./queries.ts";
 import { toast } from "./undo.ts";
 
 export interface TimeSource { id: number; kind: string; name: string; enabled: boolean; lastReportAt: string | null; linkCount: number }
@@ -82,17 +81,5 @@ export function useTimerActions() {
       toast((e as Error).message, { tone: "error" });
     }
   };
-  /** Stop without keeping the time: there is no discard on the server, so the session is logged and then undone. */
-  const discard = async () => {
-    try {
-      const m = await api<Mutation<unknown>>("/api/time/timer/stop", { method: "POST" });
-      if (m.activityId) await undoActivity(m.activityId);
-      await refresh();
-      toast("Timer discarded. Nothing was logged.");
-    } catch (e) {
-      await refresh();
-      toast((e as Error).message, { tone: "error" });
-    }
-  };
-  return { start, stop, discard };
+  return { start, stop };
 }

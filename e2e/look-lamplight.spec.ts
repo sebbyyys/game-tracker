@@ -1,4 +1,4 @@
-/** Lamplight: the dashboard over the art, the bar along the bottom, the Backlog sleeve and Completed's salon hang. */
+/** Lamplight: the dashboard over the art, nothing along the bottom, the Backlog sleeve and Completed's salon hang. */
 import { expect, test, type Page } from "@playwright/test";
 
 const HEADERS = { "x-gt-client": "1" };
@@ -179,51 +179,39 @@ for (const theme of ["dark", "light"] as const) {
   });
 }
 
-test("the bar waits for the hero to leave, logs time and holds the timer", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  const g = await onTheGo(page, "Bar");
-  await openIn(page);
-  const bar = page.getByRole("region", { name: "Current game" });
-  await expect(page.locator(".ll-title")).toContainText(g.title);
-  await expect(page.locator("main").getByRole("button", { name: "Log time" })).toHaveCount(1);
-  await expect(bar).toBeHidden();
-  await expect(page.getByRole("button", { name: /^\+(15m|30m|1h)$/ })).toHaveCount(0);
+for (const [width, height] of [[1440, 900], [390, 844]] as const) {
+  test(`no bar along the bottom; Log time and a running timer stay in reach at ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const g = await onTheGo(page, `Nobar ${width}`);
+    await openIn(page);
+    await expect(page.locator(".ll-title")).toContainText(g.title);
+    await expect(page.locator("main").getByRole("button", { name: "Log time" })).toHaveCount(1);
+    for (const path of ["./", "playing", "backlog", "wishlist", "completed", "calendar", "achievements", "settings"]) {
+      await page.goto(path);
+      await expect(page.locator("main h1").first()).toBeVisible();
+      await expect(page.getByRole("region", { name: "Current game" })).toHaveCount(0);
+      // No room is kept under the page for something that isn't there.
+      expect(await page.locator("main").evaluate((m) => parseFloat(getComputedStyle(m).paddingBottom)), path).toBeLessThanOrEqual(48);
+    }
 
-  await page.goto("backlog");
-  await expect(bar).toBeVisible();
-  await expect(bar).toContainText(g.title);
-  await bar.getByRole("button", { name: "Log time" }).click();
-  await expect(page.getByRole("dialog", { name: "Log time" })).toBeVisible();
-  await page.keyboard.press("Escape");
-
-  // Start a timer from the game's menu; the bar shows the clock, and Discard leaves no time behind.
-  await bar.getByRole("button", { name: new RegExp(g.title) }).click();
-  const drawer = page.getByRole("dialog", { name: g.title });
-  await expect(drawer).toBeVisible();
-  // Lamplight has no quick-add buttons, so the panel keeps the timer under More.
-  await drawer.getByRole("button", { name: "More", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Start timer" }).click();
-  await page.keyboard.press("Escape");
-  await expect(bar.getByRole("timer")).toBeVisible();
-  await expect(page.getByRole("timer")).toHaveCount(1);
-  await expect(bar.getByRole("button", { name: "Stop and save" })).toBeVisible();
-  await bar.getByRole("button", { name: "Discard the timer" }).click();
-  await bar.getByRole("button", { name: "Really discard the timer?" }).click();
-  await expect(bar.getByRole("timer")).toHaveCount(0);
-  const detail = await (await page.request.get(`api/games/${g.id}`)).json();
-  expect(detail.playthroughs[0].playedMin).toBe(30);
-});
-
-test("the bar sits above the phone's tabs", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await onTheGo(page, "Phone bar");
-  await openIn(page, "backlog");
-  const bar = page.getByRole("region", { name: "Current game" });
-  await expect(bar).toBeVisible();
-  const [a, b] = [(await bar.boundingBox())!, (await page.locator(".tabbar").boundingBox())!];
-  expect(a.y + a.height).toBeLessThanOrEqual(b.y + 1);
-  for (const button of await bar.getByRole("button").all()) expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-});
+    // Start a timer from the game's panel; the same indicator as the other looks shows it on every page and stops it.
+    await page.goto(`backlog?game=${g.id}`);
+    const drawer = page.getByRole("dialog", { name: g.title });
+    await drawer.getByRole("button", { name: "More", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Start timer" }).click();
+    await page.keyboard.press("Escape");
+    await expect(drawer).toHaveCount(0);
+    const chip = page.getByRole("button", { name: new RegExp(`^Stop the timer for ${g.title}`) });
+    await expect(chip).toBeVisible();
+    for (const path of ["./", "completed"]) {
+      await page.goto(path);
+      await expect(chip).toBeVisible();
+    }
+    await chip.click();
+    await expect(chip).toHaveCount(0);
+    await expect(page.locator(".toast", { hasText: "Timer stopped" })).toBeVisible();
+  });
+}
 
 test("the backlog sleeve follows the pointer and the keyboard", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });

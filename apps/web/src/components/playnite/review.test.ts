@@ -36,6 +36,14 @@ describe("Playnite review helpers", () => {
     expect(applyBody(rows, new Set(["celeste"]), new Map(), "Windows").rows[0]!.platform).toBe("Windows");
     expect(counts(rows, sel)).toEqual({ add: 2, fill: 1 });
   });
+  it("with a default platform, fills games you already have only from the file, and gives new ones without one the default", () => {
+    const mixed = [row("Celeste", { platform: null }), row("Stray", { platform: "Windows" }), row("Hollow Knight", { match: tracked, fill: ["platform"], platform: "Windows" })];
+    const all = new Set(["celeste", "stray", "hollow knight"]);
+    const sent = (mode: string) => applyBody(mixed, all, new Map(), mode, "Linux").rows.map((r) => r.platform);
+    expect(sent("Linux")).toEqual(["Linux", "Linux", "Windows"]);
+    expect(sent("suggested")).toEqual(["Linux", "Windows", "Windows"]);
+    expect(sent("")).toEqual([null, null, null]);
+  });
   it("adds and removes keys", () => {
     expect([...withKeys(new Set(["a"]), ["b", "c"], true)]).toEqual(["a", "b", "c"]);
     expect([...withKeys(new Set(["a", "b"]), ["a"], false)]).toEqual(["b"]);

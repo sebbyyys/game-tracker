@@ -3,6 +3,7 @@ import { ChevronDown, Filter, X } from "lucide-react";
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { preloadGameDrawer } from "./GameDrawer.tsx";
 import { Menu } from "./Menu.tsx";
+import { useSwipe, type SwipeActions } from "./rows/useSwipe.tsx";
 import { Icon } from "./ui.tsx";
 import { Gallery, type GalleryConfig } from "./views/Gallery.tsx";
 import { SortControl } from "./views/SortControl.tsx";
@@ -26,7 +27,8 @@ import "../styles/table.css";
  *
  * Rows are memoized: a row re-renders only when its own data, selection or keyboard state changes, so pass stable `columns`
  * (useMemo) and let the table read the latest `getId` / `onOpen` / `rowClassName` itself. With a `card` renderer the phone
- * layout is a stacked list of card rows (no horizontal scroll) instead of the table.
+ * layout is a stacked list of card rows (no horizontal scroll) instead of the table. On phones the `selectable` checkboxes
+ * of card rows and the gallery stay hidden until "Select" is tapped, and `swipe` gives a card row its swipe actions.
  */
 export interface Column<T> {
   id: string;
@@ -179,11 +181,16 @@ interface CardProps<T> {
   open: (row: T) => void;
   warm: boolean;
   gid?: number;
+  swipe?: (row: T) => SwipeActions | null;
 }
 
-const CardRow = memo(function CardRow<T>({ r, id, isSel, selectable, card, className, onToggle, onRowClick, open, warm, gid }: CardProps<T>) {
+const CardRow = memo(function CardRow<T>({ r, id, isSel, selectable, card, className, onToggle, onRowClick, open, warm, gid, swipe }: CardProps<T>) {
+  // While rows are being ticked nothing swipes.
+  const acts = selectable || !swipe ? null : swipe(r);
+  const sw = useSwipe<HTMLLIElement>(acts);
   return (
-    <li className={`cr${isSel ? " is-sel" : ""}${selectable ? " selectable" : ""} ${className}`} data-id={id} data-game-id={gid} onClick={(e) => onRowClick(r, e)} onPointerEnter={warm ? preloadGameDrawer : undefined} onFocus={warm ? preloadGameDrawer : undefined}>
+    <li ref={sw.ref} {...sw.handlers} className={`cr${isSel ? " is-sel" : ""}${selectable ? " selectable" : ""}${acts ? " cr-swipe" : ""} ${className}`} data-id={id} data-game-id={gid} onClick={(e) => onRowClick(r, e)} onPointerEnter={warm ? preloadGameDrawer : undefined} onFocus={warm ? preloadGameDrawer : undefined}>
+      {sw.buttons}
       {selectable ? (
         <label className="cr-chk">
           <input type="checkbox" className="cb" checked={isSel} onChange={() => onToggle(id)} aria-label="Select row" />
@@ -227,6 +234,7 @@ export function DataTable<T>({
   defaultHidden,
   groups,
   expanded,
+  swipe,
 }: {
   rows: T[];
   columns: Column<T>[];
@@ -283,12 +291,18 @@ export function DataTable<T>({
   groups?: TableGroups<T>;
   /** Extra content under a row (an expanded detail row). Return null for rows that are closed. Table view only. */
   expanded?: (row: T) => ReactNode;
+  /** Phone card rows: the actions uncovered by swiping a row. Keep it stable (useCallback), rows are memoized. */
+  swipe?: (row: T) => SwipeActions | null;
 }) {
   const phone = usePhone();
   const wallOn = view === "wall" && wall != null;
   const cardCfg = wallOn ? wall : view === "gallery" ? gallery : undefined;
   const galleryOn = cardCfg != null;
   const cards = phone && card != null && !galleryOn;
+  // Phones keep the lists clean: checkboxes appear after "Select".
+  const picker = selectable && phone && (cards || galleryOn);
+  const [picking, setPicking] = useState(false);
+  const checks = selectable && (!picker || picking);
   const [sort, setSort] = useState<SortState | undefined>(initialSort);
   const [filters, setFilters] = useState<Record<string, string[]>>({});
   const [selectedIds, setSelectedIds] = useState<Set<number | string>>(() => new Set());
@@ -317,8 +331,9 @@ export function DataTable<T>({
   const scrollToActive = useRef(false);
 
   // Latest props, read by stable callbacks so rows are not invalidated by inline lambdas.
-  const latest = useRef({ getId, onOpen, rowClassName });
-  latest.current = { getId, onOpen, rowClassName };
+  // `tick` is set while picking on a phone: a tap on a row then ticks it instead of opening the game.
+  const latest = useRef<{ getId: (row: T) => number | string; onOpen?: (row: T) => void; rowClassName?: (row: T) => string | undefined; tick: boolean }>({ getId, onOpen, rowClassName, tick: false });
+  latest.current = { getId, onOpen, rowClassName, tick: picker && picking };
 
   // The header reflects a sort click at once; reordering the rows follows without blocking that paint.
   const rowSort = useDeferredValue(sort);
@@ -504,12 +519,14 @@ export function DataTable<T>({
     facets,
   };
 
-  const open = useCallback((row: T) => latest.current.onOpen?.(row), []);
+  // A card row's title button.
+  const open = useCallback((row: T) => (latest.current.tick ? onToggle(latest.current.getId(row)) : latest.current.onOpen?.(row)), [onToggle]);
   const onRowClick = useCallback((row: T, e: MouseEvent<HTMLElement>) => {
     setActive(visibleRef.current.indexOf(row));
     if ((e.target as HTMLElement).closest("button, a, input, select, label, .no-open")) return;
+    if (latest.current.tick) return onToggle(latest.current.getId(row));
     latest.current.onOpen?.(row);
-  }, []);
+  }, [onToggle]);
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const t = e.target as HTMLElement;
@@ -574,9 +591,11 @@ export function DataTable<T>({
   const rowCls = (r: T) => `${onOpen ? "clickable " : ""}${rowClassName?.(r) ?? ""}`.trim();
 
   const sortOptions = columns.filter((c) => c.sort).map((c) => ({ id: c.id, label: c.sortLabel ?? c.header, defaultDesc: c.align === "right" }));
+  // A gallery card opens through a button, not the row click: while picking, it ticks too.
+  const openCard = picker && picking ? (row: T) => onToggle(getId(row)) : onOpen;
   const bar = (
-    <div className="cl-bar gl-bar">
-      {selectable ? (
+    <div className={`cl-bar gl-bar${picker && picking ? " picking" : ""}`}>
+      {checks ? (
         <label className="cr-chk">
           <input
             type="checkbox"
@@ -589,6 +608,19 @@ export function DataTable<T>({
             onChange={toggleAll}
           />
         </label>
+      ) : null}
+      {picker ? (
+        <button
+          type="button"
+          className="btn cl-select"
+          aria-label={picking ? "Done selecting" : undefined}
+          onClick={() => {
+            if (picking) clearSelection();
+            setPicking(!picking);
+          }}
+        >
+          {picking ? "Done" : "Select"}
+        </button>
       ) : null}
       <SortControl options={sortOptions} sort={sort} onChange={setSort} />
       {barEnd}
@@ -616,7 +648,7 @@ export function DataTable<T>({
               {wallParts.map((sec) => (
                 <section key={sec.key} className="gl-sec" aria-label={sec.label}>
                   {sec.heading}
-                  <Gallery<T> {...cardCfg!} minCardWidth={cardWidth} gameId={gameId} items={sec.rows} getId={getId} label={`${label}: ${sec.label}`} onOpen={onOpen} selectable={selectable} selectedIds={selectedIds} onToggle={onToggle} scroll="page" />
+                  <Gallery<T> {...cardCfg!} minCardWidth={cardWidth} gameId={gameId} items={sec.rows} getId={getId} label={`${label}: ${sec.label}`} onOpen={openCard} selectable={checks} selectedIds={selectedIds} onToggle={onToggle} scroll="page" />
                 </section>
               ))}
             </div>
@@ -630,7 +662,7 @@ export function DataTable<T>({
                       <section key={sec.key} className="gl-sec" aria-label={String(sec.key)}>
                         {groupHead(sec.key, sec.rows.length, "div")}
                         {groups!.collapsed.has(sec.key) ? null : (
-                          <Gallery<T> {...cardCfg!} gameId={gameId} items={sec.rows} getId={getId} label={`${label}: ${sec.key}`} onOpen={onOpen} selectable={selectable} selectedIds={selectedIds} onToggle={onToggle} scroll="page" />
+                          <Gallery<T> {...cardCfg!} gameId={gameId} items={sec.rows} getId={getId} label={`${label}: ${sec.key}`} onOpen={openCard} selectable={checks} selectedIds={selectedIds} onToggle={onToggle} scroll="page" />
                         )}
                       </section>
                     ))}
@@ -644,8 +676,8 @@ export function DataTable<T>({
               items={visible}
               getId={getId}
               label={label}
-              onOpen={onOpen}
-              selectable={selectable}
+              onOpen={openCard}
+              selectable={checks}
               selectedIds={selectedIds}
               onToggle={onToggle}
               loading={loading}
@@ -669,7 +701,7 @@ export function DataTable<T>({
                   ? <li className="cl-empty">{empty ?? "Nothing matches these filters."}</li>
                   : visible.map((r) => {
                       const id = rowKey(r);
-                      return <CardRow<T> key={id} r={r} id={id} isSel={selectedIds.has(id)} selectable={selectable} card={card!} className={rowCls(r)} onToggle={onToggle} onRowClick={onRowClick} open={open} warm={warm} gid={gidOf(r)} />;
+                      return <CardRow<T> key={id} r={r} id={id} isSel={selectedIds.has(id)} selectable={checks} card={card!} className={rowCls(r)} onToggle={onToggle} onRowClick={onRowClick} open={open} warm={warm} gid={gidOf(r)} swipe={swipe} />;
                     })}
             </ul>
           )}

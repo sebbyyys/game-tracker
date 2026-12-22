@@ -4,6 +4,7 @@
  * a game whose art_status is NULL (never looked up) or 'pending' (interrupted) is next in line.
  * New, imported, promoted and restored games start NULL, so they are picked up without any wiring;
  * the app calls kick() after each change so it happens within seconds rather than at the next poll.
+ * Each finished game is passed on (onDone) to the details lookup, which may now have a Steam app to work from.
  *
  * Art is a cache of Steam images under DATA_DIR/art/steam/<appId>/, keyed by Steam app (not game id),
  * so restores and re-imports that reuse ids can never show another game's picture.
@@ -48,6 +49,8 @@ export interface EnricherOptions {
   steamGridDbKey?: string;
   /** IGDB client (the wishlist's, shared); missing turns that source off. main.ts sets it with setIgdb. */
   igdb?: IgdbClient | null;
+  /** Called after each game's lookup (found or not). */
+  onDone?: () => void;
 }
 
 export interface EnrichCounts {
@@ -99,6 +102,7 @@ export class Enricher {
   private lastStaleRun = 0;
   private wake: (() => void) | null = null;
   private stopped = true;
+  private onDone: (() => void) | undefined;
   private loopDone: Promise<void> | null = null;
   private pausedUntil = 0;
   /** The game being looked up right now (for the UI's "looking up…" state). */
@@ -116,6 +120,7 @@ export class Enricher {
     this.log = o.log ?? (() => {});
     this.pollMs = o.pollMs ?? 60_000;
     this.backoffMs = o.backoffMs ?? 5 * 60_000;
+    this.onDone = o.onDone;
   }
 
   /** Turn the IGDB art source on (or off with null). Used by main.ts once the wishlist's client exists. */
@@ -277,6 +282,7 @@ export class Enricher {
     } finally {
       this.current = null;
     }
+    this.onDone?.();
     return true;
   }
 

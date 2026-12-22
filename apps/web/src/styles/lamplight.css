@@ -80,7 +80,7 @@ html[data-style="lamplight"] body::before { content: ""; position: fixed; inset:
 html[data-style="lamplight"][data-glow="soft"] body::before { opacity: .45; }
 html[data-style="lamplight"][data-glow="off"] body::before { content: none; }
 
-/* ── The progress line of the dashboard's hero and the bottom bar (components/looks/lamplight) ── */
+/* ── The progress line of the dashboard's hero (components/looks/lamplight) ── */
 html[data-style="lamplight"] .ll-meter { height: 6px; border-radius: 6px; background: var(--room-track); overflow: hidden; }
 html[data-style="lamplight"] .ll-meter i { display: block; height: 100%; border-radius: 6px; background: var(--lamp); transition: width .4s ease; }
 html[data-style="lamplight"] .ll-meter-text { display: flex; justify-content: space-between; gap: 12px; margin: 8px 0 0; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; color: var(--text2); }
@@ -171,6 +171,8 @@ html[data-style="lamplight"][data-theme="light"] .ach-row.on .ach-badge svg.i { 
   html[data-style="lamplight"] .btn { --btn-h: 44px; }
   html[data-style="lamplight"] .btn.sm { --btn-h: 36px; }
   html[data-style="lamplight"] .dh-acts .btn { padding-inline: 12px; }
+  html[data-style="lamplight"] .page-head > div { gap: 6px; }
+  html[data-style="lamplight"] .page-head .btn { padding-inline: 10px; font-size: var(--fs-ui); }
   html[data-style="lamplight"] .mtop { background: color-mix(in srgb, var(--room) 86%, transparent); border-bottom-color: var(--line); }
   html[data-style="lamplight"] .tabbar { background: var(--room); border-top-color: var(--line); }
   html[data-style="lamplight"] .tb { color: var(--text3); }
