@@ -16,6 +16,8 @@ import { TargetPicker } from "./controls.tsx";
 import { TextField } from "./fields.tsx";
 import { GameSection, type GameValues } from "./GameSection.tsx";
 import type { AddRequest, AddStatus } from "./store.ts";
+import "../../styles/drawer.css";
+import "../../styles/drawer-body.css";
 import "../../styles/editor.css";
 
 const STATUSES: { id: AddStatus; label: string; to: string; done: string }[] = [
