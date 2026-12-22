@@ -16,16 +16,19 @@ export function limited(now = Date.now()): boolean {
   return false;
 }
 export const resetTimeLimiter = () => void (hits.length = 0);
+/** Seconds until the next report is let through (for Retry-After). */
+const retryAfter = (now = Date.now()) => Math.max(1, Math.ceil((60_000 - (now - (hits[0] ?? now))) / 1000));
 
 const ReportBody = z
   .object({
     source: z.string().trim().min(1).max(80).openapi({ description: "The source's name (created the first time) or id, e.g. \"Prism\"." }),
-    kind: z.enum(TIME_KINDS).optional().openapi({ description: "Used only when the source is created: prism, playnite, mcserver or generic (default)." }),
+    kind: z.enum(TIME_KINDS).optional().openapi({ description: "Used only when the source is created: prism, heroic, lutris, playnite, mcserver or generic (default)." }),
     key: z.string().trim().min(1).max(200).openapi({ description: "What the time belongs to: an instance name, a game id, a player id." }),
     name: z.string().trim().max(200).optional().openapi({ description: "A readable name for the key." }),
     totalMin: z.number().int().min(0).max(60_000_000).optional().openapi({ description: "The key's lifetime play time in minutes. The first report only sets the baseline; later ones add the difference." }),
+    baselineMin: z.number().int().min(0).max(60_000_000).optional().openapi({ description: "With `totalMin`, for a key's first total only: what the total stood at before. 0 counts everything, such as a game first played since you set syncing up. Ignored once the key has a total." }),
     event: z.enum(["start", "stop"]).optional().openapi({ description: "A session started or stopped now (or at `at`). A stop adds the minutes since the start (at most 16 hours)." }),
-    at: z.iso.datetime({ offset: true }).optional().openapi({ description: "When the event happened (default now)." }),
+    at: z.iso.datetime({ offset: true }).optional().openapi({ description: "When the event happened, or with `totalMin` when the game was last played, so the time lands on that day (default now; a time in the future counts as now)." }),
   })
   .openapi("TimeReportBody");
 
@@ -69,15 +72,18 @@ export function registerTimeRoutes(app: OpenAPIHono<AppEnv>) {
       tags: [TAG],
       summary: "Report play time from a launcher or tracker",
       description:
-        "Send either `totalMin` (the key's lifetime play time; the first report is the baseline) or an `event` of start or stop. A key you haven't linked to a game yet is kept and shows in Settings, Time sources; its time is applied when you link it. " +
+        "Send either `totalMin` (the key's lifetime play time; the first report is the baseline, see `baselineMin`) or an `event` of start or stop. A key you haven't linked to a game yet is kept and shows in Settings, Time sources; its time is applied when you link it. " +
         "Linked time follows the Steam play time setting: an open run gets it, a backlog game is started or suggested. Limited to 60 reports a minute.",
       request: { body: { content: { "application/json": { schema: ReportBody } }, required: true } },
       responses: { 200: json(ReportResult), 429: { description: "Too many reports", content: { "application/json": { schema: errorResponses[400].content["application/json"].schema } } }, ...errorResponses },
     }),
     async (c) => {
-      if (limited()) return c.json(apiError("rate_limited", "Too many reports. The limit is 60 a minute."), 429);
+      if (limited()) {
+        c.header("retry-after", String(retryAfter()));
+        return c.json(apiError("rate_limited", "Too many reports. The limit is 60 a minute."), 429);
+      }
       const b = c.req.valid("json");
-      const r = await reportTime(c.get("deps").db, ctxOf(c as never), { source: b.source, key: b.key, ...(b.kind ? { kind: b.kind } : {}), name: b.name, totalMin: b.totalMin, event: b.event, at: b.at ? new Date(b.at) : undefined });
+      const r = await reportTime(c.get("deps").db, ctxOf(c as never), { source: b.source, key: b.key, ...(b.kind ? { kind: b.kind } : {}), name: b.name, totalMin: b.totalMin, baselineMin: b.baselineMin, event: b.event, at: b.at ? new Date(b.at) : undefined });
       return c.json(r, 200);
     },
   );

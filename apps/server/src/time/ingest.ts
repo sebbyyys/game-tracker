@@ -1,8 +1,9 @@
 /**
- * Third-party play time: Prism, Playnite, a Minecraft server, the in-app timer, or anything that can send an HTTP request.
+ * Third-party play time: Prism, Heroic, Lutris, Playnite, a Minecraft server, the in-app timer, or anything that can send an
+ * HTTP request.
  *
  * A source reports either a lifetime total for a key ("totalMin": the gain since the last report is the new play time; the
- * first report only sets the baseline) or a start/stop pair. A key is linked to a game by you; time reported before that is
+ * first report only sets the baseline, unless it says what the baseline was, "baselineMin") or a start/stop pair. A key is linked to a game by you; time reported before that is
  * kept (at most 50 day entries) and applied when you link it. Linked time goes through the same rules as Steam's
  * (applyGain): an open run gets it, a backlog game is started or suggested.
  */
@@ -15,7 +16,7 @@ import { ConflictError, NotFoundError, ValidationError } from "../services/error
 import { getSettings } from "../services/settings.ts";
 import { applyGain, type GainResult } from "./apply.ts";
 
-export const TIME_KINDS = ["prism", "playnite", "mcserver", "generic", "timer"] as const;
+export const TIME_KINDS = ["prism", "playnite", "heroic", "lutris", "mcserver", "generic", "timer"] as const;
 export type TimeKind = (typeof TIME_KINDS)[number];
 /** The longest a start/stop pair counts, in minutes. */
 export const MAX_SESSION_MIN = 16 * 60;
@@ -39,7 +40,10 @@ export interface ReportInput {
   key: string;
   name?: string | undefined;
   totalMin?: number | undefined;
+  /** What the total stood at before the key's first report (0 for a game first played since syncing began). */
+  baselineMin?: number | undefined;
   event?: "start" | "stop" | undefined;
+  /** When it happened: the end of the play, for a total. */
   at?: Date | undefined;
 }
 
@@ -53,7 +57,7 @@ export interface ReportResult {
   activityId: number | null;
 }
 
-const playSource = (kind: string): PlaySource => (kind === "prism" || kind === "playnite" || kind === "mcserver" || kind === "timer" ? kind : "generic");
+const playSource = (kind: string): PlaySource => ((TIME_KINDS as readonly string[]).includes(kind) ? (kind as PlaySource) : "generic");
 
 export function mergeDays(a: DayMinutes[], b: DayMinutes[]): DayMinutes[] {
   const by = new Map<string, number>();
@@ -153,8 +157,10 @@ export async function reportTime(db: Db, ctx: TimeCtx, input: ReportInput): Prom
       set.openSessionAt = null;
     } else if (input.totalMin !== undefined) {
       const total = input.totalMin;
-      if (link.lastTotalMin == null || total < link.lastTotalMin) outcome = "baseline";
-      else if (total > link.lastTotalMin) parts = splitPlayByDay(ctx.now, total - link.lastTotalMin, ctx.timeZone);
+      // baselineMin only stands in while the key has no total of its own.
+      const before = link.lastTotalMin ?? input.baselineMin ?? null;
+      if (before == null || total < before) outcome = "baseline";
+      else if (total > before) parts = splitPlayByDay(at, total - before, ctx.timeZone);
       set.lastTotalMin = total;
     }
     const delta = sum(parts);

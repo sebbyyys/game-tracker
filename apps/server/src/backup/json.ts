@@ -331,7 +331,7 @@ const wishItemRow = z.object({
 
 const timeSourceRow = z.object({
   id,
-  kind: z.enum(["prism", "playnite", "mcserver", "generic", "timer"]),
+  kind: z.enum(["prism", "playnite", "heroic", "lutris", "mcserver", "generic", "timer"]),
   name: z.string().trim().min(1),
   enabled: z.boolean(),
   config: z.record(z.string(), z.unknown()).default({}),

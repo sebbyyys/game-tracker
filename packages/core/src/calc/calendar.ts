@@ -6,10 +6,10 @@ import { addDays, daysBetween, isIsoDate } from "../dates.ts";
 export const CALENDAR_MAX_DAYS = 400;
 
 /** Where a play_sessions row came from: logged by hand, the Steam sync, or a third-party time source. */
-export const PLAY_SOURCES = ["manual", "steam", "prism", "playnite", "mcserver", "timer", "generic"] as const;
+export const PLAY_SOURCES = ["manual", "steam", "prism", "playnite", "heroic", "lutris", "mcserver", "timer", "generic"] as const;
 export type PlaySource = (typeof PLAY_SOURCES)[number];
 /** Words for the tag next to a day's time. */
-export const SOURCE_LABEL: Record<PlaySource, string> = { manual: "Logged", steam: "Steam", prism: "Prism", playnite: "Playnite", mcserver: "Minecraft server", timer: "Timer", generic: "Tracked" };
+export const SOURCE_LABEL: Record<PlaySource, string> = { manual: "Logged", steam: "Steam", prism: "Prism", playnite: "Playnite", heroic: "Heroic", lutris: "Lutris", mcserver: "Minecraft server", timer: "Timer", generic: "Tracked" };
 /** Rows a sync or tracker wrote (not typed in by you) can't be edited. */
 export const isAutoSource = (s: string): boolean => s !== "manual";
 
@@ -47,7 +47,7 @@ export interface PlayDayGame {
   minutes: number;
   steamMin: number;
   manualMin: number;
-  /** Time from third-party trackers (Prism, Playnite, a server, the timer). */
+  /** Time from third-party trackers (Prism, Heroic, Lutris, a server, the timer). */
   otherMin: number;
   /** The playthrough that has the most recent entry that day (where "Log time" goes). */
   playthroughId: number;

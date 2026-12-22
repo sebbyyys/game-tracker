@@ -176,6 +176,13 @@
       "when": 1797879208450,
       "tag": "0024_notify_kinds",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797950139000,
+      "tag": "0025_heroic_lutris",
+      "breakpoints": true
     }
   ]
 }
