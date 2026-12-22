@@ -163,6 +163,19 @@ for (const theme of ["dark", "light"] as const) {
       expect(lines.length).toBeGreaterThan(3);
       for (const l of lines) expect(l.ratio, `${l.sel} at ${width}`).toBeGreaterThanOrEqual(4.5);
     }
+    // Now playing puts the title over the same cover.
+    await onTheGo(page, "Second");
+    await page.request.put("api/settings", { headers: HEADERS, data: { playing: { pinnedGameId: g.id } } });
+    for (const [width, height] of [[1440, 900], [390, 844]] as const) {
+      await page.setViewportSize({ width, height });
+      await page.goto("playing");
+      await expect(page.locator(".hero-title")).toHaveText(g.title);
+      await page.waitForLoadState("networkidle");
+      await page.waitForTimeout(600);
+      const lines = await contrast(page, [".hero-title button"]);
+      expect(lines.length).toBeGreaterThan(0);
+      for (const l of lines) expect(l.ratio, `Now playing title at ${width}`).toBeGreaterThanOrEqual(4.5);
+    }
   });
 }
 

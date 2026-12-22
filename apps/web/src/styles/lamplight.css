@@ -187,3 +187,29 @@ html[data-style="lamplight"][data-theme="light"] .ach-row.on .ach-badge svg.i { 
   html[data-style="lamplight"] .cp-table .gl-bar .vsw { flex: 1 0 100%; margin: 0 0 8px var(--s-3); }
   html[data-style="lamplight"] .cp-table .gl-bar .vsw button { flex: 1; width: auto; }
 }
+
+/* Band titles are buttons, which the heading's ellipsis can't reach. */
+html[data-style="lamplight"] .pr-title button { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Now playing: the big art across the card, its title over the faded foot. */
+html[data-style="lamplight"] .hero { background: var(--np); }
+html[data-style="lamplight"] .hero-slide { grid-template-columns: minmax(0, 1fr) minmax(300px, 400px); row-gap: 0; align-items: start; }
+html[data-style="lamplight"] .hero-art { position: relative; grid-column: 1 / -1; height: clamp(180px, 21vw, 290px); margin-inline: calc(-1 * var(--s-4)); border-radius: 0; }
+/* The picture's own "hero" variant shares its class name with this card, so the card's box is taken off it again. */
+html[data-style="lamplight"] .hero-art .gart.hero { display: block; margin: 0; padding: 0; border: 0; }
+html[data-style="lamplight"] .hero-art .gart.hero img { object-position: 50% 30%; }
+html[data-style="lamplight"] .hero-art .gart.hero::before { background: linear-gradient(to bottom, transparent 38%, color-mix(in srgb, var(--np) 90%, transparent) 76%, var(--np) 97%); }
+html[data-style="lamplight"] .hero-body { position: relative; z-index: 1; margin-top: -56px; }
+html[data-style="lamplight"] .hero-title { font: 800 clamp(1.75rem, 3vw, 2.5rem)/1.1 var(--display); font-stretch: 118%; overflow-wrap: anywhere; }
+html[data-style="lamplight"] .hero-stats { justify-self: stretch; column-gap: 40px; }
+html[data-style="lamplight"] .hero-side { grid-column: 2; grid-template-columns: minmax(0, 1fr); padding: var(--s-4) 0 0 var(--s-6); border-left: 1px solid var(--np-line); border-top: 0; }
+@media (max-width: 1180px) {
+  html[data-style="lamplight"] .hero-slide { grid-template-columns: minmax(0, 1fr); }
+  html[data-style="lamplight"] .hero-side { grid-column: 1; margin-top: var(--s-4); padding-left: 0; border-left: 0; border-top: 1px solid var(--np-line); }
+}
+@media (max-width: 760px) {
+  html[data-style="lamplight"] .hero-slide { grid-template-columns: minmax(0, 1fr); }
+  html[data-style="lamplight"] .hero-art { height: 170px; margin-inline: calc(-1 * var(--s-3)); }
+  html[data-style="lamplight"] .hero-art .gart { width: 100% !important; }
+  html[data-style="lamplight"] .hero-body { margin-top: -40px; }
+}

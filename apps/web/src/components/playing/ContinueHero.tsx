@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronRight, Check, Clock, Pencil, Pin, Play } from "luci
 import { useRef, useState } from "react";
 import { useGameDrawer } from "../../router.tsx";
 import { setPinned, usePinned } from "../../lib/pin.ts";
+import { useStyle } from "../../lib/theme.ts";
 import { TimerButton } from "../time/TimerButton.tsx";
 import { LogTimeDialog } from "../actions/LogTimeDialog.tsx";
 import { MarkCompleteDialog } from "../actions/MarkCompleteDialog.tsx";
@@ -103,10 +104,12 @@ function Slide({ item, today, showLeft, dir, pinned, label }: { item: PlayingIte
   const [completing, setCompleting] = useState(false);
   const [logging, setLogging] = useState(false);
   const left = showLeft && !item.game.ongoing;
+  // Lamplight hangs the big art across the top of the card, with the title over its faded foot.
+  const lamp = useStyle() === "lamplight";
   return (
     <div className={`hero-slide${dir ? ` from-${dir}` : ""}`} role="group" aria-roledescription="slide" aria-label={`${r.title}, ${label}`} data-game-id={r.gameId}>
       <button type="button" className="hero-art" tabIndex={-1} aria-hidden="true" onClick={() => drawer.open(r.gameId)}>
-        <GameArt game={item.game} w={420} style={{ width: "100%" }} />
+        {lamp ? <GameArt game={item.game} variant="hero" /> : <GameArt game={item.game} w={420} style={{ width: "100%" }} />}
       </button>
       <div className="hero-body">
         <h2 className="hero-title">
