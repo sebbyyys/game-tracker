@@ -330,11 +330,11 @@ for (const size of PHONES)
       });
       await open(page, `./backlog?game=${g.id}`);
       const placeholder = page.locator(".drawer.dw .dw-tabs-sk");
-      await expect.poll(async () => (await placeholder.boundingBox())?.height).toBe(45);
+      await expect.poll(async () => (await placeholder.boundingBox())?.height).toBeCloseTo(45, 1);
       release();
       const { row } = drawerParts(page);
       await expect(row).toBeVisible();
-      expect((await box(row)).height).toBe(45);
+      expect((await box(row)).height).toBeCloseTo(45, 1); // boxes can be a hair off a whole pixel
     });
 
     test("the Wishlist's grouping rows line up with its title and search", async ({ page }) => {
