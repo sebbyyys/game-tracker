@@ -155,6 +155,8 @@
 .dw-recent li { display: grid; grid-template-columns: minmax(0, 1fr) auto 76px; align-items: center; gap: var(--s-3); min-height: 40px; border-top: 1px solid var(--line); }
 .dw-recent b { text-align: right; font-weight: 600; }
 .dw-more { margin-top: var(--s-2); }
+/* (`.sm` is also a small-table grid in design.css.) */
+.btn.dw-addnote { display: inline-flex; align-self: flex-start; }
 
 @media (max-width: 760px) {
   .dw-hero.has-art { min-height: 188px; }

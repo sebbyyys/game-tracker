@@ -23,6 +23,9 @@ describe("game menu", () => {
     expect(ids(buildGameMenu(g({ status: "playing" }), { pinned: null }))).toContain("complete");
     expect(ids(buildGameMenu(g({ status: "playing" }), { pinned: null }))).toContain("logtime");
     expect(ids(buildGameMenu(g({ status: "backlog" }), { pinned: null }))).not.toContain("logtime");
+    // Notes go on the run being played.
+    expect(ids(buildGameMenu(g({ status: "playing" }), { pinned: null }))).toContain("note");
+    expect(ids(buildGameMenu(g({ status: "completed" }), { pinned: null }))).not.toContain("note");
     expect(ids(buildGameMenu(g({ status: "playing" }), { pinned: null }))).not.toContain("start");
   });
   it("offers a timer for games you can play: start, stop for the running one, disabled while another runs", () => {

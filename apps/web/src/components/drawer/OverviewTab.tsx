@@ -1,4 +1,4 @@
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, StickyNote } from "lucide-react";
 import { useMemo } from "react";
 import { buildRuns, earlierScoredRuns, formatDuration, formatPercent, formatRatio, pluralize, runLength, SOURCE_LABEL, type Game } from "@gt/core";
 import { STATUS_HUE } from "../../lib/nav.ts";
@@ -21,7 +21,7 @@ const dash = <span className="dash">—</span>;
 const fmt = (m: number | null | undefined) => (m == null ? dash : formatDuration(m));
 
 /** `mid` is the window in the middle: two columns, with recent play history and achievements added. At the side nothing changes. */
-export function OverviewTab({ d, mid, onTab }: { d: DrawerData; mid: boolean; onTab: (tab: "history" | "achievements") => void }) {
+export function OverviewTab({ d, mid, onTab, onAddNote }: { d: DrawerData; mid: boolean; onTab: (tab: "history" | "achievements") => void; onAddNote: () => void }) {
   const settings = useSettings();
   const progress = useShowProgress();
   const { game, backlog, playing, completed } = d;
@@ -170,6 +170,11 @@ export function OverviewTab({ d, mid, onTab }: { d: DrawerData; mid: boolean; on
             {mid ? null : facts}
           </>
         )}
+        {status === "playing" && d.active ? (
+          <button type="button" className="btn sm dw-more dw-addnote" onClick={onAddNote}>
+            <Icon icon={StickyNote} /> Add note
+          </button>
+        ) : null}
         {status === "completed" && (
           <>
             <dl className="dw-keys">

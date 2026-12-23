@@ -6,11 +6,13 @@ import { useOpenGame } from "../../router.tsx";
  * "edit" opens the game drawer on its Edit tab at a section; "add" opens the Add game sheet.
  */
 export type EditorSection = "game" | "play" | "completion" | "prices" | "achievements" | "runs";
+/** A section of the editor, or "note": the Runs tab with the form for a new note open. */
+export type EditTarget = EditorSection | "note";
 export type AddStatus = "backlog" | "playing" | "completed" | "wishlist";
 
 interface EditIntent {
   gameId: number;
-  section: EditorSection;
+  section: EditTarget;
   n: number;
 }
 let edit: EditIntent | null = null;
@@ -26,7 +28,7 @@ const subscribe = (set: Set<() => void>) => (l: () => void) => {
 export function useEditGame() {
   const open = useOpenGame();
   return useCallback(
-    (gameId: number, section: EditorSection = "game") => {
+    (gameId: number, section: EditTarget = "game") => {
       edit = { gameId, section, n: ++editN };
       editListeners.forEach((l) => l());
       open(gameId);
