@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { Clock, Ellipsis, Pin, Play, RefreshCw } from "lucide-react";
 import { useEffect, useMemo, useState, type CSSProperties, type MouseEvent as ReactMouseEvent } from "react";
-import { buildRuns, formatDuration, pluralize, targetMinutes, yearOf } from "@gt/core";
+import { buildRuns, formatDuration, pluralize, runLength, targetMinutes, yearOf } from "@gt/core";
 import { hexToOklch } from "../../../lib/accent.ts";
 import { setPinned, usePinned } from "../../../lib/pin.ts";
 import { useGame, usePlaying, useSessions, useSettings, useStats } from "../../../lib/queries.ts";
@@ -13,6 +13,7 @@ import { GameSwitch, type SwitchView } from "../../dashboard/GameSwitch.tsx";
 import { steamSynced } from "../../dashboard/leftOff.ts";
 import { agoWords, lastWeek } from "../../dashboard/rhythm.ts";
 import { useGameSwitch } from "../../dashboard/useGameSwitch.ts";
+import { lastPlayedGame } from "../../playing/order.ts";
 import { isOngoing, useShowProgress, type PlayingItem } from "../../playing/parts.tsx";
 import { PlatformLabel } from "../../platforms/PlatformIcon.tsx";
 import { EmptyState, GameArt, Icon, Skel } from "../../ui.tsx";
@@ -73,6 +74,7 @@ function Card({ item, today }: { item: PlayingItem; today: string }) {
   ] as const)
     .flatMap(([label, min]) => (min != null && min > 0 && min <= target * 1.001 ? [{ label, at: Math.min(1, min / target) }] : []))
     .filter((m, i, all) => all.findIndex((o) => Math.abs(o.at - m.at) < 0.06) === i);
+  const length = runLength(pt, { ...g, hltbExtraMin: detail.data?.game.hltbExtraMin });
 
   const sessions = mine.data ?? [];
   const week = lastWeek(sessions, today);
@@ -108,8 +110,10 @@ function Card({ item, today }: { item: PlayingItem; today: string }) {
           <div><dt>Played</dt><dd className="num">{formatDuration(r.playedMin)}</dd><small>{r.playedSource === "steam" ? "from Steam" : "logged"}{r.totalMin > r.playedMin ? `, ${formatDuration(r.totalMin)} in all` : ""}</small></div>
           {pct !== null && r.hoursLeftMin != null ? (
             <div><dt>Left</dt><dd className="num">{formatDuration(r.hoursLeftMin)}</dd><small>{TARGET_WORD[pt.target] ?? pt.target}</small></div>
+          ) : ongoing || showProgress ? (
+            <div><dt>Target</dt><dd>{ongoing ? "Ongoing" : r.target}</dd><small>{ongoing ? "no end" : "no length known"}</small></div>
           ) : (
-            <div><dt>Target</dt><dd>{ongoing ? "Ongoing" : r.target}</dd><small>{ongoing ? "no end" : showProgress ? "no length known" : "time left is off"}</small></div>
+            <div><dt>To beat</dt><dd className="num">{length ? formatDuration(length.min) : "Not known"}</dd>{length ? <small>{length.of}</small> : null}</div>
           )}
           <div><dt>Last 7 days</dt><dd className="num">{week.count ? formatDuration(week.minutes) : "None"}</dd>{week.count ? <small>{pluralize(week.count, "day")}</small> : null}</div>
           {ach.length ? <div><dt>Achievements</dt><dd className="num">{unlocked} / {ach.length}</dd><small>{Math.round((unlocked / ach.length) * 100)}% unlocked</small></div> : null}
@@ -176,12 +180,14 @@ function SummaryLine({ today }: { today: string }) {
   const near = showProgress
     ? rows.filter((i) => !i.row.onHold && !isOngoing(i) && (i.row.hoursLeftMin ?? 0) > 0).sort((a, b) => a.row.hoursLeftMin! - b.row.hoursLeftMin!)[0]
     : undefined;
+  const recent = showProgress ? null : lastPlayedGame(rows, today);
   const t = stats.tiles;
   const s = summarise({
     year: yearOf(today),
     goal: stats.statsYear === yearOf(today) ? stats.goal.goal : 0,
     done: stats.statsYear === yearOf(today) ? stats.goal.done : 0,
     closest: near ? { id: near.row.gameId, title: near.row.title, leftMin: near.row.hoursLeftMin! } : null,
+    recent,
     playing: rows.length,
     backlog: t.ownedBacklog.value,
     total: t.backlog.value + t.completedAllTime.value,

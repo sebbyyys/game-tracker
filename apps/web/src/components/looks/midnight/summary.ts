@@ -8,6 +8,8 @@ export interface SummaryInput {
   done: number;
   /** The game on the go that is nearest its end, when there is one worth naming. */
   closest: { id: number; title: string; leftMin: number } | null;
+  /** The game last played, named instead when progress towards game length is off. */
+  recent?: { id: number; title: string } | null;
   playing: number;
   backlog: number;
   /** Every game the app knows: owned, finished and wished for. */
@@ -21,7 +23,7 @@ export interface Summary {
   after: string;
 }
 
-export function summarise({ year, goal, done, closest, playing, backlog, total }: SummaryInput): Summary {
+export function summarise({ year, goal, done, closest, recent, playing, backlog, total }: SummaryInput): Summary {
   const plain = (before: string): Summary => ({ before, game: null, after: "" });
   if (total === 0 && playing === 0) return plain("Nothing here yet. Add your first game to get started.");
   const lead =
@@ -36,6 +38,7 @@ export function summarise({ year, goal, done, closest, playing, backlog, total }
     const after = ` is ${formatDuration(closest.leftMin)} from the end.`;
     return { before: lead ? `${lead}, and ` : "", game: { id: closest.id, title: closest.title }, after };
   }
+  if (recent) return { before: lead ? `${lead}, and you last played ` : "You last played ", game: recent, after: "." };
   if (lead) return plain(`${lead}.`);
   if (playing > 0) return plain(`${pluralize(playing, "game")} on the go.`);
   return plain(backlog > 0 ? `Nothing on the go, and ${pluralize(backlog, "game")} waiting in your backlog.` : "Nothing on the go.");

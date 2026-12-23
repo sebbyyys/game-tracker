@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { CalendarDays, Pin, Play, Trophy } from "lucide-react";
 import { useMemo } from "react";
-import { formatDuration, formatNumber, pluralize } from "@gt/core";
+import { formatDuration, formatNumber, pluralize, runLength } from "@gt/core";
 import { useEnrich, useGame, usePlaying, useSessions, useStats } from "../../lib/queries.ts";
 import { dashboardClear } from "../../lib/forecast.ts";
 import { setPinned, usePinCleanup, usePinned } from "../../lib/pin.ts";
@@ -97,6 +97,7 @@ export function ContinuePanel({ today: fallbackToday }: { today: string }) {
   const g = main.game;
   const ongoing = isOngoing(main);
   const progressOn = showProgress && !ongoing;
+  const length = runLength(main.playthrough, { ...g, hltbExtraMin: detail.data?.game.hltbExtraMin });
   const pct = Math.round((r.progress ?? 0) * 100);
   const mine = (sessions.data ?? []).filter((s) => s.gameId === gameId);
   const week = lastWeek(mine, today);
@@ -109,7 +110,9 @@ export function ContinuePanel({ today: fallbackToday }: { today: string }) {
     { label: "Game time", value: dur(r.playedMin), note: `${r.playedSource === "steam" ? "from Steam" : "logged"}${r.totalMin > r.playedMin ? `, ${dur(r.totalMin)} total` : ""}` },
     progressOn
       ? { label: "Progress", value: `${pct}%`, note: r.hoursLeftMin == null ? "no target" : `${dur(r.hoursLeftMin)} left` }
-      : { label: "Target", value: ongoing ? "Ongoing" : r.target, note: ongoing ? "no end" : "time left is off" },
+      : ongoing
+        ? { label: "Target", value: "Ongoing", note: "no end" }
+        : { label: "To beat", value: length ? dur(length.min) : "Not known", note: length?.of },
     r.lastPlayedOn
       ? { label: "Last played", value: agoWords(r.lastPlayedOn, today), note: lastDayMin > 0 ? `${dur(lastDayMin)} that day` : dayMonth(r.lastPlayedOn) }
       : { label: "Last played", value: "Not yet" },

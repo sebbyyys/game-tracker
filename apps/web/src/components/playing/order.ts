@@ -107,6 +107,12 @@ export function withSteamPlayed<T extends { game: { steamLastPlayedOn: string | 
   return { ...item, row: { ...item.row, lastPlayedOn: steam, daysSincePlayed: daysBetween(steam, today) } };
 }
 
+/** The most recently played game that isn't on hold, for the heading sentences; null when none has been played. */
+export function lastPlayedGame(items: readonly PlayingItem[], today: string): { id: number; title: string } | null {
+  const best = continuePick(items.map((i) => withSteamPlayed(i, today)).filter((i) => !i.row.onHold && i.row.lastPlayedOn));
+  return best ? { id: best.row.gameId, title: best.row.title } : null;
+}
+
 /** The game the hero shows: the pinned one when it is still on the go, else the most recently played. */
 export function pickHero(items: readonly PlayingItem[], pinned: number | null, today: string): PlayingItem | undefined {
   const all = items.map((i) => withSteamPlayed(i, today));

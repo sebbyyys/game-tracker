@@ -14,19 +14,32 @@ export interface GameLengths {
   full?: number | null;
 }
 
-/** "About 14h 25m to beat": the main story, else with extras, else 100%. Null when no length is known. */
-export function lengthText({ main, extra, full }: GameLengths): string | null {
-  if (main) return `About ${formatDuration(main)} to beat`;
-  if (extra) return `About ${formatDuration(extra)} with extras`;
-  if (full) return `About ${formatDuration(full)} for 100%`;
+export interface GameLength {
+  min: number;
+  /** Which of How Long to Beat's times this is. */
+  of: "main story" | "with extras" | "100%";
+}
+
+/** The one length to show for a game: the main story, else with extras, else 100%. Null when none is known. */
+export function gameLength({ main, extra, full }: GameLengths): GameLength | null {
+  if (main) return { min: main, of: "main story" };
+  if (extra) return { min: extra, of: "with extras" };
+  if (full) return { min: full, of: "100%" };
   return null;
+}
+
+/** "About 14h 25m to beat". */
+export function lengthText(lengths: GameLengths): string | null {
+  const l = gameLength(lengths);
+  if (!l) return null;
+  return `About ${formatDuration(l.min)} ${l.of === "main story" ? "to beat" : l.of === "100%" ? "for 100%" : "with extras"}`;
 }
 
 type RunTimes = Partial<Pick<Playthrough, "hltbMainMin" | "hltbExtraMin" | "hltb100Min">>;
 type GameTimes = Pick<Game, "hltbMainMin" | "hltb100Min" | "ongoing"> & { hltbExtraMin?: number | null };
 
+const runTimes = (pt: RunTimes, game: GameTimes): GameLengths => ({ main: pt.hltbMainMin ?? game.hltbMainMin, extra: pt.hltbExtraMin ?? game.hltbExtraMin, full: pt.hltb100Min ?? game.hltb100Min });
+
 /** The length of the game a run is playing (the run's own times first). Null for ongoing games, which have no end. */
-export function runLengthText(pt: RunTimes, game: GameTimes): string | null {
-  if (game.ongoing) return null;
-  return lengthText({ main: pt.hltbMainMin ?? game.hltbMainMin, extra: pt.hltbExtraMin ?? game.hltbExtraMin, full: pt.hltb100Min ?? game.hltb100Min });
-}
+export const runLength = (pt: RunTimes, game: GameTimes): GameLength | null => (game.ongoing ? null : gameLength(runTimes(pt, game)));
+export const runLengthText = (pt: RunTimes, game: GameTimes): string | null => (game.ongoing ? null : lengthText(runTimes(pt, game)));

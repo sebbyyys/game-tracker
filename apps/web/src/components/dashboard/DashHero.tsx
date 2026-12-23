@@ -1,14 +1,14 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowDown, ArrowUp, Clock, ExternalLink, Trophy } from "lucide-react";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
-import { addDays, buildRuns, formatDuration, pluralize, targetMinutes, weekSummary } from "@gt/core";
+import { addDays, buildRuns, formatDuration, pluralize, runLengthText, targetMinutes, weekSummary } from "@gt/core";
 import { useAchievements, useGame, useGameIndex, usePlaying, useSessions, useStats } from "../../lib/queries.ts";
 import { usePinned } from "../../lib/pin.ts";
 import { useGameDrawer } from "../../router.tsx";
 import { LogTimeDialog } from "../actions/LogTimeDialog.tsx";
 import { RunRing } from "../drawer/RunsTab.tsx";
 import { pickHero } from "../playing/order.ts";
-import type { PlayingItem } from "../playing/parts.tsx";
+import { useShowProgress, type PlayingItem } from "../playing/parts.tsx";
 import { TimerButton } from "../time/TimerButton.tsx";
 import { sampleMood, type Mood } from "../wrapped/mood.ts";
 import { EmptyState, GameArt, Icon, Skel } from "../ui.tsx";
@@ -47,7 +47,10 @@ function Hero({ item, today }: { item: PlayingItem; today: string }) {
   }, [g]);
   const run = useMemo(() => (detail.data ? buildRuns(detail.data.game, detail.data.playthroughs, detail.data.completions).find((x) => x.playthroughId === pt.id) : undefined), [detail.data, pt.id]);
   const target = detail.data ? targetMinutes(pt, detail.data.game) : r.targetMin;
-  const frac = target && target > 0 ? r.playedMin / target : null;
+  const showProgress = useShowProgress();
+  const frac = showProgress && target && target > 0 ? r.playedMin / target : null;
+  // With progress off there is no ring: the time played and the game's length are said instead.
+  const totals = showProgress ? null : [`${formatDuration(r.playedMin)} played`, runLengthText(pt, detail.data ? detail.data.game : g)].filter(Boolean).join(" · ");
   const lastDayMin = r.lastPlayedOn ? (mine.data ?? []).filter((s) => s.playedOn === r.lastPlayedOn).reduce((a, s) => a + s.minutes, 0) : 0;
   const last = r.lastPlayedOn ? `Last played ${agoWords(r.lastPlayedOn, today).toLowerCase()}${lastDayMin > 0 ? ` · ${formatDuration(lastDayMin)}` : ""}` : "Not played yet";
   const style = mood ? ({ "--mood": mood.mood, "--deep": mood.deep } as CSSProperties) : undefined;
@@ -58,6 +61,7 @@ function Hero({ item, today }: { item: PlayingItem; today: string }) {
         <p className="dh-kicker">{run?.label ?? pt.name ?? "Current run"}</p>
         <h2 className="dh-title"><button type="button" onClick={() => drawer.open(r.gameId)}>{r.title}</button></h2>
         <p className="dh-last">{last}</p>
+        {totals ? <p className="dh-last">{totals}</p> : null}
         <div className="dh-acts">
           <button type="button" className="btn primary" onClick={() => setLogging(true)}><Icon icon={Clock} /> Log time</button>
           <TimerButton gameId={r.gameId} title={r.title} />
