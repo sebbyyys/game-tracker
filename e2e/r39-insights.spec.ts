@@ -54,6 +54,13 @@ const heading = (page: Page, name: string) => page.locator(".home h2", { hasText
 const backCard = (page: Page) => page.locator(".home section.lookback");
 const ageCard = (page: Page) => page.locator(".home .chart-card", { has: page.getByRole("heading", { name: "Backlog age" }) });
 const genreCard = (page: Page) => page.locator(".home .chart-card", { has: page.getByRole("heading", { name: "Genres", exact: true }) });
+/** Esc works once the game's panel is open and has loaded; the address changes a moment before that. */
+async function closeDrawer(page: Page) {
+  const panel = page.locator(".dw-root:not(.dw-ghost)").getByRole("dialog");
+  await expect(panel.getByRole("tablist", { name: "Game details" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+}
 const sideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
 const BUCKETS = ["Under 3 months", "3–6 months", "6–12 months", "1–2 years", "2–5 years", "Over 5 years"];
@@ -127,7 +134,7 @@ test("Looking back and Backlog age read the instance's games and open them", asy
   expect(titles.indexOf("Backlog age")).toBeGreaterThan(titles.indexOf("Backlog breakdown"));
   await row.click();
   await expect(page).toHaveURL(new RegExp(`game=${finished}\\b`));
-  await page.keyboard.press("Escape");
+  await closeDrawer(page);
 
   const card = ageCard(page);
   await expect(card).toContainText("Waiting longest");
@@ -137,7 +144,7 @@ test("Looking back and Backlog age read the instance's games and open them", asy
   await expect(card.getByRole("cell", { name: "Over 5 years" })).toBeVisible();
   await card.getByRole("button", { name: AGED }).click();
   await expect(page).toHaveURL(new RegExp(`game=${aged}\\b`));
-  await page.keyboard.press("Escape");
+  await closeDrawer(page);
 
   // The finished game's genre came through the real request: one owned, started and finished.
   const genres = genreCard(page);
@@ -241,7 +248,7 @@ test("the week in one sentence, and its names open the game", async ({ page }) =
   await expect(line).toHaveText(`You've played ${time}${days > 1 ? ` over ${days} days` : ""} this week, mostly ${AGED}, and finished ${FINISHED}.`);
   await line.getByRole("button", { name: AGED }).click();
   await expect(page).toHaveURL(new RegExp(`game=${aged}\\b`));
-  await page.keyboard.press("Escape");
+  await closeDrawer(page);
 
   week = { sessions: [session(aged, AGED, -5, 370)], finishes: [] };
   await page.reload();
@@ -315,7 +322,11 @@ for (const style of LOOKS)
         if (width < 700) expect(b.height).toBeGreaterThanOrEqual(44);
       }
       // A row of its own: above the buttons on a phone, under them on a wider screen.
-      const actions = (await page.getByRole("button", { name: "Edit dashboard" }).boundingBox())!;
-      if (width < 700) expect(box.y + box.height).toBeLessThanOrEqual(actions.y + 1);
-      else expect(box.y).toBeGreaterThanOrEqual(actions.y + actions.height - 1);
+      // Both are measured at the same moment: the page may still be scrolling.
+      const edit = await page.getByRole("button", { name: "Edit dashboard" }).elementHandle();
+      const gap = await line.evaluate((l, [e, phone]) => {
+        const [a, b] = [l.getBoundingClientRect(), (e as Element).getBoundingClientRect()];
+        return phone ? b.top - a.bottom : a.top - b.bottom;
+      }, [edit, width < 700] as const);
+      expect(gap).toBeGreaterThanOrEqual(-1);
     });

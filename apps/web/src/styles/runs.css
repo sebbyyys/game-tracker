@@ -121,7 +121,7 @@
 .rn-jr-d { color: var(--text3); font-size: var(--fs-xs); }
 /* Edit and Delete sit at the end of the first line, whatever that line holds. */
 .rn-jr-act { grid-row: 1; grid-column: -2; display: flex; gap: var(--s-1); }
-.rn-jr:not(.area) li p { grid-row: 2; }
+.rn-jr:not(.area) li p { grid-row: 2; padding-bottom: var(--s-2); }
 /* Area entries are short: one line each. */
 .rn-jr.area li { grid-template-columns: 6.5em minmax(0, 1fr) auto; }
 .rn-jr.area li p { grid-column: auto; }
