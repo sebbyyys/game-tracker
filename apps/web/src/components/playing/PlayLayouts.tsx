@@ -74,7 +74,7 @@ function ListRow({ item, props, focusMe, clearFocus }: { item: PlayingItem; prop
             <span className="pl-meta">{joinMeta([genreYear(f), metaLine(r, props.today, showProgress)])}</span>
             {showProgress ? <Bar title={r.title} frac={r.progress ?? 0} pct={pct(item)} enter={props.enter} plain /> : null}
             <span className="pl-line">
-              {showProgress ? ofLine(r) : `${ofLine(r, false)}, last played ${lastPlayedText(r, props.today)}${length ? `, ${length.replace(/^A/, "a")}` : ""}`}
+              {showProgress ? ofLine(r) : `${ofLine(r, false)}${r.lastPlayedOn ? `, last played ${lastPlayedText(r, props.today)}` : ""}${length ? `, ${length.replace(/^A/, "a")}` : ""}`}
               <Note item={item} />
             </span>
           </span>
@@ -294,7 +294,7 @@ function Card({ item, props, open }: { item: PlayingItem; props: LayoutProps; op
             </span>
             <span className="pc-facts">
               {f.ach ? <span>{f.ach.done} of {f.ach.total} achievements</span> : null}
-              <span>Last played {lastPlayedText(r, props.today)}</span>
+              <span>{r.lastPlayedOn ? `Last played ${lastPlayedText(r, props.today)}` : "Not played yet"}</span>
               {length ? <span>{length}</span> : null}
             </span>
           </button>
