@@ -29,6 +29,19 @@ describe("the hero's sentence", () => {
   });
 });
 
+describe("with progress towards game length off", () => {
+  it("says how long the game is, never how far in you are", () => {
+    const said = heroFacts({ ...base, targetMin: null, length: "About 15h 00m to beat", evening: 60, unlocked: 1, achievements: 4 });
+    expect(said).toBe("Last played today. About 15h 00m to beat. 1 of 4 achievements.");
+    expect(said).not.toMatch(/left|to the end|past|%/);
+  });
+  it("uses the goal and the game last played", () => {
+    const recent = { id: 2, title: "Outer Wilds" };
+    expect(verdict({ done: 13, goal: 14, year: 2026, near: null, recent })).toEqual({ before: "One more finished game makes your 14 for 2026, and you last played ", game: recent, after: "." });
+    expect(verdict({ done: 14, goal: 14, year: 2026, near: null, recent }).before).toBe("You've finished 14 games in 2026, so your goal of 14 is done. You last played ");
+  });
+});
+
 describe("the verdict", () => {
   const near = { id: 3, title: "Nightreign", left: 210 };
   it("names the closest game", () => {
