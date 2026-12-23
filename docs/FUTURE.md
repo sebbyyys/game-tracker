@@ -10,9 +10,7 @@ Ideas parked for later. Sizes: S (under an hour), M (a few hours), L (a day or m
 - Wrapped per run: replays this year, longest run, most-shelved game (M)
 - Wrapped against your own past years (M)
 - New releases or older games: how this year's play time splits by release year (S)
-- On this day: what you were playing or finished a year ago or more (S)
 - Usual range: the last 90 days against what is normal for you, as a band on the monthly charts (M)
-- Backlog age: how long games have waited, and which have waited longest. "Added on" dates can now come from Steam (S)
 - Genre spread: which genres you own, play and finish (S)
 
 ## Achievements
@@ -40,7 +38,6 @@ Ideas parked for later. Sizes: S (under an hour), M (a few hours), L (a day or m
 
 ## Look and feel
 - Now playing tinted by each game's own art in Classic and Midnight; Lamplight and Handheld already do it (M)
-- One plain sentence at the top of the dashboard that sums up the week (S)
 - Counts beside each filter choice, and "Clear filters" on every empty result (S)
 - Undo messages that name the value they bring back (S)
 - Warmer off-white light mode, and a higher-contrast option (M)
