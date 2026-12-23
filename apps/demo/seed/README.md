@@ -6,7 +6,7 @@ a real user's data.
 
 Contents: 21 owned backlog games, 12 wishlist games (`owned: false`, 2 with 2027 release dates),
 5 now playing, 22 completions of 21 games (over 2025 and 2026; Hades was finished twice, so two runs can be
-compared), 82 achievements over 10 games, 4 lookup items.
+compared), 82 achievements over 10 games, run notes and area history on Silksong and Hades, 4 lookup items.
 It validates against `seedFileSchema` (`packages/core/src/import/seed.ts`).
 
 Every date is shifted so that 2026-12-15 becomes the day of the visit. Play sessions and two unlocks fall on that

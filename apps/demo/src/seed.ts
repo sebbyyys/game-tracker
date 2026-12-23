@@ -1,7 +1,7 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { DEFAULT_SETTINGS, planSeedImport, todayIn, type Settings } from "@gt/core/server";
 import type { Db } from "../../server/src/db/client.ts";
-import { achievements, activity, completions, gamePrices, games, meta, playSessions, playthroughs, pricePoints, settings } from "../../server/src/db/schema.ts";
+import { achievements, activity, completions, gamePrices, games, meta, playSessions, playthroughs, pricePoints, runNotes, settings } from "../../server/src/db/schema.ts";
 import { applyImportPlan } from "../../server/src/import/write.ts";
 import { COVER_ENTRIES } from "./covers-manifest.ts";
 
@@ -38,6 +38,8 @@ export interface DemoExtras {
   goingFor?: string[];
   /** Play sessions as [day, minutes]; a finished game gets a closed playthrough per completion to hold them. */
   sessions?: [string, number][];
+  /** Run notes and Area history as [day, kind, text], on the same runs as the sessions of those days. */
+  journal?: [string, "note" | "area", string][];
 }
 
 /** Art columns for a game with a bundled cover; artVersion is its 1-based position in the manifest (see covers.ts). */
@@ -77,18 +79,23 @@ async function activePlaythrough(db: Db, gameId: number): Promise<number | null>
   return pt?.id ?? null;
 }
 
-const addSessions = (db: Db, playthroughId: number, sessions: [string, number][]) => db.insert(playSessions).values(sessions.map(([playedOn, minutes]) => ({ playthroughId, playedOn, minutes })));
+/** One run's share of a game's sessions and journal. */
+async function fillRun(db: Db, playthroughId: number, sessions: [string, number][], journal: NonNullable<DemoExtras["journal"]>): Promise<void> {
+  await db.insert(playSessions).values(sessions.map(([playedOn, minutes]) => ({ playthroughId, playedOn, minutes })));
+  if (journal.length) await db.insert(runNotes).values(journal.map(([notedOn, kind, text]) => ({ playthroughId, notedOn, kind, text })));
+}
 
 /**
- * A closed run behind each of a game's completions, so its sessions have somewhere to live: a run takes those after the
+ * A closed run behind each of a game's completions, so its sessions have somewhere to live: a run takes those (and the notes) after the
  * completion before it, up to its own (the latest takes the rest). A replay starts with the earlier runs on its clock.
  */
-async function finishedRuns(db: Db, gameId: number, sessions: [string, number][]): Promise<void> {
+async function finishedRuns(db: Db, gameId: number, sessions: [string, number][], journal: NonNullable<DemoExtras["journal"]>): Promise<void> {
   const done = (await db.select().from(completions).where(eq(completions.gameId, gameId))).sort((a, b) => a.completedOn.localeCompare(b.completedOn));
   let after = "";
   let clockStartMin = 0;
   for (const [i, c] of done.entries()) {
-    const mine = sessions.filter(([day]) => day > after && (i === done.length - 1 || day <= c.completedOn));
+    const inRun = ([day]: [string, ...unknown[]]) => day > after && (i === done.length - 1 || day <= c.completedOn);
+    const mine = sessions.filter(inRun);
     const playedMin = clockStartMin + (c.playedMin ?? 0);
     if (mine.length) {
       const [pt] = await db
@@ -96,7 +103,7 @@ async function finishedRuns(db: Db, gameId: number, sessions: [string, number][]
         .values({ gameId, active: false, startedOn: c.startedOn, clockStartMin, playedMin, lastPlayedOn: mine.map(([day]) => day).sort().at(-1)! })
         .returning({ id: playthroughs.id });
       await db.update(completions).set({ playthroughId: pt!.id }).where(eq(completions.id, c.id));
-      await addSessions(db, pt!.id, mine);
+      await fillRun(db, pt!.id, mine, journal.filter(inRun));
     }
     after = c.completedOn;
     clockStartMin = playedMin;
@@ -197,8 +204,8 @@ async function seedAll(db: Db, tz: string): Promise<void> {
     }
     if (!x.sessions?.length) continue;
     const active = await activePlaythrough(db, gameId);
-    if (active !== null) await addSessions(db, active, x.sessions);
-    else await finishedRuns(db, gameId, x.sessions);
+    if (active !== null) await fillRun(db, active, x.sessions, x.journal ?? []);
+    else await finishedRuns(db, gameId, x.sessions, x.journal ?? []);
   }
 
   // Any non-empty address makes the app ask for an icon; the demo then serves its own drawing (covers.ts), never this.
