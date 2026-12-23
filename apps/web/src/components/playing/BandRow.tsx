@@ -1,4 +1,4 @@
-import { AlertCircle, Check, CircleX, MoreHorizontal, Pause, Pencil } from "lucide-react";
+import { AlertCircle, Check, MoreHorizontal, Pencil } from "lucide-react";
 import { useState } from "react";
 import { formatDuration, runLengthText } from "@gt/core";
 import { ago } from "../../lib/dates.ts";
@@ -12,6 +12,7 @@ import { withSteamPlayed } from "./order.ts";
 import { Bar, Pct, quietNote, TimeLeft, useShowProgress, type PlayingItem } from "./parts.tsx";
 import "../../styles/band.css";
 import { joinMeta, PlatformLabel } from "../platforms/PlatformIcon.tsx";
+import { DropIcon, PauseIcon } from "../icons/OwnIcon.tsx";
 
 /**
  * One game on the go in the dashboard's Now playing band: a single slim row with small art, title and target,
@@ -80,10 +81,10 @@ export function BandRow({ item: raw, today, enter = false }: { item: PlayingItem
             <Icon icon={Pencil} /> Edit details
           </MenuOpt>
           <MenuOpt onSelect={() => { setMenuOpen(false); void run(() => actions.endRun(r.gameId, "shelved"), `${r.title} shelved. Start it again to continue the run.`); }}>
-            <Icon icon={Pause} /> Shelve run
+            <Icon icon={PauseIcon} /> Shelve run
           </MenuOpt>
           <MenuOpt onSelect={() => { setMenuOpen(false); void run(() => actions.endRun(r.gameId, "dropped"), `${r.title} dropped. Start it again to continue the run.`); }}>
-            <Icon icon={CircleX} /> Drop run
+            <Icon icon={DropIcon} /> Drop run
           </MenuOpt>
           <MenuOpt onSelect={() => { setMenuOpen(false); void run(() => actions.toBacklog(r.gameId), `${r.title} moved back to the backlog.`); }}>
             Move back to backlog

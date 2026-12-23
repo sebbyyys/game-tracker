@@ -1,4 +1,4 @@
-import { BadgeCheck, BellOff, BellRing, ExternalLink, Eraser, LineChart, Pencil, RefreshCw, Trash2, Info } from "lucide-react";
+import { BadgeCheck, BellOff, ExternalLink, Eraser, LineChart, Pencil, RefreshCw, Trash2, Info } from "lucide-react";
 import { actions, useRunAction } from "../../lib/actions.ts";
 import { api, type Mutation } from "../../lib/api.ts";
 import type { Game } from "../../lib/types.ts";
@@ -7,6 +7,7 @@ import { Icon } from "../ui.tsx";
 import { ggDealsUrl } from "./links.ts";
 import { formatMinor, safeStoreUrl } from "./price.ts";
 import { setOverride, setTarget, type WishlistItem } from "./queries.ts";
+import { AlertIcon } from "../icons/OwnIcon.tsx";
 
 /** What the shared actions menu is open for: a game, and the button it hangs from. */
 export interface RowPop {
@@ -78,7 +79,7 @@ export function RowMenu({
         <Icon icon={BadgeCheck} /> Mark as bought
       </MenuOpt>
       <MenuOpt onSelect={act(() => onAlert(item))}>
-        <Icon icon={BellRing} /> {item.priceTargetMinor != null ? "Change price alert" : "Set price alert"}
+        <Icon icon={AlertIcon} /> {item.priceTargetMinor != null ? "Change price alert" : "Set price alert"}
       </MenuOpt>
       {item.priceTargetMinor != null ? (
         <MenuOpt onSelect={act(() => void run(() => setTarget(item.id, null), `Cleared the price alert for ${item.title}.`))}>

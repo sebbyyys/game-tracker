@@ -1,4 +1,4 @@
-import { AppWindow, CircleCheck, CircleX, MoreHorizontal, PanelRight, Pause, Pencil, Play, Plus, RotateCcw, Timer, Trash2, Undo2 } from "lucide-react";
+import { AppWindow, MoreHorizontal, PanelRight, Pencil, Plus, Trash2, Undo2 } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ComponentType, type KeyboardEvent } from "react";
 import { ApiError } from "../../lib/api.ts";
 import { actions, useRunAction } from "../../lib/actions.ts";
@@ -26,6 +26,7 @@ import type { DrawerData } from "./shared.tsx";
 import { CloseBtn, DrawerSkeleton } from "./Skeleton.tsx";
 import { PlatformLabel } from "../platforms/PlatformIcon.tsx";
 import { TimerButton } from "../time/TimerButton.tsx";
+import { AgainIcon, CompletedIcon, DropIcon, PauseIcon, StartIcon, TimeIcon } from "../icons/OwnIcon.tsx";
 
 type TabProps = { d: DrawerData };
 // Everything but Overview loads on demand, so opening a game only pays for the tab you look at.
@@ -283,7 +284,7 @@ function Actions({ d, onClose, onEdit }: { d: DrawerData; onClose: () => void; o
     <div className={phone ? "dw-actions dw-bar" : "dw-actions"}>
       {g.status === "backlog" ? (
         <button className="btn primary" onClick={() => setDlg("start")}>
-          <Icon icon={Play} />
+          <Icon icon={StartIcon} small />
           Start playing
         </button>
       ) : null}
@@ -292,7 +293,7 @@ function Actions({ d, onClose, onEdit }: { d: DrawerData; onClose: () => void; o
       {g.status === "playing" && play ? (
         <>
           <button className="btn primary" onClick={() => setDlg("complete")}>
-            <Icon icon={CircleCheck} />
+            <Icon icon={CompletedIcon} small />
             Mark complete
           </button>
           {phone ? logButton("log") : <AddTime playthroughId={play.id} title={g.title} compact />}
@@ -300,7 +301,7 @@ function Actions({ d, onClose, onEdit }: { d: DrawerData; onClose: () => void; o
       ) : null}
       {g.status === "completed" ? (
         <button className="btn primary" onClick={() => setDlg("start")}>
-          <Icon icon={RotateCcw} />
+          <Icon icon={AgainIcon} small />
           Play again
         </button>
       ) : null}
@@ -324,7 +325,7 @@ function Actions({ d, onClose, onEdit }: { d: DrawerData; onClose: () => void; o
               void start(g.id, g.title);
             }}
           >
-            <Icon icon={Timer} /> Start timer
+            <Icon icon={TimeIcon} /> Start timer
           </MenuOpt>
         ) : null}
         {g.status === "playing" && play ? (
@@ -343,7 +344,7 @@ function Actions({ d, onClose, onEdit }: { d: DrawerData; onClose: () => void; o
                 void run(() => actions.endRun(g.id, "shelved"), `${g.title} shelved. Start it again to continue the run.`);
               }}
             >
-              <Icon icon={Pause} /> Shelve run
+              <Icon icon={PauseIcon} /> Shelve run
             </MenuOpt>
             <MenuOpt
               onSelect={() => {
@@ -351,7 +352,7 @@ function Actions({ d, onClose, onEdit }: { d: DrawerData; onClose: () => void; o
                 void run(() => actions.endRun(g.id, "dropped"), `${g.title} dropped. Start it again to continue the run.`);
               }}
             >
-              <Icon icon={CircleX} /> Drop run
+              <Icon icon={DropIcon} /> Drop run
             </MenuOpt>
           </>
         ) : null}

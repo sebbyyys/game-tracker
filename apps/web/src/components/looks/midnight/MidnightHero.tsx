@@ -1,4 +1,4 @@
-import { Clock, Ellipsis, Pin, Play, RefreshCw } from "lucide-react";
+import { Ellipsis, RefreshCw } from "lucide-react";
 import { useEffect, useMemo, useState, type CSSProperties, type MouseEvent as ReactMouseEvent } from "react";
 import { buildRuns, formatDuration, pluralize, runLength, targetMinutes, yearOf } from "@gt/core";
 import { hexToOklch } from "../../../lib/accent.ts";
@@ -20,6 +20,7 @@ import { relativeTime } from "../../wishlist/price.ts";
 import { sampleMood } from "../../wrapped/mood.ts";
 import { summarise } from "./summary.ts";
 import { NextGameLink } from "../../playing/NothingOn.tsx";
+import { PinIcon, StartIcon, TimeIcon } from "../../icons/OwnIcon.tsx";
 import "./hero.css";
 
 const dayMonth = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
@@ -135,11 +136,11 @@ function Card({ item, today }: { item: PlayingItem; today: string }) {
           {synced ? (
             <p className="mh-synced"><Icon icon={RefreshCw} size={14} /> Synced from Steam</p>
           ) : (
-            <button type="button" className="btn mh-log" onClick={() => setLogging(true)}><Icon icon={Clock} /> Log time</button>
+            <button type="button" className="btn mh-log" onClick={() => setLogging(true)}><Icon icon={TimeIcon} small /> Log time</button>
           )}
-          {g.steamAppId ? <a className="btn mh-alt" href={`steam://run/${g.steamAppId}`}><Icon icon={Play} /> Play on Steam</a> : null}
+          {g.steamAppId ? <a className="btn mh-alt" href={`steam://run/${g.steamAppId}`}><Icon icon={StartIcon} small /> Play on Steam</a> : null}
           <button type="button" className="btn mh-alt" onClick={open}>Open game</button>
-          <button type="button" className="mh-ico hero-pin" aria-pressed={pinned} aria-label="Pin to top" title={pinned ? "Pinned. Click to unpin." : "Show this game first every time"} onClick={() => setPinned(pinned ? null : r.gameId)}><Icon icon={Pin} /></button>
+          <button type="button" className="mh-ico hero-pin" aria-pressed={pinned} aria-label="Pin to top" title={pinned ? "Pinned. Click to unpin." : "Show this game first every time"} onClick={() => setPinned(pinned ? null : r.gameId)}><Icon icon={PinIcon} /></button>
           <button type="button" className="mh-ico" aria-haspopup="menu" aria-label={`More for ${r.title}`} title="Timer and more" onClick={openMenu}><Icon icon={Ellipsis} /></button>
         </div>
       </div>

@@ -1,4 +1,4 @@
-import { Check, CircleX, Pause, Pencil } from "lucide-react";
+import { Check, Pencil } from "lucide-react";
 import { useState } from "react";
 import { actions, useRunAction } from "../../lib/actions.ts";
 import { MarkCompleteDialog } from "../actions/MarkCompleteDialog.tsx";
@@ -6,6 +6,7 @@ import { PlayFields } from "../editor/PlaySection.tsx";
 import { useEditGame } from "../editor/store.ts";
 import { Icon } from "../ui.tsx";
 import type { PlayingItem } from "./parts.tsx";
+import { DropIcon, PauseIcon } from "../icons/OwnIcon.tsx";
 
 /**
  * The quick panel under a game on Now playing (all three layouts). The fields are the editor's Play section shown inline;
@@ -41,7 +42,7 @@ export function PlaythroughEditor({ item, today, onBackToBacklog }: { item: Play
             void run(() => actions.endRun(row.gameId, "shelved"), `${row.title} shelved. Start it again to continue the run.`);
           }}
         >
-          <Icon icon={Pause} /> Shelve
+          <Icon icon={PauseIcon} small /> Shelve
         </button>
         <button
           type="button"
@@ -51,7 +52,7 @@ export function PlaythroughEditor({ item, today, onBackToBacklog }: { item: Play
             void run(() => actions.endRun(row.gameId, "dropped"), `${row.title} dropped. Start it again to continue the run.`);
           }}
         >
-          <Icon icon={CircleX} /> Drop
+          <Icon icon={DropIcon} small /> Drop
         </button>
         <button type="button" className="btn ghost" onClick={() => editGame(row.gameId, "play")}>
           <Icon icon={Pencil} /> Edit all details

@@ -57,7 +57,7 @@ export function moveItems(g: Pick<GameInfo, "status" | "owned">): MenuItem[] {
 export function buildGameMenu(g: GameInfo, o: { pinned: number | null; timer?: number | null }): MenuItem[] {
   const out: MenuItem[] = [item("open", "Open details", { icon: "open", shortcut: "Enter" }), item("edit", "Edit…", { icon: "edit" }), sep];
   if (g.status === "playing") out.push(item("logtime", "Log time…", { icon: "clock" }), item("complete", "Mark complete", { icon: "completed" }), item("shelve", "Shelve run", { icon: "pause" }), item("drop", "Drop run", { icon: "drop" }));
-  else out.push(item("start", g.status === "completed" ? "Play again" : "Start playing", { icon: "playing" }));
+  else out.push(item("start", g.status === "completed" ? "Play again" : "Start playing", { icon: g.status === "completed" ? "again" : "start" }));
   if (g.status !== "completed" && !isWishlist(g)) {
     if (o.timer === g.id) out.push(item("timer:stop", "Stop timer", { icon: "timer" }));
     else out.push(item("timer:start", "Start timer", { icon: "timer", disabled: o.timer != null }));

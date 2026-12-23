@@ -1,5 +1,5 @@
-import { Bookmark } from "lucide-react";
 import { Icon } from "../ui.tsx";
+import { WishlistIcon } from "../icons/OwnIcon.tsx";
 import "../../styles/views.css";
 
 /**
@@ -9,7 +9,7 @@ import "../../styles/views.css";
 export function WishlistChip({ className = "" }: { className?: string }) {
   return (
     <span className={`wishchip ${className}`} title="On the wishlist, not owned">
-      <Icon icon={Bookmark} />
+      <Icon icon={WishlistIcon} small />
       Wishlist
     </span>
   );

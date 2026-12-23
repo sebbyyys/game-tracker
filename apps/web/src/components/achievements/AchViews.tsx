@@ -1,4 +1,4 @@
-import { Check, Gem, Lock, MoreHorizontal, Trophy } from "lucide-react";
+import { Check, Lock, MoreHorizontal } from "lucide-react";
 import { memo, useMemo } from "react";
 import { formatPercent, isRare } from "@gt/core";
 import { Icon } from "../ui.tsx";
@@ -8,6 +8,7 @@ import { today } from "./AchievementDialog.tsx";
 import { AchIcon } from "./AchIcon.tsx";
 import { HIDDEN_BY_STEAM, hiddenBySteam } from "./achOne.ts";
 import { longDate, monthLabel } from "./achViews.ts";
+import { AchievementsIcon, RareIcon } from "../icons/OwnIcon.tsx";
 
 export interface ItemHandlers {
   selected: ReadonlySet<number>;
@@ -23,7 +24,7 @@ function Picture({ a, size }: { a: Achievement; size: number }) {
   return a.hasIcon ? (
     <AchIcon a={a} size={size} />
   ) : (
-    <span className="ach-ph" style={{ width: size, height: size }} aria-hidden="true"><Icon icon={a.status === "Unlocked" ? Trophy : Lock} size={Math.round(size * 0.45)} /></span>
+    <span className="ach-ph" style={{ width: size, height: size }} aria-hidden="true"><Icon icon={a.status === "Unlocked" ? AchievementsIcon : Lock} size={Math.round(size * 0.45)} /></span>
   );
 }
 
@@ -32,7 +33,7 @@ function Rarity({ a }: { a: Achievement }) {
   const rare = isRare(a);
   return (
     <span className={`ach-rarity${rare ? " rare" : ""}`} title={`${a.rarityPct}% of players have this`}>
-      {rare ? <Icon icon={Gem} label="Rare" /> : null}
+      {rare ? <Icon icon={RareIcon} small label="Rare" /> : null}
       {formatPercent(a.rarityPct / 100, 1)}
     </span>
   );

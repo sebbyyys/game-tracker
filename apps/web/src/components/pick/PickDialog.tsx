@@ -1,4 +1,4 @@
-import { Check, ChevronDown, Dices } from "lucide-react";
+import { Check, ChevronDown } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { formatDuration, MOOD_TAGS, tagKey } from "@gt/core";
 import { actions, addedText, useRunAction } from "../../lib/actions.ts";
@@ -21,6 +21,7 @@ import { EmptyState, Icon, Skeleton } from "../ui.tsx";
 import "../../styles/pick.css";
 import { Select } from "../Select.tsx";
 import { artFields } from "../../lib/art.ts";
+import { PickIcon } from "../icons/OwnIcon.tsx";
 
 const KEY = "gt-pick";
 const PRESETS: { label: string; minutes: number | null }[] = [
@@ -101,7 +102,7 @@ export function PickDialog({ onClose, onOpenGame }: { onClose: () => void; onOpe
               }}
               disabled={!list || list.length === 0}
             >
-              <Icon icon={Dices} style={{ rotate: `${spins * 180}deg`, transition: "rotate var(--dur-slow) var(--ease-out)" }} />
+              <Icon icon={PickIcon} small style={{ rotate: `${spins * 180}deg`, transition: "rotate var(--dur-slow) var(--ease-out)" }} />
               Show others
             </button>
             ) : null}

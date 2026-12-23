@@ -1,10 +1,11 @@
-import { Check, Gem, Lock, Star, Trophy } from "lucide-react";
+import { Check, Lock, Star } from "lucide-react";
 import { useState } from "react";
 import { Icon } from "../ui.tsx";
 import { shortDate } from "../../lib/dates.ts";
 import type { Achievement } from "../../lib/types.ts";
 import { AchIcon } from "./AchIcon.tsx";
 import { BAND_LABEL, HIDDEN_BY_STEAM, bandOf, describe, isUnlocked, pctText } from "./achOne.ts";
+import { AchievementsIcon, RareIcon } from "../icons/OwnIcon.tsx";
 
 /** The description line of a row or the detail view. It always renders something, so every row has the same shape. */
 export function AchDescription({ a, showHidden, big }: { a: Achievement; showHidden: boolean; big?: boolean }) {
@@ -46,13 +47,13 @@ export function OneRow({ a, today, showHidden, busy, onOpen, onTarget }: { a: Ac
   return (
     <li className={`ao-row ${on ? "on" : "locked"}${a.target ? " target" : ""}`} data-id={a.id} data-ach-name={a.name} data-state={on ? "unlocked" : "locked"} data-hidden={a.hidden ? "1" : "0"} data-ach-target={a.target ? "1" : "0"} onClick={() => onOpen(a)}>
       <span className="ao-mark" aria-hidden="true"><Icon icon={on ? Check : Lock} /></span>
-      {a.hasIcon ? <AchIcon a={a} size={40} /> : <span className="ach-ph ao-ph" aria-hidden="true"><Icon icon={Trophy} /></span>}
+      {a.hasIcon ? <AchIcon a={a} size={40} /> : <span className="ach-ph ao-ph" aria-hidden="true"><Icon icon={AchievementsIcon} /></span>}
       <div className="ao-body">
         <div className="ao-name">
           <button type="button" className="ao-open" onClick={(e) => { e.stopPropagation(); onOpen(a); }} aria-label={`${a.name}: open details`}>{a.name}</button>
           <span className="ao-state">{on ? "Unlocked" : "Locked"}</span>
           {a.type === "DLC" ? <span className="mk tag">DLC</span> : null}
-          {bandOf(a.rarityPct) === "ultra" ? <span className="mk rare" title="Under 5% of players have it"><Icon icon={Gem} />Rare</span> : null}
+          {bandOf(a.rarityPct) === "ultra" ? <span className="mk rare" title="Under 5% of players have it"><Icon icon={RareIcon} small />Rare</span> : null}
         </div>
         <AchDescription a={a} showHidden={showHidden} />
       </div>

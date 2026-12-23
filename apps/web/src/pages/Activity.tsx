@@ -2,12 +2,13 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo, useState } from "react";
 import { ActivityFilters, hasFilter } from "../components/activity/ActivityFilters.tsx";
 import { ActivityList } from "../components/activity/ActivityList.tsx";
-import { History, SearchX } from "lucide-react";
+import { SearchX } from "lucide-react";
 import { Button, EmptyState, ErrorState, PageHead, Panel, Skeleton } from "../components/ui.tsx";
 import { api } from "../lib/api.ts";
 import { undoActivity, useActivityFiltered } from "../lib/queries.ts";
 import { toast } from "../lib/undo.ts";
 import type { ActivityFilter, ActivityItem } from "../lib/types.ts";
+import { ActivityIcon } from "../components/icons/OwnIcon.tsx";
 import "../styles/activity.css";
 
 /** /activity: full activity log with filters, undo and CSV export. */
@@ -72,7 +73,7 @@ export function ActivityPage() {
               Try a wider date range or a different search.
             </EmptyState>
           ) : (
-            <EmptyState icon={History} title="No activity yet">Changes you make, and changes from the API and imports, show up here.</EmptyState>
+            <EmptyState icon={ActivityIcon} title="No activity yet">Changes you make, and changes from the API and imports, show up here.</EmptyState>
           )
         ) : (
           <>

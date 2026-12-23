@@ -1,10 +1,11 @@
-import { ChevronDown, CircleCheck, Play, Pencil, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, Pencil, Plus, Trash2 } from "lucide-react";
 import { useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { actions, useRunAction } from "../../lib/actions.ts";
 import type { BacklogRow, ViewGame } from "../../lib/types.ts";
 import { Menu, MenuOpt } from "../Menu.tsx";
 import { Icon } from "../ui.tsx";
 import { PRIORITY_OPTIONS, PriorityLabel, priorityColor, priorityValue, type PriorityOption } from "./shared.tsx";
+import { CompletedIcon, StartIcon } from "../icons/OwnIcon.tsx";
 
 export interface Row {
   game: ViewGame;
@@ -117,7 +118,7 @@ export function RowMenus({
           onStart(game);
         }}
       >
-        <Icon icon={Play} /> Start playing
+        <Icon icon={StartIcon} /> Start playing
       </MenuOpt>
       {onLog && game.owned ? (
         <MenuOpt
@@ -136,7 +137,7 @@ export function RowMenus({
             onFinish(game);
           }}
         >
-          <Icon icon={CircleCheck} /> Mark complete
+          <Icon icon={CompletedIcon} /> Mark complete
         </MenuOpt>
       ) : null}
       <MenuOpt

@@ -1,5 +1,5 @@
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { Gamepad2, Plus, Timer } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useState } from "react";
 import { actions, addedText, useRunAction } from "../lib/actions.ts";
 import { useDurationField } from "../lib/duration-field.ts";
@@ -11,6 +11,7 @@ import { DurationField } from "./DurationField.tsx";
 import { GameArt } from "./GameArt.tsx";
 import { Menu } from "./Menu.tsx";
 import { Icon } from "./ui.tsx";
+import { PlayingIcon, TimeIcon } from "./icons/OwnIcon.tsx";
 import "../styles/phone-add.css";
 
 /** The phone bottom bar's "+" button: a small menu with Add game and Log time. Rendered inside the tab bar. */
@@ -26,11 +27,11 @@ export function PhoneAdd() {
       </button>
       <Menu anchor={anchor} open={menu} onClose={() => setMenu(false)} label="Add" align="start">
         <button type="button" className="opt" role="menuitem" onClick={() => (setMenu(false), openAddGame())}>
-          <Icon icon={Gamepad2} />
+          <Icon icon={PlayingIcon} />
           Add game
         </button>
         <button type="button" className="opt" role="menuitem" onClick={() => (setMenu(false), setDialog("time"))}>
-          <Icon icon={Timer} />
+          <Icon icon={TimeIcon} />
           Log time
         </button>
       </Menu>

@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Check, Clock, Pencil, Pin, Play } from "lucide-react";
+import { ChevronLeft, ChevronRight, Check, Pencil } from "lucide-react";
 import { useRef, useState } from "react";
 import { useGameDrawer } from "../../router.tsx";
 import { setPinned, usePinned } from "../../lib/pin.ts";
@@ -13,6 +13,7 @@ import { GameArt, Icon, IconButton } from "../ui.tsx";
 import { defaultPick } from "./order.ts";
 import type { PlayingItem } from "./parts.tsx";
 import { FactList, HeroStats, LinkIcons, useFacts } from "./facts.tsx";
+import { PinIcon, StartIcon, TimeIcon } from "../icons/OwnIcon.tsx";
 
 /**
  * The top of Now playing: one slide per game on the go. It starts on the pinned game, else the one played most recently.
@@ -86,7 +87,7 @@ export function ContinueHero({ items, today, showProgress }: { items: PlayingIte
             <button type="button" className="hero-thumb" aria-current={i === idx ? "true" : undefined} aria-label={`Show ${it.row.title}`} title={it.row.title} onClick={() => (i === idx ? undefined : jump(i))}>
               <GameArt game={it.game} w={64} />
               {it.row.gameId === pinned ? (
-                <span className="hero-thumb-pin" aria-label="Pinned"><Icon icon={Pin} size={11} /></span>
+                <span className="hero-thumb-pin" aria-label="Pinned"><Icon icon={PinIcon} size={11} /></span>
               ) : null}
             </button>
           </li>
@@ -121,14 +122,14 @@ function Slide({ item, today, showProgress, dir, pinned, label }: { item: Playin
         <div className="hero-act">
           {item.game.steamAppId ? (
             <a className="btn primary" href={`steam://run/${item.game.steamAppId}`}>
-              <Icon icon={Play} /> Play on Steam
+              <Icon icon={StartIcon} small /> Play on Steam
             </a>
           ) : null}
           <button type="button" className="btn" onClick={() => edit(r.gameId, "play")}>
             <Icon icon={Pencil} /> Edit
           </button>
           <button type="button" className="btn" onClick={() => setLogging(true)}>
-            <Icon icon={Clock} /> Log time
+            <Icon icon={TimeIcon} small /> Log time
           </button>
           <TimerButton gameId={r.gameId} title={r.title} />
           <button type="button" className="btn ghost" onClick={() => drawer.open(r.gameId)}>
@@ -138,7 +139,7 @@ function Slide({ item, today, showProgress, dir, pinned, label }: { item: Playin
             <Icon icon={Check} /> Mark complete
           </button>
           <button type="button" className="btn ghost hero-pin" aria-pressed={pinned} onClick={() => setPinned(pinned ? null : r.gameId)} title={pinned ? "Pinned. Click to unpin." : "Show this game first every time"}>
-            <Icon icon={Pin} /> Pin to top
+            <Icon icon={PinIcon} small /> Pin to top
           </button>
         </div>
       </div>

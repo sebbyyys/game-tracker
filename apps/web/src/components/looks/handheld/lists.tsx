@@ -1,5 +1,4 @@
 import { Link } from "@tanstack/react-router";
-import { Dices } from "lucide-react";
 import { useState } from "react";
 import { daysBetween, formatDuration, pluralize, yearOf } from "@gt/core";
 import { shortDate } from "../../../lib/dates.ts";
@@ -17,6 +16,7 @@ import { ErrorState, Icon, Skel } from "../../ui.tsx";
 import { Cart } from "./Cart.tsx";
 import { Roll } from "./Roll.tsx";
 import { useFlick } from "./useFlick.ts";
+import { PickIcon } from "../../icons/OwnIcon.tsx";
 
 /* Up next, Just finished, All told and Coming soon. */
 
@@ -42,7 +42,7 @@ export function UpNext() {
       <div className="hh-head">
         <h2 id="hh-up-h">Up next</h2>
         <span className="hh-grow" />
-        {rows.length > 1 ? <button type="button" className="btn sm" disabled={busy} onClick={pick}><Icon icon={Dices} /> Pick for me</button> : null}
+        {rows.length > 1 ? <button type="button" className="btn sm" disabled={busy} onClick={pick}><Icon icon={PickIcon} small /> Pick for me</button> : null}
       </div>
       {!stats.data ? <Skel h={240} r={12} /> : rows.length ? (
         <ul className="hh-rows">

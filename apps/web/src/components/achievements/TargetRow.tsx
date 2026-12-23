@@ -1,10 +1,11 @@
-import { Check, Gem, Lock, Star, Trophy } from "lucide-react";
+import { Check, Lock, Star } from "lucide-react";
 import { isRare } from "@gt/core";
 import { Icon } from "../ui.tsx";
 import { shortDate } from "../../lib/dates.ts";
 import type { Achievement } from "../../lib/types.ts";
 import { AchIcon } from "./AchIcon.tsx";
 import { HIDDEN_BY_STEAM, hiddenBySteam } from "./achOne.ts";
+import { AchievementsIcon, RareIcon } from "../icons/OwnIcon.tsx";
 
 /** The rarity threshold the server uses; shown in a tooltip. */
 const RARE_UNDER = 5;
@@ -39,14 +40,14 @@ export function TargetRow({ a, today, busy, onTarget, onUnlock, compact }: Targe
       ) : (
         <span className="tg-state" role="img" aria-label={label}>{state}</span>
       )}
-      {a.hasIcon ? <AchIcon a={a} size={compact ? 28 : 36} /> : <span className="ach-ph tg-ph" aria-hidden="true"><Icon icon={Trophy} /></span>}
+      {a.hasIcon ? <AchIcon a={a} size={compact ? 28 : 36} /> : <span className="ach-ph tg-ph" aria-hidden="true"><Icon icon={AchievementsIcon} /></span>}
       <div className="tg-body">
         <div className="tg-name">
           <span className="tg-t">{a.name}</span>
           {a.type === "DLC" ? <span className="mk tag">DLC</span> : null}
           {isRare(a) ? (
             <span className="mk rare" title={`Under ${RARE_UNDER}% of players have it`}>
-              <Icon icon={Gem} />
+              <Icon icon={RareIcon} small />
               Rare
             </span>
           ) : null}

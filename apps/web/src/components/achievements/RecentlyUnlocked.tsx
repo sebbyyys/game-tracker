@@ -1,4 +1,3 @@
-import { Gem, Trophy } from "lucide-react";
 import { isRare } from "@gt/core";
 import { GameArt, type ArtGame } from "../GameArt.tsx";
 import { Button, Icon } from "../ui.tsx";
@@ -8,6 +7,7 @@ import type { Achievement } from "../../lib/types.ts";
 import { today } from "./AchievementDialog.tsx";
 import { AchIcon } from "./AchIcon.tsx";
 import { longDate, relativeDay } from "./achViews.ts";
+import { AchievementsIcon, RareIcon } from "../icons/OwnIcon.tsx";
 
 /** The three latest unlocks across all games (by unlock date, then newest row first). */
 export const latestUnlocks = (items: readonly Achievement[], n = 3) =>
@@ -26,7 +26,7 @@ function SquareArt({ game, kind }: { game: ArtGame; kind: ArtKind }) {
 function Media({ a, game }: { a: Achievement; game: ArtGame }) {
   if (a.hasIcon) return <span className="ach-rc-media"><AchIcon a={a} size={72} /></span>;
   if (game.artKinds?.length) return <SquareArt game={game} kind={game.artKinds.includes("header") ? "header" : game.artKinds[0]!} />;
-  return <span className="ach-rc-media"><span className="ach-ph" aria-hidden="true"><Icon icon={Trophy} size={30} /></span></span>;
+  return <span className="ach-rc-media"><span className="ach-ph" aria-hidden="true"><Icon icon={AchievementsIcon} size={30} /></span></span>;
 }
 
 /** Recently unlocked: up to three cards. Three across on a desktop, a swipeable row on a phone. */
@@ -56,7 +56,7 @@ export function RecentlyUnlocked({ items, game, title, onOpenGame, onSeeAll }: {
                   <time dateTime={a.unlockedOn!} title={longDate(a.unlockedOn!)}>{relativeDay(a.unlockedOn!, now)}</time>
                   {isRare(a) ? (
                     <span className="ach-rc-rare" title={`${a.rarityPct}% of players have this`}>
-                      <Icon icon={Gem} />
+                      <Icon icon={RareIcon} small />
                       Rare
                     </span>
                   ) : null}

@@ -1,10 +1,11 @@
-import { BellRing, X } from "lucide-react";
+import { X } from "lucide-react";
 import { useState } from "react";
 import { useRunAction } from "../../lib/actions.ts";
 import { Dialog } from "../Dialog.tsx";
 import { Icon } from "../ui.tsx";
 import { formatMinor, minorToField, parseMoney } from "./price.ts";
 import { setTarget, type WishlistItem } from "./queries.ts";
+import { AlertIcon } from "../icons/OwnIcon.tsx";
 
 /** The "Alert me below" field with its Set and Clear buttons. Used in the drawer block and in the row dialog. */
 export function TargetEditor({ item, idPrefix = "wl-tgt" }: { item: Pick<WishlistItem, "id" | "title" | "price" | "priceTargetMinor">; idPrefix?: string }) {
@@ -36,7 +37,7 @@ export function TargetEditor({ item, idPrefix = "wl-tgt" }: { item: Pick<Wishlis
       {cur != null ? (
         <div className="wl-tgt-set">
           <span>
-            <Icon icon={BellRing} size={14} /> Alert below <b>{formatMinor(cur, currency)}</b>
+            <Icon icon={AlertIcon} size={14} /> Alert below <b>{formatMinor(cur, currency)}</b>
           </span>
           {!editing ? (
             <button type="button" className="btn ghost" onClick={() => { setValue(minorToField(cur)); setEditing(true); }}>

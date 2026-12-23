@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Clock, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { formatDuration, runLength } from "@gt/core";
 import { initials, pickArt } from "../../../lib/art.ts";
@@ -20,6 +20,7 @@ import { wideKind } from "../../wrapped/mood.ts";
 import { paceLine } from "./lib.ts";
 import { Roll } from "./Roll.tsx";
 import { tintVar, useTint } from "./useTint.ts";
+import { TimeIcon } from "../../icons/OwnIcon.tsx";
 
 /**
  * The top of the dashboard: the game on the go on a dark screen, the other games as cartridges under it (keys 1 to 5),
@@ -119,7 +120,7 @@ function Screen({ item, today, logHere }: { item: PlayingItem; today: string; lo
           synced ? (
             <p className="hh-synced"><Icon icon={RefreshCw} size={14} /> Synced from Steam</p>
           ) : (
-            <button type="button" className="btn primary hh-log" onClick={() => setLogging(true)}><Icon icon={Clock} /> Log time</button>
+            <button type="button" className="btn primary hh-log" onClick={() => setLogging(true)}><Icon icon={TimeIcon} small /> Log time</button>
           )
         ) : null}
       </div>

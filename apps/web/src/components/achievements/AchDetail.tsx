@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Star, Trophy } from "lucide-react";
+import { ChevronLeft, ChevronRight, Star } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Dialog } from "../Dialog.tsx";
 import { Button, Icon } from "../ui.tsx";
@@ -11,6 +11,7 @@ import { isUnlocked } from "./achOne.ts";
 import { today } from "./AchievementDialog.tsx";
 import { queryClient, undoActivity } from "../../lib/queries.ts";
 import { toast } from "../../lib/undo.ts";
+import { AchievementsIcon } from "../icons/OwnIcon.tsx";
 
 /**
  * Changes made in the single view. A modal dialog makes the rest of the page (the toast stack included) unclickable, so the
@@ -117,7 +118,7 @@ export function AchDetail({ items, ids, openId, onOpenId, onClose, gameTitle, sh
       {a ? (
         <div className="ad" key={a.id} data-testid="ach-detail">
           <div className="ad-top">
-            {a.hasIcon ? <AchIcon a={a} size={72} /> : <span className="ach-ph ad-ph" aria-hidden="true"><Icon icon={Trophy} /></span>}
+            {a.hasIcon ? <AchIcon a={a} size={72} /> : <span className="ach-ph ad-ph" aria-hidden="true"><Icon icon={AchievementsIcon} /></span>}
             <div className="ad-facts">
               <p className={`ad-status ${on ? "on" : ""}`}>
                 <b>{on ? "Unlocked" : "Locked"}</b>

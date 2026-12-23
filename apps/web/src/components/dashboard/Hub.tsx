@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
-import { CalendarDays, Pin, Play, Trophy } from "lucide-react";
 import { useMemo } from "react";
+import type { LucideIcon } from "lucide-react";
 import { formatDuration, formatNumber, pluralize, runLength } from "@gt/core";
 import { useEnrich, useGame, usePlaying, useSessions, useStats } from "../../lib/queries.ts";
 import { dashboardClear } from "../../lib/forecast.ts";
@@ -14,6 +14,7 @@ import { formatMinor, relativeTime } from "../wishlist/price.ts";
 import { agoWords, buildRhythm, dayTitle, lastWeek, rhythmStart, RHYTHM_WEEKS, type RhythmLevel } from "./rhythm.ts";
 import { joinMeta, PlatformLabel } from "../platforms/PlatformIcon.tsx";
 import { NextGameLink } from "../playing/NothingOn.tsx";
+import { AchievementsIcon, CalendarIcon, PinIcon, StartIcon } from "../icons/OwnIcon.tsx";
 
 /**
  * The Midnight home: Continue playing, Play rhythm, key numbers, achievements with up next, and a wishlist deal.
@@ -23,7 +24,7 @@ import { NextGameLink } from "../playing/NothingOn.tsx";
 const dayMonth = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 const dur = (m: number | null | undefined) => formatDuration(m);
 
-function Head({ icon, title, sub, children }: { icon: typeof Play; title: string; sub?: string; children?: React.ReactNode }) {
+function Head({ icon, title, sub, children }: { icon: LucideIcon; title: string; sub?: string; children?: React.ReactNode }) {
   return (
     <div className="hub-head">
       <span className="hub-ico" aria-hidden="true"><Icon icon={icon} size={16} /></span>
@@ -64,7 +65,7 @@ interface Stat {
 function ContinueSkeleton() {
   return (
     <section className="pn hub-pn hc" aria-busy="true" aria-label="Loading Continue playing">
-      <Head icon={Play} title="Continue playing" />
+      <Head icon={StartIcon} title="Continue playing" />
       <div className="hc-body">
         <Skel className="hc-cover" w={190} h={285} r={12} />
         <div className="hc-main"><Skel h={30} w="60%" /><Skel h={150} r={12} /><Skel h={12} /></div>
@@ -85,12 +86,12 @@ export function ContinuePanel({ today: fallbackToday }: { today: string }) {
   const detail = useGame(gameId);
   const sessions = useSessions({ from: rhythmStart(today), to: today });
 
-  if (q.isError) return <section className="pn hub-pn hc"><Head icon={Play} title="Continue playing" /><ErrorState error={q.error} retry={() => void q.refetch()} /></section>;
+  if (q.isError) return <section className="pn hub-pn hc"><Head icon={StartIcon} title="Continue playing" /><ErrorState error={q.error} retry={() => void q.refetch()} /></section>;
   if (!items) return <ContinueSkeleton />;
   if (!main)
     return (
       <section className="pn hub-pn hc">
-        <Head icon={Play} title="Continue playing" />
+        <Head icon={StartIcon} title="Continue playing" />
         <EmptyState row title="Nothing on the go."><NextGameLink /></EmptyState>
       </section>
     );
@@ -145,7 +146,7 @@ export function ContinuePanel({ today: fallbackToday }: { today: string }) {
   return (
     <section className="pn hub-pn hc" aria-labelledby="h-continue">
       <div className="hub-head">
-        <span className="hub-ico" aria-hidden="true"><Icon icon={Play} size={16} /></span>
+        <span className="hub-ico" aria-hidden="true"><Icon icon={StartIcon} size={16} /></span>
         <h2 id="h-continue">Continue playing</h2>
         {sync ? <span className="hub-sub">{sync}</span> : null}
         <Link to="/playing" className="hub-all">{items.rest.length ? `All ${items.rest.length + 1} games` : "Open now playing"}</Link>
@@ -183,7 +184,7 @@ export function ContinuePanel({ today: fallbackToday }: { today: string }) {
           <div className="hc-acts">
             {g.steamAppId ? <a className="btn primary" href={`steam://run/${g.steamAppId}`}>Play on Steam</a> : null}
             <button type="button" className="btn" onClick={open}>Details</button>
-            <button type="button" className="btn ghost hero-pin" aria-pressed={r.gameId === pinned} onClick={() => setPinned(r.gameId === pinned ? null : r.gameId)} title={r.gameId === pinned ? "Pinned. Click to unpin." : "Show this game first every time"}><Icon icon={Pin} /> Pin to top</button>
+            <button type="button" className="btn ghost hero-pin" aria-pressed={r.gameId === pinned} onClick={() => setPinned(r.gameId === pinned ? null : r.gameId)} title={r.gameId === pinned ? "Pinned. Click to unpin." : "Show this game first every time"}><Icon icon={PinIcon} small /> Pin to top</button>
           </div>
         </div>
       </div>
@@ -216,18 +217,18 @@ export function RhythmPanel({ today }: { today: string }) {
   const sessions = useSessions({ from: rhythmStart(today), to: today });
   const rhythm = useMemo(() => (sessions.data ? buildRhythm(sessions.data, today) : null), [sessions.data, today]);
   const sub = `last ${RHYTHM_WEEKS} weeks`;
-  if (sessions.isError) return <section className="pn hub-pn rh"><Head icon={CalendarDays} title="Play rhythm" sub={sub} /><ErrorState error={sessions.error} retry={() => void sessions.refetch()} /></section>;
+  if (sessions.isError) return <section className="pn hub-pn rh"><Head icon={CalendarIcon} title="Play rhythm" sub={sub} /><ErrorState error={sessions.error} retry={() => void sessions.refetch()} /></section>;
   if (!rhythm)
     return (
       <section className="pn hub-pn rh" aria-busy="true" aria-label="Loading Play rhythm">
-        <Head icon={CalendarDays} title="Play rhythm" sub={sub} />
+        <Head icon={CalendarIcon} title="Play rhythm" sub={sub} />
         <div className="rh-body"><Skel h={160} r={12} /></div>
       </section>
     );
   if (rhythm.sessionCount === 0)
     return (
       <section className="pn hub-pn rh" aria-labelledby="h-rhythm">
-        <div className="hub-head"><span className="hub-ico" aria-hidden="true"><Icon icon={CalendarDays} size={16} /></span><h2 id="h-rhythm">Play rhythm</h2><span className="hub-sub">{sub}</span></div>
+        <div className="hub-head"><span className="hub-ico" aria-hidden="true"><Icon icon={CalendarIcon} size={16} /></span><h2 id="h-rhythm">Play rhythm</h2><span className="hub-sub">{sub}</span></div>
         <EmptyState row title="No play time in the last 12 weeks.">It appears here once Steam sync or logged sessions add some.</EmptyState>
       </section>
     );
@@ -237,7 +238,7 @@ export function RhythmPanel({ today }: { today: string }) {
   return (
     <section className="pn hub-pn rh" aria-labelledby="h-rhythm">
       <div className="hub-head">
-        <span className="hub-ico" aria-hidden="true"><Icon icon={CalendarDays} size={16} /></span>
+        <span className="hub-ico" aria-hidden="true"><Icon icon={CalendarIcon} size={16} /></span>
         <h2 id="h-rhythm">Play rhythm</h2>
         <span className="hub-sub">{sub}</span>
         <div className="rh-legend" aria-hidden="true">
@@ -365,7 +366,7 @@ export function AchievementsPanel({ today }: { today: string }) {
   return (
     <section className="pn hub-pn ac" aria-labelledby="h-ach">
       <div className="hub-head">
-        <span className="hub-ico" aria-hidden="true"><Icon icon={Trophy} size={16} /></span>
+        <span className="hub-ico" aria-hidden="true"><Icon icon={AchievementsIcon} size={16} /></span>
         <h2 id="h-ach">Achievements</h2>
         {main ? <span className="hub-sub" title={main.row.title}>{main.row.title}</span> : null}
       </div>

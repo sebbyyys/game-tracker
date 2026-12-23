@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Clock, ExternalLink, Trophy } from "lucide-react";
+import { ArrowDown, ArrowUp, ExternalLink } from "lucide-react";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { addDays, buildRuns, formatDuration, pluralize, runLengthText, targetMinutes, weekSummary } from "@gt/core";
 import { useAchievements, useGame, useGameIndex, usePlaying, useSessions, useStats } from "../../lib/queries.ts";
@@ -14,6 +14,7 @@ import { EmptyState, GameArt, Icon, Skel } from "../ui.tsx";
 import { ExtraGoalRows } from "./ExtraGoals.tsx";
 import { agoWords } from "./rhythm.ts";
 import { NextGameLink } from "../playing/NothingOn.tsx";
+import { AchievementsIcon, TimeIcon } from "../icons/OwnIcon.tsx";
 import "../../styles/runs.css";
 import "../../styles/dash-hero.css";
 
@@ -64,7 +65,7 @@ function Hero({ item, today }: { item: PlayingItem; today: string }) {
         <p className="dh-last">{last}</p>
         {totals ? <p className="dh-last">{totals}</p> : null}
         <div className="dh-acts">
-          <button type="button" className="btn primary" onClick={() => setLogging(true)}><Icon icon={Clock} /> Log time</button>
+          <button type="button" className="btn primary" onClick={() => setLogging(true)}><Icon icon={TimeIcon} small /> Log time</button>
           <TimerButton gameId={r.gameId} title={r.title} />
           <button type="button" className="btn ghost dash-quiet" onClick={() => drawer.open(r.gameId)}>
             <Icon icon={ExternalLink} className="dash-phone-i" />
@@ -109,7 +110,7 @@ export function WeekStrip({ today }: { today: string }) {
         <div><dt>Days played</dt><dd className="num">{w.days}</dd></div>
       </dl>
       <div className="dh-ach">
-        <h4><Icon icon={Trophy} size={14} /> {w.unlockCount ? `${pluralize(w.unlockCount, "achievement")} unlocked` : "No achievements yet this week"}</h4>
+        <h4><Icon icon={AchievementsIcon} size={14} /> {w.unlockCount ? `${pluralize(w.unlockCount, "achievement")} unlocked` : "No achievements yet this week"}</h4>
         {w.unlocks.length ? (
           <ul>
             {w.unlocks.map((u) => (

@@ -1,4 +1,4 @@
-import { ChevronDown, ExternalLink, Plus, Search, Trophy } from "lucide-react";
+import { ChevronDown, ExternalLink, Plus, Search } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { GameArt } from "../GameArt.tsx";
 import { Dialog } from "../Dialog.tsx";
@@ -15,6 +15,7 @@ import { OneRow } from "./OneRow.tsx";
 import { SyncGameButton } from "./sync.tsx";
 import { useShowHidden } from "./hidden.ts";
 import { useTargetActions } from "./targetActions.ts";
+import { AchievementsIcon } from "../icons/OwnIcon.tsx";
 import "../../styles/ach-one.css";
 
 /** A game that has achievements, as the picker lists it. */
@@ -158,7 +159,7 @@ export function OneGame({ gameId, games, onSwitch, onOpenGame, onAdd }: { gameId
 
       {list.length === 0 ? (
         <Panel>
-          <EmptyState icon={Trophy} title="No achievements for this game" action={onAdd ? <Button variant="primary" icon={Plus} onClick={onAdd}>Add achievement</Button> : undefined}>
+          <EmptyState icon={AchievementsIcon} title="No achievements for this game" action={onAdd ? <Button variant="primary" icon={Plus} onClick={onAdd}>Add achievement</Button> : undefined}>
             Steam adds them when it syncs, or you can add them by hand.
           </EmptyState>
         </Panel>

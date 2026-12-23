@@ -1,7 +1,7 @@
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { Dices } from "lucide-react";
 import { lazy, Suspense, useCallback } from "react";
 import { Icon } from "../ui.tsx";
+import { PickIcon } from "../icons/OwnIcon.tsx";
 
 const loadPick = () => import("./PickDialog.tsx").then((m) => ({ default: m.PickDialog }));
 const PickDialog = lazy(loadPick);
@@ -54,7 +54,7 @@ export function PickButton({ primary }: { primary?: boolean }) {
   const p = usePickDialog();
   return (
     <button type="button" className={`btn${primary ? " primary" : ""} pick-btn`} onClick={p.open} onPointerEnter={preloadPick} onFocus={preloadPick}>
-      <Icon icon={Dices} /> Pick for tonight
+      <Icon icon={PickIcon} small /> Pick for tonight
     </button>
   );
 }
