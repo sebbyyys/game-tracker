@@ -97,18 +97,24 @@ test.describe("Linux compatibility", () => {
 
   test("the drawer shows the rating and Check Linux again posts to the compat route (mocked)", async ({ page }) => {
     await signIn(page);
-    const list = (await (await page.request.get("api/games")).json()) as { id: number; steamAppId: number | null }[];
-    const id = list.find((g) => g.steamAppId != null)!.id;
-    let posted = 0;
-    const g = await (await page.request.get(`api/games/${id}`)).json(); // read up front, not inside the route handler
-    await page.route(`**/api/games/${id}/compat`, async (route) => {
-      posted++;
-      await route.fulfill({ json: { result: { ...(g.game ?? g), protondbTier: "gold", deckStatus: "playable", compatCheckedAt: new Date().toISOString() }, activityId: null } });
-    });
-    await page.goto(`./backlog?game=${id}`);
-    const drawer = page.getByRole("dialog");
-    await expect(drawer.getByText(/^Checked |^Not checked yet/)).toBeVisible();
-    await drawer.getByRole("button", { name: "Check Linux again" }).click();
-    await expect.poll(() => posted).toBe(1);
+    const headers = { "x-gt-client": "1" };
+    const made = await page.request.post("api/games", { headers, data: { title: `Zz e2e compat ${Date.now()}`, steamAppId: 900_000_000 + (Date.now() % 1_000_000) } });
+    expect(made.ok()).toBeTruthy();
+    const id = ((await made.json()) as { result: { id: number } }).result.id;
+    try {
+      let posted = 0;
+      const g = await (await page.request.get(`api/games/${id}`)).json(); // read up front, not inside the route handler
+      await page.route(`**/api/games/${id}/compat`, async (route) => {
+        posted++;
+        await route.fulfill({ json: { result: { ...(g.game ?? g), protondbTier: "gold", deckStatus: "playable", compatCheckedAt: new Date().toISOString() }, activityId: null } });
+      });
+      await page.goto(`./backlog?game=${id}`);
+      const drawer = page.getByRole("dialog");
+      await expect(drawer.getByText(/^Checked |^Not checked yet/)).toBeVisible();
+      await drawer.getByRole("button", { name: "Check Linux again" }).click();
+      await expect.poll(() => posted).toBe(1);
+    } finally {
+      await page.request.delete(`api/games/${id}`, { headers });
+    }
   });
 });
