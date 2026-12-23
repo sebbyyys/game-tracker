@@ -502,7 +502,7 @@ function Status({ ctx, total }: { ctx: TableContext<WishlistItem>; total: number
   return (
     <>
       <span>
-        <b>{n === total ? n : `${n} of ${total}`}</b> games
+        <b>{n === total ? n : `${n} of ${total}`}</b> {total === 1 ? "game" : "games"}
       </span>
       <span>
         <b>{onSale}</b> on sale
