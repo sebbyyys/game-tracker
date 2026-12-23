@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import type { ArtSlot } from "@gt/core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api.ts";
 import { invalidateData } from "../../lib/optimistic.ts";
@@ -25,8 +26,9 @@ export function reportItems(r: NonNullable<ArtReport["report"]>): [string, strin
 
 const MAX = 8 * 1024 * 1024;
 
-/** Set your own cover: paste an image link or choose a file, check the preview, save. */
-export function CoverDialog({ game, open, onClose }: { game: Game; open: boolean; onClose: () => void }) {
+/** Set your own cover (tall) or banner (wide): paste an image link or choose a file, check the preview, save. */
+export function CoverDialog({ game, slot, open, onClose }: { game: Game; slot: ArtSlot; open: boolean; onClose: () => void }) {
+  const noun = slot === "cover" ? "cover" : "banner";
   const qc = useQueryClient();
   const [url, setUrl] = useState("");
   const [file, setFile] = useState<File | null>(null);
@@ -59,12 +61,12 @@ export function CoverDialog({ game, open, onClose }: { game: Game; open: boolean
       if (file) {
         const fd = new FormData();
         fd.set("file", file);
-        await api<Game>(`/api/games/${game.id}/art/custom`, { method: "POST", body: fd });
+        await api<Game>(`/api/games/${game.id}/art/custom?slot=${slot}`, { method: "POST", body: fd });
       } else {
-        await api<Game>(`/api/games/${game.id}/art/custom`, { method: "POST", json: { url: trimmed } });
+        await api<Game>(`/api/games/${game.id}/art/custom?slot=${slot}`, { method: "POST", json: { url: trimmed } });
       }
       await invalidateData(qc);
-      toast(`Cover for ${game.title} saved.`);
+      toast(`${slot === "cover" ? "Cover" : "Banner"} for ${game.title} saved.`);
       onClose();
     } catch (e) {
       setErr((e as Error).message);
@@ -77,8 +79,8 @@ export function CoverDialog({ game, open, onClose }: { game: Game; open: boolean
     <Dialog
       open={open}
       onClose={onClose}
-      title="Set cover"
-      sub={`Use your own picture for ${game.title}. Lookups won't replace it.`}
+      title={`Set ${noun}`}
+      sub={`Use your own ${slot === "cover" ? "tall picture" : "wide picture"} for ${game.title}. Lookups won't replace it.`}
       width={460}
       onSubmit={() => void save()}
       footer={
@@ -87,14 +89,14 @@ export function CoverDialog({ game, open, onClose }: { game: Game; open: boolean
             Cancel
           </button>
           <button type="submit" className="btn primary" disabled={!ready || busy}>
-            {busy ? "Saving…" : "Save cover"}
+            {busy ? "Saving…" : `Save ${noun}`}
           </button>
         </>
       }
     >
       <div className="field">
         <label htmlFor="cover-url">Image link</label>
-        <input id="cover-url" className="inp" type="url" autoComplete="off" placeholder="https://example.com/cover.jpg" value={url} disabled={file != null} onChange={(e) => (setUrl(e.target.value), setErr(null))} />
+        <input id="cover-url" className="inp" type="url" autoComplete="off" placeholder={`https://example.com/${noun}.jpg`} value={url} disabled={file != null} onChange={(e) => (setUrl(e.target.value), setErr(null))} />
         <span className="hint">The server downloads it. JPEG, PNG, WebP, AVIF or GIF, up to 8 MB.</span>
       </div>
       <div className="field" style={{ marginTop: "var(--s-3)" }}>
@@ -111,7 +113,7 @@ export function CoverDialog({ game, open, onClose }: { game: Game; open: boolean
           }}
         />
       </div>
-      {preview ? <img className="cover-preview" src={preview} alt={`Preview of the new cover for ${game.title}`} /> : null}
+      {preview ? <img className="cover-preview" src={preview} alt={`Preview of the new ${noun} for ${game.title}`} /> : null}
       <span className="hint bad" role="alert">
         {err}
       </span>

@@ -2,7 +2,8 @@ import { Gem, Trophy } from "lucide-react";
 import { isRare } from "@gt/core";
 import { GameArt, type ArtGame } from "../GameArt.tsx";
 import { Button, Icon } from "../ui.tsx";
-import { artUrl } from "../../lib/art.ts";
+import { pickArt, type ArtKind } from "../../lib/art.ts";
+import { useArtImages } from "../artImages.tsx";
 import type { Achievement } from "../../lib/types.ts";
 import { today } from "./AchievementDialog.tsx";
 import { AchIcon } from "./AchIcon.tsx";
@@ -15,17 +16,16 @@ export const latestUnlocks = (items: readonly Achievement[], n = 3) =>
     .sort((a, b) => (b.unlockedOn! < a.unlockedOn! ? -1 : b.unlockedOn! > a.unlockedOn! ? 1 : b.id - a.id))
     .slice(0, n);
 
+/** The game's art, cropped square around your focus point. */
+function SquareArt({ game, kind }: { game: ArtGame; kind: ArtKind }) {
+  const art = useArtImages(game, pickArt(game, "wide", { kind }), { className: "ach-ico", width: 72, height: 72 });
+  return <span className="ach-rc-media art">{art.images}</span>;
+}
+
 /** The big picture on a card: the achievement's icon, else the game's art, else a trophy. Always the same box, so nothing shifts. */
 function Media({ a, game }: { a: Achievement; game: ArtGame }) {
   if (a.hasIcon) return <span className="ach-rc-media"><AchIcon a={a} size={72} /></span>;
-  if (game.artKinds?.length) {
-    const kind = game.artKinds.includes("header") ? "header" : game.artKinds[0]!;
-    return (
-      <span className="ach-rc-media art">
-        <img className="ach-ico" src={artUrl({ id: game.id, artVersion: game.artVersion ?? 0 }, kind)} alt="" width={72} height={72} loading="lazy" decoding="async" draggable={false} />
-      </span>
-    );
-  }
+  if (game.artKinds?.length) return <SquareArt game={game} kind={game.artKinds.includes("header") ? "header" : game.artKinds[0]!} />;
   return <span className="ach-rc-media"><span className="ach-ph" aria-hidden="true"><Icon icon={Trophy} size={30} /></span></span>;
 }
 

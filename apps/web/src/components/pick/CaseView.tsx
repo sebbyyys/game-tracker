@@ -14,6 +14,7 @@ import { EmptyState, Icon, IconButton, Skeleton } from "../ui.tsx";
 import { bezierAt, buildReel, chanceText, secureRandom, weightedIndex, WIN_INDEX, type CaseGame } from "./case-logic.ts";
 import { useCasePool } from "./useCasePool.ts";
 import "../../styles/case.css";
+import { artFields } from "../../lib/art.ts";
 
 const EASE = "cubic-bezier(.08,.75,.12,1)";
 const SPIN_MS = 5600;
@@ -295,7 +296,7 @@ export function CaseView({ minutes, tag, linux = false, onOpenGame, onClose }: {
           </p>
           <div className="cs-ract">
             {owned ? (
-              <button type="button" ref={primaryRef} className="btn primary lg" onClick={() => setStarting({ id: winner.gameId, title: winner.title, artVersion: art?.artVersion, artKinds: art?.artKinds })}>
+              <button type="button" ref={primaryRef} className="btn primary lg" onClick={() => setStarting({ id: winner.gameId, title: winner.title, ...artFields(art) })}>
                 Start playing
               </button>
             ) : (
@@ -324,7 +325,7 @@ export function CaseView({ minutes, tag, linux = false, onOpenGame, onClose }: {
 }
 
 function ReelCard({ g, art, color, win }: { g: CaseGame; art: GameIndexItem | undefined; color: string; win: boolean }) {
-  const game = { id: g.gameId, title: g.title, artVersion: art?.artVersion, artKinds: art?.artKinds };
+  const game = { id: g.gameId, title: g.title, ...artFields(art) };
   return (
     <div className={`cs-card${win ? " is-win" : ""}`} style={{ "--rc": color } as CSSProperties}>
       <GameArt game={game} variant="card" />

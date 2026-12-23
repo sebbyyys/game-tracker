@@ -265,9 +265,9 @@ export function registerEnrichRoutes(app: OpenAPIHono<AppEnv>) {
       tags: ["Art"],
       summary: "Game art image",
       description:
-        "A cached Steam (or SteamGridDB, IGDB or Wikipedia) image for the game. Header and hero are wide: your banner comes first, then fetched wide art, then your cover. ?fetched=1 leaves your own pictures out. " +
+        "A cached Steam (or SteamGridDB, IGDB or Wikipedia) image for the game. Header and hero are wide: your banner comes first, then fetched wide art, then your cover. ?fetched=wide or tall leaves your own pictures out and asks for fetched art of that shape. " +
         "Add ?v=<artVersion> (from the game) and the response may be cached for a year; the version changes whenever the art does.",
-      request: { params: ArtParams, query: z.object({ v: z.string().optional(), fetched: z.enum(["1"]).optional() }) },
+      request: { params: ArtParams, query: z.object({ v: z.string().optional(), fetched: z.enum(["wide", "tall"]).optional() }) },
       responses: {
         200: { description: "The image", content: { "image/jpeg": { schema: z.string().openapi({ format: "binary" }) } } },
         401: e401,
@@ -283,7 +283,7 @@ export function registerEnrichRoutes(app: OpenAPIHono<AppEnv>) {
         .from(games)
         .where(and(eq(games.id, id), isNull(games.deletedAt)));
       if (!g || !g.artKinds.includes(kind)) throw new NotFoundError("This game has no art of that kind.");
-      const f = await artFileForGame(env.DATA_DIR, g, kind, fetched === "1");
+      const f = await artFileForGame(env.DATA_DIR, g, kind, fetched);
       if (!f) throw new NotFoundError("This game has no art of that kind.");
       return image(c, f, v !== undefined && v === String(g.artVersion));
     },

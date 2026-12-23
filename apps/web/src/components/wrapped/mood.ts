@@ -9,10 +9,12 @@ export interface Mood {
   base: string;
 }
 
-/** The big cover for backgrounds: hero art when there is some, else the header. Null when the game has no art. */
+/** The art kind for a big picture: hero art when there is some, else the header. */
+export const wideKind = (g: ArtGame): ArtKind | null => (g.artKinds?.includes("hero") ? "hero" : g.artKinds?.includes("header") ? "header" : null);
+
+/** The big cover for backgrounds. Null when the game has no art. */
 export function coverSrc(g: ArtGame): string | null {
-  const kinds = g.artKinds ?? [];
-  const kind: ArtKind | null = kinds.includes("hero") ? "hero" : kinds.includes("header") ? "header" : null;
+  const kind = wideKind(g);
   return kind ? artUrl({ id: g.id, artVersion: g.artVersion ?? 0 }, kind) : null;
 }
 

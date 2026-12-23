@@ -13,8 +13,9 @@ import { weightedIndex } from "../../pick/case-logic.ts";
 import { Icon, Skel } from "../../ui.tsx";
 import { SortControl, type SortOption } from "../../views/SortControl.tsx";
 import type { SortState } from "../../views/types.ts";
-import { coverSrc } from "../../wrapped/mood.ts";
-import { initials } from "../../../lib/art.ts";
+import { useArtImages } from "../../artImages.tsx";
+import { coverSrc, wideKind } from "../../wrapped/mood.ts";
+import { initials, pickArt } from "../../../lib/art.ts";
 import { arrowTarget } from "./arrows.ts";
 import { shelfSummary, shortHours, spineWidth } from "./lib.ts";
 import { Roll } from "./Roll.tsx";
@@ -96,7 +97,7 @@ const Spine = memo(function Spine({ r, pos, of, current, lit, swipe }: { r: Row;
         title={g.title}
         style={{ "--tint": tint, "--w": `${width}px`, "--frac": (width - 46) / 86 } as CSSProperties}
       >
-        <span className="hh-spine-art"><GameArt game={g} /></span>
+        <span className="hh-spine-art"><GameArt game={g} spot="tall" /></span>
         <span className="hh-spine-title"><span>{g.title}</span></span>
         <span className="hh-spine-foot" aria-hidden="true">
           <Pips n={PIPS[g.priority ?? ""] ?? 0} />
@@ -119,12 +120,12 @@ function Preview({ r, place, onOpen, onStart, openPop }: { r: Row; place: string
   const detail = useGame(settled);
   const info = detail.data?.game.id === g.id ? detail.data.game : null;
   const tint = useTint(g);
-  const src = coverSrc(g);
+  const art = useArtImages(g, pickArt(g, "wide", { kind: wideKind(g) }), { className: "hh-screen-art", lazy: false });
   const facts = [info?.genre, g.releaseYear, g.platform].filter(Boolean).join(", ");
   const since = info?.addedOn ? `On the ${r.row.wishlist ? "wishlist" : "shelf"} since ${niceDate(info.addedOn)}.` : "";
   return (
     <section className="hh-screen hh-now hh-preview" style={tintVar(tint)} aria-label={`About ${g.title}`} data-game-id={g.id}>
-      {src ? <img key={src} className="hh-screen-art" src={src} alt="" /> : <span className="hh-screen-art hh-noart" aria-hidden="true">{initials(g.title)}</span>}
+      {art.images ?? <span className="hh-screen-art hh-noart" aria-hidden="true">{initials(g.title)}</span>}
       <div className="hh-now-body">
         <h2><button type="button" title={g.title} onClick={() => onOpen(g.id)}>{g.title}</button></h2>
         <p className="hh-sub">{[facts ? `${facts}.` : "", since].filter(Boolean).join(" ") || "\u00a0"}</p>

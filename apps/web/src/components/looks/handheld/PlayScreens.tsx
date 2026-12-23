@@ -1,7 +1,7 @@
 import { Clock, Pencil, Play, RefreshCw } from "lucide-react";
 import { useMemo, useState, type MouseEvent } from "react";
 import { formatDuration, pluralize } from "@gt/core";
-import { initials } from "../../../lib/art.ts";
+import { initials, pickArt } from "../../../lib/art.ts";
 import { shortDate } from "../../../lib/dates.ts";
 import { usePinned } from "../../../lib/pin.ts";
 import { sessionsFrom } from "../../../lib/prefetch.ts";
@@ -17,7 +17,8 @@ import { quietNote, type PlayingItem } from "../../playing/parts.tsx";
 import type { LayoutProps } from "../../playing/PlayLayouts.tsx";
 import { SelMark } from "../../playing/select.tsx";
 import { Icon } from "../../ui.tsx";
-import { coverSrc } from "../../wrapped/mood.ts";
+import { useArtImages } from "../../artImages.tsx";
+import { wideKind } from "../../wrapped/mood.ts";
 import { gameDays, paceLine } from "./lib.ts";
 import { Roll } from "./Roll.tsx";
 import { tintVar, useTint } from "./useTint.ts";
@@ -61,8 +62,7 @@ function PlayScreen({ item, wide, pinned, sessions, today, showLeft, select }: {
   const settings = useSettings().data;
   const sources = useEnrichSources();
   const [logging, setLogging] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const src = coverSrc(g);
+  const art = useArtImages(g, pickArt(g, "wide", { kind: wideKind(g) }), { lazy: !wide });
   const synced = steamSynced({ source: r.playedSource, game: g, mode: settings?.steam.playtimeSync, configured: !!sources.data?.steam });
   const tape = useMemo(() => gameDays(sessions ?? [], r.gameId, today), [sessions, r.gameId, today]);
   const most = Math.max(1, ...tape.days.map((d) => d.minutes));
@@ -82,7 +82,7 @@ function PlayScreen({ item, wide, pinned, sessions, today, showLeft, select }: {
     <article className={`hh-play pn${wide ? " wide" : ""}${picked ? " picked" : ""}`} style={tintVar(tint)} data-game-id={r.gameId} data-pt={r.playthroughId} aria-label={r.title}>
       <div className="hh-screen hh-play-screen" inert={!!choosing}>
         <div className="hh-play-art">
-          {src && !failed ? <img src={src} alt="" loading={wide ? undefined : "lazy"} onError={() => setFailed(true)} /> : <span className="hh-noart" aria-hidden="true">{initials(r.title)}</span>}
+          {art.images ?? <span className="hh-noart" aria-hidden="true">{initials(r.title)}</span>}
         </div>
         <div className="hh-play-body">
           {tags.length ? <p className="hh-play-tags">{tags.map((t) => <span key={t}>{t}</span>)}</p> : null}

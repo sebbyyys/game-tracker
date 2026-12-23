@@ -67,14 +67,14 @@ export const kindsWithOwn = (fetched: readonly ArtKind[]): ArtKind[] => ART_KIND
 
 /**
  * The file behind GET /api/games/{id}/art/{kind}. Header and hero are wide spots: your banner, then fetched wide art,
- * then your cover. `fetchedOnly` leaves your own pictures out.
+ * then your cover. `fetched` leaves your own pictures out and asks for fetched art of that shape (else the other).
  */
-export async function artFileForGame(dataDir: string, g: ArtGameRow, kind: ArtKind, fetchedOnly = false): Promise<ArtFile | null> {
+export async function artFileForGame(dataDir: string, g: ArtGameRow, kind: ArtKind, fetched?: ArtShape): Promise<ArtFile | null> {
   const own = await ownArt(dataDir, g);
   if (kind === "logo" || !own.any) return fetchedArtFile(dataDir, g, kind);
-  if (fetchedOnly) {
+  if (fetched) {
     const shapes = await fetchedByShape(dataDir, g, kind);
-    return shapes.wide ?? shapes.tall ?? fetchedArtFile(dataDir, g, kind);
+    return shapes[fetched] ?? shapes[fetched === "wide" ? "tall" : "wide"] ?? fetchedArtFile(dataDir, g, kind);
   }
   if (own.legacy) return own.legacy;
   const shapes = await fetchedByShape(dataDir, g, kind);

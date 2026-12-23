@@ -1,3 +1,5 @@
+import type { CSSProperties } from "react";
+import { artOrder, type ArtFocus, type ArtPrefs, type ArtSlot, type ArtSpot } from "@gt/core";
 import { BASE } from "./api.ts";
 import type { Achievement, Game } from "./types.ts";
 
@@ -20,6 +22,70 @@ let achIconUrlResolver: (a: AchIconRef) => string = (a) => `${BASE}/api/achievem
 
 /** The same for achievement icons: the demo draws its own. */
 export const setAchIconUrlResolver = (fn: (a: AchIconRef) => string) => void (achIconUrlResolver = fn);
+
+/** The Game fields that decide which picture a spot shows. */
+export interface PickableArt {
+  id: number;
+  artVersion?: number;
+  artKinds?: readonly ArtKind[];
+  artPrefs?: ArtPrefs | null;
+  steamAppId?: number | null;
+}
+
+/** What it takes to draw a game's art, out of a fuller row. */
+export const artFields = (g: Omit<PickableArt, "id"> | undefined): Omit<PickableArt, "id"> => ({ artVersion: g?.artVersion, artKinds: g?.artKinds, artPrefs: g?.artPrefs, steamAppId: g?.steamAppId });
+
+export interface ArtCandidate {
+  src: string;
+  /** Whose framing applies; null: the loaded picture's shape decides. */
+  slot: ArtSlot | null;
+  /** May not exist (Steam's tall cover): the next one shows until it has arrived. */
+  soft?: boolean;
+}
+
+/** Your own cover (tall) or banner (wide). */
+export const ownArtUrl = (g: Pick<PickableArt, "id" | "artVersion">, slot: ArtSlot) => `${BASE}/api/games/${g.id}/art/custom?slot=${slot}&v=${g.artVersion ?? 0}`;
+/** Steam's 600x900 cover, when it has one. Only ask when lookups are on. */
+export const steamTallUrl = (appId: number) => `${BASE}/api/gameinfo/steam-cover/${appId}`;
+
+/**
+ * The pictures for one spot, best first: the one place that chooses between your cover, your banner and fetched art.
+ * A game without pictures of its own has just the cached `kind`, as ever. `portraits`: lookups are on, so Steam's tall
+ * cover may be asked for. A picture that fails to load gives way to the next.
+ */
+export function pickArt(g: PickableArt, spot: ArtSpot, { kind, portraits = false }: { kind?: ArtKind | null; portraits?: boolean } = {}): ArtCandidate[] {
+  const at = { id: g.id, artVersion: g.artVersion ?? 0 };
+  const fallback = kind !== undefined ? kind : g.artKinds?.includes("header") ? "header" : g.artKinds?.includes("hero") ? "hero" : null;
+  const prefs = g.artPrefs;
+  if (!prefs?.cover && !prefs?.banner) return fallback ? [{ src: artUrl(at, fallback), slot: null }] : [];
+  const fetched = (shape: ArtSpot): ArtCandidate[] => {
+    if (!prefs.fetched.includes(shape)) return [];
+    const url = artUrl(at, fallback ?? "header");
+    // The demo's addresses are plain files; only the server's can be asked for a shape.
+    return [{ src: url.includes("?v=") ? `${url}&fetched=${shape}` : url, slot: shape === "wide" ? "banner" : "cover" }];
+  };
+  const steam: ArtCandidate[] = portraits && g.steamAppId != null ? [{ src: steamTallUrl(g.steamAppId), slot: "cover", soft: true }] : [];
+  const tall = [...fetched("tall"), ...steam];
+  const sources = {
+    cover: [{ src: ownArtUrl(at, "cover"), slot: "cover" as const }],
+    banner: [{ src: ownArtUrl(at, "banner"), slot: "banner" as const }],
+    "fetched-tall": tall,
+    "fetched-wide": fetched("wide"),
+  };
+  const order = artOrder(spot, { cover: prefs.cover, banner: prefs.banner, fetchedTall: tall.length > 0, fetchedWide: prefs.fetched.includes("wide") });
+  // Last: whatever the server has, should a file have gone missing.
+  return [...order.flatMap((s) => sources[s]), ...(fallback ? [{ src: artUrl(at, fallback), slot: null }] : [])];
+}
+
+export const focusOf = (g: PickableArt, slot: ArtSlot): ArtFocus | null => (slot === "cover" ? g.artPrefs?.coverFocus : g.artPrefs?.bannerFocus) ?? null;
+
+/** Your framing as image styles. Nothing without one, so each spot keeps the framing it was designed with. */
+export function focusStyle(f: ArtFocus | null | undefined): CSSProperties | undefined {
+  if (!f) return undefined;
+  if (f.fit === "whole") return { objectFit: "contain", objectPosition: "50% 50%" };
+  const at = `${f.x}% ${f.y}%`;
+  return { objectPosition: at, ...(f.zoom > 1 ? { scale: String(f.zoom), transformOrigin: at } : null) };
+}
 
 export const hasArt = (g: Pick<Game, "artKinds">, kind: ArtKind) => g.artKinds.includes(kind);
 

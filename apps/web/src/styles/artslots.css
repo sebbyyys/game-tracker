@@ -1,0 +1,37 @@
+/* ── Your own pictures: the two slots in the Edit tab, and the Adjust dialog. ── */
+.dw-slots { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: var(--s-3); margin-bottom: var(--s-4); }
+.dw-slot { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.dw-slot h4 { margin: 0; font-size: var(--fs-sm); font-weight: 600; color: var(--text2); }
+.dw-slot > .art-box { height: 108px; }
+.dw-slot.tall > .art-box { width: 72px; }
+.dw-slot.wide > .art-box { height: auto; width: 100%; max-width: 232px; aspect-ratio: 460 / 215; }
+.dw-slot-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+/* Undoes the chart rows' grid, which also answers to "sm". */
+.dw-slot-btns > .btn.sm { display: inline-flex; grid-template-columns: none; column-gap: 6px; }
+.art-box { position: relative; display: block; flex: none; overflow: hidden; isolation: isolate; border-radius: var(--r-sm); background: var(--inset); box-shadow: 0 0 0 1px var(--line); }
+.art-box img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.art-box img.art-bg { filter: blur(12px) brightness(.55) saturate(1.1); scale: 1.3; }
+.art-box .art-none { position: absolute; inset: 0; display: grid; place-items: center; padding: 4px; text-align: center; font-size: var(--fs-xs); color: var(--text3); }
+
+.adj-pick-row { display: flex; justify-content: center; }
+.adj-pick { position: relative; display: block; max-width: 100%; padding: 0; border: 0; border-radius: var(--r-sm); background: var(--inset); cursor: crosshair; touch-action: none; user-select: none; }
+.adj-pick:disabled { cursor: default; }
+.adj-pick:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.adj-pick img { display: block; max-width: 100%; max-height: min(34vh, 300px); min-height: 90px; border-radius: inherit; pointer-events: none; }
+.adj-dot { position: absolute; width: 28px; height: 28px; margin: -14px 0 0 -14px; border: 3px solid #fff; border-radius: 50%; box-shadow: 0 0 0 2px rgb(0 0 0 / .65), inset 0 0 0 2px rgb(0 0 0 / .65); pointer-events: none; }
+.adj-frames { display: flex; justify-content: center; align-items: flex-end; gap: var(--s-4); margin-top: var(--s-4); }
+.adj-frame { margin: 0; min-width: 0; text-align: center; }
+.adj-frame.tall { flex: 0 0 96px; }
+.adj-frame.wide { flex: 0 1 232px; }
+.adj-frame .art-box { width: 100%; aspect-ratio: 460 / 215; }
+.adj-frame.tall .art-box { aspect-ratio: 2 / 3; }
+.adj-frame figcaption { margin-top: 6px; font-size: var(--fs-xs); color: var(--text3); }
+.adj-zoom { display: flex; align-items: center; gap: var(--s-3); margin-top: var(--s-4); }
+.adj-zoom input { flex: 1; min-width: 0; accent-color: var(--focus); }
+.adj-zoom output { flex: none; width: 3.5em; text-align: right; font-variant-numeric: tabular-nums; color: var(--text2); }
+.adj-whole { display: flex; align-items: center; gap: var(--s-2); margin-top: var(--s-2); cursor: pointer; }
+.adj-reset { margin-right: auto; }
+@media (max-width: 767px) {
+  .adj-zoom, .adj-whole { min-height: 44px; }
+  .dw-slot-btns > .btn { min-height: 44px; }
+}

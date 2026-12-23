@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { CalendarDays, Pin, Play, Trophy } from "lucide-react";
 import { useMemo } from "react";
 import { formatDuration, formatNumber, pluralize } from "@gt/core";
-import { useGame, usePlaying, useSessions, useStats } from "../../lib/queries.ts";
+import { useEnrich, useGame, usePlaying, useSessions, useStats } from "../../lib/queries.ts";
 import { dashboardClear } from "../../lib/forecast.ts";
 import { setPinned, usePinCleanup, usePinned } from "../../lib/pin.ts";
 import { useGameDrawer } from "../../router.tsx";
@@ -73,6 +73,7 @@ function ContinueSkeleton() {
 
 export function ContinuePanel({ today: fallbackToday }: { today: string }) {
   const { q, items, today: viewToday } = useContinue();
+  const portraits = useEnrich().data?.enabled === true;
   const today = viewToday || fallbackToday;
   const drawer = useGameDrawer();
   const showLeft = useShowTimeLeft();
@@ -146,7 +147,7 @@ export function ContinuePanel({ today: fallbackToday }: { today: string }) {
       </div>
       <div className="hc-body">
         <button type="button" className="hc-cover" aria-label={`Open ${r.title}`} onClick={open}>
-          <GameArt game={g} />
+          <GameArt game={g} spot="tall" portraits={portraits} />
         </button>
         <div className="hc-main">
           <div>
@@ -190,7 +191,7 @@ export function ContinuePanel({ today: fallbackToday }: { today: string }) {
             return (
               <li key={row.playthroughId}>
                 <button type="button" onClick={() => drawer.open(row.gameId)}>
-                  <GameArt game={it.game} />
+                  <GameArt game={it.game} spot="tall" portraits={portraits} />
                   <span className="hc-also-t"><b title={row.title}>{row.title}</b><small>{note || "Not played yet"}</small></span>
                 </button>
               </li>

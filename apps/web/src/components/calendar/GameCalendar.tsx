@@ -24,7 +24,7 @@ export function GameCalendar({ d }: { d: DrawerData }) {
       d.detail.playthroughs.flatMap((p) =>
         p.sessions.map((s) => ({
           id: s.id, playthroughId: p.id, gameId: d.game.id, title: d.game.title, platform: d.game.platform ?? null, status: d.game.status,
-          artVersion: d.game.artVersion, artKinds: d.game.artKinds, playedOn: s.playedOn, minutes: s.minutes, source: s.source, note: s.note,
+          artVersion: d.game.artVersion, artKinds: d.game.artKinds, artPrefs: d.game.artPrefs, playedOn: s.playedOn, minutes: s.minutes, source: s.source, note: s.note,
         })),
       ),
     [d.detail, d.game],

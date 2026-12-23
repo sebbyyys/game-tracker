@@ -12,7 +12,7 @@ import { PlatformLabel } from "../platforms/PlatformIcon.tsx";
 import { Button, Pill } from "../ui.tsx";
 
 /** The slim art fields the calendar carries per game. */
-export const artOf = (g: Pick<PlayDayGame, "gameId" | "title" | "artVersion" | "artKinds">) => ({ id: g.gameId, title: g.title, artVersion: g.artVersion, artKinds: g.artKinds as ("header" | "hero")[] });
+export const artOf = (g: Pick<PlayDayGame, "gameId" | "title" | "artVersion" | "artKinds" | "artPrefs">) => ({ id: g.gameId, title: g.title, artVersion: g.artVersion, artKinds: g.artKinds as ("header" | "hero")[], artPrefs: g.artPrefs });
 
 /** Fixed categorical order for the week chart: the same game keeps its colour for the whole week, whatever it played. */
 export const SERIES = 8;

@@ -1,38 +1,31 @@
 import { useQuery } from "@tanstack/react-query";
 import { Star } from "lucide-react";
-import { useCallback, useState } from "react";
+import { useState } from "react";
 import { buildRuns, formatDuration } from "@gt/core";
-import { api, BASE } from "../../lib/api.ts";
-import { artUrl, initials } from "../../lib/art.ts";
+import { api } from "../../lib/api.ts";
+import { initials, pickArt, steamTallUrl, type ArtCandidate } from "../../lib/art.ts";
 import { shortDate } from "../../lib/dates.ts";
 import { keys } from "../../lib/queries.ts";
 import type { CompletedView, GameDetail } from "../../lib/types.ts";
+import { useArtImages } from "../artImages.tsx";
 import { Icon } from "../ui.tsx";
 import { isSteamHeader } from "./wall.ts";
 
 type Item = CompletedView["rows"][number];
 
 /**
- * A game's picture in a portrait box. A wide picture sits on a blurred copy of itself; a game without one gets its title
- * on the plain fallback tile. When the cached picture is Steam's header and lookups are on, Steam's tall cover replaces
- * it once it has loaded (any other picture, such as your own cover, stays).
+ * A game's picture in a portrait box, filling it around your focus point (or whole, on a blurred copy of itself, when you
+ * chose that); a game without one gets its title on the plain fallback tile. Without pictures of your own, Steam's tall
+ * cover replaces its cached header once it has loaded, when lookups are on.
  */
 function CoverArt({ game, portraits }: { game: Item["game"]; portraits: boolean }) {
-  const kind = game.artKinds.includes("header") ? "header" : game.artKinds.includes("hero") ? "hero" : null;
-  const src = kind ? artUrl(game, kind) : null;
-  const [pic, setPic] = useState<{ src: string; wide: boolean; steam: boolean } | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
-  const [tall, setTall] = useState<"on" | "none" | null>(null);
-  const measure = useCallback((img: HTMLImageElement, url: string) => setPic({ src: url, wide: img.naturalWidth > img.naturalHeight, steam: isSteamHeader(img.naturalWidth, img.naturalHeight) }), []);
-  // An image that finished before React attached onLoad never fires it.
-  const ref = useCallback(
-    (el: HTMLImageElement | null) => {
-      if (el?.complete && el.naturalWidth > 0 && src) measure(el, src);
-    },
-    [src, measure],
-  );
+  const [steam, setSteam] = useState(false);
+  const own = !!(game.artPrefs?.cover || game.artPrefs?.banner);
+  const upgrade: ArtCandidate[] = steam && !own && game.steamAppId != null ? [{ src: steamTallUrl(game.steamAppId), slot: "cover", soft: true }] : [];
+  const art = useArtImages(game, [...upgrade, ...pickArt(game, "tall", { portraits })], { className: "cw-pic", softClass: "cw-tall", backdrop: "cw-bg" });
+  if (portraits && !steam && art.size && isSteamHeader(art.size.w, art.size.h)) setSteam(true);
 
-  if (!src || failed === src)
+  if (!art.images)
     return (
       <span className="gart cw-none" data-art="none">
         <span className="cw-mono" aria-hidden="true">
@@ -41,17 +34,7 @@ function CoverArt({ game, portraits }: { game: Item["game"]; portraits: boolean 
         <span className="cw-name">{game.title}</span>
       </span>
     );
-  const loaded = pic?.src === src ? pic : null;
-  const upgrade = portraits && loaded?.steam === true && game.steamAppId != null && tall !== "none";
-  const covered = upgrade && tall === "on";
-  const wide = loaded?.wide === true && !covered;
-  return (
-    <span className="cw-img" data-wide={wide ? "" : undefined}>
-      {wide ? <img className="cw-bg" src={src} alt="" decoding="async" /> : null}
-      <img ref={ref} key={src} className={loaded ? "cw-pic on" : "cw-pic"} src={src} alt="" loading="lazy" decoding="async" onLoad={(e) => measure(e.currentTarget, src)} onError={() => setFailed(src)} />
-      {upgrade ? <img className={covered ? "cw-tall on" : "cw-tall"} src={`${BASE}/api/gameinfo/steam-cover/${game.steamAppId}`} alt="" loading="lazy" decoding="async" onLoad={() => setTall("on")} onError={() => setTall("none")} /> : null}
-    </span>
-  );
+  return <span className="cw-img">{art.images}</span>;
 }
 
 /** Which run of the game this completion was, named as in the drawer. Loaded only while the card is hovered or focused. */

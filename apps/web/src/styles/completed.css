@@ -58,7 +58,6 @@
 .cw-img, .cw-img img { position: absolute; inset: 0; width: 100%; height: 100%; }
 .cw-img img { object-fit: cover; opacity: 0; transition: opacity var(--dur-base) var(--ease-out); }
 .cw-img img.on { opacity: 1; }
-.cw-img[data-wide] img.cw-pic { object-fit: contain; }
 .cw-img img.cw-bg { opacity: 1; filter: blur(12px) brightness(.55) saturate(1.1); scale: 1.3; }
 .cw-art .gart.cw-none { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; padding: 0 10% 30px 13%; }
 .cw-none::before { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 5%; background: color-mix(in srgb, var(--text) 12%, transparent); }

@@ -20,6 +20,7 @@ import { preloadGameDrawer } from "../GameDrawer.tsx";
 import { EmptyState, Icon, Skeleton } from "../ui.tsx";
 import "../../styles/pick.css";
 import { Select } from "../Select.tsx";
+import { artFields } from "../../lib/art.ts";
 
 const KEY = "gt-pick";
 const PRESETS: { label: string; minutes: number | null }[] = [
@@ -234,7 +235,7 @@ function PickCard({ s, art, onOpen, onStart, onLog }: { s: PickSuggestion; art: 
   const small = useSmallScreen();
   const pt = s.kind === "continue" ? playing.data?.rows.find((r) => r.game.id === s.gameId) : undefined;
   const isNew = s.kind === "new";
-  const game = { id: s.gameId, title: s.title, artVersion: art?.artVersion, artKinds: art?.artKinds };
+  const game = { id: s.gameId, title: s.title, ...artFields(art) };
   return (
     <li className="pk-card">
       <button type="button" className="pk-art" onClick={onOpen} tabIndex={-1} aria-hidden="true" onPointerEnter={preloadGameDrawer} onFocus={preloadGameDrawer}>

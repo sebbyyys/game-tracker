@@ -119,7 +119,8 @@ describe("cover and banner", () => {
     expect(await served(`/api/games/${id}/art/custom?slot=banner`)).toBe(404);
     await upload(id, WIDE);
     expect(await served(`/api/games/${id}/art/header`)).toEqual(WIDE);
-    expect(await served(`/api/games/${id}/art/header?fetched=1`)).toEqual(HEADER);
+    expect(await served(`/api/games/${id}/art/header?fetched=wide`)).toEqual(HEADER);
+    expect(await served(`/api/games/${id}/art/header?fetched=tall`)).toEqual(HEADER); // nothing tall was fetched
   });
 
   it("removes one slot and leaves the other, then both", async () => {

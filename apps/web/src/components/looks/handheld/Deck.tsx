@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { Clock, RefreshCw } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { formatDuration } from "@gt/core";
-import { initials } from "../../../lib/art.ts";
+import { initials, pickArt } from "../../../lib/art.ts";
 import { useSettings } from "../../../lib/queries.ts";
 import { useEnrichSources } from "../../../lib/sources.ts";
 import { useGameDrawer } from "../../../router.tsx";
@@ -13,7 +13,8 @@ import { useGameSwitch, useSwitchKeys } from "../../dashboard/useGameSwitch.ts";
 import { GameArt } from "../../GameArt.tsx";
 import { useShowTimeLeft, type PlayingItem } from "../../playing/parts.tsx";
 import { Icon, Skel } from "../../ui.tsx";
-import { coverSrc } from "../../wrapped/mood.ts";
+import { useArtImages } from "../../artImages.tsx";
+import { wideKind } from "../../wrapped/mood.ts";
 import { paceLine } from "./lib.ts";
 import { Roll } from "./Roll.tsx";
 import { tintVar, useTint } from "./useTint.ts";
@@ -81,15 +82,14 @@ function Screen({ item, today, logHere }: { item: PlayingItem; today: string; lo
   const sources = useEnrichSources();
   const showLeft = useShowTimeLeft();
   const [logging, setLogging] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const src = coverSrc(g);
+  const art = useArtImages(g, pickArt(g, "wide", { kind: wideKind(g) }), { className: "hh-screen-art", lazy: false });
   const pct = !g.ongoing && r.targetMin ? Math.round((r.playedMin / r.targetMin) * 100) : null;
   const where = [r.platform, r.currentArea].filter(Boolean).join(", ");
   const last = r.lastPlayedOn ? `Last played ${agoWords(r.lastPlayedOn, today).toLowerCase()}.` : "Not played yet.";
   const synced = steamSynced({ source: r.playedSource, game: g, mode: settings?.steam.playtimeSync, configured: !!sources.data?.steam });
   return (
     <section className="hh-screen hh-now" style={tintVar(tint)} aria-labelledby="hh-now-h" data-game-id={r.gameId}>
-      {src && !failed ? <img className="hh-screen-art" src={src} alt="" onError={() => setFailed(true)} /> : <span className="hh-screen-art hh-noart" aria-hidden="true">{initials(r.title)}</span>}
+      {art.images ?? <span className="hh-screen-art hh-noart" aria-hidden="true">{initials(r.title)}</span>}
       <div className="hh-now-body">
         {pt.name ? <p className="hh-run">{pt.name}</p> : null}
         <h2 id="hh-now-h"><button type="button" title={r.title} onClick={() => drawer.open(r.gameId)}>{r.title}</button></h2>

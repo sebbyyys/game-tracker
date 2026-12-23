@@ -145,6 +145,8 @@ dialog.pal[open]::backdrop { transition-duration: var(--dur-fast); }
 .gart.hero { position: absolute; inset: 0; width: auto; aspect-ratio: auto; border-radius: 0; }
 .gart img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity var(--dur-base) var(--ease-out); }
 .gart img.on { opacity: 1; }
+/* "Show whole image": the picture over a blurred, darkened copy of itself. */
+.gart img.art-bg { object-fit: cover !important; opacity: 1; filter: blur(12px) brightness(.55) saturate(1.1); scale: 1.3; }
 .gart.hero img { object-position: center 20%; }
 .gart .gi { position: absolute; inset: 0; display: grid; place-items: center; font: 650 clamp(9px, 30cqw, 28px)/1 var(--display); font-stretch: 80%; letter-spacing: .03em; color: color-mix(in srgb, var(--h) 80%, var(--text)); user-select: none; word-spacing: var(--display-ws); }
 .gart.hero .gi { display: none; }
