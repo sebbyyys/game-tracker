@@ -15,8 +15,8 @@ export interface TargetRowProps {
   /** Today's date, so a date in this year shows without the year. */
   today?: string;
   busy?: boolean;
-  /** Toggle the target star. */
-  onTarget: (a: Achievement) => void;
+  /** Toggle the target star. Leave out for a list that only reads, such as what was earned in a run. */
+  onTarget?: (a: Achievement) => void;
   /** Make the state badge a button that locks/unlocks by hand. Leave out where Steam decides. */
   onUnlock?: (a: Achievement) => void;
   /** Compact rows (no description, smaller icon). */
@@ -32,7 +32,7 @@ export function TargetRow({ a, today, busy, onTarget, onUnlock, compact }: Targe
   const state = <Icon icon={on ? Check : Lock} />;
   const label = `${a.name}: ${a.status}.`;
   return (
-    <li className={`tg-row ${on ? "on" : "locked"}${a.target ? " target" : ""}${compact ? " compact" : ""}`} data-id={a.id} data-achievement-id={a.id} data-ach-name={a.name} data-ach-target={a.target ? "1" : "0"} data-ach-manual={a.steamApiName == null ? "1" : "0"} data-state={on ? "unlocked" : "locked"}>
+    <li className={`tg-row ${on ? "on" : "locked"}${a.target ? " target" : ""}${compact ? " compact" : ""}${onTarget ? "" : " no-star"}`} data-id={a.id} data-achievement-id={a.id} data-ach-name={a.name} data-ach-target={a.target ? "1" : "0"} data-ach-manual={a.steamApiName == null ? "1" : "0"} data-state={on ? "unlocked" : "locked"}>
       {onUnlock ? (
         <button type="button" className="tg-state ach-tg" disabled={busy} aria-pressed={on} aria-label={`${label} ${on ? "Mark locked" : "Mark unlocked"}`} onClick={() => onUnlock(a)}>
           {state}
@@ -59,9 +59,11 @@ export function TargetRow({ a, today, busy, onTarget, onUnlock, compact }: Targe
         </div>
         {a.description && !compact ? <div className="tg-desc">{a.description}</div> : hiddenBySteam(a) && !compact ? <div className="tg-desc steam-hid">{HIDDEN_BY_STEAM}</div> : null}
       </div>
-      <button type="button" className="tg-star" disabled={busy} aria-pressed={a.target} aria-label={`Go for ${a.name}`} title={a.target ? "Going for this. Click to stop." : "Go for this one"} onClick={() => onTarget(a)}>
-        <Icon icon={Star} />
-      </button>
+      {onTarget ? (
+        <button type="button" className="tg-star" disabled={busy} aria-pressed={a.target} aria-label={`Go for ${a.name}`} title={a.target ? "Going for this. Click to stop." : "Go for this one"} onClick={() => onTarget(a)}>
+          <Icon icon={Star} />
+        </button>
+      ) : null}
     </li>
   );
 }

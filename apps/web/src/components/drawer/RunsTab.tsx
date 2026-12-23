@@ -1,7 +1,7 @@
-import { ChartLine, Pencil, Share2 } from "lucide-react";
+import { ArrowLeftRight, ChartLine, Pencil, Share2 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { buildRuns, daysBetween, formatDuration, isFirstRun, playingRow, runStats, targetMinutes, type Game, type Playthrough, type Run, type RunStatus } from "@gt/core";
+import { achievementsByRun, buildRuns, daysBetween, formatDuration, isFirstRun, playingRow, pluralize, runStats, targetMinutes, type Game, type Playthrough, type Run, type RunAchievements, type RunStatus } from "@gt/core";
 import { actions, useRunAction } from "../../lib/actions.ts";
 import { api, type Mutation } from "../../lib/api.ts";
 import { keys, useSettings } from "../../lib/queries.ts";
@@ -13,9 +13,11 @@ import { ScorePicker } from "../editor/controls.tsx";
 import "../../styles/runs.css";
 import { useShowProgress } from "../playing/parts.tsx";
 import { openShare } from "../share/store.ts";
+import { RunEarned } from "./RunEarned.tsx";
+import { RunCompare } from "./RunCompare.tsx";
 import { RunPace } from "./PaceChart.tsx";
 import { RunTimeline } from "./RunTimeline.tsx";
-import { emptyToNull, niceDate, type DrawerData } from "./shared.tsx";
+import { emptyToNull, niceDate, RUN_STATUS_LABEL, type DrawerData } from "./shared.tsx";
 
 /** A shelve or resume from the change log (GET /api/games/:id/run-events). */
 export interface RunEvent {
@@ -24,15 +26,6 @@ export interface RunEvent {
   date: string;
   label: string;
 }
-
-export const RUN_STATUS_LABEL: Record<RunStatus, string> = {
-  playing: "Playing",
-  completed: "Completed",
-  mastered: "Mastered",
-  dropped: "Dropped",
-  shelved: "Shelved",
-  stopped: "Stopped",
-};
 
 /** Every run of the game, oldest first: name, dates, this run's hours, how it ended, score and review. */
 export function RunsTab({ d }: { d: DrawerData }) {
@@ -43,9 +36,19 @@ export function RunsTab({ d }: { d: DrawerData }) {
   const tracked = runs.filter((r) => r.playthroughId !== null);
   const usual = (runs.find((r) => r.status === "playing") ?? tracked[tracked.length - 1])?.key;
   const shownPace = paceKey === null || runs.some((r) => r.key === paceKey) ? paceKey : usual;
+  const earned = useMemo(() => achievementsByRun(runs, d.detail.achievements, d.today), [runs, d.detail.achievements, d.today]);
+  const [comparing, setComparing] = useState(false);
   if (!runs.length) return <EmptyState title="No runs yet">When you start playing {d.game.title}, each run is listed here with its hours, how it ended and your review.</EmptyState>;
   return (
     <div className="rn-list">
+      {runs.length > 1 ? (
+        <div className="rn-top">
+          <button type="button" className="btn sm" aria-expanded={comparing} onClick={() => setComparing(!comparing)}>
+            <Icon icon={ArrowLeftRight} /> {comparing ? "Hide comparison" : "Compare runs"}
+          </button>
+        </div>
+      ) : null}
+      {comparing && runs.length > 1 ? <RunCompare d={d} runs={runs} earned={earned.byRun} /> : null}
       {runs.map((r) => {
         const pt = d.detail.playthroughs.find((p) => p.id === r.playthroughId) ?? null;
         return (
@@ -56,6 +59,7 @@ export function RunsTab({ d }: { d: DrawerData }) {
             pt={pt}
             today={d.today}
             achievements={d.detail.achievements}
+            earned={earned.byRun.get(r.key)!}
             events={events?.filter((e) => e.playthroughId === r.playthroughId)}
             firstRun={pt !== null && isFirstRun(pt, d.detail.playthroughs, d.detail.completions)}
             pace={shownPace === r.key}
@@ -63,6 +67,11 @@ export function RunsTab({ d }: { d: DrawerData }) {
           />
         );
       })}
+      {earned.outside > 0 ? (
+        <p className="dw-note rn-outside">
+          {pluralize(earned.outside, "achievement")} {earned.outside === 1 ? "was" : "were"} unlocked outside these runs.
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -82,7 +91,7 @@ export function RunRing({ frac, label }: { frac: number; label: string }) {
   );
 }
 
-function RunCard({ run, game, pt, today, achievements, events, firstRun, pace, onPace }: { run: Run; game: Game; pt: (Playthrough & { sessions: PlaySession[] }) | null; today: string; achievements: Achievement[]; events?: RunEvent[]; firstRun: boolean; pace: boolean; onPace?: () => void }) {
+function RunCard({ run, game, pt, today, achievements, earned, events, firstRun, pace, onPace }: { run: Run; game: Game; pt: (Playthrough & { sessions: PlaySession[] }) | null; today: string; achievements: Achievement[]; earned: RunAchievements<Achievement>; events?: RunEvent[]; firstRun: boolean; pace: boolean; onPace?: () => void }) {
   const title = game.title;
   const open = run.status === "playing";
   const stats = useMemo(() => (pt ? runStats(pt.sessions, { today, open }) : null), [pt, today, open]);
@@ -190,6 +199,7 @@ function RunCard({ run, game, pt, today, achievements, events, firstRun, pace, o
       ) : null}
       {progress && pace && pt ? <RunPace run={run} game={game} pt={pt} today={today} firstRun={firstRun} /> : null}
       {pt ? <RunTimeline run={run} game={game} sessions={pt.sessions} achievements={achievements} today={today} events={events} /> : null}
+      {earned.count ? <RunEarned label={run.label} earned={earned} today={today} /> : null}
       {run.score !== null ? (
         <p className="rn-meta">
           <span className="rn-score num">{run.score}/10</span>

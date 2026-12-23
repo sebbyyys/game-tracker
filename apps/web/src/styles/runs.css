@@ -73,3 +73,39 @@
 .rt-list li span { color: var(--text2); }
 .rt-un li { align-items: center; color: var(--text2); }
 .rn > .rt { margin-top: var(--s-3); }
+/* Achievements earned in a run. */
+.rn > .rn-earned { margin-top: var(--s-3); border-top: 1px solid var(--line); padding-top: var(--s-2); }
+.rn-earned { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-2); font-size: var(--fs-ui); }
+.rn-earned h4 { margin: 0; font-size: var(--fs-ui); font-weight: 600; }
+.rn-earned p { margin: 0; color: var(--text2); }
+.rn-earned .dw-ach { align-self: stretch; }
+.rn-rarest { display: flex; align-items: center; gap: var(--s-3); min-width: 0; }
+.rn-rarest .ach-ico, .rn-rarest .ach-ph { width: 36px; height: 36px; display: grid; place-items: center; flex: none; border-radius: var(--r-sm); background: var(--inset); color: var(--text3); }
+.rn-rarest > div { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; line-height: 1.35; }
+.rn-k { color: var(--text3); font-size: var(--fs-xs); }
+.rn-miles { margin: 0; display: grid; gap: var(--s-1); align-self: stretch; }
+.rn-miles > div { display: grid; grid-template-columns: minmax(0, 13em) minmax(0, 1fr); gap: 0 var(--s-3); }
+.rn-miles dt { color: var(--text3); }
+.rn-miles dd { margin: 0; overflow-wrap: anywhere; }
+.rn-miles dd span { color: var(--text2); white-space: nowrap; margin-left: var(--s-2); }
+/* Compare two runs. Differences stay in neutral ink: more or less is not better or worse. */
+.rn-top { display: flex; justify-content: flex-end; }
+.rn-cmp { border: 1px solid var(--line); border-radius: var(--r-panel); padding: var(--s-3) var(--s-4); display: flex; flex-direction: column; gap: var(--s-3); }
+.rn-cmp p { margin: 0; }
+.rn-cmp-pick { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); }
+.rn-cmp-pick label { color: var(--text3); font-size: var(--fs-xs); }
+.rn-cmp-t { width: 100%; border-collapse: collapse; font-size: var(--fs-ui); }
+.rn-cmp-t caption { text-align: left; color: var(--text2); padding-bottom: var(--s-2); }
+.rn-cmp-t th, .rn-cmp-t td { text-align: left; vertical-align: top; padding: 6px var(--s-2) 6px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.rn-cmp-t thead th { font-weight: 600; }
+.rn-cmp-t tbody th { font-weight: 400; color: var(--text3); }
+.rn-cmp-t tbody tr:last-child > * { border-bottom: 0; }
+.rn-cmp-t td:last-child { padding-right: 0; }
+.rn-cmp-d { color: var(--text2); }
+.rn-cmp-rev { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); border-top: 1px solid var(--line); padding-top: var(--s-3); }
+.rn-cmp-rev h4 { margin: 0 0 var(--s-1); font-size: var(--fs-ui); font-weight: 600; }
+@media (max-width: 520px) {
+  .rn-cmp { padding-inline: var(--s-3); }
+  .rn-cmp-t { font-size: var(--fs-xs); }
+  .rn-cmp-rev, .rn-miles > div { grid-template-columns: minmax(0, 1fr); }
+}
