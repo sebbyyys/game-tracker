@@ -1,7 +1,7 @@
 /**
- * The dashboard's three insights: the week in one sentence, Looking back and Backlog age. The games it needs are made
- * here and removed again; the empty, import-day and sentence cases are answered by the test, so they don't depend on
- * what the instance holds. Needs AUTH_MODE=none.
+ * The dashboard's insights: the week in one sentence, Looking back, Backlog age and Genres. The games it needs are made
+ * here and removed again; the empty, import-day, sentence and genre cases are answered by the test, so they don't depend
+ * on what the instance holds. Needs AUTH_MODE=none.
  */
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 
@@ -24,6 +24,7 @@ let aged = 0;
 const FINISHED = `Zz e2e ${STAMP} finished long ago`;
 const AGED = `Zz e2e ${STAMP} waiting a very long time`;
 const LONG = `Zz e2e ${STAMP} The Extraordinarily Long Chronicle of a Game with a Very Long Name Indeed`;
+const GENRE = `Zz e2e genre ${STAMP}`;
 
 async function create(request: APIRequestContext, data: Record<string, unknown>) {
   const res = await request.post("api/games", { headers: H, data });
@@ -34,7 +35,7 @@ async function create(request: APIRequestContext, data: Record<string, unknown>)
 }
 
 test.beforeAll(async ({ request }) => {
-  finished = await create(request, { title: FINISHED, status: "backlog", owned: true });
+  finished = await create(request, { title: FINISHED, status: "backlog", owned: true, genre: GENRE });
   expect((await request.post(`api/games/${finished}/complete`, { headers: H, data: { completedOn: tenYearsAgo, score: 8 } })).ok()).toBeTruthy();
   // Added twelve years ago but created today: a real date, so it counts.
   aged = await create(request, { title: AGED, status: "backlog", owned: true, addedOn: `${now.getFullYear() - 12}-01-05` });
@@ -52,14 +53,37 @@ const look = (page: Page, style: Look) =>
 const heading = (page: Page, name: string) => page.locator(".home h2", { hasText: new RegExp(`^${name}$`) });
 const backCard = (page: Page) => page.locator(".home section.lookback");
 const ageCard = (page: Page) => page.locator(".home .chart-card", { has: page.getByRole("heading", { name: "Backlog age" }) });
+const genreCard = (page: Page) => page.locator(".home .chart-card", { has: page.getByRole("heading", { name: "Genres", exact: true }) });
 const sideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
 const BUCKETS = ["Under 3 months", "3–6 months", "6–12 months", "1–2 years", "2–5 years", "Over 5 years"];
 type Age = Record<string, unknown>;
 const age = (o: Age): Age => ({ total: 0, known: 0, unknownImport: 0, unknownNoDate: 0, median: null, buckets: BUCKETS.map((label) => ({ label, count: 0 })), oldest: [], ...o });
 
-async function mockInsights(page: Page, body: () => { lookBack: unknown[]; backlogAge: Age }) {
-  await page.route((u) => u.pathname.endsWith("/api/stats/insights"), (r) => r.fulfill({ json: body() }));
+const genre = (name: string, owned: number, started: number, finished: number) => ({ name, owned, started, finished });
+const NO_GENRES = { rows: [] as ReturnType<typeof genre>[], known: 0, unknown: 0 };
+/** Ten genres, among them the awkward names; the card draws the first eight. */
+const GENRES = {
+  rows: [
+    genre("Action", 120, 90, 30),
+    genre("Adventure", 14, 9, 6),
+    genre("Massively Multiplayer", 12, 2, 1),
+    genre("RPG", 9, 4, 3),
+    genre("Strategy", 8, 2, 2),
+    genre("Puzzle", 7, 3, 3),
+    genre("Role-playing (RPG)", 6, 4, 2),
+    genre("Simulation", 5, 2, 2),
+    genre("Racing", 2, 1, 0),
+    genre("Sports", 1, 0, 0),
+  ],
+  known: 40,
+  unknown: 3,
+};
+
+const insightsUrl = (u: URL) => u.pathname.endsWith("/api/stats/insights");
+
+async function mockInsights(page: Page, body: () => { lookBack: unknown[]; backlogAge: Age; genres?: typeof NO_GENRES }) {
+  await page.route(insightsUrl, (r) => r.fulfill({ json: { genres: NO_GENRES, ...body() } }));
 }
 
 interface Week {
@@ -113,6 +137,45 @@ test("Looking back and Backlog age read the instance's games and open them", asy
   await expect(card.getByRole("cell", { name: "Over 5 years" })).toBeVisible();
   await card.getByRole("button", { name: AGED }).click();
   await expect(page).toHaveURL(new RegExp(`game=${aged}\\b`));
+  await page.keyboard.press("Escape");
+
+  // The finished game's genre came through the real request: one owned, started and finished.
+  const genres = genreCard(page);
+  await genres.getByRole("button", { name: "Table" }).click();
+  await expect(genres.getByRole("row", { name: new RegExp(GENRE) }).getByRole("cell")).toHaveText([GENRE, "1", "1", "1", "100%"]);
+});
+
+test("Genres: the sentence, the bars, the table and the empty cases", async ({ page }) => {
+  await look(page, "classic");
+  let genres = GENRES;
+  await mockInsights(page, () => ({ lookBack: [], backlogAge: age({}), genres }));
+  await page.goto("./");
+
+  const card = genreCard(page);
+  await expect(card).toContainText("You finish Adventure games most often: 6 of 14. Massively Multiplayer games wait the most: 1 of 12 finished.");
+  await expect(card.getByRole("list", { name: "Series" }).getByRole("listitem")).toHaveText(["Owned", "Started", "Finished"]);
+  await expect(card.locator(".sm .row")).toHaveCount(8);
+  await expect(card.locator(".sm .row").first().locator(".n")).toHaveText(["120", "90", "30"]);
+  // Owned, started and finished lie over one another from the same edge, each no longer than the one under it.
+  const bars = await card.locator(".sm .row").first().locator(".trk i").evaluateAll((list) => list.map((i) => ({ left: (i as HTMLElement).offsetLeft, width: (i as HTMLElement).offsetWidth })));
+  expect(bars).toHaveLength(3);
+  expect(new Set(bars.map((b) => b.left)).size).toBe(1);
+  expect(bars.map((b) => b.width)).toEqual([...bars.map((b) => b.width)].sort((a, b) => b - a));
+  await expect(card).toContainText("A game counts under each of its genres. 3 games have no genre yet.");
+
+  await card.getByRole("button", { name: "Table" }).click();
+  await expect(card.getByRole("columnheader", { name: "Share finished" })).toBeVisible();
+  await expect(card.locator("tbody tr")).toHaveCount(10);
+  await expect(card.getByRole("row", { name: /^Racing/ }).getByRole("cell")).toHaveText(["Racing", "2", "1", "0", "0%"]);
+  await card.getByRole("button", { name: "Chart" }).click();
+
+  genres = NO_GENRES;
+  await page.reload();
+  await expect(card).toContainText("Your library is empty, so there are no genres to show yet.");
+  await expect(card.getByRole("button", { name: "Table" })).toHaveCount(0);
+  genres = { rows: [], known: 0, unknown: 5 };
+  await page.reload();
+  await expect(card).toContainText("None of your games has a genre yet.");
 });
 
 test("empty cards, the import-day note and its link", async ({ page }) => {
@@ -194,7 +257,7 @@ test("the week in one sentence, and its names open the game", async ({ page }) =
   await expect(line).toHaveCount(0);
 });
 
-test("Backlog age starts hidden in Midnight and can be added", async ({ page }) => {
+test("Backlog age and Genres start hidden in Midnight and can be added", async ({ page }) => {
   await look(page, "midnight");
   await page.goto("./");
   await expect(backCard(page)).toBeVisible();
@@ -203,6 +266,10 @@ test("Backlog age starts hidden in Midnight and can be added", async ({ page }) 
   await page.getByRole("button", { name: "Add chart" }).click();
   await page.getByRole("menuitem", { name: "Backlog age" }).click();
   await expect(ageCard(page)).toContainText("Waiting");
+  await expect(heading(page, "Genres")).toHaveCount(0);
+  await page.getByRole("button", { name: "Add chart" }).click();
+  await page.getByRole("menuitem", { name: "Genres" }).click();
+  await expect(genreCard(page)).toContainText("A game counts under each of its genres.");
 });
 
 for (const style of LOOKS)
@@ -210,6 +277,12 @@ for (const style of LOOKS)
     test(`${style} at ${width}px: the sentence and cards fit`, async ({ page }) => {
       await page.setViewportSize({ width, height: width < 700 ? 844 : 900 });
       await look(page, style);
+      // Classic shows Genres as it comes; the other looks have it switched on here.
+      if (style !== "classic") await page.addInitScript((s) => localStorage.setItem(`gt.dashboard.layout.${s}`, JSON.stringify({ vis: { genres: true } })), style);
+      await page.route(insightsUrl, async (r) => {
+        const res = await r.fetch();
+        await r.fulfill({ response: res, json: { ...((await res.json()) as object), genres: GENRES } });
+      });
       await mockWeek(page, () => ({ sessions: [session(aged, LONG, 0, 90), session(finished, FINISHED, 0, 30)], finishes: [{ gameId: finished, title: FINISHED, completedOn: fromToday(0) }] }));
       await page.goto("./");
 
@@ -218,6 +291,21 @@ for (const style of LOOKS)
       await expect(backCard(page).locator(".lb-row").first()).toBeVisible();
       await expect(heading(page, "Backlog age")).toHaveCount(style === "classic" ? 1 : 0);
       if (style === "classic") await expect(ageCard(page)).toContainText("Waiting");
+      const genres = genreCard(page);
+      await expect(genres.locator(".sm .row")).toHaveCount(8);
+      // Every name and count stays inside the card, and the table has no column cut off.
+      expect(await genres.evaluate((c) => Math.max(...[...c.querySelectorAll(".sm > *, .sm .row > *")].map((e) => e.getBoundingClientRect().right)) - c.getBoundingClientRect().right)).toBeLessThanOrEqual(0);
+      await genres.getByRole("button", { name: "Table" }).click();
+      expect(await genres.locator(".ct-scroll").evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+      await genres.getByRole("button", { name: "Chart" }).click();
+      if (style === "classic") {
+        // No hole among the cards: empty cells come only after the last one.
+        const holes = await genres.locator("xpath=ancestor::div[contains(@class,'grid3')][1]").evaluate((g) => {
+          const empty = [...g.children].map((k) => k.getAttribute("aria-hidden") === "true");
+          return empty.slice(0, empty.lastIndexOf(false)).filter(Boolean).length;
+        });
+        expect(holes).toBe(0);
+      }
       expect(await sideways(page)).toBeLessThanOrEqual(0);
       // The names stay inside the sentence's own width.
       const box = (await line.boundingBox())!;
