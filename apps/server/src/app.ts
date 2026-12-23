@@ -36,6 +36,7 @@ import { registerSuggestionRoutes } from "./routes/suggestions.ts";
 import { registerTimeRoutes } from "./routes/time.ts";
 import { Notifier, notifierConfigFromEnv } from "./notify/notifier.ts";
 import { registerNotificationRoutes } from "./routes/notifications.ts";
+import { registerRelatedRoutes } from "./routes/related.ts";
 import { registerReleaseRoutes } from "./routes/releases.ts";
 import { registerWishlistRoutes } from "./routes/wishlist.ts";
 
@@ -104,6 +105,7 @@ export function createApp(given: AppDeps) {
   registerProfileRoutes(api);
   registerPlatformRoutes(api);
   registerGamesRoutes(api);
+  registerRelatedRoutes(api);
   registerTagRoutes(api);
   registerStatsRoutes(api);
   registerInsightRoutes(api);
