@@ -11,7 +11,7 @@
  * It is kicked after changes and by the art lookup, and in turn kicks the Linux compatibility lookup (see pace.ts).
  */
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
-import { todayIn, type Game } from "@gt/core";
+import { todayIn, WEAK_GENRES, type Game } from "@gt/core";
 import { record, restoreOp, type ActivitySource, type UndoOp } from "../activity.ts";
 import type { Db, Tx } from "../db/client.ts";
 import { toGame } from "../db/mappers.ts";
@@ -186,9 +186,6 @@ const GENRE_SHORT: Record<string, string> = {
   "point-and-click": "Adventure",
   "visual novel": "Visual novel",
 };
-/** Tags that are not really genres; used only when nothing better exists. */
-const WEAK_GENRES = new Set(["indie", "free to play", "early access", "massively multiplayer", "pinball", "utilities", "design & illustration", "animation & modeling", "audio production", "video production", "web publishing", "game development", "photo editing", "software training", "education", "accounting", "movie", "documentary", "episodic", "short", "360 video"]);
-
 /** One short genre name from a source's list: the first real genre, else the first one. */
 export function primaryGenre(names: string[]): string | null {
   const clean = names.map((n) => n.trim()).filter(Boolean);

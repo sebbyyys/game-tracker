@@ -18,3 +18,4 @@ export * from "./run-timeline.ts";
 export * from "./what-next.ts";
 export * from "./forecast.ts";
 export * from "./data-check.ts";
+export * from "./genres.ts";
