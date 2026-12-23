@@ -24,7 +24,11 @@ div.ts-code { text-align: left; letter-spacing: normal; }
 .ts-code-h > span { flex: 1; min-width: 0; }
 .ts-code-h .btn { flex: none; width: auto; }
 .ts-code-h { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); padding: var(--s-2) var(--s-3); font-size: var(--fs-sm); color: var(--text2); border-bottom: 1px solid var(--line); }
-.ts-code pre { margin: 0; padding: var(--s-3); max-height: 220px; overflow: auto; font-size: var(--fs-xs); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* One line per command, scrolling inside its own box; width 0 with min-width 100% so a long line never widens the page. */
+.ts-code pre { box-sizing: border-box; width: 0; min-width: 100%; margin: 0; padding: var(--s-3); max-height: 220px; overflow: auto; font-size: var(--fs-xs); line-height: 1.5; white-space: pre; }
+.ts-code pre:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+/* An address inside a sentence is not a command box: it may break. */
+.ts-note code, .ts-src p code { overflow-wrap: anywhere; }
 .ts-code code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: none; padding: 0; }
 
 .ts-inline { color: var(--text); text-decoration: underline; text-underline-offset: 2px; }
