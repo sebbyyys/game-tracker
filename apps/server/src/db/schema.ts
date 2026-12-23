@@ -41,6 +41,11 @@ export const games = pgTable(
     type: text("type").notNull().default("Game"),
     platform: text("platform"),
     genre: text("genre"),
+    /**
+     * Every genre the store lists (Steam, else IGDB), a copy for information; `genre` stays the one you can edit.
+     * Null = never looked up; empty = looked up, none listed. Written by the details lookup.
+     */
+    genres: text("genres").array(),
     owned: boolean("owned").notNull().default(true),
     playedBefore: boolean("played_before").notNull().default(false),
     priority: text("priority"),

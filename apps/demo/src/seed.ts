@@ -14,7 +14,7 @@ const SEEDED_KEY = "demo_seeded";
  * this value, the worker wipes that visitor's demo and seeds it again, so they get the new data without clicking
  * "Reset demo". Bump it whenever demo-seed.json, demoExtras handling or the covers change.
  */
-export const DEMO_SEED_VERSION = "2026-12-21.1";
+export const DEMO_SEED_VERSION = "2026-12-23.1";
 
 export interface DemoExtras {
   price?: {
@@ -29,6 +29,8 @@ export interface DemoExtras {
   deckStatus?: string;
   releaseDate?: string;
   tags?: string[];
+  /** Every genre the store lists, as the details lookup would have saved them. */
+  genres?: string[];
   steamPlaytimeMin?: number;
   /** A multiplayer game that never ends: marked ongoing. */
   ongoing?: boolean;
@@ -90,8 +92,8 @@ async function finishedPlaythrough(db: Db, gameId: number, sessions: [string, nu
 
 /**
  * First start only: imports the demo data through the real seed import, then adds what the seed format can't carry
- * (prices and their history, price targets, compatibility tiers, tags, release dates, play sessions, achievement icons
- * and targets, the pinned game).
+ * (prices and their history, price targets, compatibility tiers, tags, genre lists, release dates, play sessions,
+ * achievement icons and targets, the pinned game).
  */
 export async function seedDemoIfEmpty(db: Db, tz: string): Promise<boolean> {
   const [flag] = await db.select({ key: meta.key }).from(meta).where(eq(meta.key, SEEDED_KEY));
@@ -126,6 +128,7 @@ async function seedAll(db: Db, tz: string): Promise<void> {
         compatCheckedAt: now,
         ...(x?.ongoing ? { ongoing: true } : {}),
         ...(x?.tags ? { tags: x.tags } : {}),
+        ...(x?.genres ? { genres: x.genres } : {}),
         ...(x?.protondbTier ? { protondbTier: x.protondbTier } : {}),
         ...(x?.deckStatus ? { deckStatus: x.deckStatus } : {}),
         ...(x?.releaseDate ? { releaseDate: x.releaseDate, releaseYear: Number(x.releaseDate.slice(0, 4)) } : {}),

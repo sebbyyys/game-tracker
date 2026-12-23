@@ -58,6 +58,7 @@ function game(over: Partial<Game> = {}): Game {
     ongoingReviewed: false,
     earlyAccess: null,
     releaseNote: null,
+    genres: null,
     achievementsSyncedAt: null,
     owned: true,
     playedBefore: false,

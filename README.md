@@ -5,6 +5,7 @@ A self-hosted, single-user tracker for your backlog, the games you're playing, w
 ## Features
 
 - Dashboard, Now playing, Backlog, Completed, Achievements, Lookup (HowLongToBeat queue) and Settings.
+- The Dashboard sums up your week in one sentence, and has cards for **Looking back** (what you finished, started or played around this day in the past), **Backlog age** (how long games have waited) and **Genres** (what you own, start and finish).
 - Table columns can be resized by dragging the edge of a header (double-click resets one; arrow keys work too). Widths are kept on each device, and each row's actions stay in view.
 - Runs and replays: start a new run or continue one, name runs, drop or shelve them, and see them in the Runs tab. With "Progress towards game length" switched on in Settings (off by default) they also show % done, time left, a pace graph against the HowLongToBeat time and a likely finish date.
 - Steam play time per day, a play calendar, and Steam library import.

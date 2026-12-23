@@ -2,7 +2,7 @@ import { and, asc, count, desc, eq, gte, isNull, lte } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import type { PgTable } from "drizzle-orm/pg-core";
 import { record, type ActivitySource } from "../activity.ts";
-import type { PlaySource, TrackerData } from "@gt/core";
+import { todayIn, type PlaySource, type TrackerData } from "@gt/core";
 import type { Db, Tx } from "../db/client.ts";
 import * as schema from "../db/schema.ts";
 import { toAchievement, toCompletion, toGame, toPlaythrough } from "../db/mappers.ts";
@@ -39,6 +39,15 @@ export async function loadTrackerData(db: Db | Tx): Promise<TrackerData> {
     completions: c.map((r) => toCompletion(r.row)),
     achievements: a.map((r) => toAchievement(r.row)),
   };
+}
+
+/** The day each backlog game's row was made in the app, in the server's time zone (to tell an import day apart). */
+export async function backlogCreatedDays(db: Db | Tx, timeZone: string): Promise<Map<number, string>> {
+  const rows = await db
+    .select({ id: games.id, createdAt: games.createdAt })
+    .from(games)
+    .where(and(isNull(games.deletedAt), eq(games.status, "backlog")));
+  return new Map(rows.map((r) => [r.id, todayIn(timeZone, r.createdAt)]));
 }
 
 export interface SessionListItem {

@@ -30,6 +30,10 @@ export const GameModel = z
     type: z.enum(GAME_TYPES),
     platform: nStr,
     genre: nStr,
+    genres: z
+      .array(z.string())
+      .nullable()
+      .openapi({ description: "Every genre the store lists (Steam, else IGDB), filled by the details lookup and not accepted in create or update; genre is the one you can edit. null: never looked up; []: looked up, none listed.", example: ["Action", "Adventure", "RPG"] }),
     owned: z.boolean(),
     playedBefore: z.boolean(),
     priority: z.enum(PRIORITIES).nullable(),
@@ -78,13 +82,13 @@ export const GameModel = z
   .openapi("Game");
 
 /** What the UI tables read. Views are UI-only; the full Game (notes, links, genre...) comes from /api/games and /api/games/{id}. */
-export const VIEW_GAME_OMIT = { genre: true, notes: true, backloggdUrl: true, hltbUrl: true, hltbExtraMin: true, origin: true, addedOn: true } as const;
+export const VIEW_GAME_OMIT = { genre: true, genres: true, notes: true, backloggdUrl: true, hltbUrl: true, hltbExtraMin: true, origin: true, addedOn: true } as const;
 export const ViewGameModel = GameModel.omit(VIEW_GAME_OMIT).openapi("ViewGame", {
-  description: "A game as the table views carry it: the Game fields minus genre, notes, links, HLTB main + extra, origin and added date.",
+  description: "A game as the table views carry it: the Game fields minus genre, genres, notes, links, HLTB main + extra, origin and added date.",
 });
 /** Drop the fields a table view never shows (the web app asks /api/games/{id} for the rest). */
 export function viewGame<G extends object>(g: G) {
-  const { genre: _a, notes: _b, backloggdUrl: _c, hltbUrl: _d, hltbExtraMin: _e, origin: _f, addedOn: _g, ...rest } = g as G & Record<string, unknown>;
+  const { genre: _a, genres: _h, notes: _b, backloggdUrl: _c, hltbUrl: _d, hltbExtraMin: _e, origin: _f, addedOn: _g, ...rest } = g as G & Record<string, unknown>;
   return rest as Omit<G, keyof typeof VIEW_GAME_OMIT>;
 }
 

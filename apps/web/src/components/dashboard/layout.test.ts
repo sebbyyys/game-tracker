@@ -29,8 +29,8 @@ describe("dashboard layout", () => {
   it("moves past hidden panels and stops at the ends", () => {
     let l = setShown(defaultLayout(), "nowplaying", false);
     l = moveShown(l, "goal", -1);
-    expect(l.order.indexOf("goal")).toBeLessThan(l.order.indexOf("suggestions") + 2);
-    expect(moveShown(l, "goal", -1).order.indexOf("goal")).toBe(0);
+    expect(l.order.indexOf("goal")).toBeLessThan(l.order.indexOf("onthisday") + 1);
+    expect(moveShown(moveShown(l, "goal", -1), "goal", -1).order.indexOf("goal")).toBe(0);
     expect(moveShown(defaultLayout(), "hero", -1)).toEqual(defaultLayout());
   });
   it("loads layouts saved before sizes existed, with every card small", () => {
@@ -58,7 +58,7 @@ describe("dashboard layout", () => {
     expect(b.order.indexOf("suggestions")).toBe(b.order.indexOf("recent") + 1);
     expect(b.order).toHaveLength(l.order.length);
     expect(moveTo(l, "facts", "facts", true)).toBe(l);
-    expect(moveTo(l, "suggestions", "nowplaying", false)).toBe(l);
+    expect(moveTo(l, "onthisday", "nowplaying", false)).toBe(l);
   });
 });
 
@@ -110,7 +110,7 @@ describe("dashboard layout per style", () => {
   });
   it("starts Lamplight in its own order, with its own panels, which no other look lists", () => {
     const l = defaultLayout(PANELS, "lamplight");
-    expect(l.order.filter((id) => isVisible(l, id))).toEqual(["hero", "leftoff", "suggestions", "goal", "sessions", "picks", "latest", "recent"]);
+    expect(l.order.filter((id) => isVisible(l, id))).toEqual(["hero", "leftoff", "suggestions", "onthisday", "goal", "sessions", "picks", "latest", "recent"]);
     expect(l.order).toHaveLength(PANELS.length);
     expect(parseLayout(JSON.stringify({ order: ["picks", "hero"] }), PANELS).order).not.toContain("picks");
   });
@@ -122,5 +122,30 @@ describe("dashboard layout per style", () => {
     expect(moveTarget(l, "kpis", -1, group)).toBeUndefined();
     expect(moveTarget(l, "kpis", 1, group)).toBe("achievements");
     expect(moveShown(l, "kpis", 1, group).order.indexOf("kpis")).toBeGreaterThan(moveShown(l, "kpis", 1, group).order.indexOf("achievements"));
+  });
+  it("shows Looking back in every look, right after the hero panels, and Backlog age and Genres in Classic only", () => {
+    for (const look of ["classic", "midnight", "lamplight", "handheld"] as const) {
+      const l = defaultLayout(PANELS, look);
+      expect(isVisible(l, "onthisday")).toBe(true);
+      expect(l.order.indexOf("onthisday")).toBe(l.order.indexOf("suggestions") + 1);
+      expect(isVisible(l, "backlogage")).toBe(look === "classic");
+      expect(isVisible(l, "genres")).toBe(look === "classic");
+    }
+    const classic = defaultLayout().order;
+    expect(classic.indexOf("backlogage")).toBe(classic.indexOf("breakdown") + 1);
+    expect(classic.indexOf("genres")).toBe(classic.indexOf("backlogage") + 1);
+  });
+  it("slots the new panels into layouts saved before them, as each look starts them", () => {
+    for (const look of ["classic", "midnight", "lamplight", "handheld"] as const) {
+      const before = defaultLayout(PANELS, look).order.filter((id) => id !== "onthisday" && id !== "backlogage" && id !== "genres");
+      const l = parseLayout(JSON.stringify({ order: before, vis: { goal: false } }), PANELS, look);
+      expect(l.order.indexOf("onthisday")).toBe(l.order.indexOf("suggestions") + 1);
+      expect(l.order.indexOf("backlogage")).toBe(l.order.indexOf("breakdown") + 1);
+      expect(l.order.indexOf("genres")).toBe(l.order.indexOf("backlogage") + 1);
+      expect(isVisible(l, "onthisday")).toBe(true);
+      expect(isVisible(l, "backlogage")).toBe(look === "classic");
+      expect(isVisible(l, "genres")).toBe(look === "classic");
+      expect(isVisible(l, "goal")).toBe(false);
+    }
   });
 });

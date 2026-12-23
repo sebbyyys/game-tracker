@@ -1,10 +1,10 @@
 import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
-import { backlogRow, chartsSessionsFrom, completedRow, computeCharts, computeDashboard, computeExtraGoals, rankPicks, rankWhatNext, recentPace, type Game } from "@gt/core";
+import { backlogAge, backlogRow, chartsSessionsFrom, completedRow, computeCharts, computeDashboard, computeExtraGoals, genreSpread, lookBack, rankPicks, rankWhatNext, recentPace, type Game } from "@gt/core";
 import type { AppEnv } from "../http/context.ts";
 import { viewGame, BacklogViewModel, CompletedViewModel, DashboardModel, PlayingViewModel } from "../http/models.ts";
 import { errorResponses, IsoDate, json } from "../http/schemas.ts";
 import { listWishlist } from "../wishlist/service.ts";
-import { getSettings, listGames, listSessions, loadTrackerData } from "../services/index.ts";
+import { backlogCreatedDays, getSettings, listGames, listSessions, loadTrackerData } from "../services/index.ts";
 import { playingRows } from "../services/playing.ts";
 
 const StatsQuery = z.object({
@@ -64,6 +64,42 @@ const ChartsModel = z
       .openapi({ description: "How long finished games took from start to finish" }),
   })
   .openapi("DashboardCharts", { description: "Series for the optional dashboard charts. Durations are minutes." });
+
+const InsightsModel = z
+  .object({
+    lookBack: z
+      .array(
+        z.object({
+          gameId: int,
+          title: z.string(),
+          kind: z.enum(["finished", "started", "played"]),
+          date: IsoDate.openapi({ description: "The real day it happened" }),
+          monthsAgo: int.openapi({ description: "The mark it is shown under: 1, 3, 6, or whole years (12, 24, ...)" }),
+          exact: z.boolean().openapi({ description: "False when the day is near the mark rather than on it" }),
+          score: int.nullable(),
+        }),
+      )
+      .openapi({ description: "What was finished, started or played around this day in the past; at most three, oldest first" }),
+    backlogAge: z
+      .object({
+        total: int,
+        known: int.openapi({ description: "Games whose wait is known; only these are in the numbers" }),
+        unknownImport: int.openapi({ description: "Left out: their only date is the day everything was imported" }),
+        unknownNoDate: int.openapi({ description: "Left out: no date at all" }),
+        median: z.object({ days: int, months: int }).nullable().openapi({ description: "Half of the known games have waited at least this long; null with fewer than four" }),
+        buckets: z.array(z.object({ label: z.string(), count: int })),
+        oldest: z.array(z.object({ gameId: int, title: z.string(), since: IsoDate, days: int, months: int })).openapi({ description: "The five waiting longest" }),
+      })
+      .openapi({ description: "How long backlog games have waited, since the later of the day added and the last finish" }),
+    genres: z
+      .object({
+        rows: z.array(z.object({ name: z.string(), owned: int, started: int, finished: int })).openapi({ description: "Most owned first" }),
+        known: int.openapi({ description: "Library games with a genre" }),
+        unknown: int.openapi({ description: "Library games with none" }),
+      })
+      .openapi({ description: "Owned, started and finished games per genre, without the wishlist. A game counts under each of its genres." }),
+  })
+  .openapi("DashboardInsights");
 
 export function registerStatsRoutes(app: OpenAPIHono<AppEnv>) {
   // --- Views ------------------------------------------------------------------------------------------------
@@ -192,6 +228,26 @@ export function registerStatsRoutes(app: OpenAPIHono<AppEnv>) {
       const day = c.req.valid("query").today ?? today();
       const [data, sessions] = await Promise.all([loadTrackerData(db), listSessions(db, { from: chartsSessionsFrom(day) })]);
       return c.json(computeCharts(data, sessions, day), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/api/stats/insights",
+      tags: ["Stats"],
+      summary: "Looking back, backlog age and genres",
+      description:
+        "What you finished, started or played around this day 1, 3 and 6 months and whole years ago, how long backlog games have waited, and what you own, start and finish by genre. Games added on a day that looks like an import are counted as unknown.",
+      request: { query: z.object({ today: IsoDate.optional().openapi({ description: "Compute as if today were this date" }) }) },
+      responses: { 200: json(InsightsModel), 400: e400, 401: e401 },
+    }),
+    async (c) => {
+      const { db, today, env } = c.get("deps");
+      const day = c.req.valid("query").today ?? today();
+      const [data, sessions, created] = await Promise.all([loadTrackerData(db), listSessions(db), backlogCreatedDays(db, env.TZ)]);
+      const aged = data.games.map((g) => ({ ...g, createdOn: created.get(g.id) ?? null }));
+      return c.json({ lookBack: lookBack(data, sessions, day), backlogAge: backlogAge({ games: aged, completions: data.completions }, day), genres: genreSpread(data) }, 200);
     },
   );
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { weekStartOf, weekSummary } from "../src/index.ts";
+import { weekSentence, weekStartOf, weekSummary, type WeekPart } from "../src/index.ts";
 
 describe("weekStartOf", () => {
   it("starts on Monday", () => {
@@ -66,5 +66,42 @@ describe("weekSummary compares the same days of both weeks", () => {
   it("works when this week runs over the year end", () => {
     const sessions = [s("2026-12-25", 60), s("2026-12-26", 90), s("2026-12-31", 15), s("2027-01-01", 25)];
     expect(weekSummary(sessions, [], "2027-01-01")).toMatchObject({ weekStart: "2026-12-28", prevStart: "2026-12-21", thisMin: 40, lastMin: 150, lastToDateMin: 60, deltaMin: -20 });
+  });
+});
+
+describe("weekSentence", () => {
+  const today = "2026-12-24"; // Thursday
+  const s = (gameId: number, playedOn: string, minutes: number) => ({ gameId, title: `Game ${gameId}`, playedOn, minutes });
+  const f = (gameId: number, completedOn: string) => ({ gameId, title: `Game ${gameId}`, completedOn });
+  /** Games in brackets, so a test shows which parts open one. */
+  const text = (parts: WeekPart[] | null) => parts?.map((p) => (typeof p === "string" ? p : `[${p.title}]`)).join("") ?? null;
+  const say = (sessions: ReturnType<typeof s>[], finishes: ReturnType<typeof f>[] = []) => text(weekSentence(sessions, finishes, today));
+
+  it("says the time, days, main game and a finish", () => {
+    expect(say([s(1, "2026-12-21", 200), s(2, "2026-12-22", 60), s(1, "2026-12-23", 60)], [f(3, "2026-12-23")])).toBe(
+      "You've played 5h 20m over 3 days this week, mostly [Game 1], and finished [Game 3].",
+    );
+  });
+  it("says all of it with one game, and leaves out the days when there is one", () => {
+    expect(say([s(1, "2026-12-23", 90)])).toBe("You've played 1h 30m this week, all of it [Game 1].");
+    expect(say([s(1, "2026-12-22", 30), s(1, "2026-12-23", 30)])).toBe("You've played 1h 00m over 2 days this week, all of it [Game 1].");
+  });
+  it("names two finishes and counts three or more, each game once", () => {
+    const played = [s(1, "2026-12-23", 60)];
+    expect(say(played, [f(3, "2026-12-23"), f(2, "2026-12-22"), f(2, "2026-12-23")])).toBe("You've played 1h 00m this week, all of it [Game 1], and finished [Game 2] and [Game 3].");
+    expect(say(played, [f(2, "2026-12-22"), f(3, "2026-12-22"), f(4, "2026-12-22")])).toBe("You've played 1h 00m this week, all of it [Game 1], and finished 3 games.");
+    expect(say(played, [f(1, "2026-12-22")])).toBe("You've played 1h 00m this week, all of it [Game 1], and finished it.");
+  });
+  it("says a finish with no time logged", () => {
+    expect(say([s(1, "2026-12-15", 60)], [f(2, "2026-12-21")])).toBe("You finished [Game 2] this week.");
+    expect(say([], [f(2, "2026-12-21"), f(3, "2026-12-21")])).toBe("You finished [Game 2] and [Game 3] this week.");
+  });
+  it("falls back to the whole of last week, Monday to Sunday", () => {
+    expect(say([s(1, "2026-12-14", 250), s(2, "2026-12-20", 120), s(3, "2026-12-13", 999)])).toBe("Nothing logged yet this week. Last week you played 6h 10m, mostly [Game 1].");
+    expect(say([s(1, "2026-12-18", 370)], [f(1, "2026-12-20")])).toBe("Nothing logged yet this week. Last week you played 6h 10m, all of it [Game 1].");
+  });
+  it("says nothing when neither week has anything", () => {
+    expect(say([])).toBeNull();
+    expect(say([s(1, "2026-12-13", 60), s(1, "2026-12-23", 0), s(1, "2026-12-25", 60)], [f(1, "2026-12-13"), f(2, "2026-12-25")])).toBeNull();
   });
 });

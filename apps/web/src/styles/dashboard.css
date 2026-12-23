@@ -228,3 +228,49 @@ html[data-style="midnight"] .hub-pn { border-radius: var(--r-panel); }
 html[data-style="midnight"] .home { --gap: 18px; }
 .hc-acts .hero-pin[aria-pressed="true"] { background: var(--hover); border-color: var(--line3); }
 .hc-acts .hero-pin[aria-pressed="true"] svg { fill: currentColor; }
+
+/* The week in one sentence, a row of its own under the title. */
+.home .page-head p.week-line { flex-basis: 100%; max-width: none; margin: 0; color: var(--text2); font-size: var(--fs-body); line-height: 1.5; overflow-wrap: anywhere; }
+.wl-name { white-space: nowrap; }
+/* The padding is taken back by the margin: a bigger target without spreading the lines apart. */
+.week-line button { max-width: calc(100% - .5em); margin: -6px 0; padding: 6px 0; border: 0; background: none; color: var(--text); font: inherit; font-weight: 600; text-align: left; white-space: normal; cursor: pointer; text-decoration: underline; text-decoration-color: var(--line3); text-underline-offset: 3px; border-radius: var(--r-sm); }
+.week-line button:hover { text-decoration-color: currentColor; }
+/* On a phone the sentence comes before the buttons. */
+@media (max-width: 760px) {
+  .home .page-head > div { order: 1; }
+  .week-line button { margin: -12px 0; padding: 12px 0; }
+}
+
+/* Looking back: up to three moments, side by side where there is room. */
+.lb-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: var(--s-2) var(--s-4); margin: 0; padding: 0; list-style: none; }
+.lb-row { display: flex; align-items: center; gap: var(--s-3); width: 100%; min-height: 56px; padding: var(--s-1); border: 0; border-radius: var(--r-sm); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.lb-row:hover { background: var(--hover); }
+.lb-row .gart { flex: none; }
+.lb-text { display: flex; flex-direction: column; min-width: 0; font-size: var(--fs-ui); }
+.lb-when { color: var(--text3); font-size: var(--fs-xs); }
+.lb-what { overflow-wrap: anywhere; }
+.lb-date { display: flex; flex-wrap: wrap; gap: 0 var(--s-3); color: var(--text3); font-size: var(--fs-xs); }
+.lb-score { color: var(--text2); }
+.lb-none { margin: 0; color: var(--text2); font-size: var(--fs-ui); }
+
+/* Backlog age: labelled bars, then the longest waiting. */
+.chart-card .age-bars .sm:not(.scores) { grid-template-columns: max-content minmax(0, 1fr) 40px; }
+.age-list { margin: 0; padding: 0; list-style: none; font-size: var(--fs-ui); }
+.age-list li { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); min-height: 30px; }
+.age-list button.rowlink { display: block; min-width: 0; }
+.age-list .num { flex: none; color: var(--text2); }
+.age-link { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 760px) {
+  .age-list li { min-height: 44px; }
+  .age-list button.rowlink { min-height: 44px; flex: 1; }
+  .age-link { display: inline-block; padding: 12px 0; }
+}
+
+/* Genres: names as wide as they need, wrapping on a narrow card, then the bars and three counts. */
+.chart-card .genre-bars .sm:not(.scores) { grid-template-columns: fit-content(40%) minmax(32px, 1fr) repeat(3, auto); }
+.chart-card .genre-bars .sm .row > * { height: auto; min-height: 24px; }
+.chart-card .genre-bars .sm .lbl { white-space: normal; line-height: 1.25; overflow-wrap: break-word; }
+/* Five columns: each as wide as it needs, so names are whole and nothing is cut off. */
+.chart-card .genre-table .ct { table-layout: auto; }
+.chart-card .genre-table th { white-space: normal; vertical-align: bottom; }
+.chart-card .genre-table td:first-child { white-space: normal; overflow-wrap: break-word; }

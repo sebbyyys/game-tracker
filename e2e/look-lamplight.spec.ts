@@ -92,7 +92,8 @@ async function contrast(page: Page, selectors: string[]) {
       }),
     );
   }, selectors);
-  const hide = await page.addStyleTag({ content: "*, *::before, *::after { color: transparent !important; -webkit-text-fill-color: transparent !important; caret-color: transparent !important; transition: none !important; } main svg, main kbd { visibility: hidden !important; }" });
+  // The phone's tab bar is fixed over the foot of the screen: text under it is scrolled into view, so it is left out of the picture.
+  const hide = await page.addStyleTag({ content: "*, *::before, *::after { color: transparent !important; -webkit-text-fill-color: transparent !important; caret-color: transparent !important; transition: none !important; } main svg, main kbd, nav.tabbar { visibility: hidden !important; }" });
   const shot = (await page.screenshot({ scale: "css" })).toString("base64");
   await hide.evaluate((el) => (el as Element).remove());
   return page.evaluate(

@@ -1,16 +1,20 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, type UseQueryResult } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { useMemo, useState, type ComponentType, type ReactNode } from "react";
-import { daysBetween, formatDuration, formatPercent, timelineWindow, type DashboardCharts } from "@gt/core";
+import { daysBetween, formatDuration, formatPercent, genreSentence, timelineWindow, type BacklogAge, type DashboardCharts, type GenreSpread, type LookBackRow } from "@gt/core";
 import { api } from "../../lib/api.ts";
 import { GroupedBars, HBarList, Heatmap, Timeline, timelineSummary, TIMELINE_STATES, type BarGroup, type HeatDay } from "../charts/index.ts";
 import { Select } from "../Select.tsx";
+import { useGameIndex, useInsights } from "../../lib/queries.ts";
 import { useOpenGame } from "../../router.tsx";
+import { GameArt } from "../GameArt.tsx";
 import { ErrorState, Panel, Skeleton } from "../ui.tsx";
 import type { Section } from "../../lib/nav.ts";
 
 /**
  * The optional chart panels. Each is a card with a Chart/Table switch, a hover tooltip, and a plain sentence when there
- * is nothing to draw yet. They all read one request, `/api/stats/charts`, which React Query shares between them.
+ * is nothing to draw yet. They read one request, `/api/stats/charts` (Looking back, Backlog age and Genres read
+ * `/api/stats/insights`), which React Query shares between them.
  * To add one: write the component here, add it to CHART_PANELS, and add its line to panels.ts.
  */
 
@@ -35,6 +39,8 @@ function ChartCard({
   table,
   note,
   controls,
+  plain,
+  after,
 }: {
   title: string;
   /** Extra controls in the card header, left of the Chart/Table switch. */
@@ -47,6 +53,10 @@ function ChartCard({
   chart: ReactNode;
   table: ReactNode;
   note?: ReactNode;
+  /** No Chart/Table switch: there is only the one way to show it. */
+  plain?: boolean;
+  /** Under the chart or table, in both views. */
+  after?: ReactNode;
 }) {
   const [view, setView] = useState<"chart" | "table">("chart");
   return (
@@ -55,7 +65,7 @@ function ChartCard({
       hue={hue}
       title={title}
       actions={
-        empty ? null : (
+        empty || plain ? null : (
           <>
           {controls}
           <div className="seg-ctl" role="group" aria-label={`Show ${title.toLowerCase()} as`}>
@@ -68,14 +78,14 @@ function ChartCard({
     >
       {sub ? <p className="chart-sub">{sub}</p> : null}
       {empty ? <p className="chart-empty">{empty}</p> : view === "chart" ? <div className="chart-body">{chart}</div> : <div className="chart-table">{table}</div>}
+      {empty ? null : after}
       {note && !empty ? <p className="foot-note">{note}</p> : null}
     </Panel>
   );
 }
 
 /** Holds the card's size while the request runs, and says what went wrong if it fails. */
-function WithCharts({ title, hue, children }: { title: string; hue?: Section["hue"]; children: (d: DashboardCharts) => ReactNode }) {
-  const q = useCharts();
+function WithData<T>({ q, title, hue, children }: { q: UseQueryResult<T>; title: string; hue?: Section["hue"]; children: (d: T) => ReactNode }) {
   if (q.isError) return <Panel className="chart-card" hue={hue} title={title}><ErrorState error={q.error} retry={() => void q.refetch()} /></Panel>;
   if (!q.data)
     return (
@@ -84,6 +94,10 @@ function WithCharts({ title, hue, children }: { title: string; hue?: Section["hu
       </Panel>
     );
   return <>{children(q.data)}</>;
+}
+
+function WithCharts(p: { title: string; hue?: Section["hue"]; children: (d: DashboardCharts) => ReactNode }) {
+  return <WithData q={useCharts()} {...p} />;
 }
 
 function Table({ head, rows, wide }: { head: string[]; rows: ReactNode[][]; wide?: boolean }) {
@@ -398,6 +412,166 @@ function TimeToFinishPanel() {
   );
 }
 
+/* ── Looking back ── */
+
+const longDate = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+const markWords = ({ monthsAgo: n, exact }: LookBackRow) => `${exact ? "" : "About "}${n < 12 ? plural(n, "month", "months") : plural(n / 12, "year", "years")} ago`;
+
+/** The page leaves this card out when there is nothing to show; only Edit dashboard draws the empty one. */
+function LookBackPanel() {
+  const q = useInsights();
+  const index = useGameIndex();
+  const openGame = useOpenGame();
+  return (
+    <Panel className="lookback" hue="done" title="Looking back">
+      {q.isError ? (
+        <ErrorState error={q.error} retry={() => void q.refetch()} />
+      ) : !q.data ? (
+        <div aria-hidden="true"><Skeleton heights={[56]} /></div>
+      ) : q.data.lookBack.length === 0 ? (
+        <p className="lb-none">Nothing was finished, started or played around this day in the past, so there is nothing to look back on yet.</p>
+      ) : (
+        <ul className="lb-list">
+          {q.data.lookBack.map((r) => (
+            <li key={r.gameId}>
+              <button type="button" className="lb-row" data-game-id={r.gameId} onClick={() => openGame(r.gameId)}>
+                <GameArt game={index.data?.find((g) => g.id === r.gameId) ?? { id: r.gameId, title: r.title }} w={92} />
+                <span className="lb-text">
+                  <span className="lb-when">{markWords(r)}</span>
+                  <span className="lb-what">You {r.kind} <b>{r.title}</b></span>
+                  <span className="lb-date">{r.score != null ? <span className="lb-score">Score {r.score}/10</span> : null}<span>{longDate(r.date)}</span></span>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Panel>
+  );
+}
+
+/* ── Backlog age ── */
+
+/** "1y 4m", "7 months" or "12 days". */
+const waited = ({ months, days }: { months: number; days: number }) =>
+  months >= 12 ? `${Math.floor(months / 12)}y${months % 12 ? ` ${months % 12}m` : ""}` : months ? plural(months, "month", "months") : plural(days, "day", "days");
+
+function BacklogAgePanel() {
+  return (
+    <WithData q={useInsights()} title="Backlog age" hue="backlog">
+      {(d) => <BacklogAgeBody age={d.backlogAge} />}
+    </WithData>
+  );
+}
+
+function BacklogAgeBody({ age: a }: { age: BacklogAge }) {
+  const openGame = useOpenGame();
+  const { unknownImport: imported, unknownNoDate: undated } = a;
+  const unknown = [
+    imported ? `${plural(imported, "game only has", "games only have")} the day you imported ${imported === 1 ? "it" : "them"}` : null,
+    undated ? `${imported ? `${undated} ${undated === 1 ? "has" : "have"}` : plural(undated, "game has", "games have")} no added date` : null,
+  ].filter(Boolean);
+  const note = unknown.length ? (
+    <span>
+      {unknown.join(", and ")}.{" "}
+      <Link to="/settings" hash="steam" state={{ stRow: "Purchase dates from Steam" } as Record<string, unknown>} className="age-link">Get the real dates from Steam</Link>
+    </span>
+  ) : undefined;
+  const list = a.median === null;
+  const longest = (
+    <>
+      <h3 className="sub-h">{list ? "Waiting" : "Waiting longest"}</h3>
+      <ol className="age-list">
+        {a.oldest.map((g) => (
+          <li key={g.gameId}>
+            <button type="button" className="rowlink" data-game-id={g.gameId} onClick={() => openGame(g.gameId)}>{g.title}</button>
+            <span className="num" title={`Since ${longDate(g.since)}`}>{waited(g)}</span>
+          </li>
+        ))}
+      </ol>
+    </>
+  );
+  return (
+    <ChartCard
+      title="Backlog age"
+      hue="backlog"
+      plain={list}
+      sub={a.median ? (a.median.days ? `Half of your backlog has waited more than ${waited(a.median)}` : "Half of your backlog was added today") : undefined}
+      empty={a.total === 0 ? "Nothing is waiting in your backlog." : a.known === 0 ? note : undefined}
+      note={note}
+      chart={
+        list ? longest : (
+          <div className="age-bars">
+            <HBarList
+              headers={["Games"]}
+              rows={a.buckets.map((b) => ({ key: b.label, label: b.label, value: b.count, color: "var(--h-backlog)", cells: [b.count], tip: <><b>{b.label}</b><br />{plural(b.count, "game", "games")}, {formatPercent(b.count / a.known)}</> }))}
+            />
+          </div>
+        )
+      }
+      table={<Table head={["Waited", "Games", "Share"]} rows={a.buckets.map((b) => [b.label, b.count, formatPercent(b.count / a.known)])} />}
+      after={list ? null : longest}
+    />
+  );
+}
+
+/* ── Genres ── */
+
+const GENRE_BARS = 8;
+/** The colours the app gives backlog, playing and completed. Owned is a tint: Lamplight has one colour for the first two. */
+const GENRE_SERIES = [
+  { name: "Owned", color: "color-mix(in srgb, var(--h-backlog) 45%, transparent)" },
+  { name: "Started", color: "var(--h-play)" },
+  { name: "Finished", color: "var(--h-done)" },
+] as const;
+
+function GenresPanel() {
+  return (
+    <WithData q={useInsights()} title="Genres">
+      {(d) => <GenresBody spread={d.genres} />}
+    </WithData>
+  );
+}
+
+function GenresBody({ spread }: { spread: GenreSpread }) {
+  const { rows, known, unknown } = spread;
+  const [owned, started, finished] = GENRE_SERIES;
+  return (
+    <ChartCard
+      title="Genres"
+      sub={genreSentence(spread) ?? undefined}
+      empty={rows.length ? undefined : known + unknown === 0 ? "Your library is empty, so there are no genres to show yet." : "None of your games has a genre yet."}
+      note={`A game counts under each of its genres.${unknown ? ` ${plural(unknown, "game has", "games have")} no genre yet.` : ""}`}
+      chart={
+        <div className="genre-bars">
+          <ul className="legend" aria-label="Series">
+            {GENRE_SERIES.map((s) => (
+              <li key={s.name}><span className="sw" style={{ background: s.color }} />{s.name}</li>
+            ))}
+          </ul>
+          <HBarList
+            headers={GENRE_SERIES.map((s) => s.name)}
+            rows={rows.slice(0, GENRE_BARS).map((r) => ({
+              key: r.name,
+              label: r.name,
+              value: r.owned,
+              color: owned.color,
+              layers: [{ value: r.started, color: started.color }, { value: r.finished, color: finished.color }],
+              cells: [r.owned, r.started, r.finished],
+              tip: <><b>{r.name}</b><br />{r.owned} owned, {r.started} started, {r.finished} finished</>,
+            }))}
+          />
+        </div>
+      }
+      table={
+        <div className="genre-table">
+          <Table head={["Genre", ...GENRE_SERIES.map((s) => s.name), "Share finished"]} rows={rows.map((r) => [r.name, r.owned, r.started, r.finished, formatPercent(r.finished / r.owned)])} />
+        </div>
+      }
+    />
+  );
+}
+
 /** Panel id (see panels.ts) to its component. */
 export const CHART_PANELS: Record<string, ComponentType> = {
   heatmap: PlayCalendarPanel,
@@ -408,4 +582,7 @@ export const CHART_PANELS: Record<string, ComponentType> = {
   platformsplayed: PlatformsPlayed,
   timeline: PlayTimelinePanel,
   timeToFinish: TimeToFinishPanel,
+  onthisday: LookBackPanel,
+  backlogage: BacklogAgePanel,
+  genres: GenresPanel,
 };

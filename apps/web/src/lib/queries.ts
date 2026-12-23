@@ -1,5 +1,6 @@
 import { QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
+import type { BacklogAge, GenreSpread, LookBackRow } from "@gt/core";
 import { api, type Mutation } from "./api.ts";
 import type {
   AchievementSummaryRow,
@@ -38,6 +39,7 @@ export const keys = {
   auth: ["auth"] as const,
   profile: ["auth", "profile"] as const,
   stats: (year?: number) => ["data", "stats", year ?? "default"] as const,
+  insights: ["data", "stats", "insights"] as const,
   backlog: ["data", "views", "backlog"] as const,
   playing: ["data", "views", "playing"] as const,
   completed: ["data", "views", "completed"] as const,
@@ -63,10 +65,18 @@ export const keys = {
   syncStatus: ["data", "achievements", "sync-status"] as const,
 };
 
+/** `/api/stats/insights`: what happened around this day in the past, how long the backlog has waited, and genres. */
+export interface Insights {
+  lookBack: LookBackRow[];
+  backlogAge: BacklogAge;
+  genres: GenreSpread;
+}
+
 /** Query option builders, shared by the hooks and by prefetching (route loaders, hover), so both use the same key and fetcher. */
 export const queryOptions = {
   auth: () => ({ queryKey: keys.auth, queryFn: () => api<AuthStatus>("/api/auth/status"), staleTime: 60_000 }),
   stats: (year?: number) => ({ queryKey: keys.stats(year), queryFn: () => api<Dashboard>("/api/stats", { query: { year } }) }),
+  insights: () => ({ queryKey: keys.insights, queryFn: () => api<Insights>("/api/stats/insights") }),
   counts: () => ({ queryKey: keys.counts, queryFn: () => api<Counts>("/api/counts") }),
   backlog: () => ({ queryKey: keys.backlog, queryFn: () => api<BacklogView>("/api/views/backlog") }),
   playing: () => ({ queryKey: keys.playing, queryFn: () => api<PlayingView>("/api/views/playing") }),
@@ -90,6 +100,8 @@ export const useAuthStatus = () => useQuery(queryOptions.auth());
 export const useCurrentUser = () => useAuthStatus().data?.user ?? null;
 export const useProfile = () => useQuery({ queryKey: keys.profile, queryFn: () => api<Profile>("/api/profile") });
 export const useStats = (year?: number) => useQuery(queryOptions.stats(year));
+/** One request shared by the Looking back, Backlog age and Genres cards. */
+export const useInsights = () => useQuery(queryOptions.insights());
 /** The sidebar numbers (`/api/counts`): `{ backlog, playing, completed, lookupPending }`. Tiny, so it is fine on every page. */
 export const useCounts = () => useQuery(queryOptions.counts());
 export const useBacklog = () => useQuery(queryOptions.backlog());

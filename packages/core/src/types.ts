@@ -111,6 +111,8 @@ export interface Game {
   earlyAccess: boolean | null;
   /** Steam's release text when there is no exact day ("Q2 2027", "Coming soon"); null otherwise. */
   releaseNote: string | null;
+  /** Every genre the store lists (Steam, else IGDB); `genre` is the one you edit. null = never looked up, [] = none listed. */
+  genres: string[] | null;
 }
 
 export interface Playthrough {

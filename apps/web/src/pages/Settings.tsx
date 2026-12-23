@@ -104,7 +104,9 @@ function Topics({ s }: { s: Settings }) {
       return;
     }
     const r = resolveHash(hash);
-    if (r?.section) show(r.section, null, r.topic);
+    // A link can also name a row of that section, in its history state (the Backlog age card does).
+    const row = (location.state as { stRow?: string }).stRow;
+    if (r?.section) show(r.section, row ? [row] : null, r.topic);
   }, [key, hash]);
 
   // A dialog left open in a topic that Back has just hidden would keep the page unclickable.
