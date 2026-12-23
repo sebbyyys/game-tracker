@@ -39,7 +39,7 @@ The key stays on the server: the browser never sees it, and it's only sent to `a
 ### A game library (Heroic, Lutris, Playnite or your own file)
 Settings → Import → **Import a game library** → choose a CSV or JSON file → **Preview import**. The card has a small example CSV to download.
 
-- **Heroic and Lutris:** on the gaming PC, `python3 gt-launchers.py export my-games.csv` (see [time-sources.md](time-sources.md#heroic-and-lutris)).
+- **Heroic and Lutris:** on the gaming PC, `python3 gt-launchers.py export my-games.csv` (see [time-sources.md](time-sources.md#linux-prism-heroic-and-lutris)).
 - **Playnite (Windows):** it has no export of its own, so install the **Library Exporter Advanced** add-on and export your library as CSV (JSON works too).
 - **Your own file:** a `Name` column is all it needs.
 
