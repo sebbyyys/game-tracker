@@ -45,16 +45,19 @@ export function RunCompare({ d, runs, earned }: { d: DrawerData; runs: Run[]; ea
 
   return (
     <section className="rn-cmp" aria-label="Compare runs">
-      <div className="rn-cmp-pick">
-        <div className="field">
-          <label htmlFor="rn-cmp-a">First run</label>
-          <Select id="rn-cmp-a" value={a.key} onChange={setFirst} options={options(b.key)} />
+      {/* With two runs there is nothing to pick. */}
+      {runs.length > 2 ? (
+        <div className="rn-cmp-pick">
+          <div className="field">
+            <label htmlFor="rn-cmp-a">First run</label>
+            <Select id="rn-cmp-a" value={a.key} onChange={setFirst} options={options(b.key)} />
+          </div>
+          <div className="field">
+            <label htmlFor="rn-cmp-b">Second run</label>
+            <Select id="rn-cmp-b" value={b.key} onChange={setSecond} options={options(a.key)} />
+          </div>
         </div>
-        <div className="field">
-          <label htmlFor="rn-cmp-b">Second run</label>
-          <Select id="rn-cmp-b" value={b.key} onChange={setSecond} options={options(a.key)} />
-        </div>
-      </div>
+      ) : null}
       <table className="rn-cmp-t">
         <caption>
           {b.label} compared with {a.label}
@@ -80,7 +83,8 @@ export function RunCompare({ d, runs, earned }: { d: DrawerData; runs: Run[]; ea
             ))}
         </tbody>
       </table>
-      {scored.length > 1 ? <p className="rn-meta">Scores: {scored.map((r) => `${r.label} ${r.score}`).join(", ")}</p> : null}
+      {/* With two the table already says it. */}
+      {scored.length > 2 ? <p className="rn-meta">Scores: {scored.map((r) => `${r.label}: ${r.score}/10`).join(", ")}</p> : null}
       {fewer ? <p className="dw-note">Steam unlocks each achievement once, so a replay usually shows fewer.</p> : null}
       {a.review || b.review ? (
         <div className="rn-cmp-rev">

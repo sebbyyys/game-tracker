@@ -67,13 +67,16 @@ export function RunsTab({ d }: { d: DrawerData }) {
           />
         );
       })}
-      {earned.outside > 0 ? (
-        <p className="dw-note rn-outside">
-          {pluralize(earned.outside, "achievement")} {earned.outside === 1 ? "was" : "were"} unlocked outside these runs.
-        </p>
-      ) : null}
+      {earned.outside > 0 || earned.undated > 0 ? <p className="dw-note rn-outside">{leftOver(earned)}</p> : null}
     </div>
   );
+}
+
+/** The unlocks no run could be given: "3 achievements were unlocked outside these runs. 2 have no unlock date." */
+function leftOver({ outside, undated }: { outside: number; undated: number }): string {
+  const out = outside ? `${pluralize(outside, "achievement")} ${outside === 1 ? "was" : "were"} unlocked outside these runs.` : "";
+  const none = undated ? `${outside ? undated : pluralize(undated, "achievement")} ${undated === 1 ? "has" : "have"} no unlock date.` : "";
+  return [out, none].filter(Boolean).join(" ");
 }
 
 /** Progress ring: this run's time against the length of its target. */

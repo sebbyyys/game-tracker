@@ -10,7 +10,7 @@ const LOOKS = ["classic", "midnight", "lamplight", "handheld"] as const;
 const made: number[] = [];
 /** Two finished runs: the first has no start date, the second was played in the app. It is a Steam game. */
 let two = 0;
-/** Two finished runs and one being played. */
+/** Three finished runs and one being played. */
 let three = 0;
 /** One run only. */
 let one = 0;
@@ -51,7 +51,12 @@ test.beforeAll(async ({ request }) => {
   await finish(request, three, { startedOn: null, completedOn: "2026-02-01", score: 6 });
   await play(request, three, "2026-04-01");
   await finish(request, three, { completedOn: "2026-04-10", score: 7 });
+  await play(request, three, "2026-05-01");
+  await finish(request, three, { completedOn: "2026-05-10", score: 8 });
   await play(request, three, "2026-06-01");
+  // One unlocked between two runs and one with no date: neither belongs to a run.
+  await post(request, "api/achievements", { gameId: three, name: "Zz Between Runs", status: "Unlocked", unlockedOn: "2026-03-01" });
+  await post(request, "api/achievements", { gameId: three, name: "Zz No Date", status: "Unlocked" });
 
   one = await game(request, { title: `Zz e2e one run ${STAMP}` });
   await finish(request, one, { startedOn: null, completedOn: "2026-02-01" });
@@ -95,14 +100,13 @@ test("each run lists the achievements unlocked during it", async ({ page }) => {
   await expect(rows.getByRole("button")).toHaveCount(0); // a list to read: no star, no lock
 });
 
-test("compare two runs: numbers, differences, scores, reviews and the Steam note", async ({ page }) => {
+test("compare two runs: numbers, differences, reviews and the Steam note, with nothing to pick", async ({ page }) => {
   const panel = await runsTab(page, two);
   await expect(panel.getByRole("table")).toHaveCount(0);
   await panel.getByRole("button", { name: "Compare runs" }).click();
   await expect(panel.getByRole("button", { name: "Hide comparison" })).toHaveAttribute("aria-expanded", "true");
   const cmp = panel.getByRole("region", { name: "Compare runs" });
-  await expect(cmp.getByLabel("First run")).toHaveText("Run 1");
-  await expect(cmp.getByLabel("Second run")).toHaveText("Run 2");
+  await expect(cmp.getByRole("combobox")).toHaveCount(0);
   const table = cmp.getByRole("table", { name: "Run 2 compared with Run 1" });
   await expect(cells(table, "How it ended")).toHaveText(["Completed", "Completed", ""]);
   await expect(cells(table, "Started")).toHaveText(["Unknown", "1 May 2026", ""]);
@@ -113,7 +117,7 @@ test("compare two runs: numbers, differences, scores, reviews and the Steam note
   await expect(cells(table, "Average session")).toHaveText(["Unknown", "1h 30m", ""]);
   await expect(cells(table, "Score")).toHaveText(["8/10", "9/10", "1 higher"]);
   await expect(cells(table, "Achievements")).toHaveText(["3", "2", "1 fewer"]);
-  await expect(cmp).toContainText("Scores: Run 1 8, Run 2 9");
+  await expect(cmp).not.toContainText("Scores:"); // two scores are already in the table
   await expect(cmp).toContainText("Steam unlocks each achievement once, so a replay usually shows fewer.");
   await expect(cmp).toContainText("First time through, took it slow.");
   await expect(cmp).toContainText("Quicker the second time round.");
@@ -127,23 +131,24 @@ test("the last two runs come first; others can be picked, never the same one twi
   const cmp = panel.getByRole("region", { name: "Compare runs" });
   const a = cmp.getByLabel("First run");
   const b = cmp.getByLabel("Second run");
-  await expect(a).toHaveText("Run 2");
-  await expect(b).toHaveText("Run 3");
+  await expect(a).toHaveText("Run 3");
+  await expect(b).toHaveText("Run 4");
   const table = cmp.getByRole("table");
-  await expect(cells(table, "Ended")).toHaveText(["10 Apr 2026", "Still playing", ""]);
-  await expect(cells(table, "Score")).toHaveText(["7/10", "Unknown", ""]);
-  // No achievements and no sessions: those rows are left out.
-  await expect(table.getByRole("rowheader", { name: "Achievements" })).toHaveCount(0);
+  await expect(cells(table, "Ended")).toHaveText(["10 May 2026", "Still playing", ""]);
+  await expect(cells(table, "Score")).toHaveText(["8/10", "Unknown", ""]);
+  await expect(cells(table, "Achievements")).toHaveText(["0", "0", "Same"]);
+  await expect(panel).toContainText("1 achievement was unlocked outside these runs. 1 has no unlock date.");
+  // No sessions: that row is left out.
   await expect(table.getByRole("rowheader", { name: "Days played" })).toHaveCount(0);
   await expect(cmp).not.toContainText("Steam unlocks");
-  await expect(cmp).toContainText("Scores: Run 1 6, Run 2 7");
+  await expect(cmp).toContainText("Scores: Run 1: 6/10, Run 2: 7/10, Run 3: 8/10");
 
   await a.click();
-  await expect(page.getByRole("option", { name: "Run 3" })).toHaveAttribute("aria-disabled", "true");
+  await expect(page.getByRole("option", { name: "Run 4" })).toHaveAttribute("aria-disabled", "true");
   await page.keyboard.press("Escape");
   await expect(cmp).toBeVisible(); // Escape closed the list only
   await pickOption(page, a, "Run 1");
-  await expect(cmp.getByRole("table", { name: "Run 3 compared with Run 1" })).toBeVisible();
+  await expect(cmp.getByRole("table", { name: "Run 4 compared with Run 1" })).toBeVisible();
   await pickOption(page, b, "Run 2");
   await expect(cells(cmp.getByRole("table"), "Score")).toHaveText(["6/10", "7/10", "1 higher"]);
   await b.click();

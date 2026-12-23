@@ -8,7 +8,7 @@ const locked = (id: number): RunUnlock => ({ id, status: "Locked", unlockedOn: n
 
 const split = (runs: AchievementRun[], list: RunUnlock[], today = TODAY) => {
   const r = achievementsByRun(runs, list, today);
-  return { ids: runs.map((x) => r.byRun.get(x.key)!.list.map((a) => a.id)), outside: r.outside, r };
+  return { ids: runs.map((x) => r.byRun.get(x.key)!.list.map((a) => a.id)), outside: r.outside, undated: r.undated, r };
 };
 const marks = (r: ReturnType<typeof split>["r"], key: string) => r.byRun.get(key)!.milestones.map((m) => `${m.kind}:${m.achievement.id}:${m.date}`);
 
@@ -59,9 +59,9 @@ describe("achievementsByRun", () => {
     expect(split([run("a", "2026-01-01", null, "stopped"), run("b", null, "2026-05-01")], [got(1, "2026-04-01")]).ids).toEqual([[], []]);
   });
 
-  it("counts unlocks with no date as outside, and leaves milestones out since they can't be told", () => {
-    const { outside, r } = split([run("a", "2026-01-01", "2026-02-01")], [got(1, "2026-01-02"), got(2, null)]);
-    expect(outside).toBe(1);
+  it("counts unlocks with no date on their own, and leaves milestones out since they can't be told", () => {
+    const { outside, undated, r } = split([run("a", "2026-01-01", "2026-02-01")], [got(1, "2026-01-02"), got(2, null), got(3, "2025-12-31"), locked(4)]);
+    expect({ outside, undated }).toEqual({ outside: 1, undated: 1 });
     expect(r.byRun.get("a")).toMatchObject({ count: 1, milestones: [], known: true });
     // Only undated ones: the count of a run is unknown, not zero.
     expect(split([run("a", "2026-01-01", "2026-02-01")], [got(1, null)]).r.byRun.get("a")!.known).toBe(false);

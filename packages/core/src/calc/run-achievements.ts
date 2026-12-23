@@ -34,8 +34,10 @@ export interface RunAchievements<A> {
 export interface AchievementsByRun<A> {
   /** By run key. */
   byRun: Map<string, RunAchievements<A>>;
-  /** Unlocked, but in no run or with no date. */
+  /** Unlocked on a date that is in no run. */
   outside: number;
+  /** Unlocked with no date, so no run can be given it. */
+  undated: number;
 }
 
 /**
@@ -63,7 +65,7 @@ export function achievementsByRun<A extends RunUnlock>(runs: readonly Achievemen
     .sort((a, b) => a.unlockedOn.localeCompare(b.unlockedOn) || a.id - b.id);
   const days = runDays(runs, today);
   const lists: (A & { unlockedOn: string })[][] = runs.map(() => []);
-  let outside = unlocked.length - dated.length;
+  let outside = 0;
   for (const a of dated) {
     const i = days.findIndex((d) => d !== null && a.unlockedOn >= d.from && a.unlockedOn <= d.to);
     if (i < 0) outside++;
@@ -96,5 +98,5 @@ export function achievementsByRun<A extends RunUnlock>(runs: readonly Achievemen
       ];
     }),
   );
-  return { byRun, outside };
+  return { byRun, outside, undated: unlocked.length - dated.length };
 }
