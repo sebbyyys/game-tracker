@@ -48,17 +48,17 @@ test.describe("art report and custom cover", () => {
     let custom = false;
     const posts: string[] = [];
     await page.route("**/api/games/*/art/report", (route) => route.fulfill({ json: { report: null, custom } }));
-    await page.route("**/api/games/*/art/custom", async (route) => {
+    await page.route("**/api/games/*/art/custom*", async (route) => {
       const req = route.request();
       if (req.method() === "DELETE") {
         custom = false;
-        const g = await (await page.request.get(req.url().replace(/\/art\/custom$/, ""))).json();
+        const g = await (await page.request.get(req.url().replace(/\/art\/custom.*$/, ""))).json();
         return route.fulfill({ json: g.game });
       }
       posts.push(req.headers()["content-type"] ?? "");
       if ((req.postData() ?? "").includes("private")) return route.fulfill({ status: 400, json: { error: { code: "validation", message: "That link points at an address on this server's own network, which isn't allowed. Use a link to a public image." } } });
       custom = true;
-      const g = await (await page.request.get(req.url().replace(/\/art\/custom$/, ""))).json();
+      const g = await (await page.request.get(req.url().replace(/\/art\/custom.*$/, ""))).json();
       return route.fulfill({ json: g.game });
     });
     const { art, g } = await openArt(page);

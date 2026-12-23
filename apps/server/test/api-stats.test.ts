@@ -103,7 +103,7 @@ describe("sidebar counts, game index and slim views", () => {
     expect(r.status).toBe(200);
     const idx = (await r.json()) as J[];
     expect(idx).toHaveLength(all.length);
-    expect(Object.keys(idx[0]!).sort()).toEqual(["artKinds", "artStatus", "artVersion", "hltbMainMin", "id", "status", "steamAppId", "title"]);
+    expect(Object.keys(idx[0]!).sort()).toEqual(["artKinds", "artPrefs", "artStatus", "artVersion", "hltbMainMin", "id", "status", "steamAppId", "title"]);
     expect(idx.map((g) => g.id)).toEqual(all.map((g) => g.id));
     expect(JSON.stringify(idx).length).toBeLessThan(JSON.stringify(all).length / 2);
     // "index" is not an id.

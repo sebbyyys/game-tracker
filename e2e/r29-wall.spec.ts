@@ -173,15 +173,15 @@ test("covers without a picture carry the title, and have a name with score and y
 const picture = (w: number, h: number) => ({ contentType: "image/svg+xml", body: `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="teal"/></svg>` });
 const withHeader = (v: View): View => ({ ...v, rows: v.rows.map((r, i) => (i === 0 ? { ...r, game: { ...r.game, artKinds: ["header"], steamAppId: 620 } } : r)) });
 
-test("a Steam header sits on a blurred backdrop, and no tall cover is asked for with lookups off", async ({ page }) => {
+test("a Steam header fills its tile, and no tall cover is asked for with lookups off", async ({ page }) => {
   const asked: string[] = [];
   page.on("request", (r) => r.url().includes("/api/gameinfo/") && asked.push(r.url()));
   await page.route("**/api/enrich", (r) => r.fulfill({ json: { enabled: false, queued: 0, paused: false } }));
   await page.route("**/api/games/*/art/header*", (r) => r.fulfill(picture(460, 215)));
   await open(page, withHeader);
   const first = page.locator(".gl-wall .cw-img").first();
-  await expect(first).toHaveAttribute("data-wide", "");
-  await expect(first.locator(".cw-bg")).toHaveCount(1);
+  await expect(first.locator("img.cw-pic.on")).toHaveCSS("object-fit", "cover");
+  await expect(first.locator(".cw-bg")).toHaveCount(0);
   expect(asked).toEqual([]);
 });
 
@@ -192,7 +192,7 @@ test("with lookups on, Steam's tall cover replaces its header, but not another p
   await open(page, withHeader);
   const first = page.locator(".gl-wall .cw-img").first();
   await expect(first.locator("img.cw-tall.on")).toHaveAttribute("src", /steam-cover\/620$/);
-  await expect(first).not.toHaveAttribute("data-wide", "");
+  await expect(first.locator("img.cw-pic")).toHaveCount(0);
   // Your own box art (not Steam's shape) stays.
   await page.route("**/api/games/*/art/header*", (r) => r.fulfill(picture(600, 900)));
   await page.reload();
