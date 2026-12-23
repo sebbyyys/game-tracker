@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { api, type Mutation } from "./api.ts";
+import { goalsBefore, playCue } from "./sound/cue.ts";
 import { toast } from "./undo.ts";
 
 export interface TimeSource { id: number; kind: string; name: string; enabled: boolean; lastReportAt: string | null; linkCount: number }
@@ -70,6 +71,8 @@ export function useTimerActions() {
   };
   const stop = async () => {
     try {
+      const before = goalsBefore();
+      await before;
       const m = await api<Mutation<{ minutes: number; title: string | null; outcome: string }>>("/api/time/timer/stop", { method: "POST" });
       await refresh();
       const r = m.result;
@@ -77,6 +80,8 @@ export function useTimerActions() {
         r.minutes === 0 ? "Timer stopped. Under a minute, so nothing was logged." : r.outcome === "none" ? `Timer stopped. ${r.minutes}m wasn't added: ${r.title ?? "that game"} has no run in progress.` : `Logged ${r.minutes}m for ${r.title ?? "the game"}.`,
         m.activityId ? { activityId: m.activityId } : {},
       );
+      // A sound only when time was added; "started" also moved the game to Now playing.
+      if (r.outcome === "session" || r.outcome === "started") playCue({ moments: r.outcome === "started" ? ["start", "log"] : ["log"], goalsBefore: before });
     } catch (e) {
       toast((e as Error).message, { tone: "error" });
     }

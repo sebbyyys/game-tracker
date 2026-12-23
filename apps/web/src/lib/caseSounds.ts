@@ -1,4 +1,5 @@
 /** Small synthesised sounds for "Open a case" (Web Audio, no files, no requests). Quiet and short; silent when Web Audio is missing. */
+import { audioBusy, audioContext, wakeAudio } from "./audio.ts";
 
 const KEY = "gt.caseSound";
 const MASTER = 0.2;
@@ -39,25 +40,15 @@ export function subscribeSound(l: Listener): () => void {
   return () => void listeners.delete(l);
 }
 
-let ctx: AudioContext | null = null;
 let bus: GainNode | null = null;
 
 /** Create or resume the one shared context. Call from the click that starts the open. */
 export function unlockAudio(): void {
-  if (!soundEnabled()) return;
-  try {
-    if (!ctx) {
-      const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-      if (!Ctor) return;
-      ctx = new Ctor();
-    }
-    if (ctx.state === "suspended") void ctx.resume().catch(() => undefined);
-  } catch {
-    ctx = null;
-  }
+  if (soundEnabled()) wakeAudio();
 }
 
 function out(): { c: AudioContext; to: GainNode } | null {
+  const ctx = audioContext();
   if (!ctx || !soundEnabled()) return null;
   try {
     if (!bus) {
@@ -84,6 +75,7 @@ function note(type: OscillatorType, from: number, to: number, at: number, dur: n
   o.connect(g).connect(dest);
   o.start(at);
   o.stop(at + dur + 0.02);
+  audioBusy((at - c.currentTime + dur) * 1000);
 }
 
 /** The case unlocking: a short rising sweep with a soft click. */

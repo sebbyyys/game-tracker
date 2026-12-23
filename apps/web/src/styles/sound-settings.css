@@ -1,0 +1,15 @@
+/* Settings, Appearance: the Sounds row's volume and moments. */
+.st-srow:has(+ .snd) { padding-bottom: var(--s-2); }
+.snd { display: flex; flex-direction: column; gap: var(--s-3); max-width: 640px; }
+.snd-vol { display: flex; align-items: center; gap: var(--s-3); font-size: var(--fs-ui); }
+.snd-vol label { flex: 1; min-width: 0; max-width: 360px; display: flex; align-items: center; gap: var(--s-3); }
+.snd-vol input { flex: 1; min-width: 0; min-height: 30px; accent-color: var(--accent, currentColor); }
+.snd-vol .num { min-width: 3ch; color: var(--text2); }
+.snd-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-1) var(--s-6); }
+.snd-list li { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); min-height: 36px; }
+
+@media (max-width: 760px) {
+  .snd-list { grid-template-columns: minmax(0, 1fr); }
+  .snd-vol input { min-height: var(--hit); }
+  .snd-list .ibtn2 { width: var(--hit); height: var(--hit); }
+}

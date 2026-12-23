@@ -24,6 +24,7 @@ import type {
   SetupState,
   TagCount,
   Wrapped,
+  SyncStatus,
 } from "./types.ts";
 
 export const queryClient = new QueryClient({
@@ -59,6 +60,7 @@ export const keys = {
   wrapped: (year: number) => ["data", "wrapped", year] as const,
   steam: ["steam"] as const,
   backups: ["data", "backups"] as const,
+  syncStatus: ["data", "achievements", "sync-status"] as const,
 };
 
 /** Query option builders, shared by the hooks and by prefetching (route loaders, hover), so both use the same key and fetcher. */
@@ -79,6 +81,8 @@ export const queryOptions = {
   achievementSummary: () => ({ queryKey: keys.achievementSummary, queryFn: () => api<AchievementSummaryRow[]>("/api/achievements/summary") }),
   sessions: (f: { from?: string; to?: string; gameId?: number } = {}) => ({ queryKey: keys.sessions(f), queryFn: () => api<SessionItem[]>("/api/sessions", { query: f }) }),
   wrappedYears: () => ({ queryKey: keys.wrappedYears, queryFn: () => api<{ years: number[]; current: number }>("/api/wrapped") }),
+  /** The automatic achievement sync: how it stands and what its last run brought. */
+  syncStatus: () => ({ queryKey: keys.syncStatus, queryFn: () => api<SyncStatus>("/api/achievements/sync/status"), staleTime: 60_000 }),
 };
 
 export const useAuthStatus = () => useQuery(queryOptions.auth());

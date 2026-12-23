@@ -4,6 +4,7 @@ import { MarkCompleteDialog } from "../actions/MarkCompleteDialog.tsx";
 import { GameArt } from "../GameArt.tsx";
 import { acceptSuggestion, dismissSuggestion, useSuggestions, type Suggestion } from "../../lib/suggestions.ts";
 import { useGameIndex } from "../../lib/queries.ts";
+import { playCue } from "../../lib/sound/cue.ts";
 import { toast } from "../../lib/undo.ts";
 import { useGameDrawer } from "../../router.tsx";
 import "../../styles/suggestions.css";
@@ -37,6 +38,7 @@ export function Suggestions({ today }: { today: string }) {
       const m = await acceptSuggestion(s.id, mode);
       await refresh();
       toast(`Started ${s.title}`, { activityId: m.activityId ?? undefined });
+      playCue({ moments: ["start"] });
     });
   const afterComplete = async (s: Suggestion) => {
     try {

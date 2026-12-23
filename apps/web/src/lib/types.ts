@@ -238,3 +238,14 @@ export interface EnrichBody {
   steamAppId?: number | null;
   notOnSteam?: boolean;
 }
+
+/** How the automatic Steam achievement sync stands (`/api/achievements/sync/status`). */
+export interface SyncStatus {
+  configured: boolean;
+  enabled: boolean;
+  running: boolean;
+  lastRunAt: string | null;
+  lastRun: { at: string; games: number; added: number; unlocked: number; unlockedRare?: number; firstRead?: boolean; skipped: number; stoppedBecause: string | null } | null;
+  nextRunAt: string | null;
+  tracked: number;
+}

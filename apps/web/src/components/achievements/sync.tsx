@@ -4,33 +4,26 @@ import { RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { api } from "../../lib/api.ts";
 import { invalidateData } from "../../lib/optimistic.ts";
+import { keys, queryOptions } from "../../lib/queries.ts";
+import { playCue, rememberSync } from "../../lib/sound/cue.ts";
+import type { SyncStatus } from "../../lib/types.ts";
 import { toast } from "../../lib/undo.ts";
 import { Button, Icon } from "../ui.tsx";
 import "../../styles/achievement-sync.css";
-
-export interface SyncStatus {
-  configured: boolean;
-  enabled: boolean;
-  running: boolean;
-  lastRunAt: string | null;
-  lastRun: { at: string; games: number; added: number; unlocked: number; skipped: number; stoppedBecause: string | null } | null;
-  nextRunAt: string | null;
-  tracked: number;
-}
 
 export interface SyncResult {
   gameId: number;
   title: string;
   added: number;
   unlocked: number;
+  unlockedRare?: number;
   updated: number;
   total: number;
   unlockedTotal: number;
   skipped: string | null;
 }
 
-export const useSyncStatus = () =>
-  useQuery({ queryKey: ["data", "achievements", "sync-status"] as const, queryFn: () => api<SyncStatus>("/api/achievements/sync/status"), staleTime: 60_000 });
+export const useSyncStatus = () => useQuery(queryOptions.syncStatus());
 
 const rtf = new Intl.RelativeTimeFormat("en-GB", { numeric: "auto" });
 /** "3 hours ago", "yesterday", "just now". */
@@ -67,6 +60,7 @@ export function useSyncGame() {
       const r = await api<{ result: SyncResult; activityId: number | null }>(`/api/games/${gameId}/achievements/sync`, { method: "POST" });
       await invalidateData(qc);
       toast(describeSync(r.result), { activityId: r.activityId ?? undefined });
+      playCue({ synced: r.result });
     } catch (e) {
       toast((e as Error).message, { tone: "error" });
     } finally {
@@ -76,7 +70,7 @@ export function useSyncGame() {
   return { sync, busy };
 }
 
-interface RunResult { games: number; added: number; unlocked: number; skipped: number; stoppedBecause: string | null }
+interface RunResult { at: string; games: number; added: number; unlocked: number; unlockedRare?: number; skipped: number; stoppedBecause: string | null }
 
 /** Sync every tracked game now (the server skips ones synced in the last 6 hours). */
 export function useSyncAll() {
@@ -86,11 +80,14 @@ export function useSyncAll() {
     setBusy(true);
     try {
       const r = await api<RunResult>("/api/achievements/sync", { method: "POST" });
+      // This run is the user's own: the automatic watcher mustn't make its sound a second time.
+      if (r.games || !r.stoppedBecause) rememberSync(r.at);
       await invalidateData(qc);
-      await qc.invalidateQueries({ queryKey: ["data", "achievements", "sync-status"] });
+      await qc.invalidateQueries({ queryKey: keys.syncStatus });
       const parts = [r.added && `${r.added} added`, r.unlocked && `${r.unlocked} unlocked`].filter(Boolean).join(", ");
       const head = r.games ? `Synced ${r.games} ${r.games === 1 ? "game" : "games"}${parts ? `: ${parts}` : ""}.` : "Everything is up to date.";
       toast(r.stoppedBecause ? `${head} ${r.stoppedBecause}` : head, { tone: r.stoppedBecause && !r.games ? "error" : undefined });
+      playCue({ synced: r });
     } catch (e) {
       toast((e as Error).message, { tone: "error" });
     } finally {

@@ -20,6 +20,7 @@ import { LogLaunch, PhoneAdd } from "./PhoneAdd.tsx";
 import { RoomLight } from "./RoomLight.tsx";
 import { ShortcutsOverlay } from "./ShortcutsOverlay.tsx";
 import { ShareHost } from "./share/ShareHost.tsx";
+import { SoundHost } from "./SoundHost.tsx";
 import { Toaster } from "./Toaster.tsx";
 import "../styles/profile.css";
 import "../styles/contrast.css";
@@ -196,6 +197,7 @@ export function Shell() {
       <LogLaunch />
       <ContextMenuHost />
       <ShareHost />
+      <SoundHost />
       {style === "lamplight" ? <RoomLight /> : null}
       <Toaster />
     </div>

@@ -23,6 +23,7 @@ export const SETTINGS_INDEX: SettingEntry[] = [
   { title: "Style", section: "appearance", help: "How the app looks. Each style keeps its own colours, and your games and settings stay the same.", words: "theme skin design classic midnight lamplight handheld" },
   { title: "Theme", section: "appearance", help: "Dark or light. It stays the same whichever style you pick.", words: "dark mode light mode night colour" },
   { title: "Open games", section: "appearance", help: "Where a game's details appear. Each style remembers its own choice. On phones they always open from the bottom.", words: "drawer panel window side middle" },
+  { title: "Sounds", section: "appearance", help: "Short sounds when you finish a game, log time and the like. This is for this device only, and each style has its own sounds.", words: "sound audio volume mute noise" },
   { title: "Colours", section: "appearance", help: "Classic has one set of colours. The other styles let you change them.", words: "theme", or: ["Accent colour", "Room colour", "Shell colour", "Style"] },
   { title: "Accent colour", section: "appearance", help: "The main colour of buttons, selections, links and the calendar. Text colours adjust themselves to stay readable.", words: "theme midnight advanced colours background tint surface warnings errors", or: ["Colours", "Style"] },
   { title: "Room colour", section: "appearance", help: "The room takes its colour from the cover of the game you are playing, or from one you choose.", words: "theme lamplight lamp colour", or: ["Colours", "Style"] },
