@@ -152,7 +152,7 @@ describe("POST /api/games/{id}/steam-sync", () => {
   it("only refreshes the Steam total for a game another tracker counts", async () => {
     const t = await setup();
     const g = await t.playing();
-    const [source] = await t.db.insert(timeSources).values({ kind: "prism", name: "Prism", tokenHash: "x" }).returning();
+    const [source] = await t.db.insert(timeSources).values({ kind: "prism", name: "Prism" }).returning();
     await t.db.insert(timeLinks).values({ sourceId: source!.id, gameId: g.id, externalKey: "k", displayName: "Zz key", linkedAt: new Date("2026-12-01T00:00:00Z") });
     await t.db.insert(timeChoices).values({ gameId: g.id, steam: false, sourceId: source!.id });
     expect((await t.synced(g.id)).playtime).toMatchObject({ state: "other-source", addedMin: 0, steamMin: 160 });

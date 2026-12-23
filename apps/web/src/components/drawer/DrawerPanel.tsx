@@ -7,6 +7,7 @@ import { lookOf } from "../../lib/looks.ts";
 import { STATUS_HUE, STATUS_LABEL } from "../../lib/nav.ts";
 import { setOpenIn } from "../../lib/openGames.ts";
 import { useBacklog, useCompleted, useEnrich, useGame, usePlaying } from "../../lib/queries.ts";
+import { useSteamReady } from "../../lib/steam-sync.ts";
 import { useStyle } from "../../lib/theme.ts";
 import { useTimer, useTimerActions } from "../../lib/time.ts";
 import { usePhone } from "../../lib/use-media.ts";
@@ -26,6 +27,8 @@ import type { DrawerData } from "./shared.tsx";
 import { CloseBtn, DrawerSkeleton } from "./Skeleton.tsx";
 import { PlatformLabel } from "../platforms/PlatformIcon.tsx";
 import { TimerButton } from "../time/TimerButton.tsx";
+import { ago } from "../achievements/sync.tsx";
+import { SyncGameButton } from "../steam/SyncSteam.tsx";
 import { AgainIcon, CompletedIcon, DropIcon, PauseIcon, StartIcon, TimeIcon } from "../icons/OwnIcon.tsx";
 
 type TabProps = { d: DrawerData };
@@ -164,6 +167,7 @@ export default function DrawerPanel({ gameId, onClose, titleId, mid }: { gameId:
             <Meta d={data} />
           </div>
           <LayoutSwitch mid={mid} />
+          <SyncGameButton game={g} syncedAt={g.achievementsSyncedAt} />
         </div>
         {phone ? null : actionRow}
         <div className="dw-roof" aria-hidden="true" />
@@ -247,6 +251,7 @@ function Backdrop({ game }: { game: DrawerData["game"] }) {
 function Meta({ d }: { d: DrawerData }) {
   const g = d.game;
   const meta = [g.type, g.platform, g.releaseYear].filter((x) => x != null && x !== "");
+  const { ready: steam } = useSteamReady();
   return (
     <div className="dw-meta">
       <Pill hue={STATUS_HUE[g.status]}>{STATUS_LABEL[g.status]}</Pill>
@@ -255,6 +260,7 @@ function Meta({ d }: { d: DrawerData }) {
       ))}
       {!g.owned ? <span className="mk">Wishlist</span> : null}
       {artLookingUp(g) && g.artKinds.length === 0 ? <span className="dw-note">Looking for art…</span> : null}
+      {steam && g.steamAppId != null && g.achievementsSyncedAt ? <span className="dw-note">Steam synced {ago(g.achievementsSyncedAt)}</span> : null}
     </div>
   );
 }

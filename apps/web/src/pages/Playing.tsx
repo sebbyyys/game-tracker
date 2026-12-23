@@ -29,6 +29,7 @@ import type { Settings } from "../lib/types.ts";
 import { useNothingToPick } from "../components/playing/NothingOn.tsx";
 import { openAddGame } from "../components/editor/store.ts";
 import { EmptyArt } from "../components/icons/EmptyArt.tsx";
+import { SyncAllButton } from "../components/steam/SyncSteam.tsx";
 import "../styles/backlog.css";
 import "../styles/playing.css";
 import "../styles/playing-page.css";
@@ -138,6 +139,7 @@ export function PlayingPage() {
             {timeLeft}
           </>
         )}
+        <SyncAllButton />
         <AddGameButton status="playing" />
         <PickButton primary />
       </PageHead>

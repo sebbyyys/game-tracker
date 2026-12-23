@@ -7,6 +7,7 @@ import { backloggdUrl, hltbUrl } from "../backlog/shared.tsx";
 import { BigDuration, Icon } from "../ui.tsx";
 import { Bar, Pct, TimeLeft, type PlayingItem } from "./parts.tsx";
 import { PlatformLabel } from "../platforms/PlatformIcon.tsx";
+import { SyncedMark } from "../steam/SyncSteam.tsx";
 
 /** Everything extra Now playing shows about a game. The table view carries some of it; genre, the middle length, notes and achievements come from the game's own record (one cached request per game). */
 export interface Facts {
@@ -157,7 +158,7 @@ export function HeroStats({ item, f, today, showProgress }: { item: PlayingItem;
         <dt>Game time</dt>
         <dd>
           <b><BigDuration minutes={r.playedMin} /></b>
-          <span className="sub">{gameTimeSource(item, f)}</span>
+          <span className="sub">{r.playedSource === "steam" ? <SyncedMark game={item.game} /> : null}{gameTimeSource(item, f)}</span>
         </dd>
       </div>
       {hasProgress ? (

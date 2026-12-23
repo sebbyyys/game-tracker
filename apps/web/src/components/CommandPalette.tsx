@@ -23,6 +23,7 @@ import { useShowProgress } from "./playing/parts.tsx";
 import type { PlayingItem } from "./playing/parts.tsx";
 import { Icon, Kbd } from "./ui.tsx";
 import { AchievementsIcon } from "./icons/OwnIcon.tsx";
+import { useSteamReady, useSteamSyncAll, useSteamSyncGame } from "../lib/steam-sync.ts";
 
 /** Warm the games list when the search button is hovered or focused, so the palette opens with results ready. */
 export const prefetchPaletteGames = () => void prefetchGameIndex();
@@ -114,6 +115,9 @@ function PaletteBody({ onClose, onShortcuts }: { onClose: () => void; onShortcut
     }));
   }, [playing, pinned, settings, steam]);
   const listRef = useRef<HTMLUListElement>(null);
+  const { ready: steamReady } = useSteamReady();
+  const syncAll = useSteamSyncAll();
+  const syncOne = useSteamSyncGame();
 
   const items = useMemo<Item[]>(() => {
     const needle = q.trim().toLowerCase();
@@ -131,12 +135,17 @@ function PaletteBody({ onClose, onShortcuts }: { onClose: () => void; onShortcut
       { key: "c-backup", group: "Commands", label: "Download a backup", run: () => void navigate({ to: "/settings", hash: "backup" }) },
       { key: "c-pick", group: "Commands", label: "Pick a game for tonight", run: () => void navigate({ to: "/", search: { pick: 1 } as never }) },
       { key: "c-wrapped", group: "Commands", label: "See your year in games (Wrapped)", run: () => void navigate({ to: "/wrapped" }) },
+      ...(steamReady ? [{ key: "c-sync", group: "Commands", label: "Sync Steam", hint: "Play time, wishlist, achievements", run: () => void syncAll() }] : []),
       ...(onShortcuts ? [{ key: "c-keys", group: "Commands", label: "Keyboard shortcuts", hint: "?", run: onShortcuts }] : []),
       { key: "c-activity", group: "Commands", label: "Open the activity log", run: () => void navigate({ to: "/activity" }) },
       { key: "c-check", group: "Commands", label: "Check my data", run: () => void navigate({ to: "/data-check" }) },
     ];
     if (!needle) return [...sections, ...commands];
     const log = logOffers(q, onTheGo, (games.data ?? []).map((g) => g.title));
+    // One per game on the go, only once you type: the list would be all of them otherwise.
+    const syncItems: Item[] = steamReady
+      ? onTheGo.filter((t) => t.game.steamAppId != null).map((t) => ({ key: `y${t.row.gameId}`, group: "Commands", label: `Sync ${t.title} from Steam`, run: () => void syncOne(t.row.gameId) }))
+      : [];
     const logItems: Item[] = (log?.targets ?? []).map((t) => ({
       key: `l${t.row.gameId}`,
       group: "Log time",
@@ -167,8 +176,8 @@ function PaletteBody({ onClose, onShortcuts }: { onClose: () => void; onShortcut
     const runItems: Item[] = (found?.runs ?? []).map((r) => ({ key: `r${r.playthroughId}`, group: "Runs", label: r.name, hint: r.gameTitle, hue: "play", icon: RunIcon, run: () => editGame(r.gameId, "runs") }));
     const above = log?.first ? logItems : [];
     const below = log?.first ? [] : logItems;
-    return [...above, ...sections.filter((i) => match(i.label)), ...gameItems, ...below, ...runItems, ...achItems, ...commands.filter((i) => match(i.label)), ...addIt];
-  }, [q, extraQ, extras, games.data, navigate, drawer, editGame, onShortcuts, onTheGo, write, progress]);
+    return [...above, ...sections.filter((i) => match(i.label)), ...gameItems, ...below, ...runItems, ...achItems, ...[...commands, ...syncItems].filter((i) => match(i.label)), ...addIt];
+  }, [q, extraQ, extras, games.data, navigate, drawer, editGame, onShortcuts, onTheGo, write, progress, steamReady, syncAll, syncOne]);
 
   // Keep the highlighted row in view; no animation (keyboard moves must feel instant).
   useEffect(() => {

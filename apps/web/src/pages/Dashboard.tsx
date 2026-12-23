@@ -8,6 +8,7 @@ import { PickButton, PickRoute } from "../components/pick/PickRoute.tsx";
 import { Count, useFirstVisit } from "../components/playing/motion.tsx";
 import { DashHero } from "../components/dashboard/DashHero.tsx";
 import { GameSwitch } from "../components/dashboard/GameSwitch.tsx";
+import { SyncAllButton } from "../components/steam/SyncSteam.tsx";
 import { LeftOff } from "../components/dashboard/LeftOff.tsx";
 import { GetStarted } from "../components/setup/GetStarted.tsx";
 import type { LampId } from "../components/looks/lamplight/LampPanel.tsx";
@@ -312,6 +313,7 @@ export function DashboardPage() {
           <Icon icon={Sparkles} className="dash-phone-i" />
           <span>{yearOf(today)} in games</span>
         </Link>
+        <SyncAllButton />
         <PickButton primary />
       </PageHead>
       <PickRoute />

@@ -1,4 +1,4 @@
-import { Ellipsis, RefreshCw } from "lucide-react";
+import { Ellipsis } from "lucide-react";
 import { useEffect, useMemo, useState, type CSSProperties, type MouseEvent as ReactMouseEvent } from "react";
 import { buildRuns, formatDuration, pluralize, runLength, targetMinutes, yearOf } from "@gt/core";
 import { hexToOklch } from "../../../lib/accent.ts";
@@ -22,6 +22,7 @@ import { summarise } from "./summary.ts";
 import { NextGameLink } from "../../playing/NothingOn.tsx";
 import { PinIcon, StartIcon, TimeIcon } from "../../icons/OwnIcon.tsx";
 import "./hero.css";
+import { SyncedMark } from "../../steam/SyncSteam.tsx";
 
 const dayMonth = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 const TARGET_WORD: Record<string, string> = { Main: "main story", "Main+Extra": "main and extras", "100%": "to 100%" };
@@ -134,7 +135,7 @@ function Card({ item, today }: { item: PlayingItem; today: string }) {
         ) : null}
         <div className="mh-acts">
           {synced ? (
-            <p className="mh-synced"><Icon icon={RefreshCw} size={14} /> Synced from Steam</p>
+            <p className="mh-synced"><SyncedMark game={g} /> Synced from Steam</p>
           ) : (
             <button type="button" className="btn mh-log" onClick={() => setLogging(true)}><Icon icon={TimeIcon} small /> Log time</button>
           )}
