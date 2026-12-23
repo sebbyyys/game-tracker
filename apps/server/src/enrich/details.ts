@@ -224,7 +224,8 @@ export function isTransient(e: unknown): boolean {
 /** Which of the game's fields the found values would fill (pure; `row` is the current state). */
 export function planFill(row: typeof games.$inferSelect, f: Found, platform: string | null, manual = false): Partial<typeof games.$inferInsert> {
   const c: Partial<typeof games.$inferInsert> = {};
-  const skip = manual ? [] : row.detailsSkip;
+  // Steam has answered for this game before: a "Game" that it calls DLC was set back by hand, so leave it.
+  const skip = manual ? [] : row.steamExtrasCheckedAt ? [...row.detailsSkip, "type"] : row.detailsSkip;
   const done = planFillAll(row, f, platform);
   for (const [k, v] of Object.entries(done)) if (!skip.includes(k)) (c as Record<string, unknown>)[k] = v;
   return c;

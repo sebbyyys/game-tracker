@@ -575,6 +575,17 @@ describe("every genre the store lists", () => {
   const done = { releaseYear: 2020, releaseDate: "2020-01-01", genre: "My genre", hltbMainMin: 60, hltbExtraMin: 90, hltb100Min: 120, detailsCheckedAt: SEEN, steamExtrasCheckedAt: SEEN };
   const entry = (genres: string[]) => steamEntry({ date: "1 Jan, 2020", genres });
 
+  it("leaves a type set back to Game alone once Steam has answered, unless asked by hand", async () => {
+    const w = web({ store: { 1: steamEntry({ date: "1 Jan, 2020", genres: ["Action"], type: "dlc" }) } });
+    const { db, filler } = await setup(w);
+    const g = await add(db, { title: "Zz add-on", steamAppId: 1, ...done, type: "Game" });
+    await filler.run();
+    expect(await get(db, g.id)).toMatchObject({ type: "Game", genres: ["Action"] });
+    await db.update(games).set({ steamExtrasCheckedAt: null }).where(eq(games.id, g.id));
+    await filler.run();
+    expect((await get(db, g.id)).type).toBe("DLC");
+  });
+
   it("shortens names, drops blanks and repeats, and caps the list", () => {
     expect(genreList([" Action ", "", "action", "Indie", "Free To Play", "Role-playing (RPG)", "RPG", "Real Time Strategy (RTS)", "Turn-based strategy (TBS)"])).toEqual(["Action", "Indie", "Free To Play", "RPG", "Strategy"]);
     const many = genreList(Array.from({ length: 30 }, (_, i) => `G${i} ${"x".repeat(80)}`));
