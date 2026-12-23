@@ -42,7 +42,7 @@ const PreviewModel = z
   .openapi("SteamLicencePreview");
 
 const ApplyBody = z
-  .object({ items: z.array(z.object({ gameId: z.number().int().positive(), date: IsoDate })).min(1).max(MAX_LICENCE_ROWS) })
+  .object({ items: z.array(z.object({ gameId: z.number().int().positive().max(2_147_483_647), date: IsoDate })).min(1).max(MAX_LICENCE_ROWS) })
   .openapi("SteamLicenceApplyBody");
 
 const ApplyModel = z

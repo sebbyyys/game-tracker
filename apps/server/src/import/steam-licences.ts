@@ -99,6 +99,9 @@ function compatible(key: string, year: number | null, e: Entry): boolean {
 /** Several tracked copies of one title: the Steam one, else the PC one, is the obvious pick. */
 function narrow(list: Entry[]): Entry | null {
   if (list.length === 1) return list[0]!;
+  // Release years apart, these are not copies but different games of one name (an original and its remake).
+  const years = list.flatMap((e) => (e.year == null ? [] : [e.year]));
+  if (years.length && Math.max(...years) - Math.min(...years) > 1) return null;
   const steam = list.filter((e) => e.game.steamAppId != null);
   if (steam.length === 1) return steam[0]!;
   const pc = (steam.length ? steam : list).filter((e) => e.game.platform != null && PC_PLATFORM.test(e.game.platform));

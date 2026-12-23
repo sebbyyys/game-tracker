@@ -39,6 +39,13 @@ describe("matching a licence to a tracked game", () => {
     expect(index({ title: "Dead Harbour (2008)" }, { title: "Dead Harbour (2023)" }).find("Dead Harbour (2008)")).toEqual({ gameId: 1, how: "exact" });
   });
 
+  it("does not let the platform choose between an original and a remake of one name", () => {
+    const i = index({ title: "Dead Harbour", releaseYear: 2008, steamAppId: 5, platform: "PC" }, { title: "Dead Harbour", releaseYear: 2023, platform: "PC" });
+    expect(i.find("Dead Harbour")).toEqual({ gameId: 1, how: "weak" });
+    expect(i.find("Dead Harbour: Legacy Edition")).toEqual({ gameId: 1, how: "weak" });
+    expect(i.find("Dead Harbour (2023)")).toEqual({ gameId: 2, how: "exact" });
+  });
+
   it("preselects an edition match only when one tracked title fits", () => {
     const i = index("Harbour", "Harbour Remastered");
     expect(i.find("Harbour: Legacy Edition")).toEqual({ gameId: 1, how: "weak" });
@@ -173,6 +180,7 @@ describe("preview and apply", () => {
       [[ok, { gameId: ids["Pocket Forge"], date: "2026-02-30" }], 400],
       [[ok, { ...ok, date: "2019-01-01" }], 400],
       [[ok, { gameId: 999_999, date: "2020-01-01" }], 404],
+      [[ok, { gameId: 9_999_999_999, date: "2020-01-01" }], 400],
       [[], 400],
     ] as const) {
       expect((await apply([...items])).status, JSON.stringify(items)).toBe(status);
