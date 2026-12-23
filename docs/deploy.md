@@ -78,11 +78,11 @@ docker compose run --rm app node cli.js hash-password
 
 It prints a line like `APP_PASSWORD_HASH=scrypt$32768$8$1$…`. Put it in `.env` with the value in single quotes (`APP_PASSWORD_HASH='scrypt$…'`) so compose keeps the `$` signs, clear `APP_PASSWORD`, then run `docker compose up -d`. Sign-ins last `SESSION_DAYS` (30) and extend while you use the app. Failed sign-ins are limited to 10 per 15 minutes per IP and per username.
 
-After that first start the database is the source of truth: accounts and passwords live in the `users` table and the password in `.env` is ignored (the log says so if it no longer matches). Change your display name, username, avatar and password in **Settings, Profile**, where you can also see your signed-in devices and sign out the other ones. Changing the password signs out every other device. Everyone who was signed in before this version has to sign in once more.
+After that first start the database is the source of truth: accounts and passwords live in the `users` table and the password in `.env` is ignored (the log says so if it no longer matches). Change your display name, username, avatar and password in **Settings → Account → Profile**, where you can also see your signed-in devices and sign out the other ones. Changing the password signs out every other device. Everyone who was signed in before this version has to sign in once more.
 
 Forgot the password? `docker compose exec app node cli.js reset-password <username>` (it asks for the new password, or reads it from stdin) sets it and signs that account out everywhere. `node cli.js create-user <username>` adds another account for later; every account is an admin and sees the same library for now. The API token (`API_TOKEN`) keeps working unchanged and acts as the first account; its changes show as "api" in the activity log.
 
-**Two-step sign-in (optional).** Each account can turn it on in Settings > Profile: scan a QR code with an authenticator app, confirm with a code, and keep the ten single-use recovery codes. After that, signing in asks for the password and then a 6-digit code (or a recovery code). Lost the phone and the codes? `docker compose exec app node cli.js reset-2fa <username>` turns it off for that account. The bearer `API_TOKEN` is not affected, nor is `AUTH_MODE=none`. Backups never contain the secret or the recovery codes.
+**Two-step sign-in (optional).** Each account can turn it on in Settings > Account > Profile: scan a QR code with an authenticator app, confirm with a code, and keep the ten single-use recovery codes. After that, signing in asks for the password and then a 6-digit code (or a recovery code). Lost the phone and the codes? `docker compose exec app node cli.js reset-2fa <username>` turns it off for that account. The bearer `API_TOKEN` is not affected, nor is `AUTH_MODE=none`. Backups never contain the secret or the recovery codes.
 
 Backups list your accounts (username, display name) for reference only: never password hashes, avatars or sessions, and a restore never creates, changes or removes an account or password. The avatar is kept in `DATA_DIR/profile`.
 
@@ -103,7 +103,7 @@ OIDC_LABEL=Sign in with Pocket ID
 
 Authelia, Authentik and Keycloak work the same way: register a client with that callback URL, scopes `openid profile email groups`, and use the provider's issuer address. If your provider leaves `email` or `groups` out of the ID token, the app asks its userinfo endpoint.
 
-How it maps to your account: this is a one-person app, so the first allowed SSO sign-in links to your existing account (the provider's stable user id is stored), and later sign-ins match that id. No second account is ever created, and a different SSO user can't take over a linked account. Settings, Profile shows the link and lets you unlink it (needs your password). SSO sign-ins **skip the two-step code**, because your provider does its own second step. The API token and `AUTH_MODE=none` are not affected. An `http://` issuer works for a provider on the same Docker network; use `https://` otherwise.
+How it maps to your account: this is a one-person app, so the first allowed SSO sign-in links to your existing account (the provider's stable user id is stored), and later sign-ins match that id. No second account is ever created, and a different SSO user can't take over a linked account. Settings, Account, Profile shows the link and lets you unlink it (needs your password). SSO sign-ins **skip the two-step code**, because your provider does its own second step. The API token and `AUTH_MODE=none` are not affected. An `http://` issuer works for a provider on the same Docker network; use `https://` otherwise.
 
 If sign-in is refused the page says only "Sign-in failed. Try again or use your password."; the reason (wrong state, rejected token, not on the allow-list) is in the server log (`docker compose logs app`). `PASSWORD_LOGIN=off` removes the password form once SSO works; if the provider is ever down, set it back to `on` (or remove it) and restart, or use the API token. Keep `APP_PASSWORD` set the first time so the account exists.
 
@@ -139,7 +139,7 @@ To serve the app on a subpath instead (e.g. `home.lan/games`), set `BASE_PATH=/g
 cd /mnt/data/stacks/game-tracker
 ```
 
-Download a backup first (Settings → Backup), or copy the newest file from `data/backups/`. Then replace the app files with the new version, keeping `.env` and `data/`, and rebuild:
+Download a backup first (Settings → Backup and import), or copy the newest file from `data/backups/`. Then replace the app files with the new version, keeping `.env` and `data/`, and rebuild:
 
 ```bash
 docker compose up -d --build
@@ -157,9 +157,9 @@ Database migrations run automatically on start. Check `docker compose logs -f ap
 
 | What | How |
 |---|---|
-| **Download a backup now** | Settings → Backup → *Download backup*, or `GET /api/backup`. One JSON file holds every game, playthrough, session, completion, achievement, lookup item and the settings. |
-| **Daily automatic backups** | Written at `BACKUP_TIME` (03:30) in `TZ` to `data/backups/game-tracker-YYYY-MM-DD.json.gz`. The newest `BACKUP_KEEP` (14) are kept. Run one on demand with Settings → *Back up now* or `POST /api/backups/run`. |
-| **Restore** | Settings → Backup → *Restore from file*, then choose a `.json` or `.json.gz` backup. This **replaces everything** in the tracker. It's the one action that asks for confirmation, because undo can't reverse it. API: `POST /api/restore` (multipart `file`, or the JSON body). |
+| **Download a backup now** | Settings → Backup and import → *Download backup*, or `GET /api/backup`. One JSON file holds every game, playthrough, session, completion, achievement, lookup item and the settings. |
+| **Daily automatic backups** | Written at `BACKUP_TIME` (03:30) in `TZ` to `data/backups/game-tracker-YYYY-MM-DD.json.gz`. The newest `BACKUP_KEEP` (14) are kept. Run one on demand with Settings → Backup and import → Daily backups → *Back up now* or `POST /api/backups/run`. |
+| **Restore** | Settings → Backup and import → *Restore from file*, then choose a `.json` or `.json.gz` backup. This **replaces everything** in the tracker. It's the one action that asks for confirmation, because undo can't reverse it. API: `POST /api/restore` (multipart `file`, or the JSON body). |
 
 Game art isn't in the backup: it's a cache in `data/art/`. After a restore, each game's art comes back from that folder if it's still there, or is downloaded again.
 
@@ -201,15 +201,15 @@ A copy of Postgres's own data folder (such as `./pgdata`) taken while Postgres i
    ```
 
 5. Open the app on port 8080 (or your `HOST_PORT`) and sign in as `APP_USERNAME` (`admin` if unset) with the password from `.env`, even if you had changed it in the app. A few example games are there; restoring replaces them.
-6. In **Settings > Backup and restore > Restore from file**, choose your newest `game-tracker-YYYY-MM-DD.json.gz` from your own computer, then **Replace everything**.
+6. In **Settings > Backup and import > Restore from file**, choose your newest `game-tracker-YYYY-MM-DD.json.gz` from your own computer, then **Replace everything**.
 7. On the same screen click **Back up now**, then **Test latest backup now**, so the new server has a good backup of its own.
 
 **What doesn't come back**
 
 | Not in the backup | What to do |
 |---|---|
-| Accounts, passwords, two-step sign-in and the single sign-on link | The first account is made again from `.env`. Set your name, picture and password and turn two-step sign-in on in Settings > Profile. Single sign-on links again the next time you use it. Add other accounts with `docker compose exec app node cli.js create-user <username>`. |
-| Uploaded pictures: your profile picture and platform icons | Upload them again (Settings > Profile and Settings > Platform icons). Copying the files back isn't enough. |
+| Accounts, passwords, two-step sign-in and the single sign-on link | The first account is made again from `.env`. Set your name, picture and password and turn two-step sign-in on in Settings > Account > Profile. Single sign-on links again the next time you use it. Add other accounts with `docker compose exec app node cli.js create-user <username>`. |
+| Uploaded pictures: your profile picture and platform icons | Upload them again (Settings > Account > Profile and Settings > Library > Platform icons). Copying the files back isn't enough. |
 | Game art | Looked up again in the background, if `ENRICH` is `on` (the default). Covers and banners you set yourself return only if you saved `data/art/` (the backup remembers which is which and how each is framed). |
 | The activity log, so undo for earlier changes, and past notifications | Nothing to do; they start fresh. |
 
@@ -240,4 +240,4 @@ A copy of Postgres's own data folder (such as `./pgdata`) taken while Postgres i
 5. Open port 8081, sign in as `admin`, restore your newest backup as above and look around. Games show placeholders instead of art because `ENRICH=off`.
 6. Remove it with `docker compose --profile bundled-db down` in that folder, then delete the folder (`pgdata/` needs `sudo`).
 
-**Test the backup on the server:** Settings > Backup and restore > **Test latest backup now** unpacks the newest daily file and restores it in a trial run that is always undone, so nothing changes. The same test runs after each daily backup and sends a notification if it fails. It says nothing about your copies elsewhere; the rehearsal does.
+**Test the backup on the server:** Settings > Backup and import > Daily backups > **Test latest backup now** unpacks the newest daily file and restores it in a trial run that is always undone, so nothing changes. The same test runs after each daily backup and sends a notification if it fails. It says nothing about your copies elsewhere; the rehearsal does.

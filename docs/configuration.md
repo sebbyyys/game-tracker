@@ -26,7 +26,7 @@ Back to the [README](../README.md).
 | `DISCORD_WEBHOOK_URL` | | Optional. Send the same notifications to a Discord channel (https webhook URL) |
 | `APP_URL` | | Optional. The public address of this app, so links in notifications open it, e.g. `https://games.example.com` |
 | `MC_STATS_DIR` | | Optional. A Minecraft server's `world/stats` folder, mounted read-only; players' play time is read hourly. See [time-sources.md](time-sources.md) |
-| `STEAM_API_KEY` / `STEAM_ID` | | Turn on Settings → Steam (library and achievement import). See [import.md](import.md) |
+| `STEAM_API_KEY` / `STEAM_ID` | | Turn on Settings → Steam and launchers (library and achievement import). See [import.md](import.md) |
 | `OIDC_ISSUER` / `OIDC_CLIENT_ID` | | Optional. Turn on single sign-on (Pocket ID, Authelia, Authentik, Keycloak). The issuer is the provider's address, the one whose `/.well-known/openid-configuration` works. Both are needed. See [deploy.md](deploy.md#single-sign-on-pocket-id-authelia-authentik-keycloak) |
 | `OIDC_CLIENT_SECRET` | | The client secret; leave empty for a public client (PKCE only) |
 | `OIDC_REDIRECT_URL` | `<your address>/api/auth/oidc/callback` | The callback address registered at the provider. The default uses `APP_URL` when set, else the address you opened the app at |

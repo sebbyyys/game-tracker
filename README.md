@@ -36,11 +36,11 @@ docker compose up -d --build
 curl -fsS http://localhost:8080/healthz
 ```
 
-Open `http://localhost:8080` and sign in with `APP_USERNAME` (default `admin`) and your password. The first start adds a few example games; import your real data from Settings → Import. Migrations run on every start.
+Open `http://localhost:8080` and sign in with `APP_USERNAME` (default `admin`) and your password. The first start adds a few example games; import your real data from Settings → Backup and import. Migrations run on every start.
 
 ## Update
 
-Download a backup first (Settings → Backup), replace the app files keeping `.env` and `data/`, then:
+Download a backup first (Settings → Backup and import), replace the app files keeping `.env` and `data/`, then:
 
 ```bash
 docker compose up -d --build
@@ -50,7 +50,7 @@ Check `docker compose logs -f app` for `Database connected and migrations applie
 
 ## Backup
 
-Daily automatic backups go to `data/backups/` (newest 14 kept). Settings → Backup downloads or restores one (`GET /api/backup`). Restore replaces everything. Raw `pg_dump` commands are in [docs/deploy.md](docs/deploy.md), and so is [what to do if the server dies](docs/deploy.md#if-the-server-dies).
+Daily automatic backups go to `data/backups/` (newest 14 kept). Settings → Backup and import downloads or restores one (`GET /api/backup`). Restore replaces everything. Raw `pg_dump` commands are in [docs/deploy.md](docs/deploy.md), and so is [what to do if the server dies](docs/deploy.md#if-the-server-dies).
 
 ## More docs
 

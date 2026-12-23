@@ -4,9 +4,9 @@ Back to the [README](../README.md).
 
 Both importers first show a **dry run** (what would be added, warnings, near-duplicate titles), so nothing changes until you confirm.
 
-**From `seed-data.json`:** Settings → Import → *seed-data.json*. Choose **Merge** (adds alongside what exists; same-title games are matched, not duplicated) or **Replace** (clears games, playthroughs, completions, achievements and lookups first). Tick *Include settings* to take the goal, buckets and platforms from the file too. Your full export gives **111 backlog / 4 playing / 32 completed**.
+**From `seed-data.json`:** Settings → Backup and import → *seed-data.json*. Choose **Merge** (adds alongside what exists; same-title games are matched, not duplicated) or **Replace** (clears games, playthroughs, completions, achievements and lookups first). Tick *Include settings* to take the goal, buckets and platforms from the file too. Your full export gives **111 backlog / 4 playing / 32 completed**.
 
-**From the Google Sheet:** *File → Download → Microsoft Excel (.xlsx)*, or one CSV per tab. Then Settings → Import → *Sheet export* and pick the file(s). Columns are matched by their header names; any column it doesn't recognise is listed in the dry run.
+**From the Google Sheet:** *File → Download → Microsoft Excel (.xlsx)*, or one CSV per tab. Then Settings → Backup and import → *Sheet export* and pick the file(s). Columns are matched by their header names; any column it doesn't recognise is listed in the dry run.
 
 **From the command line,** inside the container:
 
@@ -32,12 +32,12 @@ Near-duplicates (for example "God of War Ragnarok" vs "God of War: Ragnarök") a
    STEAM_ID=<your SteamID64, custom profile name, or profile link>
    ```
 
-4. Settings → Steam → **Check my Steam library**. The preview lists games you own but don't track (tick the ones to add to the backlog), tracked games it can link to their Steam app (so art follows), and achievements Steam shows as unlocked (mark tracked ones unlocked with Steam's date, and optionally add the ones you don't track yet). Nothing changes until you press **Apply**, and the whole import is one undoable change.
+4. Settings → Steam and launchers → **Check my Steam library**. The preview lists games you own but don't track (tick the ones to add to the backlog), tracked games it can link to their Steam app (so art follows), and achievements Steam shows as unlocked (mark tracked ones unlocked with Steam's date, and optionally add the ones you don't track yet). Nothing changes until you press **Apply**, and the whole import is one undoable change.
 
 The key stays on the server: the browser never sees it, and it's only sent to `api.steampowered.com`.
 
 ### A game library (Heroic, Lutris, Playnite or your own file)
-Settings → Import → **Import a game library** → choose a CSV or JSON file → **Preview import**. The card has a small example CSV to download.
+Settings → Backup and import → **Import a game library** → choose a CSV or JSON file → **Preview import**. The card has a small example CSV to download.
 
 - **Heroic and Lutris:** on the gaming PC, `python3 gt-launchers.py export my-games.csv` (see [time-sources.md](time-sources.md#heroic-and-lutris)).
 - **Playnite (Windows):** it has no export of its own, so install the **Library Exporter Advanced** add-on and export your library as CSV (JSON works too).
