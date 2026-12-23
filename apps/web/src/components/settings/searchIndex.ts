@@ -82,6 +82,7 @@ export const SETTINGS_INDEX: SettingEntry[] = [
   { title: "Fill in missing details automatically", section: "sources", help: "Adds missing release dates, genres and lengths from IGDB and Steam. It never changes what you've entered." },
   { title: "Services", section: "sources", help: "What each service adds, and the key it needs on your server.", words: "IGDB SteamGridDB IsThereAnyDeal GG.deals Wikipedia ntfy Discord Steam api keys env" },
   { title: "Art and links", section: "art", help: "The server looks up each new game by title: art from Steam, and its page on Backloggd.", words: "covers pictures images" },
+  { title: "Missing links", section: "art", help: "Games without a HowLongToBeat or Backloggd link.", words: "hltb backloggd" },
   { title: "HowLongToBeat", section: "art", help: "Games without a HowLongToBeat link.", words: "missing links hltb hermes" },
   { title: "Backloggd", section: "art", help: "Games without a Backloggd link.", words: "missing links" },
   { title: "Look up missing art", section: "art", help: "Try again for games with no match or a failed lookup.", words: "covers pictures retry" },

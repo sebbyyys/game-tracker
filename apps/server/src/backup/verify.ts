@@ -193,7 +193,7 @@ export async function runBackupCheck(db: Db, path: string, o: VerifyOptions & { 
   const outcome = await verifyBackupFile(db, path, o);
   const check = await recordCheck(db, name, outcome);
   if (outcome.status === "failed" && o.notifier) {
-    await o.notifier.notify({ kind: "backup", title: "Backup restore test failed", body: `${name}: ${outcome.detail}`, url: "/settings" });
+    await o.notifier.notify({ kind: "backup", title: "Backup restore test failed", body: `${name}: ${outcome.detail}`, url: "/settings#backup" });
   }
   return check;
 }

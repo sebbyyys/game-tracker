@@ -228,7 +228,7 @@ export function PlayniteImport() {
 
   return (
     <div className="st-block pn-card" id="playnite-import">
-      <p className="muted">Any CSV or JSON list of games: a Heroic and Lutris export (the script is under Time sources), a Playnite export, or a file you made yourself.</p>
+      <p className="muted">Any CSV or JSON list of games: a Heroic and Lutris export (the script is under Steam and launchers), a Playnite export, or a file you made yourself.</p>
       <p className="muted">It needs a Name column. It also reads Source, Platforms, Playtime Minutes or Playtime Hours, Last Activity, Completion Status, Release Year and Hidden.</p>
       <a className="btn" href={`${BASE}/library-example.csv`} download="library-example.csv">
         <Icon icon={Download} />Download an example CSV

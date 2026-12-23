@@ -4,6 +4,7 @@ import { api } from "../../lib/api.ts";
 import { keys, useEnrich } from "../../lib/queries.ts";
 import { toast } from "../../lib/undo.ts";
 import { Section, SectionLink, SRow } from "./common.tsx";
+import { Fold } from "./Fold.tsx";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -50,12 +51,14 @@ export function ArtSection() {
             <div><dt>No match</dt><dd>{s.notFound}</dd></div>
             <div><dt>Failed</dt><dd>{s.error}</dd></div>
           </dl>
-          <SRow title="HowLongToBeat" help={s.missingHltb === 0 ? "Every game has a link." : `${plural(s.missingHltb, "game has", "games have")} no HowLongToBeat link. Hermes fills these from the Lookup queue.`}>
-            <span className="muted">{s.missingHltb === 0 ? "Complete" : `${s.missingHltb} missing`}</span>
-          </SRow>
-          <SRow title="Backloggd" help={s.missingBackloggd === 0 ? "Every game has a link." : `${plural(s.missingBackloggd, "game has", "games have")} no Backloggd link. Add it in the game's Details tab.`}>
-            <span className="muted">{s.missingBackloggd === 0 ? "Complete" : `${s.missingBackloggd} missing`}</span>
-          </SRow>
+          <Fold title="Missing links" status={s.missingHltb + s.missingBackloggd === 0 ? "Complete" : `${s.missingHltb + s.missingBackloggd} missing`}>
+            <SRow title="HowLongToBeat" help={s.missingHltb === 0 ? "Every game has a link." : `${plural(s.missingHltb, "game has", "games have")} no HowLongToBeat link. Hermes fills these from the Lookup queue.`}>
+              <span className="muted">{s.missingHltb === 0 ? "Complete" : `${s.missingHltb} missing`}</span>
+            </SRow>
+            <SRow title="Backloggd" help={s.missingBackloggd === 0 ? "Every game has a link." : `${plural(s.missingBackloggd, "game has", "games have")} no Backloggd link. Add it in the game's Details tab.`}>
+              <span className="muted">{s.missingBackloggd === 0 ? "Complete" : `${s.missingBackloggd} missing`}</span>
+            </SRow>
+          </Fold>
           <SRow title="Look up missing art" help={s.notFound + s.error === 0 ? "Nothing to retry." : "Try again for games with no match or a failed lookup."}>
             <button type="button" className="btn" disabled={busy || s.paused || s.notFound + s.error === 0} onClick={() => void retry()}>
               Look up missing art

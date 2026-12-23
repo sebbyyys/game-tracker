@@ -37,22 +37,10 @@ export const usePendingSteamWishlist = () =>
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-/** Goes to Settings and scrolls to a section once the page has drawn it. */
+/** Goes to one section of Settings. */
 export function useGoToSettings(section: string) {
   const navigate = useNavigate();
-  return () => {
-    void navigate({ to: "/settings" });
-    let tries = 0;
-    const look = () => {
-      const el = document.getElementById(section);
-      if (el) {
-        el.scrollIntoView({ block: "start" });
-        // The page may settle its own scroll position just after drawing; go again once.
-        setTimeout(() => el.scrollIntoView({ block: "start" }), 300);
-      } else if (tries++ < 40) setTimeout(look, 50);
-    };
-    setTimeout(look, 50);
-  };
+  return () => void navigate({ to: "/settings", hash: section });
 }
 
 /** "N games on your Steam wishlist aren't here yet · Review", with the dialog to add or ignore them. Nothing when none wait. */

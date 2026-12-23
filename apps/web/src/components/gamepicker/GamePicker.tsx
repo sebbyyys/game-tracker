@@ -132,7 +132,7 @@ export function GamePicker({
           ))}
         </ul>
         {s.link && s.note ? <p className="gp-note" role="status">{s.note}</p> : null}
-        {!s.link && source === "steam" ? <p className="gp-note">Results come from Steam and Wikipedia, so lengths and some details are filled in after you add the game. Add IGDB keys on the server for them up front (Settings, Integrations, lists what to set).</p> : null}
+        {!s.link && source === "steam" ? <p className="gp-note">Results come from Steam and Wikipedia, so lengths and some details are filled in after you add the game. Add IGDB keys on the server for them up front (Settings, Lookups and prices, lists what to set).</p> : null}
       </>
     );
   }

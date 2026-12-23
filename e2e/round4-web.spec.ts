@@ -41,7 +41,7 @@ test("add game: a Steam-only result tries the portrait capsule, then the header"
   await expect(card).toContainText("Hades");
   await expect(card.locator(".gp-cover img.on").last()).toHaveAttribute("src", /steam-header\/1145360/);
   expect(hits).toEqual(["cover", "header"]);
-  await expect(dlg.getByText(/Settings, Integrations/)).toBeVisible();
+  await expect(dlg.getByText(/Settings, Lookups and prices/)).toBeVisible();
 });
 
 test("drawer: Steam play time, release date, and the two lookups", async ({ page }) => {

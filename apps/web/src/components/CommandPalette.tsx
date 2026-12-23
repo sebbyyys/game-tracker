@@ -125,7 +125,7 @@ function PaletteBody({ onClose, onShortcuts }: { onClose: () => void; onShortcut
     const commands: Item[] = [
       { key: "c-theme", group: "Commands", label: "Switch light / dark mode", run: toggleTheme },
       { key: "c-add", group: "Commands", label: "Add game", run: () => openAddGame() },
-      { key: "c-backup", group: "Commands", label: "Download a backup", run: () => void navigate({ to: "/settings" }) },
+      { key: "c-backup", group: "Commands", label: "Download a backup", run: () => void navigate({ to: "/settings", hash: "backup" }) },
       { key: "c-pick", group: "Commands", label: "Pick a game for tonight", run: () => void navigate({ to: "/", search: { pick: 1 } as never }) },
       { key: "c-wrapped", group: "Commands", label: "See your year in games (Wrapped)", run: () => void navigate({ to: "/wrapped" }) },
       ...(onShortcuts ? [{ key: "c-keys", group: "Commands", label: "Keyboard shortcuts", hint: "?", run: onShortcuts }] : []),
