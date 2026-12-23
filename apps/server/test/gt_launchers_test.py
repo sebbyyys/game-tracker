@@ -508,11 +508,12 @@ class PrismTime(PrismBase):
         self.assertEqual(self.minutes(self.sync()), {"Made Up Vanilla": (615, None)})
 
     def test_an_old_copy_put_back_and_then_undone_is_not_play(self):
-        self.instance("vanilla", "Made Up Vanilla", total=36000, session=1800, launch=unix(days=2))
+        newer, older = unix(days=2), unix(days=20)
+        self.instance("vanilla", "Made Up Vanilla", total=36000, session=1800, launch=newer)
         self.sync()
-        self.instance("vanilla", "Made Up Vanilla", total=18000, session=1800, launch=unix(days=20))
+        self.instance("vanilla", "Made Up Vanilla", total=18000, session=1800, launch=older)
         self.assertEqual(self.sync(), {})
-        self.instance("vanilla", "Made Up Vanilla", total=36000, session=1800, launch=unix(days=2))
+        self.instance("vanilla", "Made Up Vanilla", total=36000, session=1800, launch=newer)
         self.assertEqual(self.sync(), {})
 
     def test_more_hours_than_there_has_been_time_for_are_not_play(self):
