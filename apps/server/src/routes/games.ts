@@ -12,11 +12,13 @@ import {
   GameIndexItemModel,
   GameModel,
   PlaythroughModel,
+  RunNoteModel,
   SessionResultModel,
   StartResultModel,
 } from "../http/models.ts";
 import { ArtFocusModel, DurationInput, errorResponses, IdParam, IsoDate, json, mutation, NullableDurationInput } from "../http/schemas.ts";
 import {
+  addRunNote,
   addSession,
   bulkDeleteGames,
   bulkRunAction,
@@ -26,6 +28,7 @@ import {
   deleteCompletion,
   deleteGame,
   deletePlaythrough,
+  deleteRunNote,
   deleteSession,
   findDuplicates,
   getMergeInfo,
@@ -42,6 +45,7 @@ import {
   updateCompletion,
   updateGame,
   updatePlaythrough,
+  updateRunNote,
   ValidationError,
 } from "../services/index.ts";
 import { ConflictError } from "../services/errors.ts";
@@ -209,6 +213,12 @@ const SessionBody = z
 
 const SessionPatchBody = SessionBody.openapi("SessionPatch");
 
+const noteText = z.string().openapi({ description: "1 to 2000 characters; spaces at the ends are trimmed." });
+const RunNoteBody = z
+  .object({ text: noteText, notedOn: IsoDate.optional().openapi({ description: "Default today; not in the future." }) })
+  .openapi("AddRunNote");
+const RunNotePatchBody = z.object({ text: noteText, notedOn: IsoDate }).partial().openapi("RunNotePatch");
+
 const ListQuery = z.object({
   status: z.enum(STATUSES).optional(),
   q: z.string().optional().openapi({ description: "Case-insensitive title substring" }),
@@ -338,7 +348,7 @@ export function registerGamesRoutes(app: OpenAPIHono<AppEnv>) {
       tags: ["Games"],
       summary: "Merge two games",
       description:
-        "Moves runs (with sessions), completions, achievements (the same one on both is kept once, unlocked first), tags, time keys, lookup items and the price of `dropId` onto `keepId`, " +
+        "Moves runs (with sessions and notes), completions, achievements (the same one on both is kept once, unlocked first), tags, time keys, lookup items and the price of `dropId` onto `keepId`, " +
         "fills empty fields on `keepId` from `dropId`, and deletes `dropId`. One undoable activity. Answers 409 when both games have a run in progress.",
       request: body(MergeBody),
       responses: { 200: json(mutation(MergeResultModel)), ...errs },
@@ -666,7 +676,8 @@ export function registerGamesRoutes(app: OpenAPIHono<AppEnv>) {
         clockStartMin: either(clockStart, clockStartMin),
         playedMin: either(played, playedMin),
       };
-      return c.json(await updatePlaythrough(c.get("deps").db, c.req.valid("param").id, patch, sourceOf(c.get("auth"))), 200);
+      const { db, today } = c.get("deps");
+      return c.json(await updatePlaythrough(db, c.req.valid("param").id, patch, today(), sourceOf(c.get("auth"))), 200);
     },
   );
 
@@ -676,7 +687,7 @@ export function registerGamesRoutes(app: OpenAPIHono<AppEnv>) {
       path: "/api/playthroughs/{id}",
       tags: ["Now playing"],
       summary: "Delete a finished playthrough",
-      description: "Deletes a closed playthrough and its sessions. The current playthrough can't be deleted (409).",
+      description: "Deletes a closed playthrough, its sessions and its notes. The current playthrough can't be deleted (409).",
       request: { params: IdParam },
       responses: { 200: json(mutation(PlaythroughModel)), ...errs },
     }),
@@ -732,6 +743,54 @@ export function registerGamesRoutes(app: OpenAPIHono<AppEnv>) {
       responses: { 200: json(mutation(PlaythroughModel)), ...errs },
     }),
     async (c) => c.json(await deleteSession(c.get("deps").db, c.req.valid("param").id, sourceOf(c.get("auth"))), 200),
+  );
+
+  // --- Run notes ----------------------------------------------------------------------------------------------
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/api/playthroughs/{id}/notes",
+      tags: ["Now playing"],
+      summary: "Add a note to a run",
+      description: "A dated journal entry on any run, open or closed. The date may be before the run started, but not in the future.",
+      request: { params: IdParam, ...body(RunNoteBody) },
+      responses: { 200: json(mutation(RunNoteModel)), ...errs },
+    }),
+    async (c) => {
+      const { db, today } = c.get("deps");
+      const b = c.req.valid("json");
+      return c.json(await addRunNote(db, c.req.valid("param").id, { text: b.text, notedOn: b.notedOn, today: today() }, sourceOf(c.get("auth"))), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "patch",
+      path: "/api/run-notes/{id}",
+      tags: ["Now playing"],
+      summary: "Edit a note",
+      description: "Changes the text and/or date. Editing an Area history entry never changes the run's Area box.",
+      request: { params: IdParam, ...body(RunNotePatchBody) },
+      responses: { 200: json(mutation(RunNoteModel)), ...errs },
+    }),
+    async (c) => {
+      const { db, today } = c.get("deps");
+      return c.json(await updateRunNote(db, c.req.valid("param").id, c.req.valid("json"), today(), sourceOf(c.get("auth"))), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "delete",
+      path: "/api/run-notes/{id}",
+      tags: ["Now playing"],
+      summary: "Delete a note",
+      description: "Removes a note, or an entry of the Area history (the run's Area box stays as it is). Returns what was removed.",
+      request: { params: IdParam },
+      responses: { 200: json(mutation(RunNoteModel)), ...errs },
+    }),
+    async (c) => c.json(await deleteRunNote(c.get("deps").db, c.req.valid("param").id, sourceOf(c.get("auth"))), 200),
   );
 
   // --- Completions ------------------------------------------------------------------------------------------

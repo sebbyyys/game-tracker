@@ -49,7 +49,7 @@ import { addSteamDays } from "../steam/steam-days.ts";
 import { ConflictError, NotFoundError, ValidationError } from "./errors.ts";
 import { requireGameRow } from "./games.ts";
 
-const { games, playthroughs, playSessions, completions, suggestions } = schema;
+const { games, playthroughs, playSessions, runNotes, completions, suggestions } = schema;
 
 async function activePlaythrough(tx: Tx, gameId: number): Promise<PlaythroughRow | undefined> {
   const [pt] = await tx
@@ -61,7 +61,7 @@ async function activePlaythrough(tx: Tx, gameId: number): Promise<PlaythroughRow
 }
 
 /** Load a playthrough whose game is not deleted. */
-async function requirePlaythrough(tx: Tx, id: number): Promise<{ pt: PlaythroughRow; game: GameRow }> {
+export async function requirePlaythrough(tx: Tx, id: number): Promise<{ pt: PlaythroughRow; game: GameRow }> {
   const [r] = await tx
     .select({ pt: playthroughs, game: games })
     .from(playthroughs)
@@ -336,10 +336,44 @@ export async function updateSession(
   });
 }
 
+/**
+ * The dated history of a run's "Area" box. Call it in the transaction that changes current_area, with the run as it was
+ * before. A first change also keeps the old value, and a second change on the same day rewrites that day's entry.
+ */
+async function noteAreaChange(tx: Tx, before: PlaythroughRow, area: string | null, today: string, undo: UndoOp[]) {
+  const was = before.currentArea?.trim() ?? "";
+  const now = area?.trim() ?? "";
+  if (was === now) return;
+  const [latest] = await tx
+    .select()
+    .from(runNotes)
+    .where(and(eq(runNotes.playthroughId, before.id), eq(runNotes.kind, "area")))
+    .orderBy(desc(runNotes.notedOn), desc(runNotes.id))
+    .limit(1);
+  const add = async (text: string, notedOn: string) => {
+    const [row] = await tx.insert(runNotes).values({ playthroughId: before.id, notedOn, kind: "area", text }).returning({ id: runNotes.id });
+    undo.push({ op: "delete", table: "runNotes", id: row!.id });
+  };
+  if (!latest && was) {
+    // No history yet: what was in the box gets an entry, dated when it was last true (never later than today).
+    const on = before.lastPlayedOn ?? before.startedOn ?? today;
+    await add(was, on > today ? today : on);
+    if (now) await add(now, today);
+  } else if (now && latest?.notedOn === today) {
+    const changes = changedValues(latest, { text: now });
+    if (Object.keys(changes).length === 0) return;
+    undo.push(restoreOp("runNotes", latest, changes));
+    await tx.update(runNotes).set(changes).where(eq(runNotes.id, latest.id));
+  } else if (now) {
+    await add(now, today);
+  }
+}
+
 export async function updatePlaythrough(
   db: Db,
   id: number,
   patch: PlaythroughPatch,
+  today: string,
   source: ActivitySource,
 ): Promise<Mutation<Playthrough>> {
   const values = playthroughPatchValues(patch);
@@ -350,6 +384,7 @@ export async function updatePlaythrough(
     if (updated.playedMin < updated.clockStartMin) {
       throw new ValidationError("Time played can't be less than the clock at the start.");
     }
+    if (values.currentArea !== undefined) await noteAreaChange(tx, pt, updated.currentArea, today, undo);
     const activityId = await record(tx, {
       action: "playthrough.update",
       summary: `Edited the playthrough of ${game.title}`,
@@ -360,7 +395,7 @@ export async function updatePlaythrough(
   });
 }
 
-/** Delete a finished playthrough and its sessions. The current (active) playthrough can't be deleted. */
+/** Delete a finished playthrough, its sessions and its notes. The current (active) playthrough can't be deleted. */
 export async function deletePlaythrough(db: Db, id: number, source: ActivitySource): Promise<Mutation<Playthrough>> {
   return db.transaction(async (tx) => {
     const { pt, game } = await requirePlaythrough(tx, id);
@@ -369,11 +404,13 @@ export async function deletePlaythrough(db: Db, id: number, source: ActivitySour
     }
     const linked = await tx.select().from(completions).where(eq(completions.playthroughId, id));
     const sessions = await tx.select().from(playSessions).where(eq(playSessions.playthroughId, id));
+    const notes = await tx.select().from(runNotes).where(eq(runNotes.playthroughId, id));
     // Inverse ops in the order the effects happen; undo applies them in reverse
-    // (re-insert playthrough, then its sessions, then relink completions).
+    // (re-insert playthrough, then its notes and sessions, then relink completions).
     const undo: UndoOp[] = [
       ...linked.map((c): UndoOp => ({ op: "update", table: "completions", id: c.id, values: { playthroughId: id } })),
       ...sessions.map((s): UndoOp => ({ op: "insert", table: "playSessions", row: toJsonRow(s) })),
+      ...notes.map((n): UndoOp => ({ op: "insert", table: "runNotes", row: toJsonRow(n) })),
       { op: "insert", table: "playthroughs", row: toJsonRow(pt) },
     ];
     await tx.delete(playthroughs).where(eq(playthroughs.id, id));
