@@ -83,6 +83,7 @@ html[data-style="midnight"] .mh-say { grid-column: 1 / -1; margin: var(--s-2) 0 
 html[data-style="midnight"] .mh-say button { all: unset; cursor: pointer; text-decoration: underline; text-decoration-color: var(--acc); text-decoration-thickness: 2px; text-underline-offset: 6px; border-radius: var(--r-sm); }
 html[data-style="midnight"] .mh-say button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 html[data-style="midnight"] .mh-none { display: grid; place-items: center; min-height: 260px; border: 1px solid var(--line); border-radius: 26px; background: var(--panel); }
+@media (max-width: 760px) { html[data-style="midnight"] .mh-none { min-height: 0; } }
 
 /* The hero already has the one Log time button. */
 html[data-style="midnight"] .home:has(.mh-card) .lo .lo-act { display: none; }

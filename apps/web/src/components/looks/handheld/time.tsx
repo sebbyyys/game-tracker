@@ -10,6 +10,7 @@ import { GoalEditor } from "../../dashboard/ExtraGoals.tsx";
 import { buildRhythm } from "../../dashboard/rhythm.ts";
 import { ErrorState, Icon, Skel } from "../../ui.tsx";
 import { expectedSoFar, goalWord, goalZones, GOAL_WORDS, lastSevenDays } from "./lib.ts";
+import { neverFinished } from "../../../lib/firstDay.ts";
 
 /* Goals, the last seven days and the tape of the last weeks. */
 
@@ -26,7 +27,8 @@ interface GoalRowData {
   slack: number;
   show: (n: number) => string;
   say: string;
-  word: ReturnType<typeof goalWord>;
+  /** Null: say where it stands without a verdict. */
+  word: ReturnType<typeof goalWord> | null;
 }
 
 function GoalRow({ g }: { g: GoalRowData }) {
@@ -37,7 +39,7 @@ function GoalRow({ g }: { g: GoalRowData }) {
         <h3>{g.name}</h3>
         <p className="hh-goal-num"><b>{g.show(g.value)}</b> of {g.show(g.goal)}</p>
       </div>
-      <div className="hh-gbar" role="progressbar" aria-label={g.name} aria-valuemin={0} aria-valuemax={g.goal} aria-valuenow={Math.min(g.value, g.goal)} aria-valuetext={`${g.show(g.value)} of ${g.show(g.goal)}, ${GOAL_WORDS[g.word].toLowerCase()}`}>
+      <div className="hh-gbar" role="progressbar" aria-label={g.name} aria-valuemin={0} aria-valuemax={g.goal} aria-valuenow={Math.min(g.value, g.goal)} aria-valuetext={`${g.show(g.value)} of ${g.show(g.goal)}${g.word ? `, ${GOAL_WORDS[g.word].toLowerCase()}` : ""}`}>
         {g.expected !== null ? (
           <>
             <span className="hh-zone lo" style={{ left: 0, width: `${z.lo}%` }} />
@@ -48,7 +50,7 @@ function GoalRow({ g }: { g: GoalRowData }) {
         <span className="hh-fill" style={{ width: `${z.fill}%` }} />
         <span className="hh-mark" style={{ left: `${z.mark}%` }} aria-hidden="true"><small>goal</small></span>
       </div>
-      <p className="hh-say"><b data-word={g.word}>{GOAL_WORDS[g.word]}.</b> {g.say}</p>
+      <p className="hh-say">{g.word ? <b data-word={g.word}>{GOAL_WORDS[g.word]}. </b> : null}{g.say}</p>
     </div>
   );
 }
@@ -67,7 +69,9 @@ export function Goals() {
   if (!stats.data) return <section className="hh-sec" aria-busy="true"><div className="hh-head"><h2>Goals</h2></div><Skel h={180} r={12} /></section>;
   const { goal, statsYear, today, tiles, completionsByMonth: cbm, extraGoals = [] } = stats.data;
   const past = statsYear < yearOf(today);
-  const expected = past ? null : goal.expectedByToday;
+  // Before the first finished game ever there is no pace to be behind.
+  const fresh = neverFinished(tiles);
+  const expected = past || fresh ? null : goal.expectedByToday;
   const rows: GoalRowData[] = [{
     id: "year",
     name: `Games finished in ${statsYear}`,
@@ -76,8 +80,10 @@ export function Goals() {
     expected,
     slack: 0.5,
     show: count,
-    word: past ? (goal.done >= goal.goal ? "done" : "behind") : goalWord(goal.done, goal.goal, expected, 0.5),
-    say: goal.done >= goal.goal
+    word: fresh ? null : past ? (goal.done >= goal.goal ? "done" : "behind") : goalWord(goal.done, goal.goal, expected, 0.5),
+    say: fresh
+      ? `${goal.goal - goal.done} to go.`
+      : goal.done >= goal.goal
       ? `${statsYear} is in the bag.`
       : past
         ? `${goal.goal - goal.done} short of the goal.`

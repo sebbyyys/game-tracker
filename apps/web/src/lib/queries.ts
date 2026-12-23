@@ -21,6 +21,7 @@ import type {
   ActivityFilter,
   PickSuggestion,
   SessionItem,
+  SetupState,
   TagCount,
   Wrapped,
 } from "./types.ts";
@@ -47,6 +48,7 @@ export const keys = {
   achievementSummary: ["data", "achievements", "summary"] as const,
   lookup: (status?: string) => ["data", "lookup", status ?? "all"] as const,
   settings: ["data", "settings"] as const,
+  setup: ["data", "setup"] as const,
   enrich: ["data", "enrich"] as const,
   activity: ["data", "activity"] as const,
   activityFiltered: (f: ActivityFilter) => ["data", "activity", "filtered", f] as const,
@@ -71,6 +73,7 @@ export const queryOptions = {
   /** Titles rarely change, and a mutation that renames or adds a game invalidates it, so it can stay fresh for minutes. */
   gameIndex: () => ({ queryKey: keys.gameIndex, queryFn: () => api<GameIndexItem[]>("/api/games/index"), staleTime: 5 * 60_000 }),
   settings: () => ({ queryKey: keys.settings, queryFn: () => api<SettingsWithEffective>("/api/settings") }),
+  setup: () => ({ queryKey: keys.setup, queryFn: () => api<SetupState>("/api/setup"), staleTime: 60_000 }),
   lookup: (status?: string) => ({ queryKey: keys.lookup(status), queryFn: () => api<LookupItem[]>("/api/lookup", { query: { status } }) }),
   achievements: (gameId?: number) => ({ queryKey: keys.achievements(gameId), queryFn: () => api<Achievement[]>("/api/achievements", { query: { gameId } }) }),
   achievementSummary: () => ({ queryKey: keys.achievementSummary, queryFn: () => api<AchievementSummaryRow[]>("/api/achievements/summary") }),
@@ -137,6 +140,7 @@ export const useAchievements = (gameId?: number) => useQuery(queryOptions.achiev
 export const useAchievementSummary = () => useQuery(queryOptions.achievementSummary());
 export const useLookup = (status?: string) => useQuery(queryOptions.lookup(status));
 export const useSettings = () => useQuery(queryOptions.settings());
+export const useSetup = () => useQuery(queryOptions.setup());
 export const useActivity = () =>
   useQuery({ queryKey: keys.activity, queryFn: () => api<{ items: ActivityItem[]; nextBefore: number | null }>("/api/activity", { query: { limit: 50 } }) });
 

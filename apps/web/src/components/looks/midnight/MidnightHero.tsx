@@ -1,4 +1,3 @@
-import { Link } from "@tanstack/react-router";
 import { Clock, Ellipsis, Pin, Play, RefreshCw } from "lucide-react";
 import { useEffect, useMemo, useState, type CSSProperties, type MouseEvent as ReactMouseEvent } from "react";
 import { buildRuns, formatDuration, pluralize, runLength, targetMinutes, yearOf } from "@gt/core";
@@ -20,6 +19,7 @@ import { EmptyState, GameArt, Icon, Skel } from "../../ui.tsx";
 import { relativeTime } from "../../wishlist/price.ts";
 import { sampleMood } from "../../wrapped/mood.ts";
 import { summarise } from "./summary.ts";
+import { NextGameLink } from "../../playing/NothingOn.tsx";
 import "./hero.css";
 
 const dayMonth = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
@@ -35,7 +35,7 @@ export default function MidnightHero({ today }: { today: string }) {
     <section className="pn mh" aria-label="This week and the game on the go" aria-busy={loading}>
       <div className="mh-main">
         {loading ? <Skel className="mh-sk" h={420} r={26} /> : hero ? <Card key={hero.playthrough.id} item={hero} today={day} /> : (
-          <div className="mh-none"><EmptyState title="Nothing on the go."><Link to="/backlog">Pick something from the backlog.</Link></EmptyState></div>
+          <div className="mh-none"><EmptyState title="Nothing on the go."><NextGameLink /></EmptyState></div>
         )}
         <GameSwitch today={today} draw={(v) => <Switcher {...v} />} />
       </div>

@@ -65,6 +65,8 @@ html[data-style="lamplight"] .ll-hero.card { position: relative; isolation: isol
 html[data-style="lamplight"] .ll-art { position: absolute; z-index: -1; pointer-events: none; overflow: hidden; }
 html[data-style="lamplight"] .ll-hero.staged .ll-art { top: calc(-1 * var(--s-6)); left: calc(-1 * var(--o)); right: calc(-1 * var(--gutter)); height: clamp(580px, 84vh, 760px); -webkit-mask-image: linear-gradient(to bottom, #000 64%, transparent 99%); mask-image: linear-gradient(to bottom, #000 64%, transparent 99%); }
 html[data-style="lamplight"] .ll-hero.card .ll-art { inset: 0; }
+/* Nothing on the go: no art to make room for, so the card is only as tall as its words. */
+html[data-style="lamplight"] .ll-hero.card.idle { padding: 28px; }
 html[data-style="lamplight"] .ll-art > div:not(.ll-scrim), html[data-style="lamplight"] .ll-art .gart { position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; }
 html[data-style="lamplight"] .ll-art .gart img { width: 100%; height: 100%; object-fit: cover; object-position: 62% 28%; }
 /* A header picture carries the game's lettering and is small: kept soft. A game with no art has only the room's light. */

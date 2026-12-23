@@ -12,6 +12,8 @@ html[data-style="handheld"] .hh-now:not(.hh-empty)::after { content: ""; positio
   linear-gradient(to right, var(--shade) 0, color-mix(in srgb, var(--shade) 80%, transparent) 38%, color-mix(in srgb, var(--shade) 30%, transparent) 62%, transparent 82%); }
 html[data-style="handheld"] .hh-now-body { min-width: 0; padding: 22px 24px 20px; text-shadow: 0 1px 8px rgb(0 0 0 / .5); }
 html[data-style="handheld"] .hh-empty .hh-now-body { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
+html[data-style="handheld"] .hh-now.hh-empty { min-height: 180px; }
+@media (max-width: 760px) { html[data-style="handheld"] .hh-now.hh-empty { min-height: 0; } }
 html[data-style="handheld"] .hh-run { margin: 0 0 4px; font-size: .8125rem; font-weight: 500; color: var(--screen-ink-2); }
 html[data-style="handheld"] .hh-now h2 { max-width: 82%; margin: 0; font: 800 2rem/1.12 var(--display); font-stretch: 106%; color: var(--screen-ink); }
 html[data-style="handheld"] .hh-now h2 button { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; padding: 0; border: 0; background: none; font: inherit; font-stretch: inherit; color: inherit; text-align: left; text-shadow: inherit; overflow-wrap: anywhere; cursor: pointer; }

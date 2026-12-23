@@ -49,8 +49,11 @@ async function saveGoals(patch: Patch) {
   }
 }
 
-/** The pencil on the goal panel and its popover: change the yearly target, edit or remove the extra goals, add one. */
-export function GoalEditor({ stats, settings }: { stats: Dashboard; settings: Settings | undefined }) {
+/**
+ * The pencil on the goal panel and its popover: change the yearly target, edit or remove the extra goals, add one.
+ * `label` shows a text button instead of the pencil; `confirm` gives the yearly target a Save button that saves it even unchanged.
+ */
+export function GoalEditor({ stats, settings, label, confirm }: { stats: Dashboard; settings: Settings | undefined; label?: string; confirm?: boolean }) {
   const btn = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const goals = settings?.goals ?? {};
@@ -58,12 +61,12 @@ export function GoalEditor({ stats, settings }: { stats: Dashboard; settings: Se
   const off = KINDS.filter((k) => goals[k.kind] == null);
   return (
     <>
-      <button ref={btn} type="button" className="ibtn2" aria-label="Edit goals" title="Edit goals" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        <Icon icon={Pencil} />
+      <button ref={btn} type="button" className={label ? "btn" : "ibtn2"} aria-label={label ? undefined : "Edit goals"} title={label ? undefined : "Edit goals"} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        {label ?? <Icon icon={Pencil} />}
       </button>
       <Menu anchor={btn.current} open={open} onClose={() => setOpen(false)} label="Edit goals" align="end">
         <div className="goal-edit">
-          <GoalField id="ge-year" label={`${stats.statsYear} goal (games finished)`} value={settings?.yearlyGoal ?? stats.goal.goal} step={1} min={1} onCommit={(v) => saveGoals({ yearlyGoal: v })} />
+          <GoalField id="ge-year" label={`${stats.statsYear} goal (games finished)`} value={settings?.yearlyGoal ?? stats.goal.goal} step={1} min={1} confirm={confirm} onCommit={(v) => { if (confirm) setOpen(false); void saveGoals({ yearlyGoal: v }); }} />
           {on.map((k) => (
             <GoalField key={k.kind} id={`ge-${k.kind}`} label={k.label} value={goals[k.kind]!} step={k.step} min={k.step} onCommit={(v) => saveGoals({ goals: { [k.kind]: v } })} onRemove={() => saveGoals({ goals: { [k.kind]: null } })} />
           ))}
@@ -83,7 +86,7 @@ export function GoalEditor({ stats, settings }: { stats: Dashboard; settings: Se
   );
 }
 
-function GoalField({ id, label, value, step, min, onCommit, onRemove }: { id: string; label: string; value: number; step: number; min: number; onCommit: (v: number) => void; onRemove?: () => void }) {
+function GoalField({ id, label, value, step, min, confirm, onCommit, onRemove }: { id: string; label: string; value: number; step: number; min: number; confirm?: boolean; onCommit: (v: number) => void; onRemove?: () => void }) {
   const [text, setText] = useState(String(value));
   const [seen, setSeen] = useState(value);
   if (seen !== value) {
@@ -93,13 +96,14 @@ function GoalField({ id, label, value, step, min, onCommit, onRemove }: { id: st
   const commit = () => {
     const v = Number(text);
     if (!Number.isFinite(v) || v < min || (step === 1 && !Number.isInteger(v))) return setText(String(value));
-    if (v !== value) onCommit(v);
+    if (confirm || v !== value) onCommit(v);
   };
   return (
     <div className="field goal-field">
       <label htmlFor={id}>{label}</label>
       <div className="goal-field-row">
-        <input id={id} className="inp num" type="number" inputMode="decimal" min={min} step={step} value={text} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === "Enter" && commit()} />
+        <input id={id} className="inp num" type="number" inputMode="decimal" min={min} step={step} value={text} onChange={(e) => setText(e.target.value)} onBlur={confirm ? undefined : commit} onKeyDown={(e) => e.key === "Enter" && commit()} />
+        {confirm ? <button type="button" className="btn primary" onClick={commit}>Save goal</button> : null}
         {onRemove ? <IconButton icon={X} label={`Turn off ${label.toLowerCase()}`} onClick={onRemove} /> : null}
       </div>
     </div>

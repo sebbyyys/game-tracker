@@ -184,6 +184,8 @@ async function contrastBehind(page: Page, screen: Locator, words: Locator): Prom
 for (const width of [1440, 390]) {
   test(`words on a screen stay readable over a white cover at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
+    // A new instance shows the Get started card above the screen, which puts the words under the phone's bar.
+    await page.route("**/api/setup", (r) => r.fulfill({ json: { setup: null } }));
     const game = await onTheGo(page, "White cover");
     // The pace line is only there with progress on.
     await setProgress(page, true);

@@ -10,8 +10,6 @@
 .pl-switch { min-height: 32px; }
 .held .gart { opacity: .55; }
 .held .pl-title, .held .pp-title, .held .pc-title { color: var(--text2); }
-.linkbtn { padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; border-radius: var(--r-sm); }
-.linkbtn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .pl-list.sk .pl-head { cursor: default; }
 
 /* ── A: List ── */

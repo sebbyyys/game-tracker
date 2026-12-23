@@ -274,6 +274,10 @@ input[type=checkbox]:focus-visible, input[type=radio]:focus-visible { outline: 2
 .state.row { flex-direction: row; justify-content: flex-start; flex-wrap: wrap; gap: var(--s-1) var(--s-3); min-height: 64px; padding: var(--s-3) 0; text-align: left; }
 .state.row .st-ico { margin: 0; }
 .state.row > .btn, .state.row > a, .state.row > div { margin: 0 0 0 auto; }
+
+/* A button that reads as a link. */
+.linkbtn { padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; border-radius: var(--r-sm); }
+.linkbtn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 /* Skeleton: a flat block with a sheen that sweeps across (transform on a pseudo-element, so it runs on the compositor). Give it explicit width/height. */
 .skel, .skeleton { position: relative; overflow: hidden; background: var(--inset); border-radius: var(--r-sm); }
 .skel::after, .skeleton::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 20%, var(--sheen) 50%, transparent 80%); transform: translateX(-100%); animation: sheen 1.4s var(--ease-in-out) infinite; }
