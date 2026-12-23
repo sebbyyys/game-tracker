@@ -1,7 +1,7 @@
 import { useLayoutEffect, useMemo, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import type { ColumnPrefs } from "./columnPrefs.ts";
-import { clampWidth, flexCap, isPinnedEnd, resizeColumn, tableLayout, widthLimits, type SizedColumn, type TableLayout } from "./columnWidths.ts";
+import { clampWidth, flexCap, resizeColumn, tableLayout, widthLimits, type SizedColumn, type TableLayout } from "./columnWidths.ts";
 
 const STEP = 8;
 
@@ -47,6 +47,16 @@ export function useColumnResize(wrap: RefObject<HTMLDivElement | null>, columns:
     l.lefts.forEach((x, i) => table.style.setProperty(`--fz-${i}`, `${x}px`));
   };
 
+  /** Scrolls so the column's right edge isn't under the pinned row actions. */
+  const reveal = (c: SizedColumn) => {
+    const box = wrap.current;
+    const th = head(c.id);
+    if (c.frozen || !box || !th) return;
+    const pinned = box.querySelector<HTMLElement>("thead th.fzr")?.offsetWidth ?? 0;
+    const hidden = th.getBoundingClientRect().right - (box.getBoundingClientRect().left + box.clientWidth - pinned);
+    if (hidden > 0) box.scrollLeft += hidden;
+  };
+
   const overflows = () => !!wrap.current && wrap.current.scrollWidth > wrap.current.clientWidth + 1;
   const flexNow = () => (flex ? { id: flex.id, width: head(flex.id)?.offsetWidth ?? flexMin } : undefined);
   /** The prefs as they look while column `id` is at `width`, with the flexible column held where it was. */
@@ -64,7 +74,7 @@ export function useColumnResize(wrap: RefObject<HTMLDivElement | null>, columns:
   };
 
   const reset = (c: SizedColumn) => {
-    if (prefs.widths?.[c.id] != null) save(c.id, undefined, flexNow());
+    if (prefs.widths?.[c.id] != null || (c.id === flex?.id && prefs.hold)) save(c.id, undefined, flexNow());
   };
 
   const drag = (c: SizedColumn) => (e: ReactPointerEvent<HTMLElement>) => {
@@ -82,6 +92,7 @@ export function useColumnResize(wrap: RefObject<HTMLDivElement | null>, columns:
     let moved = false;
     handle.setPointerCapture(e.pointerId);
     const move = (ev: PointerEvent) => {
+      if (ev.pointerId !== e.pointerId) return;
       if (!moved) {
         if (Math.abs(ev.clientX - x0) < 3) return;
         moved = true;
@@ -91,18 +102,13 @@ export function useColumnResize(wrap: RefObject<HTMLDivElement | null>, columns:
       }
       width = clampWidth(from + ev.clientX - x0, range);
       paint(tableLayout(columns, trying(c.id, width, held), options));
-      // Keep the edge being dragged out from under the pinned row actions.
-      const box = wrap.current;
-      if (!box || width <= from || c.frozen) return;
-      const pinned = box.querySelector<HTMLElement>("thead th.fzr")?.offsetWidth ?? 0;
-      const hidden = th.getBoundingClientRect().right - (box.getBoundingClientRect().left + box.clientWidth - pinned);
-      if (hidden > 0) box.scrollLeft += hidden;
+      if (width > from) reveal(c);
     };
+    // Heard on the window, so the drag still ends if the handle leaves the page under it.
     const end = (commit: boolean) => {
-      handle.removeEventListener("pointermove", move);
-      handle.removeEventListener("pointerup", up);
-      handle.removeEventListener("pointercancel", cancel);
-      handle.removeEventListener("lostpointercapture", up);
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", cancel);
       window.removeEventListener("keydown", esc, true);
       th.classList.remove("rz-on");
       document.documentElement.classList.remove("col-resizing");
@@ -121,10 +127,9 @@ export function useColumnResize(wrap: RefObject<HTMLDivElement | null>, columns:
       ev.stopPropagation();
       end(false);
     };
-    handle.addEventListener("pointermove", move);
-    handle.addEventListener("pointerup", up);
-    handle.addEventListener("pointercancel", cancel);
-    handle.addEventListener("lostpointercapture", up);
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", cancel);
     window.addEventListener("keydown", esc, true);
   };
 
@@ -138,21 +143,22 @@ export function useColumnResize(wrap: RefObject<HTMLDivElement | null>, columns:
     const from = head(c.id)?.offsetWidth;
     if (from == null) return;
     const width = clampWidth(from + by, limits(c));
-    if (width !== from) save(c.id, width, flexNow());
+    if (width === from) return;
+    save(c.id, width, flexNow());
+    if (by > 0) reveal(c);
   };
 
-  // The handles report their column's width and limits, read from what is on screen.
-  useLayoutEffect(() => {
-    for (const el of wrap.current?.querySelectorAll<HTMLElement>('[role="separator"][data-col]') ?? []) {
-      const c = columns.find((x) => x.id === el.dataset.col);
-      const th = el.closest("th");
-      if (!c || !th || isPinnedEnd(c)) continue;
-      const range = limits(c);
-      el.setAttribute("aria-valuenow", String(th.offsetWidth));
-      el.setAttribute("aria-valuemin", String(range.min));
-      el.setAttribute("aria-valuemax", String(range.max));
-    }
-  });
+  /** A handle reports its column's width and limits, read from what is on screen. */
+  const report = (el: HTMLElement) => {
+    const c = columns.find((x) => x.id === el.dataset.col);
+    const th = el.closest("th");
+    if (!c || !th) return;
+    const range = limits(c);
+    el.setAttribute("aria-valuenow", String(th.offsetWidth));
+    el.setAttribute("aria-valuemin", String(range.min));
+    el.setAttribute("aria-valuemax", String(range.max));
+  };
+  useLayoutEffect(() => wrap.current?.querySelectorAll<HTMLElement>('[role="separator"][data-col]').forEach(report));
 
-  return { layout, drag, reset, onKeyDown };
+  return { layout, drag, reset, onKeyDown, report };
 }

@@ -57,7 +57,7 @@ describe("limits and layout", () => {
     expect(widthLimits({ id: "pick", width: 52, frozen: true })).toEqual({ min: 52, max: 160 });
     expect(widthLimits({ id: "a", width: 100 })).toEqual({ min: 72, max: 640 });
     expect(widthLimits({ id: "b", width: 190, minWidth: 80 })).toEqual({ min: 80, max: 640 });
-    expect(widthLimits({ id: "title" })).toEqual({ min: 180, max: 960 });
+    expect(widthLimits({ id: "title" })).toEqual({ min: 180, max: 1600 });
   });
   it("is the page's own layout with nothing saved", () => {
     const l = tableLayout(cols, none, opts);

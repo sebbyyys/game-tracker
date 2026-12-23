@@ -13,7 +13,7 @@ export interface SizedColumn {
 const MIN = 72;
 const MAX = 640;
 const FLEX_MIN = 180;
-const FLEX_MAX = 960;
+const FLEX_MAX = 1600;
 const FROZEN_MAX = 160;
 /** Room that stays for the columns scrolling between the frozen ones and the row actions. */
 const KEEP = 160;

@@ -463,7 +463,7 @@ export function DataTable<T>({
   const { prefs, setPrefs, applied } = useColumnPrefs(tableId, columns, defaultHidden);
   const shownColumns = useMemo(() => (phone ? applied.filter((c) => !c.hideOnPhone) : applied), [applied, phone]);
 
-  const { layout, drag, reset, onKeyDown: onResizeKey } = useColumnResize(wrapRef, shownColumns, prefs, setPrefs, { lead: selectable ? 40 : 0, flexMin: phone ? 160 : 240, minWidth, view: viewWidth });
+  const { layout, drag, reset, onKeyDown: onResizeKey, report } = useColumnResize(wrapRef, shownColumns, prefs, setPrefs, { lead: selectable ? 40 : 0, flexMin: phone ? 160 : 240, minWidth, view: viewWidth });
   // Phones show cards; a table without a `tableId` has nowhere to remember widths.
   const resizable = (c: Column<T>) => !phone && tableId != null && c.header !== "" && !isPinnedEnd(c);
 
@@ -805,6 +805,7 @@ export function DataTable<T>({
                           onPointerDown={drag(c)}
                           onDoubleClick={() => reset(c)}
                           onKeyDown={onResizeKey(c)}
+                          onFocus={(e) => report(e.currentTarget)}
                         />
                       ) : null}
                       {prev && resizable(prev) && !isPinnedEnd(c) ? <span className="col-rz tail" aria-hidden="true" onPointerDown={drag(prev)} onDoubleClick={() => reset(prev)} /> : null}

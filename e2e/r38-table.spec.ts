@@ -100,6 +100,8 @@ const sorts = (page: Page) => page.locator("table.sheet thead th[aria-sort]").ev
 /** Presses on a point of the handle and moves by `dx`; the button stays down. */
 async function grab(page: Page, on: Locator, dx: number) {
   await on.scrollIntoViewIfNeeded();
+  // Nothing takes the pointer while a page transition is still running.
+  await expect.poll(() => on.evaluate((el) => (({ x, y, width, height }) => el.contains(document.elementFromPoint(x + width / 2, y + height / 2)))(el.getBoundingClientRect()))).toBe(true);
   const box = (await on.boundingBox())!;
   const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
   await page.mouse.move(x, y);
@@ -264,11 +266,11 @@ test("the title takes spare room, and the table scrolls when the columns outgrow
   const before = await sizes(page);
   expect(await scrollable(page)).toBe(0);
 
-  // Narrower columns: the title grows by as much.
-  await drag(page, handle(page, "Platform"), -30);
-  await expect.poll(() => sizes(page)).toEqual({ ...before, platform: before.platform! - 30, title: before.title! + 30 });
+  // Narrower columns: the title grows by as much. (Linux has no filter button, so it has room to give.)
+  await drag(page, handle(page, "Linux"), -30);
+  await expect.poll(() => sizes(page)).toEqual({ ...before, linux: before.linux! - 30, title: before.title! + 30 });
   expect(await scrollable(page)).toBe(0);
-  await handle(page, "Platform").dblclick();
+  await handle(page, "Linux").dblclick();
 
   // Wider ones: the title keeps its width, the table scrolls and the actions stay.
   await drag(page, handle(page, "Platform"), 100);
