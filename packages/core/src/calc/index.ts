@@ -17,6 +17,7 @@ export * from "./play-days.ts";
 export * from "./calendar.ts";
 export * from "./week.ts";
 export * from "./run-timeline.ts";
+export * from "./game-timeline.ts";
 export * from "./what-next.ts";
 export * from "./forecast.ts";
 export * from "./data-check.ts";
