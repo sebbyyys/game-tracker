@@ -14,9 +14,10 @@
  * Everything a run changes (apart from the cache) is one undoable activity, "steam.playtime". The first run after local
  * midnight also writes one plain note ("steam.daily", no undo) listing yesterday's Steam time per game.
  *
- * `only` limits a run to one game ("Sync Steam" on a game): no other game is touched and no daily note is written. If
- * that game was marked complete while the run was on its way, the time was played before the finish: it goes on the run
- * just finished instead of asking to start again.
+ * `only` limits a run to one game ("Sync Steam" on a game): no other game is touched and no daily note is written.
+ *
+ * A game marked complete while a run was on its way (`completionsBefore`, the newest completion when the run was asked
+ * for) was played before the finish: the time goes on the run just finished instead of asking to start again.
  */
 import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
 import { addDays, formatDuration, isFirstRun, runTime, splitPlayByDay, todayIn, type DayMinutes, type Settings } from "@gt/core";
@@ -45,7 +46,7 @@ export interface PlaytimeRunResult {
   nowOwned: number;
   /** Minutes put on a run: added to it, or the run just started. */
   addedMin: number;
-  /** One-game runs only: why new time wasn't applied, or "finished" when it went to the run just completed. */
+  /** Why new time wasn't applied (one-game runs), or "finished" when it went to a run just completed. */
   note: "off" | "other-source" | "finished" | null;
   activityId: number | null;
 }
@@ -53,7 +54,7 @@ export interface PlaytimeRunResult {
 export async function syncPlaytime(
   db: Db,
   owned: OwnedGame[],
-  opts: { timeZone: string; now: Date; source?: string; only?: { gameId: number; completionsBefore: number } },
+  opts: { timeZone: string; now: Date; source?: string; only?: { gameId: number }; completionsBefore?: number },
 ): Promise<PlaytimeRunResult> {
   const out: PlaytimeRunResult = { games: 0, sessions: 0, started: 0, suggested: 0, nowOwned: 0, addedMin: 0, note: null, activityId: null };
   const only = opts.only;
@@ -95,8 +96,8 @@ export async function syncPlaytime(
       const c = counting.get(g.id);
       const counts = !c || c.counting === null || c.counting === "steam";
       const [finished] =
-        only && g.status === "completed"
-          ? await tx.select().from(completions).where(and(eq(completions.gameId, g.id), gt(completions.id, only.completionsBefore))).orderBy(desc(completions.id)).limit(1)
+        opts.completionsBefore !== undefined && g.status === "completed"
+          ? await tx.select().from(completions).where(and(eq(completions.gameId, g.id), gt(completions.id, opts.completionsBefore))).orderBy(desc(completions.id)).limit(1)
           : [];
       const wouldAct = counts && mode !== "off" && (g.status === "playing" || g.status === "completed" || (g.status === "backlog" && owned));
       // Playing games take every gain; the 10-minute hold is only for the backlog / completed suggestion and auto-start.

@@ -82,6 +82,12 @@ export class SteamSync {
     return next;
   }
 
+  /** Noted before a run waits its turn: a completion newer than this was made while the run was on its way. */
+  private async lastCompletionId(): Promise<number> {
+    const [last] = await this.db.select({ id: sql<number>`coalesce(max(${completions.id}), 0)::int` }).from(completions);
+    return last!.id;
+  }
+
   private async readOwned() {
     const steamId = (this.steamId ??= await this.api.resolveSteamId(this.cfg.steamId));
     return this.api.ownedGames(steamId, this.cfg.timeZone);
@@ -89,12 +95,11 @@ export class SteamSync {
 
   /** Play time for one game now. Waits for a sync that is running, and later syncs wait for this one. */
   async syncGame(gameId: number, source = "system"): Promise<GamePlaytime> {
-    // Noted before waiting: a completion made after this means the game was finished while being synced.
-    const [last] = await this.db.select({ id: sql<number>`coalesce(max(${completions.id}), 0)::int` }).from(completions).where(eq(completions.gameId, gameId));
+    const completionsBefore = await this.lastCompletionId();
     return this.inTurn(async () => {
       try {
         const owned = await this.readOwned();
-        const r = await syncPlaytime(this.db, owned, { timeZone: this.cfg.timeZone, now: this.now(), source, only: { gameId, completionsBefore: last!.id } });
+        const r = await syncPlaytime(this.db, owned, { timeZone: this.cfg.timeZone, now: this.now(), source, only: { gameId }, completionsBefore });
         const state = !r.games ? "not-in-library" : (r.note ?? (r.started ? "started" : r.sessions ? "added" : r.suggested ? "suggested" : "unchanged"));
         return { state, addedMin: r.addedMin, message: null, activityId: r.activityId };
       } catch (e) {
@@ -121,11 +126,12 @@ export class SteamSync {
 
   private async runOnce(source: string, throttleWishlist: boolean): Promise<SteamSyncStatus> {
     const now = this.now();
+    const completionsBefore = await this.lastCompletionId();
     await this.inTurn(async () => {
       const at = this.now();
       try {
         const owned = await this.readOwned();
-        const { addedMin } = await syncPlaytime(this.db, owned, { timeZone: this.cfg.timeZone, now: at, source });
+        const { addedMin } = await syncPlaytime(this.db, owned, { timeZone: this.cfg.timeZone, now: at, source, completionsBefore });
         this.state.playtime = { lastRunAt: at.toISOString(), lastError: null, addedMin };
       } catch (e) {
         this.state.playtime = { lastRunAt: this.state.playtime.lastRunAt, lastError: this.safe(e) };

@@ -343,6 +343,24 @@ describe("finishing a game", () => {
     expect((await t.run(g.id)).playedMin).toBe(130);
   });
 
+  it("does the same when a full run was ahead of the one-game sync", async () => {
+    const t = await setup({ 10: 130 });
+    const g = await t.playing(100, 100);
+    const held = gate();
+    t.f.gate = held.wait;
+    const full = t.playtime.run();
+    await vi.waitFor(() => expect(ownedReads(t.f)).toBe(1));
+    t.f.gate = undefined;
+    const one = t.sync(g.id);
+    await t.complete(g.id, { played: 100 });
+    held.open();
+    await full;
+    expect((await body(await one)).playtime).toMatchObject({ state: "unchanged", addedMin: 0 });
+    expect((await t.run(g.id)).playedMin).toBe(130);
+    expect(await hours(t, g.id)).toBe(130);
+    expect(await t.openSuggestions()).toHaveLength(0);
+  });
+
   it("keeps hours you typed yourself", async () => {
     const t = await setup({ 10: 130 });
     const g = await t.playing(100, 100);
