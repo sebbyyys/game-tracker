@@ -21,5 +21,9 @@
 @keyframes bar-in-x { from { transform: scaleX(0); } }
 .chart .bar.in { transform-box: fill-box; transform-origin: 50% 100%; animation: bar-in-y var(--dur-expressive) var(--ease-out-soft) both; animation-delay: calc(min(var(--i, 0), 8) * var(--stagger)); }
 .sm .trk i { height: 8px; border-radius: 0 4px 4px 0; }
+/* Layered: each bar lies over the one before, from the same edge, with a 2px gap where it ends. */
+.sm .trk.layered { position: relative; }
+.sm .trk.layered i { position: absolute; left: 0; }
+.sm .trk.layered i + i { border-radius: 0; box-shadow: 2px 0 0 var(--panel); }
 .sm .trk i.in { transform-origin: left; animation: bar-in-x var(--dur-expressive) var(--ease-out-soft) both; animation-delay: calc(min(var(--i, 0), 8) * var(--stagger)); }
 .gbar.in .seg { transform-origin: left; animation: bar-in-x var(--dur-expressive) var(--ease-out-soft) both; animation-delay: calc(min(var(--i, 0), 8) * var(--stagger)); }

@@ -1,7 +1,7 @@
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useMemo, useState, type ComponentType, type ReactNode } from "react";
-import { daysBetween, formatDuration, formatPercent, timelineWindow, type BacklogAge, type DashboardCharts, type LookBackRow } from "@gt/core";
+import { daysBetween, formatDuration, formatPercent, genreSentence, timelineWindow, type BacklogAge, type DashboardCharts, type GenreSpread, type LookBackRow } from "@gt/core";
 import { api } from "../../lib/api.ts";
 import { GroupedBars, HBarList, Heatmap, Timeline, timelineSummary, TIMELINE_STATES, type BarGroup, type HeatDay } from "../charts/index.ts";
 import { Select } from "../Select.tsx";
@@ -13,7 +13,7 @@ import type { Section } from "../../lib/nav.ts";
 
 /**
  * The optional chart panels. Each is a card with a Chart/Table switch, a hover tooltip, and a plain sentence when there
- * is nothing to draw yet. They read one request, `/api/stats/charts` (Looking back and Backlog age read
+ * is nothing to draw yet. They read one request, `/api/stats/charts` (Looking back, Backlog age and Genres read
  * `/api/stats/insights`), which React Query shares between them.
  * To add one: write the component here, add it to CHART_PANELS, and add its line to panels.ts.
  */
@@ -515,6 +515,63 @@ function BacklogAgeBody({ age: a }: { age: BacklogAge }) {
   );
 }
 
+/* ── Genres ── */
+
+const GENRE_BARS = 8;
+/** The colours the app gives backlog, playing and completed. Owned is a tint: Lamplight has one colour for the first two. */
+const GENRE_SERIES = [
+  { name: "Owned", color: "color-mix(in srgb, var(--h-backlog) 45%, transparent)" },
+  { name: "Started", color: "var(--h-play)" },
+  { name: "Finished", color: "var(--h-done)" },
+] as const;
+
+function GenresPanel() {
+  return (
+    <WithData q={useInsights()} title="Genres">
+      {(d) => <GenresBody spread={d.genres} />}
+    </WithData>
+  );
+}
+
+function GenresBody({ spread }: { spread: GenreSpread }) {
+  const { rows, known, unknown } = spread;
+  const [owned, started, finished] = GENRE_SERIES;
+  return (
+    <ChartCard
+      title="Genres"
+      sub={genreSentence(spread) ?? undefined}
+      empty={rows.length ? undefined : known + unknown === 0 ? "Your library is empty, so there are no genres to show yet." : "None of your games has a genre yet."}
+      note={`A game counts under each of its genres.${unknown ? ` ${plural(unknown, "game has", "games have")} no genre yet.` : ""}`}
+      chart={
+        <div className="genre-bars">
+          <ul className="legend" aria-label="Series">
+            {GENRE_SERIES.map((s) => (
+              <li key={s.name}><span className="sw" style={{ background: s.color }} />{s.name}</li>
+            ))}
+          </ul>
+          <HBarList
+            headers={GENRE_SERIES.map((s) => s.name)}
+            rows={rows.slice(0, GENRE_BARS).map((r) => ({
+              key: r.name,
+              label: r.name,
+              value: r.owned,
+              color: owned.color,
+              layers: [{ value: r.started, color: started.color }, { value: r.finished, color: finished.color }],
+              cells: [r.owned, r.started, r.finished],
+              tip: <><b>{r.name}</b><br />{r.owned} owned, {r.started} started, {r.finished} finished</>,
+            }))}
+          />
+        </div>
+      }
+      table={
+        <div className="genre-table">
+          <Table head={["Genre", ...GENRE_SERIES.map((s) => s.name), "Share finished"]} rows={rows.map((r) => [r.name, r.owned, r.started, r.finished, formatPercent(r.finished / r.owned)])} />
+        </div>
+      }
+    />
+  );
+}
+
 /** Panel id (see panels.ts) to its component. */
 export const CHART_PANELS: Record<string, ComponentType> = {
   heatmap: PlayCalendarPanel,
@@ -527,4 +584,5 @@ export const CHART_PANELS: Record<string, ComponentType> = {
   timeToFinish: TimeToFinishPanel,
   onthisday: LookBackPanel,
   backlogage: BacklogAgePanel,
+  genres: GenresPanel,
 };

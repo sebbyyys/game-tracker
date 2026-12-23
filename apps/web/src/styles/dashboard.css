@@ -265,3 +265,12 @@ html[data-style="midnight"] .home { --gap: 18px; }
   .age-list button.rowlink { min-height: 44px; flex: 1; }
   .age-link { display: inline-block; padding: 12px 0; }
 }
+
+/* Genres: names as wide as they need, wrapping on a narrow card, then the bars and three counts. */
+.chart-card .genre-bars .sm:not(.scores) { grid-template-columns: fit-content(40%) minmax(32px, 1fr) repeat(3, auto); }
+.chart-card .genre-bars .sm .row > * { height: auto; min-height: 24px; }
+.chart-card .genre-bars .sm .lbl { white-space: normal; line-height: 1.25; overflow-wrap: break-word; }
+/* Five columns: each as wide as it needs, so names are whole and nothing is cut off. */
+.chart-card .genre-table .ct { table-layout: auto; }
+.chart-card .genre-table th { white-space: normal; vertical-align: bottom; }
+.chart-card .genre-table td:first-child { white-space: normal; overflow-wrap: break-word; }

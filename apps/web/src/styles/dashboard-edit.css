@@ -36,9 +36,9 @@
 .chart-card .plat-list .sm:not(.scores) { grid-template-columns: minmax(70px, 130px) minmax(0, 1fr) 30px 44px; }
 .plat-list .sm .lbl { overflow: hidden; text-overflow: ellipsis; display: block; line-height: 26px; }
 
-.gbars .legend { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-4); margin: 0 0 var(--s-2); padding: 0; list-style: none; font-size: var(--fs-sm); color: var(--text2); }
-.gbars .legend li { display: inline-flex; align-items: center; gap: var(--s-2); }
-.gbars .legend .sw { width: 10px; height: 10px; border-radius: 2px; flex: none; }
+.gbars .legend, .genre-bars .legend { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-4); margin: 0 0 var(--s-2); padding: 0; list-style: none; font-size: var(--fs-sm); color: var(--text2); }
+.gbars .legend li, .genre-bars .legend li { display: inline-flex; align-items: center; gap: var(--s-2); }
+.gbars .legend .sw, .genre-bars .legend .sw { width: 10px; height: 10px; border-radius: 2px; flex: none; }
 .gb-plot { position: relative; }
 .chart .bar.gb { fill-opacity: 1; }
 

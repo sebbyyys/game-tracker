@@ -619,20 +619,22 @@ function BacklogPanel({ stats }: { stats: Dashboard | undefined }) {
 
 /* ── Lower panels ── */
 
-type PanelKey = "upnext" | "recent" | "breakdown" | "backlogage" | "scores" | "platform" | "facts";
+type PanelKey = "upnext" | "recent" | "breakdown" | "backlogage" | "genres" | "scores" | "platform" | "facts";
 /** The default arrangement of the built-in cards, per column count. */
 const LAYOUT: Record<1 | 2 | 3, PanelKey[][]> = {
   3: [["upnext", "facts"], ["recent", "scores"], ["breakdown", "platform"]],
   2: [["upnext", "recent", "scores"], ["breakdown", "facts", "platform"]],
-  1: [["upnext", "recent", "breakdown", "backlogage", "scores", "platform", "facts"]],
+  1: [["upnext", "recent", "breakdown", "scores", "platform", "facts"]],
 };
-/** With Backlog age, a seventh card, it goes under the breakdown and By platform starts a new row, so the gap is at the end. */
-const LAYOUT_AGE: typeof LAYOUT = {
-  3: [["upnext", "facts", "platform"], ["recent", "scores"], ["breakdown", "backlogage"]],
-  2: [["upnext", "recent", "scores", "platform"], ["breakdown", "backlogage", "facts"]],
-  1: LAYOUT[1],
+const BUILT_IN: PanelKey[] = ["upnext", "recent", "breakdown", "backlogage", "genres", "scores", "platform", "facts"];
+/** Built-in cards that load their own numbers. */
+const OWN_DATA: PanelKey[] = ["backlogage", "genres"];
+/** With Backlog age or Genres in, the cards are read row by row in this order, so any gap is at the end. */
+const WITH_INSIGHTS: Record<1 | 2 | 3, PanelKey[]> = {
+  3: ["upnext", "recent", "breakdown", "scores", "genres", "backlogage", "platform", "facts"],
+  2: ["upnext", "breakdown", "recent", "backlogage", "scores", "genres", "platform", "facts"],
+  1: BUILT_IN,
 };
-const BUILT_IN: PanelKey[] = ["upnext", "recent", "breakdown", "backlogage", "scores", "platform", "facts"];
 
 /**
  * Which card goes in which column. While the built-in cards are in their default order (some may be hidden) they keep the
@@ -644,7 +646,10 @@ function dealColumns(ids: string[], mode: 1 | 2 | 3): string[][] {
   const inOrder = builtIn.every((id, i) => i === 0 || BUILT_IN.indexOf(id as PanelKey) > BUILT_IN.indexOf(builtIn[i - 1] as PanelKey));
   const extrasLast = ids.slice(0, builtIn.length).every((id) => builtIn.includes(id));
   if (inOrder && extrasLast) {
-    const cols = (ids.includes("backlogage") ? LAYOUT_AGE : LAYOUT)[mode].map((c) => c.filter((k) => ids.includes(k)) as string[]);
+    const read = OWN_DATA.some((k) => ids.includes(k)) ? WITH_INSIGHTS[mode].filter((k) => ids.includes(k)) : null;
+    const cols = read
+      ? Array.from({ length: mode }, (_, c) => read.filter((_, i) => i % mode === c) as string[])
+      : LAYOUT[mode].map((c) => c.filter((k) => ids.includes(k)) as string[]);
     for (const id of ids.slice(builtIn.length)) {
       const short = cols.reduce((a, c, i) => (c.length < cols[a]!.length ? i : a), 0);
       cols[short]!.push(id);
@@ -680,8 +685,7 @@ function CardRun({ ids, stats, ctx, renderExtra }: { ids: string[]; stats: Dashb
     ro.observe(el);
     return () => ro.disconnect();
   }, [stats]);
-  // Backlog age has its place among the built-in cards but loads its own numbers.
-  const needsStats = ids.some((id) => id !== "backlogage" && BUILT_IN.includes(id as PanelKey));
+  const needsStats = ids.some((id) => BUILT_IN.includes(id as PanelKey) && !OWN_DATA.includes(id as PanelKey));
   if (needsStats && !stats) return <LowerSkeleton />;
   const panels: Partial<Record<PanelKey, ReactNode>> | null = stats
     ? {
