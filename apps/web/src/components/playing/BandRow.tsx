@@ -47,7 +47,7 @@ export function BandRow({ item: raw, today, enter = false }: { item: PlayingItem
         </h3>
         <span className={`br-sub${note ? " quiet" : ""}`} title={note ?? undefined}>
           {note ? <Icon icon={AlertCircle} /> : null}
-          {showProgress ? r.target : joinMeta([r.platform ? <PlatformLabel name={r.platform} /> : null, ongoing ? "Ongoing" : length])}
+          {showProgress ? r.target : <span className="br-len">{joinMeta([r.platform ? <PlatformLabel name={r.platform} /> : null, ongoing ? "Ongoing" : r.platform ? length?.replace(/^A/, "a") : length])}</span>}
         </span>
       </div>
       <div className="pr-prog">

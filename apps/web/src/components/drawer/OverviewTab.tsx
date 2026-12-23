@@ -220,7 +220,7 @@ export function OverviewTab({ d, mid, onTab }: { d: DrawerData; mid: boolean; on
           <h3 id="dw-hltb" className="dw-h3">
             How long to beat
           </h3>
-          <HltbBars game={d.game} played={progress ? played : null} hue={STATUS_HUE[status]} />
+          <HltbBars game={d.game} played={progress ? played : null} plain={!progress && (status === "playing" || status === "completed")} hue={STATUS_HUE[status]} />
         </section>
         {mid ? <RecentPlay d={d} onAll={() => onTab("history")} /> : null}
       </div>
@@ -314,7 +314,8 @@ function ExtLink({ href, stored, children }: { href: string; stored: boolean; ch
   );
 }
 
-function HltbBars({ game, played, hue }: { game: DrawerData["game"]; played: number | null; hue: string }) {
+/** `plain` writes the times without tracks: beside your own play time a half-full one reads as how far you are. */
+function HltbBars({ game, played, plain, hue }: { game: DrawerData["game"]; played: number | null; plain: boolean; hue: string }) {
   const bars: [string, number | null][] = [
     ["Main", game.hltbMainMin],
     ["Main + extra", game.hltbExtraMin],
@@ -322,6 +323,12 @@ function HltbBars({ game, played, hue }: { game: DrawerData["game"]; played: num
   ];
   const max = Math.max(1, ...bars.map(([, v]) => v ?? 0), played ?? 0);
   if (bars.every(([, v]) => v == null)) return <p className="dw-note">No times yet. Add them on the Details tab.</p>;
+  if (plain)
+    return (
+      <dl className="dw-facts">
+        {bars.map(([label, v]) => (v == null ? null : <Fact key={label} label={label}>{formatDuration(v)}</Fact>))}
+      </dl>
+    );
   return (
     <div className="hb" style={{ ["--c" as string]: `var(--h-${hue})` }}>
       {bars.map(([label, v]) => (

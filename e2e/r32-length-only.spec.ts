@@ -148,6 +148,8 @@ for (const { look, hero, views } of LOOKS) {
     expect(await told(page, ".dw-root:not(.dw-ghost) .drawer.dw")).not.toMatch(IN_GAME);
     await expect(sheet(page)).toContainText("To beat");
     await expect(sheet(page)).toContainText("10h 00m");
+    // The lengths are written, not drawn: a half-full track beside your play time reads as progress.
+    await expect(sheet(page).locator(".hb-track")).toHaveCount(0);
     await sheet(page).getByRole("tab", { name: "Runs" }).click();
     await expect(sheet(page).getByRole("heading", { name: "Run 1" })).toBeVisible();
     await expect(sheet(page).getByRole("button", { name: /pace/i })).toHaveCount(0);
@@ -175,6 +177,7 @@ for (const { look, hero, views } of LOOKS) {
 
     await panel(page, ids.playing);
     await expect(sheet(page)).toContainText("Estimated finish");
+    await expect(sheet(page).locator(".hb-track")).toHaveCount(3);
     await expect(sheet(page)).toContainText("Hours left");
     await expect(sheet(page)).toContainText("30%");
     await sheet(page).getByRole("tab", { name: "Runs" }).click();
