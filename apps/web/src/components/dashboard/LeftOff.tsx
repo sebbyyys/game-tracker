@@ -1,4 +1,3 @@
-import { RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { formatDuration, formatPercent } from "@gt/core";
 import { actions, useRunAction } from "../../lib/actions.ts";
@@ -17,6 +16,7 @@ import { useGameSwitch } from "./useGameSwitch.ts";
 import { NextGameLink } from "../playing/NothingOn.tsx";
 import { AchievementsIcon, TimeIcon } from "../icons/OwnIcon.tsx";
 import "../../styles/leftoff.css";
+import { SyncedMark } from "../steam/SyncSteam.tsx";
 
 const FAILED = "That didn't save. Check the message above and try again.";
 
@@ -89,7 +89,7 @@ export function LeftOffBody({ item, today, act = true }: { item: PlayingItem; to
         {act ? (
           <div className="lo-act">
             {synced ? (
-              <p className="lo-synced"><Icon icon={RefreshCw} size={14} /> Synced from Steam</p>
+              <p className="lo-synced"><SyncedMark game={g} /> Synced from Steam</p>
             ) : (
               <button type="button" className="btn primary" onClick={() => setLogging(true)}><Icon icon={TimeIcon} small /> Log time</button>
             )}

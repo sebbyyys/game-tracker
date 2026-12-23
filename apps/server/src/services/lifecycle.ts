@@ -49,7 +49,7 @@ import { addSteamDays } from "../steam/steam-days.ts";
 import { ConflictError, NotFoundError, ValidationError } from "./errors.ts";
 import { requireGameRow } from "./games.ts";
 
-const { games, playthroughs, playSessions, completions } = schema;
+const { games, playthroughs, playSessions, completions, suggestions } = schema;
 
 async function activePlaythrough(tx: Tx, gameId: number): Promise<PlaythroughRow | undefined> {
   const [pt] = await tx
@@ -425,6 +425,7 @@ export async function markComplete(
   return db.transaction(async (tx) => {
     const undo: UndoOp[] = [];
     const result = await markCompleteIn(tx, gameId, input, undo);
+    await settleSuggestions(tx, gameId, undo);
     const activityId = await record(tx, {
       action: "game.complete",
       summary: `Completed ${result.game.title}`,
@@ -433,6 +434,20 @@ export async function markComplete(
     });
     return { result, activityId };
   });
+}
+
+/**
+ * Finishing a game answers what Steam was asking about it: "Mark complete?" is done, and "Start playing?" was about time
+ * from before the finish. Undo brings "Mark complete?" back; the other one stays answered, since a newer one may exist by
+ * then (the time it held is in Steam's total on the game either way).
+ */
+async function settleSuggestions(tx: Tx, gameId: number, undo: UndoOp[]) {
+  const open = await tx.select().from(suggestions).where(and(eq(suggestions.gameId, gameId), isNull(suggestions.resolvedAt)));
+  for (const s of open) {
+    const values = { resolvedAt: new Date(), resolution: "accepted" };
+    if (s.kind === "mark_complete") undo.push(restoreOp("suggestions", s, values));
+    await tx.update(suggestions).set(values).where(eq(suggestions.id, s.id));
+  }
 }
 
 function completionValues(input: MarkCompleteInput) {

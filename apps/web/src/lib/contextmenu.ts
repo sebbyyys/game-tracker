@@ -53,8 +53,8 @@ export function moveItems(g: Pick<GameInfo, "status" | "owned">): MenuItem[] {
   ];
 }
 
-/** `timer`: the game id the session timer is running for, or null (omit when unknown). */
-export function buildGameMenu(g: GameInfo, o: { pinned: number | null; timer?: number | null }): MenuItem[] {
+/** `timer`: the game id the session timer is running for, or null (omit when unknown). `steam`: the server can sync from Steam. */
+export function buildGameMenu(g: GameInfo, o: { pinned: number | null; timer?: number | null; steam?: boolean }): MenuItem[] {
   const out: MenuItem[] = [item("open", "Open details", { icon: "open", shortcut: "Enter" }), item("edit", "Edit…", { icon: "edit" }), sep];
   if (g.status === "playing") out.push(item("logtime", "Log time…", { icon: "clock" }), item("complete", "Mark complete", { icon: "completed" }), item("shelve", "Shelve run", { icon: "pause" }), item("drop", "Drop run", { icon: "drop" }));
   else out.push(item("start", g.status === "completed" ? "Play again" : "Start playing", { icon: g.status === "completed" ? "again" : "start" }));
@@ -66,7 +66,9 @@ export function buildGameMenu(g: GameInfo, o: { pinned: number | null; timer?: n
   if (g.status === "playing") {
     out.push(o.pinned === g.id ? item("unpin", "Unpin from top of Now playing", { icon: "pin" }) : item("pin", "Pin to top of Now playing", { icon: "pin" }));
   }
-  out.push(item("achievements", "Go for achievements…", { icon: "trophy" }), sep);
+  out.push(item("achievements", "Go for achievements…", { icon: "trophy" }));
+  if (o.steam && g.steamAppId != null) out.push(item("steam-sync", "Sync from Steam", { icon: "sync" }));
+  out.push(sep);
   const l = externalLinks(g);
   const links: MenuItem[] = [];
   if (l.steam) links.push(item("link:steam", "Open on Steam", { icon: "external" }));

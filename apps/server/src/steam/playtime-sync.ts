@@ -13,12 +13,17 @@
  * A tracked game that isn't marked owned but shows up in the Steam library becomes owned.
  * Everything a run changes (apart from the cache) is one undoable activity, "steam.playtime". The first run after local
  * midnight also writes one plain note ("steam.daily", no undo) listing yesterday's Steam time per game.
+ *
+ * `only` limits a run to one game ("Sync Steam" on a game): no other game is touched and no daily note is written.
+ *
+ * A game marked complete while a run was on its way (`completionsBefore`, the newest completion when the run was asked
+ * for) was played before the finish: the time goes on the run just finished instead of asking to start again.
  */
-import { and, eq, isNull, sql } from "drizzle-orm";
-import { addDays, formatDuration, splitPlayByDay, todayIn, type Settings } from "@gt/core";
+import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
+import { addDays, formatDuration, isFirstRun, runTime, splitPlayByDay, todayIn, type DayMinutes, type Settings } from "@gt/core";
 import { record, restoreOp, type UndoOp } from "../activity.ts";
 import type { Db, Tx } from "../db/client.ts";
-import { activity, games, playSessions, playthroughs } from "../db/schema.ts";
+import { activity, completions, games, playSessions, playthroughs } from "../db/schema.ts";
 import type { OwnedGame } from "../import/steam.ts";
 import { getSettings } from "../services/settings.ts";
 import { applyGain } from "../time/apply.ts";
@@ -39,15 +44,20 @@ export interface PlaytimeRunResult {
   started: number;
   suggested: number;
   nowOwned: number;
+  /** Minutes put on a run: added to it, or the run just started. */
+  addedMin: number;
+  /** Why new time wasn't applied (one-game runs), or "finished" when it went to a run just completed. */
+  note: "off" | "other-source" | "finished" | null;
   activityId: number | null;
 }
 
 export async function syncPlaytime(
   db: Db,
   owned: OwnedGame[],
-  opts: { timeZone: string; now: Date; source?: string },
+  opts: { timeZone: string; now: Date; source?: string; only?: { gameId: number }; completionsBefore?: number },
 ): Promise<PlaytimeRunResult> {
-  const out: PlaytimeRunResult = { games: 0, sessions: 0, started: 0, suggested: 0, nowOwned: 0, activityId: null };
+  const out: PlaytimeRunResult = { games: 0, sessions: 0, started: 0, suggested: 0, nowOwned: 0, addedMin: 0, note: null, activityId: null };
+  const only = opts.only;
   const byApp = new Map(owned.map((o) => [o.appId, o]));
   const today = todayIn(opts.timeZone, opts.now);
   return db.transaction(async (tx) => {
@@ -56,12 +66,11 @@ export async function syncPlaytime(
     const rows = await tx
       .select()
       .from(games)
-      .where(and(isNull(games.deletedAt), sql`${games.steamAppId} is not null`))
+      .where(and(isNull(games.deletedAt), sql`${games.steamAppId} is not null`, only ? eq(games.id, only.gameId) : undefined))
       .orderBy(games.id)
       .for("update");
     const undo: UndoOp[] = [];
     const notes: string[] = [];
-    let addedMin = 0;
     const steamOn = mode !== "off";
     const readNow = new Map(rows.flatMap((g) => (byApp.has(g.steamAppId!) ? [[g.id, byApp.get(g.steamAppId!)!.playtimeMin] as const] : [])));
     const counting = await countingFor(tx, rows.map((g) => g.id), steamOn, readNow);
@@ -86,9 +95,13 @@ export async function syncPlaytime(
       const gain = g.steamPlaytimeMin == null ? 0 : o.playtimeMin - g.steamPlaytimeMin;
       const c = counting.get(g.id);
       const counts = !c || c.counting === null || c.counting === "steam";
+      const [finished] =
+        opts.completionsBefore !== undefined && g.status === "completed"
+          ? await tx.select().from(completions).where(and(eq(completions.gameId, g.id), gt(completions.id, opts.completionsBefore))).orderBy(desc(completions.id)).limit(1)
+          : [];
       const wouldAct = counts && mode !== "off" && (g.status === "playing" || g.status === "completed" || (g.status === "backlog" && owned));
       // Playing games take every gain; the 10-minute hold is only for the backlog / completed suggestion and auto-start.
-      const hold = wouldAct && g.status !== "playing" && gain > 0 && gain < MIN_DELTA_MIN;
+      const hold = !finished && wouldAct && g.status !== "playing" && gain > 0 && gain < MIN_DELTA_MIN;
       await tx
         .update(games)
         .set({
@@ -101,6 +114,7 @@ export async function syncPlaytime(
 
       if (!hold && o.playtimeMin > 0 && (g.steamPlaytimeMin ?? 0) <= 0) firstTime.push(g.id);
       if (g.steamPlaytimeMin == null) continue; // first time seen: baseline only
+      if (only && gain > 0 && (mode === "off" || !counts)) out.note = mode === "off" ? "off" : "other-source";
       if (o.playtimeMin <= g.steamPlaytimeMin || mode === "off" || !counts) continue;
       let delta = sinceSwitch(o.playtimeMin - g.steamPlaytimeMin, opts.now, c?.since ?? null);
       let parts = splitPlayByDay(playEnd(o.lastPlayedAt, g.steamPlaytimeSyncedAt, opts.now), delta, opts.timeZone);
@@ -111,6 +125,16 @@ export async function syncPlaytime(
       }
       if (delta <= 0) continue;
 
+      if (finished) {
+        if (await addToFinishedRun(tx, g, finished, parts, delta, o.playtimeMin)) {
+          out.addedMin += delta;
+          out.note = "finished";
+          // No undo, so taking the completion back keeps this time on the reopened run.
+          await record(tx, { action: "steam.playtime", summary: `Steam play time for ${g.title}: ${formatDuration(delta)} added to the run just finished`, undo: null, source: opts.source ?? "system" });
+        }
+        continue;
+      }
+
       const r = await applyGain(
         tx,
         { game: g, source: "steam", label: "Steam", delta, parts, mode, today, now: opts.now, timeZone: opts.timeZone, beforeMin: g.steamPlaytimeMin, totalMin: o.playtimeMin, backlogOk: owned, minDelta: MIN_DELTA_MIN },
@@ -119,7 +143,7 @@ export async function syncPlaytime(
       if (r === "session") out.sessions++;
       else if (r === "started") out.started++;
       else if (r === "suggested") out.suggested++;
-      if (r === "session" || r === "started") addedMin += delta;
+      if (r === "session" || r === "started") out.addedMin += delta;
     }
 
     await noteSteamTakeover(tx, firstTime, { steamOn, actor: opts.source ?? "system" });
@@ -128,12 +152,45 @@ export async function syncPlaytime(
     if (out.started) notes.push(`${out.started} ${out.started === 1 ? "game" : "games"} started`);
     if (out.nowOwned) notes.push(`${out.nowOwned} now owned`);
     if (undo.length) {
-      const time = addedMin ? ` (${formatDuration(addedMin)})` : "";
-      out.activityId = await record(tx, { action: "steam.playtime", summary: `Steam play time: ${notes.join(", ")}${time}`, undo, source: opts.source ?? "system" });
+      const time = out.addedMin && out.note !== "finished" ? ` (${formatDuration(out.addedMin)})` : "";
+      const what = only && rows[0] ? ` for ${rows[0].title}` : "";
+      out.activityId = await record(tx, { action: "steam.playtime", summary: `Steam play time${what}: ${notes.join(", ")}${time}`, undo, source: opts.source ?? "system" });
     }
-    await writeDailyNote(tx, today, opts.now, opts.source ?? "system");
+    if (!only) await writeDailyNote(tx, today, opts.now, opts.source ?? "system");
     return out;
   });
+}
+
+/**
+ * Time played before a game was marked complete but read after it: onto the run just finished, and onto the completion's
+ * hours when they are still the ones the app filled in (hours you typed yourself stay). False when the completion has no
+ * run (finished without tracking); Steam's total is kept on the game either way.
+ */
+async function addToFinishedRun(
+  tx: Tx,
+  game: typeof games.$inferSelect,
+  done: typeof completions.$inferSelect,
+  parts: DayMinutes[],
+  delta: number,
+  totalMin: number,
+): Promise<boolean> {
+  if (done.playthroughId === null) return false;
+  const [pt] = await tx.select().from(playthroughs).where(eq(playthroughs.id, done.playthroughId)).for("update");
+  if (!pt) return false;
+  const runs = await tx.select({ id: playthroughs.id, gameId: playthroughs.gameId }).from(playthroughs).where(eq(playthroughs.gameId, game.id));
+  const all = await tx.select({ gameId: completions.gameId, playthroughId: completions.playthroughId }).from(completions).where(eq(completions.gameId, game.id));
+  const first = isFirstRun(pt, runs, all);
+  const latest = parts[parts.length - 1]!.date;
+  const after = { playedMin: pt.playedMin + delta, lastPlayedOn: pt.lastPlayedOn && pt.lastPlayedOn > latest ? pt.lastPlayedOn : latest };
+  await addSteamDays(tx, pt.id, parts, [], { source: "steam", label: "Steam" });
+  await tx.update(playthroughs).set(after).where(eq(playthroughs.id, pt.id));
+  // The hours were filled in one of two ways: the run as the app shows it (Steam's total may lift it), or the logged time.
+  const run = (playedMin: number, steam: number | null) => runTime({ playedMin, clockStartMin: pt.clockStartMin }, steam, first).runMin;
+  const logged = (playedMin: number) => Math.max(0, playedMin - pt.clockStartMin);
+  const hours =
+    done.playedMin === run(pt.playedMin, game.steamPlaytimeMin) ? run(after.playedMin, totalMin) : done.playedMin === logged(pt.playedMin) ? logged(after.playedMin) : null;
+  if (hours !== null) await tx.update(completions).set({ playedMin: hours }).where(eq(completions.id, done.id));
+  return true;
 }
 
 const DAY_LABEL = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).replace(",", "");

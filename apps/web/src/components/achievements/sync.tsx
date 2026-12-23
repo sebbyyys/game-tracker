@@ -72,7 +72,7 @@ export function useSyncGame() {
 
 interface RunResult { at: string; games: number; added: number; unlocked: number; unlockedRare?: number; skipped: number; stoppedBecause: string | null }
 
-/** Sync every tracked game now (the server skips ones synced in the last 6 hours). */
+/** Sync every tracked game now (the server skips ones synced in the last 6 hours, unless you are playing them). */
 export function useSyncAll() {
   const qc = useQueryClient();
   const [busy, setBusy] = useState(false);

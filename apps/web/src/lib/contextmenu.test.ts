@@ -10,6 +10,12 @@ describe("game menu", () => {
     const m = buildGameMenu(g(), { pinned: null });
     expect(ids(m)).toEqual(["open", "edit", "start", "timer:start", "move", "achievements", "copy", "merge", "delete"]);
   });
+  it("offers Sync from Steam for a Steam game, when the server can", () => {
+    expect(ids(buildGameMenu(g({ steamAppId: 10 }), { pinned: null, steam: true }))).toContain("steam-sync");
+    expect(ids(buildGameMenu(g({ steamAppId: 10, status: "completed" }), { pinned: null, steam: true }))).toContain("steam-sync");
+    expect(ids(buildGameMenu(g(), { pinned: null, steam: true }))).not.toContain("steam-sync");
+    expect(ids(buildGameMenu(g({ steamAppId: 10 }), { pinned: null }))).not.toContain("steam-sync");
+  });
   it("playing: mark complete and pin; unpin when pinned", () => {
     expect(ids(buildGameMenu(g({ status: "playing" }), { pinned: null }))).toContain("pin");
     expect(ids(buildGameMenu(g({ status: "playing" }), { pinned: 7 }))).toContain("unpin");

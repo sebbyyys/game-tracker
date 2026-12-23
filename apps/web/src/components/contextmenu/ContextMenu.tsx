@@ -1,7 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import {
-  BookmarkPlus, Check, ChevronRight, Copy, ExternalLink, Flag, FolderInput, Lock, Merge, Pencil, PinOff, Plus, Star, Trash2, Unlock, X, type LucideIcon,
-} from "lucide-react";
+import { BookmarkPlus, Check, ChevronRight, Copy, ExternalLink, Flag, FolderInput, Lock, Merge, Pencil, PinOff, Plus, RefreshCw, Star, Trash2, Unlock, X, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Dialog } from "../Dialog.tsx";
 import { Icon } from "../ui.tsx";
@@ -23,11 +21,12 @@ import type { Game, GameDetail, Playthrough } from "../../lib/types.ts";
 import { toast } from "../../lib/undo.ts";
 import { useOpenGame } from "../../router.tsx";
 import { AchievementsIcon, AgainIcon, BacklogIcon, CompletedIcon, DropIcon, PauseIcon, PinIcon, PlayingIcon, StartIcon, TimeIcon, WishlistIcon } from "../icons/OwnIcon.tsx";
+import { useSteamReady, useSteamSyncGame } from "../../lib/steam-sync.ts";
 import "../../styles/contextmenu.css";
 
 const ICONS: Record<string, LucideIcon> = {
   open: PlayingIcon, edit: Pencil, playing: PlayingIcon, start: StartIcon, again: AgainIcon, completed: CompletedIcon, backlog: BacklogIcon, wishlist: WishlistIcon, move: FolderInput, pin: PinIcon, trophy: AchievementsIcon, clock: TimeIcon, timer: TimeIcon, pause: PauseIcon, drop: DropIcon,
-  external: ExternalLink, copy: Copy, merge: Merge, trash: Trash2, flag: Flag, star: Star, lock: Lock, check: Unlock, plus: Plus, add: BookmarkPlus,
+  external: ExternalLink, copy: Copy, merge: Merge, trash: Trash2, flag: Flag, star: Star, lock: Lock, check: Unlock, plus: Plus, add: BookmarkPlus, sync: RefreshCw,
 };
 
 type Source =
@@ -91,6 +90,9 @@ export function ContextMenuHost() {
   const timerRef = useRef(timer);
   timerRef.current = timer;
   const timerActions = useTimerActions();
+  const syncFromSteam = useSteamSyncGame();
+  const steamReady = useRef(false);
+  steamReady.current = useSteamReady().ready;
   const openGame = useOpenGame();
   const editGame = useEditGame();
   const [menu, setMenu] = useState<OpenMenu | null>(null);
@@ -144,7 +146,7 @@ export function ContextMenuHost() {
           const d = await qc.fetchQuery({ queryKey: keys.game(id), queryFn: () => api<GameDetail>(`/api/games/${id}`), staleTime: 4000 });
           if (mine !== seq.current) return;
           const playthrough = d.playthroughs.find((p) => p.active) ?? null;
-          show({ ...base, label: d.game.title, items: buildGameMenu(asInfo(d.game), { pinned: getPinned(), timer: timerRef.current?.gameId ?? null }), src: { kind: "game", game: d.game, playthrough } });
+          show({ ...base, label: d.game.title, items: buildGameMenu(asInfo(d.game), { pinned: getPinned(), timer: timerRef.current?.gameId ?? null, steam: steamReady.current }), src: { kind: "game", game: d.game, playthrough } });
         } catch {
           if (mine !== seq.current) return;
           show({ ...base, label: "Game", items: [{ kind: "item", id: "error", label: "Couldn't load this game", disabled: true }], src: { kind: "error" } });
@@ -282,6 +284,7 @@ export function ContextMenuHost() {
           case "pin": setPinned(g.id); return toast(`${g.title} is pinned to the top of Now playing.`);
           case "unpin": setPinned(null); return toast(`${g.title} is no longer pinned.`);
           case "achievements": return openAchievementsView(g.id);
+          case "steam-sync": return void syncFromSteam(g.id);
           case "copy": return void ((await copyText(g.title)) ? toast("Copied the title.") : toast("Couldn't copy. Select the title and copy it by hand.", { tone: "error" }));
           case "merge": return setMerging(g.id);
           case "delete": return setDeleting({ ids: [g.id], title: g.title });
@@ -319,7 +322,7 @@ export function ContextMenuHost() {
       }
       if (src.kind === "area" && id === "area:add") openAddGame();
     },
-    [editGame, openGame, qc, run, targets],
+    [editGame, openGame, qc, run, targets, syncFromSteam],
   );
 
   const confirmDelete = async () => {

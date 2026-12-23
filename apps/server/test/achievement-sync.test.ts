@@ -140,7 +140,7 @@ describe("Steam achievement sync", () => {
     expect(st.lastRunAt).toBeTruthy();
   });
 
-  it("POST /api/achievements/sync runs the tracked pass and respects the 6 hour throttle", async () => {
+  it("POST /api/achievements/sync always reads games being played, and others at most every 6 hours", async () => {
     const f: Fake = { requests: [], unlocked: {} };
     const t = await setup(f);
     const { games } = await import("../src/db/schema.ts");
@@ -150,6 +150,10 @@ describe("Steam achievement sync", () => {
     const r1 = await t.api("/api/achievements/sync", { method: "POST" });
     expect(r1.status).toBe(200);
     expect(await body(r1)).toMatchObject({ games: 1, added: 3, stoppedBecause: null });
+    f.unlocked.A1 = "2026-11-02";
+    expect((await t.sync.run()).games).toBe(0); // the scheduler still waits
+    expect(await body(await t.api("/api/achievements/sync", { method: "POST" }))).toMatchObject({ games: 1, unlocked: 1 });
+    await t.db.update(games).set({ status: "completed" }).where(eq(games.id, g.id));
     expect(await body(await t.api("/api/achievements/sync", { method: "POST" }))).toMatchObject({ games: 0 });
   });
 

@@ -1,4 +1,3 @@
-import { RefreshCw } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { formatDuration, runLengthText } from "@gt/core";
 import { useAchievements, usePlaying, useSessions, useStats } from "../../../lib/queries.ts";
@@ -18,6 +17,7 @@ import { useSynced } from "./synced.ts";
 import { Tonight } from "./Switch.tsx";
 import { NextGameLink } from "../../playing/NothingOn.tsx";
 import { TimeIcon } from "../../icons/OwnIcon.tsx";
+import { SyncedMark } from "../../steam/SyncSteam.tsx";
 
 /** How bright a cover is on average, 0 to 1. */
 const lightness = (hex: string) => [1, 3, 5].reduce((sum, at, i) => sum + parseInt(hex.slice(at, at + 2), 16) * [0.2126, 0.7152, 0.0722][i]!, 0) / 255;
@@ -82,7 +82,7 @@ function Feature({ item, today, merged, children }: { item: PlayingItem; today: 
         <p className="ll-facts">{facts}</p>
         <div className="ll-acts">
           {synced ? (
-            <p className="ll-synced"><Icon icon={RefreshCw} size={15} /> Synced from Steam</p>
+            <p className="ll-synced"><SyncedMark game={g} size={15} /> Synced from Steam</p>
           ) : (
             <button type="button" className="btn primary" onClick={() => setLogging(true)}><Icon icon={TimeIcon} small /> Log time</button>
           )}
