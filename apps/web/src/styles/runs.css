@@ -24,7 +24,7 @@
 @media (max-width: 520px) { .rn-form { grid-template-columns: 1fr; } .rn-time { margin-left: 0; } }
 /* Earlier scores of other runs, beside the game's score. */
 .run-hint { margin-left: var(--s-2); color: var(--text3); font-size: var(--fs-xs); font-weight: 400; }
-.rn-act .btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); width: auto; }
+.rn-act .btn, .rn-top .btn, .rn-earned > .btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); width: auto; }
 /* Run header card: the cover fills the header (same treatment as Achievements by game), scrim keeps text at AA. */
 .rn { padding: 0; overflow: hidden; gap: 0; }
 .rn > :not(.rn-head) { margin-inline: var(--s-4); }

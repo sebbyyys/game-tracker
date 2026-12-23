@@ -9,6 +9,8 @@
 .tg-row .ach-ico, .tg-row .tg-ph { width: 36px; height: 36px; }
 .tg-row .tg-ph svg.i { width: 18px; height: 18px; }
 .tg-row.compact .ach-ico, .tg-row.compact .tg-ph { width: 28px; height: 28px; }
+/* achievements.css names a grid area for its own phone rows; in these rows it threw the icon out of line. */
+.tg-row > .ach-ico { grid-area: auto; }
 .tg-state { width: 26px; height: 26px; flex: none; display: grid; place-items: center; border-radius: 50%; border: 1.5px solid var(--line3); background: none; color: var(--text3); padding: 0; }
 .tg-state svg.i { width: 14px; height: 14px; }
 button.tg-state:hover { background: var(--inset); color: var(--text); border-color: var(--text2); }
