@@ -11,6 +11,7 @@ import { LengthLabel, PriorityLabel, backloggdUrl, hltbUrl } from "../backlog/sh
 import { useShowProgress } from "../playing/parts.tsx";
 import { Icon, Stars, Warn } from "../ui.tsx";
 import { PriceBlock } from "../wishlist/PriceBlock.tsx";
+import { LatestNews } from "./LatestNews.tsx";
 import { Fact, Key, niceDate, type DrawerData } from "./shared.tsx";
 import { SourceFacts } from "./SourceFacts.tsx";
 import "../../styles/runs.css";
@@ -252,6 +253,7 @@ export function OverviewTab({ d, mid, onTab, onAddNote }: { d: DrawerData; mid: 
 
         {mid ? null : notes}
         {genreLine(game) ? <p className="dw-note">{genreLine(game)}</p> : null}
+        {game.steamAppId != null ? <LatestNews gameId={game.id} appId={game.steamAppId} /> : null}
       </div>
     </div>
   );
