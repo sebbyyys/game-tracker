@@ -16,7 +16,7 @@ Back to the [README](../README.md).
 | Run notes | `POST /api/playthroughs/{id}/notes` (`text`, `notedOn`), `PATCH/DELETE /api/run-notes/{id}`; read them as `journal` on each run of `GET /api/games/{id}`, see [below](#run-notes) |
 | Completions | `GET /api/completions`, `PATCH/DELETE /api/completions/{id}` |
 | Tables | `GET /api/views/backlog`, `/api/views/playing`, `/api/views/completed` (rows with every computed column) |
-| Stats | `GET /api/stats` (every dashboard number), `GET /api/stats/insights` (the Looking back, Backlog age and Genres cards, optional `today`), `GET /api/counts` (`{backlog, playing, completed, lookupPending, wishlist}`: games per status, pending lookup items and wishlist games, the sidebar numbers) |
+| Stats | `GET /api/stats` (every dashboard number), `GET /api/stats/insights` (the Looking back, Backlog age, Genres and New or older games cards, optional `today`), `GET /api/counts` (`{backlog, playing, completed, lookupPending, wishlist}`: games per status, pending lookup items and wishlist games, the sidebar numbers) |
 | Achievements | `GET/POST /api/achievements`, `PATCH/DELETE /api/achievements/{id}`, `GET /api/achievements/summary` |
 | Lookup | `GET /api/lookup?status=Pending`, `POST /api/lookup`, `POST /api/lookup/{id}/fill`, `POST /api/lookup/{id}/promote`, `PATCH/DELETE /api/lookup/{id}` |
 | Art and links | `GET /api/games/{id}/art/{hero\|header\|logo}`, `GET/POST/DELETE /api/games/{id}/art/custom` (your own cover and banner), `GET /api/games/{id}/art/report`, `POST /api/games/{id}/enrich`, `GET /api/enrich`, `POST /api/enrich/missing`, `GET /api/games?missing=hltbUrl\|backloggdUrl\|art` |

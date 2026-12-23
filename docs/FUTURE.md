@@ -9,7 +9,6 @@ Ideas parked for later. Sizes: S (under an hour), M (a few hours), L (a day or m
 ## Insights
 - Wrapped per run: replays this year, longest run, most-shelved game (M)
 - Wrapped against your own past years (M)
-- New releases or older games: how this year's play time splits by release year (S)
 - Usual range: the last 90 days against what is normal for you, as a band on the monthly charts (M)
 
 ## Achievements
@@ -18,7 +17,6 @@ Ideas parked for later. Sizes: S (under an hour), M (a few hours), L (a day or m
 ## Runs
 - Activity patterns: favourite weekdays, and time of day for timed sessions (S)
 - Split or merge runs, with undo (M)
-- Share card: an image summing up a finished run (M)
 
 ## Completed
 - Best-of lists per year and genre (S)
@@ -27,15 +25,12 @@ Ideas parked for later. Sizes: S (under an hour), M (a few hours), L (a day or m
 - Calendar feed (ICS): wishlist launch days in your own calendar app, behind a private link (M)
 
 ## Look and feel
-- Now playing tinted by each game's own art in Classic and Midnight; Lamplight and Handheld already do it (M)
 - Counts beside each filter choice, and "Clear filters" on every empty result (S)
 - Undo messages that name the value they bring back (S)
 - Warmer off-white light mode, and a higher-contrast option (M)
 - One set of rules for motion: what moves, how far and how fast (S)
 
 ## Phone
-- Calendar table: shorter dates, and game names that wrap (S)
-- Settings: keep long commands on one scrolling line (S)
 - Timer focus mode: one big clock with stop and note (M)
 
 ## Notifications and integrations
