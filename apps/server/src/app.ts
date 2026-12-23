@@ -26,6 +26,7 @@ import { registerSettingsRoutes } from "./routes/settings.ts";
 import { registerStatsRoutes } from "./routes/stats.ts";
 import { registerTagRoutes } from "./routes/tags.ts";
 import { registerInsightRoutes } from "./routes/insights.ts";
+import { registerLicenceRoutes } from "./routes/licences.ts";
 import { registerProfileRoutes } from "./routes/profile.ts";
 import { registerPlatformRoutes } from "./routes/platforms.ts";
 import { registerPlayniteRoutes } from "./routes/playnite.ts";
@@ -116,6 +117,7 @@ export function createApp(given: AppDeps) {
   registerImportTemplateRoutes(api);
   registerSteamRoutes(api);
   registerPlayniteRoutes(api);
+  registerLicenceRoutes(api);
   registerSuggestionRoutes(api);
   registerTimeRoutes(api);
   registerEnrichRoutes(api);

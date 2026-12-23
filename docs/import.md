@@ -36,6 +36,21 @@ Near-duplicates (for example "God of War Ragnarok" vs "God of War: Ragnarök") a
 
 The key stays on the server: the browser never sees it, and it's only sent to `api.steampowered.com`.
 
+### Purchase dates from Steam
+Sets each tracked game's **Added on** to the day you got it on Steam. No API key is needed.
+
+1. In your browser, open <https://store.steampowered.com/account/licenses/> ("Licenses and product key activations") and sign in to Steam there.
+2. Select everything on the page and copy it.
+3. Settings → Steam → **Paste purchase dates**, paste, then **Preview**.
+
+The app never opens that page or asks for your Steam login, and the pasted text is read once, not saved.
+
+- Licences are matched to tracked games by name. Exact names and editions ("... - Ultimate Edition") come ticked; other likely matches are unticked for you to check. Bundles, add-ons and unknown names are listed under **Not matched**, where you can pick a game by hand. Demos and free weekends are skipped.
+- A game with several licences gets the earliest one that is not an add-on.
+- A date is left unticked if it is later than the current one, or later than your first play, start or completion.
+- Only "Added on" changes, and the whole step is one undoable change. Pasting the page again shows those games as already set.
+- If the dates are numbers that can be read two ways (03/04/2025), you are asked whether the day or the month comes first.
+
 ### A game library (Heroic, Lutris, Playnite or your own file)
 Settings → Backup and import → **Import a game library** → choose a CSV or JSON file → **Preview import**. The card has a small example CSV to download.
 

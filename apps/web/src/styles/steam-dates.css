@@ -1,0 +1,46 @@
+/* Purchase dates from Steam: one Settings row and its dialog (paste, then a preview list). */
+/* The row is alone in its wrapper, so the "first row" rule must not strip its line. */
+.sd-row > .st-srow:first-of-type { border-top: 1px solid var(--line); padding-top: var(--s-4); }
+.sd-paste .sv-steps { margin-top: 0; }
+.sd-paste .st-link svg { width: 14px; height: 14px; }
+.sd-paste .txa { font-size: var(--fs-sm); }
+.sd-note { color: var(--text3); font-size: var(--fs-sm); margin: var(--s-2) 0 0; text-wrap: pretty; }
+.sd-order { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-top: var(--s-3); padding: var(--s-3); border: 1px solid var(--line2); border-radius: var(--r-ctl); }
+.sd-order p { flex: 1 0 100%; margin: 0; font-size: var(--fs-ui); }
+.sd-sum { margin: 0 0 var(--s-3); color: var(--text2); font-size: var(--fs-ui); text-wrap: pretty; }
+.sd-sum:focus { outline: none; }
+.sd-sum b { color: var(--text); }
+.sd-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: var(--r-ctl); overflow: hidden; }
+.sd-list > li + li { border-top: 1px solid var(--line); }
+.sd-item { display: flex; align-items: flex-start; gap: var(--s-3); padding: var(--s-2) var(--s-3); min-height: 44px; cursor: pointer; font-size: var(--fs-ui); }
+.sd-item .sv-chk { margin-top: 3px; }
+.sd-item:hover { background: var(--hover); }
+.sd-item.on { background: color-mix(in srgb, var(--h-backlog) 12%, transparent); }
+.sd-item.done { cursor: default; color: var(--text2); }
+.sd-item.done:hover { background: none; }
+.sd-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.sd-title { font-weight: 600; overflow-wrap: anywhere; }
+.sd-plat { margin-left: var(--s-2); font-weight: 400; color: var(--text2); font-size: var(--fs-sm); }
+.sd-from { color: var(--text2); font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.sd-from:empty, .sd-flags:empty { display: none; }
+.sd-flags { display: flex; flex-wrap: wrap; gap: var(--s-1); margin-top: 2px; }
+.sd-flag { font-size: var(--fs-sm); color: var(--text2); border: 1px solid var(--line2); border-radius: var(--r-pill); padding: 1px var(--s-2); }
+.sd-flag.warn { color: var(--text); border-color: var(--line3); background: var(--inset); }
+.sd-more { margin-top: var(--s-4); font-size: var(--fs-ui); }
+.sd-more > summary { cursor: pointer; padding: 6px 0; }
+.sd-un { padding: var(--s-3); }
+.sd-un-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s-3); margin-bottom: var(--s-2); }
+.sd-un-head .sd-from { flex: none; }
+.sd-un .sd-item { padding-inline: 0; margin-top: var(--s-2); }
+.sd-un .sd-item.on { padding-inline: var(--s-2); border-radius: var(--r-sm); }
+.sd-skipped { list-style: none; margin: 0; padding: 0; }
+.sd-skipped li { display: flex; justify-content: space-between; gap: var(--s-3); padding: var(--s-1) 0; }
+.sd-skipped li span:first-child { min-width: 0; overflow-wrap: anywhere; }
+/* Text size, the link and the other tap targets come from phone.css. */
+@media (max-width: 767px) {
+  .sd-item .sv-chk { width: 22px; height: 22px; margin-top: 1px; }
+  .sd-order .btn { flex: 1 1 100%; height: var(--hit); }
+  /* The link's 44px area sits over the next step and clear of the sheet's header. */
+  .sd-paste .sv-steps { margin-top: var(--s-1); }
+  .sd-paste .sv-steps .st-link { z-index: 1; }
+}
