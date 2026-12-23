@@ -267,6 +267,9 @@ input[type=checkbox]:focus-visible, input[type=radio]:focus-visible { outline: 2
 /* ───────────────────────── Empty, loading, error ─────────────────────────
    .state is compact: icon + title + one line + action, about 120px. .state.row is a single inline row (64px) for panels that must not grow. */
 .state { display: flex; flex-direction: column; align-items: center; gap: var(--s-1); padding: var(--s-5) var(--s-4); text-align: center; color: var(--text2); }
+.state .empty-art { width: 100%; max-width: 220px; margin-bottom: var(--s-2); --art-lit: var(--h-play); }
+[data-theme="light"] .state .empty-art { --art-lit: color-mix(in srgb, var(--h-play) 55%, #fff); }
+@media (max-width: 760px) { .state .empty-art { max-width: 160px; } }
 .state .st-ico { width: 36px; height: 36px; display: grid; place-items: center; margin-bottom: var(--s-1); border-radius: var(--r-ctl); background: var(--inset); color: var(--text2); }
 .state h3 { font: 640 var(--fs-h3)/1.2 var(--display); font-stretch: 80%; color: var(--text); word-spacing: var(--display-ws); }
 .state p { max-width: 52ch; margin: 0; font-size: var(--fs-ui); text-wrap: pretty; }

@@ -1,4 +1,4 @@
-import { BadgeCheck, Bookmark, ChevronDown, Plus, RefreshCw } from "lucide-react";
+import { BadgeCheck, ChevronDown, Plus, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { formatDuration } from "@gt/core";
@@ -28,6 +28,7 @@ import { useOpenGame, type RootSearch } from "../router.tsx";
 import "../styles/backlog.css";
 import "../styles/wishlist.css";
 import { PlatformLabel, platformFacet } from "../components/platforms/PlatformIcon.tsx";
+import { EmptyArt } from "../components/icons/EmptyArt.tsx";
 
 const dash = <span className="dash">—</span>;
 const getRowId = (r: WishlistItem) => r.id;
@@ -318,7 +319,7 @@ export function WishlistPage() {
   const loading = wl.isLoading;
   const emptyList = (
     <EmptyState
-      icon={Bookmark}
+      art={<EmptyArt name="wishlist" />}
       title="Your wishlist is empty"
       action={
         <button type="button" className="btn primary" onClick={() => inputRef.current?.focus()}>

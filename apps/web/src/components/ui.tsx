@@ -126,9 +126,10 @@ export function Kbd({ children }: { children: ReactNode }) {
 }
 
 /** Compact empty panel: optional icon, one title, one line of help, one action. `row` makes it a single 64px inline row. */
-export function EmptyState({ title, children, action, icon, row }: { title: string; children?: ReactNode; action?: ReactNode; icon?: LucideIcon; row?: boolean }) {
+export function EmptyState({ title, children, action, icon, art, row }: { title: string; children?: ReactNode; action?: ReactNode; icon?: LucideIcon; art?: ReactNode; row?: boolean }) {
   return (
     <div className={`state${row ? " row" : ""}`}>
+      {art}
       {icon ? (
         <span className="st-ico">
           <Icon icon={icon} size={18} />
