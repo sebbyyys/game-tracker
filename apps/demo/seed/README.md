@@ -2,7 +2,7 @@
 
 `demo-seed.json` is invented demo data: real, well-known game titles with made-up personal
 progress, scores, notes, prices and dates (fixed, anchored to 2026-12-15). Nothing in it comes from
-a real user's data.
+a real user's data. Developers, series and critic scores (Metacritic) are the games' real ones.
 
 Contents: 21 owned backlog games, 12 wishlist games (`owned: false`, 2 with 2027 release dates),
 5 now playing, 22 completions of 21 games (over 2025 and 2026; Hades was finished twice, so two runs can be
@@ -30,6 +30,9 @@ keyed by exact game title (the seed schema ignores unknown keys). Every field is
   "releaseDate": "2027-03-12",
   "tags": ["co-op"],
   "genres": ["Action", "Adventure"],
+  "developers": ["Supergiant Games"],
+  "series": ["Hades"],
+  "criticScore": 93,
   "steamPlaytimeMin": 1290,
   "ongoing": true,
   "goingFor": ["Achievement name"],

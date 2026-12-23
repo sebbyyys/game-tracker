@@ -15,44 +15,9 @@
  * then to the source's own order (its relevance ranking).
  */
 
-const ROMAN: Record<string, string> = { ii: "2", iii: "3", iv: "4", v: "5", vi: "6", vii: "7", viii: "8", ix: "9", x: "10" };
+import { EDITION_WORDS } from "@gt/core";
 
-/** Words that only name an edition of the same game. */
-const EDITION_WORDS = new Set([
-  "edition",
-  "deluxe",
-  "complete",
-  "definitive",
-  "ultimate",
-  "gold",
-  "goty",
-  "game",
-  "of",
-  "the",
-  "year",
-  "enhanced",
-  "remastered",
-  "remaster",
-  "directors",
-  "cut",
-  "special",
-  "standard",
-  "anniversary",
-  "hd",
-  "digital",
-  "launch",
-  // Re-release names Steam lists the game under ("BioShock Infinite: Legacy Edition", "Bully: Scholarship
-  // Edition", "Catherine Classic", "Disco Elysium - The Final Cut", "Final Fantasy XV Windows Edition",
-  // "Just Cause 4 Reloaded", "Killer is Dead - Nightmare Edition").
-  "legacy",
-  "scholarship",
-  "classic",
-  "final",
-  "windows",
-  "pc",
-  "reloaded",
-  "nightmare",
-]);
+const ROMAN: Record<string, string> = { ii: "2", iii: "3", iv: "4", v: "5", vi: "6", vii: "7", viii: "8", ix: "9", x: "10" };
 
 /** Lowercase ASCII words: diacritics, ™®©, apostrophes and punctuation removed; roman numerals II–X as digits. */
 export function normalizeTitle(s: string): string {

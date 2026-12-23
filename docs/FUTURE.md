@@ -26,10 +26,6 @@ Ideas parked for later. Sizes: S (under an hour), M (a few hours), L (a day or m
 ## Wishlist
 - Calendar feed (ICS): wishlist launch days in your own calendar app, behind a private link (M)
 
-## Game drawer
-- Related games: same series or developer, what's in the backlog or wishlist (M)
-- Critic score from IGDB beside your own (S)
-
 ## Look and feel
 - Now playing tinted by each game's own art in Classic and Midnight; Lamplight and Handheld already do it (M)
 - Counts beside each filter choice, and "Clear filters" on every empty result (S)

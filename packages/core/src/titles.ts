@@ -17,3 +17,40 @@ export function similarTitleKey(title: string): string {
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
 }
+
+/** Words that only name an edition of the same game. */
+export const EDITION_WORDS: ReadonlySet<string> = new Set([
+  "edition",
+  "deluxe",
+  "complete",
+  "definitive",
+  "ultimate",
+  "gold",
+  "goty",
+  "game",
+  "of",
+  "the",
+  "year",
+  "enhanced",
+  "remastered",
+  "remaster",
+  "directors",
+  "cut",
+  "special",
+  "standard",
+  "anniversary",
+  "hd",
+  "digital",
+  "launch",
+  // Re-release names Steam lists the game under ("BioShock Infinite: Legacy Edition", "Bully: Scholarship
+  // Edition", "Catherine Classic", "Disco Elysium - The Final Cut", "Final Fantasy XV Windows Edition",
+  // "Just Cause 4 Reloaded", "Killer is Dead - Nightmare Edition").
+  "legacy",
+  "scholarship",
+  "classic",
+  "final",
+  "windows",
+  "pc",
+  "reloaded",
+  "nightmare",
+]);

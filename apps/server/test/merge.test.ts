@@ -105,6 +105,25 @@ describe("merge games", () => {
     expect(await dump(db)).toEqual(before);
   });
 
+  it("fills developers, series and the critic score from the dropped game, keeping what it has, and undoes", async () => {
+    const db = await fresh();
+    const make = async (values: Partial<typeof schema.games.$inferInsert>) => {
+      const { result } = await createGame(db, { title: "Zz twice" }, "ui");
+      await db.update(schema.games).set(values).where(eq(schema.games.id, result.id));
+      return result.id;
+    };
+    const keep = await make({ developers: [], series: ["Zz Kept"] });
+    const drop = await make({ developers: ["Zz Studio"], series: ["Zz Other"], criticScore: 82, criticSource: "igdb" });
+    const before = await dump(db);
+    const { result, activityId } = await mergeGames(db, keep, drop, "ui");
+    expect(result.game).toMatchObject({ developers: ["Zz Studio"], series: ["Zz Kept"], criticScore: 82, criticSource: "igdb" });
+    await undo(db, activityId, "ui");
+    expect(await dump(db)).toEqual(before);
+    // A score of its own stays, with its source.
+    const own = await make({ criticScore: 90, criticSource: "metacritic" });
+    expect((await mergeGames(db, own, drop, "ui")).result.game).toMatchObject({ criticScore: 90, criticSource: "metacritic" });
+  });
+
   it("moves a completed game's history and takes the further-along status", async () => {
     const db = await fresh();
     const { result: keep } = await createGame(db, { title: "Celeste" }, "ui");

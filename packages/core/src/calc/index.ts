@@ -23,3 +23,4 @@ export * from "./forecast.ts";
 export * from "./data-check.ts";
 export * from "./insights.ts";
 export * from "./genres.ts";
+export * from "./related.ts";

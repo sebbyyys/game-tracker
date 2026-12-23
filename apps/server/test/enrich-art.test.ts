@@ -284,11 +284,15 @@ describe("DLC base art and SteamGridDB", () => {
     await t.enricher!.drain();
     const app = (await game(g.id)).steamAppId!;
     const row = async () => (await t.db.select().from(games).where(eq(games.id, g.id)))[0]!;
-    const said = { genres: ["Racing"], steamExtrasCheckedAt: new Date("2026-01-01T00:00:00Z") };
+    const said = { genres: ["Racing"], developers: ["Zz Studio"], series: ["Zz Saga"], criticScore: 92, criticSource: "metacritic" as const, steamExtrasCheckedAt: new Date("2026-01-01T00:00:00Z") };
     await t.db.update(games).set(said).where(eq(games.id, g.id));
     await t.enricher!.refetch(g.id, { steamAppId: app });
     expect(await row()).toMatchObject(said);
     await t.enricher!.refetch(g.id, { steamAppId: app + 1 });
-    expect(await row()).toMatchObject({ genres: null, steamExtrasCheckedAt: null });
+    expect(await row()).toMatchObject({ genres: null, developers: null, series: null, criticScore: null, criticSource: null, steamExtrasCheckedAt: null });
+    // IGDB's score is not the store page's, so it stays.
+    await t.db.update(games).set({ criticScore: 75, criticSource: "igdb" }).where(eq(games.id, g.id));
+    await t.enricher!.refetch(g.id, { steamAppId: app + 2 });
+    expect(await row()).toMatchObject({ criticScore: 75, criticSource: "igdb" });
   });
 });

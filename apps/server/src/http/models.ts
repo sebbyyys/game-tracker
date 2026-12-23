@@ -4,6 +4,7 @@ import {
   ACHIEVEMENT_TYPES,
   ART_KINDS,
   ART_STATUSES,
+  CRITIC_SOURCES,
   GAME_TYPES,
   LOOKUP_STATUSES,
   ORIGINS,
@@ -35,6 +36,16 @@ export const GameModel = z
       .array(z.string())
       .nullable()
       .openapi({ description: "Every genre the store lists (Steam, else IGDB), filled by the details lookup and not accepted in create or update; genre is the one you can edit. null: never looked up; []: looked up, none listed.", example: ["Action", "Adventure", "RPG"] }),
+    developers: z
+      .array(z.string())
+      .nullable()
+      .openapi({ description: "Who made it (Steam, else IGDB), filled by the details lookup and not accepted in create or update. null: never looked up; []: looked up, none listed.", example: ["FromSoftware"] }),
+    series: z
+      .array(z.string())
+      .nullable()
+      .openapi({ description: "Series and franchise names from IGDB, filled by the details lookup (needs the IGDB keys). null: never looked up; []: looked up, none.", example: ["Dark Souls"] }),
+    criticScore: z.number().int().min(0).max(100).nullable().openapi({ description: "Critics' score out of 100 (Metacritic as Steam shows it, else IGDB's from at least 3 critic reviews); null: none known. Information only: nothing is worked out from it." }),
+    criticSource: z.enum(CRITIC_SOURCES).nullable().openapi({ description: "Where criticScore came from; null when there is no score." }),
     owned: z.boolean(),
     playedBefore: z.boolean(),
     priority: z.enum(PRIORITIES).nullable(),
@@ -83,13 +94,13 @@ export const GameModel = z
   .openapi("Game");
 
 /** What the UI tables read. Views are UI-only; the full Game (notes, links, genre...) comes from /api/games and /api/games/{id}. */
-export const VIEW_GAME_OMIT = { genre: true, genres: true, notes: true, backloggdUrl: true, hltbUrl: true, hltbExtraMin: true, origin: true, addedOn: true } as const;
+export const VIEW_GAME_OMIT = { genre: true, genres: true, developers: true, series: true, criticScore: true, criticSource: true, notes: true, backloggdUrl: true, hltbUrl: true, hltbExtraMin: true, origin: true, addedOn: true } as const;
 export const ViewGameModel = GameModel.omit(VIEW_GAME_OMIT).openapi("ViewGame", {
-  description: "A game as the table views carry it: the Game fields minus genre, genres, notes, links, HLTB main + extra, origin and added date.",
+  description: "A game as the table views carry it: the Game fields minus genre, genres, developers, series, critic score, notes, links, HLTB main + extra, origin and added date.",
 });
 /** Drop the fields a table view never shows (the web app asks /api/games/{id} for the rest). */
 export function viewGame<G extends object>(g: G) {
-  const { genre: _a, genres: _h, notes: _b, backloggdUrl: _c, hltbUrl: _d, hltbExtraMin: _e, origin: _f, addedOn: _g, ...rest } = g as G & Record<string, unknown>;
+  const { genre: _a, genres: _h, developers: _i, series: _j, criticScore: _k, criticSource: _l, notes: _b, backloggdUrl: _c, hltbUrl: _d, hltbExtraMin: _e, origin: _f, addedOn: _g, ...rest } = g as G & Record<string, unknown>;
   return rest as Omit<G, keyof typeof VIEW_GAME_OMIT>;
 }
 

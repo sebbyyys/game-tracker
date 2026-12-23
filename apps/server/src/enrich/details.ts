@@ -4,16 +4,16 @@
  *
  * Rules:
  *  - only empty fields are filled; a value you (or the sheet) set is never overwritten;
- *  - server-kept copies of what a store says (the Steam extras, and every genre it lists) are written quietly and
- *    refreshed: they are not edits, so no activity and no undo;
+ *  - server-kept copies of what a store says (the Steam extras, every genre it lists, developers, series and the
+ *    critics' score) are written quietly and refreshed: they are not edits, so no activity and no undo;
  *  - sources in order: IGDB (only with IGDB keys; by id, by Steam app, else a careful title match), then the Steam store
  *    appdetails API (keyless, only for games with a Steam app). HowLongToBeat is never contacted;
  *  - a game that changed gets one undoable activity ("details.fill"); the lookup time itself is not an activity;
  *  - transient trouble (429, 5xx, timeouts) stops the run and leaves that game's lookup time untouched.
  * It is kicked after changes and by the art lookup, and in turn kicks the Linux compatibility lookup (see pace.ts).
  */
-import { and, desc, eq, isNull, sql } from "drizzle-orm";
-import { todayIn, WEAK_GENRES, type Game } from "@gt/core";
+import { and, desc, eq, isNull, notInArray, sql } from "drizzle-orm";
+import { todayIn, WEAK_GENRES, type CriticSource, type Game } from "@gt/core";
 import { record, restoreOp, type ActivitySource, type UndoOp } from "../activity.ts";
 import type { Db, Tx } from "../db/client.ts";
 import { toGame } from "../db/mappers.ts";
@@ -52,6 +52,16 @@ export interface Found {
   steam?: SteamExtras;
   /** Steam answered but has no data for the app: counts as checked. */
   steamGone?: boolean;
+  /** Each source's developers, present when it answered about the game (empty: it lists none). */
+  steamDevelopers?: string[];
+  igdbDevelopers?: string[];
+  /** IGDB's series and franchises, present when it answered about the game. */
+  series?: string[];
+  /** IGDB lists no such game. */
+  noIgdbMatch?: boolean;
+  /** Each source's critic score, present when it answered about the game (null: it has none). */
+  metacritic?: number | null;
+  igdbScore?: number | null;
 }
 
 interface SteamData {
@@ -59,6 +69,8 @@ interface SteamData {
   release_date?: { coming_soon?: boolean; date?: string };
   genres?: { id?: string | number; description?: string }[];
   categories?: { id?: number | string; description?: string }[];
+  developers?: string[];
+  metacritic?: { score?: number };
 }
 
 /** What Steam's appdetails says about early access, a vague release date and online play. */
@@ -202,6 +214,43 @@ export function genreList(names: string[]): string[] {
   return [...out.values()].slice(0, 20);
 }
 
+/** A source's list of names: trimmed, blanks and repeats (ignoring case) dropped, at most 10 names of 100 characters. */
+export function nameList(names: unknown): string[] {
+  const out = new Map<string, string>();
+  for (const n of Array.isArray(names) ? names : []) {
+    const name = typeof n === "string" ? n.trim().slice(0, 100).trim() : "";
+    if (name && !out.has(name.toLowerCase())) out.set(name.toLowerCase(), name);
+  }
+  return [...out.values()].slice(0, 10);
+}
+
+const metacriticScore = (n: unknown): number | null => (typeof n === "number" && Number.isInteger(n) && n >= 0 && n <= 100 ? n : null);
+
+/**
+ * The developers, series and critic score to keep, given what each source answered (pure; `row` is the current state).
+ * Steam wins over IGDB; a source that was not asked, or did not answer, changes nothing of what it may have said.
+ */
+export function planFacts(row: typeof games.$inferSelect, f: Found): Partial<typeof games.$inferInsert> {
+  const c: Partial<typeof games.$inferInsert> = {};
+  const { steamDevelopers: steam, igdbDevelopers: igdb } = f;
+  // IGDB's never replaces what a Steam game already holds unless Steam has just answered that it lists none.
+  if (steam?.length) c.developers = steam;
+  else if (igdb?.length && (steam || row.steamAppId == null || !row.developers?.length)) c.developers = igdb;
+  else if (igdb && (steam || row.steamAppId == null)) c.developers = [];
+  else if (row.developers == null && (steam || f.steamGone)) c.developers = [];
+
+  if (f.series) c.series = f.series;
+  else if (f.noIgdbMatch && row.series == null) c.series = [];
+
+  const score = (criticScore: number | null, source: CriticSource | null) => Object.assign(c, { criticScore, criticSource: source });
+  // Without a fresh Steam answer a Metacritic score stays: IGDB's does not replace it.
+  const keepsMetacritic = f.metacritic === undefined && row.criticSource === "metacritic";
+  if (f.metacritic != null) score(f.metacritic, "metacritic");
+  else if (!keepsMetacritic && f.igdbScore != null) score(f.igdbScore, "igdb");
+  else if (!keepsMetacritic && (f.igdbScore === null || (f.metacritic === null && row.criticSource === "metacritic"))) score(null, null);
+  return c;
+}
+
 /** One short genre name from a source's list: the first real genre, else the first one. */
 export function primaryGenre(names: string[]): string | null {
   const clean = names.map((n) => n.trim()).filter(Boolean);
@@ -265,6 +314,8 @@ export class DetailsFiller {
   private db: Db;
   private igdb: IgdbClient | null;
   private igdbBroken = false;
+  /** Games IGDB failed on (not busy, not the keys): not due for their series again until a restart. */
+  private igdbFailed = new Set<number>();
   private http: HttpClient;
   private opts: DetailsOptions;
   private pace: Pace;
@@ -289,6 +340,7 @@ export class DetailsFiller {
   setIgdb(client: IgdbClient | null) {
     this.igdb = client;
     this.igdbBroken = false;
+    this.igdbFailed.clear();
   }
 
   private now(): Date {
@@ -319,7 +371,7 @@ export class DetailsFiller {
   }
 
   private needsIgdb(g: typeof games.$inferSelect): boolean {
-    return g.releaseYear == null || g.releaseDate == null || blank(g.genre) || g.igdbId == null || (g.steamAppId == null && !g.notOnSteam) || g.hltbMainMin == null || g.hltbExtraMin == null || g.hltb100Min == null;
+    return g.series == null || g.releaseYear == null || g.releaseDate == null || blank(g.genre) || g.igdbId == null || (g.steamAppId == null && !g.notOnSteam) || g.hltbMainMin == null || g.hltbExtraMin == null || g.hltb100Min == null;
   }
 
   private async fromIgdb(game: typeof games.$inferSelect, f: Found): Promise<void> {
@@ -329,15 +381,20 @@ export class DetailsFiller {
       let id = game.igdbId;
       if (id == null && game.steamAppId != null) id = await igdb.idForSteamApp(game.steamAppId);
       if (id == null) id = await this.matchByTitle(igdb, game);
-      if (id == null) return;
-      const g: IgdbRichGame | null = await igdb.richById(id);
-      if (!g) return;
+      const g: IgdbRichGame | null = id == null ? null : await igdb.richById(id);
+      if (id == null || !g) {
+        f.noIgdbMatch = true;
+        return;
+      }
       f.igdbId = g.igdbId;
       if (g.year != null) f.releaseYear = g.year;
       if (g.releaseDate) f.releaseDate = g.releaseDate;
       const genre = primaryGenre(g.genres);
       if (genre) f.genre = genre;
       f.genres = genreList(g.genres);
+      f.igdbDevelopers = nameList(g.developers);
+      f.series = nameList(g.series);
+      f.igdbScore = g.criticScore;
       if (isDlcType(g.gameType)) f.isDlc = true;
       if (g.steamAppId != null) f.steamAppId = g.steamAppId;
       if (game.hltbMainMin == null || game.hltbExtraMin == null || game.hltb100Min == null) {
@@ -353,6 +410,7 @@ export class DetailsFiller {
         return;
       }
       if (isTransient(e)) throw e;
+      this.igdbFailed.add(game.id);
       this.opts.log?.(`Game details: IGDB lookup failed for ${game.title}: ${(e as Error).message}`);
     }
   }
@@ -375,8 +433,9 @@ export class DetailsFiller {
     const stillGenre = blank(game.genre) && f.genre == null;
     // Early access, release note and the ongoing hint: read once for every Steam game, then kept fresh while unreleased.
     const extrasDue = game.steamExtrasCheckedAt == null || this.unreleased(game, f);
-    const genresDue = game.genres == null;
-    if (!stillYear && !stillDate && !stillGenre && !extrasDue && !genresDue) return;
+    // Genres and developers: read once (the critics' score comes with the same answer).
+    const listsDue = game.genres == null || game.developers == null;
+    if (!stillYear && !stillDate && !stillGenre && !extrasDue && !listsDue) return;
     try {
       const res = await this.http.get(`https://store.steampowered.com/api/appdetails?appids=${appId}&cc=GB&l=english`, "application/json");
       if (res.status === 403 || res.status >= 500) throw new TransientError(`store.steampowered.com answered ${res.status}.`);
@@ -402,6 +461,8 @@ export class DetailsFiller {
       if (genre) f.genre ??= genre;
       const all = genreList(names);
       if (all.length) f.genres = all; // over IGDB's
+      f.steamDevelopers = nameList(d.developers);
+      f.metacritic = metacriticScore(d.metacritic?.score);
       if (d.type === "dlc") f.isDlc = true;
     } catch (e) {
       if (isTransient(e)) throw e;
@@ -464,6 +525,7 @@ export class DetailsFiller {
       // and a Steam game only counts as "none listed" once Steam itself has answered.
       if (f.genres?.length && (f.steam || row.steamAppId == null || !row.genres?.length)) quiet.genres = f.genres;
       else if (row.genres == null && (f.steam || f.steamGone || (f.genres && row.steamAppId == null))) quiet.genres = [];
+      Object.assign(quiet, planFacts(row, f));
       const undo: UndoOp[] = [];
       let activityId: number | null = null;
       if (filled.length > 0) {
@@ -499,6 +561,8 @@ export class DetailsFiller {
     const year = Number(today.slice(0, 4));
     const missing = sql`(${games.releaseYear} is null or ${games.genre} is null or btrim(${games.genre}) = '' or ${games.hltbMainMin} is null)`;
     const unreleased = sql`((${games.releaseYear} is null and ${games.releaseDate} is null) or ${games.releaseDate} > ${today}::date or ${games.releaseYear} > ${year})`;
+    // Series come from IGDB only, so they are waited for only while it is set up and its keys work.
+    const noSeries = this.igdb && !this.igdbBroken ? sql` or ${and(isNull(games.series), notInArray(games.id, [...this.igdbFailed]))}` : sql``;
     const rows = await this.db
       .select({ id: games.id })
       .from(games)
@@ -509,7 +573,7 @@ export class DetailsFiller {
             or (${missing} and ${games.detailsCheckedAt} < ${weekAgo})
             or (${missing} and ${games.enrichedAt} is not null and ${games.detailsCheckedAt} < ${games.enrichedAt})
             or (${unreleased} and ${games.detailsCheckedAt} < ${dayAgo})
-            or (${games.steamAppId} is not null and (${games.steamExtrasCheckedAt} is null or ${games.genres} is null)))`,
+            or (${games.steamAppId} is not null and (${games.steamExtrasCheckedAt} is null or ${games.genres} is null or ${games.developers} is null))${noSeries})`,
         ),
       )
       .orderBy(sql`${games.detailsCheckedAt} asc nulls first`, desc(games.id)) // the newest game first, so one you just added does not wait behind an import

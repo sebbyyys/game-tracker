@@ -9,7 +9,7 @@ const game = (over: Partial<Game> = {}): Game => ({
   hltbMainMin: 600, hltbExtraMin: null, hltb100Min: null, addedOn: "2026-01-01", notes: null, backloggdUrl: null, hltbUrl: null, status: "backlog", origin: "backlog",
   steamAppId: null, artStatus: null, artVersion: 0, artKinds: [], tags: [], trackAchievements: null, achievementsSyncedAt: null, igdbId: null, releaseDate: null,
   detailsCheckedAt: null, steamPlaytimeMin: null, steamLastPlayedOn: null, detailsSkip: [], steamPlaytimeSyncedAt: null, priceTargetMinor: null, protondbTier: null,
-  deckStatus: null, compatCheckedAt: null, ongoing: false, ongoingHint: null, ongoingReviewed: false, earlyAccess: null, releaseNote: null, genres: null, ...over,
+  deckStatus: null, compatCheckedAt: null, ongoing: false, ongoingHint: null, ongoingReviewed: false, earlyAccess: null, releaseNote: null, genres: null, developers: null, series: null, criticScore: null, criticSource: null, ...over,
 });
 const pt = (over: Partial<Playthrough> = {}): Playthrough => ({
   id: 1, gameId: 1, active: false, target: "Main", startedOn: "2026-01-01", onHold: false, clockStartMin: 0, playedMin: 0, currentArea: null, lastPlayedOn: null, notes: null,
