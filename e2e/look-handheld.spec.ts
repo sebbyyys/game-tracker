@@ -1,5 +1,6 @@
 /** The Handheld look: its own views (screens, shelf, cartridge wall), keyboard, no sideways scroll and words over art. */
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { setProgress } from "./progress-helpers.ts";
 
 test.use({ viewport: { width: 1440, height: 900 }, serviceWorkers: "block" });
 
@@ -182,6 +183,8 @@ for (const width of [1440, 390]) {
   test(`words on a screen stay readable over a white cover at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     const game = await onTheGo(page, "White cover");
+    // The pace line is only there with progress on.
+    await setProgress(page, true);
     await page.setContent('<body style="margin:0;background:#fff"></body>');
     const white = await page.screenshot({ clip: { x: 0, y: 0, width: Math.min(width, 960), height: 310 } });
     const art = await page.request.post(`api/games/${game.id}/art/custom`, { headers: HEADERS, multipart: { file: { name: "white.png", mimeType: "image/png", buffer: white } } });
