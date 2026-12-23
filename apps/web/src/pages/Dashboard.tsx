@@ -21,7 +21,7 @@ import { PANEL_BY_ID } from "../components/dashboard/panels.ts";
 import { Menu, MenuOpt } from "../components/Menu.tsx";
 import { SessionsPanel } from "../components/sessions/SessionsPanel.tsx";
 import { BigDuration, DotLabel, ErrorState, Icon, PageHead, Panel, Skel, Skeleton, Stars, Warn } from "../components/ui.tsx";
-import { idlePanels, neverFinished } from "../lib/firstDay.ts";
+import { idlePanels, noPaceYet } from "../lib/firstDay.ts";
 import { useCounts, usePlaying, useSettings, useStats, useSetup } from "../lib/queries.ts";
 import { usePhone } from "../lib/use-media.ts";
 import { dashboardClear, sentence } from "../lib/forecast.ts";
@@ -409,6 +409,7 @@ function LowerSkeleton() {
 
 function GoalPanel({ stats, year, zones }: { stats: Dashboard | undefined; year: number; /** Lamplight's goal bars, drawn instead of the yearly bar and the other goals' rows. */ zones?: ReactNode }) {
   const first = useFirstVisit("goal");
+  const setup = useSetup().data?.setup;
   const [view, setView] = useState<"chart" | "table">("chart");
   const [toggled, setToggled] = useState(false);
   const settings = useSettings().data;
@@ -483,7 +484,7 @@ function GoalPanel({ stats, year, zones }: { stats: Dashboard | undefined; year:
       )}
       <div className="pace">
         <span>On pace for <b>{Math.round(tiles.onPaceFor.value)}</b>, about {tiles.onPaceFor.gamesPerMonth.toFixed(1)} a month</span>
-        {behind > 0 && !neverFinished(tiles) ? <Warn>{behind} behind the pace for {goal.goal}</Warn> : null}
+        {behind > 0 && !noPaceYet(tiles, setup) ? <Warn>{behind} behind the pace for {goal.goal}</Warn> : null}
       </div>
       {zones ? null : <ExtraGoalRows rows={stats.extraGoals ?? []} />}
       <div className="gsub">

@@ -3,14 +3,14 @@ import { useMemo, useState } from "react";
 import { addDays, formatDuration, pluralize, weekSummary, yearOf, SOURCE_LABEL, type ExtraGoal } from "@gt/core";
 import { shortDate } from "../../../lib/dates.ts";
 import { sessionsFrom } from "../../../lib/prefetch.ts";
-import { useAchievements, useGameIndex, useSessions, useSettings, useStats } from "../../../lib/queries.ts";
+import { useAchievements, useGameIndex, useSessions, useSettings, useSetup, useStats } from "../../../lib/queries.ts";
 import { usePhone } from "../../../lib/use-media.ts";
 import { useGameDrawer } from "../../../router.tsx";
 import { GoalEditor } from "../../dashboard/ExtraGoals.tsx";
 import { buildRhythm } from "../../dashboard/rhythm.ts";
 import { ErrorState, Icon, Skel } from "../../ui.tsx";
 import { expectedSoFar, goalWord, goalZones, GOAL_WORDS, lastSevenDays } from "./lib.ts";
-import { neverFinished } from "../../../lib/firstDay.ts";
+import { noPaceYet } from "../../../lib/firstDay.ts";
 
 /* Goals, the last seven days and the tape of the last weeks. */
 
@@ -64,13 +64,14 @@ const GOAL_UNITS: Record<ExtraGoal["kind"], { unit: string; period: "week" | "mo
 
 export function Goals() {
   const stats = useStats();
+  const setup = useSetup().data?.setup;
   const settings = useSettings().data;
   if (stats.isError) return <ErrorState error={stats.error} retry={() => void stats.refetch()} />;
   if (!stats.data) return <section className="hh-sec" aria-busy="true"><div className="hh-head"><h2>Goals</h2></div><Skel h={180} r={12} /></section>;
   const { goal, statsYear, today, tiles, completionsByMonth: cbm, extraGoals = [] } = stats.data;
   const past = statsYear < yearOf(today);
-  // Before the first finished game ever there is no pace to be behind.
-  const fresh = neverFinished(tiles);
+  // Nothing finished yet, or no goal of your own: there is no pace to be behind.
+  const fresh = noPaceYet(tiles, setup);
   const expected = past || fresh ? null : goal.expectedByToday;
   const rows: GoalRowData[] = [{
     id: "year",

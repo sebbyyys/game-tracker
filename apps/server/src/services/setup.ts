@@ -124,6 +124,8 @@ async function changedByHand(db: Db, ids: number[]): Promise<Set<number>> {
 export async function setupView(db: Db, steam: boolean): Promise<SetupView | null> {
   const record = await readSetup(db);
   if (!record) return null;
+  // Hidden for good: nothing left to work out.
+  if (record.hidden) return { hidden: true, steps: [], examples: [], exampleLookupIds: [] };
   const refs = new Map(record.games.map((g) => [g.id, g]));
 
   const exampleIds = record.games.map((g) => g.id);
@@ -149,7 +151,7 @@ export async function setupView(db: Db, steam: boolean): Promise<SetupView | nul
   if (present.length) steps.push({ id: "examples", done: false, optional: false });
 
   return {
-    hidden: record.hidden,
+    hidden: false,
     steps,
     examples: present.map((g) => ({ id: g.id, title: g.title, changed: print.get(g.id) !== refs.get(g.id)!.print || touched.has(g.id) })),
     exampleLookupIds: lookups.filter((l) => same(l, lookupRefs.get(l.id)!)).map((l) => l.id),

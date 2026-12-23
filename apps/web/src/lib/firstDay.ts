@@ -10,6 +10,10 @@ export const startTicked = (examples: SetupView["examples"]) => examples.filter(
 /** No finished game at all, ever: nothing to be behind with yet. */
 export const neverFinished = (t: Dashboard["tiles"]) => t.completedAllTime.value === 0 && t.completedAllTime.completions === 0;
 
+/** No verdict on the yearly goal: nothing finished yet, or a new install whose goal is still the one it came with. */
+export const noPaceYet = (t: Dashboard["tiles"], setup: SetupView | null | undefined) =>
+  neverFinished(t) || (!!setup && !setup.hidden && setup.steps.some((s) => s.id === "goal" && !s.done));
+
 /** Nothing in the backlog to pick from (wishlist games can't be started, so they don't count). */
 export const nothingToPick = (c: Counts) => c.backlog - c.wishlist <= 0;
 

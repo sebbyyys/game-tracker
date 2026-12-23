@@ -3,7 +3,7 @@ import { ArrowDown, ArrowUp, Check, Minus } from "lucide-react";
 import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
 import { addDays, formatDuration, pluralize, SOURCE_LABEL, weekStartOf, weekSummary, type ExtraGoal } from "@gt/core";
 import { sessionsFrom } from "../../../lib/prefetch.ts";
-import { useAchievements, useGameIndex, useSessions, useSettings, useStats } from "../../../lib/queries.ts";
+import { useAchievements, useGameIndex, useSessions, useSettings, useSetup, useStats } from "../../../lib/queries.ts";
 import type { Dashboard } from "../../../lib/types.ts";
 import { useGameDrawer } from "../../../router.tsx";
 import { agoWords } from "../../dashboard/rhythm.ts";
@@ -11,7 +11,7 @@ import { GameArt, type ArtGame } from "../../GameArt.tsx";
 import { Icon, Skeleton } from "../../ui.tsx";
 import { elapsed, eveningFrom, eveningsText, usualEvening, zones, type ZoneState } from "./lampData.ts";
 import { useSleeveTint } from "./tint.ts";
-import { neverFinished } from "../../../lib/firstDay.ts";
+import { noPaceYet } from "../../../lib/firstDay.ts";
 
 const day = (iso: string, opts: Intl.DateTimeFormatOptions = { day: "numeric", month: "short" }) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { ...opts, timeZone: "UTC" });
 
@@ -70,8 +70,9 @@ const UNIT_GOAL: Record<ExtraGoal["kind"], { period: "week" | "month"; hours: bo
 export function GoalZones({ stats }: { stats: Dashboard }) {
   const { goal, statsYear, today } = stats;
   const weekday = day(today, { weekday: "long" });
-  // Before the first finished game ever there is no pace to be behind.
-  const fresh = neverFinished(stats.tiles);
+  const setup = useSetup().data?.setup;
+  // Nothing finished yet, or no goal of your own: there is no pace to be behind.
+  const fresh = noPaceYet(stats.tiles, setup);
   const expected = fresh ? 0 : (goal.expectedByToday ?? 0);
   return (
     <div className="ll-goals">

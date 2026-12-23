@@ -149,6 +149,7 @@ describe("GET /api/setup", () => {
     expect(((await r.json()) as { setup: Setup }).setup.hidden).toBe(true);
     await patch(t, {});
     expect((await setup(t))!.hidden).toBe(true);
+    expect((await setup(t))!.steps).toEqual([]);
     expect((await patch(t, { hidden: false })).status).toBe(400);
     await t.close();
   });
