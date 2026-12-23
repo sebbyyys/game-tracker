@@ -1,7 +1,7 @@
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useMemo, useState, type ComponentType, type ReactNode } from "react";
-import { daysBetween, formatDuration, formatPercent, genreSentence, timelineWindow, type BacklogAge, type DashboardCharts, type GenreSpread, type LookBackRow } from "@gt/core";
+import { daysBetween, formatDuration, formatPercent, genreSentence, releaseAgeSentence, timelineWindow, type BacklogAge, type DashboardCharts, type GenreSpread, type LookBackRow, type ReleaseAgeSplit } from "@gt/core";
 import { api } from "../../lib/api.ts";
 import { GroupedBars, HBarList, Heatmap, Timeline, timelineSummary, TIMELINE_STATES, type BarGroup, type HeatDay } from "../charts/index.ts";
 import { Select } from "../Select.tsx";
@@ -572,6 +572,38 @@ function GenresBody({ spread }: { spread: GenreSpread }) {
   );
 }
 
+/* ── New or older games ── */
+
+function ReleaseAgePanel() {
+  return (
+    <WithData q={useInsights()} title="New or older games">
+      {(d) => <ReleaseAgeBody split={d.releaseAge} />}
+    </WithData>
+  );
+}
+
+function ReleaseAgeBody({ split }: { split: ReleaseAgeSplit }) {
+  const { year, total, groups } = split;
+  const share = (minutes: number) => formatPercent(minutes / total);
+  return (
+    <ChartCard
+      title="New or older games"
+      sub={releaseAgeSentence(split) ?? undefined}
+      empty={total ? undefined : `No play time logged in ${year} yet.`}
+      note={`How old each game was in ${year}, by the play time you logged that year.`}
+      chart={
+        <div className="release-bars">
+          <HBarList
+            headers={["Time", "Share"]}
+            rows={groups.map((g) => ({ key: g.id, label: g.label, value: g.minutes, color: "var(--h-play)", cells: [formatDuration(g.minutes), share(g.minutes)], tip: <><b>{g.label}</b><br />{formatDuration(g.minutes)}, {share(g.minutes)}</> }))}
+          />
+        </div>
+      }
+      table={<Table head={["Age", "Time", "Share"]} rows={groups.map((g) => [g.label, formatDuration(g.minutes), share(g.minutes)])} />}
+    />
+  );
+}
+
 /** Panel id (see panels.ts) to its component. */
 export const CHART_PANELS: Record<string, ComponentType> = {
   heatmap: PlayCalendarPanel,
@@ -585,4 +617,5 @@ export const CHART_PANELS: Record<string, ComponentType> = {
   onthisday: LookBackPanel,
   backlogage: BacklogAgePanel,
   genres: GenresPanel,
+  releaseage: ReleaseAgePanel,
 };
