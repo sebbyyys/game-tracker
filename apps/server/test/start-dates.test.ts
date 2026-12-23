@@ -103,7 +103,7 @@ describe("on hold", () => {
   it("service patch round-trips", async () => {
     const { result: g } = await createGame(db, { title: "A" }, "ui");
     const { result: s } = await startPlaying(db, g.id, { target: "Main", today }, "ui");
-    const r = await updatePlaythrough(db, s.playthrough!.id, { onHold: true }, "ui");
+    const r = await updatePlaythrough(db, s.playthrough!.id, { onHold: true }, today, "ui");
     expect(r.result.onHold).toBe(true);
     await undo(db, r.activityId, "ui");
   });
@@ -114,7 +114,7 @@ describe("backup", () => {
     const { result: a } = await createGame(db, { title: "A" }, "ui");
     const { result: b } = await createGame(db, { title: "B" }, "ui");
     const { result: s } = await startPlaying(db, a.id, { target: "Main", startedOn: "2026-12-01", today }, "ui");
-    await updatePlaythrough(db, s.playthrough!.id, { onHold: true }, "ui");
+    await updatePlaythrough(db, s.playthrough!.id, { onHold: true }, today, "ui");
     await startPlaying(db, b.id, { target: "Main", startedOn: "2026-11-01", today }, "ui");
     await markComplete(db, b.id, { completedOn: "2026-12-02", today }, "ui");
     const backup = await exportBackup(db);

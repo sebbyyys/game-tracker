@@ -145,6 +145,18 @@ export interface Playthrough {
 
 export type RunResult = (typeof RUN_RESULTS)[number];
 
+export const RUN_NOTE_KINDS = ["note", "area"] as const;
+export type RunNoteKind = (typeof RUN_NOTE_KINDS)[number];
+
+/** A dated entry on a run: your own journal note, or the history of its "Area" box (written by the server). */
+export interface RunNote {
+  id: number;
+  playthroughId: number;
+  notedOn: ISODate;
+  kind: RunNoteKind;
+  text: string;
+}
+
 export interface Completion {
   id: number;
   gameId: number;

@@ -38,7 +38,7 @@ describe("migration 0019", () => {
     const pt = result.playthrough!;
     expect(pt).toMatchObject({ name: null, result: null, endedOn: null, review: null });
     await expect(db.execute(sql`update playthroughs set result = 'finished' where id = ${pt.id}`)).rejects.toThrow();
-    await updatePlaythrough(db, pt.id, { name: "First playthrough", review: "Great", endedOn: today }, "ui");
+    await updatePlaythrough(db, pt.id, { name: "First playthrough", review: "Great", endedOn: today }, today, "ui");
     const d = await getGame(db, g.id);
     expect(d.playthroughs[0]).toMatchObject({ name: "First playthrough", review: "Great", endedOn: today });
   });

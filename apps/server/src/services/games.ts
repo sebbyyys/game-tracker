@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { clearedFields, mergeSkip } from "../db/skip.ts";
-import { editTags, normalizeTags, type Achievement, type Completion, type Game, type GameStatus, type Playthrough } from "@gt/core";
+import { editTags, normalizeTags, type Achievement, type Completion, type Game, type GameStatus, type Playthrough, type RunNote } from "@gt/core";
 import { changedValues, record, restoreOp, type ActivitySource, type Mutation, type UndoOp } from "../activity.ts";
 import type { Db, Tx } from "../db/client.ts";
 import * as schema from "../db/schema.ts";
@@ -13,6 +13,7 @@ import {
   toGame,
   toPlaySession,
   toPlaythrough,
+  toRunNote,
   type BulkGamePatch,
   type GameInput,
   type GamePatch,
@@ -22,11 +23,13 @@ import {
 import { getSettings } from "./settings.ts";
 import { NotFoundError, ValidationError } from "./errors.ts";
 
-const { games, playthroughs, playSessions, completions, achievements } = schema;
+const { games, playthroughs, playSessions, runNotes, completions, achievements } = schema;
 
 export interface PlaythroughDetail extends Playthrough {
   /** Newest first. */
   sessions: PlaySession[];
+  /** Your notes and the Area history, oldest first. */
+  journal: RunNote[];
 }
 
 export interface GameDetail {
@@ -112,6 +115,18 @@ export async function getGame(db: Db | Tx, id: number): Promise<GameDetail> {
         )
         .orderBy(desc(playSessions.playedOn), desc(playSessions.id))
     : [];
+  const notes = pts.length
+    ? await db
+        .select()
+        .from(runNotes)
+        .where(
+          inArray(
+            runNotes.playthroughId,
+            pts.map((p) => p.id),
+          ),
+        )
+        .orderBy(asc(runNotes.notedOn), asc(runNotes.id))
+    : [];
   const comps = await db
     .select()
     .from(completions)
@@ -123,6 +138,7 @@ export async function getGame(db: Db | Tx, id: number): Promise<GameDetail> {
     playthroughs: pts.map((p) => ({
       ...toPlaythrough(p),
       sessions: sessions.filter((s) => s.playthroughId === p.id).map(toPlaySession),
+      journal: notes.filter((n) => n.playthroughId === p.id).map(toRunNote),
     })),
     completions: comps.map(toCompletion),
     achievements: achs.map(toAchievement),
