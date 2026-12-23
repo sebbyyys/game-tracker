@@ -61,7 +61,7 @@ export function PlayingPage() {
   }, [rows?.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const shown = useMemo(() => (rows ? (rows as PlayingItem[]).filter((i) => matchesKind(kind, i.game.ongoing)) : []), [rows, kind]);
-  const sorted = useMemo(() => sortPlaying(shown.map((i) => withSteamPlayed(i, q.data?.today ?? "")), sort), [shown, sort, q.data?.today]);
+  const sorted = useMemo(() => sortPlaying(shown.map((i) => withSteamPlayed(i, q.data?.today ?? "")), sort, showProgress), [shown, sort, showProgress, q.data?.today]);
   const active = useMemo(() => sorted.filter((i) => !i.row.onHold), [sorted]);
   const held = useMemo(() => sorted.filter((i) => i.row.onHold), [sorted]);
   const today = q.data?.today ?? "";

@@ -39,15 +39,16 @@ export function useContinue() {
   const rows = q.data?.rows;
   const today = q.data?.today ?? "";
   const pinned = usePinned();
+  const progress = useShowProgress();
   usePinCleanup(rows?.map((r) => r.game.id));
   const items = useMemo(() => {
     if (!rows) return undefined;
     const withPlayed = (rows as PlayingItem[]).map((i) => withSteamPlayed(i, today));
     const live = withPlayed.filter((i) => !i.row.onHold);
     const main = defaultPick(live.length ? live : withPlayed, pinned);
-    const rest = sortPlaying(withPlayed.filter((i) => i !== main), "recent");
+    const rest = sortPlaying(withPlayed.filter((i) => i !== main), "recent", progress);
     return { main, rest };
-  }, [rows, today, pinned]);
+  }, [rows, today, pinned, progress]);
   return { q, items, today };
 }
 

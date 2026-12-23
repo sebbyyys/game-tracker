@@ -44,7 +44,8 @@ export function usePlaySort(progress: boolean): [PlaySort, (s: PlaySort) => void
 
 const left = (a: PlayingItem) => a.row.hoursLeftMin ?? Number.POSITIVE_INFINITY;
 
-export function sortPlaying(rows: PlayingItem[], sort: PlaySort): PlayingItem[] {
+/** `progress` (the setting): with it off, games last played on the same day fall back to title, not to what is closest to done. */
+export function sortPlaying(rows: PlayingItem[], sort: PlaySort, progress: boolean): PlayingItem[] {
   const out = [...rows];
   const byTitle = (a: PlayingItem, b: PlayingItem) => a.row.title.localeCompare(b.row.title);
   out.sort((a, b) => {
@@ -56,9 +57,9 @@ export function sortPlaying(rows: PlayingItem[], sort: PlaySort): PlayingItem[] 
       case "left":
         return left(a) - left(b) || byTitle(a, b);
       default: {
-        // Most recently played first; never played last, closest to done first.
+        // Most recently played first; never played last. A tie goes to the closest to done (progress on), else by title.
         const la = a.row.lastPlayedOn ?? "", lb = b.row.lastPlayedOn ?? "";
-        return la === lb ? left(a) - left(b) || byTitle(a, b) : la < lb ? 1 : -1;
+        return la === lb ? (progress ? left(a) - left(b) : 0) || byTitle(a, b) : la < lb ? 1 : -1;
       }
     }
   });
@@ -114,8 +115,8 @@ export function lastPlayedGame(items: readonly PlayingItem[], today: string): { 
 }
 
 /** The game the hero shows: the pinned one when it is still on the go, else the most recently played. */
-export function pickHero(items: readonly PlayingItem[], pinned: number | null, today: string): PlayingItem | undefined {
+export function pickHero(items: readonly PlayingItem[], pinned: number | null, today: string, progress: boolean): PlayingItem | undefined {
   const all = items.map((i) => withSteamPlayed(i, today));
   const pin = pinned != null ? all.find((i) => i.row.gameId === pinned) : undefined;
-  return pin ?? sortPlaying(all.filter((i) => !i.row.onHold).length ? all.filter((i) => !i.row.onHold) : all, "recent")[0];
+  return pin ?? sortPlaying(all.filter((i) => !i.row.onHold).length ? all.filter((i) => !i.row.onHold) : all, "recent", progress)[0];
 }

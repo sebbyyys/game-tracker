@@ -104,8 +104,8 @@ function PaletteBody({ onClose, onShortcuts }: { onClose: () => void; onShortcut
   const { run: write } = useRunAction();
   const onTheGo = useMemo(() => {
     const rows = (playing?.rows ?? []) as PlayingItem[];
-    const hero = pickHero(rows, pinned, playing?.today ?? "");
-    const others = sortPlaying(rows.filter((i) => i.row.gameId !== hero?.row.gameId), "recent").sort((a, b) => Number(a.row.onHold) - Number(b.row.onHold));
+    const hero = pickHero(rows, pinned, playing?.today ?? "", progress);
+    const others = sortPlaying(rows.filter((i) => i.row.gameId !== hero?.row.gameId), "recent", progress).sort((a, b) => Number(a.row.onHold) - Number(b.row.onHold));
     return (hero ? [hero, ...others] : others).map((i) => ({
       ...i,
       title: i.row.title,

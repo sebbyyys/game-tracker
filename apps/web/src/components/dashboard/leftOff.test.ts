@@ -44,7 +44,7 @@ describe("switchChoices", () => {
   const item = (gameId: number, lastPlayedOn: string | null, onHold = false) =>
     ({ game: { steamLastPlayedOn: null }, row: { gameId, lastPlayedOn, onHold, title: `G${gameId}`, hoursLeftMin: null } }) as unknown as PlayingItem;
   const rows = [item(1, "2026-12-01"), item(2, "2026-12-20"), item(3, "2026-12-21", true), item(4, null), item(5, "2026-12-10"), item(6, "2026-12-15"), item(7, "2026-11-01")];
-  const ids = (hero?: PlayingItem) => switchChoices(rows, hero, "2026-12-22").map((i) => i.row.gameId);
+  const ids = (hero?: PlayingItem) => switchChoices(rows, hero, "2026-12-22", false).map((i) => i.row.gameId);
   it("lists five, last played first, on hold last", () => expect(ids()).toEqual([2, 6, 5, 1, 7]));
   it("keeps the order when the shown game is one of them", () => expect(ids(rows[0])).toEqual([2, 6, 5, 1, 7]));
   it("always includes the shown game", () => expect(ids(rows[3])).toEqual([2, 6, 5, 1, 4]));

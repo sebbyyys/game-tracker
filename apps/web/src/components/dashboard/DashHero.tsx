@@ -22,7 +22,8 @@ export function DashHero({ today }: { today: string }) {
   const q = usePlaying();
   const pinned = usePinned();
   const day = q.data?.today || today;
-  const item = useMemo(() => (q.data ? pickHero(q.data.rows as PlayingItem[], pinned, day) : undefined), [q.data, pinned, day]);
+  const progress = useShowProgress();
+  const item = useMemo(() => (q.data ? pickHero(q.data.rows as PlayingItem[], pinned, day, progress) : undefined), [q.data, pinned, day, progress]);
   return (
     <section className="pn dh" aria-label="This week and the game on the go" aria-busy={!q.data}>
       {!q.data ? <Skel className="dh-sk" h={250} r={14} /> : item ? <Hero item={item} today={day} /> : (

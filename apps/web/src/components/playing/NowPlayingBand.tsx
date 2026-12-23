@@ -24,7 +24,7 @@ export function NowPlayingBand() {
   }, [rows?.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const showProgress = useShowProgress();
   const [sort] = usePlaySort(showProgress);
-  const sorted = useMemo(() => (rows ? sortPlaying(rows as PlayingItem[], sort) : []), [rows, sort]);
+  const sorted = useMemo(() => (rows ? sortPlaying(rows as PlayingItem[], sort, showProgress) : []), [rows, sort, showProgress]);
   const hint = useMemo(readHint, []).playing;
   return (
     <section className="pband" aria-labelledby="h-np" aria-busy={q.isPending || undefined}>

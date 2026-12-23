@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { showsProgress } from "@gt/core";
 import { usePinned } from "../lib/pin.ts";
 import { usePlaying, useSettings } from "../lib/queries.ts";
 import { CALM_HUE, hueFrom, type RoomHue } from "../lib/room.ts";
@@ -20,9 +21,10 @@ function fadeRoom(hue: RoomHue) {
 /** Lamplight: lights the app from the hero game's cover, on every page. Mounted only in that look. */
 export function RoomLight() {
   const playing = usePlaying().data;
-  const ready = !!useSettings().data; // the pin lives in the settings: wait for it, so the room doesn't change twice
+  const settings = useSettings().data;
+  const ready = !!settings; // the pin lives in the settings: wait for it, so the room doesn't change twice
   const pinned = usePinned();
-  const game = playing && ready ? pickHero(playing.rows as PlayingItem[], pinned, playing.today)?.game : undefined;
+  const game = playing && ready ? pickHero(playing.rows as PlayingItem[], pinned, playing.today, showsProgress(settings))?.game : undefined;
   const loaded = !!playing && ready;
   useEffect(() => {
     if (!loaded) return;
