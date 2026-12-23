@@ -42,6 +42,7 @@ test("a reported key is linked in Settings and its time lands in the game's hist
 
     await page.goto(`playing?game=${id}`);
     await page.getByRole("tab", { name: "Play history" }).click();
+    await page.getByRole("tabpanel").getByRole("button", { name: "Play time", exact: true }).click();
     // Just after midnight the 45 minutes are split over two days, so add up the rows instead of reading one.
     const rows = page.locator(".dw-sessions li").filter({ hasText: "Prism" });
     const shown = async () => (await rows.allInnerTexts()).reduce((sum, t) => { const m = /(\d+)h (\d+)m/.exec(t.replace(/\b20\d\d/g, " ")); return sum + (m ? Number(m[1]) * 60 + Number(m[2]) : 0); }, 0);

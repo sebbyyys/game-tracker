@@ -15,6 +15,7 @@ test("log, edit and delete hand-logged time; undo puts the total back", async ({
     const logDlg = page.getByRole("dialog", { name: "Log time" });
     const editDlg = page.getByRole("dialog", { name: "Edit logged time" });
     await page.getByRole("tab", { name: "Play history" }).click();
+    await page.getByRole("tabpanel").getByRole("button", { name: "Play time", exact: true }).click();
     await page.getByRole("tabpanel").getByRole("button", { name: "Log time", exact: true }).click();
     await logDlg.getByLabel("How long").fill("1h 30m");
     await logDlg.getByRole("button", { name: "Log time", exact: true }).click();

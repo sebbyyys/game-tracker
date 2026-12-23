@@ -282,6 +282,12 @@ export async function mergeGames(db: Db, keepId: number, dropId: number, source:
     const fill: Partial<typeof games.$inferInsert> = {};
     const put = (k: keyof GameRow, v: unknown) => ((fill as Record<string, unknown>)[k] = v);
     for (const f of FILL) if (blank(keep[f]) && !blank(drop[f])) put(f, drop[f]);
+    // Lookup facts: an empty list counts as nothing there, and a score travels with its source.
+    for (const f of ["developers", "series"] as const) if (!keep[f]?.length && drop[f]?.length) put(f, drop[f]);
+    if (keep.criticScore == null && drop.criticScore != null) {
+      put("criticScore", drop.criticScore);
+      put("criticSource", drop.criticSource);
+    }
     if (keep.steamAppId == null && drop.steamAppId != null) {
       for (const f of STEAM_SET) if (f !== "trackAchievements" || keep.trackAchievements == null) put(f, drop[f]);
     }

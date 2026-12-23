@@ -530,7 +530,7 @@ export class Enricher {
         notOnSteam,
         steamAppId,
         // What the old app's store page said does not hold for another one: the details lookup reads it again.
-        ...(steamAppId === row.steamAppId ? {} : { genres: null, steamExtrasCheckedAt: null }),
+        ...(steamAppId === row.steamAppId ? {} : { genres: null, developers: null, series: null, steamExtrasCheckedAt: null, ...(row.criticSource === "metacritic" ? { criticScore: null, criticSource: null } : {}) }),
         artKinds: opts.notOnSteam ? [] : row.artKinds,
       })
       .where(eq(games.id, gameId));

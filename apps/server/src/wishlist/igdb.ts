@@ -195,6 +195,11 @@ export interface IgdbRichGame extends IgdbGame {
   /** IGDB total_rating (0 to 100), rounded. */
   rating: number | null;
   steamAppId: number | null;
+  developers: string[];
+  /** Series and franchise names. */
+  series: string[];
+  /** IGDB's average of critic reviews (0 to 100), from at least three. */
+  criticScore: number | null;
 }
 
 export interface IgdbTimes {
@@ -203,12 +208,20 @@ export interface IgdbTimes {
   fullMin: number | null;
 }
 
-const RICH_FIELDS = `${FIELDS},total_rating,external_games.category,external_games.external_game_source,external_games.uid`;
+const RICH_FIELDS = `${FIELDS},total_rating,external_games.category,external_games.external_game_source,external_games.uid,involved_companies.developer,involved_companies.company.name,collections.name,franchises.name,aggregated_rating,aggregated_rating_count`;
 
 interface RawRichGame extends RawGame {
   total_rating?: number;
   external_games?: { category?: number; external_game_source?: number | { id?: number }; uid?: string }[];
+  involved_companies?: { developer?: boolean; company?: { name?: string } }[];
+  collections?: { name?: string }[];
+  franchises?: { name?: string }[];
+  aggregated_rating?: number;
+  aggregated_rating_count?: number;
 }
+
+/** Fewer critic reviews than this say too little to show a score. */
+const MIN_CRITICS = 3;
 
 /** IGDB's external source id for Steam. */
 const STEAM_SOURCE = 1;
@@ -223,6 +236,9 @@ export function toRichGame(r: RawGame): IgdbRichGame {
     ...toIgdbGame(r),
     rating: typeof raw.total_rating === "number" ? Math.round(raw.total_rating) : null,
     steamAppId: steam ? Number(steam.uid) : null,
+    developers: (raw.involved_companies ?? []).filter((c) => c.developer).map((c) => c.company?.name).filter((n): n is string => !!n),
+    series: [...(raw.collections ?? []), ...(raw.franchises ?? [])].map((s) => s.name).filter((n): n is string => !!n),
+    criticScore: typeof raw.aggregated_rating === "number" && (raw.aggregated_rating_count ?? 0) >= MIN_CRITICS ? Math.min(100, Math.max(0, Math.round(raw.aggregated_rating))) : null,
   };
 }
 

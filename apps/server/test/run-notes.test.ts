@@ -460,16 +460,18 @@ describe("migration 0028 (run notes)", () => {
     await cp(migrationsFolder(), join(tmp, "drizzle"), { recursive: true });
     const journalPath = join(tmp, "drizzle/meta/_journal.json");
     const journal = JSON.parse(await readFile(journalPath, "utf8"));
-    journal.entries = journal.entries.filter((e: { idx: number }) => e.idx < 28);
-    await writeFile(journalPath, JSON.stringify(journal));
     const dataDir = join(tmp, "pg");
-    process.env.MIGRATIONS_DIR = join(tmp, "drizzle");
-    let old: DbHandle;
-    try {
-      old = await connectPglite(dataDir);
-    } finally {
-      delete process.env.MIGRATIONS_DIR;
-    }
+    /** The database, migrated no further than `last`: later migrations change other things. */
+    const connectAt = async (last: number): Promise<DbHandle> => {
+      await writeFile(journalPath, JSON.stringify({ ...journal, entries: journal.entries.filter((e: { idx: number }) => e.idx <= last) }));
+      process.env.MIGRATIONS_DIR = join(tmp, "drizzle");
+      try {
+        return await connectPglite(dataDir);
+      } finally {
+        delete process.env.MIGRATIONS_DIR;
+      }
+    };
+    const old = await connectAt(27);
     await old.db.execute(sql`insert into games (title, title_key, status) values ('Zz A', 'zz a', 'playing')`);
     await old.db.execute(sql`insert into playthroughs (game_id, active, played_min, current_area) values (1, true, 30, 'Harbour')`);
     await old.db.execute(sql`insert into play_sessions (playthrough_id, played_on, minutes) values (1, '2026-12-10', 30)`);
@@ -486,7 +488,7 @@ describe("migration 0028 (run notes)", () => {
     const before = await picture(old.db);
     await old.close();
 
-    const upgraded = await connectPglite(dataDir);
+    const upgraded = await connectAt(28);
     extra.push(upgraded);
     expect(await picture(upgraded.db)).toEqual(before);
     expect(await rowsOf(upgraded.db)).toEqual([]);

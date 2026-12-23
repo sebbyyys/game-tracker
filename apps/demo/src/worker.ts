@@ -9,6 +9,7 @@ import * as schema from "../../server/src/db/schema.ts";
 import { ensureUsers } from "../../server/src/auth/users.ts";
 import { loadEnv } from "../../server/src/env.ts";
 import { runMigrations } from "./migrate.ts";
+import { demoNews } from "./news.ts";
 import { NOT_IN_DEMO, type FromWorker, type Restart, type ToWorker } from "./protocol.ts";
 import { DEMO_SEED_VERSION, seedDemoIfEmpty } from "./seed.ts";
 
@@ -159,6 +160,8 @@ async function start() {
     else await setDemoMeta(client, "seed_day", day);
     return c.json({ ok: true });
   });
+  // Made-up Steam news for a couple of games; this answers before the server's own route (which is off here).
+  app.get("/api/games/:id/news", async (c) => c.json({ items: await demoNews(db, Number(c.req.param("id")), todayIn(tz)) }));
   app.route("/", api as unknown as Hono);
   return { app, client, persistent, restarted };
 }

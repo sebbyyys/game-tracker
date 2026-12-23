@@ -1,0 +1,13 @@
+/* "Related games" on Overview: small rows, each a button that opens that game. Tokens only. */
+.kin { display: flex; flex-direction: column; gap: var(--s-3); }
+.kin .dw-h3 { margin-bottom: 0; }
+.kin h4 { font: 500 var(--fs-sm)/1.3 var(--ui); color: var(--text2); margin-bottom: var(--s-1); }
+.kin ul { list-style: none; margin: 0; padding: 0; }
+.kin li { border-top: 1px solid var(--line); }
+.kin-row { display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: center; gap: var(--s-3); width: 100%; min-height: 48px; padding: var(--s-2) var(--s-1); border: 0; border-radius: var(--r-ctl); background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.kin-row:hover { background: var(--inset); }
+.kin-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.kin-t { display: block; font-size: var(--fs-body); line-height: 1.3; overflow-wrap: anywhere; }
+.kin-s { display: block; color: var(--text3); font-size: var(--fs-xs); }
+/* (`.sm` is also a small-table grid in design.css.) */
+.kin .btn.dw-more { display: inline-flex; }

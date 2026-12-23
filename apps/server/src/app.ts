@@ -19,6 +19,7 @@ import { registerImportTemplateRoutes } from "./import/template.ts";
 import { registerDocsRoutes } from "./routes/docs.ts";
 import { registerEnrichRoutes } from "./routes/enrich.ts";
 import { registerGameInfoRoutes } from "./routes/gameinfo.ts";
+import { registerNewsRoutes } from "./routes/news.ts";
 import { registerGamesRoutes } from "./routes/games.ts";
 import { registerLookupRoutes } from "./routes/lookup.ts";
 import { registerSearchRoutes } from "./routes/search.ts";
@@ -36,6 +37,7 @@ import { registerSuggestionRoutes } from "./routes/suggestions.ts";
 import { registerTimeRoutes } from "./routes/time.ts";
 import { Notifier, notifierConfigFromEnv } from "./notify/notifier.ts";
 import { registerNotificationRoutes } from "./routes/notifications.ts";
+import { registerRelatedRoutes } from "./routes/related.ts";
 import { registerReleaseRoutes } from "./routes/releases.ts";
 import { registerWishlistRoutes } from "./routes/wishlist.ts";
 
@@ -104,6 +106,7 @@ export function createApp(given: AppDeps) {
   registerProfileRoutes(api);
   registerPlatformRoutes(api);
   registerGamesRoutes(api);
+  registerRelatedRoutes(api);
   registerTagRoutes(api);
   registerStatsRoutes(api);
   registerInsightRoutes(api);
@@ -128,6 +131,7 @@ export function createApp(given: AppDeps) {
   registerReleaseRoutes(api);
   registerCommandRoutes(api);
   registerGameInfoRoutes(api);
+  registerNewsRoutes(api);
   registerDocsRoutes(api);
 
   api.notFound((c) =>

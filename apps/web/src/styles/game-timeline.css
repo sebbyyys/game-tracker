@@ -1,0 +1,32 @@
+/* The Play history tab's timeline: month headings, a date column, and each entry's icon on a rail with its words beside it. */
+.gtl-switch { margin-left: 0; align-self: flex-start; }
+.gtl { display: flex; flex-direction: column; gap: var(--s-4); }
+.gtl-chips { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.gtl-chips .chip { min-width: 0; }
+.gtl-chips .chip .num { font-weight: 500; opacity: .75; }
+/* The chosen filter is filled. Its own hover rule, so a look's hover colour can't end up under the light text. */
+.gtl-chips .chip[aria-pressed="true"], .gtl-chips .chip[aria-pressed="true"]:hover { background: var(--btn); color: var(--on-btn); border-color: var(--btn); }
+.gtl-month { margin: 0 0 var(--s-3); }
+.gtl-days { list-style: none; margin: 0; padding: 0; }
+.gtl-day { display: grid; grid-template-columns: 36px minmax(0, 1fr); column-gap: var(--s-3); }
+.gtl-date { display: flex; flex-direction: column; align-items: flex-end; padding-top: 4px; line-height: 1.25; }
+.gtl-date b { font-size: var(--fs-body); font-weight: 600; }
+.gtl-date span { font-size: var(--fs-xs); color: var(--text3); }
+.gtl-items { list-style: none; margin: 0; padding: 0; min-width: 0; }
+.gtl-item { position: relative; display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: var(--s-3); align-items: start; padding-bottom: var(--s-3); }
+.gtl-item::before { content: ""; position: absolute; left: 13px; top: 0; bottom: 0; width: 2px; background: var(--line2); }
+.gtl-day:last-child .gtl-item:last-child::before { bottom: auto; height: 14px; }
+.gtl-ico { position: relative; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--line2); background: var(--panel); color: var(--text2); }
+.gtl-ico svg.i { width: 15px; height: 15px; }
+.gtl-item:is(.completed, .achievement) .gtl-ico { border-color: var(--h-done); }
+.gtl-item:is(.played, .started, .resumed) .gtl-ico { border-color: var(--h-play); }
+.gtl-what { padding-top: 4px; min-width: 0; overflow-wrap: anywhere; font-size: var(--fs-body); line-height: 1.45; }
+.gtl-what b { font-weight: 600; }
+.gtl-text { white-space: pre-wrap; }
+.gtl-run { display: block; color: var(--text3); font-size: var(--fs-sm); }
+.gtl-more { align-self: flex-start; }
+
+@media (max-width: 760px) {
+  .gtl-chips .chip { height: var(--hit); padding: 0 var(--s-3); }
+  .btn.sm.gtl-more { min-height: var(--hit); }
+}

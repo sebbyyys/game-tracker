@@ -18,10 +18,10 @@ import type {
 export type { Achievement, Completion, CompletedRow, Dashboard, Game, LookupItem, PickSuggestion, Playthrough, PlayingRow, Settings, Wrapped };
 
 /**
- * A game as the table views (`/api/views/*`) carry it: no genre, genres, notes, links, HLTB main + extra, origin or added date.
+ * A game as the table views (`/api/views/*`) carry it: no genre, genres, developers, series, critic score, notes, links, HLTB main + extra, origin or added date.
  * Those come from `useGame(id)` (`/api/games/{id}`) when a drawer opens.
  */
-export type ViewGame = Omit<Game, "genre" | "genres" | "notes" | "backloggdUrl" | "hltbUrl" | "hltbExtraMin" | "origin" | "addedOn">;
+export type ViewGame = Omit<Game, "genre" | "genres" | "developers" | "series" | "criticScore" | "criticSource" | "notes" | "backloggdUrl" | "hltbUrl" | "hltbExtraMin" | "origin" | "addedOn">;
 /** Backlog row without what `game` already says (title, priority and the HLTB times). */
 export type BacklogRow = Omit<CoreBacklogRow, "title" | "priority" | "hltbMainMin" | "hltbExtraMin" | "hltb100Min"> & {
   /** "What next" score 0 to 100 (null: ongoing) and why. */

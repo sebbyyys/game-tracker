@@ -10,7 +10,7 @@ Back to the [README](../README.md).
 
 | Area | Endpoints |
 |---|---|
-| Games | `GET/POST /api/games`, `GET/PATCH/DELETE /api/games/{id}`, `POST /api/games/bulk`, `GET /api/games/index` (slim list of every game for search and pickers: `id`, `title`, `status`, `hltbMainMin`, `steamAppId`, `artStatus`, `artVersion`, `artKinds`, `artPrefs`) |
+| Games | `GET/POST /api/games`, `GET/PATCH/DELETE /api/games/{id}`, `POST /api/games/bulk`, `GET /api/games/{id}/related` (see [below](#related-games-and-critic-scores)), `GET /api/games/index` (slim list of every game for search and pickers: `id`, `title`, `status`, `hltbMainMin`, `steamAppId`, `artStatus`, `artVersion`, `artKinds`, `artPrefs`) |
 | Lifecycle | `POST /api/games/{id}/start` (`target`, `platform`, `startedOn`, `clockStart`), `POST /api/games/{id}/complete`, `POST /api/games/{id}/backlog` |
 | Play time | `POST /api/playthroughs/{id}/sessions` (`duration`, `playedOn`, `note`), `PATCH/DELETE /api/playthroughs/{id}`, `PATCH/DELETE /api/sessions/{id}` (hand-logged time only) |
 | Run notes | `POST /api/playthroughs/{id}/notes` (`text`, `notedOn`), `PATCH/DELETE /api/run-notes/{id}`; read them as `journal` on each run of `GET /api/games/{id}`, see [below](#run-notes) |
@@ -71,6 +71,14 @@ A single custom cover from before the two slots is sorted into one of them by it
 
 A wrong or missing match is fixed in the game's **Details** tab: paste the Steam store link (or app number), mark it **Not on Steam**, or fetch again. **Settings → Lookups and prices → Art and links** shows the counts and can retry every game without art. If Steam or Backloggd is unreachable or asks the app to slow down, lookups pause for five minutes and resume by themselves.
 
+### Related games and critic scores
+A game's details list others of yours from the same series and by the same developer, each with where it stands (six of each, and the rest on request), and show a critics' score where one is known. The score is information only: no pick score or statistic uses it.
+
+- **Where the facts come from:** the game details lookup, from answers it already asks for, so nothing more is sent anywhere. Steam's store details give the developers and the Metacritic score. IGDB (only with keys) gives developers, series names and its own critic score, when at least three reviews are behind it. Steam wins where both know.
+- **On a game:** `developers`, `series` (both `null` until looked up, `[]` when the source lists none), `criticScore` (0 to 100 or `null`) and `criticSource` (`"metacritic"` or `"igdb"`). They can't be edited, don't show in the activity log, and are kept in backups. Games you already have are filled in once, in batches like any lookup.
+- **Without a lookup** titles that differ only in their number or subtitle ("Portal" and "Portal 2") still count as one series.
+- `GET /api/games/{id}/related` answers `{"series": {"name", "total", "games"}, "developer": {…}}`, at most `limit` games in each (default 6). A game already under the series is left out of the developer's.
+
 ### Logging play time
 ```bash
 curl -X POST https://games.home.lan/api/playthroughs/7/sessions \
@@ -78,7 +86,7 @@ curl -X POST https://games.home.lan/api/playthroughs/7/sessions \
   -d '{"duration":"1h 30m"}'
 ```
 
-The active playthrough ids come from `GET /api/views/playing`. In the app, **Log time** (Now playing, the game's Edit and Play history tabs, and the right-click menu) adds time for a day you pick; in Play history you can edit or delete what you logged.
+The active playthrough ids come from `GET /api/views/playing`. In the app, **Log time** (Now playing, the game's Edit and Play history tabs, and the right-click menu) adds time for a day you pick; in Play history, under **Play time**, you can edit or delete what you logged.
 
 **Steam play time per day.** With a Steam key, the server reads your play time every hour. Steam only reports a running total and the last time you played, so the gain since the last read is placed on the days it was played: a 10-hour session that ends at 01:14 counts 8h 46m on the first day and 1h 14m on the next (split at local midnight in your `TZ`). Each game gets one Steam row per day, shown as "Steam" in Play history; Steam rows can't be edited, but time you log by hand sits beside them as a separate "Logged" row. The first run after midnight adds one note to the Activity log with the day's Steam time per game. Every hourly change can be undone from Activity. The wishlist is still read every three hours.
 
@@ -99,6 +107,11 @@ The automatic syncs need no help, but you don't have to wait for them.
 - **Finishing a game:** opening **Mark complete** for a Steam game syncs it first, so the hours and achievements are current. Hours you haven't typed are filled with the fresh number; if you have, yours stay and Steam's are offered beside them. You can finish without waiting: time Steam reports afterwards goes on the run you just finished.
 
 `POST /api/games/{id}/steam-sync` answers with what happened to each part (`playtime`, `achievements`, `details`), the active run's time afterwards and `activityIds`, newest first; undo them in that order to take it all back. A part that fails says why and doesn't stop the others. It waits for a Steam sync that is already running, so time is never counted twice. 404 for an unknown game, 409 for one without a Steam app, 503 when Steam isn't set up or `ENRICH` is off.
+
+### Timeline and Steam news
+**Play history** in a game's details opens on a **Timeline**: what happened to the game, newest first, under month headings (added, released, started, time played each day, achievements, notes and areas, shelved and resumed, completed or dropped, and changes of the lowest shop price; key shops are left out). It reads what is already stored and can't be edited there. **Play time**, the other half of the switch, lists each playthrough and its sessions; the app remembers which you picked. Things with no date are counted in a line at the end, not given one.
+
+`GET /api/games/{id}/news` returns up to 5 posts from the game's Steam announcements, `{items: [{id, title, url, date, excerpt}]}`, newest first. No key is needed. The text is cut down to plain text, links are https on Steam's own hosts (otherwise the game's news page), and `date` is the day in your `TZ`. The answer is kept in memory for an hour (a failure for five minutes) and nothing is stored. A game with no Steam app gets an empty list; 404 for an unknown game, 502 when Steam can't be read, 503 when `ENRICH` is off. **Overview** shows the three newest under **Latest news**, or nothing at all when there is nothing to show.
 
 ### Commands for Hermes
 `POST /api/command` takes one sentence and answers with a short one to say aloud. The parsing is fixed (no AI).

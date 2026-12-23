@@ -11,7 +11,9 @@ import { LengthLabel, PriorityLabel, backloggdUrl, hltbUrl } from "../backlog/sh
 import { useShowProgress } from "../playing/parts.tsx";
 import { Icon, Stars, Warn } from "../ui.tsx";
 import { PriceBlock } from "../wishlist/PriceBlock.tsx";
-import { Fact, Key, niceDate, type DrawerData } from "./shared.tsx";
+import { LatestNews } from "./LatestNews.tsx";
+import { RelatedGames } from "./RelatedGames.tsx";
+import { CRITIC_LABEL, Fact, Key, niceDate, type DrawerData } from "./shared.tsx";
 import { SourceFacts } from "./SourceFacts.tsx";
 import "../../styles/runs.css";
 import "../../styles/ach-targets.css";
@@ -31,6 +33,8 @@ export function OverviewTab({ d, mid, onTab, onAddNote }: { d: DrawerData; mid: 
   const played = status === "playing" ? (playing?.row.playedMin ?? null) : status === "completed" ? (completed?.row?.playedMin ?? d.latest?.playedMin ?? null) : null;
 
   const stale = playing?.row.stale ? <Warn>{playing.row.daysSincePlayed == null ? "Not played yet" : `Not played for ${pluralize(playing.row.daysSincePlayed, "day")}`}</Warn> : undefined;
+  // Beside your own score; without one, the critics' score is a line under Details.
+  const critics = d.latest?.score != null && game.criticScore != null && game.criticSource ? `Critics ${game.criticScore}/100, ${CRITIC_LABEL[game.criticSource]}` : null;
   // With progress off: how long the game is, never held against the time played.
   const length = !progress && d.playing ? runLength(d.playing.playthrough, game) : null;
 
@@ -182,7 +186,7 @@ export function OverviewTab({ d, mid, onTab, onAddNote }: { d: DrawerData; mid: 
                 hero
                 label="Score"
                 sub={
-                  completed?.row?.ratingLabel || earlier.length ? (
+                  completed?.row?.ratingLabel || earlier.length || critics ? (
                     <>
                       {completed?.row?.ratingLabel}
                       {earlier.map((r) => (
@@ -190,6 +194,7 @@ export function OverviewTab({ d, mid, onTab, onAddNote }: { d: DrawerData; mid: 
                           Run {r.number}: {r.score}/10
                         </span>
                       ))}
+                      {critics ? <span className="dw-critics">{critics}</span> : null}
                     </>
                   ) : undefined
                 }
@@ -235,6 +240,8 @@ export function OverviewTab({ d, mid, onTab, onAddNote }: { d: DrawerData; mid: 
         {mid ? <AchievementGlance d={d} onAll={() => onTab("achievements")} /> : null}
         <SourceFacts d={d}>{mid ? facts : null}</SourceFacts>
 
+        <RelatedGames key={game.id} gameId={game.id} />
+
         <section aria-labelledby="dw-links">
           <h3 id="dw-links" className="dw-h3">
             Links
@@ -252,6 +259,7 @@ export function OverviewTab({ d, mid, onTab, onAddNote }: { d: DrawerData; mid: 
 
         {mid ? null : notes}
         {genreLine(game) ? <p className="dw-note">{genreLine(game)}</p> : null}
+        {game.steamAppId != null ? <LatestNews gameId={game.id} appId={game.steamAppId} /> : null}
       </div>
     </div>
   );
