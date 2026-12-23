@@ -1,6 +1,7 @@
 /* Ongoing games: badge, filter, suggestion line and dialog, drawer callout. */
 .mk.tag.ongoing { border-color: color-mix(in srgb, var(--h-play) 40%, transparent); background: var(--t-play); color: var(--text); }
 .kind-seg button { white-space: nowrap; }
+.kind-seg .sc { margin-left: 6px; color: var(--text3); font-weight: 400; font-variant-numeric: tabular-nums; }
 .ong-note { display: flex; align-items: center; gap: var(--s-2); margin: 0 0 var(--s-3); padding: var(--s-2) var(--s-3); border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--text2); font-size: var(--fs-sm); }
 .ong-note > span { min-width: 0; }
 .ong-note .ibtn2 { margin-left: auto; }

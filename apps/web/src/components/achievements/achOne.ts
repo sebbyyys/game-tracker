@@ -47,9 +47,11 @@ export function bandOf(pct: number | null | undefined): Band {
 /** Plain-language percentage: "2.1%", "88%". */
 export const pctText = (p: number): string => `${Number.isInteger(p) ? p : p.toFixed(1)}%`;
 
-export function oneCounts(list: readonly Achievement[]): Record<OneFilter, number> {
-  const unlocked = list.filter(isUnlocked).length;
-  return { all: list.length, locked: list.length - unlocked, unlocked, going: list.filter((a) => a.target).length };
+/** What each filter chip would show: the rarity band and the search apply, the chips themselves don't. */
+export function oneCounts(list: readonly Achievement[], band: OneState["band"] = null, q = ""): Record<OneFilter, number> {
+  const hit = filterOne(list, { filter: "all", band }, q);
+  const unlocked = hit.filter(isUnlocked).length;
+  return { all: hit.length, locked: hit.length - unlocked, unlocked, going: hit.filter((a) => a.target).length };
 }
 
 export function bandCounts(list: readonly Achievement[]): { band: Band; got: number; total: number }[] {

@@ -11,6 +11,7 @@ import type { Db, Tx } from "./db/client.ts";
 import * as schema from "./db/schema.ts";
 import { mergeSkip, SKIPPABLE } from "./db/skip.ts";
 import { currentUserId } from "./auth/context.ts";
+import { clip, restoredText } from "./services/edit-words.ts";
 import { ConflictError, NotFoundError } from "./services/errors.ts";
 
 /** Whitelist of tables undo may touch: logical name → drizzle table. Never built from user input. */
@@ -221,6 +222,28 @@ export interface UndoResult {
   undoneActivityId: number;
   action: string;
   summary: string;
+  /** What is back, in words for a toast. */
+  message?: string;
+}
+
+/** The value when one field came back ("Undone. The priority of Hades is High again."), else what was undone. */
+async function undoneText(tx: Tx, summary: string, ops: UndoOp[]): Promise<string> {
+  // The Area box's history rows travel with it; they are not a second thing that came back.
+  const main = ops.filter((o) => o.table !== "runNotes");
+  const op = main[0];
+  if (main.length === 1 && op?.op === "update" && (op.table === "games" || op.table === "completions" || op.table === "playthroughs")) {
+    const g = schema.games;
+    const from = tx.select({ title: g.title }).from(g);
+    const [row] =
+      op.table === "games"
+        ? await from.where(eq(g.id, op.id))
+        : op.table === "completions"
+          ? await from.innerJoin(schema.completions, eq(schema.completions.gameId, g.id)).where(eq(schema.completions.id, op.id))
+          : await from.innerJoin(schema.playthroughs, eq(schema.playthroughs.gameId, g.id)).where(eq(schema.playthroughs.id, op.id));
+    const text = row && restoredText(op.table, row.title, op.values);
+    if (text) return text;
+  }
+  return `Undone: ${clip(summary, 90)}`;
 }
 
 /**
@@ -276,7 +299,8 @@ export async function undo(db: Db, activityId: number, source: ActivitySource): 
     }
     await tx.update(schema.activity).set({ undoneAt: new Date() }).where(eq(schema.activity.id, a.id));
     const id = await record(tx, { action: "undo", summary: `Undid: ${a.summary}`, undo: null, source });
-    return { result: { undoneActivityId: a.id, action: a.action, summary: a.summary }, activityId: id };
+    const message = await undoneText(tx, a.summary, stored.ops);
+    return { result: { undoneActivityId: a.id, action: a.action, summary: a.summary, message }, activityId: id };
   });
 }
 

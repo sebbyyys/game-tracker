@@ -106,11 +106,11 @@ test("filters combine, show removable chips, and persist", async ({ page }) => {
   await expect(mine(page)).toHaveCount(3);
   await page.getByRole("group", { name: "Show achievements" }).getByRole("button", { name: /^All/ }).click();
 
-  await pickOption(page, page.getByRole("combobox", { name: "Filter by type" }), "DLC");
+  await pickOption(page, page.getByRole("combobox", { name: "Filter by type" }), /^DLC\s*\d+$/); // each choice carries its count
   await expect(mine(page)).toHaveCount(3);
   await expect(page.getByRole("button", { name: "Remove filter DLC" })).toBeVisible();
 
-  await pickOption(page, page.getByRole("combobox", { name: "Filter by game" }), titles[0]!);
+  await pickOption(page, page.getByRole("combobox", { name: "Filter by game" }), new RegExp(`^${titles[0]!.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\d+$`));
   await expect(mine(page)).toHaveCount(1);
   await expect(page.getByRole("button", { name: `Remove filter ${titles[0]}` })).toBeVisible();
 

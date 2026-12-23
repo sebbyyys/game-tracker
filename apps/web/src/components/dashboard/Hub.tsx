@@ -8,6 +8,7 @@ import { setPinned, usePinCleanup, usePinned } from "../../lib/pin.ts";
 import { useGameDrawer } from "../../router.tsx";
 import { defaultPick, sortPlaying, withSteamPlayed } from "../playing/order.ts";
 import { isOngoing, useShowProgress, type PlayingItem } from "../playing/parts.tsx";
+import { useArtTint } from "../playing/useArtTint.ts";
 import { EmptyState, ErrorState, GameArt, Icon, Skel } from "../ui.tsx";
 import { useWishlist } from "../wishlist/queries.ts";
 import { formatMinor, relativeTime } from "../wishlist/price.ts";
@@ -85,6 +86,7 @@ export function ContinuePanel({ today: fallbackToday }: { today: string }) {
   const gameId = main?.row.gameId ?? null;
   const detail = useGame(gameId);
   const sessions = useSessions({ from: rhythmStart(today), to: today });
+  const tint = useArtTint(main?.game);
 
   if (q.isError) return <section className="pn hub-pn hc"><Head icon={StartIcon} title="Continue playing" /><ErrorState error={q.error} retry={() => void q.refetch()} /></section>;
   if (!items) return <ContinueSkeleton />;
@@ -144,7 +146,7 @@ export function ContinuePanel({ today: fallbackToday }: { today: string }) {
   const open = () => drawer.open(r.gameId);
 
   return (
-    <section className="pn hub-pn hc" aria-labelledby="h-continue">
+    <section className="pn hub-pn hc" aria-labelledby="h-continue" {...tint}>
       <div className="hub-head">
         <span className="hub-ico" aria-hidden="true"><Icon icon={StartIcon} size={16} /></span>
         <h2 id="h-continue">Continue playing</h2>

@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
-import { daysBetween } from "@gt/core";
+import { daysBetween, isRare } from "@gt/core";
+import type { Achievement } from "../../lib/types.ts";
 
 /** Pure helpers and remembered choices for the Achievements page views (layout, filters, order, sort). */
 
@@ -18,6 +19,46 @@ export interface AchFilters {
 }
 
 export const DEFAULT_FILTERS: AchFilters = { status: "all", games: [], type: "all", rare: false };
+
+/**
+ * Does an achievement pass the filters and the search (`needle` lowercase, matched against name, description and game)?
+ * `except` leaves one filter out, to count what each of its own choices would show.
+ */
+export function matchesAch(a: Achievement, f: AchFilters, needle: string, titleOf: (gameId: number) => string, except?: keyof AchFilters): boolean {
+  if (except !== "status" && f.status !== "all" && (f.status === "unlocked") !== (a.status === "Unlocked")) return false;
+  if (except !== "type" && f.type !== "all" && a.type !== f.type) return false;
+  if (except !== "rare" && f.rare && !isRare(a)) return false;
+  if (except !== "games" && f.games.length && !f.games.includes(a.gameId)) return false;
+  return !needle || `${a.name} ${a.description ?? ""} ${titleOf(a.gameId)}`.toLowerCase().includes(needle);
+}
+
+/** How many achievements each choice of the filter bar would show. */
+export interface AchChoiceCounts {
+  status: Record<StatusFilter, number>;
+  games: ReadonlyMap<number, number>;
+  /** Every game together. */
+  anyGame: number;
+  type: Record<TypeFilter, number>;
+  rare: { all: number; rare: number };
+}
+
+export function achChoiceCounts(pool: readonly Achievement[], f: AchFilters, needle: string, titleOf: (gameId: number) => string): AchChoiceCounts {
+  const without = (key: keyof AchFilters) => pool.filter((a) => matchesAch(a, f, needle, titleOf, key));
+  const byStatus = without("status");
+  const byGame = without("games");
+  const byType = without("type");
+  const byRarity = without("rare");
+  const games = new Map<number, number>();
+  for (const a of byGame) games.set(a.gameId, (games.get(a.gameId) ?? 0) + 1);
+  const unlocked = byStatus.filter((a) => a.status === "Unlocked").length;
+  return {
+    status: { all: byStatus.length, unlocked, locked: byStatus.length - unlocked },
+    games,
+    anyGame: byGame.length,
+    type: { all: byType.length, Base: byType.filter((a) => a.type === "Base").length, DLC: byType.filter((a) => a.type === "DLC").length },
+    rare: { all: byRarity.length, rare: byRarity.filter(isRare).length },
+  };
+}
 
 export const VIEW_KEY = "gt.achievements.view";
 export const SORT_KEY = "gt.achievements.sort";

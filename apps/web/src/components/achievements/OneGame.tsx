@@ -9,6 +9,7 @@ import { STATUS_LABEL } from "../../lib/nav.ts";
 import { shortDate } from "../../lib/dates.ts";
 import type { Achievement } from "../../lib/types.ts";
 import { AchDetail } from "./AchDetail.tsx";
+import { NoMatches } from "../NoMatches.tsx";
 import { today } from "./AchievementDialog.tsx";
 import { BANDS, BAND_LABEL, FILTERS, SORTS, bandCounts, filterOne, oneCounts, oneFacts, oneProgress, pctText, readOne, saveOne, sortOne, type Band, type OneFilter, type OneSort, type OneState, isUnlocked } from "./achOne.ts";
 import { OneRow } from "./OneRow.tsx";
@@ -106,7 +107,7 @@ export function OneGame({ gameId, games, onSwitch, onOpenGame, onAdd }: { gameId
   );
 
   const list = useMemo(() => q.data ?? [], [q.data]);
-  const counts = useMemo(() => oneCounts(list), [list]);
+  const counts = useMemo(() => oneCounts(list, st.band, search), [list, st.band, search]);
   const bands = useMemo(() => bandCounts(list), [list]);
   const facts = useMemo(() => oneFacts(list), [list]);
   const prog = useMemo(() => oneProgress(list), [list]);
@@ -169,14 +170,14 @@ export function OneGame({ gameId, games, onSwitch, onOpenGame, onAdd }: { gameId
             <div className="ao-bar">
               <div className="seg-ctl lg" role="group" aria-label="Show">
                 {FILTERS.map((f) => (
-                  <button key={f.id} type="button" aria-pressed={st.filter === f.id} onClick={() => set({ filter: f.id as OneFilter })}>
+                  <button key={f.id} type="button" className={counts[f.id] === 0 ? "is-zero" : undefined} aria-pressed={st.filter === f.id} onClick={() => set({ filter: f.id as OneFilter })}>
                     {f.label} <span className="num muted">{counts[f.id]}</span>
                   </button>
                 ))}
               </div>
               <label className="ach-q ao-q">
                 <Search aria-hidden="true" className="i" />
-                <input type="search" className="inp" aria-label="Search achievements" placeholder="Search name or description" value={search} onChange={(e) => setSearch(e.target.value)} />
+                <input type="search" className="inp" aria-label="Search achievements" placeholder="Search name or description" value={search} onChange={(e) => setSearch(e.target.value)} data-filter-search />
               </label>
             </div>
             <div className="ao-sortrow">
@@ -198,9 +199,7 @@ export function OneGame({ gameId, games, onSwitch, onOpenGame, onAdd }: { gameId
             <p className="muted ao-count" aria-live="polite">{shown.length} {shown.length === 1 ? "achievement" : "achievements"} shown</p>
             {shown.length === 0 ? (
               <Panel>
-                <EmptyState row title="Nothing matches">
-                  <Button onClick={() => { setSearch(""); set({ filter: "all", band: null }); }}>Show everything</Button>
-                </EmptyState>
+                <NoMatches onClear={() => { setSearch(""); set({ filter: "all", band: null }); }} />
               </Panel>
             ) : (
               <ul className="pn flush ao-list" aria-label="Achievements">

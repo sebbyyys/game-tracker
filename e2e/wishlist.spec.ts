@@ -129,7 +129,7 @@ test("add through a mocked search, then undo", async ({ page }) => {
     expect((await counts(page)).backlog).toBe(112);
 
     await toast.getByRole("button", { name: "Undo" }).click();
-    await expect(page.locator(".toast", { hasText: "Undone." })).toBeVisible();
+    await expect(page.locator(".toast", { hasText: /Undone[.:]/ })).toBeVisible();
     created = false;
     await expect(row(page, title)).toHaveCount(0);
     await expect(page.locator("tbody tr[data-id]")).toHaveCount(n);
@@ -174,7 +174,7 @@ test("set a price by hand, see it marked, then undo", async ({ page }) => {
     expect((await wishlist(page)).find((i) => i.id === item.id)!.price.overrideMinor).toBe(1999);
 
     await toast.getByRole("button", { name: "Undo" }).click();
-    await expect(page.locator(".toast", { hasText: "Undone." })).toBeVisible();
+    await expect(page.locator(".toast", { hasText: /Undone[.:]/ })).toBeVisible();
     await expect(row(page, item.title).getByText("Override")).toHaveCount(0);
     expect((await wishlist(page)).find((i) => i.id === item.id)!.price.overrideMinor).toBeNull();
   } finally {

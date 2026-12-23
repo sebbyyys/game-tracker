@@ -90,7 +90,7 @@ const GENRES = {
 const insightsUrl = (u: URL) => u.pathname.endsWith("/api/stats/insights");
 
 async function mockInsights(page: Page, body: () => { lookBack: unknown[]; backlogAge: Age; genres?: typeof NO_GENRES }) {
-  await page.route(insightsUrl, (r) => r.fulfill({ json: { genres: NO_GENRES, ...body() } }));
+  await page.route(insightsUrl, (r) => r.fulfill({ json: { genres: NO_GENRES, releaseAge: { year: new Date().getFullYear(), total: 0, groups: [] }, ...body() } }));
 }
 
 interface Week {

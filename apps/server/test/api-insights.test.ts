@@ -23,6 +23,7 @@ describe("GET /api/stats/insights", () => {
     expect(d.lookBack).toEqual([]);
     expect(d.backlogAge).toMatchObject({ total: 0, known: 0, unknownImport: 0, unknownNoDate: 0, median: null, oldest: [] });
     expect(d.genres).toEqual({ rows: [], known: 0, unknown: 0 });
+    expect(d.releaseAge).toMatchObject({ total: 0, groups: [{ id: "new", minutes: 0 }, { id: "recent", minutes: 0 }, { id: "older", minutes: 0 }, { id: "classic", minutes: 0 }] });
     const doc: J = await (await t.app.request("/api/openapi.json")).json();
     expect(doc.paths["/api/stats/insights"].get).toBeTruthy();
   });
@@ -52,5 +53,16 @@ describe("GET /api/stats/insights", () => {
     await add("Has a genre", { genre: "Puzzle" });
     await add("Wished for", { genre: "Puzzle", owned: false });
     expect((await get()).genres).toEqual({ rows: [{ name: "Puzzle", owned: 1, started: 0, finished: 0 }], known: before.known + 1, unknown: before.unknown });
+  });
+
+  it("splits the stats year's play time by how old each game was", async () => {
+    const id = await add("Old favourite", { releaseYear: 2012 });
+    const started: J = await (await t.api(`/api/games/${id}/start`, { method: "POST", json: { target: "Main", startedOn: "2025-01-02" } })).json();
+    const run = started.result.playthrough.id as number;
+    await t.api(`/api/playthroughs/${run}/sessions`, { method: "POST", json: { minutes: 45, playedOn: "2025-02-01" } });
+    const year = (await get("?today=2025-06-01")).releaseAge;
+    expect(year).toMatchObject({ year: 2025, total: 45 });
+    expect(year.groups.find((g: J) => g.id === "classic").minutes).toBe(45);
+    expect((await get("?today=2024-06-01")).releaseAge.total).toBe(0);
   });
 });

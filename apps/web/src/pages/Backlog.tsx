@@ -20,11 +20,12 @@ import { Forecast } from "../components/backlog/Forecast.tsx";
 import { BulkBar } from "../components/backlog/BulkBar.tsx";
 import { KebabTrigger, PriorityTrigger, RowMenus, type OpenRowPop, type Row, type RowPop } from "../components/backlog/cells.tsx";
 import { KindSeg, OngoingBadge, OngoingSuggestions } from "../components/backlog/OngoingBits.tsx";
-import { matchesKind, useKindPref, type Kind } from "../lib/ongoing.ts";
+import { KINDS, matchesKind, useKindPref, type Kind } from "../lib/ongoing.ts";
 import { CompatBadge, compatRank } from "../components/CompatBadge.tsx";
 import { TagChips } from "../components/tags/TagChips.tsx";
 import { TagFilter, TagFilterGroup } from "../components/tags/TagFilter.tsx";
-import { hasAnyTag, tagOptions } from "../components/tags/helpers.ts";
+import { hasAnyTag, recount, tagOptions } from "../components/tags/helpers.ts";
+import { applyFilters } from "../components/table/facets.ts";
 import { PriorityLabel, bucketColor, shortBucket } from "../components/backlog/shared.tsx";
 import { EmptyState, ErrorState, GameArt, Icon, Kbd, Skel } from "../components/ui.tsx";
 import { useBacklog, useCounts, useSettings } from "../lib/queries.ts";
@@ -43,6 +44,8 @@ const Shelf = lazy(() => import("../components/looks/handheld/Shelf.tsx"));
 
 type Own = "all" | "owned" | "wishlist";
 type Density = "comfortable" | "compact";
+/** How many games each choice in the toolbar and the phone filter sheet would show. */
+type Choices = { own: Record<Own, number>; kind: Record<Kind, number>; tags: { name: string; count: number }[] };
 const PRI_ORDER = ["High", "Medium", "Low", "Not set"];
 const DENSITY_KEY = "gt.backlog.density";
 const SCOPE_KEY = "gt.backlog.scope";
@@ -220,6 +223,13 @@ export function BacklogPage() {
     [needle, tagSel],
   );
   const tagOpts = useMemo(() => tagOptions(rows.map((r) => r.game)), [rows]);
+  /** "Clear filters": everything back to showing games, so with nothing owned that means the wishlist too. */
+  const clearFilters = () => {
+    setQ("");
+    setOwn(ownedCount ? DEFAULT_SCOPE : "all");
+    setKind("all");
+    setTagSel([]);
+  };
   // The Tags column only appears once some game has a tag.
   const anyTags = tagOpts.length > 0;
 
@@ -425,31 +435,25 @@ export function BacklogPage() {
     [openPop, settings.data],
   );
 
+  /** What each owned/wishlist, kind and tag choice would show: the search, column filters and other choices apply, never its own. */
+  const choiceCounts = (colFilters: Record<string, string[]>): Choices => {
+    const found = applyFilters(needle ? allRows.filter((r) => r.game.title.toLowerCase().includes(needle)) : allRows, columns, colFilters);
+    const inScope = (r: Row) => own === "all" || (own === "owned" ? r.row.owned : !r.row.owned);
+    const tagged = found.filter((r) => hasAnyTag(r.game, tagSel));
+    const forOwn = tagged.filter((r) => matchesKind(kind, r.game.ongoing));
+    const forKind = tagged.filter(inScope);
+    const owned = forOwn.filter((r) => r.row.owned).length;
+    return {
+      own: { all: forOwn.length, owned, wishlist: forOwn.length - owned },
+      kind: Object.fromEntries(KINDS.map(([k]) => [k, forKind.filter((r) => matchesKind(k, r.game.ongoing)).length])) as Record<Kind, number>,
+      tags: recount(tagOpts, found.filter((r) => inScope(r) && matchesKind(kind, r.game.ongoing)).map((r) => r.game)),
+    };
+  };
+
   if (backlog.isError) return <ErrorState error={backlog.error} retry={() => void backlog.refetch()} />;
 
   const loading = backlog.isLoading;
   const total = rows.length;
-  const emptyList =
-    allRows.length === 0 ? (
-      <EmptyState art={<EmptyArt name="backlog" />} title="Your backlog is empty" action={<button className="btn primary" onClick={() => openAddGame({ status: "backlog" })}>Add your first game</button>}>
-        Add the games you want to play. They get a pick rank once you've set a priority.
-      </EmptyState>
-    ) : (
-      <>
-        No games match these filters.{" "}
-        <button
-          className="btn"
-          onClick={() => {
-            setQ("");
-            setOwn(DEFAULT_SCOPE);
-            setKind("all");
-            setTagSel([]);
-          }}
-        >
-          Clear search
-        </button>
-      </>
-    );
   // No games at all: nothing to filter, sort, select or add up, so just the title, search and Add game.
   if (!loading && allRows.length === 0)
     return (
@@ -466,7 +470,11 @@ export function BacklogPage() {
             </button>
           </div>
         </div>
-        <div className="pn">{emptyList}</div>
+        <div className="pn">
+          <EmptyState art={<EmptyArt name="backlog" />} title="Your backlog is empty" action={<button className="btn primary" onClick={() => openAddGame({ status: "backlog" })}>Add your first game</button>}>
+            Add the games you want to play. They get a pick rank once you've set a priority.
+          </EmptyState>
+        </div>
       </>
     );
   /** Up next and the forecast: above the table, under the shelf. */
@@ -517,7 +525,7 @@ export function BacklogPage() {
           loading={loading}
           skeletonRows={Math.min(counts.data?.backlog ?? 24, 24)}
           skeletonArt={art}
-          empty={emptyList}
+          onClear={clearFilters}
           custom={
             shelf
               ? (ctx) => (
@@ -529,7 +537,7 @@ export function BacklogPage() {
                       sort={ctx.sort}
                       setSort={ctx.setSort}
                       sortOptions={columns.filter((c) => c.sort).map((c) => ({ id: c.id, label: c.sortLabel ?? c.header, defaultDesc: c.align === "right" }))}
-                      empty={emptyList}
+                      empty={ctx.noMatches}
                       switcher={viewSwitch}
                       introSlot={introSlot}
                       sortSlot={sortSlot}
@@ -547,8 +555,8 @@ export function BacklogPage() {
               ctx={ctx}
               phone={phone}
               total={total}
-              all={allRows.length}
-              owned={ownedCount}
+              choices={loading ? undefined : choiceCounts(ctx.filters)}
+              onClear={clearFilters}
               q={q}
               setQ={setQ}
               own={own}
@@ -586,7 +594,7 @@ export function BacklogPage() {
               ) : null}
               {shelf ? extras : null}
               {ctx.selected.length ? <BulkBar selected={ctx.selected} onClear={ctx.clearSelection} onStart={startGame} /> : null}
-              <FilterSheet open={sheet} onClose={() => setSheet(false)} ctx={ctx} q={q} setQ={setQ} own={own} setOwn={setOwn} kind={kind} setKind={setKind} tagOpts={tagOpts} tagSel={tagSel} setTagSel={setTagSel} />
+              <FilterSheet open={sheet} onClose={() => setSheet(false)} ctx={ctx} choices={sheet && !loading ? choiceCounts(ctx.filters) : undefined} onClear={clearFilters} q={q} setQ={setQ} own={own} setOwn={setOwn} kind={kind} setKind={setKind} tagOpts={tagOpts} tagSel={tagSel} setTagSel={setTagSel} />
             </>
           )}
           status={(ctx) => <Status ctx={ctx} total={total} />}
@@ -604,12 +612,12 @@ function SearchBox({ q, setQ, className = "" }: { q: string; setQ: (v: string) =
   return (
     <div className={`bl-search ${className}`}>
       <Icon icon={Search} />
-      <input className="inp" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search titles" aria-label="Search backlog titles" autoComplete="off" />
+      <input className="inp" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search titles" aria-label="Search backlog titles" autoComplete="off" data-filter-search />
     </div>
   );
 }
 
-function OwnSeg({ own, setOwn, counts, className = "" }: { own: Own; setOwn: (o: Own) => void; counts?: Record<Own, number | null>; className?: string }) {
+function OwnSeg({ own, setOwn, counts, className = "" }: { own: Own; setOwn: (o: Own) => void; counts?: Record<Own, number>; className?: string }) {
   const opts: [Own, string][] = [
     ["owned", "Owned"],
     ["all", "All"],
@@ -618,9 +626,9 @@ function OwnSeg({ own, setOwn, counts, className = "" }: { own: Own; setOwn: (o:
   return (
     <div className={`seg-ctl lg own-seg ${className}`} role="group" aria-label="Show owned or wishlist games">
       {opts.map(([k, l]) => (
-        <button key={k} type="button" data-k={k} aria-pressed={own === k} onClick={() => setOwn(k)}>
+        <button key={k} type="button" data-k={k} className={counts?.[k] === 0 ? "is-zero" : undefined} aria-pressed={own === k} onClick={() => setOwn(k)}>
           {l}
-          {counts ? <span className="sc">{counts[k] ?? ""}</span> : null}
+          {counts ? <span className="sc">{counts[k]}</span> : null}
         </button>
       ))}
     </div>
@@ -645,8 +653,8 @@ function Toolbar({
   ctx,
   phone,
   total,
-  all,
-  owned,
+  choices,
+  onClear,
   q,
   setQ,
   own,
@@ -672,8 +680,9 @@ function Toolbar({
   ctx: TableContext<Row>;
   phone: boolean;
   total: number;
-  all: number;
-  owned: number;
+  /** Undefined while loading. */
+  choices?: Choices;
+  onClear: () => void;
   q: string;
   setQ: (v: string) => void;
   own: Own;
@@ -711,10 +720,7 @@ function Toolbar({
   const filterCount = (ctx.chips ? 1 : 0) + (q.trim() ? 1 : 0) + (own !== DEFAULT_SCOPE ? 1 : 0) + (kind !== "all" ? 1 : 0) + (tagSel.length ? 1 : 0);
   const anyFilter = filterCount > 0;
   const clearAll = () => {
-    setQ("");
-    setOwn(DEFAULT_SCOPE);
-    setKind("all");
-    setTagSel([]);
+    onClear();
     ctx.clearFilters();
   };
   return (
@@ -737,9 +743,9 @@ function Toolbar({
         <>
           <div className="bl-filters">
             <SearchBox q={q} setQ={setQ} />
-            <OwnSeg own={own} setOwn={setOwn} counts={loading ? { all: null, owned: null, wishlist: null } : { all: all, owned, wishlist: all - owned }} />
-            <KindSeg kind={kind} setKind={setKind} />
-            <TagFilter options={tagOpts} selected={tagSel} onChange={setTagSel} />
+            <OwnSeg own={own} setOwn={setOwn} counts={choices?.own} />
+            <KindSeg kind={kind} setKind={setKind} counts={choices?.kind} />
+            <TagFilter options={choices?.tags ?? tagOpts} selected={tagSel} onChange={setTagSel} />
             {ctx.chips}
             {anyFilter ? (
               <button type="button" className="btn ghost sm" onClick={clearAll}>
@@ -820,6 +826,8 @@ function FilterSheet({
   open,
   onClose,
   ctx,
+  choices,
+  onClear,
   q,
   setQ,
   own,
@@ -833,6 +841,8 @@ function FilterSheet({
   open: boolean;
   onClose: () => void;
   ctx: TableContext<Row>;
+  choices?: Choices;
+  onClear: () => void;
   q: string;
   setQ: (q: string) => void;
   own: Own;
@@ -854,11 +864,8 @@ function FilterSheet({
             type="button"
             className="btn"
             onClick={() => {
-              setQ("");
-              setOwn(DEFAULT_SCOPE);
-              setKind("all");
-              setTagSel([]);
-              for (const f of ctx.facets) ctx.setFilter(f.id, []);
+              onClear();
+              ctx.clearFilters();
             }}
           >
             Reset
@@ -871,10 +878,10 @@ function FilterSheet({
     >
       <div className="form-grid">
         <SearchBox q={q} setQ={setQ} className="span2" />
-        <OwnSeg own={own} setOwn={setOwn} className="span2" />
-        <KindSeg kind={kind} setKind={setKind} className="span2" />
+        <OwnSeg own={own} setOwn={setOwn} counts={choices?.own} className="span2" />
+        <KindSeg kind={kind} setKind={setKind} counts={choices?.kind} className="span2" />
       </div>
-      <TagFilterGroup options={tagOpts} selected={tagSel} onChange={setTagSel} />
+      <TagFilterGroup options={choices?.tags ?? tagOpts} selected={tagSel} onChange={setTagSel} />
       {ctx.facets.map((f) => {
         const on = ctx.filters[f.id] ?? [];
         return (
@@ -882,7 +889,7 @@ function FilterSheet({
             <legend>{f.name}</legend>
             <div className="fs-opts">
               {f.options.map(([v, n]) => (
-                <label key={v} className={`fs-opt${on.includes(v) ? " on" : ""}`}>
+                <label key={v} className={`fs-opt${on.includes(v) ? " on" : ""}${n === 0 ? " is-zero" : ""}`}>
                   <input
                     type="checkbox"
                     checked={on.includes(v)}

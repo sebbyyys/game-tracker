@@ -7,6 +7,8 @@ export interface SelectOption {
   value: string;
   label: string;
   disabled?: boolean;
+  /** How many rows a filter choice would give: shown quietly in the list, not in the closed field. */
+  count?: number;
 }
 
 /**
@@ -189,11 +191,12 @@ export function Select({
               role="option"
               aria-selected={i === sel}
               aria-disabled={o.disabled || undefined}
-              className={`opt cbx-opt${i === active ? " act" : ""}${o.disabled ? " dis" : ""}`}
+              className={`opt cbx-opt${i === active ? " act" : ""}${o.disabled ? " dis" : ""}${o.count === 0 ? " is-zero" : ""}`}
               onClick={() => pick(i)}
               onMouseMove={() => !o.disabled && active !== i && setActive(i)}
             >
               <span className="cbx-t">{o.label}</span>
+              {o.count === undefined ? null : <span className="cbx-n">{o.count}</span>}
               {i === sel ? <Icon icon={Check} className="cbx-ck" /> : null}
             </div>
           ))}

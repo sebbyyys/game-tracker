@@ -38,9 +38,9 @@ function useDetailAct() {
     if (!last) return;
     setBusy(true);
     try {
-      await undoActivity(last.activityId);
+      const { result } = await undoActivity(last.activityId);
       await queryClient.invalidateQueries({ queryKey: ["data"] });
-      setLast({ message: "Undone.", activityId: 0 });
+      setLast({ message: result?.message ?? "Undone.", activityId: 0 });
     } catch (e) {
       toast((e as Error).message, { tone: "error" });
     } finally {

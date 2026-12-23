@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEve
 import { formatDuration } from "@gt/core";
 import { GameArt } from "../GameArt.tsx";
 import type { SteamPreview } from "../../lib/types.ts";
+import { NoMatches } from "../NoMatches.tsx";
 import { defaultFilters, filterRows, invertIds, rangeIds, withIds, type Filters, type LibRow, type SortKey } from "./picker.ts";
 import { Select, strOptions } from "../Select.tsx";
 
@@ -114,7 +115,7 @@ export function SteamPicker({ p, selected, onSelect, platform, onPlatform, platf
       <div className="sv-tools">
         <div className="field sv-search">
           <label htmlFor="sv-q">Search your library</label>
-          <input id="sv-q" type="search" className="inp" value={f.q} onChange={(e) => set({ q: e.target.value })} placeholder="Game name" autoComplete="off" />
+          <input id="sv-q" type="search" className="inp" value={f.q} onChange={(e) => set({ q: e.target.value })} placeholder="Game name" autoComplete="off" data-filter-search />
         </div>
         <div className="field">
           <label htmlFor="sv-sort">Sort by</label>
@@ -145,7 +146,8 @@ export function SteamPicker({ p, selected, onSelect, platform, onPlatform, platf
       </div>
       <p className="muted sv-help">Click a row to tick it, shift-click to tick a range, or use the arrow keys and space. Select all, none and invert only touch the games shown.</p>
       {rows.length === 0 ? (
-        <p className="muted sv-none">No games match these filters.</p>
+        // With nothing new to add, "clear" has to show the tracked games too, or the list stays empty.
+        <NoMatches onClear={() => set({ ...defaultFilters, tracked: p.add.length === 0, sort: f.sort })} />
       ) : (
         <div ref={scroller} className="sv-scroll" role="group" aria-label="Steam library" onKeyDown={onKey}>
           {virtual ? (

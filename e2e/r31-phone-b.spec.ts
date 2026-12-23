@@ -55,7 +55,7 @@ const undo = async (page: Page, text: string | RegExp) => {
   const toast = page.locator(".toast", { hasText: text });
   await expect(toast).toBeVisible();
   await toast.getByRole("button", { name: "Undo" }).click();
-  await expect(page.locator(".toast", { hasText: "Undone." })).toBeVisible();
+  await expect(page.locator(".toast", { hasText: /Undone[.:]/ })).toBeVisible();
 };
 
 /** Swipes a row sideways from its middle, once it has settled in the middle of the screen. */

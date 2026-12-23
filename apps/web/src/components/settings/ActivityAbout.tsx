@@ -21,9 +21,9 @@ export function ActivitySection() {
   const undo = async (it: ActivityItem) => {
     setBusyId(it.id);
     try {
-      await undoActivity(it.id);
+      const { result } = await undoActivity(it.id);
       await qc.invalidateQueries({ queryKey: ["data"] });
-      toast("Undone.");
+      toast(result?.message ?? "Undone.");
     } catch (e) {
       toast((e as Error).message, { tone: "error" });
     } finally {

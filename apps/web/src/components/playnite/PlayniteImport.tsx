@@ -10,6 +10,7 @@ import { undoActivity, useSettings } from "../../lib/queries.ts";
 import { toast } from "../../lib/undo.ts";
 import "../../styles/steam.css";
 import "../../styles/playnite.css";
+import { NoMatches } from "../NoMatches.tsx";
 import { applyBody, counts, defaultFilters, defaultSelection, filterRows, isNew, pickable, withKeys, type Filters, type PlatformMode, type PlayniteAction, type PlayniteApplyResult, type PlaynitePreview, type PlayniteRow } from "./review.ts";
 import { Select, strOptions } from "../Select.tsx";
 
@@ -126,7 +127,7 @@ function Review({ p, platforms, preferred, onDone }: { p: PlaynitePreview; platf
       <div className="sv-tools">
         <div className="field sv-search">
           <label htmlFor="pn-q">Search the file</label>
-          <input id="pn-q" type="search" className="inp" value={f.q} onChange={(e) => set({ q: e.target.value })} placeholder="Game name" autoComplete="off" />
+          <input id="pn-q" type="search" className="inp" value={f.q} onChange={(e) => set({ q: e.target.value })} placeholder="Game name" autoComplete="off" data-filter-search />
         </div>
         <div className="field">
           <label htmlFor="pn-lib">Library</label>
@@ -156,7 +157,8 @@ function Review({ p, platforms, preferred, onDone }: { p: PlaynitePreview; platf
       </div>
       <p className="muted sv-help">Hidden games start unticked. Games the file marks Beaten or Completed are added to the backlog as played before; choose Mark as completed on a row to add a completion dated by its last played date.</p>
       {rows.length === 0 ? (
-        <p className="muted sv-none">No games match these filters.</p>
+        // With nothing left to add, "clear" has to show the tracked games too, or the list stays empty.
+        <NoMatches onClear={() => set({ ...defaultFilters, tracked: !p.rows.some(pickable) })} />
       ) : (
         <div ref={scroller} className="sv-scroll" role="group" aria-label="Games in the file">
           {virtual ? (

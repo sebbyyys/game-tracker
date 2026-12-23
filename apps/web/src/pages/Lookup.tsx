@@ -67,7 +67,7 @@ export function LookupPage() {
   const seg = (
     <div className="seg-ctl lg lk-seg" role="group" aria-label="Filter by status">
       {tabs.map((t) => (
-        <button key={t} type="button" aria-pressed={active === t} onClick={() => setFilter(t)}>
+        <button key={t} type="button" className={counts[t] ? undefined : "is-zero"} aria-pressed={active === t} onClick={() => setFilter(t)}>
           {t} <span className="num muted">{counts[t] ?? 0}</span>
         </button>
       ))}

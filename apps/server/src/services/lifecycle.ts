@@ -47,6 +47,7 @@ import {
   type PlaythroughRow,
 } from "../db/mappers.ts";
 import { addSteamDays } from "../steam/steam-days.ts";
+import { editSummary } from "./edit-words.ts";
 import { ConflictError, NotFoundError, ValidationError } from "./errors.ts";
 import { requireGameRow } from "./games.ts";
 
@@ -409,7 +410,7 @@ export async function updatePlaythrough(
     if (values.currentArea !== undefined) await noteAreaChange(tx, pt, updated.currentArea, today, undo);
     const activityId = await record(tx, {
       action: "playthrough.update",
-      summary: `Edited the playthrough of ${game.title}`,
+      summary: editSummary("playthroughs", game.title, pt, changedValues(pt, values), `Edited the playthrough of ${game.title}`),
       undo,
       source,
     });
@@ -665,7 +666,7 @@ export async function updateCompletion(
     }
     const activityId = await record(tx, {
       action: "completion.update",
-      summary: `Edited the completion of ${game.title}`,
+      summary: editSummary("completions", game.title, c, changes, `Edited the completion of ${game.title}`),
       undo,
       source,
     });

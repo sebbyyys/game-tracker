@@ -124,7 +124,7 @@ test("switch game, single view with prev and next, star with undo, notes", async
   const msg = page.getByTestId("ach-detail-msg");
   await expect(msg).toContainText("Mid Win unlocked.");
   await msg.getByRole("button", { name: "Undo" }).click();
-  await expect(msg).toContainText("Undone.");
+  await expect(msg).toContainText(/Undone[.:]/);
   await expect(page.getByRole("button", { name: "Mark unlocked" })).toBeVisible();
 
   // Notes save on blur and undo.
@@ -149,7 +149,7 @@ test("switch game, single view with prev and next, star with undo, notes", async
   await page.getByRole("dialog", { name: "Mid Win" }).getByRole("button", { name: "Go for Mid Win" }).click();
   await expect(page.getByTestId("ach-detail-msg")).toContainText("no longer a target");
   await page.getByTestId("ach-detail-msg").getByRole("button", { name: "Undo" }).click();
-  await expect(page.getByTestId("ach-detail-msg")).toContainText("Undone.");
+  await expect(page.getByTestId("ach-detail-msg")).toContainText(/Undone[.:]/);
   await page.keyboard.press("Escape");
   await expect(page.locator(".ao-going")).toContainText("Mid Win");
 });

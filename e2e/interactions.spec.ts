@@ -123,7 +123,7 @@ test.describe("phone", () => {
     const pt = after.rows.find((r: { playthrough: { id: number } }) => r.playthrough.id === playthrough.id).playthrough;
     expect(pt.playedMin).toBe(playthrough.playedMin + 30);
     await toast.getByRole("button", { name: "Undo" }).click();
-    await expect(page.locator(".toast", { hasText: "Undone." })).toBeVisible();
+    await expect(page.locator(".toast", { hasText: /Undone[.:]/ })).toBeVisible(); // a log names what was undone
   });
 });
 

@@ -4,6 +4,7 @@ import { PALETTES, SHELLS, type LookPrefs, type Preset } from "../../lib/lookCol
 import { setOpenIn, useOpenIn, type OpenIn } from "../../lib/openGames.ts";
 import { setLookPrefs, setTheme, useLookPrefs, useStyle, useTheme, type Theme } from "../../lib/theme.ts";
 import "../../styles/accent.css";
+import { setArtTintOn, useArtTintOn } from "../playing/useArtTint.ts";
 import { Section, SRow } from "./common.tsx";
 import { LookPicker } from "./LookPicker.tsx";
 import { SoundSettings } from "./SoundSettings.tsx";
@@ -174,6 +175,19 @@ function HandheldColours() {
   );
 }
 
+/** Classic and Midnight only: Lamplight and Handheld take their colours from the game their own way. */
+function ArtTintRow() {
+  const on = useArtTintOn();
+  return (
+    <SRow title="Tint Now playing with each game's art" help="A soft wash of each picture's colour behind its game, in Classic and Midnight. This is for this device only.">
+      <label className="check">
+        <input type="checkbox" role="switch" checked={on} onChange={(e) => setArtTintOn(e.target.checked)} />
+        Tint with the art
+      </label>
+    </SRow>
+  );
+}
+
 /** Look of the app. Style, theme and colours apply at once. Each look keeps its own colours; all of it lives in this browser only. */
 export function AppearanceSection() {
   const style = useStyle();
@@ -195,6 +209,7 @@ export function AppearanceSection() {
           ))}
         </div>
       </SRow>
+      {style === "classic" || style === "midnight" ? <ArtTintRow /> : null}
       <SRow title="Open games" help="Where a game's details appear. Each style remembers its own choice. On phones they always open from the bottom.">
         <div className="seg-ctl" role="group" aria-label="Open games">
           {OPEN_IN.map(([v, label]) => (
