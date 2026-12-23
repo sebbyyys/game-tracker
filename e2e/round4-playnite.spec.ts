@@ -5,6 +5,7 @@
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
 import { pickOption } from "./select-helpers.ts";
+import { openSettings } from "./settings-helpers.ts";
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -35,7 +36,7 @@ test("import a Playnite export: review, pick, apply and undo", async ({ page }) 
     return r.fulfill({ json: { result: {}, activityId: 987654322 } });
   });
 
-  await page.goto("settings");
+  await openSettings(page, "import");
   await page.getByLabel("Game library file").setInputFiles(SAMPLE);
   await page.getByRole("button", { name: "Preview import" }).click();
   const list = page.getByRole("group", { name: "Games in the file" });
@@ -83,7 +84,7 @@ test("import a Playnite export: review, pick, apply and undo", async ({ page }) 
 
 test("a bad file gets a plain explanation", async ({ page }) => {
   await signIn(page);
-  await page.goto("settings");
+  await openSettings(page, "import");
   await page.getByLabel("Game library file").setInputFiles({ name: "x.csv", mimeType: "text/csv", buffer: Buffer.from("Foo,Bar\n1,2\n") });
   await page.getByRole("button", { name: "Preview import" }).click();
   await expect(page.getByRole("alert")).toContainText("No game name column");

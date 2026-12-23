@@ -1,5 +1,6 @@
 /** Check my data: the groups, opening a game on the right tab, "This is fine" with Undo, and the ways in. Makes its own bad data and removes it. */
 import { expect, test, type Page } from "@playwright/test";
+import { openSettings } from "./settings-helpers.ts";
 
 const H = { "x-gt-client": "e2e" };
 /** Digits sort before letters, so these games are in the first ten of every group. */
@@ -107,9 +108,9 @@ test.describe("desktop", () => {
     await expect(row).toContainText("50h 00m played");
   });
 
-  test("is linked from Settings next to Backup, and in the command palette", async ({ page }) => {
-    await page.goto("settings#backup");
-    await page.locator("#backup").getByRole("link", { name: "Check my data" }).click();
+  test("is linked from Settings under Library, and in the command palette", async ({ page }) => {
+    const sec = await openSettings(page, "data-check");
+    await sec.getByRole("link", { name: "Check my data" }).click();
     await expect(page).toHaveURL(/\/data-check$/);
     await page.goto("backlog");
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();

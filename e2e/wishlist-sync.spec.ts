@@ -4,6 +4,7 @@
  * saved), so no real data changes and nothing outside the app is called.
  */
 import { expect, test, type Page } from "@playwright/test";
+import { openSettings } from "./settings-helpers.ts";
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -116,7 +117,7 @@ test("Settings: the three modes are a choice and save as a mode", async ({ page 
     }
     return route.fallback();
   });
-  await page.goto("settings");
+  await openSettings(page, "steam");
   const group = page.getByRole("group", { name: "New games on my Steam wishlist" });
   await expect(group.getByRole("button", { name: "Ask before adding" })).toHaveAttribute("aria-pressed", "true");
   await group.getByRole("button", { name: "Add automatically" }).click();

@@ -3,6 +3,7 @@
  * Every new endpoint is mocked with page.route, so nothing is changed. Needs AUTH_MODE=none, or E2E_PASSWORD.
  */
 import { expect, test, type Page } from "@playwright/test";
+import { openSettings } from "./settings-helpers.ts";
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -182,14 +183,14 @@ test("settings: notification channels, send a test, key shop switch", async ({ p
     }
     return route.fallback();
   });
-  await page.goto("settings");
-  const sec = page.locator("#notifications");
+  // Setup keys are listed once, under Lookups and prices.
+  await expect(await openSettings(page, "sources")).toContainText("DISCORD_WEBHOOK_URL");
+  const sec = await openSettings(page, "notifications");
   await expect(sec.getByRole("heading", { name: "Notifications" })).toBeVisible();
   await expect(sec.getByText("Price drops, release days, stale games and the weekly digest are always listed under the bell")).toBeVisible();
   await expect(sec.getByText("ntfy: On")).toBeVisible();
   await expect(sec.getByText("Discord: Off")).toBeVisible();
-  await expect(sec.getByText("NTFY_URL")).toHaveCount(0); // setup keys are listed once, under Integrations
-  await expect(page.locator("#sources")).toContainText("DISCORD_WEBHOOK_URL");
+  await expect(sec.getByText("NTFY_URL")).toHaveCount(0);
   await sec.getByRole("button", { name: "Send a test", exact: true }).click();
   await expect(page.getByText("Test sent to the bell and ntfy.")).toBeVisible();
   await sec.getByRole("switch", { name: "Count key shops for price alerts" }).click();

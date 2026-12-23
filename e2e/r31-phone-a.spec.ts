@@ -1,5 +1,6 @@
 /** Phones: Log time ready to type, big enough targets, the folded Now playing and Pick controls, installed-app rules and shortcuts. */
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { SETTINGS_PATHS } from "./settings-helpers.ts";
 
 const HEADERS = { "x-gt-client": "1" };
 const STAMP = Date.now() % 100_000;
@@ -86,9 +87,10 @@ test("fields are 16px and controls 44px tall, in every look", async ({ page }) =
   await onTheGo(page, "Taps");
   for (const style of LOOKS) {
     await use(page, style);
-    for (const path of ["backlog", "completed", "wishlist", "calendar", "settings", "activity", "?pick=1"]) {
+    for (const path of ["backlog", "completed", "wishlist", "calendar", ...SETTINGS_PATHS, "activity", "?pick=1"]) {
       await page.goto(path);
       await expect(page.locator("main h1").first()).toBeAttached();
+      if (path.includes("#")) await expect(page.locator(".st-topic:not([hidden])")).toBeVisible();
       await page.waitForLoadState("networkidle");
       const bad = await page.evaluate(() => {
         const shown = (el: Element) => el.checkVisibility({ visibilityProperty: true }) && el.getBoundingClientRect().width > 0;

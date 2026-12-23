@@ -3,6 +3,7 @@
  * Every new endpoint is mocked with page.route, so nothing is changed. Needs AUTH_MODE=none, or E2E_PASSWORD.
  */
 import { expect, test, type Page } from "@playwright/test";
+import { openSettings } from "./settings-helpers.ts";
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -91,7 +92,7 @@ test("settings: Steam sync controls and Sync now", async ({ page }) => {
   const ago = (h: number) => new Date(Date.now() - h * 3600_000).toISOString();
   await page.route("**/api/steam/sync/status", (r) => r.fulfill({ json: { configured: true, playtime: { lastRunAt: ago(3), lastError: null }, wishlist: { lastRunAt: ago(3), lastError: synced ? null : "Your Steam wishlist is private", added: synced ? 5 : 4 } } }));
   await page.route("**/api/steam/sync", (r) => (synced++, r.fulfill({ json: { configured: true, playtime: { lastRunAt: ago(0), lastError: null }, wishlist: { lastRunAt: ago(0), lastError: null, added: 5 } } })));
-  await page.goto("settings");
+  await openSettings(page, "steam");
   const sec = page.locator("#steam");
   await expect(sec.getByRole("group", { name: "Play time from Steam" }).getByRole("button", { name: "Ask before starting" })).toHaveAttribute("aria-pressed", "true");
   await sec.getByRole("button", { name: "Start automatically" }).click();
@@ -112,7 +113,7 @@ test("settings: Sync now shows the error when Steam is not set up", async ({ pag
   await page.route("**/api/import/steam", (r) => r.fulfill({ json: { configured: true } }));
   await page.route("**/api/steam/sync/status", (r) => r.fulfill({ json: { configured: true, playtime: { lastRunAt: null, lastError: null }, wishlist: { lastRunAt: null, lastError: null, added: 0 } } }));
   await page.route("**/api/steam/sync", (r) => r.fulfill({ status: 503, json: { error: { code: "not_configured", message: "Steam isn't set up. Add STEAM_API_KEY and STEAM_ID." } } }));
-  await page.goto("settings");
+  await openSettings(page, "steam");
   await page.locator("#steam").getByRole("button", { name: "Sync now" }).click();
   await expect(page.locator("#steam").getByRole("alert")).toContainText("Steam isn't set up");
 });

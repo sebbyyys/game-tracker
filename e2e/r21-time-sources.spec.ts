@@ -1,5 +1,6 @@
 /** Time sources: a launcher reports play time, the key is linked in Settings, the time shows in the game's history; the session timer. Makes its own game and source and cleans up. */
 import { expect, test, type Page } from "@playwright/test";
+import { openFold, openSettings } from "./settings-helpers.ts";
 
 test.use({ viewport: { width: 1440, height: 900 } });
 const H = { "x-gt-client": "e2e" };
@@ -28,14 +29,14 @@ test("a reported key is linked in Settings and its time lands in the game's hist
     const r = await (await report(page, source, { key: "inst", totalMin: 145 })).json();
     expect(r).toMatchObject({ linked: false, outcome: "kept" });
 
-    await page.goto("settings#time");
-    const sec = page.locator("#time");
+    const sec = await openSettings(page, "time", "Your sources", "Keys waiting for a game");
     await expect(sec.getByRole("list", { name: "Time sources" })).toContainText(source);
     const row = sec.getByRole("list", { name: "Keys waiting for a game" }).getByRole("listitem").filter({ hasText: "E2E instance" });
     await expect(row).toContainText("45m kept until you link it");
     await row.getByRole("combobox").fill(title);
     await row.getByRole("option", { name: new RegExp(title) }).click();
     await row.getByRole("button", { name: "Link" }).click();
+    await openFold(sec, "Linked keys");
     await expect(sec.getByRole("list", { name: "Linked keys" })).toContainText(`Adds to ${title}`);
     expect(await played(page, id)).toBe(45);
 
@@ -62,10 +63,10 @@ test("ignore a key and remove a source from Settings", async ({ page }) => {
   const source = `E2E Ignore ${stamp}`;
   try {
     await report(page, source, { key: "k1", name: "Throwaway", totalMin: 10 });
-    await page.goto("settings#time");
-    const sec = page.locator("#time");
+    const sec = await openSettings(page, "time", "Your sources", "Keys waiting for a game");
     const row = sec.getByRole("list", { name: "Keys waiting for a game" }).getByRole("listitem").filter({ hasText: "Throwaway" });
     await row.getByRole("button", { name: "Ignore key" }).click();
+    await openFold(sec, "Linked keys");
     await expect(sec.getByRole("list", { name: "Linked keys" })).toContainText("Ignored");
     await sec.getByRole("button", { name: `Remove ${source}` }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Remove source" }).click();

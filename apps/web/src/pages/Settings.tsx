@@ -96,7 +96,8 @@ function Topics({ s }: { s: Settings }) {
   const seen = useRef(new Set<string>());
   const key = location.state.__TSR_key ?? "";
   useEffect(() => {
-    if (seen.current.has(key)) return;
+    // An address typed or followed without the router has no key, so it counts as new every time.
+    if (key && seen.current.has(key)) return;
     seen.current.add(key);
     if (own.current === hash) {
       own.current = null;
@@ -104,7 +105,7 @@ function Topics({ s }: { s: Settings }) {
     }
     const r = resolveHash(hash);
     if (r?.section) show(r.section, null, r.topic);
-  }, [key]);
+  }, [key, hash]);
 
   // A dialog left open in a topic that Back has just hidden would keep the page unclickable.
   useEffect(() => {

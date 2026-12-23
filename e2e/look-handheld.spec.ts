@@ -1,5 +1,6 @@
 /** The Handheld look: its own views (screens, shelf, cartridge wall), keyboard, no sideways scroll and words over art. */
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { SETTINGS_PATHS } from "./settings-helpers.ts";
 
 test.use({ viewport: { width: 1440, height: 900 }, serviceWorkers: "block" });
 
@@ -42,7 +43,8 @@ async function onTheGo(page: Page, name: string) {
 }
 
 const open = async (page: Page, path: string) => {
-  await page.goto(`${path}?style=handheld`);
+  const [at, hash] = path.split("#");
+  await page.goto(`${at}?style=handheld${hash ? `#${hash}` : ""}`);
   await expect(page.locator("html")).toHaveAttribute("data-style", "handheld");
 };
 
@@ -142,7 +144,7 @@ for (const width of [1440, 390, 360]) {
     await add(page, `Shelved ${LONG}`);
     const done = await add(page, `Finished ${LONG}`);
     await post(page, `api/games/${done.id}/complete`, { score: 8 });
-    for (const [path, ready] of [["./", ".hh-now h2"], ["playing", ".hh-play"], ["backlog", ".hh-spine"], ["completed", ".hh-done"], ["wishlist", "h1"], ["calendar", ".cal-cell"], ["achievements", "h1"], ["settings", "h1"]] as const) {
+    for (const [path, ready] of [["./", ".hh-now h2"], ["playing", ".hh-play"], ["backlog", ".hh-spine"], ["completed", ".hh-done"], ["wishlist", "h1"], ["calendar", ".cal-cell"], ["achievements", "h1"], ...SETTINGS_PATHS.map((p) => [p, p.includes("#") ? ".st-topic:not([hidden])" : "h1"] as const)] as const) {
       await open(page, path);
       await expect(page.locator(ready).first()).toBeVisible();
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), { message: path }).toBeLessThanOrEqual(0);

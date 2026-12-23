@@ -2,7 +2,7 @@
 import { expect, test } from "@playwright/test";
 
 test("test digest shows in the bell", async ({ page }) => {
-  await page.goto("./settings");
+  await page.goto("./settings#notifications");
   const status = await (await page.request.get("api/auth/status")).json();
   if (status.authMode === "password" && !status.signedIn) {
     test.skip(!process.env.E2E_PASSWORD, "Instance needs a password: set E2E_PASSWORD");

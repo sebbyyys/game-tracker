@@ -1,5 +1,6 @@
 /** Profile (Settings > Profile): display name and picture, shown in the sidebar and put back afterwards; the login page asks for a username. */
 import { expect, test } from "@playwright/test";
+import { openSettings } from "./settings-helpers.ts";
 
 test.use({ viewport: { width: 1440, height: 900 } });
 const H = { "x-gt-client": "e2e" };
@@ -11,8 +12,7 @@ test("edit the display name and picture, then put them back", async ({ page }) =
   test.skip(status.authMode !== "none", "Runs against AUTH_MODE=none");
   const before = (await (await page.request.get("api/profile")).json()) as { displayName: string; avatarUrl: string | null };
   try {
-    await page.goto("settings");
-    await expect(page.locator("#profile")).toBeVisible();
+    await openSettings(page, "profile");
     await expect(page.getByRole("link", { name: /your profile/ })).toBeVisible();
     await page.getByLabel("Display name").fill("E2E Tester");
     await page.locator("#profile").getByRole("button", { name: "Update" }).first().click();

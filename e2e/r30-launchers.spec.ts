@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
 import { pickOption } from "./select-helpers.ts";
+import { openFold, openSettings } from "./settings-helpers.ts";
 
 test.use({ viewport: { width: 1440, height: 900 } });
 const H = { "x-gt-client": "e2e" };
@@ -27,11 +28,11 @@ async function newPlayingGame(page: Page, title: string) {
 const report = async (page: Page, body: object) => expect((await page.request.post("api/time/report", { headers: H, data: body })).ok()).toBeTruthy();
 const overview = async (page: Page) => (await (await page.request.get("api/time/sources")).json()) as { links: { id: number; displayName: string; gameId: number | null }[] };
 
-test("the setup cards come in order, the script downloads and the Steam card goes to its section", async ({ page }) => {
-  await page.goto("settings#time");
-  const sec = page.locator("#time");
-  await expect(sec.locator(".ts-card h4")).toHaveText(["Steam", "Prism Launcher", "Minecraft server", "Heroic and Lutris", "Anything else"]);
-  const card = sec.getByRole("article", { name: "Heroic and Lutris" });
+test("the setup rows come in order, the script downloads and the Steam link goes to its section", async ({ page }) => {
+  const sec = await openSettings(page, "time");
+  await expect(sec.locator(".ts-src h4")).toHaveText(["Prism, Heroic and Lutris", "Minecraft server", "Anything else"]);
+  await openFold(sec, "Prism, Heroic and Lutris");
+  const card = sec.getByRole("article", { name: "Prism, Heroic and Lutris" });
   await expect(card).toContainText("Hours from before you set it up aren't added.");
   for (const cmd of ["gt-launchers.py setup", "gt-launchers.py sync --dry-run", "gt-launchers.py install-timer"]) await expect(card).toContainText(cmd);
   const url = /curl -fsSLO "([^"]+)"/.exec(await card.locator("pre").first().innerText())![1]!;
@@ -50,12 +51,12 @@ test("a key with the same title as one game is filled in, and you still press Li
   try {
     const name = `E2E Lantern Harbour ${stamp}`;
     await report(page, { source, kind: "heroic", key: "app", name, totalMin: 20 });
-    await page.goto("settings#time");
-    const sec = page.locator("#time");
+    const sec = await openSettings(page, "time", "Keys waiting for a game");
     const row = sec.getByRole("list", { name: "Keys waiting for a game" }).getByRole("listitem").filter({ hasText: name });
     await expect(row.getByRole("combobox")).toHaveValue(title);
     expect((await overview(page)).links.find((l) => l.displayName === name)?.gameId).toBeNull();
     await row.getByRole("button", { name: "Link" }).click();
+    await openFold(sec, "Linked keys");
     await expect(sec.getByRole("list", { name: "Linked keys" })).toContainText(`Adds to ${title}`);
     expect((await overview(page)).links.find((l) => l.displayName === name)?.gameId).toBe(id);
   } finally {
@@ -77,8 +78,7 @@ test("Prism and a Minecraft server: linking asks which counts, and you can chang
     await report(page, { source: server, kind: "mcserver", key: `player ${stamp}`, totalMin: 100 });
     await report(page, { source: server, kind: "mcserver", key: `player ${stamp}`, totalMin: 130 });
 
-    await page.goto("settings#time");
-    const sec = page.locator("#time");
+    const sec = await openSettings(page, "time", "Keys waiting for a game");
     const row = sec.getByRole("list", { name: "Keys waiting for a game" }).getByRole("listitem").filter({ hasText: `player ${stamp}` });
     await row.getByRole("combobox").fill(title);
     await row.getByRole("option", { name: new RegExp(title) }).click();
@@ -89,6 +89,8 @@ test("Prism and a Minecraft server: linking asks which counts, and you can chang
     await expect(ask.getByRole("radio", { name: new RegExp(prism) })).toBeChecked();
     await ask.getByRole("radio", { name: new RegExp(server) }).check();
     await ask.getByRole("button", { name: "Link" }).click();
+    await openFold(sec, "Linked keys");
+    await openFold(sec, "Time comes from");
     await expect(sec.getByRole("list", { name: "Linked keys" })).toContainText(`Not counted: time comes from ${server}`);
     const choice = sec.getByRole("list", { name: "Time comes from" }).getByRole("combobox", { name: `Time comes from for ${title}` });
     await expect(choice).toContainText(server);

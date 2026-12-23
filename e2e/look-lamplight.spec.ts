@@ -1,5 +1,6 @@
 /** Lamplight: the dashboard over the art, nothing along the bottom, the Backlog sleeve and Completed's salon hang. */
 import { expect, test, type Page } from "@playwright/test";
+import { SETTINGS_PATHS } from "./settings-helpers.ts";
 
 const HEADERS = { "x-gt-client": "1" };
 const STAMP = Date.now() % 100_000;
@@ -138,7 +139,7 @@ test("no page scrolls sideways at 1440, 390 and 360", async ({ page }) => {
   await openIn(page);
   for (const width of [1440, 390, 360]) {
     await page.setViewportSize({ width, height: 844 });
-    for (const path of ["./", "backlog", "completed", "playing", "wishlist", "calendar", "achievements", "settings"]) {
+    for (const path of ["./", "backlog", "completed", "playing", "wishlist", "calendar", "achievements", ...SETTINGS_PATHS]) {
       await page.goto(path);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       await page.waitForLoadState("networkidle");
@@ -186,7 +187,7 @@ for (const [width, height] of [[1440, 900], [390, 844]] as const) {
     await openIn(page);
     await expect(page.locator(".ll-title")).toContainText(g.title);
     await expect(page.locator("main").getByRole("button", { name: "Log time" })).toHaveCount(1);
-    for (const path of ["./", "playing", "backlog", "wishlist", "completed", "calendar", "achievements", "settings"]) {
+    for (const path of ["./", "playing", "backlog", "wishlist", "completed", "calendar", "achievements", ...SETTINGS_PATHS]) {
       await page.goto(path);
       await expect(page.locator("main h1").first()).toBeVisible();
       await expect(page.getByRole("region", { name: "Current game" })).toHaveCount(0);

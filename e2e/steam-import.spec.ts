@@ -4,6 +4,7 @@
  */
 import { expect, test, type Page } from "@playwright/test";
 import { pickOption } from "./select-helpers.ts";
+import { openSettings } from "./settings-helpers.ts";
 
 const WORDS = ["Star", "Void", "Hollow", "Neon", "Iron", "Crystal", "Shadow", "Pixel", "Rogue", "Ember", "Tide", "Frost", "Orbit", "Mecha", "Wild", "Quiet"];
 const NOUNS = ["Knight", "Odyssey", "Tactics", "Garden", "Siege", "Racer", "Legends", "Depths", "Frontier", "Saga", "Arena", "Drift"];
@@ -43,7 +44,7 @@ async function mockSteam(page: Page, n = 1500) {
 }
 
 async function open(page: Page) {
-  await page.goto("settings");
+  await openSettings(page, "steam");
   await page.getByRole("button", { name: "Check my Steam library" }).click();
   await expect(page.getByRole("group", { name: "Steam library" })).toBeVisible();
 }

@@ -4,6 +4,7 @@
  * (nothing is saved), so no real data changes and nothing outside the app is called.
  */
 import { expect, test, type Page } from "@playwright/test";
+import { openSettings } from "./settings-helpers.ts";
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -122,7 +123,7 @@ test("the drawer shows the shown stores and the graph", async ({ page }) => {
 
 test("settings: choose up to three shown stores, and key shops are on offer", async ({ page }) => {
   await mock(page, []);
-  await page.goto("settings");
+  await openSettings(page, "prices", "Stores to show side by side");
   const group = page.getByRole("group", { name: "Stores to show" });
   await expect(group.getByLabel("GG.deals key shops")).toBeVisible();
   for (const n of ["Steam", "GOG", "GG.deals key shops"]) await group.getByLabel(n).check();
@@ -135,7 +136,7 @@ test("settings: choose up to three shown stores, and key shops are on offer", as
 test("settings: key shops are off, and Integrations says which key turns them on", async ({ page }) => {
   await mock(page, []);
   await page.route("**/api/wishlist/status", (r) => r.fulfill({ json: { search: true, prices: "itad", keyshops: false } }));
-  await page.goto("settings");
+  await openSettings(page, "prices");
   await expect(page.locator("#prices").getByText(/GG.deals isn't set up/)).toBeVisible();
-  await expect(page.locator("#sources")).toContainText("GGDEALS_API_KEY");
+  await expect(await openSettings(page, "sources")).toContainText("GGDEALS_API_KEY");
 });

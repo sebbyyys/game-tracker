@@ -1,6 +1,7 @@
 /** Two-step sign-in: set up with a code worked out here from the shown key, sign out, sign in with a code, then turn it off again. */
 import { createHmac } from "node:crypto";
 import { expect, test } from "@playwright/test";
+import { openSettings } from "./settings-helpers.ts";
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -37,8 +38,7 @@ test("turn on two-step sign-in, sign in with a code, turn it off", async ({ page
     await page.locator("#pw").fill(password!);
     await page.getByRole("button", { name: "Sign in" }).click();
     await expect(page.locator("#un")).toHaveCount(0);
-    await page.goto("settings");
-    const profile = page.locator("#profile");
+    const profile = await openSettings(page, "profile");
     await profile.getByRole("button", { name: "Set up" }).click();
     await expect(profile.getByRole("img", { name: /QR code/ })).toBeVisible();
     const secret = (await profile.locator(".ts-secret code").innerText()).replace(/\s/g, "");
@@ -68,7 +68,7 @@ test("turn on two-step sign-in, sign in with a code, turn it off", async ({ page
     await page.getByLabel("Code", { exact: true }).fill(totp(secret, 1));
     await page.getByRole("button", { name: "Sign in" }).click();
     await expect(page.getByLabel("Code", { exact: true })).toHaveCount(0);
-    await page.goto("settings");
+    await openSettings(page, "profile");
     await expect(page.locator("#profile").getByText("On", { exact: true })).toBeVisible();
 
     // Turn off with the password and a recovery code (the app code for this step is already used).

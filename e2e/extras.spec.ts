@@ -3,6 +3,7 @@
  * Needs AUTH_MODE=none, or E2E_PASSWORD.
  */
 import { expect, test, type Page } from "@playwright/test";
+import { openSettings } from "./settings-helpers.ts";
 
 const WRITE = { "content-type": "application/json", "x-gt-client": "e2e" };
 
@@ -46,7 +47,7 @@ test("tags: add in the drawer, rename in Settings, show in backlog", async ({ pa
     await expect.poll(async () => (await (await page.request.get(`api/games/${id}`)).json()).game.tags).toEqual([tag]);
     await page.keyboard.press("Escape");
 
-    await page.goto("settings");
+    await openSettings(page, "tags");
     await page.getByRole("button", { name: `Rename tag ${tag}` }).click();
     await page.getByLabel(`New name for tag ${tag}`).fill(renamed);
     await page.getByRole("button", { name: "Save name" }).click();

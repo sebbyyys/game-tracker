@@ -4,6 +4,7 @@
  * Needs AUTH_MODE=none, or E2E_PASSWORD.
  */
 import { expect, test, type Page } from "@playwright/test";
+import { openSettings } from "./settings-helpers.ts";
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -61,7 +62,7 @@ test("Start fresh needs DELETE typed, then offers the backup (mocked)", async ({
       json: { result: { backupFile: "game-tracker-before-reset-20261215-120000.json.gz", deleted: { games: 147, completions: 35, achievements: 7, lookupItems: 0 } } },
     });
   });
-  await page.goto("settings");
+  await openSettings(page, "start-fresh");
   await page.getByRole("button", { name: "Start fresh…" }).click();
   const dlg = page.getByRole("dialog", { name: "Start fresh?" });
   await expect(dlg).toContainText("147 games");
