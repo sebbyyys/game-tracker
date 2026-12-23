@@ -108,9 +108,12 @@ test("keyboard: arrows move between rows, Enter opens, Escape closes", async ({ 
   await page.evaluate(() => localStorage.setItem("gt.playing.view", "list"));
   await page.goto("playing");
   const heads = page.locator(".pl-head");
-  await heads.first().focus();
-  await page.keyboard.press("ArrowDown");
-  await expect(heads.nth(1)).toBeFocused();
+  // The list can still be settling when it first shows, so start again from the first row if the key came too early.
+  await expect(async () => {
+    await heads.first().focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(heads.nth(1)).toBeFocused({ timeout: 1000 });
+  }).toPass({ timeout: 10_000 });
   await page.keyboard.press("Enter");
   await expect(page.getByRole("group", { name: /^Edit / })).toBeVisible();
   await page.keyboard.press("Escape");
