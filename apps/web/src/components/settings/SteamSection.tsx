@@ -7,6 +7,7 @@ import { toast } from "../../lib/undo.ts";
 import type { SteamApplyBody, SteamJob, SteamPreview } from "../../lib/types.ts";
 import "../../styles/steam.css";
 import { Section, SectionLink, SRow } from "./common.tsx";
+import { SteamPurchaseDates } from "./SteamPurchaseDates.tsx";
 import { SteamSync } from "./SteamSync.tsx";
 
 interface Applied { added: number; linked: number; achievementsAdded: number; achievementsUpdated: number }
@@ -98,6 +99,7 @@ export function SteamSection() {
           <li>Add <code>STEAM_API_KEY</code> (the key) and <code>STEAM_ID</code> (your SteamID64, custom profile name or profile link) to the server's .env file (see <SectionLink to="sources">Integrations</SectionLink>), then restart the server.</li>
           <li>On Steam, set your profile's "Game details" privacy to Public so the list can be read.</li>
         </ol>
+        <SteamPurchaseDates />
       </Section>
     );
   }
@@ -111,6 +113,7 @@ export function SteamSection() {
   return (
     <Section id="steam" title="Steam" help={help}>
       <SteamSync />
+      <SteamPurchaseDates />
       <SRow title="Library check" help="Checking only reads your Steam library. Nothing in your tracker changes until you select Apply.">
         <button type="button" className="btn primary" disabled={running || applying} onClick={() => void start()}>{preview ? "Check again" : "Check my Steam library"}</button>
       </SRow>
