@@ -28,7 +28,7 @@ const WORDS: Record<SetupStep["id"], { name: string; why: string; done: string }
   games: { name: "Add your games", why: "One at a time, or a whole list at once.", done: "Your own games are in." },
   steam: { name: "Connect Steam", why: "Brings in play time and achievements on its own.", done: "Steam is connected." },
   goal: { name: "Set your goal for the year", why: "How many games you want to finish.", done: "Your goal is set." },
-  examples: { name: "Clear the example games", why: "Some games here are made-up examples, to show how things look.", done: "" },
+  examples: { name: "Clear the example games", why: "A few games here are examples, to show how things look.", done: "" },
 };
 
 export function GetStarted({ setup }: { setup: SetupView }) {
