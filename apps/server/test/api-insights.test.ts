@@ -22,6 +22,7 @@ describe("GET /api/stats/insights", () => {
     const d = await get();
     expect(d.lookBack).toEqual([]);
     expect(d.backlogAge).toMatchObject({ total: 0, known: 0, unknownImport: 0, unknownNoDate: 0, median: null, oldest: [] });
+    expect(d.genres).toEqual({ rows: [], known: 0, unknown: 0 });
     const doc: J = await (await t.app.request("/api/openapi.json")).json();
     expect(doc.paths["/api/stats/insights"].get).toBeTruthy();
   });
@@ -44,5 +45,12 @@ describe("GET /api/stats/insights", () => {
     const a = (await get()).backlogAge;
     expect(a).toMatchObject({ total: 22, known: 1, unknownImport: 20, unknownNoDate: 1 });
     expect(a.oldest).toMatchObject([{ gameId: older, since: "2025-01-05", months: 23 }]);
+  });
+
+  it("counts genres from what you own", async () => {
+    const before = (await get()).genres;
+    await add("Has a genre", { genre: "Puzzle" });
+    await add("Wished for", { genre: "Puzzle", owned: false });
+    expect((await get()).genres).toEqual({ rows: [{ name: "Puzzle", owned: 1, started: 0, finished: 0 }], known: before.known + 1, unknown: before.unknown });
   });
 });
