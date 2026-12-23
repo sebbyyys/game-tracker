@@ -45,6 +45,9 @@ export type LookupStatus = (typeof LOOKUP_STATUSES)[number];
 
 export type ISODate = string;
 
+export const CRITIC_SOURCES = ["metacritic", "igdb"] as const;
+export type CriticSource = (typeof CRITIC_SOURCES)[number];
+
 export interface Game {
   id: number;
   title: string;
@@ -113,6 +116,14 @@ export interface Game {
   releaseNote: string | null;
   /** Every genre the store lists (Steam, else IGDB); `genre` is the one you edit. null = never looked up, [] = none listed. */
   genres: string[] | null;
+  /** Who made it (Steam, else IGDB). null = never looked up, [] = none listed. Kept by the server, like `genres`. */
+  developers: string[] | null;
+  /** Series and franchise names from IGDB. null = never looked up, [] = none. */
+  series: string[] | null;
+  /** Critics' score out of 100; null = none known. Information only: nothing is worked out from it. */
+  criticScore: number | null;
+  /** Where `criticScore` came from; null when there is no score. */
+  criticSource: CriticSource | null;
 }
 
 export interface Playthrough {

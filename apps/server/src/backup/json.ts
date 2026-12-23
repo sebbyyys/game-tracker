@@ -8,6 +8,7 @@ import { z } from "zod";
 import {
   ACHIEVEMENT_STATUSES,
   ACHIEVEMENT_TYPES,
+  CRITIC_SOURCES,
   GAME_TYPES,
   LOOKUP_STATUSES,
   ORIGINS,
@@ -182,6 +183,11 @@ const gameRow = z.object({
   platform: text,
   genre: text,
   genres: z.array(z.string().max(64)).max(20).nullable().optional(), // absent in backups made before every genre was kept
+  // Absent in backups made before related games and critic scores.
+  developers: z.array(z.string().max(100)).max(10).nullable().optional(),
+  series: z.array(z.string().max(100)).max(10).nullable().optional(),
+  criticScore: z.number().int().min(0).max(100).nullable().optional(),
+  criticSource: z.enum(CRITIC_SOURCES).nullable().optional(),
   owned: z.boolean(),
   playedBefore: z.boolean(),
   priority: z.enum(PRIORITIES).nullable(),

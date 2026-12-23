@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import type { ArtFocus, ArtShape } from "@gt/core";
+import type { ArtFocus, ArtShape, CriticSource } from "@gt/core";
 import {
   boolean,
   check,
@@ -46,6 +46,12 @@ export const games = pgTable(
      * Null = never looked up; empty = looked up, none listed. Written by the details lookup.
      */
     genres: text("genres").array(),
+    /** Who made it (Steam, else IGDB) and the series it belongs to (IGDB); kept like `genres`: null = never looked up. */
+    developers: text("developers").array(),
+    series: text("series").array(),
+    /** Critics' score out of 100 and where it came from (Metacritic through Steam, or IGDB). Information only. */
+    criticScore: integer("critic_score"),
+    criticSource: text("critic_source").$type<CriticSource>(),
     owned: boolean("owned").notNull().default(true),
     playedBefore: boolean("played_before").notNull().default(false),
     priority: text("priority"),
@@ -146,6 +152,8 @@ export const games = pgTable(
     index("games_art_status_idx").on(t.artStatus),
     index("games_tags_idx").using("gin", t.tags),
     check("games_hltb_chk", sql`coalesce(hltb_main_min,0) >= 0 AND coalesce(hltb_extra_min,0) >= 0 AND coalesce(hltb_100_min,0) >= 0`),
+    check("games_critic_score_chk", sql`critic_score IS NULL OR critic_score BETWEEN 0 AND 100`),
+    check("games_critic_source_chk", sql`critic_source IS NULL OR ${inList("critic_source", ["metacritic", "igdb"])}`),
   ],
 );
 
