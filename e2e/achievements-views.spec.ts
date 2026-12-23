@@ -1,7 +1,7 @@
 /**
  * Achievements page views: By game / Grid / Timeline, the shared filter row with chips, keyboard reordering of game groups,
- * and the three recently unlocked cards. Creates achievements on 3 extra games through the API and undoes them afterwards.
- * Needs AUTH_MODE=none, or E2E_PASSWORD.
+ * and the three recently unlocked cards. Creates 3 made-up games with achievements through the API and removes them
+ * afterwards. Needs AUTH_MODE=none, or E2E_PASSWORD.
  */
 import { expect, test, type Page } from "@playwright/test";
 import { pickOption } from "./select-helpers.ts";
@@ -30,13 +30,15 @@ test.beforeEach(async ({ page }) => {
   activities = [];
   titles = [];
   ids = [];
-  const games = (await (await page.request.get("api/games")).json()) as { id: number; title: string }[];
-  const have = new Set(((await (await page.request.get("api/achievements")).json()) as { gameId: number }[]).map((a) => a.gameId));
-  const fresh = games.filter((g) => !have.has(g.id)).slice(0, 3);
-  test.skip(fresh.length < 3, "Needs 3 games without achievements");
+  const stamp = Date.now();
   const day = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
   let k = 0;
-  for (const g of fresh) {
+  for (const title of [1, 2, 3].map((n) => `Zz e2e ach ${n} ${stamp}`)) {
+    const made = await page.request.post("api/games", { headers: H, data: { title } });
+    expect(made.ok()).toBeTruthy();
+    const g = { id: ((await made.json()) as { result: { id: number } }).result.id, title };
+    ids.push(g.id);
+    titles.push(g.title);
     const rows = [
       { name: `Views A ${g.id}`, type: "Base", status: "Unlocked", unlockedOn: day(k * 3 + 1), rarityPct: 2.5 },
       { name: `Views B ${g.id}`, type: "DLC", status: "Locked", rarityPct: 40 },
@@ -47,13 +49,12 @@ test.beforeEach(async ({ page }) => {
       expect(res.ok()).toBeTruthy();
       activities.push(((await res.json()) as { activityId: number }).activityId);
     }
-    titles.push(g.title);
-    ids.push(g.id);
   }
 });
 
 test.afterEach(async ({ page }) => {
   for (const id of activities.reverse()) await page.request.post(`api/activity/${id}/undo`, { headers: H });
+  for (const id of ids) await page.request.delete(`api/games/${id}`, { headers: H });
 });
 
 const mine = (page: Page) => page.getByRole("checkbox", { name: /^Select Views / });
@@ -156,7 +157,7 @@ test("keyboard reorder of game groups persists across reload", async ({ page }) 
   await expect(page.locator(".ach-grip")).toHaveCount(3);
 });
 
-test("pointer drag moves a group", async ({ page }) => {
+test("pointer drag moves a group", async ({ page }, testInfo) => {
   await page.goto("achievements?tab=all");
   await page.evaluate(() => localStorage.clear());
   await page.reload();
@@ -172,7 +173,7 @@ test("pointer drag moves a group", async ({ page }) => {
   await page.mouse.down();
   await page.mouse.move(to!.x + to!.width / 2, to!.y + to!.height / 2, { steps: 8 });
   await page.waitForTimeout(150);
-  await page.screenshot({ path: "/tmp/claude-1000/s/438249298496/scratchpad/wave/achviews/drag.png" });
+  await page.screenshot({ path: testInfo.outputPath("drag.png") });
   await page.mouse.up();
   await expect.poll(async () => (await names())[2]).toBe(before[0]);
 });

@@ -2,7 +2,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
 const WRITE = { "content-type": "application/json", "x-gt-client": "e2e" };
-const SHOTS = "/tmp/claude-1000/s/438249298496/scratchpad/wave/r27/c";
 
 async function signIn(page: Page) {
   await page.goto("./");
@@ -16,29 +15,40 @@ async function signIn(page: Page) {
   }
 }
 
-test("sort by What next and the Up next strip", async ({ page }) => {
+test("sort by What next and the Up next strip", async ({ page }, testInfo) => {
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1600, height: 1000 });
   await signIn(page);
-  await page.goto("backlog");
-  const strip = page.getByRole("region", { name: "Up next" });
-  await expect(strip.getByRole("listitem")).toHaveCount(5);
-  await expect(strip.getByRole("button", { name: /^Start playing / })).toHaveCount(5);
-  await page.screenshot({ path: `${SHOTS}/strip.png` });
+  // Five made-up games, so the strip can always be filled.
+  const made: number[] = [];
+  try {
+    for (let n = 1; n <= 5; n++) {
+      const res = await page.request.post("api/games", { headers: WRITE, data: { title: `Zz e2e next ${n} ${Date.now()}`, owned: true, priority: "High" } });
+      expect(res.ok()).toBeTruthy();
+      made.push(((await res.json()) as { result: { id: number } }).result.id);
+    }
+    await page.goto("backlog");
+    const strip = page.getByRole("region", { name: "Up next" });
+    await expect(strip.getByRole("listitem")).toHaveCount(5);
+    await expect(strip.getByRole("button", { name: /^Start playing / })).toHaveCount(5);
+    await page.screenshot({ path: testInfo.outputPath("strip.png") });
 
-  const head = page.getByRole("columnheader", { name: /What next/ });
-  await head.getByRole("button", { name: /What next/ }).click();
-  await expect(head).toHaveAttribute("aria-sort", "descending");
-  const top = await page.locator("tbody tr[data-id]").first().locator(".t").textContent();
-  const first = await strip.getByRole("listitem").first().locator(".upn-t").textContent();
-  expect(top).toBe(first);
+    const head = page.getByRole("columnheader", { name: /What next/ });
+    await head.getByRole("button", { name: /What next/ }).click();
+    await expect(head).toHaveAttribute("aria-sort", "descending");
+    const first = (await strip.getByRole("listitem").first().locator(".upn-t").textContent())!;
+    // The rows are re-ordered a moment after the header changes, so wait for them.
+    await expect(page.locator("tbody tr[data-id]").first().locator(".t")).toHaveText(first);
 
-  await strip.getByRole("button", { name: /^Start playing / }).first().click();
-  await expect(page.getByRole("dialog", { name: "Start playing" })).toBeVisible();
-  await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+    await strip.getByRole("button", { name: /^Start playing / }).first().click();
+    await expect(page.getByRole("dialog", { name: "Start playing" })).toBeVisible();
+    await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+  } finally {
+    for (const id of made) await page.request.delete(`api/games/${id}`, { headers: WRITE });
+  }
 });
 
-test("saved views: starter views, save, apply, delete", async ({ page }) => {
+test("saved views: starter views, save, apply, delete", async ({ page }, testInfo) => {
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1600, height: 1000 });
   await signIn(page);
@@ -63,7 +73,7 @@ test("saved views: starter views, save, apply, delete", async ({ page }) => {
 
     await page.reload();
     await expect(chips.getByRole("button", { name: "e2e wishlist view", exact: true })).toBeVisible();
-    await page.screenshot({ path: `${SHOTS}/chips.png` });
+    await page.screenshot({ path: testInfo.outputPath("chips.png") });
 
     await chips.getByRole("button", { name: "Remove saved view e2e wishlist view" }).click();
     await expect(chips.getByRole("button", { name: "e2e wishlist view", exact: true })).toHaveCount(0);
@@ -75,7 +85,7 @@ test("saved views: starter views, save, apply, delete", async ({ page }) => {
   }
 });
 
-test("Pick for tonight with a mood", async ({ page }) => {
+test("Pick for tonight with a mood", async ({ page }, testInfo) => {
   test.setTimeout(90_000);
   await signIn(page);
   const title = `Zz e2e mood ${Date.now()}`;
@@ -91,7 +101,7 @@ test("Pick for tonight with a mood", async ({ page }) => {
     await mood.getByRole("button", { name: /^Chill/ }).click();
     await expect(mood.getByRole("button", { name: /^Chill/ })).toHaveAttribute("aria-pressed", "true");
     await expect(dialog.getByRole("list").getByText(title)).toBeVisible();
-    await page.screenshot({ path: `${SHOTS}/mood.png` });
+    await page.screenshot({ path: testInfo.outputPath("mood.png") });
     await mood.getByRole("button", { name: /^Chill/ }).click();
     await expect(mood.getByRole("button", { name: /^Chill/ })).toHaveAttribute("aria-pressed", "false");
   } finally {
