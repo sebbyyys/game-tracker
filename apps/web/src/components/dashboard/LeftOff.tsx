@@ -9,6 +9,7 @@ import { AchIcon } from "../achievements/AchIcon.tsx";
 import { HIDDEN_BY_STEAM } from "../achievements/achOne.ts";
 import { TextCommit } from "../playing/fields.tsx";
 import type { PlayingItem } from "../playing/parts.tsx";
+import { useArtTint } from "../playing/useArtTint.ts";
 import { EmptyState, Icon, Skel } from "../ui.tsx";
 import { lastSession, nextAchievement, steamSynced } from "./leftOff.ts";
 import { agoWords } from "./rhythm.ts";
@@ -28,8 +29,9 @@ const FAILED = "That didn't save. Check the message above and try again.";
 export function LeftOff({ today, act = true }: { today: string; /** False where another block on the page already offers Log time. */ act?: boolean }) {
   const { loading, day, hero } = useGameSwitch(today);
   const drawer = useGameDrawer();
+  const tint = useArtTint(hero?.game);
   return (
-    <section className="pn lo" aria-labelledby="lo-h" aria-busy={loading} data-game-id={hero?.row.gameId}>
+    <section className="pn lo" aria-labelledby="lo-h" aria-busy={loading} data-game-id={hero?.row.gameId} {...tint}>
       <div className="ph">
         <h2 id="lo-h">Where you left off</h2>
         {hero ? <button type="button" className="rowlink lo-game" onClick={() => drawer.open(hero.row.gameId)}>{hero.row.title}</button> : null}

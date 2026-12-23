@@ -1,6 +1,6 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import type { ArtGame } from "../../GameArt.tsx";
-import { coverSrc, sampleMood } from "../../wrapped/mood.ts";
+import { coverSrc, headerOnly, sampleMood } from "../../wrapped/mood.ts";
 import { tintFrom, titleTint } from "./lib.ts";
 
 /** While a cover is being read: the neutral plastic, so a colour never flashes on and off again. */
@@ -25,5 +25,5 @@ export function useTint(game: ArtGame | null | undefined): string {
 
 export const tintVar = (tint: string) => ({ "--tint": tint }) as CSSProperties;
 
-/** A spine or cartridge only shows the small header picture, so its colour is read from that rather than the big hero art. */
-export const headerOnly = <T extends ArtGame>(g: T): ArtGame => (g.artKinds?.includes("header") ? { ...g, artKinds: ["header"] } : g);
+/** A spine or cartridge reads its colour from the header picture it shows. */
+export { headerOnly };
