@@ -1,6 +1,6 @@
 /** How much of one year's play time went to new releases and how much to older games. */
 import { yearOf } from "../dates.ts";
-import type { Game } from "../types.ts";
+import type { Completion, Game, Playthrough } from "../types.ts";
 import type { SessionRecord } from "./wrapped.ts";
 
 export type ReleaseAgeId = "new" | "recent" | "older" | "classic" | "unknown";
@@ -13,7 +13,7 @@ export interface ReleaseAgeGroup {
 
 export interface ReleaseAgeSplit {
   year: number;
-  /** All logged play time in the year, in minutes. */
+  /** All play time that belongs to the year, in minutes. */
   total: number;
   /** Newest first. "No release year" is there only when it has time. */
   groups: ReleaseAgeGroup[];
@@ -35,17 +35,42 @@ function groupOf(game: Pick<Game, "releaseYear" | "releaseDate">, year: number):
   return age <= 0 ? "new" : age <= 2 ? "recent" : age <= 9 ? "older" : "classic";
 }
 
-/** Logged sessions of `year`, split by how old each game was then. Sessions of deleted games are left out. */
-export function releaseAgeSplit(data: { games: readonly Pick<Game, "id" | "releaseYear" | "releaseDate">[] }, sessions: readonly SessionRecord[], year: number): ReleaseAgeSplit {
+export interface ReleaseAgeData {
+  games: readonly Pick<Game, "id" | "releaseYear" | "releaseDate">[];
+  playthroughs: readonly Pick<Playthrough, "id" | "gameId" | "playedMin" | "clockStartMin" | "startedOn" | "lastPlayedOn" | "endedOn">[];
+  completions: readonly Pick<Completion, "gameId" | "playthroughId" | "playedMin" | "completedOn">[];
+}
+
+/**
+ * The play time of `year`, split by how old each game was then: logged sessions on their own day, plus the hours a run
+ * only has as a total. Those have no day, so they count in the year the run was finished, else ended or last played.
+ * Time that was logged is never counted twice. Deleted games are left out.
+ */
+export function releaseAgeSplit(data: ReleaseAgeData, sessions: readonly (SessionRecord & { playthroughId?: number | null })[], year: number): ReleaseAgeSplit {
   const games = new Map(data.games.map((g) => [g.id, g]));
   const minutes: Record<ReleaseAgeId, number> = { new: 0, recent: 0, older: 0, classic: 0, unknown: 0 };
   let total = 0;
+  const add = (gameId: number, min: number, on: string | null) => {
+    const game = games.get(gameId);
+    if (!game || min <= 0 || !on || yearOf(on) !== year) return;
+    minutes[groupOf(game, year)] += min;
+    total += min;
+  };
+
+  const logged = new Map<number, number>();
   for (const s of sessions) {
-    const game = games.get(s.gameId);
-    if (!game || s.minutes <= 0 || yearOf(s.playedOn) !== year) continue;
-    minutes[groupOf(game, year)] += s.minutes;
-    total += s.minutes;
+    add(s.gameId, s.minutes, s.playedOn);
+    if (s.playthroughId != null) logged.set(s.playthroughId, (logged.get(s.playthroughId) ?? 0) + s.minutes);
   }
+  const finished = new Set<number>();
+  for (const c of data.completions) {
+    if (c.playthroughId != null && c.playedMin != null) finished.add(c.playthroughId);
+    add(c.gameId, (c.playedMin ?? 0) - (c.playthroughId != null ? (logged.get(c.playthroughId) ?? 0) : 0), c.completedOn);
+  }
+  for (const p of data.playthroughs) {
+    if (!finished.has(p.id)) add(p.gameId, p.playedMin - p.clockStartMin - (logged.get(p.id) ?? 0), p.endedOn ?? p.lastPlayedOn ?? p.startedOn);
+  }
+
   const groups = (Object.keys(LABELS) as ReleaseAgeId[])
     .filter((id) => id !== "unknown" || minutes.unknown > 0)
     .map((id) => ({ id, label: LABELS[id], minutes: minutes[id] }));

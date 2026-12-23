@@ -281,6 +281,6 @@ test("New or older games says it in one sentence, and says when there is nothing
 
   releaseAge = { year: 2026, total: 0, groups: groups(0, 0) };
   await page.reload();
-  await expect(card(page)).toContainText("No play time logged in 2026 yet.");
+  await expect(card(page)).toContainText("No play time in 2026 yet.");
   await expect(card(page).locator(".sm")).toHaveCount(0);
 });

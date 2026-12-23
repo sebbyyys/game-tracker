@@ -101,7 +101,7 @@ const InsightsModel = z
     releaseAge: z
       .object({
         year: int.openapi({ description: "The stats year" }),
-        total: int.openapi({ description: "Minutes of play logged in that year" }),
+        total: int.openapi({ description: "Minutes of play in that year: logged sessions, plus hours a run only has as a total, in the year it was finished or last played" }),
         groups: z.array(z.object({ id: z.enum(["new", "recent", "older", "classic", "unknown"]), label: z.string(), minutes: int })).openapi({ description: "Newest first; unknown is there only when it has time" }),
       })
       .openapi({ description: "That year's play time by how old each game was in it. A release after the play year counts as out that year." }),

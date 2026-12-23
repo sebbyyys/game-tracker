@@ -589,8 +589,8 @@ function ReleaseAgeBody({ split }: { split: ReleaseAgeSplit }) {
     <ChartCard
       title="New or older games"
       sub={releaseAgeSentence(split) ?? undefined}
-      empty={total ? undefined : `No play time logged in ${year} yet.`}
-      note={`How old each game was in ${year}, by the play time you logged that year.`}
+      empty={total ? undefined : `No play time in ${year} yet.`}
+      note={"Hours without a day count in the year you finished or last played the game."}
       chart={
         <div className="release-bars">
           <HBarList
