@@ -7,12 +7,12 @@ import { afterEach, describe, expect, it } from "vitest";
 import { sql } from "drizzle-orm";
 import { undo } from "../src/activity.ts";
 import { exportBackup, restoreBackup } from "../src/backup/json.ts";
-import { DetailsBusyError, DetailsFiller, DetailsOffError, genreList, parseSteamDate, primaryGenre, registerDetails, steamExtras } from "../src/enrich/details.ts";
+import { DetailsBusyError, DetailsFiller, DetailsOffError, genreList, nameList, parseSteamDate, primaryGenre, registerDetails, steamExtras } from "../src/enrich/details.ts";
 import type { FetchLike } from "../src/enrich/sources.ts";
 import { games, activity } from "../src/db/schema.ts";
 import { SteamImporter } from "../src/import/steam.ts";
 import { saveSettings } from "../src/services/index.ts";
-import { IgdbClient } from "../src/wishlist/igdb.ts";
+import { IgdbClient, toRichGame } from "../src/wishlist/igdb.ts";
 import { testApp } from "./app-helpers.ts";
 import { testDb } from "./helpers.ts";
 import { connectPglite, migrationsFolder, type Db, type DbHandle } from "../src/db/client.ts";
@@ -25,6 +25,11 @@ interface RawIgdb {
   genres?: string[];
   type?: number;
   steam?: number;
+  devs?: string[];
+  publishers?: string[];
+  collections?: string[];
+  franchises?: string[];
+  critics?: [rating: number, count: number];
 }
 interface Web {
   igdb: RawIgdb[];
@@ -45,6 +50,11 @@ const rawOf = (g: RawIgdb) => ({
   genres: (g.genres ?? []).map((name) => ({ name })),
   game_type: g.type ?? 0,
   external_games: g.steam ? [{ category: 1, uid: String(g.steam) }] : [],
+  involved_companies: [...(g.devs ?? []).map((name) => ({ developer: true, company: { name } })), ...(g.publishers ?? []).map((name) => ({ developer: false, company: { name } }))],
+  collections: g.collections?.map((name) => ({ name })),
+  franchises: g.franchises?.map((name) => ({ name })),
+  aggregated_rating: g.critics?.[0],
+  aggregated_rating_count: g.critics?.[1],
 });
 
 function fetcher(w: Web): FetchLike {
@@ -79,13 +89,15 @@ function fetcher(w: Web): FetchLike {
   };
 }
 
-const steamEntry = (o: { date?: string; soon?: boolean; genres?: string[]; type?: string; genreIds?: number[]; categories?: number[] }) => ({
+const steamEntry = (o: { date?: string; soon?: boolean; genres?: string[]; type?: string; genreIds?: number[]; categories?: number[]; developers?: string[]; metacritic?: number }) => ({
   success: true,
   data: {
     type: o.type ?? "game",
     release_date: { coming_soon: o.soon ?? false, date: o.date ?? "" },
     genres: (o.genres ?? []).map((description, i) => ({ id: String(o.genreIds?.[i] ?? 1), description })),
     categories: (o.categories ?? []).map((id) => ({ id, description: "x" })),
+    ...(o.developers ? { developers: o.developers } : {}),
+    ...(o.metacritic != null ? { metacritic: { score: o.metacritic, url: "x" } } : {}),
   },
 });
 
@@ -175,7 +187,7 @@ describe("DetailsFiller.fillOne", () => {
   it("skips the Steam store when IGDB filled what Steam would", async () => {
     const w = web({ igdb: [{ id: 12, name: "Celeste", date: "2018-01-25", genres: ["Platform"], steam: 504230 }] });
     const { db, filler } = await setup(w, { igdb: true });
-    const g = await add(db, { title: "Celeste", steamAppId: 504230, steamExtrasCheckedAt: new Date("2026-01-01T00:00:00Z"), genres: ["Platform"] });
+    const g = await add(db, { title: "Celeste", steamAppId: 504230, steamExtrasCheckedAt: new Date("2026-01-01T00:00:00Z"), genres: ["Platform"], developers: [] });
     await filler.fillOne(g.id);
     expect(w.requests.some((u) => u.includes("appdetails"))).toBe(false);
     expect((await get(db, g.id)).genre).toBe("Platform");
@@ -762,6 +774,256 @@ describe("every genre the store lists", () => {
       expect((await h.db.select().from(games))[0]).toMatchObject({ title: "Zz old", genre: "Puzzle", genres: null });
       const col = (await h.db.execute(sql`select is_nullable, column_default from information_schema.columns where table_name = 'games' and column_name = 'genres'`)) as unknown as { rows: unknown[] };
       expect(col.rows).toEqual([{ is_nullable: "YES", column_default: null }]);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("developers, series and critic score", () => {
+  const NOW = new Date("2026-12-15T12:00:00Z");
+  const SEEN = new Date("2026-12-14T12:00:00Z");
+  /** A released game with nothing left to fill, already looked up (an install from before these were kept). */
+  const done = { releaseYear: 2020, releaseDate: "2020-01-01", genre: "My genre", genres: ["Action"], hltbMainMin: 60, hltbExtraMin: 90, hltb100Min: 120, detailsCheckedAt: SEEN, steamExtrasCheckedAt: SEEN };
+  const entry = (o: { developers?: string[]; metacritic?: number } = {}) => steamEntry({ date: "1 Jan, 2020", genres: ["Action"], ...o });
+  const facts = async (db: Db, id: number) => {
+    const g = await get(db, id);
+    return { developers: g.developers, series: g.series, criticScore: g.criticScore, criticSource: g.criticSource };
+  };
+  const NONE = { developers: null, series: null, criticScore: null, criticSource: null };
+  const later = (days: number) => new Date(NOW.getTime() + days * 86_400_000);
+  const calls = (w: Web, host: string) => w.requests.filter((u) => u.includes(host)).length;
+
+  it("cleans names: trimmed, no blanks or repeats, at most ten of a hundred characters", () => {
+    expect(nameList([" Zz One ", "", "  ", "zz one", "Zz Two", 7, null])).toEqual(["Zz One", "Zz Two"]);
+    const many = nameList(Array.from({ length: 14 }, (_, i) => `N${i} ${"x".repeat(150)}`));
+    expect(many).toHaveLength(10);
+    expect(many[0]).toHaveLength(100);
+    expect(nameList(undefined)).toEqual([]);
+    expect(nameList("Zz")).toEqual([]);
+  });
+
+  it("reads IGDB's developers, series and a critic score from at least three reviews", () => {
+    const raw = rawOf({ id: 1, name: "Zz", devs: ["Zz Studio"], publishers: ["Zz Publisher"], collections: ["Zz Saga"], franchises: ["Zz World"], critics: [87.6, 3] });
+    expect(toRichGame(raw)).toMatchObject({ developers: ["Zz Studio"], series: ["Zz Saga", "Zz World"], criticScore: 88 });
+    expect(toRichGame(rawOf({ id: 2, name: "Zz", critics: [87.6, 2] })).criticScore).toBeNull();
+    expect(toRichGame({ id: 3 })).toMatchObject({ developers: [], series: [], criticScore: null });
+  });
+
+  it("asks IGDB for them only in the rich query", async () => {
+    const bodies: string[] = [];
+    const client = new IgdbClient({ clientId: "id", clientSecret: "secret" }, { gaps: { "*": 0 }, fetch: async (url, init) => (url.includes("twitch") ? Response.json({ access_token: "t" }) : (bodies.push(String(init?.body)), Response.json([]))) });
+    await client.search("Zz");
+    await client.richById(1);
+    expect(bodies[0]).not.toContain("involved_companies");
+    for (const field of ["involved_companies.developer", "involved_companies.company.name", "collections.name", "franchises.name", "aggregated_rating", "aggregated_rating_count"]) expect(bodies[1]).toContain(field);
+  });
+
+  it("is due once for a Steam game, and keeps what the store says quietly", async () => {
+    const w = web({ store: { 1: entry({ developers: ["Zz Studio", " zz studio ", ""], metacritic: 93 }) } });
+    const { db, filler } = await setup(w, { now: NOW });
+    const g = await add(db, { title: "Zz full", steamAppId: 1, ...done });
+    expect(await filler.due()).toEqual([g.id]);
+    expect(await filler.run()).toMatchObject({ checked: 1, filled: 0 });
+    expect(await facts(db, g.id)).toEqual({ developers: ["Zz Studio"], series: null, criticScore: 93, criticSource: "metacritic" });
+    expect((await get(db, g.id)).genre).toBe("My genre");
+    expect(await db.select().from(activity)).toEqual([]);
+    expect(await filler.due()).toEqual([]);
+  });
+
+  it("takes Steam's developers and Metacritic over IGDB's, and the series from IGDB", async () => {
+    const w = web({
+      igdb: [
+        { id: 1, name: "Zz both", steam: 1, devs: ["Zz IGDB Studio"], collections: ["Zz Saga"], critics: [70, 9] },
+        { id: 2, name: "Zz quiet", steam: 2, devs: ["Zz IGDB Studio"], critics: [71.4, 9] },
+      ],
+      store: { 1: entry({ developers: ["Zz Steam Studio"], metacritic: 90 }), 2: entry() },
+    });
+    const { db, filler } = await setup(w, { igdb: true, now: NOW });
+    const both = await add(db, { title: "Zz both", steamAppId: 1, ...done });
+    const quiet = await add(db, { title: "Zz quiet", steamAppId: 2, ...done });
+    await filler.run();
+    expect(await facts(db, both.id)).toEqual({ developers: ["Zz Steam Studio"], series: ["Zz Saga"], criticScore: 90, criticSource: "metacritic" });
+    expect(await facts(db, quiet.id)).toEqual({ developers: ["Zz IGDB Studio"], series: [], criticScore: 71, criticSource: "igdb" });
+    // Only IGDB is asked next time (something to fill): Steam's answers stay, IGDB's score is refreshed.
+    w.igdb[0]!.critics = [10, 30];
+    w.igdb[1]!.critics = [75, 12];
+    await db.update(games).set({ hltbMainMin: null });
+    const store = calls(w, "appdetails");
+    await filler.fillOne(both.id);
+    await filler.fillOne(quiet.id);
+    expect(calls(w, "appdetails")).toBe(store);
+    expect(await facts(db, both.id)).toMatchObject({ developers: ["Zz Steam Studio"], criticScore: 90, criticSource: "metacritic" });
+    expect(await facts(db, quiet.id)).toMatchObject({ developers: ["Zz IGDB Studio"], criticScore: 75, criticSource: "igdb" });
+    expect((await db.select().from(activity)).filter((a) => /developer|series|critic/i.test(a.summary))).toEqual([]);
+  });
+
+  it("replaces old values with fresh answers, and empties what a source lists no longer", async () => {
+    const w = web({
+      igdb: [{ id: 1, name: "Zz console", devs: ["Zz One"], collections: ["Zz Saga"], critics: [80, 5] }],
+      store: { 2: entry({ developers: ["Zz Old"], metacritic: 60 }) },
+    });
+    const { db, filler } = await setup(w, { igdb: true, now: NOW });
+    const console_ = await add(db, { title: "Zz console", igdbId: 1, notOnSteam: true });
+    const pc = await add(db, { title: "Zz pc", steamAppId: 2, releaseYear: 2020 });
+    await filler.fillOne(console_.id);
+    await filler.fillOne(pc.id);
+    expect(await facts(db, console_.id)).toEqual({ developers: ["Zz One"], series: ["Zz Saga"], criticScore: 80, criticSource: "igdb" });
+    expect(await facts(db, pc.id)).toMatchObject({ developers: ["Zz Old"], criticScore: 60, criticSource: "metacritic" });
+
+    w.igdb[0] = { id: 1, name: "Zz console" };
+    w.store[2] = entry();
+    await db.update(games).set({ releaseYear: null, releaseDate: null, series: null });
+    await filler.fillOne(console_.id);
+    await filler.fillOne(pc.id);
+    expect(await facts(db, console_.id)).toEqual({ developers: [], series: [], criticScore: null, criticSource: null });
+    // Steam now has no score: the old Metacritic one goes. Its empty developer list can't be told from IGDB's say, so that stays.
+    expect(await facts(db, pc.id)).toMatchObject({ developers: ["Zz Old"], criticScore: null, criticSource: null });
+  });
+
+  it("changes nothing without an answer, and keeps an IGDB score when IGDB was not asked", async () => {
+    const before = { developers: ["Zz Kept"], series: ["Zz Saga"], criticScore: 77, criticSource: "igdb" as const };
+    const w = web({ fail: { host: "store.steampowered.com", status: 503 } });
+    const { db, filler } = await setup(w, { now: NOW });
+    const g = await add(db, { title: "Zz busy", steamAppId: 1, ...done, ...before, steamExtrasCheckedAt: null });
+    await expect(filler.fillOne(g.id)).rejects.toBeInstanceOf(DetailsBusyError);
+    expect(await facts(db, g.id)).toEqual(before);
+    w.fail = undefined; // the store no longer has it
+    await filler.fillOne(g.id);
+    expect(await facts(db, g.id)).toEqual(before);
+    w.store[1] = entry(); // it answers, with no score and no developers
+    await db.update(games).set({ steamExtrasCheckedAt: null });
+    await filler.fillOne(g.id);
+    expect(await facts(db, g.id)).toEqual(before);
+  });
+
+  it("never stays due: Steam gone, no match, and games that are not on Steam", async () => {
+    const w = web({ igdb: [{ id: 1, name: "Zz console", devs: ["Zz One"] }], search: { "Zz console": [1], "Zz nowhere": [] } });
+    const { db, filler } = await setup(w, { igdb: true, now: NOW });
+    const gone = await add(db, { title: "Zz gone", steamAppId: 9, ...done });
+    const nowhere = await add(db, { title: "Zz nowhere", notOnSteam: true, ...done });
+    const console_ = await add(db, { title: "Zz console", notOnSteam: true, ...done });
+    const missingId = await add(db, { title: "Zz deleted at IGDB", igdbId: 44, notOnSteam: true, ...done });
+    expect(await filler.due()).toHaveLength(4);
+    await filler.run();
+    expect(await facts(db, gone.id)).toEqual({ ...NONE, developers: [], series: [] });
+    expect(await facts(db, nowhere.id)).toEqual({ ...NONE, series: [] });
+    expect(await facts(db, console_.id)).toEqual({ ...NONE, developers: ["Zz One"], series: [] });
+    expect(await facts(db, missingId.id)).toEqual({ ...NONE, series: [] });
+    expect(await filler.due()).toEqual([]);
+    const asked = w.requests.length;
+    for (const days of [2, 30]) {
+      const next = new DetailsFiller(db, { igdb: new IgdbClient({ clientId: "id", clientSecret: "secret" }, { fetch: fetcher(w), gaps: { "*": 0 } }), fetch: fetcher(w), gaps: { "*": 0 }, now: () => later(days) });
+      expect(await next.due()).toEqual([]);
+    }
+    expect(w.requests.length).toBe(asked);
+  });
+
+  it("waits for a series only while IGDB is set up and its keys work", async () => {
+    // No keys: not due.
+    const off = await setup(web(), { now: NOW });
+    await add(off.db, { title: "Zz no keys", notOnSteam: true, ...done });
+    expect(await off.filler.due()).toEqual([]);
+
+    // Keys Twitch refuses: tried once, then left alone for every game.
+    const w = web({ fail: { host: "id.twitch.tv", status: 401 }, store: { 1: entry({ developers: ["Zz"] }) } });
+    const broken = await setup(w, { igdb: true, now: NOW });
+    const a = await add(broken.db, { title: "Zz one", notOnSteam: true, ...done });
+    const b = await add(broken.db, { title: "Zz two", steamAppId: 1, ...done });
+    expect((await broken.filler.due()).sort()).toEqual([a.id, b.id].sort());
+    expect(await broken.filler.run()).toMatchObject({ checked: 2, stoppedBecause: null });
+    expect(calls(w, "twitch")).toBe(1);
+    expect(await broken.filler.due()).toEqual([]);
+    expect(await facts(broken.db, a.id)).toEqual(NONE);
+    expect(await facts(broken.db, b.id)).toMatchObject({ developers: ["Zz"], series: null });
+    // New keys: due again.
+    broken.filler.setIgdb(new IgdbClient({ clientId: "id", clientSecret: "new" }, { fetch: fetcher(web()), gaps: { "*": 0 } }));
+    expect((await broken.filler.due()).sort()).toEqual([a.id, b.id].sort());
+  });
+
+  it("does not ask again and again for a game IGDB fails on", async () => {
+    const w = web({ fail: { host: "api.igdb.com", status: 400 } });
+    const { db, filler } = await setup(w, { igdb: true, now: NOW });
+    await add(db, { title: "Zz odd", notOnSteam: true, ...done });
+    expect(await filler.run()).toMatchObject({ checked: 1 });
+    expect(await filler.due()).toEqual([]);
+  });
+
+  it("looks nothing up when lookups are off", async () => {
+    const w = web({ store: { 1: entry({ developers: ["Zz"] }) } });
+    const off = await setup(w, { igdb: true, enabled: false, now: NOW });
+    await add(off.db, { title: "Zz off", steamAppId: 1, ...done });
+    await off.filler.run();
+    const on = await setup(w, { igdb: true, now: NOW });
+    await add(on.db, { title: "Zz setting off", steamAppId: 1, ...done });
+    await saveSettings(on.db, { details: { autoFill: false } }, "ui");
+    await on.filler.run();
+    expect(w.requests).toEqual([]);
+  });
+
+  it("can't be set by hand and stays out of the table views", async () => {
+    const t = await testApp();
+    handles.push({ db: t.db, close: t.close } as DbHandle);
+    const hdr = { "x-gt-client": "1" };
+    const sent = { developers: ["Mine"], series: ["Mine"], criticScore: 100, criticSource: "igdb" };
+    const made = await json(await t.api("/api/games", { method: "POST", json: { title: "Zz by hand", ...sent }, headers: hdr }));
+    expect(made.result).toMatchObject(NONE);
+    const id = made.result.id as number;
+    const edit = await json(await t.api(`/api/games/${id}`, { method: "PATCH", json: { notes: "x", ...sent }, headers: hdr }));
+    expect(edit.result).toMatchObject(NONE);
+    await t.db.update(games).set({ developers: ["Zz Studio"], series: ["Zz Saga"], criticScore: 93, criticSource: "metacritic" }).where(eq(games.id, id));
+    expect((await json(await t.api(`/api/games/${id}`))).game).toMatchObject({ developers: ["Zz Studio"], series: ["Zz Saga"], criticScore: 93, criticSource: "metacritic" });
+    await undo(t.db, edit.activityId, "ui");
+    expect(await get(t.db, id)).toMatchObject({ developers: ["Zz Studio"], criticScore: 93 });
+    const view = await json(await t.api("/api/views/backlog"));
+    for (const key of Object.keys(NONE)) expect(view.rows[0].game).not.toHaveProperty(key);
+  });
+
+  it("round-trips through backup, old backups load, and the database refuses other values", async () => {
+    const h = await testDb();
+    handles.push(h);
+    await add(h.db, { title: "Zz a", developers: ["Zz Studio"], series: ["Zz Saga"], criticScore: 93, criticSource: "metacritic" });
+    await add(h.db, { title: "Zz b", developers: [], series: [] });
+    await add(h.db, { title: "Zz c" });
+    const backup = JSON.parse(JSON.stringify(await exportBackup(h.db)));
+    const read = async (db: Db) => (await exportBackup(db)).games.map((g) => [g.developers, g.series, g.criticScore, g.criticSource]);
+    const t2 = await testDb();
+    handles.push(t2);
+    await restoreBackup(t2.db, backup, "ui");
+    expect(await read(t2.db)).toEqual([[["Zz Studio"], ["Zz Saga"], 93, "metacritic"], [[], [], null, null], [null, null, null, null]]);
+    for (const g of backup.games) for (const key of Object.keys(NONE)) delete g[key];
+    const t3 = await testDb();
+    handles.push(t3);
+    await restoreBackup(t3.db, backup, "ui");
+    expect(await read(t3.db)).toEqual(Array(3).fill([null, null, null, null]));
+    await expect(add(h.db, { title: "Zz high", criticScore: 101 })).rejects.toThrow();
+    await expect(add(h.db, { title: "Zz source", criticSource: "other" as "igdb" })).rejects.toThrow();
+  });
+
+  it("the migration adds four nullable columns to a database that already has games", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "gt-migrate-"));
+    try {
+      await cp(migrationsFolder(), dir, { recursive: true });
+      const file = path.join(dir, "meta/_journal.json");
+      const journal = JSON.parse(await readFile(file, "utf8")) as { entries: { tag: string }[] };
+      const before = journal.entries.slice(0, journal.entries.findIndex((e) => e.tag === "0029_related_critic"));
+      expect(before.at(-1)!.tag).toBe("0028_run_notes");
+      await writeFile(file, JSON.stringify({ ...journal, entries: before }));
+      const env = process.env.MIGRATIONS_DIR;
+      process.env.MIGRATIONS_DIR = dir;
+      const h = await connectPglite().finally(() => {
+        if (env === undefined) delete process.env.MIGRATIONS_DIR;
+        else process.env.MIGRATIONS_DIR = env;
+      });
+      handles.push(h);
+      await h.db.execute(sql`insert into games (title, title_key, genre, genres) values ('Zz old', 'zz old', 'Puzzle', '{Puzzle}')`);
+      await migrate(h.db as unknown as Parameters<typeof migrate>[0], { migrationsFolder: migrationsFolder() });
+      const [row] = await h.db.select().from(games);
+      expect(row).toMatchObject({ title: "Zz old", genre: "Puzzle", genres: ["Puzzle"], ...NONE });
+      const columns = await h.db.execute(sql`select column_name, is_nullable, column_default from information_schema.columns where table_name = 'games' and column_name in ('developers', 'series', 'critic_score', 'critic_source')`);
+      const rows = (columns as unknown as { rows: { is_nullable: string; column_default: string | null }[] }).rows;
+      expect(rows).toHaveLength(4);
+      for (const c of rows) expect(c).toMatchObject({ is_nullable: "YES", column_default: null });
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
