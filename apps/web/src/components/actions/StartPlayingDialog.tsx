@@ -9,6 +9,7 @@ import { useEditGame } from "../editor/store.ts";
 import { Dialog } from "../Dialog.tsx";
 import { DurationField } from "../DurationField.tsx";
 import { GameSub, type DialogGame } from "./shared.tsx";
+import { useShowProgress } from "../playing/parts.tsx";
 
 /** Backlog → Now playing. Asks for the target and platform (the brief's "Start playing"). */
 export function StartPlayingDialog({ game, onClose, onDone }: { game: DialogGame | null; onClose: () => void; onDone?: () => void }) {
@@ -17,6 +18,7 @@ export function StartPlayingDialog({ game, onClose, onDone }: { game: DialogGame
   // A slim row (no `platform`) fetches the full game so the platform can be pre-filled.
   const full = useGame(game && game.platform === undefined ? game.id : null);
   const [target, setTarget] = useState<Target>("Main");
+  const progress = useShowProgress();
   const [picked, setPicked] = useState<string | null>(null);
   const platform = picked ?? game?.platform ?? full.data?.game.platform ?? "";
   const clock = useDurationField(null);
@@ -113,7 +115,7 @@ export function StartPlayingDialog({ game, onClose, onDone }: { game: DialogGame
           </div>
         ) : null}
         <div className="field span2">
-          <TargetPicker value={target} onChange={setTarget} labelId="tgt" hint="How far you plan to go. It sets the time-left and progress figures." />
+          <TargetPicker value={target} onChange={setTarget} labelId="tgt" hint={progress ? "How far you plan to go. It sets the time-left and progress figures." : "How far you plan to go."} />
         </div>
         <div className="field">
           <label htmlFor="plat">Platform</label>
