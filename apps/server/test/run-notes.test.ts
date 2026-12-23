@@ -179,15 +179,91 @@ describe("Area history", () => {
     expect(await area(pt.id)).toBe("Harbour");
   });
 
-  it("gives the new value its own entry when the old one is dated today, this once", async () => {
+  /** Undo the changes newest first; after each, the box and the history are what they were before it. */
+  async function undoEach(id: number, steps: { activityId: number; box: string | null; texts: string[] }[]) {
+    for (const step of steps) {
+      await undo(db, step.activityId, "ui");
+      expect(await area(id)).toBe(step.box);
+      expect((await rowsOf()).map((n) => n.text)).toEqual(step.texts);
+    }
+  }
+
+  it("fixes a typo made the same day without a second entry, after keeping the old value", async () => {
     const { pt } = await playing();
-    await boxHolds(pt.id, { currentArea: "Harbour", lastPlayedOn: null, startedOn: null });
-    await setArea(pt.id, "Castel");
-    await setArea(pt.id, "Castle");
+    await boxHolds(pt.id, { currentArea: "Harbour", lastPlayedOn: today });
+    const typed = await setArea(pt.id, "Castel");
+    const fixed = await setArea(pt.id, "Castle");
     expect(await rowsOf()).toEqual([
       { kind: "area", notedOn: today, text: "Harbour" },
       { kind: "area", notedOn: today, text: "Castle" },
     ]);
+    await undoEach(pt.id, [
+      { activityId: fixed.activityId, box: "Castel", texts: ["Harbour", "Castel"] },
+      { activityId: typed.activityId, box: "Harbour", texts: [] },
+    ]);
+  });
+
+  it("keeps both when the first change clears the box and a new value follows the same day", async () => {
+    const { pt } = await playing();
+    await boxHolds(pt.id, { currentArea: "Harbour", lastPlayedOn: today });
+    const cleared = await setArea(pt.id, null);
+    const typed = await setArea(pt.id, "Castle");
+    expect(await rowsOf()).toEqual([
+      { kind: "area", notedOn: today, text: "Harbour" },
+      { kind: "area", notedOn: today, text: "Castle" },
+    ]);
+    await undoEach(pt.id, [
+      { activityId: typed.activityId, box: null, texts: ["Harbour"] },
+      { activityId: cleared.activityId, box: "Harbour", texts: [] },
+    ]);
+  });
+
+  it("keeps the old value through change, clear and a new value on the day the run was last played", async () => {
+    const { pt } = await playing();
+    await boxHolds(pt.id, { currentArea: "Harbour", lastPlayedOn: today });
+    const changed = await setArea(pt.id, "Castle");
+    const cleared = await setArea(pt.id, null);
+    const typed = await setArea(pt.id, "Forest");
+    expect((await rowsOf()).map((n) => n.text)).toEqual(["Harbour", "Castle", "Forest"]);
+    await undoEach(pt.id, [
+      { activityId: typed.activityId, box: null, texts: ["Harbour", "Castle"] },
+      { activityId: cleared.activityId, box: "Castle", texts: ["Harbour", "Castle"] },
+      { activityId: changed.activityId, box: "Harbour", texts: [] },
+    ]);
+  });
+
+  it("keeps a value an import put in the box, dated no earlier than the entry before it", async () => {
+    const { pt } = await playing();
+    await setArea(pt.id, "Cave", "2026-12-10");
+    await boxHolds(pt.id, { currentArea: "Harbour", lastPlayedOn: "2026-12-03" });
+    const typed = await setArea(pt.id, "Castle");
+    expect(await rowsOf()).toEqual([
+      { kind: "area", notedOn: "2026-12-10", text: "Cave" },
+      { kind: "area", notedOn: "2026-12-10", text: "Harbour" },
+      { kind: "area", notedOn: today, text: "Castle" },
+    ]);
+    await undoEach(pt.id, [{ activityId: typed.activityId, box: "Harbour", texts: ["Cave"] }]);
+  });
+
+  it("never rewrites a kept old value, even when an import puts it back in the box", async () => {
+    const { pt } = await playing();
+    await boxHolds(pt.id, { currentArea: "Harbour", lastPlayedOn: today });
+    const cleared = await setArea(pt.id, null);
+    await boxHolds(pt.id, { currentArea: "Harbour" });
+    const typed = await setArea(pt.id, "Castle");
+    expect((await rowsOf()).map((n) => n.text)).toEqual(["Harbour", "Castle"]);
+    await undoEach(pt.id, [{ activityId: typed.activityId, box: "Harbour", texts: ["Harbour"] }]);
+    await undoEach(pt.id, [{ activityId: cleared.activityId, box: "Harbour", texts: [] }]);
+  });
+
+  it("adds an entry instead of rewriting one that was edited by hand", async () => {
+    const { g, pt } = await playing();
+    await setArea(pt.id, "Cave", "2026-12-10");
+    const entry = (await getGame(db, g.id)).playthroughs[0]!.journal[0]!;
+    await updateRunNote(db, entry.id, { notedOn: today }, today, "ui");
+    const typed = await setArea(pt.id, "Forest");
+    expect((await rowsOf()).map((n) => n.text)).toEqual(["Cave", "Forest"]);
+    await undoEach(pt.id, [{ activityId: typed.activityId, box: "Cave", texts: ["Cave"] }]);
   });
 
   it("keeps the history when the box is cleared, and stores what was there if there is none yet", async () => {

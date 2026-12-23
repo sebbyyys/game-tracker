@@ -86,7 +86,7 @@ The active playthrough ids come from `GET /api/views/playing`. In the app, **Log
 Each run in `GET /api/games/{id}` has a `journal`, oldest first: `{id, playthroughId, notedOn, kind, text}`. List endpoints don't include it.
 
 - `kind: "note"` is an entry you wrote: 1 to 2000 characters (trimmed), on an open or closed run. `notedOn` defaults to today; the future is refused, a date before the run started is fine.
-- `kind: "area"` is the history of the run's **Area** box, written by the server when `currentArea` changes through `PATCH /api/playthroughs/{id}`: one entry per day (a second change that day rewrites it). The first change also keeps what was there before, and clearing the box keeps the history. Imports, merges, undo and restore add nothing.
+- `kind: "area"` is the history of the run's **Area** box, written by the server when `currentArea` changes through `PATCH /api/playthroughs/{id}`: a correction made the same day rewrites the entry. A value the history doesn't hold yet (typed before there was a history, or filled in by an import) is stored as its own entry before it is replaced, and clearing the box keeps the history. Where it isn't certain that an entry can be rewritten, one is added, so there can be a duplicate. Imports, merges, undo and restore add nothing.
 - `PATCH` and `DELETE /api/run-notes/{id}` work on both kinds and never change `currentArea`.
 
 Notes follow their run when games are merged, are part of the JSON backup (`runNotes`), and are not in the CSV exports.

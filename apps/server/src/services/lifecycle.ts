@@ -1,7 +1,7 @@
 /**
  * Game lifecycle: backlog → playing → completed (and back), sessions, playthroughs and completions.
  */
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import {
   buildRuns,
   continuableRun,
@@ -26,6 +26,7 @@ import {
   toJsonRow,
   type ActivitySource,
   type Mutation,
+  type StoredUndo,
   type UndoOp,
 } from "../activity.ts";
 import type { Db, Tx } from "../db/client.ts";
@@ -49,7 +50,7 @@ import { addSteamDays } from "../steam/steam-days.ts";
 import { ConflictError, NotFoundError, ValidationError } from "./errors.ts";
 import { requireGameRow } from "./games.ts";
 
-const { games, playthroughs, playSessions, runNotes, completions, suggestions } = schema;
+const { activity, games, playthroughs, playSessions, runNotes, completions, suggestions } = schema;
 
 async function activePlaythrough(tx: Tx, gameId: number): Promise<PlaythroughRow | undefined> {
   const [pt] = await tx
@@ -337,8 +338,27 @@ export async function updateSession(
 }
 
 /**
+ * Did a box change put this entry's text in the box? Only such an entry may be rewritten. One that a change stored to
+ * keep the value it was replacing, or one edited by hand since, may be the only copy of its text. Read from the activity
+ * log (the last change still standing that wrote the entry), so nothing extra is stored.
+ */
+async function setByBoxChange(tx: Tx, note: { id: number; text: string }) {
+  const [last] = await tx
+    .select({ action: activity.action, undo: activity.undo })
+    .from(activity)
+    .where(and(isNull(activity.undoneAt), sql`${activity.undo} -> 'touched' @> ${JSON.stringify([rowKey("runNotes", note.id)])}::jsonb`))
+    .orderBy(desc(activity.id))
+    .limit(1);
+  if (last?.action !== "playthrough.update") return false;
+  const box = (last.undo as StoredUndo).ops.find((o) => o.op === "update" && o.table === "playthroughs");
+  // An entry holding what that change replaced is a kept old value, not what it typed.
+  return box?.op === "update" && note.text !== String(box.values.currentArea ?? "").trim();
+}
+
+/**
  * The dated history of a run's "Area" box. Call it in the transaction that changes current_area, with the run as it was
- * before. A first change also keeps the old value, and a second change on the same day rewrites that day's entry.
+ * before. An old value the history doesn't end with is stored first, and a correction made the same day rewrites the
+ * entry. Where that isn't certain it adds an entry instead: a duplicate is fine, lost text is not.
  */
 async function noteAreaChange(tx: Tx, before: PlaythroughRow, area: string | null, today: string, undo: UndoOp[]) {
   const was = before.currentArea?.trim() ?? "";
@@ -354,17 +374,19 @@ async function noteAreaChange(tx: Tx, before: PlaythroughRow, area: string | nul
     const [row] = await tx.insert(runNotes).values({ playthroughId: before.id, notedOn, kind: "area", text }).returning({ id: runNotes.id });
     undo.push({ op: "delete", table: "runNotes", id: row!.id });
   };
-  if (!latest && was) {
-    // No history yet: what was in the box gets an entry, dated when it was last true (never later than today).
-    const on = before.lastPlayedOn ?? before.startedOn ?? today;
+  // Never filled in, or put in the box by an import: keep the old value.
+  const keep = was !== "" && latest?.text.trim() !== was;
+  if (keep) {
+    // Dated when it was last true, but not before the entry it follows, nor later than today.
+    let on = before.lastPlayedOn ?? before.startedOn ?? today;
+    if (latest && on < latest.notedOn) on = latest.notedOn;
     await add(was, on > today ? today : on);
-    if (now) await add(now, today);
-  } else if (now && latest?.notedOn === today) {
-    const changes = changedValues(latest, { text: now });
-    if (Object.keys(changes).length === 0) return;
-    undo.push(restoreOp("runNotes", latest, changes));
-    await tx.update(runNotes).set(changes).where(eq(runNotes.id, latest.id));
-  } else if (now) {
+  }
+  if (!now) return;
+  if (!keep && was && latest?.notedOn === today && (await setByBoxChange(tx, latest))) {
+    undo.push(restoreOp("runNotes", latest, { text: now }));
+    await tx.update(runNotes).set({ text: now }).where(eq(runNotes.id, latest.id));
+  } else {
     await add(now, today);
   }
 }
