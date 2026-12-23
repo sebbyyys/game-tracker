@@ -59,7 +59,8 @@ function parseCsv(text: string): string[][] {
 test("completed: hide and reorder columns, remembered after reload, then reset", async ({ page }) => {
   await open(page, "completed", "completed");
   const before = await headers(page);
-  const hideName = before.includes("Pace vs HLTB") ? "Pace vs HLTB" : before.includes("Platform") ? "Platform" : before[2]!;
+  // The last one: the menu keeps hidden columns in place, so hiding one between the two swapped below would take up the move.
+  const hideName = before.at(-1)!;
   expect(before).toContain(hideName);
 
   let menu = await columnsMenu(page);
