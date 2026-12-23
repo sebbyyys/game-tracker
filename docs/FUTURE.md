@@ -17,7 +17,6 @@ Ideas parked for later. Sizes: S (under an hour), M (a few hours), L (a day or m
 
 ## Achievements
 - Sync the full achievement list for every tracked game with a Steam app id, backlog included. Right now only playing and completed games get theirs automatically, plus any game you switch on by hand in its Achievements tab (M)
-- RetroAchievements sync (official API, free key) (M)
 
 ## Runs
 - Activity patterns: favourite weekdays, and time of day for timed sessions (S)
@@ -53,6 +52,7 @@ Ideas parked for later. Sizes: S (under an hour), M (a few hours), L (a day or m
 - Timer focus mode: one big clock with stop and note (M)
 
 ## Notifications and integrations
+- Tray helper for Linux, a small Rust app beside the web app: notices when a game starts and stops, syncs Heroic, Lutris and Prism by itself, and opens a quick "log time" or "add game" box from a shortcut. Needs research first, starting with how reliably it can spot running games (L)
 - Discord status: "Playing X — run 2, 14h in" (M)
 - Read-only API tokens, for dashboards that should not be able to change anything (M)
 - Outbound webhook with a signature: tell another service when a game is started or finished (M)
