@@ -10,7 +10,7 @@ import { relativeTime } from "../../lib/suggestions.ts";
 import { countdown } from "../../lib/notifications.ts";
 import { toast } from "../../lib/undo.ts";
 import type { Game, GameDetail } from "../../lib/types.ts";
-import { Fact, niceDate, type DrawerData } from "./shared.tsx";
+import { CRITIC_LABEL, Fact, niceDate, type DrawerData } from "./shared.tsx";
 
 /** "Out 19 Nov 2026" for a date still ahead, "Released 3 Mar 2021" otherwise. */
 export function releaseText(date: string, today: string) {
@@ -25,6 +25,8 @@ export function SourceFacts({ d, children }: { d: DrawerData; children?: React.R
   const g = d.game as GameExtra;
   const [busy, setBusy] = useState<"details" | "art" | "compat" | null>(null);
   const hasSteam = g.steamPlaytimeMin != null;
+  // A completed game you scored shows it beside your score instead (OverviewTab).
+  const critics = g.criticScore != null && g.criticSource && !(g.status === "completed" && d.latest?.score != null) ? g.criticScore : null;
   const refresh = () => qc.invalidateQueries({ queryKey: ["data"] });
 
   const fill = async () => {
@@ -72,7 +74,7 @@ export function SourceFacts({ d, children }: { d: DrawerData; children?: React.R
         Details
       </h3>
       {children}
-      {hasSteam || g.releaseDate || g.steamAppId != null ? (
+      {hasSteam || g.releaseDate || g.steamAppId != null || critics != null ? (
         <dl className="dw-facts dw-srcfacts">
           {hasSteam ? (
             <Fact label="Played on Steam" sub={g.steamLastPlayedOn ? `Last played ${niceDate(g.steamLastPlayedOn)}` : undefined}>
@@ -87,6 +89,11 @@ export function SourceFacts({ d, children }: { d: DrawerData; children?: React.R
             </Fact>
           ) : null}
           {g.releaseDate ? <Fact label="Release date">{releaseText(g.releaseDate, d.today)}</Fact> : null}
+          {critics != null ? (
+            <Fact label="Critic score" sub={CRITIC_LABEL[g.criticSource!]}>
+              {critics}/100
+            </Fact>
+          ) : null}
         </dl>
       ) : null}
       <GameTimeFrom gameId={g.id} title={g.title} />
