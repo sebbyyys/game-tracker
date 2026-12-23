@@ -320,7 +320,7 @@ html[data-style="lamplight"] .st-sec.pn:first-child { padding-top: 0; }
 html[data-style="lamplight"] .st-sec.pn:last-child { border-bottom: 0; }
 html[data-style="lamplight"] .st-head h2 { font-size: 1.375rem; }
 html[data-style="lamplight"] .st-srow-t h3 { font-size: var(--fs-h3); font-weight: 650; }
-html[data-style="lamplight"] .st-nav a { border-radius: var(--r-pill); }
+@media (min-width: 901px) { html[data-style="lamplight"] .st-nav a { border-radius: 16px; } }
 html[data-style="lamplight"] .st-nav a[aria-current="true"] { background: var(--raise); font-weight: 650; }
 html[data-style="lamplight"] .st-stats { border-radius: 16px; }
 /* Third heat level stays readable under light text */

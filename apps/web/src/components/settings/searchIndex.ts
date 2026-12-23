@@ -13,6 +13,8 @@ export interface SettingEntry {
   words?: string;
   /** Only there when sign-in is on. */
   password?: true;
+  /** Rows to show instead when this one isn't on the page (another style, another system, Steam not set up). */
+  or?: string[];
 }
 
 export const SETTINGS_INDEX: SettingEntry[] = [
@@ -21,12 +23,12 @@ export const SETTINGS_INDEX: SettingEntry[] = [
   { title: "Style", section: "appearance", help: "How the app looks. Each style keeps its own colours, and your games and settings stay the same.", words: "theme skin design classic midnight lamplight handheld" },
   { title: "Theme", section: "appearance", help: "Dark or light. It stays the same whichever style you pick.", words: "dark mode light mode night colour" },
   { title: "Open games", section: "appearance", help: "Where a game's details appear. Each style remembers its own choice. On phones they always open from the bottom.", words: "drawer panel window side middle" },
-  { title: "Colours", section: "appearance", help: "Classic has one set of colours. The other styles let you change them.", words: "theme" },
-  { title: "Accent colour", section: "appearance", help: "The main colour of buttons, selections, links and the calendar. Text colours adjust themselves to stay readable.", words: "theme midnight advanced colours background tint surface warnings errors" },
-  { title: "Room colour", section: "appearance", help: "The room takes its colour from the cover of the game you are playing, or from one you choose.", words: "theme lamplight lamp colour" },
-  { title: "Room light", section: "appearance", help: "The soft glow behind the page.", words: "lamplight glow brightness" },
-  { title: "Shell colour", section: "appearance", help: "The colour of the plastic. Only the colour changes: dark and light keep their own brightness.", words: "theme handheld plastic" },
-  { title: "Button colour", section: "appearance", help: "The keys that log and confirm. Their labels adjust to stay readable.", words: "theme handheld keys" },
+  { title: "Colours", section: "appearance", help: "Classic has one set of colours. The other styles let you change them.", words: "theme", or: ["Accent colour", "Room colour", "Shell colour", "Style"] },
+  { title: "Accent colour", section: "appearance", help: "The main colour of buttons, selections, links and the calendar. Text colours adjust themselves to stay readable.", words: "theme midnight advanced colours background tint surface warnings errors", or: ["Colours", "Style"] },
+  { title: "Room colour", section: "appearance", help: "The room takes its colour from the cover of the game you are playing, or from one you choose.", words: "theme lamplight lamp colour", or: ["Colours", "Style"] },
+  { title: "Room light", section: "appearance", help: "The soft glow behind the page.", words: "lamplight glow brightness", or: ["Colours", "Style"] },
+  { title: "Shell colour", section: "appearance", help: "The colour of the plastic. Only the colour changes: dark and light keep their own brightness.", words: "theme handheld plastic", or: ["Colours", "Style"] },
+  { title: "Button colour", section: "appearance", help: "The keys that log and confirm. Their labels adjust to stay readable.", words: "theme handheld keys", or: ["Colours", "Style"] },
 
   // Playing
   { title: "Goals and pace", section: "goals", help: "The yearly goal and weekly hours drive the dashboard's pace and forecasts." },
@@ -57,18 +59,18 @@ export const SETTINGS_INDEX: SettingEntry[] = [
 
   // Steam and launchers
   { title: "Steam", section: "steam", help: "Bring your Steam library in: add games to the backlog, link tracked games and sync unlocked achievements.", words: "import" },
-  { title: "Set up Steam first", section: "steam", help: "Get a Steam Web API key and add STEAM_API_KEY and STEAM_ID to the server's .env file.", words: "api key steamid connect" },
-  { title: "Play time from Steam", section: "steam", help: "Every few hours, new Steam play time is added to games you're playing. When a backlog game gets played, this decides what happens.", words: "hours sync automatic ask" },
-  { title: "New games on my Steam wishlist", section: "steam", help: "Every few hours the server looks at your Steam wishlist and adds new games, or asks first.", words: "sync automatic" },
-  { title: "Sync status", section: "steam", help: "When Steam play time and the wishlist were last synced.", words: "sync now" },
-  { title: "Library check", section: "steam", help: "Checking only reads your Steam library. Nothing in your tracker changes until you select Apply.", words: "import check my steam library owned games" },
+  { title: "Set up Steam first", section: "steam", help: "Get a Steam Web API key and add STEAM_API_KEY and STEAM_ID to the server's .env file.", words: "api key steamid connect", or: ["Play time from Steam"] },
+  { title: "Play time from Steam", section: "steam", help: "Every few hours, new Steam play time is added to games you're playing. When a backlog game gets played, this decides what happens.", words: "hours sync automatic ask", or: ["Set up Steam first"] },
+  { title: "New games on my Steam wishlist", section: "steam", help: "Every few hours the server looks at your Steam wishlist and adds new games, or asks first.", words: "sync automatic", or: ["Set up Steam first"] },
+  { title: "Sync status", section: "steam", help: "When Steam play time and the wishlist were last synced.", words: "sync now", or: ["Set up Steam first"] },
+  { title: "Library check", section: "steam", help: "Checking only reads your Steam library. Nothing in your tracker changes until you select Apply.", words: "import check my steam library owned games", or: ["Set up Steam first"] },
   // "Purchase dates from Steam" (SteamSection, another branch): add its line here once that is merged, or the test will say so.
   { title: "Time sources", section: "time", help: "Play time from launchers and servers other than Steam: Prism, Heroic, Lutris, a Minecraft server, or anything that can send a web request.", words: "minecraft playnite launcher" },
   { title: "Your sources", section: "time", words: "launchers on off remove minecraft" },
   { title: "Set up a source", section: "time", words: "commands script api token launcher minecraft" },
   { title: "This computer runs", section: "time", help: "Shows only the steps you need.", words: "linux windows mac" },
-  { title: "Prism, Heroic and Lutris", section: "time", help: "A small script reads the play time those launchers keep and sends it here.", words: "minecraft gt-launchers epic gog amazon timer without the script" },
-  { title: "Prism Launcher", section: "time", help: "Paste two commands into Prism's custom commands. The instance name is the key.", words: "minecraft powershell instance" },
+  { title: "Prism, Heroic and Lutris", section: "time", help: "A small script reads the play time those launchers keep and sends it here.", words: "minecraft gt-launchers epic gog amazon timer without the script", or: ["Prism Launcher"] },
+  { title: "Prism Launcher", section: "time", help: "Paste two commands into Prism's custom commands. The instance name is the key.", words: "minecraft powershell instance", or: ["Prism, Heroic and Lutris"] },
   { title: "Minecraft server", section: "time", help: "Counts time from the server's player stats.", words: "stats MC_STATS_DIR" },
   { title: "Anything else", section: "time", help: "Send a total or a start and stop from any script.", words: "custom curl api import minecraft" },
   { title: "Keys waiting for a game", section: "time", help: "Time from a launcher that isn't linked to a game yet.", words: "names link minecraft instance player" },
@@ -120,7 +122,7 @@ export const SETTINGS_INDEX: SettingEntry[] = [
   { title: "Display name", section: "profile", help: "Shown in the sidebar and the activity log." },
   { title: "Username", section: "profile", help: "Used to sign in.", words: "login" },
   { title: "Password", section: "profile", help: "At least 8 characters. Needs your current password, and signs out every other device.", words: "login change", password: true },
-  { title: "Single sign-on", section: "profile", help: "Signing in through your identity provider.", words: "sso oidc", password: true },
+  { title: "Single sign-on", section: "profile", help: "Signing in through your identity provider.", words: "sso oidc", password: true, or: ["Password"] },
   { title: "Two-step sign-in", section: "profile", help: "A 6-digit code from an authenticator app after your password.", words: "2fa totp authenticator recovery codes security", password: true },
   { title: "Signed-in devices", section: "profile", help: "Sign out devices you don't use any more.", words: "sessions log out", password: true },
   { title: "API and about", section: "api" },

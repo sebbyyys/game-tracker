@@ -294,10 +294,9 @@ html[data-style="handheld"] .ao-row:first-child { border-top: 0; }
 html[data-style="handheld"] .st-head h2 { font-size: 1.375rem; font-weight: 800; }
 html[data-style="handheld"] .st-srow + .st-srow { border-top: 2px solid var(--groove); box-shadow: inset 0 1px 0 var(--lip); }
 html[data-style="handheld"] .st-srow-t h3 { font-size: var(--fs-h3); font-weight: 800; }
-html[data-style="handheld"] .st-nav a { border-radius: var(--r-ctl); }
 @media (min-width: 901px) {
   html[data-style="handheld"] .st-nav { gap: 4px; }
-  html[data-style="handheld"] .st-nav a { background: var(--plate); box-shadow: 0 2px 0 var(--key-side); color: var(--text); }
+  html[data-style="handheld"] .st-nav a { border-radius: var(--r-ctl); background: var(--plate); box-shadow: 0 2px 0 var(--key-side); color: var(--text); }
   html[data-style="handheld"] .st-nav a[aria-current="true"] { background: var(--well); box-shadow: inset 0 2px 5px rgb(0 0 0 / .22); translate: 0 2px; }
 }
 /* Third heat level stays readable under light text */

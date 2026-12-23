@@ -389,13 +389,9 @@ html[data-style="midnight"] .ao-side > .pn { border-radius: 22px; }
 /* Settings */
 html[data-style="midnight"] .st-sec.pn { border-radius: 22px; padding: 24px; }
 html[data-style="midnight"] .st-head h2 { font-size: 20px; }
-html[data-style="midnight"] .st-nav a { border-radius: 12px; }
+@media (min-width: 901px) { html[data-style="midnight"] .st-nav a { border-radius: 12px; } }
 html[data-style="midnight"] .st-nav a[aria-current="true"] { background: color-mix(in srgb, var(--acc) 20%, transparent); box-shadow: inset 3px 0 0 var(--acc2); }
 html[data-style="midnight"] .st-stats { border-radius: 14px; }
-/* The sections are a row of pills from here down, so the chosen one is outlined instead. */
-@media (max-width: 900px) {
-  html[data-style="midnight"] .st-nav a[aria-current="true"] { border-color: var(--acc2); box-shadow: none; }
-}
 @media (max-width: 760px) {
   html[data-style="midnight"] .st-sec.pn { padding: var(--pad-panel); }
 }

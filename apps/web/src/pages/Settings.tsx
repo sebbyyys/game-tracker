@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useRouter, useRouterState } from "@tanstack/react-router";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { Fragment, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { ActivitySection, AboutSection } from "../components/settings/ActivityAbout.tsx";
 import { SourcesSection } from "../components/settings/SourcesSection.tsx";
 import { AppearanceSection } from "../components/settings/AppearanceSection.tsx";
@@ -15,83 +17,196 @@ import { DuplicatesSection } from "../components/merge/DuplicatesSection.tsx";
 import { BackupSection, DataCheckSection, ImportSection, StartFreshSection } from "../components/settings/DataSections.tsx";
 import { SettingsForm } from "../components/settings/common.tsx";
 import { BandsSection, GoalsSection, PickScoreSection, PlatformsSection, WhatNextSection } from "../components/settings/TuningSections.tsx";
-import { ErrorState, PageHead, Panel, Skeleton } from "../components/ui.tsx";
-import { useSettings } from "../lib/queries.ts";
+import { SettingsNav, newTabClick } from "../components/settings/nav.ts";
+import { reveal } from "../components/settings/reveal.ts";
+import { searchSettings, type Hit } from "../components/settings/searchIndex.ts";
+import { useTopicStatus } from "../components/settings/status.ts";
+import { TOPICS, resolveHash, type SectionId, type TopicId } from "../components/settings/topics.ts";
+import { ErrorState, Icon, PageHead, Panel, Skeleton } from "../components/ui.tsx";
+import { useAuthStatus, useSettings } from "../lib/queries.ts";
+import type { Settings } from "../lib/types.ts";
+import { useMedia } from "../lib/use-media.ts";
 import "../styles/settings.css";
 
-const NAV = [
-  ["profile", "Profile"],
-  ["appearance", "Appearance"],
-  ["goals", "Goals and pace"],
-  ["pick", "Pick score"],
-  ["what-next", "What next"],
-  ["bands", "Bands and eras"],
-  ["platforms", "Platforms"],
-  ["platform-icons", "Platform icons"],
-  ["tags", "Tags"],
-  ["achievements", "Achievements"],
-  ["art", "Art and links"],
-  ["sources", "Integrations"],
-  ["prices", "Prices"],
-  ["notifications", "Notifications"],
-  ["backup", "Backup and restore"],
-  ["import", "Import"],
-  ["duplicates", "Duplicates"],
-  ["steam", "Steam"],
-  ["time", "Time sources"],
-  ["activity", "Activity log"],
-  ["api", "API and about"],
-] as const;
+const VIEW: Record<SectionId, (s: Settings) => ReactNode> = {
+  appearance: () => <AppearanceSection />,
+  goals: (s) => <GoalsSection s={s} />,
+  pick: (s) => <PickScoreSection s={s} />,
+  "what-next": (s) => <WhatNextSection s={s} />,
+  bands: (s) => <BandsSection s={s} />,
+  achievements: () => <AchievementsSection />,
+  platforms: (s) => <PlatformsSection s={s} />,
+  "platform-icons": () => <PlatformIconsSection />,
+  tags: () => <TagsSection />,
+  duplicates: () => <DuplicatesSection />,
+  "data-check": () => <DataCheckSection />,
+  steam: () => <SteamSection />,
+  time: () => <TimeSourcesSection />,
+  sources: () => <SourcesSection />,
+  art: () => <ArtSection />,
+  prices: (s) => <PricesSection s={s} />,
+  notifications: (s) => <NotificationsSection s={s} />,
+  backup: () => <BackupSection />,
+  import: () => <ImportSection />,
+  activity: () => <ActivitySection />,
+  "start-fresh": () => <StartFreshSection />,
+  profile: () => <ProfileSection />,
+  api: () => <AboutSection />,
+};
 
-/** Which section is under the top of the viewport: the last one whose top has crossed the line. */
-function useScrollSpy(ids: readonly string[], ready: boolean) {
-  const [cur, setCur] = useState<string>(ids[0]!);
-  const lock = useRef(0);
-  useEffect(() => {
-    if (!ready) return;
-    const els = ids.map((id) => document.getElementById(id)).filter((e): e is HTMLElement => e !== null);
-    const visible = new Set<string>();
-    const io = new IntersectionObserver(
-      (entries) => {
-        for (const e of entries) (e.isIntersecting ? visible.add(e.target.id) : visible.delete(e.target.id));
-        if (performance.now() < lock.current) return;
-        const first = ids.find((id) => visible.has(id));
-        if (first) setCur(first);
-      },
-      { rootMargin: "-72px 0px -55% 0px" },
-    );
-    els.forEach((e) => io.observe(e));
-    return () => io.disconnect();
-  }, [ids, ready]);
-  const jump = (id: string) => {
-    setCur(id);
-    lock.current = performance.now() + 700;
-    document.getElementById(id)?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
-  };
-  return { cur, jump };
+/** The spot someone asked for: see reveal(). `n` makes asking twice for the same one count twice. */
+interface Want {
+  section: SectionId | null;
+  names: string[] | null;
+  top: boolean;
+  n: number;
 }
 
-const IDS = NAV.map(([id]) => id);
+const isFirst = (topic: TopicId, section: SectionId) => TOPICS.find((t) => t.id === topic)!.sections[0] === section;
+
+/**
+ * Eight topics, one at a time. Wide screens keep the list beside the topic; narrow ones show the list at /settings and
+ * the topic at its address, so Back returns to the list. A topic stays mounted (hidden) once visited, which is what keeps
+ * unsaved edits, shown and saved together by SettingsForm.
+ */
+function Topics({ s }: { s: Settings }) {
+  const router = useRouter();
+  const location = useRouterState({ select: (r) => r.location });
+  const hash = location.hash;
+  const narrow = useMedia("(max-width: 900px)");
+  const current: TopicId | null = resolveHash(hash)?.topic ?? (narrow ? null : "looks");
+  const [visited, setVisited] = useState<ReadonlySet<TopicId>>(new Set());
+  if (current && !visited.has(current)) setVisited(new Set(visited).add(current));
+
+  const [query, setQuery] = useState("");
+  const password = useAuthStatus().data?.authMode === "password";
+  const hits = searchSettings(query, { password });
+  const status = useTopicStatus(s);
+
+  const root = useRef<HTMLDivElement>(null);
+  const [want, setWant] = useState<Want | null>(null);
+  const asked = useRef(0);
+  const show = (section: SectionId | null, names: string[] | null, topic: TopicId) =>
+    setWant({ section, names, top: !names && (!section || isFirst(topic, section)), n: ++asked.current });
+  useEffect(() => (want && root.current ? reveal({ ...want, watch: root.current }) : undefined), [want]);
+
+  // A link from elsewhere (/settings#profile, a notification) goes to its section. Back and Forward don't: the router puts
+  // the page where it was. `own` is an address go() has already dealt with.
+  const own = useRef<string | null>(null);
+  const seen = useRef(new Set<string>());
+  const key = location.state.__TSR_key ?? "";
+  useEffect(() => {
+    if (seen.current.has(key)) return;
+    seen.current.add(key);
+    if (own.current === hash) {
+      own.current = null;
+      return;
+    }
+    const r = resolveHash(hash);
+    if (r?.section) show(r.section, null, r.topic);
+  }, [key]);
+
+  // A dialog left open in a topic that Back has just hidden would keep the page unclickable.
+  useEffect(() => {
+    root.current?.querySelectorAll<HTMLDialogElement>(".st-topic[hidden] dialog[open]").forEach((d) => d.close());
+  }, [current]);
+
+  /** To a topic or section. `names`: that row of it. `list`: chosen in the topic list, so just the top of the topic. */
+  const go = (to: string, names: string[] | null = null, list = false) => {
+    const r = resolveHash(to);
+    if (!r) return;
+    show(list ? null : r.section, names, r.topic);
+    if (to === hash) return;
+    own.current = to;
+    const state = { stFromList: current === null } as Record<string, unknown>;
+    void router.navigate({ to: "/settings", hash: to, search: true, state, resetScroll: false, hashScrollIntoView: false, viewTransition: false });
+  };
+  const toList = () => {
+    if ((location.state as { stFromList?: boolean }).stFromList) router.history.back();
+    else void router.navigate({ to: "/settings", search: true, replace: true, viewTransition: false });
+  };
+  const click = (run: () => void) => (e: MouseEvent) => {
+    if (newTabClick(e)) return;
+    e.preventDefault();
+    run();
+  };
+  const open = (h: Hit) => go(h.section, [h.title, ...(h.also ?? []), ...(h.or ?? [])]);
+
+  const item = (id: string, name: string, sub: string | undefined, run: () => void, on?: boolean, itemKey = id) => (
+    <a key={itemKey} href={router.buildLocation({ to: "/settings", hash: id }).publicHref} aria-current={on ? "true" : undefined} onClick={click(run)}>
+      <span className="st-nav-t">
+        <span className="st-nav-n">{name}</span>
+        {sub ? <small>{sub}</small> : null}
+      </span>
+      <Icon icon={ChevronRight} />
+    </a>
+  );
+
+  return (
+    <SettingsNav.Provider value={go}>
+      <div className="st-layout" data-view={current ? "topic" : "list"} ref={root}>
+        <div className="st-side">
+          <input
+            type="search"
+            className="inp st-find"
+            placeholder="Search settings"
+            aria-label="Search settings"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && hits[0]) open(hits[0]);
+            }}
+          />
+          <p className="sr-only" role="status">{query.trim() ? `${hits.length} ${hits.length === 1 ? "result" : "results"}` : ""}</p>
+          {!query.trim() ? (
+            <nav className="st-nav" aria-label="Settings topics">
+              {TOPICS.map((t) => item(t.id, t.name, status[t.id], () => go(t.id, null, true), t.id === current))}
+            </nav>
+          ) : hits.length ? (
+            <nav className="st-nav" aria-label="Search results">
+              {hits.map((h) => item(h.section, h.title, h.topic.name, () => open(h), false, `${h.section} ${h.title}`))}
+            </nav>
+          ) : (
+            <p className="st-nohit">No setting matches that. Try another word, such as “colour” or “backup”.</p>
+          )}
+        </div>
+        <div className="st-main">
+          {TOPICS.filter((t) => visited.has(t.id)).map((t) => (
+            <div key={t.id} className="st-topic" data-topic={t.id} hidden={t.id !== current}>
+              <div className="st-topic-head">
+                {narrow ? (
+                  <button type="button" className="st-back" onClick={toList}>
+                    <Icon icon={ChevronLeft} />
+                    All settings
+                  </button>
+                ) : null}
+                {/* Notifications is one panel of the same name: its own heading does. */}
+                {t.id !== "notifications" ? (
+                  <>
+                    <h2>{t.name}</h2>
+                    <p>{t.blurb}</p>
+                  </>
+                ) : null}
+              </div>
+              <div className="st-body">
+                {t.sections.map((id) => (
+                  <Fragment key={id}>{VIEW[id](s)}</Fragment>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </SettingsNav.Provider>
+  );
+}
 
 export function SettingsPage() {
   const q = useSettings();
   const ready = !q.isLoading && !!q.data;
-  const { cur, jump } = useScrollSpy(IDS, ready);
-  const navRef = useRef<HTMLElement>(null);
-  // A link such as /settings#profile (the name in the sidebar) scrolls to its section once the page has loaded.
-  useEffect(() => {
-    const id = window.location.hash.slice(1);
-    if (ready && id && IDS.includes(id as never)) document.getElementById(id)?.scrollIntoView({ block: "start" });
-  }, [ready]);
-  // On phones the nav is a horizontal scroller: keep the current chip in view.
-  useEffect(() => {
-    const a = navRef.current?.querySelector<HTMLElement>('[aria-current="true"]');
-    const nav = navRef.current;
-    if (a && nav && nav.scrollWidth > nav.clientWidth) nav.scrollTo({ left: a.offsetLeft - 16, behavior: "smooth" });
-  }, [cur]);
   return (
     <>
-      <PageHead title="Settings" sub="Everything the tracker calculates from, plus backups and imports." />
+      <PageHead title="Settings" sub="Pick a topic, or search for an option." />
       {q.isError ? (
         <ErrorState error={q.error} retry={() => void q.refetch()} />
       ) : !ready ? (
@@ -104,40 +219,7 @@ export function SettingsPage() {
         </div>
       ) : (
         <SettingsForm>
-          <div className="st-layout">
-            <nav className="st-nav" aria-label="Settings sections" ref={navRef}>
-              {NAV.map(([id, label]) => (
-                <a key={id} href={`#${id}`} aria-current={cur === id ? "true" : undefined} onClick={(e) => { e.preventDefault(); jump(id); }}>
-                  {label}
-                </a>
-              ))}
-            </nav>
-            <div className="st-body">
-              <ProfileSection />
-              <AppearanceSection />
-              <GoalsSection s={q.data!} />
-              <PickScoreSection s={q.data!} />
-              <WhatNextSection s={q.data!} />
-              <BandsSection s={q.data!} />
-              <PlatformsSection s={q.data!} />
-              <PlatformIconsSection />
-              <TagsSection />
-              <AchievementsSection />
-              <ArtSection />
-              <SourcesSection />
-              <PricesSection s={q.data!} />
-              <NotificationsSection s={q.data!} />
-              <BackupSection />
-              <DataCheckSection />
-              <ImportSection />
-              <StartFreshSection />
-              <DuplicatesSection />
-              <SteamSection />
-              <TimeSourcesSection />
-              <ActivitySection />
-              <AboutSection />
-            </div>
-          </div>
+          <Topics s={q.data!} />
         </SettingsForm>
       )}
     </>

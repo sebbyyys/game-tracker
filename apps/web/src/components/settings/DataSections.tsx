@@ -33,13 +33,16 @@ const checkTime = (iso: string) => {
 const dailyStatus = (kept: number | undefined, last: BackupCheck | undefined) =>
   kept === undefined ? undefined : `${kept} kept${last?.status === "passed" ? ", tested OK" : last?.status === "failed" ? ", restore test failed" : ""}`;
 
+/** The daily backup files, newest first. */
+export const useBackups = () => useQuery({ queryKey: keys.backups, queryFn: () => api<{ items: { name: string; date: string; size: number }[] }>("/api/backups") });
+
 export function BackupSection() {
   const qc = useQueryClient();
   const fileRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const backups = useQuery({ queryKey: keys.backups, queryFn: () => api<{ items: { name: string; date: string; size: number }[] }>("/api/backups") });
+  const backups = useBackups();
   const [running, setRunning] = useState(false);
   const checks = useQuery({ queryKey: ["data", "backup-checks"], queryFn: () => api<{ items: BackupCheck[] }>("/api/backup/checks") });
   const [testing, setTesting] = useState(false);
