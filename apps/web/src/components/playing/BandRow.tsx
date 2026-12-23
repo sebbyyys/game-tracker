@@ -1,6 +1,7 @@
 import { AlertCircle, Check, CircleX, MoreHorizontal, Pause, Pencil } from "lucide-react";
 import { useState } from "react";
-import { formatDuration } from "@gt/core";
+import { formatDuration, runLengthText } from "@gt/core";
+import { ago } from "../../lib/dates.ts";
 import { actions, useRunAction } from "../../lib/actions.ts";
 import { useGameDrawer } from "../../router.tsx";
 import { useEditGame } from "../editor/store.ts";
@@ -8,13 +9,13 @@ import { MarkCompleteDialog } from "../actions/MarkCompleteDialog.tsx";
 import { Menu, MenuOpt } from "../Menu.tsx";
 import { GameArt, Icon, Skel } from "../ui.tsx";
 import { withSteamPlayed } from "./order.ts";
-import { Bar, Pct, quietNote, TimeLeft, useShowTimeLeft, type PlayingItem } from "./parts.tsx";
+import { Bar, Pct, quietNote, TimeLeft, useShowProgress, type PlayingItem } from "./parts.tsx";
 import "../../styles/band.css";
 import { joinMeta, PlatformLabel } from "../platforms/PlatformIcon.tsx";
 
 /**
  * One game on the go in the dashboard's Now playing band: a single slim row with small art, title and target,
- * a thin progress bar and time left. Time comes from Steam.
+ * the time played and, with progress towards game length on, a thin progress bar and time left. Time comes from Steam.
  * The Now playing page has its own layouts (PlayList, PlayPanes, PlayCards).
  */
 export function BandRow({ item: raw, today, enter = false }: { item: PlayingItem; today: string; enter?: boolean }) {
@@ -23,7 +24,10 @@ export function BandRow({ item: raw, today, enter = false }: { item: PlayingItem
   const drawer = useGameDrawer();
   const { run } = useRunAction();
   const ongoing = item.game.ongoing;
-  const showLeft = useShowTimeLeft() && !ongoing;
+  const progress = useShowProgress();
+  const showProgress = progress && !ongoing;
+  // With progress off, the game's length is only written out.
+  const length = progress ? null : runLengthText(item.playthrough, item.game);
   const [menuOpen, setMenuOpen] = useState(false);
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
   const [completing, setCompleting] = useState(false);
@@ -33,7 +37,7 @@ export function BandRow({ item: raw, today, enter = false }: { item: PlayingItem
   const note = quietNote(r, ongoing);
   const open = () => drawer.open(r.gameId);
   return (
-    <article className={`pr br${showLeft ? "" : " noleft"}${r.onHold ? " held" : ""}`} aria-label={r.title} data-game-id={r.gameId}>
+    <article className={`pr br${showProgress ? "" : " noleft"}${r.onHold ? " held" : ""}`} aria-label={r.title} data-game-id={r.gameId}>
       <button type="button" className="pr-art" tabIndex={-1} aria-hidden="true" onClick={open}>
         <GameArt game={item.game} w={96} />
       </button>
@@ -43,20 +47,22 @@ export function BandRow({ item: raw, today, enter = false }: { item: PlayingItem
         </h3>
         <span className={`br-sub${note ? " quiet" : ""}`} title={note ?? undefined}>
           {note ? <Icon icon={AlertCircle} /> : null}
-          {showLeft ? r.target : joinMeta([r.platform ? <PlatformLabel name={r.platform} /> : null, ongoing ? "Ongoing" : null])}
+          {showProgress ? r.target : <span className="br-len">{joinMeta([r.platform ? <PlatformLabel name={r.platform} /> : null, ongoing ? "Ongoing" : r.platform ? length?.replace(/^A/, "a") : length])}</span>}
         </span>
       </div>
       <div className="pr-prog">
-        {showLeft ? (
+        {showProgress ? (
           <>
             <Bar title={r.title} frac={frac} pct={pct} enter={enter} head={false} />
             <span className="pct"><Pct pct={pct} /></span>
           </>
         ) : (
-          <span className="pct played"><b>{formatDuration(r.playedMin)}</b> played</span>
+          <span className="pct played">
+            <b>{formatDuration(r.playedMin)}</b> played{!progress && r.lastPlayedOn ? `, last played ${ago(r.daysSincePlayed)}` : ""}
+          </span>
         )}
       </div>
-      {showLeft ? (
+      {showProgress ? (
         <div className="pr-left">
           <TimeLeft minutes={r.hoursLeftMin} />
           <span>{r.hoursLeftMin == null ? "no target" : "left"}</span>

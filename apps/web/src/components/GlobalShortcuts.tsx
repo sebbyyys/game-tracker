@@ -1,5 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
+import { showsProgress } from "@gt/core";
 import { getPinned } from "../lib/pin.ts";
 import { queryClient, queryOptions } from "../lib/queries.ts";
 import { useTimer, useTimerActions } from "../lib/time.ts";
@@ -16,8 +17,8 @@ const GO_WINDOW_MS = 1500;
 
 /** The game the hero shows on the dashboard: the pinned one, else the most recently played. Loads what it needs on demand. */
 async function currentGame(): Promise<PlayingItem | undefined> {
-  const [view] = await Promise.all([queryClient.fetchQuery({ ...queryOptions.playing(), staleTime: 15_000 }), queryClient.fetchQuery({ ...queryOptions.settings(), staleTime: 60_000 })]);
-  return pickHero(view.rows as PlayingItem[], getPinned(), view.today);
+  const [view, settings] = await Promise.all([queryClient.fetchQuery({ ...queryOptions.playing(), staleTime: 15_000 }), queryClient.fetchQuery({ ...queryOptions.settings(), staleTime: 60_000 })]);
+  return pickHero(view.rows as PlayingItem[], getPinned(), view.today, showsProgress(settings));
 }
 
 /**

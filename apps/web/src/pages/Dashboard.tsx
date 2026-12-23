@@ -27,6 +27,7 @@ import { ExtraGoalRows, GoalEditor } from "../components/dashboard/ExtraGoals.ts
 import { useStyle } from "../lib/theme.ts";
 import { lookOf } from "../lib/looks.ts";
 import { useGameDrawer } from "../router.tsx";
+import { useShowProgress } from "../components/playing/parts.tsx";
 import "../styles/dashboard.css";
 import "../styles/dashboard-edit.css";
 
@@ -850,6 +851,7 @@ function Platforms({ stats }: { stats: Dashboard }) {
 
 function Facts({ stats }: { stats: Dashboard }) {
   const f = stats.quickFacts;
+  const progress = useShowProgress();
   const month = MONTH_LONG[Number(stats.today.slice(5, 7)) - 1];
   const Row = ({ dt, v, small, id }: { dt: string; v: ReactNode; small?: ReactNode; id?: number }) => (
     <>
@@ -870,7 +872,7 @@ function Facts({ stats }: { stats: Dashboard }) {
         {f.mostRecentPerfect ? <Row dt="Latest 10 out of 10" v={f.mostRecentPerfect.title} id={f.mostRecentPerfect.gameId} small={dayMonth(f.mostRecentPerfect.completedOn)} /> : null}
         <Row dt="Replays waiting" v={formatNumber(f.replaysWaiting)} small="played before" />
         <Row dt="Wishlist" v={formatNumber(f.wishlistCount)} small="not owned yet" />
-        <Row dt="Pace vs HowLongToBeat" v={f.avgPaceVsHltb != null ? formatPercent(f.avgPaceVsHltb) : "—"} small="of main story time" />
+        {progress ? <Row dt="Pace vs HowLongToBeat" v={f.avgPaceVsHltb != null ? formatPercent(f.avgPaceVsHltb) : "—"} small="of main story time" /> : null}
         <Row dt="Achievements" v={`${f.achievements.unlocked} of ${f.achievements.total}`} small={f.achievements.pct != null ? formatPercent(f.achievements.pct) : undefined} />
         <Row dt="Finished this month" v={f.completionsThisMonth} small={month} />
       </dl>

@@ -11,6 +11,12 @@ describe("Midnight's summary sentence", () => {
     expect(say({ closest: hades })).toBe("8 more finishes make your 40 for 2026, and Hades II is 3h 30m from the end.");
     expect(say({ done: 39 })).toBe("1 more finish makes your 40 for 2026.");
   });
+  it("names the game last played when progress is off", () => {
+    const recent = { id: 2, title: "Outer Wilds" };
+    expect(say({ recent })).toBe("8 more finishes make your 40 for 2026, and you last played Outer Wilds.");
+    expect(say({ goal: 0, done: 0, recent })).toBe("You last played Outer Wilds.");
+    expect(say({ recent })).not.toMatch(/left|from the end|%/);
+  });
   it("says when the goal is reached", () => {
     expect(say({ done: 41 })).toBe("You've reached your goal of 40 games for 2026.");
   });

@@ -291,8 +291,8 @@ export interface GoalsSettings {
 }
 
 export interface PlayingSettings {
-  /** Show "time left" numbers on Now playing and the dashboard. Default on. */
-  showTimeLeft: boolean;
+  /** "Progress towards game length": % done, time left and estimated finish, from HowLongToBeat. Default off. */
+  showProgress: boolean;
   /** The game pinned to the top of Now playing (null or missing = none). */
   pinnedGameId?: number | null;
 }

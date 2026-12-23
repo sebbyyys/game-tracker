@@ -16,16 +16,16 @@ export interface SentenceGame {
   onHold: boolean;
 }
 
-/** The dashboard's one line: where the year's goal stands, and the game closest to done. */
-export function dashSentence({ done, goal, year, thisYear, games }: { done: number; goal: number; year: number; thisYear: number; games: readonly SentenceGame[] }): string {
+/** The dashboard's one line: where the year's goal stands, and the game closest to done, or (progress off) the one last played. */
+export function dashSentence({ done, goal, year, thisYear, games, progress, recent }: { done: number; goal: number; year: number; thisYear: number; games: readonly SentenceGame[]; progress: boolean; recent?: string | null }): string {
   if (year < thisYear) return `You finished ${done} of ${goal} games in ${year}.`;
   if (done >= goal) return `That is ${done} of ${goal}: your ${year} goal is done.`;
-  const open = games.filter((g): g is SentenceGame & { targetMin: number } => !g.ongoing && !g.onHold && (g.targetMin ?? 0) > 0);
+  const open = games.filter((g): g is SentenceGame & { targetMin: number } => progress && !g.ongoing && !g.onHold && (g.targetMin ?? 0) > 0);
   const past = open.find((g) => g.playedMin >= g.targetMin);
   if (past) return `${past.title} is past its ${targetWords(past.target)}. Finishing it makes ${done + 1} of ${goal} for ${year}.`;
   const left = goal - done;
   const near = [...open].sort((a, b) => a.targetMin - a.playedMin - (b.targetMin - b.playedMin))[0];
-  const fromDone = near && `${near.title} is ${formatDuration(near.targetMin - near.playedMin)} from done`;
+  const fromDone = progress ? near && `${near.title} is ${formatDuration(near.targetMin - near.playedMin)} from done` : recent ? `you last played ${recent}` : undefined;
   if (done === 0) return `Nothing finished yet towards ${goal} for ${year}${fromDone ? `, and ${fromDone}` : ""}.`;
   if (!fromDone) return `${left} more ${left === 1 ? "finish" : "finishes"} will make ${goal} for ${year}.`;
   const lead = left === 1 ? `One more finish makes ${goal} for ${year}` : `${left} more finishes make ${goal} for ${year}`;

@@ -2,8 +2,8 @@ import type { ReactNode } from "react";
 import { yearOf } from "@gt/core";
 import { usePlaying, useStats } from "../../../lib/queries.ts";
 import { PANEL_BY_ID } from "../../dashboard/panels.ts";
-import { withSteamPlayed } from "../../playing/order.ts";
-import type { PlayingItem } from "../../playing/parts.tsx";
+import { lastPlayedGame, withSteamPlayed } from "../../playing/order.ts";
+import { useShowProgress, type PlayingItem } from "../../playing/parts.tsx";
 import { Deck } from "./Deck.tsx";
 import { dashSentence } from "./lib.ts";
 import { Recent, Soon, Totals, UpNext } from "./lists.tsx";
@@ -66,6 +66,7 @@ export default function HandheldDashboard({ shown, today, editing, wide, panel }
 function Sentence({ today }: { today: string }) {
   const stats = useStats();
   const playing = usePlaying();
+  const progress = useShowProgress();
   if (!stats.data || !playing.data) return <p className="hh-sentence hh-sentence-wait" aria-hidden="true">&nbsp;</p>;
   const day = playing.data.today || today;
   const games = (playing.data.rows as PlayingItem[]).map((item) => {
@@ -73,5 +74,5 @@ function Sentence({ today }: { today: string }) {
     return { title: row.title, target: row.target, targetMin: row.targetMin, playedMin: row.playedMin, ongoing: game.ongoing, onHold: row.onHold };
   });
   const { goal, statsYear } = stats.data;
-  return <p className="hh-sentence">{dashSentence({ done: goal.done, goal: goal.goal, year: statsYear, thisYear: yearOf(today), games })}</p>;
+  return <p className="hh-sentence">{dashSentence({ done: goal.done, goal: goal.goal, year: statsYear, thisYear: yearOf(today), games, progress, recent: lastPlayedGame(playing.data.rows as PlayingItem[], day)?.title })}</p>;
 }

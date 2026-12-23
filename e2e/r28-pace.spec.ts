@@ -1,8 +1,18 @@
 /** Pace graph in the Runs tab: it agrees with the Overview's pace and finish date, and ended, held and undated runs. Makes its own games and undoes everything. */
 import { expect, test, type Page } from "@playwright/test";
+import { setProgress } from "./progress-helpers.ts";
 
 test.use({ viewport: { width: 1440, height: 900 } });
 const H = { "x-gt-client": "e2e" };
+
+// The graph's estimate and the finish date are progress towards game length, which is off by default.
+let progressBefore = false;
+test.beforeEach(async ({ page }) => {
+  progressBefore = await setProgress(page, true);
+});
+test.afterEach(async ({ page }) => {
+  await setProgress(page, progressBefore);
+});
 
 /** yyyy-mm-dd, `n` days before the server's today. */
 async function daysAgo(page: Page) {

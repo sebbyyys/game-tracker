@@ -21,24 +21,25 @@ describe("header totals", () => {
   it("leave games on hold out of the time left and say how many are held", () => {
     const rows = [row(600), row(300), row(5000, true)];
     expect(playingTotals(rows)).toEqual({ active: 2, onHold: 1, leftMin: 900 });
-    expect(playingSummary(rows)).toBe("2 games, 15h 00m left between them, 1 on hold");
+    expect(playingSummary(rows, true)).toBe("2 games, 15h 00m left between them, 1 on hold");
   });
-  it("drops the time when it is hidden, and handles no games or only held ones", () => {
-    expect(playingSummary([row(600), row(null)], false)).toBe("2 games");
-    expect(playingSummary([row(600)])).toBe("1 game, 10h 00m left between them");
+  it("only mentions the time left with progress on, and handles no games or only held ones", () => {
+    expect(playingSummary([row(600), row(null)])).toBe("2 games");
+    expect(playingSummary([row(600)])).toBe("1 game");
+    expect(playingSummary([row(600)], true)).toBe("1 game, 10h 00m left between them");
     expect(playingSummary([])).toBe("Nothing on the go.");
     expect(playingSummary([row(60, true)])).toBe("0 games, 1 on hold");
   });
 });
 
-describe("settings: playing.showTimeLeft", () => {
-  it("defaults to on and an older document without it stays valid", () => {
-    expect(DEFAULT_SETTINGS.playing).toEqual({ showTimeLeft: true, pinnedGameId: null });
+describe("settings: playing.showProgress", () => {
+  it("defaults to off, and a saved showTimeLeft from before does not switch it on", () => {
+    expect(DEFAULT_SETTINGS.playing).toEqual({ showProgress: false, pinnedGameId: null });
     const { playing: _p, ...old } = DEFAULT_SETTINGS;
-    const parsed = settingsSchema.parse(old);
-    expect(parsed.playing.showTimeLeft).toBe(true);
-    expect(settingsSchema.parse({ ...old, playing: {} }).playing.showTimeLeft).toBe(true);
-    expect(settingsSchema.parse({ ...old, playing: { showTimeLeft: false } }).playing.showTimeLeft).toBe(false);
+    expect(settingsSchema.parse(old).playing.showProgress).toBe(false);
+    expect(settingsSchema.parse({ ...old, playing: {} }).playing.showProgress).toBe(false);
+    expect(settingsSchema.parse({ ...old, playing: { showTimeLeft: true, pinnedGameId: 4 } }).playing).toEqual({ showProgress: false, pinnedGameId: 4 });
+    expect(settingsSchema.parse({ ...old, playing: { showProgress: true } }).playing.showProgress).toBe(true);
   });
 });
 

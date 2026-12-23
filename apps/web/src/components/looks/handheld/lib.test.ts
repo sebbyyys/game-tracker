@@ -3,7 +3,7 @@ import { contrast } from "../../../lib/accent.ts";
 import { dashSentence, expectedSoFar, flickDelay, flickPath, gameDays, goalWord, goalZones, lastSevenDays, shelfSummary, shortHours, spineWidth, tintFrom, titleTint, wallMonths, wallSummary, type SentenceGame } from "./lib.ts";
 
 const game = (title: string, playedMin: number, targetMin: number | null, extra: Partial<SentenceGame> = {}): SentenceGame => ({ title, playedMin, targetMin, target: "Main", ongoing: false, onHold: false, ...extra });
-const base = { done: 13, goal: 14, year: 2026, thisYear: 2026 };
+const base = { done: 13, goal: 14, year: 2026, thisYear: 2026, progress: true };
 
 describe("dashSentence", () => {
   it("names the game closest to done", () => {
@@ -16,6 +16,13 @@ describe("dashSentence", () => {
   it("leaves out ongoing, paused and untimed games", () => {
     const games = [game("Forever", 0, 60, { ongoing: true }), game("Paused", 0, 60, { onHold: true }), game("Unknown", 30, null)];
     expect(dashSentence({ ...base, games })).toBe("1 more finish will make 14 for 2026.");
+  });
+  it("names the game last played, and no target, with progress off", () => {
+    const off = { ...base, progress: false, recent: "Outer Wilds", games: [game("Near", 390, 600), game("Long one", 700, 600)] };
+    expect(dashSentence(off)).toBe("One more finish makes 14 for 2026, and you last played Outer Wilds.");
+    expect(dashSentence({ ...off, done: 0 })).toBe("Nothing finished yet towards 14 for 2026, and you last played Outer Wilds.");
+    expect(dashSentence({ ...off, recent: null })).toBe("1 more finish will make 14 for 2026.");
+    expect(dashSentence({ ...off, done: 15 })).toBe("That is 15 of 14: your 2026 goal is done.");
   });
   it("covers a reached goal and a past year", () => {
     expect(dashSentence({ ...base, done: 15, games: [] })).toBe("That is 15 of 14: your 2026 goal is done.");

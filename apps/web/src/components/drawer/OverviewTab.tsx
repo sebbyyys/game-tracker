@@ -1,6 +1,6 @@
 import { ExternalLink } from "lucide-react";
 import { useMemo } from "react";
-import { buildRuns, earlierScoredRuns, formatDuration, formatPercent, formatRatio, pluralize, SOURCE_LABEL } from "@gt/core";
+import { buildRuns, earlierScoredRuns, formatDuration, formatPercent, formatRatio, pluralize, runLength, SOURCE_LABEL } from "@gt/core";
 import { STATUS_HUE } from "../../lib/nav.ts";
 import { useSettings } from "../../lib/queries.ts";
 import { pickTip } from "../../lib/pickTip.ts";
@@ -8,6 +8,7 @@ import { useTargetActions } from "../achievements/targetActions.ts";
 import { TargetRow } from "../achievements/TargetRow.tsx";
 import { drawerSections, targetCounts } from "../achievements/targets.ts";
 import { LengthLabel, PriorityLabel, backloggdUrl, hltbUrl } from "../backlog/shared.tsx";
+import { useShowProgress } from "../playing/parts.tsx";
 import { Icon, Stars, Warn } from "../ui.tsx";
 import { PriceBlock } from "../wishlist/PriceBlock.tsx";
 import { Fact, Key, niceDate, type DrawerData } from "./shared.tsx";
@@ -22,11 +23,16 @@ const fmt = (m: number | null | undefined) => (m == null ? dash : formatDuration
 /** `mid` is the window in the middle: two columns, with recent play history and achievements added. At the side nothing changes. */
 export function OverviewTab({ d, mid, onTab }: { d: DrawerData; mid: boolean; onTab: (tab: "history" | "achievements") => void }) {
   const settings = useSettings();
+  const progress = useShowProgress();
   const { game, backlog, playing, completed } = d;
   const status = game.status;
   const earlier = useMemo(() => earlierScoredRuns(buildRuns(d.game, d.detail.playthroughs, d.detail.completions)), [d.game, d.detail.playthroughs, d.detail.completions]);
   const totalNote = playing && playing.row.totalMin > playing.row.playedMin ? `${formatDuration(playing.row.totalMin)} total` : undefined;
   const played = status === "playing" ? (playing?.row.playedMin ?? null) : status === "completed" ? (completed?.row?.playedMin ?? d.latest?.playedMin ?? null) : null;
+
+  const stale = playing?.row.stale ? <Warn>{playing.row.daysSincePlayed == null ? "Not played yet" : `Not played for ${pluralize(playing.row.daysSincePlayed, "day")}`}</Warn> : undefined;
+  // With progress off: how long the game is, never held against the time played.
+  const length = !progress && d.playing ? runLength(d.playing.playthrough, game) : null;
 
   // The facts sit under the headline figures at the side, and under "Details" in the right column of the window.
   let facts: React.ReactNode = null;
@@ -51,12 +57,16 @@ export function OverviewTab({ d, mid, onTab }: { d: DrawerData; mid: boolean; on
         <Fact label="Started">{niceDate(d.playing?.playthrough.startedOn)}</Fact>
         <Fact label="Days active">{playing.row.daysActive ?? dash}</Fact>
         <Fact label="Pace per week">{fmt(playing.row.paceMinPerWeek)}</Fact>
-        <Fact label="Estimated finish" sub={playing.row.onHold ? "On hold" : undefined}>
-          {playing.row.onHold ? dash : niceDate(playing.row.estFinish)}
-        </Fact>
-        <Fact label="Last played" sub={playing.row.stale ? <Warn>{playing.row.daysSincePlayed == null ? "Not played yet" : `Not played for ${pluralize(playing.row.daysSincePlayed, "day")}`}</Warn> : undefined}>
-          {niceDate(playing.row.lastPlayedOn)}
-        </Fact>
+        {progress ? (
+          <>
+            <Fact label="Estimated finish" sub={playing.row.onHold ? "On hold" : undefined}>
+              {playing.row.onHold ? dash : niceDate(playing.row.estFinish)}
+            </Fact>
+            <Fact label="Last played" sub={stale}>
+              {niceDate(playing.row.lastPlayedOn)}
+            </Fact>
+          </>
+        ) : null}
       </dl>
     );
   else if (status === "playing" && playing)
@@ -71,9 +81,11 @@ export function OverviewTab({ d, mid, onTab }: { d: DrawerData; mid: boolean; on
       <dl className="dw-facts">
         <Fact label="Rating">{d.latest?.score == null ? dash : <Stars value={completed?.row?.stars} />}</Fact>
         <Fact label="Recommend">{d.latest?.recommend ?? dash}</Fact>
-        <Fact label="Pace vs HLTB" sub={completed?.row?.paceFlag ? (completed.row.paceFlag === "slow" ? "Slower than HLTB main" : "Faster than HLTB main") : undefined}>
-          {formatRatio(completed?.row?.paceVsHltb)}
-        </Fact>
+        {progress ? (
+          <Fact label="Pace vs HLTB" sub={completed?.row?.paceFlag ? (completed.row.paceFlag === "slow" ? "Slower than HLTB main" : "Faster than HLTB main") : undefined}>
+            {formatRatio(completed?.row?.paceVsHltb)}
+          </Fact>
+        ) : null}
         <Fact label="100%">{d.latest?.hundredPercent == null ? dash : d.latest.hundredPercent ? "Yes" : "No"}</Fact>
         <Fact label="Achievements">{completed?.row?.achievementsLabel ?? dash}</Fact>
         <Fact label="Released">{game.releaseYear ?? dash}</Fact>
@@ -113,7 +125,23 @@ export function OverviewTab({ d, mid, onTab }: { d: DrawerData; mid: boolean; on
             {mid ? null : facts}
           </>
         )}
-        {status === "playing" && playing && !game.ongoing && (
+        {status === "playing" && playing && !game.ongoing && !progress && (
+          <>
+            <dl className="dw-keys">
+              <Key hero label="Played" sub={totalNote}>
+                {fmt(playing.row.playedMin)}
+              </Key>
+              <Key label="Last played" sub={stale}>
+                {niceDate(playing.row.lastPlayedOn)}
+              </Key>
+              <Key label="To beat" sub={length?.of}>
+                {fmt(length?.min)}
+              </Key>
+            </dl>
+            {mid ? null : facts}
+          </>
+        )}
+        {status === "playing" && playing && !game.ongoing && progress && (
           <>
             <dl className="dw-keys">
               <Key hero label="Progress" sub={`to ${playing.row.target}`}>
@@ -192,7 +220,7 @@ export function OverviewTab({ d, mid, onTab }: { d: DrawerData; mid: boolean; on
           <h3 id="dw-hltb" className="dw-h3">
             How long to beat
           </h3>
-          <HltbBars game={d.game} played={played} hue={STATUS_HUE[status]} />
+          <HltbBars game={d.game} played={progress ? played : null} plain={!progress && (status === "playing" || status === "completed")} hue={STATUS_HUE[status]} />
         </section>
         {mid ? <RecentPlay d={d} onAll={() => onTab("history")} /> : null}
       </div>
@@ -286,7 +314,8 @@ function ExtLink({ href, stored, children }: { href: string; stored: boolean; ch
   );
 }
 
-function HltbBars({ game, played, hue }: { game: DrawerData["game"]; played: number | null; hue: string }) {
+/** `plain` writes the times without tracks: beside your own play time a half-full one reads as how far you are. */
+function HltbBars({ game, played, plain, hue }: { game: DrawerData["game"]; played: number | null; plain: boolean; hue: string }) {
   const bars: [string, number | null][] = [
     ["Main", game.hltbMainMin],
     ["Main + extra", game.hltbExtraMin],
@@ -294,6 +323,12 @@ function HltbBars({ game, played, hue }: { game: DrawerData["game"]; played: num
   ];
   const max = Math.max(1, ...bars.map(([, v]) => v ?? 0), played ?? 0);
   if (bars.every(([, v]) => v == null)) return <p className="dw-note">No times yet. Add them on the Details tab.</p>;
+  if (plain)
+    return (
+      <dl className="dw-facts">
+        {bars.map(([label, v]) => (v == null ? null : <Fact key={label} label={label}>{formatDuration(v)}</Fact>))}
+      </dl>
+    );
   return (
     <div className="hb" style={{ ["--c" as string]: `var(--h-${hue})` }}>
       {bars.map(([label, v]) => (

@@ -2,7 +2,7 @@
  * Spoken-style commands for the assistant (POST /api/command): fixed parsing, no AI. Everything they change goes through the
  * same services as the rest of the API, so it shows in the activity log and can be undone.
  */
-import { addDays, parseDuration, pickForTonight, similarTitleKey } from "@gt/core";
+import { addDays, parseDuration, pickForTonight, showsProgress, similarTitleKey } from "@gt/core";
 import { desc, eq, sql } from "drizzle-orm";
 import { undo, type ActivitySource } from "../activity.ts";
 import type { Db } from "../db/client.ts";
@@ -199,7 +199,10 @@ async function nowPlaying({ db, today }: Context): Promise<CommandResult> {
     onHold: row.onHold,
     ongoing: game.ongoing,
   }));
+  const progress = showsProgress(settings);
   const said = games.slice(0, 5).map((g) => {
+    // With progress off: time played, never what is left.
+    if (!progress) return `${g.title}, ${g.playedMin > 0 ? `${spokenDuration(g.playedMin)} played` : "not played yet"}${g.onHold ? ", on hold" : ""}`;
     const left = g.hoursLeftMin === null ? (g.ongoing ? "which is ongoing" : "with no length set") : g.hoursLeftMin === 0 ? "at your target" : `with ${spokenDuration(g.hoursLeftMin)} left`;
     return `${g.title}, ${left}${g.onHold ? ", on hold" : ""}`;
   });

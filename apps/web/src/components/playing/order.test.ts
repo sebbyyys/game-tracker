@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { quietNote } from "./parts.tsx";
-import { continuePick, defaultPick, withSteamPlayed } from "./order.ts";
+import { continuePick, defaultPick, sortOptions, sortPlaying, usableSort, withSteamPlayed } from "./order.ts";
 
 describe("continuePick", () => {
   it("takes the most recently played, else the first", () => {
@@ -44,5 +44,23 @@ describe("withSteamPlayed and quietNote", () => {
     expect(quietNote(mk(null, { daysActive: 5 }).row as never)).toBeNull();
     expect(quietNote(mk(null, { daysActive: null }).row as never)).toBeNull();
     expect(quietNote(mk(null, { onHold: true }).row as never)).toBeNull();
+  });
+});
+
+describe("sorting with progress towards game length on and off", () => {
+  const mk = (title: string, hoursLeftMin: number, progress: number) => ({ row: { title, lastPlayedOn: "2026-12-10", hoursLeftMin, progress } }) as never;
+  const rows = [mk("Alpha", 600, 0.1), mk("Beta", 30, 0.9)];
+  const titles = (on: boolean) => sortPlaying(rows, "recent", on).map((i) => i.row.title);
+  it("breaks a tie on the day by what is closest to done only with progress on", () => {
+    expect(titles(true)).toEqual(["Beta", "Alpha"]);
+    expect(titles(false)).toEqual(["Alpha", "Beta"]);
+  });
+  it("offers no order by time left with progress off, and reads a saved one as recently played", () => {
+    expect(sortOptions(false).map((s) => s.value)).toEqual(["recent", "title"]);
+    expect(sortOptions(true).map((s) => s.value)).toEqual(["recent", "left", "progress", "title"]);
+    expect(usableSort("left", false)).toBe("recent");
+    expect(usableSort("progress", false)).toBe("recent");
+    expect(usableSort("left", true)).toBe("left");
+    expect(usableSort("title", false)).toBe("title");
   });
 });

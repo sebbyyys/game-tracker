@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { Clock, RefreshCw } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { formatDuration } from "@gt/core";
+import { formatDuration, runLength } from "@gt/core";
 import { initials, pickArt } from "../../../lib/art.ts";
 import { useSettings } from "../../../lib/queries.ts";
 import { useEnrichSources } from "../../../lib/sources.ts";
@@ -11,7 +11,7 @@ import { steamSynced } from "../../dashboard/leftOff.ts";
 import { agoWords } from "../../dashboard/rhythm.ts";
 import { useGameSwitch, useSwitchKeys } from "../../dashboard/useGameSwitch.ts";
 import { GameArt } from "../../GameArt.tsx";
-import { useShowTimeLeft, type PlayingItem } from "../../playing/parts.tsx";
+import { useShowProgress, type PlayingItem } from "../../playing/parts.tsx";
 import { Icon, Skel } from "../../ui.tsx";
 import { useArtImages } from "../../artImages.tsx";
 import { wideKind } from "../../wrapped/mood.ts";
@@ -57,8 +57,8 @@ export function Deck({ today, side, keys, hasLeftOff }: { today: string; side: R
 
 function Slot({ item: { row: r, game: g }, n, pressed, onChoose }: { item: PlayingItem; n: number; pressed: boolean; onChoose: (id: number) => void }) {
   const tint = useTint(g);
-  const showLeft = useShowTimeLeft();
-  const foot = g.ongoing ? "Ongoing" : showLeft && r.hoursLeftMin != null ? `${formatDuration(r.hoursLeftMin)} left` : `${formatDuration(r.playedMin)} played`;
+  const showProgress = useShowProgress();
+  const foot = g.ongoing ? "Ongoing" : showProgress && r.hoursLeftMin != null ? `${formatDuration(r.hoursLeftMin)} left` : `${formatDuration(r.playedMin)} played`;
   return (
     <button type="button" className="hh-cart hh-slot" style={tintVar(tint)} data-game-id={r.gameId} title={r.title} aria-pressed={pressed} aria-keyshortcuts={String(n)} onClick={() => onChoose(r.gameId)}>
       <span className="hh-grip" aria-hidden="true" />
@@ -73,6 +73,7 @@ function Slot({ item: { row: r, game: g }, n, pressed, onChoose }: { item: Playi
 }
 
 const OF_WORDS = { Main: "Of main story", "Main+Extra": "Of main and extras", "100%": "Of 100% time" } as const;
+const LENGTH_WORDS = { "main story": "Main story", "with extras": "With extras", "100%": "100% time" } as const;
 
 function Screen({ item, today, logHere }: { item: PlayingItem; today: string; logHere: boolean }) {
   const { row: r, game: g, playthrough: pt } = item;
@@ -80,10 +81,11 @@ function Screen({ item, today, logHere }: { item: PlayingItem; today: string; lo
   const tint = useTint(g);
   const settings = useSettings().data;
   const sources = useEnrichSources();
-  const showLeft = useShowTimeLeft();
+  const showProgress = useShowProgress();
   const [logging, setLogging] = useState(false);
   const art = useArtImages(g, pickArt(g, "wide", { kind: wideKind(g) }), { className: "hh-screen-art", lazy: false });
-  const pct = !g.ongoing && r.targetMin ? Math.round((r.playedMin / r.targetMin) * 100) : null;
+  const pct = showProgress && !g.ongoing && r.targetMin ? Math.round((r.playedMin / r.targetMin) * 100) : null;
+  const length = showProgress ? null : runLength(pt, g);
   const where = [r.platform, r.currentArea].filter(Boolean).join(", ");
   const last = r.lastPlayedOn ? `Last played ${agoWords(r.lastPlayedOn, today).toLowerCase()}.` : "Not played yet.";
   const synced = steamSynced({ source: r.playedSource, game: g, mode: settings?.steam.playtimeSync, configured: !!sources.data?.steam });
@@ -96,15 +98,16 @@ function Screen({ item, today, logHere }: { item: PlayingItem; today: string; lo
         <p className="hh-sub">{where ? `${where}. ` : ""}{last}</p>
         <dl className="hh-readouts">
           <div><dt>Played</dt><dd><Roll value={formatDuration(r.playedMin)} /></dd></div>
-          {showLeft && pct !== null && r.hoursLeftMin != null ? <div><dt>Left</dt><dd><Roll value={formatDuration(r.hoursLeftMin)} /></dd></div> : null}
+          {showProgress && pct !== null && r.hoursLeftMin != null ? <div><dt>Left</dt><dd><Roll value={formatDuration(r.hoursLeftMin)} /></dd></div> : null}
           {pct !== null ? <div><dt>{OF_WORDS[r.target ?? "Main"]}</dt><dd><Roll value={`${pct}%`} /></dd></div> : null}
+          {length ? <div><dt>{LENGTH_WORDS[length.of]}</dt><dd><Roll value={formatDuration(length.min)} /></dd></div> : null}
         </dl>
         {pct !== null ? (
           <div className="hh-meter" role="progressbar" aria-label={`Progress on ${r.title}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, pct)} aria-valuetext={`${pct}%`}>
             <span style={{ width: `${Math.min(100, pct)}%` }} />
           </div>
         ) : null}
-        <p className="hh-pace">{paceLine(r, g.ongoing, today)}</p>
+        {showProgress ? <p className="hh-pace">{paceLine(r, g.ongoing, today)}</p> : null}
         {logHere ? (
           synced ? (
             <p className="hh-synced"><Icon icon={RefreshCw} size={14} /> Synced from Steam</p>

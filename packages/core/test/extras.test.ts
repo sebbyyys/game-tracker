@@ -16,6 +16,8 @@ import {
 } from "../src/index.ts";
 
 const S = DEFAULT_SETTINGS;
+/** "Progress towards game length" switched on. */
+const PROGRESS: typeof S = { ...S, playing: { ...S.playing, showProgress: true } };
 const TODAY = "2026-12-12";
 
 const game = (over: Partial<Game> & Pick<Game, "id" | "title">): Game => ({
@@ -57,8 +59,18 @@ describe("pick for tonight", () => {
     achievements: [],
   };
 
+  it("with progress off, never measures a game in progress against its length", () => {
+    const picks = pickForTonight(data, S, TODAY, { minutes: 120, mode: "continue" });
+    expect(picks.map((p) => p.fitsTonight)).toEqual([false, false]);
+    expect(picks[0]!.reasons).toEqual(["Played yesterday", "9h 00m played", "About 10h 00m to beat"]);
+    expect(picks[1]!.reasons).toEqual(["Not played for 41 days", "1h 40m played", "About 50h 00m to beat"]);
+    expect(picks.flatMap((p) => p.reasons).join(" ")).not.toMatch(/to go|left|%|finish it tonight|reached your target/);
+    // The API still carries the number; only the words and the ranking leave it alone.
+    expect(picks[0]!.minutesLeft).toBe(60);
+  });
+
   it("puts a game you can finish tonight first and explains why", () => {
-    const picks = pickForTonight(data, S, TODAY, { minutes: 120 });
+    const picks = pickForTonight(data, PROGRESS, TODAY, { minutes: 120 });
     expect(picks.map((p) => p.title)).toEqual(["Almost Done", "Short Gem", "Long Haul"]);
     expect(picks[0]).toMatchObject({ kind: "continue", fitsTonight: true, minutesLeft: 60 });
     expect(picks[0]!.reasons[0]).toBe("You could finish it tonight (1h 00m left)");

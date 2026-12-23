@@ -19,6 +19,7 @@ import "../styles/log-time.css";
 import "../styles/search-phone.css";
 import { GameArt } from "./GameArt.tsx";
 import { pickHero, sortPlaying } from "./playing/order.ts";
+import { useShowProgress } from "./playing/parts.tsx";
 import type { PlayingItem } from "./playing/parts.tsx";
 import { Icon, Kbd } from "./ui.tsx";
 
@@ -99,11 +100,12 @@ function PaletteBody({ onClose, onShortcuts }: { onClose: () => void; onShortcut
   const pinned = usePinned();
   const settings = useSettings().data;
   const steam = useEnrichSources().data?.steam;
+  const progress = useShowProgress();
   const { run: write } = useRunAction();
   const onTheGo = useMemo(() => {
     const rows = (playing?.rows ?? []) as PlayingItem[];
-    const hero = pickHero(rows, pinned, playing?.today ?? "");
-    const others = sortPlaying(rows.filter((i) => i.row.gameId !== hero?.row.gameId), "recent").sort((a, b) => Number(a.row.onHold) - Number(b.row.onHold));
+    const hero = pickHero(rows, pinned, playing?.today ?? "", progress);
+    const others = sortPlaying(rows.filter((i) => i.row.gameId !== hero?.row.gameId), "recent", progress).sort((a, b) => Number(a.row.onHold) - Number(b.row.onHold));
     return (hero ? [hero, ...others] : others).map((i) => ({
       ...i,
       title: i.row.title,
@@ -138,7 +140,7 @@ function PaletteBody({ onClose, onShortcuts }: { onClose: () => void; onShortcut
       key: `l${t.row.gameId}`,
       group: "Log time",
       label: `Log ${formatDuration(log!.minutes)} to ${t.title}`,
-      hint: t.synced ? "Synced from Steam" : t.game.ongoing ? "Ongoing" : t.row.hoursLeftMin != null ? `${formatDuration(t.row.hoursLeftMin)} left now` : "Now playing",
+      hint: t.synced ? "Synced from Steam" : t.game.ongoing ? "Ongoing" : !progress ? `${formatDuration(t.row.playedMin)} played` : t.row.hoursLeftMin != null ? `${formatDuration(t.row.hoursLeftMin)} left now` : "Now playing",
       hue: "play",
       game: t.game,
       run: () => void write(() => actions.addSession(t.playthrough.id, log!.minutes), addedText(log!.minutes, t.title)),
@@ -165,7 +167,7 @@ function PaletteBody({ onClose, onShortcuts }: { onClose: () => void; onShortcut
     const above = log?.first ? logItems : [];
     const below = log?.first ? [] : logItems;
     return [...above, ...sections.filter((i) => match(i.label)), ...gameItems, ...below, ...runItems, ...achItems, ...commands.filter((i) => match(i.label)), ...addIt];
-  }, [q, extraQ, extras, games.data, navigate, drawer, editGame, onShortcuts, onTheGo, write]);
+  }, [q, extraQ, extras, games.data, navigate, drawer, editGame, onShortcuts, onTheGo, write, progress]);
 
   // Keep the highlighted row in view; no animation (keyboard moves must feel instant).
   useEffect(() => {

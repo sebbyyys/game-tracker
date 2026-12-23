@@ -7,7 +7,7 @@ import { EmptyState, ErrorState } from "../ui.tsx";
 import { useFirstVisit } from "./motion.tsx";
 import { readHint, sortPlaying, usePlaySort, writeHint } from "./order.ts";
 import type { PlayingItem } from "./parts.tsx";
-import { useShowTimeLeft } from "./parts.tsx";
+import { useShowProgress } from "./parts.tsx";
 import { BandRow, BandRowSkeleton } from "./BandRow.tsx";
 
 /**
@@ -17,21 +17,21 @@ import { BandRow, BandRowSkeleton } from "./BandRow.tsx";
  */
 export function NowPlayingBand() {
   const q = usePlaying();
-  const [sort] = usePlaySort();
   const first = useFirstVisit("band");
   const rows = q.data?.rows;
   useEffect(() => {
     if (rows) writeHint({ playing: rows.length });
   }, [rows?.length]); // eslint-disable-line react-hooks/exhaustive-deps
-  const sorted = useMemo(() => (rows ? sortPlaying(rows as PlayingItem[], sort) : []), [rows, sort]);
+  const showProgress = useShowProgress();
+  const [sort] = usePlaySort(showProgress);
+  const sorted = useMemo(() => (rows ? sortPlaying(rows as PlayingItem[], sort, showProgress) : []), [rows, sort, showProgress]);
   const hint = useMemo(readHint, []).playing;
-  const showLeft = useShowTimeLeft();
   return (
     <section className="pband" aria-labelledby="h-np" aria-busy={q.isPending || undefined}>
       <div className="pband-head">
         <span className="mark" aria-hidden="true" />
         <h2 id="h-np">Now playing</h2>
-        {rows && rows.length > 0 ? <span className="sum">{playingSummary(rows.map((r) => r.row), showLeft && rows.some((i) => !i.game.ongoing && !i.row.onHold))}</span> : null}
+        {rows && rows.length > 0 ? <span className="sum">{playingSummary(rows.map((r) => r.row), showProgress && rows.some((i) => !i.game.ongoing && !i.row.onHold))}</span> : null}
         <Link to="/playing">Open now playing</Link>
       </div>
       {q.isError ? (

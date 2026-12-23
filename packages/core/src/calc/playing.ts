@@ -138,12 +138,12 @@ export function playingTotals(rows: readonly Pick<PlayingRow, "onHold" | "hoursL
   return { active, onHold, leftMin };
 }
 
-/** "3 games, 12h 05m left between them, 1 on hold". Without `showTimeLeft` the time is left out. */
-export function playingSummary(rows: readonly Pick<PlayingRow, "onHold" | "hoursLeftMin">[], showTimeLeft = true): string {
+/** "3 games, 12h 05m left between them, 1 on hold". Without `showProgress` the time left is not mentioned. */
+export function playingSummary(rows: readonly Pick<PlayingRow, "onHold" | "hoursLeftMin">[], showProgress = false): string {
   const t = playingTotals(rows);
   if (rows.length === 0) return "Nothing on the go.";
   const parts = [`${t.active} ${t.active === 1 ? "game" : "games"}`];
-  if (showTimeLeft && t.active > 0) parts[0] += `, ${formatDuration(t.leftMin)} left between them`;
+  if (showProgress && t.active > 0) parts[0] += `, ${formatDuration(t.leftMin)} left between them`;
   if (t.onHold > 0) parts.push(`${t.onHold} on hold`);
   return parts.join(", ");
 }

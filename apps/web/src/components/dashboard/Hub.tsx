@@ -1,13 +1,13 @@
 import { Link } from "@tanstack/react-router";
 import { CalendarDays, Pin, Play, Trophy } from "lucide-react";
 import { useMemo } from "react";
-import { formatDuration, formatNumber, pluralize } from "@gt/core";
+import { formatDuration, formatNumber, pluralize, runLength } from "@gt/core";
 import { useEnrich, useGame, usePlaying, useSessions, useStats } from "../../lib/queries.ts";
 import { dashboardClear } from "../../lib/forecast.ts";
 import { setPinned, usePinCleanup, usePinned } from "../../lib/pin.ts";
 import { useGameDrawer } from "../../router.tsx";
 import { defaultPick, sortPlaying, withSteamPlayed } from "../playing/order.ts";
-import { isOngoing, useShowTimeLeft, type PlayingItem } from "../playing/parts.tsx";
+import { isOngoing, useShowProgress, type PlayingItem } from "../playing/parts.tsx";
 import { EmptyState, ErrorState, GameArt, Icon, Skel } from "../ui.tsx";
 import { useWishlist } from "../wishlist/queries.ts";
 import { formatMinor, relativeTime } from "../wishlist/price.ts";
@@ -39,15 +39,16 @@ export function useContinue() {
   const rows = q.data?.rows;
   const today = q.data?.today ?? "";
   const pinned = usePinned();
+  const progress = useShowProgress();
   usePinCleanup(rows?.map((r) => r.game.id));
   const items = useMemo(() => {
     if (!rows) return undefined;
     const withPlayed = (rows as PlayingItem[]).map((i) => withSteamPlayed(i, today));
     const live = withPlayed.filter((i) => !i.row.onHold);
     const main = defaultPick(live.length ? live : withPlayed, pinned);
-    const rest = sortPlaying(withPlayed.filter((i) => i !== main), "recent");
+    const rest = sortPlaying(withPlayed.filter((i) => i !== main), "recent", progress);
     return { main, rest };
-  }, [rows, today, pinned]);
+  }, [rows, today, pinned, progress]);
   return { q, items, today };
 }
 
@@ -76,7 +77,7 @@ export function ContinuePanel({ today: fallbackToday }: { today: string }) {
   const portraits = useEnrich().data?.enabled === true;
   const today = viewToday || fallbackToday;
   const drawer = useGameDrawer();
-  const showLeft = useShowTimeLeft();
+  const showProgress = useShowProgress();
   const pinned = usePinned();
   const main = items?.main;
   const gameId = main?.row.gameId ?? null;
@@ -96,7 +97,8 @@ export function ContinuePanel({ today: fallbackToday }: { today: string }) {
   const r = main.row;
   const g = main.game;
   const ongoing = isOngoing(main);
-  const progressOn = showLeft && !ongoing;
+  const progressOn = showProgress && !ongoing;
+  const length = runLength(main.playthrough, { ...g, hltbExtraMin: detail.data?.game.hltbExtraMin });
   const pct = Math.round((r.progress ?? 0) * 100);
   const mine = (sessions.data ?? []).filter((s) => s.gameId === gameId);
   const week = lastWeek(mine, today);
@@ -109,7 +111,9 @@ export function ContinuePanel({ today: fallbackToday }: { today: string }) {
     { label: "Game time", value: dur(r.playedMin), note: `${r.playedSource === "steam" ? "from Steam" : "logged"}${r.totalMin > r.playedMin ? `, ${dur(r.totalMin)} total` : ""}` },
     progressOn
       ? { label: "Progress", value: `${pct}%`, note: r.hoursLeftMin == null ? "no target" : `${dur(r.hoursLeftMin)} left` }
-      : { label: "Target", value: ongoing ? "Ongoing" : r.target, note: ongoing ? "no end" : "time left is off" },
+      : ongoing
+        ? { label: "Target", value: "Ongoing", note: "no end" }
+        : { label: "To beat", value: length ? dur(length.min) : "Not known", note: length?.of },
     r.lastPlayedOn
       ? { label: "Last played", value: agoWords(r.lastPlayedOn, today), note: lastDayMin > 0 ? `${dur(lastDayMin)} that day` : dayMonth(r.lastPlayedOn) }
       : { label: "Last played", value: "Not yet" },
@@ -186,7 +190,7 @@ export function ContinuePanel({ today: fallbackToday }: { today: string }) {
         <ul className="hc-also" aria-label="Other games on the go">
           {items.rest.map((it) => {
             const row = it.row;
-            const own = isOngoing(it) || !showLeft;
+            const own = isOngoing(it) || !showProgress;
             const note = [own ? (row.playedMin > 0 ? `${dur(row.playedMin)} played` : null) : `${Math.round((row.progress ?? 0) * 100)}%`, row.lastPlayedOn ? agoWords(row.lastPlayedOn, today).toLowerCase() : null].filter(Boolean).join(", ");
             return (
               <li key={row.playthroughId}>

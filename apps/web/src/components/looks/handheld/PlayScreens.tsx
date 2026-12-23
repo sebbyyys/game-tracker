@@ -1,6 +1,6 @@
 import { Clock, Pencil, Play, RefreshCw } from "lucide-react";
 import { useMemo, useState, type MouseEvent } from "react";
-import { formatDuration, pluralize } from "@gt/core";
+import { formatDuration, pluralize, runLengthText } from "@gt/core";
 import { initials, pickArt } from "../../../lib/art.ts";
 import { shortDate } from "../../../lib/dates.ts";
 import { usePinned } from "../../../lib/pin.ts";
@@ -28,15 +28,15 @@ import "./screens.css";
 /* Now playing as a screen per game: art, what is left, when it would be done, and the last four weeks. */
 
 type Sessions = Parameters<typeof gameDays>[0];
-type Props = Pick<LayoutProps, "active" | "held" | "today" | "showLeft" | "select">;
+type Props = Pick<LayoutProps, "active" | "held" | "today" | "showProgress" | "select">;
 
-export default function PlayScreens({ active, held, today, showLeft, select }: Props) {
+export default function PlayScreens({ active, held, today, showProgress, select }: Props) {
   const pinned = usePinned();
   const sessions = useSessions({ from: sessionsFrom(today) }).data;
   // The pinned game gets the wide screen; otherwise the first in the chosen order. A screen left alone on a row is wide too.
   const ordered = [...active.filter((i) => i.row.gameId === pinned), ...active.filter((i) => i.row.gameId !== pinned)];
   const screen = (item: PlayingItem, wide: boolean) => (
-    <PlayScreen key={item.row.playthroughId} item={item} wide={wide} pinned={item.row.gameId === pinned} sessions={sessions} today={today} showLeft={showLeft} select={select} />
+    <PlayScreen key={item.row.playthroughId} item={item} wide={wide} pinned={item.row.gameId === pinned} sessions={sessions} today={today} showProgress={showProgress} select={select} />
   );
   return (
     <div className="hh-screens" role="group" aria-label="Games on the go">
@@ -53,7 +53,7 @@ function openMenu(e: MouseEvent<HTMLButtonElement>) {
   e.currentTarget.dispatchEvent(new window.MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: b.left, clientY: b.bottom }));
 }
 
-function PlayScreen({ item, wide, pinned, sessions, today, showLeft, select }: { item: PlayingItem; wide: boolean; pinned: boolean; sessions: Sessions | undefined; today: string; showLeft: boolean; select: Props["select"] }) {
+function PlayScreen({ item, wide, pinned, sessions, today, showProgress, select }: { item: PlayingItem; wide: boolean; pinned: boolean; sessions: Sessions | undefined; today: string; showProgress: boolean; select: Props["select"] }) {
   const { row: r, game: g, playthrough: pt } = item;
   const drawer = useGameDrawer();
   const edit = useEditGame();
@@ -66,9 +66,10 @@ function PlayScreen({ item, wide, pinned, sessions, today, showLeft, select }: {
   const synced = steamSynced({ source: r.playedSource, game: g, mode: settings?.steam.playtimeSync, configured: !!sources.data?.steam });
   const tape = useMemo(() => gameDays(sessions ?? [], r.gameId, today), [sessions, r.gameId, today]);
   const most = Math.max(1, ...tape.days.map((d) => d.minutes));
-  const target = !g.ongoing && showLeft ? r.targetMin : null;
+  const target = !g.ongoing && showProgress ? r.targetMin : null;
   const pct = target ? Math.round((r.playedMin / target) * 100) : null;
   const left = target != null && r.hoursLeftMin != null ? r.hoursLeftMin : null;
+  const length = showProgress ? null : runLengthText(pt, { ...g, hltbExtraMin: f.extra });
   const meta = [
     [r.platform, r.currentArea].filter(Boolean).join(", "),
     r.startedOn ? `Started ${shortDate(r.startedOn, today)}` : null,
@@ -98,7 +99,7 @@ function PlayScreen({ item, wide, pinned, sessions, today, showLeft, select }: {
               <span style={{ width: `${Math.min(100, pct)}%` }} />
             </div>
           ) : null}
-          {showLeft ? <p className="hh-pace">{paceLine(r, g.ongoing, today)}</p> : null}
+          {showProgress ? <p className="hh-pace">{paceLine(r, g.ongoing, today)}</p> : length ? <p className="hh-pace">{length}.</p> : null}
           <div className="hh-month-tape" aria-hidden="true">
             {tape.days.map((d) => <i key={d.date} title={`${shortDate(d.date, today)}: ${d.minutes ? formatDuration(d.minutes) : "nothing"}`}>{d.minutes ? <b style={{ height: `${Math.max(14, (d.minutes / most) * 100)}%` }} /> : null}</i>)}
           </div>

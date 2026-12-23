@@ -10,11 +10,11 @@ test.describe.configure({ mode: "serial" });
 const H = { "x-gt-client": "1" };
 const undo: number[] = [];
 
-/** Other spec files save the whole settings document in parallel and can write back a stale "Show time left: off"; start each test from on. */
-async function timeLeftOn(page: Page) {
-  const s = (await (await page.request.get("api/settings")).json()) as { playing?: { showTimeLeft?: boolean } };
-  if (s.playing?.showTimeLeft === true) return;
-  await page.request.put("api/settings", { headers: { "x-gt-client": "1", "content-type": "application/json" }, data: { ...s, playing: { ...s.playing, showTimeLeft: true } } });
+/** "Progress towards game length" is off by default and other spec files save the whole settings document; start each test from on. */
+async function progressOn(page: Page) {
+  const s = (await (await page.request.get("api/settings")).json()) as { playing?: { showProgress?: boolean } };
+  if (s.playing?.showProgress === true) return;
+  await page.request.put("api/settings", { headers: { "x-gt-client": "1", "content-type": "application/json" }, data: { ...s, playing: { ...s.playing, showProgress: true } } });
 }
 let before: { backlog: number; playing: number; completed: number };
 
@@ -29,7 +29,7 @@ test.beforeEach(async ({ page }) => {
       /* not JSON */
     }
   });
-  await timeLeftOn(page);
+  await progressOn(page);
   await page.goto("./");
   const status = await (await page.request.get("api/auth/status")).json();
   if (status.authMode === "password" && !status.signedIn) {

@@ -1,5 +1,6 @@
 export * from "./backlog.ts";
 export * from "./playing.ts";
+export * from "./progress.ts";
 export * from "./runs.ts";
 export * from "./run-stats.ts";
 export * from "./pace.ts";

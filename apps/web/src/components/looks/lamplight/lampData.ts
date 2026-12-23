@@ -24,8 +24,11 @@ export function eveningsText(minutes: number, evening: number | null): string | 
 const TO_THE: Record<Target, string> = { Main: "to the end of the main story", "Main+Extra": "to the end of the main story and extras", "100%": "to 100%" };
 const PAST: Record<Target, string> = { Main: "You're past the main story length.", "Main+Extra": "You're past the length with extras.", "100%": "You're past the 100% length." };
 
-/** The one plain sentence (or three) under the hero's title. `ago` is "today", "3 days ago" and the like; null when never played. */
-export function heroFacts(f: { area: string | null; ago: string | null; playedMin: number; targetMin: number | null; target: Target; ongoing: boolean; evening: number | null; unlocked: number; achievements: number }): string {
+/**
+ * The one plain sentence (or three) under the hero's title. `ago` is "today", "3 days ago" and the like; null when never
+ * played. With progress towards game length off, `targetMin` is null and `length` says how long the game is instead.
+ */
+export function heroFacts(f: { area: string | null; ago: string | null; playedMin: number; targetMin: number | null; length?: string | null; target: Target; ongoing: boolean; evening: number | null; unlocked: number; achievements: number }): string {
   const area = f.area?.trim().replace(/[.!?]+$/, "");
   const where = f.ago ? (area ? `In ${area}, last played ${f.ago}.` : `Last played ${f.ago}.`) : area ? `In ${area}.` : "Not played yet.";
   const out = [where];
@@ -34,6 +37,7 @@ export function heroFacts(f: { area: string | null; ago: string | null; playedMi
     const ev = eveningsText(left, f.evening);
     out.push(left > 0 ? `${formatDuration(left)} ${TO_THE[f.target]}${ev ? `, ${ev}` : ""}.` : PAST[f.target]);
   }
+  if (f.length) out.push(`${f.length}.`);
   if (f.achievements > 0) out.push(`${f.unlocked} of ${f.achievements} achievements.`);
   return out.join(" ");
 }
@@ -48,16 +52,18 @@ export interface Verdict {
   after: string;
 }
 
-/** Where the year's goal stands, and the game on the go that is closest to done. */
-export function verdict(v: { done: number; goal: number; year: number; near: { id: number; title: string; left: number } | null }): Verdict {
+/** Where the year's goal stands, and the game on the go that is closest to done, or (progress off) the one last played. */
+export function verdict(v: { done: number; goal: number; year: number; near: { id: number; title: string; left: number } | null; recent?: { id: number; title: string } | null }): Verdict {
   const game = v.near ? { id: v.near.id, title: v.near.title } : undefined;
   const left = v.near ? formatDuration(v.near.left) : "";
   if (v.done >= v.goal) {
     const head = `You've finished ${v.done} ${v.done === 1 ? "game" : "games"} in ${v.year}, so your goal of ${v.goal} is done.`;
+    if (v.recent) return { before: `${head} You last played `, game: v.recent, after: "." };
     return game ? { before: `${head} `, game, after: ` is ${left} from the end.` } : { before: head, after: "" };
   }
   const need = v.goal - v.done;
   const head = need === 1 ? `One more finished game makes your ${v.goal} for ${v.year}` : `${need} more finished games make your ${v.goal} for ${v.year}`;
+  if (v.recent) return { before: `${head}, and you last played `, game: v.recent, after: "." };
   if (!game) return { before: `${head}.`, after: "" };
   return { before: `${head}, and `, game, after: v.near!.left <= NEARLY ? ` is only ${left} from the end.` : ` is the closest, with ${left} to go.` };
 }

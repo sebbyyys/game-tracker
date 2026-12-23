@@ -3,6 +3,7 @@
  * Makes its own games through the API and deletes them afterwards. Needs AUTH_MODE=none, or E2E_PASSWORD.
  */
 import { expect, test, type Page } from "@playwright/test";
+import { setProgress } from "./progress-helpers.ts";
 
 const HEADERS = { "x-gt-client": "1" };
 const STAMP = Date.now() % 100_000;
@@ -81,6 +82,7 @@ test.afterEach(async ({ page }) => {
 test("the hero has one Log time button, and the timer is on the game's menu", async ({ page }) => {
   const g = await onTheGo(page, "Hero");
   await pin(page, g.id);
+  await setProgress(page, true);
   await openMidnight(page);
   await expect(heroTitle(page)).toHaveText(g.title);
   await expect(leftOff(page)).toBeVisible();

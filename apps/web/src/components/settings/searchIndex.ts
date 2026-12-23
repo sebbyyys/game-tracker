@@ -37,8 +37,7 @@ export const SETTINGS_INDEX: SettingEntry[] = [
   { title: "Stats year", section: "goals", help: "Follow the current year", words: "statistics" },
   { title: "Quick win under (hours)", section: "goals", help: "Backlog games shorter than this count as quick wins.", words: "short games" },
   { title: "Stale after (days)", section: "goals", help: "Playing games untouched this long get flagged.", words: "abandoned not played" },
-  // The row another branch is rewording ("Progress towards game length"): both wordings are here.
-  { title: "Show time left", also: ["Now playing", "Progress towards game length", "Game length"], section: "goals", help: "Turn off to hide the time-left numbers on Now playing and the dashboard.", words: "progress percent done remaining estimated finish how long to beat" },
+  { title: "Progress towards game length", also: ["Now playing", "Game length", "Show time left"], section: "goals", help: "Shows % done, time left and an estimated finish, worked out from How Long to Beat.", words: "percent remaining hltb hide" },
   { title: "Pick score", section: "pick", help: "Up next ranks backlog games by priority points plus a bonus for how long they are.", words: "suggestions ranking tuning" },
   { title: "Priority points", section: "pick", words: "high medium low score tuning" },
   { title: "Length buckets", section: "pick", words: "short long pick bonus score tuning" },

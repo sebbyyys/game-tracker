@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowUp, Plus, Star, Trash2 } from "lucide-react";
 import { DEFAULT_WHAT_NEXT } from "@gt/core";
 import { useEffect, useMemo, useState } from "react";
+import { showsProgress } from "@gt/core";
 import { Icon } from "../ui.tsx";
 import type { Settings } from "../../lib/types.ts";
 import { NumField, Section, num, useSettingsSlice, type Slice } from "./common.tsx";
@@ -28,7 +29,7 @@ const bad = (what: string) => `Enter a number for ${what}.`;
 const asShipped = (a: unknown, b: unknown) => (sameValue(a, b) ? "Default" : "Changed");
 
 export function GoalsSection({ s }: { s: Settings }) {
-  const src = { yearlyGoal: String(s.yearlyGoal), hoursPerWeek: String(s.hoursPerWeek), follow: s.statsYear == null, statsYear: String(s.statsYear ?? new Date().getFullYear()), quick: String(s.quickWinUnderHours), stale: String(s.staleAfterDays), showLeft: s.playing?.showTimeLeft ?? true };
+  const src = { yearlyGoal: String(s.yearlyGoal), hoursPerWeek: String(s.hoursPerWeek), follow: s.statsYear == null, statsYear: String(s.statsYear ?? new Date().getFullYear()), quick: String(s.quickWinUnderHours), stale: String(s.staleAfterDays), progress: showsProgress(s) };
   const draft = useDraft(src);
   const { draft: d, setDraft } = draft;
   const set = (p: Partial<typeof src>) => setDraft({ ...d, ...p });
@@ -38,7 +39,7 @@ export function GoalsSection({ s }: { s: Settings }) {
     const names: Record<string, string> = { yearlyGoal: "the yearly goal", hoursPerWeek: "hours per week", quickWinUnderHours: "the quick-win threshold", staleAfterDays: "the stale limit" };
     for (const [k, v] of Object.entries(vals)) if (Number.isNaN(v)) return bad(names[k]!);
     if (year !== null && Number.isNaN(year)) return bad("the stats year");
-    return { ...vals, statsYear: year, playing: { showTimeLeft: d.showLeft } };
+    return { ...vals, statsYear: year, playing: { showProgress: d.progress } };
   });
   return (
     <Section id="goals" title="Goals and pace" help="The yearly goal and weekly hours drive the dashboard's pace and forecasts.">
@@ -57,12 +58,12 @@ export function GoalsSection({ s }: { s: Settings }) {
           <NumField id="st-quick" label="Quick win under (hours)" value={d.quick} onChange={(v) => set({ quick: v })} hint="Backlog games shorter than this count as quick wins." />
           <NumField id="st-stale" label="Stale after (days)" value={d.stale} onChange={(v) => set({ stale: v })} hint="Playing games untouched this long get flagged." />
           <div className="field">
-            <span className="lbl">Now playing</span>
+            <span className="lbl">Game length</span>
             <label className="check">
-              <input type="checkbox" role="switch" checked={d.showLeft} onChange={(e) => set({ showLeft: e.target.checked })} />
-              Show time left
+              <input type="checkbox" role="switch" checked={d.progress} onChange={(e) => set({ progress: e.target.checked })} />
+              Progress towards game length
             </label>
-            <span className="hint">Turn off to hide the time-left numbers on Now playing and the dashboard.</span>
+            <span className="hint">Shows % done, time left and an estimated finish, worked out from How Long to Beat.</span>
           </div>
         </div>
       </form>

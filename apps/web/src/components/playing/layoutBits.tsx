@@ -84,7 +84,7 @@ export function metaLine(r: PlayingItem["row"], today: string, showTarget = true
   return joinMeta([r.platform ? <PlatformLabel name={r.platform} /> : null, showTarget ? r.target : null, r.startedOn ? `started ${shortDate(r.startedOn, today)}` : null]);
 }
 
-/** "3h 00m of 14h 25m" (game time, Steam-aware), or the played time alone when there is no target or the target is hidden (Show time left off). */
+/** "3h 00m of 14h 25m" (game time, Steam-aware), or the played time alone when there is no target or the target is hidden (progress towards game length off). */
 export function ofLine(r: PlayingItem["row"], showTarget = true): string {
   return r.targetMin == null || !showTarget ? `${formatDuration(r.playedMin)} played` : `${formatDuration(r.playedMin)} of ${formatDuration(r.targetMin)}`;
 }

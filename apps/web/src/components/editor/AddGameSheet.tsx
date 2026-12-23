@@ -16,6 +16,7 @@ import { TargetPicker } from "./controls.tsx";
 import { TextField } from "./fields.tsx";
 import { GameSection, type GameValues } from "./GameSection.tsx";
 import type { AddRequest, AddStatus } from "./store.ts";
+import { useShowProgress } from "../playing/parts.tsx";
 import "../../styles/drawer.css";
 import "../../styles/drawer-body.css";
 import "../../styles/editor.css";
@@ -76,6 +77,7 @@ function Body({ request, onClose, titleId }: { request: AddRequest; onClose: () 
   const [busy, setBusy] = useState(false);
   // Play (Now playing)
   const [target, setTarget] = useState<Target>("Main");
+  const progress = useShowProgress();
   const [startedOn, setStartedOn] = useState(today);
   const [clockMin, setClockMin] = useState<number | null>(null);
   const [area, setArea] = useState<string | null>(null);
@@ -266,7 +268,7 @@ function Body({ request, onClose, titleId }: { request: AddRequest; onClose: () 
                   </h3>
                   <div className="form-grid dw-form">
                     <div className="field span2">
-                      <TargetPicker value={target} onChange={setTarget} labelId="ag-target" hint="How far you plan to go. It sets the time-left and progress figures." />
+                      <TargetPicker value={target} onChange={setTarget} labelId="ag-target" hint={progress ? "How far you plan to go. It sets the time-left and progress figures." : "How far you plan to go."} />
                     </div>
                     <div className="field">
                       <label htmlFor="ag-started">Started on</label>

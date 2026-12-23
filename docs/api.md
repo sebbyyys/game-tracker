@@ -100,7 +100,7 @@ curl -X POST https://games.home.lan/api/command \
 |---|---|
 | `log 2h to Enshrouded`, `log 45 min on Balatro on 2026-12-19`, `log 1h to Hades yesterday` | Adds the time to the run in progress. Any duration the app takes (a bare number is hours), more than 0 and at most 24h, today or earlier. It never starts a run. |
 | `what should I play tonight?`, `what should I play tonight for 2h?` | Up to three suggestions, the same ones as `GET /api/pick`. Changes nothing. |
-| `what am I playing?` | The games in progress with the time left. Changes nothing. |
+| `what am I playing?` | The games in progress with the time played (the time left when "Progress towards game length" is on). Changes nothing. |
 | `undo` | Takes back the latest change made through this endpoint, unless something changed the same data since. Saying it twice doesn't go further back. |
 
 A title matches exactly first (case, accents and punctuation don't matter), then by a unique start or whole words. Errors change nothing, and `error.message` can be said aloud: 400 for a sentence it doesn't know or a bad time or date (`error.details.examples`), 404 for no such game, 409 for several matches (`error.details.candidates`), no run in progress or nothing to undo. Restoring a backup clears what `undo` can take back.

@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { Clock, RefreshCw } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { formatDuration } from "@gt/core";
+import { formatDuration, runLengthText } from "@gt/core";
 import { useAchievements, usePlaying, useSessions, useStats } from "../../../lib/queries.ts";
 import { usePhone } from "../../../lib/use-media.ts";
 import { useGameDrawer } from "../../../router.tsx";
@@ -10,7 +10,8 @@ import { LeftOffBody } from "../../dashboard/LeftOff.tsx";
 import { agoWords } from "../../dashboard/rhythm.ts";
 import { useGameSwitch } from "../../dashboard/useGameSwitch.ts";
 import { GameArt, type ArtGame } from "../../GameArt.tsx";
-import type { PlayingItem } from "../../playing/parts.tsx";
+import { lastPlayedGame } from "../../playing/order.ts";
+import { useShowProgress, type PlayingItem } from "../../playing/parts.tsx";
 import { sampleMood } from "../../wrapped/mood.ts";
 import { Icon, Skel } from "../../ui.tsx";
 import { eveningFrom, heroFacts, usualEvening, verdict } from "./lampData.ts";
@@ -54,20 +55,22 @@ function Feature({ item, today, merged, children }: { item: PlayingItem; today: 
   const recent = useSessions({ from: eveningFrom(today), to: today });
   const [logging, setLogging] = useState(false);
   const synced = useSynced(item);
+  const showProgress = useShowProgress();
   const evening = useMemo(() => usualEvening(recent.data ?? []), [recent.data]);
   const list = achievements.data ?? [];
   const facts = heroFacts({
     area: r.currentArea,
     ago: r.lastPlayedOn ? agoWords(r.lastPlayedOn, today).toLowerCase() : null,
     playedMin: r.playedMin,
-    targetMin: r.targetMin,
+    targetMin: showProgress ? r.targetMin : null,
+    length: showProgress ? null : runLengthText(pt, g),
     target: r.target,
     ongoing: !!g.ongoing,
     evening,
     unlocked: list.filter((a) => a.status === "Unlocked").length,
     achievements: list.length,
   });
-  const frac = !g.ongoing && r.targetMin ? Math.min(1, r.playedMin / r.targetMin) : null;
+  const frac = showProgress && !g.ongoing && r.targetMin ? Math.min(1, r.playedMin / r.targetMin) : null;
   const pct = frac == null ? 0 : Math.round(frac * 100);
   return (
     <>
@@ -109,13 +112,17 @@ function Feature({ item, today, merged, children }: { item: PlayingItem; today: 
 function VerdictLine() {
   const stats = useStats().data;
   const playing = usePlaying().data;
+  const showProgress = useShowProgress();
   const drawer = useGameDrawer();
   if (!stats || !playing || String(stats.statsYear) !== stats.today.slice(0, 4)) return null;
-  const near = playing.rows
-    .map((i) => i.row)
-    .filter((r) => !r.onHold && (r.hoursLeftMin ?? 0) > 0)
-    .sort((a, b) => a.hoursLeftMin! - b.hoursLeftMin!)[0];
-  const v = verdict({ done: stats.goal.done, goal: stats.goal.goal, year: stats.statsYear, near: near ? { id: near.gameId, title: near.title, left: near.hoursLeftMin! } : null });
+  const near = showProgress
+    ? playing.rows
+        .map((i) => i.row)
+        .filter((r) => !r.onHold && (r.hoursLeftMin ?? 0) > 0)
+        .sort((a, b) => a.hoursLeftMin! - b.hoursLeftMin!)[0]
+    : undefined;
+  const recent = showProgress ? null : lastPlayedGame(playing.rows as PlayingItem[], stats.today);
+  const v = verdict({ done: stats.goal.done, goal: stats.goal.goal, year: stats.statsYear, near: near ? { id: near.gameId, title: near.title, left: near.hoursLeftMin! } : null, recent });
   return (
     <p className="ll-verdict">
       {v.before}

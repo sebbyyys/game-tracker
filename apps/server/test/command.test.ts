@@ -227,12 +227,20 @@ describe("POST /api/command", () => {
     expect(playing.result.games.map((g: { title: string; hoursLeftMin: number | null }) => [g.title, g.hoursLeftMin])).toEqual(
       view.rows.map((r: { row: { title: string; hoursLeftMin: number | null } }) => [r.row.title, r.row.hoursLeftMin]),
     );
-    expect(playing.reply).toBe("You're playing Hades, with 8 hours and 30 minutes left; and Enshrouded, with no length set.");
+    // Progress towards game length is off by default: time played, nothing about what is left.
+    expect(playing.reply).toBe("You're playing Hades, 1 hour and 30 minutes played; and Enshrouded, not played yet.");
+    const quiet = await j(await say("what should I play tonight for 9h?"));
+    expect(quiet.reply).not.toMatch(/left|to go|finish it tonight/);
+    expect(await stored()).toEqual(before);
+
+    await api("/api/settings", { method: "PUT", json: { playing: { showProgress: true } } });
+    const counted = await stored();
+    expect((await j(await say("what am I playing?"))).reply).toBe("You're playing Hades, with 8 hours and 30 minutes left; and Enshrouded, with no length set.");
 
     const pick = await j(await say("what should I play tonight for 9h?"));
     expect(pick.result.suggestions).toEqual(await j(await api("/api/pick?minutes=540")));
     expect(pick.reply).toMatch(/^Try Hades\. You could finish it tonight \(8 hours and 30 minutes left\)\./);
-    expect(await stored()).toEqual(before);
+    expect(await stored()).toEqual(counted);
   });
 
   it("needs the same sign-in as the rest of the API", async () => {

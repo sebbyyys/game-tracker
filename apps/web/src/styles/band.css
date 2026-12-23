@@ -6,6 +6,8 @@
 .br-sub { display: flex; align-items: center; gap: var(--s-1); color: var(--np-muted); font-size: var(--fs-xs); line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .br-sub.quiet { color: var(--warn); }
 .br-sub svg.i { width: 13px; height: 13px; flex: none; }
+/* Platform and length read as one line, not as flex items with a gap before the comma. */
+.br-len { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .pband .pr.br .pr-prog { flex: 1 1 140px; min-width: 80px; gap: var(--s-3); }
 .pband .pr.br .pr-prog .pct { min-width: 34px; }
 .pband .pr.br .pr-prog .pct.played { min-width: 0; }

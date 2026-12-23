@@ -27,6 +27,7 @@ import "../styles/completed.css";
 import { salonWall } from "../components/looks/lamplight/salon.tsx";
 import { doneSentence } from "../components/looks/lamplight/lampData.ts";
 import { PlatformLabel, platformFacet } from "../components/platforms/PlatformIcon.tsx";
+import { useShowProgress } from "../components/playing/parts.tsx";
 
 // The Handheld look's own view of finished games, loaded only when it is on.
 const CartWall = lazy(() => import("../components/looks/handheld/CartWall.tsx"));
@@ -45,6 +46,7 @@ const anyRow = (rows: Item[], f: (r: Item) => unknown) => rows.some((r) => f(r) 
 export function CompletedPage() {
   const q = useCompleted();
   const settings = useSettings();
+  const progress = useShowProgress();
   const counts = useCounts();
   const openGame = useOpenGame();
   const phone = usePhone();
@@ -152,7 +154,8 @@ export function CompletedPage() {
       { id: "platform", header: "Platform", hideOnPhone: true, width: 130, sort: (r) => r.game.platform, csv: (r) => r.game.platform ?? "", filter: { value: (r) => r.game.platform ?? "None", label: platformFacet }, cell: (r) => (r.game.platform ? <PlatformLabel name={r.game.platform} /> : <span className="muted">—</span>) },
       ...(has.played ? [{ id: "played", header: "Played", width: 76, align: "right", sort: (r: Item) => r.row?.playedMin, csv: (r: Item) => (r.row?.playedMin == null ? "" : formatDuration(r.row.playedMin)), cell: (r: Item) => (r.row?.playedMin == null ? <span className="dash">—</span> : formatDuration(r.row.playedMin)) } satisfies Column<Item>] : []),
       ...(has.hltb ? [{ id: "hltb", header: "HLTB main", width: 92, align: "right", hideOnPhone: true, sort: (r: Item) => r.row?.hltbMainUsed, csv: (r: Item) => (r.row?.hltbMainUsed == null ? "" : formatDuration(r.row.hltbMainUsed)), cell: (r: Item) => (r.row?.hltbMainUsed == null ? <span className="dash">—</span> : formatDuration(r.row.hltbMainUsed)) } satisfies Column<Item>] : []),
-      ...(has.pace
+      // Your time against How Long to Beat's is a progress figure: only with progress on.
+      ...(progress && has.pace
         ? [
             {
               id: "pace",
@@ -205,7 +208,7 @@ export function CompletedPage() {
         ? [{ id: "ach", header: "Achievements", width: 96, hideOnPhone: true, csv: (r: Item) => (r.row?.achievementsLabel && r.row.achievementsLabel !== "-" ? r.row.achievementsLabel : ""), cell: (r: Item) => (r.row?.achievementsLabel && r.row.achievementsLabel !== "-" ? r.row.achievementsLabel : <span className="muted">—</span>) } satisfies Column<Item>]
         : []),
     ],
-    [today, anyTags, has],
+    [today, anyTags, has, progress],
   );
 
   const onOpenRow = useCallback((r: Item) => openGame(r.game.id), [openGame]);

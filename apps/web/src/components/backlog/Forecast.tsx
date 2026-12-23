@@ -6,6 +6,7 @@ import { useStats } from "../../lib/queries.ts";
 import { clearPhrase, sentence } from "../../lib/forecast.ts";
 import type { ViewGame } from "../../lib/types.ts";
 import type { Row } from "./cells.tsx";
+import { useShowProgress } from "../playing/parts.tsx";
 import "../../styles/up-next.css";
 import "../../styles/forecast.css";
 
@@ -25,6 +26,7 @@ const dayMonth = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateStrin
  * (the same games as the dashboard's Time to clear), whatever the table below is filtered to.
  */
 export function Forecast({ rows, onStart, onOpen }: { rows: Row[]; onStart: (g: ViewGame) => void; onOpen: (g: ViewGame) => void }) {
+  const progress = useShowProgress();
   const query = useStats();
   const stats = query.data;
   const [open, setOpen] = useState(readOpen);
@@ -65,7 +67,7 @@ export function Forecast({ rows, onStart, onOpen }: { rows: Row[]; onStart: (g: 
   const why = !(backlogMin > 0)
     ? "None of your owned backlog games has a length yet, so there's no date."
     : clear
-      ? `${playingMin > 0 ? `${shortHours(playingMin)} left on what you're playing comes first, then ` : ""}${shortHours(backlogMin)} of main story in ${pluralize(sized, "owned game")}. ${basis}`
+      ? `${playingMin > 0 ? `${progress ? `${shortHours(playingMin)} left on what you're playing` : "What you're playing"} comes first, then ` : ""}${shortHours(backlogMin)} of main story in ${pluralize(sized, "owned game")}. ${basis}`
       : `${shortHours(backlogMin)} of main story is waiting. ${tried === null ? `No play is logged in the last ${pace.weeks} weeks. ` : ""}Log some play, or try a number of hours below, to get a date.`;
 
   const end = dayMonth(month.monthEnd);
@@ -117,7 +119,7 @@ export function Forecast({ rows, onStart, onOpen }: { rows: Row[]; onStart: (g: 
                   : month.fits.length
                     ? `About ${shortHours(month.spareMin)} free before ${end}${playingMin > 0 ? ", after what you're playing" : ""}. Any one of these fits.`
                     : month.spareMin === 0 && playingMin > 0
-                      ? `What you're playing has ${shortHours(playingMin)} left, more than the ${shortHours(month.availableMin)} you'd likely play before ${end}.`
+                      ? `What you're playing ${progress ? `has ${shortHours(playingMin)} left, more` : "would take more"} than the ${shortHours(month.availableMin)} you'd likely play before ${end}.`
                       : `Nothing fits in the ${shortHours(month.spareMin)} free before ${end}.`}
               {shortest && perWeek > 0 ? (
                 <>
