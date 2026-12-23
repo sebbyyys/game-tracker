@@ -24,7 +24,7 @@ export interface Rect {
 export const TILE_MIN = 2 / 3;
 export const TILE_MAX = 16 / 9;
 /** Wide tiles, for a year whose pictures are mostly wide: around Steam's header, 460 by 215. */
-export const WIDE_MIN = 1.5;
+export const WIDE_MIN = 2;
 export const WIDE_MAX = 2.14;
 /** Beyond this many games the wall shows the best 59 and a "+N" tile. */
 export const WALL_MAX = 60;
