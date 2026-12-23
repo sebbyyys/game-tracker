@@ -28,6 +28,7 @@ keyed by exact game title (the seed schema ignores unknown keys). Every field is
   "deckStatus": "verified",
   "releaseDate": "2027-03-12",
   "tags": ["co-op"],
+  "genres": ["Action", "Adventure"],
   "steamPlaytimeMin": 1290,
   "ongoing": true,
   "goingFor": ["Achievement name"],
