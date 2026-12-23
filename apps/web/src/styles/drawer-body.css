@@ -192,7 +192,9 @@
   .dw-tabs .ct2, .dw-tabs .dw-long { display: none; }
   .dw-tabs .dw-short { display: inline; }
   .dw-pane { padding: var(--s-4) var(--s-4) var(--s-7); }
-  .dw-news li a { display: flex; align-items: center; min-height: var(--hit); }
+  /* The spare height of the tap target goes above the title, so the date stays with it. */
+  .dw-news li { padding-top: var(--s-1); }
+  .dw-news li a { display: flex; align-items: flex-end; min-height: var(--hit); padding-bottom: 2px; }
   .dw-news .btn { min-height: var(--hit); }
   .dw-key.lead dd { font-size: 32px; }
   .dw-key dd { font-size: 22px; }
