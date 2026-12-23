@@ -4,12 +4,12 @@ import { artColour, loadArt, loadFonts, type ArtGameRef } from "./canvas.ts";
 import { colourFromTitle } from "./colour.ts";
 import { BADGE_MAX, gameContent, summaryContent, wallContent, wallPick, yearFavourite, type GameCardKind, type GameInfo, type Show, type YearGame } from "./facts.ts";
 import { drawFinished, finishedSpot } from "./finished.ts";
-import { SIZES, wallFrame, wallLayout, type SizeKey } from "./layout.ts";
+import { mostlyWide, SIZES, wallFrame, wallLayout, type SizeKey } from "./layout.ts";
 import { drawPoster } from "./poster.ts";
 import { drawSummary } from "./summary.ts";
 import { drawTicket } from "./ticket.ts";
 import { drawWall, footerHeight, type WallTile } from "./wall.ts";
-import type { Wrapped } from "@gt/core";
+import { shapeOf, type ArtSpot, type Wrapped } from "@gt/core";
 
 export type CardInput =
   | { card: GameCardKind; size: SizeKey; game: ArtGameRef; info: GameInfo; portraits: boolean; show: Show }
@@ -27,16 +27,16 @@ export async function renderCard(input: CardInput): Promise<HTMLCanvasElement> {
   if (input.card === "wall") {
     const pick = wallPick(input.games, input.leftOut);
     const content = wallContent(input.year, pick, show);
-    // The tiles' shape decides which of your pictures each game shows.
-    const rects = wallLayout(pick.shown.length + (pick.more ? 1 : 0), wallFrame(size, footerHeight(content)));
-    const tall = !rects[0] || rects[0].w / rects[0].h <= 1.2;
-    const tiles: WallTile[] = await Promise.all(
-      pick.shown.map(async (g) => {
-        const ref = input.artOf.get(g.gameId) ?? { id: g.gameId, title: g.title };
-        return { title: g.title, score: g.score, art: await loadArt(ref, tall ? "tall" : "wide", { portraits: input.portraits, steamTall: tall }) };
-      }),
-    );
-    drawWall(ctx, size, content, { tiles, more: pick.more, badges: show.score && tiles.length <= BADGE_MAX });
+    const load = (spot: ArtSpot) =>
+      Promise.all(pick.shown.map((g) => loadArt(input.artOf.get(g.gameId) ?? { id: g.gameId, title: g.title }, spot, { portraits: input.portraits, steamTall: spot === "tall" })));
+    // Tall pictures first. Where most games only have a wide one, a tall crop would cut their titles off: wide tiles then.
+    let art = await load("tall");
+    const wide = mostlyWide(art.map((a) => a?.img ?? null));
+    const rects = wallLayout(pick.shown.length + (pick.more ? 1 : 0), wallFrame(size, footerHeight(content)), wide ? "wide" : "auto");
+    // The tiles' shape decides which of your pictures each game shows. A very few games can get wide tiles either way.
+    if (rects[0] && shapeOf(rects[0].w, rects[0].h) === "wide") art = await load("wide");
+    const tiles: WallTile[] = pick.shown.map((g, i) => ({ title: g.title, score: g.score, art: art[i] ?? null }));
+    drawWall(ctx, size, content, { tiles, rects, more: pick.more, badges: show.score && tiles.length <= BADGE_MAX });
     return canvas;
   }
 

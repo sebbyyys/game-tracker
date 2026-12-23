@@ -2,7 +2,7 @@
 import { display, draw, drawArt, drawInitials, drawLines, measurer, tight, ui, WHITE_SOFT, type Art } from "./canvas.ts";
 import { colourFromTitle, mix } from "./colour.ts";
 import { CREDIT, type WallContent } from "./facts.ts";
-import { SIZES, U, wallFrame, wallLayout, type Rect, type SizeKey } from "./layout.ts";
+import { SIZES, U, wallFrame, type Rect, type SizeKey } from "./layout.ts";
 import { clampLines } from "./text.ts";
 
 const BACK = "#0b0b0b";
@@ -42,12 +42,12 @@ function drawNameTile(ctx: CanvasRenderingContext2D, title: string, r: Rect, rad
   drawLines(ctx, lines, r.x + r.w / 2, top, name, 1.2, { font: ui(name, 700), align: "center" });
 }
 
-export function drawWall(ctx: CanvasRenderingContext2D, size: SizeKey, c: WallContent, { tiles, more, badges }: { tiles: WallTile[]; more: number; badges: boolean }) {
+/** `rects`: one for each tile, and one more for "+N", from `wallLayout` in the frame above `footerHeight`. */
+export function drawWall(ctx: CanvasRenderingContext2D, size: SizeKey, c: WallContent, { tiles, rects, more, badges }: { tiles: WallTile[]; rects: Rect[]; more: number; badges: boolean }) {
   const { w: W, h: H } = SIZES[size];
   ctx.fillStyle = BACK;
   ctx.fillRect(0, 0, W, H);
   const frame = wallFrame(size, footerHeight(c));
-  const rects = wallLayout(tiles.length + (more ? 1 : 0), frame);
   const radius = 0.8 * U;
 
   tiles.forEach((tile, i) => {

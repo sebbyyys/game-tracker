@@ -1,5 +1,5 @@
 /** Sizes of the share cards and where things go on them. Pure, so the year wall's layout is unit tested. */
-import { DEFAULT_FOCUS, type ArtFocus } from "@gt/core";
+import { DEFAULT_FOCUS, shapeOf, type ArtFocus } from "@gt/core";
 
 export type SizeKey = "post" | "story" | "square";
 
@@ -23,6 +23,9 @@ export interface Rect {
 /** A wall tile may be as tall as a box cover (2:3) and as wide as a video (16:9). */
 export const TILE_MIN = 2 / 3;
 export const TILE_MAX = 16 / 9;
+/** Wide tiles, for a year whose pictures are mostly wide: around Steam's header, 460 by 215. */
+export const WIDE_MIN = 1.5;
+export const WIDE_MAX = 2.14;
 /** Beyond this many games the wall shows the best 59 and a "+N" tile. */
 export const WALL_MAX = 60;
 
@@ -37,22 +40,36 @@ export function wallFrame(size: SizeKey, footerHeight: number): Rect & { side: n
   return { x: side, y: top, w: w - 2 * side, h: h - top - bottom - footerHeight - side, side, footerBottom: h - bottom };
 }
 
-const columnChoices = (n: number) => (n <= 1 ? [1] : n <= 4 ? [2] : n <= 12 ? [3, 4] : n <= 30 ? [5, 6] : [6, 7, 8, 9, 10]);
+export type TileShape = "auto" | "wide";
+
+/** How wide or tall a tile may be, and the column counts that suit each number of games. */
+const TILES: Record<TileShape, { min: number; max: number; columns: (n: number) => number[] }> = {
+  auto: { min: TILE_MIN, max: TILE_MAX, columns: (n) => (n <= 1 ? [1] : n <= 4 ? [2] : n <= 12 ? [3, 4] : n <= 30 ? [5, 6] : [6, 7, 8, 9, 10]) },
+  wide: { min: WIDE_MIN, max: WIDE_MAX, columns: (n) => (n <= 1 ? [1] : n <= 6 ? [1, 2] : n <= 15 ? [2, 3] : n <= 30 ? [3, 4] : [4, 5, 6]) },
+};
+
+/** Whether the wall wants wide tiles: of the games that have a picture, more than half only came up with a wide one. */
+export function mostlyWide(pictures: readonly ({ naturalWidth: number; naturalHeight: number } | null)[]): boolean {
+  const have = pictures.filter((p) => p !== null);
+  return have.filter((p) => shapeOf(p.naturalWidth, p.naturalHeight) === "wide").length * 2 > have.length;
+}
 
 /**
  * Where each of `count` covers goes inside `area`. Of the column counts that suit this many games, the one that fills the
- * most room with the fewest holes wins; tiles keep a cover-like shape, the block is centred, and so is a short last row.
+ * most room with the fewest holes wins; tiles keep a cover-like (or header-like) shape, the block is centred, and so is
+ * a short last row.
  */
-export function wallLayout(count: number, area: Rect, gap = WALL_GAP): Rect[] {
+export function wallLayout(count: number, area: Rect, shape: TileShape = "auto", gap = WALL_GAP): Rect[] {
   const n = Math.min(Math.max(0, count), WALL_MAX);
   if (n === 0) return [];
   let best: { score: number; cols: number; rows: number; w: number; h: number } | null = null;
-  for (const cols of columnChoices(n)) {
+  const { min, max, columns } = TILES[shape];
+  for (const cols of columns(n)) {
     const rows = Math.ceil(n / cols);
     let w = (area.w - gap * (cols - 1)) / cols;
     let h = (area.h - gap * (rows - 1)) / rows;
-    if (w / h < TILE_MIN) h = w / TILE_MIN;
-    else if (w / h > TILE_MAX) w = h * TILE_MAX;
+    if (w / h < min) h = w / min;
+    else if (w / h > max) w = h * max;
     const holes = cols * rows - n;
     // A last row less than half full looks broken: only when nothing else is on offer.
     const score = (n * w * h) / (area.w * area.h) - 0.35 * (holes / cols) - (holes * 2 > cols ? 0.5 : 0);
