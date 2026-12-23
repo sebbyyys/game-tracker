@@ -5,6 +5,7 @@ import { sourceOf, type AppEnv } from "../http/context.ts";
 import { apiError } from "../http/errors.ts";
 import { errorResponses, json, mutation } from "../http/schemas.ts";
 import { describeZodIssue, getSettings, saveSettings, SETTINGS_LABELS } from "../services/index.ts";
+import { noteGoalSaved } from "../services/setup.ts";
 import { noteSteamSyncOn, serverSyncsSteam, steamSyncOn } from "../time/counting.ts";
 
 const TAG = "Settings";
@@ -159,7 +160,10 @@ export function registerSettingsRoutes(app: OpenAPIHono<AppEnv>) {
     async (c) => {
       const { db, today, env } = c.get("deps");
       const steamWasOff = (await getSettings(db)).steam.playtimeSync === "off";
-      const r = await saveSettings(db, c.req.valid("json"), sourceOf(c.get("auth")));
+      const input = c.req.valid("json");
+      const r = await saveSettings(db, input, sourceOf(c.get("auth")));
+      // For the Get started card: saving the goal ticks that step, even when the number stays the same.
+      if (input.yearlyGoal !== undefined) await noteGoalSaved(db);
       // Switching Steam play time back on can move a game's time to Steam; say so.
       if (steamWasOff) await noteSteamSyncOn(db, { steamOn: steamSyncOn(r.result, serverSyncsSteam(env)), actor: sourceOf(c.get("auth")) });
       return c.json({ result: withEffective(r.result, today()), activityId: r.activityId }, 200);

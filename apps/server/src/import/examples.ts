@@ -1,7 +1,8 @@
 import { eq } from "drizzle-orm";
 import { DEFAULT_SETTINGS, planSeedImport } from "@gt/core/server";
 import type { Db } from "../db/client.ts";
-import { meta, settings } from "../db/schema.ts";
+import { lookupItems, meta, settings } from "../db/schema.ts";
+import { recordExamples } from "../services/setup.ts";
 import examples from "./examples-data.json" with { type: "json" };
 import { applyImportPlan, countGames } from "./write.ts";
 
@@ -37,12 +38,14 @@ export async function seedExamplesIfEmpty(db: Db): Promise<boolean> {
     await markSeeded(db);
     return false;
   }
+  const lookupsBefore = (await db.select({ id: lookupItems.id }).from(lookupItems)).map((l) => l.id);
   await applyImportPlan(db, planSeedImport(examples), {
     mode: "merge",
     includeSettings: true,
     source: "examples",
     label: "example games",
   });
+  await recordExamples(db, lookupsBefore);
   await markSeeded(db);
   return true;
 }
