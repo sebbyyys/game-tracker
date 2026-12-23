@@ -1,5 +1,6 @@
 /** Phones: Log time ready to type, big enough targets, the folded Now playing and Pick controls, installed-app rules and shortcuts. */
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { setProgress } from "./progress-helpers.ts";
 
 const HEADERS = { "x-gt-client": "1" };
 const STAMP = Date.now() % 100_000;
@@ -109,6 +110,8 @@ test("fields are 16px and controls 44px tall, in every look", async ({ page }) =
 });
 
 test("Now playing shows the first game first; the controls are one View button", async ({ page }) => {
+  // "Show time left" is only in the View sheet while progress is on.
+  const before = await setProgress(page, true);
   await onTheGo(page, "View one");
   await onTheGo(page, "View two");
   await page.goto("playing");
@@ -125,6 +128,7 @@ test("Now playing shows the first game first; the controls are one View button",
   await expect(sheet.getByRole("group", { name: "Show finishable or ongoing games" })).toBeVisible();
   await expect(sheet.getByText("Sort", { exact: true })).toBeVisible();
   await expect(sheet.getByText("Show time left")).toBeVisible();
+  await setProgress(page, before);
   await sheet.getByRole("button", { name: "Select", exact: true }).click();
   await expect(sheet).toHaveCount(0);
   await page.getByRole("button", { name: "Done selecting" }).click();
