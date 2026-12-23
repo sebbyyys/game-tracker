@@ -158,7 +158,9 @@ export function useColumnResize(wrap: RefObject<HTMLDivElement | null>, columns:
     el.setAttribute("aria-valuemin", String(range.min));
     el.setAttribute("aria-valuemax", String(range.max));
   };
-  useLayoutEffect(() => wrap.current?.querySelectorAll<HTMLElement>('[role="separator"][data-col]').forEach(report));
+  // Only when the layout changes: scrolling a long list renders often. Focusing a handle reports it afresh.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => wrap.current?.querySelectorAll<HTMLElement>('[role="separator"][data-col]').forEach(report), [layout]);
 
   return { layout, drag, reset, onKeyDown, report };
 }
