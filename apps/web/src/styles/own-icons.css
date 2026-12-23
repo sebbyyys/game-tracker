@@ -1,0 +1,45 @@
+/* The app's own icons (components/icons). Main colour is `currentColor`, the accent is `--ic-h`; without it an icon is one colour. */
+svg.own { overflow: visible; }
+svg.own path { fill: none; stroke: none; stroke-linecap: round; stroke-linejoin: round; }
+svg.own .a { fill: currentColor; }
+svg.own .b { fill: var(--ic-h, currentColor); }
+svg.own .c { stroke: currentColor; stroke-width: 2; }
+svg.own .d { stroke: var(--ic-h, currentColor); stroke-width: 2.4; }
+/* Tiles' enclosed accent: a hole when there is no accent. */
+svg.own .e { fill: var(--ic-h, transparent); }
+svg.own-tiles { shape-rendering: crispEdges; }
+svg.own-duo .a { fill: var(--ic-h, currentColor); opacity: .34; }
+svg.own-duo .c { stroke: var(--ic-h, currentColor); opacity: .34; stroke-width: 2.6; }
+svg.own-duo .d { stroke-width: 2.8; }
+/* At button size the faint part nearly vanishes on a filled button (the arc of "Play again"). */
+.btn svg.own-duo :is(.a, .c) { opacity: .5; }
+/* The same on the page you are on, whose row or pill is lighter than the rest of the menu. */
+:is(.nv, .tb, .opt-sec)[aria-current="page"] svg.own-duo :is(.a, .c) { opacity: .5; }
+svg.own-solid .a { fill: var(--ic-h, currentColor); fill-rule: evenodd; }
+svg.own-solid .c { stroke: var(--ic-h, currentColor); stroke-width: 2.2; }
+svg.own-solid .d { stroke-width: 3; }
+
+/* A pressed pin fills in, as the outline one did: the solid one is hollow until then. */
+.hero-pin[aria-pressed="true"] svg.own .c { fill: currentColor; }
+.hero-pin[aria-pressed="true"] svg.own-duo .a { opacity: 1; }
+.hero-pin[aria-pressed="false"] svg.own-solid :is(.a, .b) { fill: none; stroke: currentColor; stroke-width: 1.8; }
+
+/* Tiles: 9 blocks want a whole number of pixels each. The -1px keeps the 16px box, so nothing moves. */
+svg.i.own-tiles { width: 18px; height: 18px; margin: -1px; }
+.pal-list button svg.i.own-tiles { width: 18px; }
+
+/* Menu, phone bar and "More": the accent is the section's colour in every look, the rest of the icon is quiet. */
+.nv, .tb, .opt-sec { --ic-h: var(--h); }
+html[data-style] :is(.nv, .tb, .opt-sec) > svg.i.own { color: var(--text3); }
+html[data-style] :is(.nv, .tb, .opt-sec)[aria-current="page"] > svg.i.own { color: var(--text); }
+/* 20px in the menu (tiles 18) but still 17px of room, as the stock icon took: labels stay where they were. */
+.nv > svg.i.own { width: 20px; height: 20px; margin: -2px -2px -2px -1px; }
+.nv > svg.i.own-tiles { width: 18px; height: 18px; margin: -1px -1px -1px 0; }
+/* The phone bar's padding makes up the difference, so the pill and the word under it stay put. */
+.tb svg.i.own { width: 20px; height: 20px; margin: 0; padding: 5px 17px; }
+.tb svg.i.own-tiles { width: 18px; height: 18px; padding: 6px 18px; }
+
+@media (forced-colors: active) {
+  svg.own { --ic-h: initial; }
+  html[data-style] :is(.nv, .tb, .opt-sec) > svg.i.own, html[data-style] :is(.nv, .tb, .opt-sec)[aria-current="page"] > svg.i.own { color: inherit; }
+}

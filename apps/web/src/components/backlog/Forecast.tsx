@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, Minus, Play, Plus } from "lucide-react";
+import { ChevronDown, ChevronRight, Minus, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { estimateClear, monthFits, pluralize, shortHours, stepHours, upNextOrder } from "@gt/core";
 import { GameArt, Icon } from "../ui.tsx";
@@ -7,6 +7,7 @@ import { clearPhrase, sentence } from "../../lib/forecast.ts";
 import type { ViewGame } from "../../lib/types.ts";
 import type { Row } from "./cells.tsx";
 import { useShowProgress } from "../playing/parts.tsx";
+import { StartIcon } from "../icons/OwnIcon.tsx";
 import "../../styles/up-next.css";
 import "../../styles/forecast.css";
 
@@ -144,7 +145,7 @@ export function Forecast({ rows, onStart, onOpen }: { rows: Row[]; onStart: (g: 
                       <span className="upn-why">{shortHours(r.game.hltbMainMin!)} main</span>
                     </div>
                     <button type="button" className="ibtn2 upn-play" aria-label={`Start playing ${r.game.title}`} title="Start playing" onClick={() => onStart(r.game)}>
-                      <Icon icon={Play} />
+                      <Icon icon={StartIcon} />
                     </button>
                   </li>
                 ))}

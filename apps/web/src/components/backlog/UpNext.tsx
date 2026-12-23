@@ -1,9 +1,9 @@
-import { Play } from "lucide-react";
 import { useMemo } from "react";
 import { formatDuration, upNextOrder } from "@gt/core";
 import { GameArt, Icon } from "../ui.tsx";
 import type { ViewGame } from "../../lib/types.ts";
 import type { Row } from "./cells.tsx";
+import { StartIcon } from "../icons/OwnIcon.tsx";
 import "../../styles/up-next.css";
 
 const COUNT = 5;
@@ -28,7 +28,7 @@ export function UpNext({ rows, onStart, onOpen }: { rows: Row[]; onStart: (g: Vi
               </span>
             </div>
             <button type="button" className="ibtn2 upn-play" aria-label={`Start playing ${r.game.title}`} title="Start playing" onClick={() => onStart(r.game)}>
-              <Icon icon={Play} />
+              <Icon icon={StartIcon} />
             </button>
           </li>
         ))}

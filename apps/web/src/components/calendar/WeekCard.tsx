@@ -1,10 +1,11 @@
-import { Trophy, X } from "lucide-react";
+import { X } from "lucide-react";
 import { useMemo } from "react";
 import { formatDuration, pluralize, weekDigest, type PlayDay } from "@gt/core";
 import { dayShort } from "../../lib/calendar.ts";
 import { useAchievements } from "../../lib/queries.ts";
 import { useGameDrawer } from "../../router.tsx";
 import { Button, Icon } from "../ui.tsx";
+import { AchievementsIcon } from "../icons/OwnIcon.tsx";
 
 /** What one week held: hours, days played, sessions, each game with its minutes, and the achievements unlocked in it. */
 export function WeekCard({ monday, days, onOpenWeek, onClose }: { monday: string; days: readonly PlayDay[]; onOpenWeek: () => void; onClose: () => void }) {
@@ -61,7 +62,7 @@ export function WeekCard({ monday, days, onOpenWeek, onClose }: { monday: string
           <ul className="cal-wk-ach">
             {unlocked.slice(0, 8).map((a) => (
               <li key={a.id}>
-                <Icon icon={Trophy} size={14} /> <span>{a.name}</span> <span className="sub">{titles.get(a.gameId) ?? ""}</span>
+                <Icon icon={AchievementsIcon} size={14} /> <span>{a.name}</span> <span className="sub">{titles.get(a.gameId) ?? ""}</span>
               </li>
             ))}
             {unlocked.length > 8 ? <li className="sub">and {unlocked.length - 8} more</li> : null}

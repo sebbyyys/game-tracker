@@ -1,10 +1,11 @@
-import { BadgeCheck, BellRing, ExternalLink, TrendingDown } from "lucide-react";
+import { BadgeCheck, ExternalLink, TrendingDown } from "lucide-react";
 import { Icon } from "../ui.tsx";
 import { DEAL_REASON, DEAL_SHORT, goodDeal, lowestEver } from "./deal.ts";
 import { findOffer } from "./history.ts";
 import { formatMinor, relativeTime, safeStoreUrl } from "./price.ts";
 import { atTarget, type WishlistItem } from "./queries.ts";
 import { atLowestEver, isNotOutYet } from "./release.ts";
+import { AlertIcon } from "../icons/OwnIcon.tsx";
 
 const dash = <span className="dash">—</span>;
 
@@ -41,7 +42,7 @@ export function PriceCell({ item, block = false, compact = false }: { item: Pick
       {overridden ? <span className="wl-ovr">Override</span> : null}
       {compact ? null : atTarget(item) ? (
         <span className={`wl-hit${block ? "" : " slot"}`} title={`Target met: at or below your alert price of ${formatMinor(item.priceTargetMinor, p.currency)}`}>
-          <Icon icon={BellRing} size={12} />
+          <Icon icon={AlertIcon} size={12} />
           {block ? "Target met" : <span className="vh">Target met</span>}
         </span>
       ) : block ? null : (

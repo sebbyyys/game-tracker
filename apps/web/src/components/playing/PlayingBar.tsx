@@ -1,9 +1,10 @@
-import { CircleCheck, Pause, ThumbsDown, X } from "lucide-react";
+import { X } from "lucide-react";
 import { useState } from "react";
 import { pluralize } from "@gt/core";
 import { Dialog } from "../Dialog.tsx";
 import { Icon } from "../ui.tsx";
 import { actions, useRunAction } from "../../lib/actions.ts";
+import { CompletedIcon, DropIcon, PauseIcon } from "../icons/OwnIcon.tsx";
 
 const localToday = () => new Date().toLocaleDateString("sv");
 
@@ -35,15 +36,15 @@ export function PlayingBar({ ids, onClear, onDone }: { ids: number[]; onClear: (
       </div>
       <div className="bbar-acts">
         <button type="button" className="btn" disabled={busy} onClick={() => void end("shelve")}>
-          <Icon icon={Pause} />
+          <Icon icon={PauseIcon} small />
           Shelve
         </button>
         <button type="button" className="btn" disabled={busy} onClick={() => void end("drop")}>
-          <Icon icon={ThumbsDown} />
+          <Icon icon={DropIcon} small />
           Drop
         </button>
         <button type="button" className="btn primary" disabled={busy} onClick={() => setFinishing(true)}>
-          <Icon icon={CircleCheck} />
+          <Icon icon={CompletedIcon} small />
           Mark complete
         </button>
       </div>

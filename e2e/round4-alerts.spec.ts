@@ -21,6 +21,9 @@ async function signIn(page: Page) {
 
 type Item = { id: number; title: string; steamAppId: number | null; priceTargetMinor?: number | null; price: Record<string, unknown> };
 
+// A mocked request still on its way when a test ends is not a failure.
+test.afterEach(({ page }) => page.unrouteAll({ behavior: "ignoreErrors" }));
+
 /** Wishlist with two priced games: the first at 12.49 (target 15.00 = met), the second at 30.00 (no target). PATCHes are recorded, not sent. */
 async function mockWishlist(page: Page, patches: unknown[]) {
   const targets = new Map<number, number | null>();

@@ -28,6 +28,7 @@ import { useSmallScreen } from "../lib/use-media.ts";
 import type { Settings } from "../lib/types.ts";
 import { useNothingToPick } from "../components/playing/NothingOn.tsx";
 import { openAddGame } from "../components/editor/store.ts";
+import { EmptyArt } from "../components/icons/EmptyArt.tsx";
 import "../styles/backlog.css";
 import "../styles/playing.css";
 import "../styles/playing-page.css";
@@ -164,6 +165,7 @@ export function PlayingPage() {
       {rows && rows.length === 0 ? (
         <div className="pn">
           <EmptyState
+            art={<EmptyArt name="playing" />}
             title="Nothing on the go."
             action={
               nothingToPick ? (

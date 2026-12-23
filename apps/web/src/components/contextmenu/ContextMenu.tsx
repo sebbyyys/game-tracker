@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import {
-  Archive, BookmarkPlus, Check, ChevronRight, CircleCheck, CircleX, Clock, Copy, ExternalLink, Flag, FolderInput, Gamepad2, Heart, Lock, Merge, Pause, Pencil, Pin, PinOff, Plus, Star, Timer, Trash2, Trophy, Unlock, X, type LucideIcon,
+  BookmarkPlus, Check, ChevronRight, Copy, ExternalLink, Flag, FolderInput, Lock, Merge, Pencil, PinOff, Plus, Star, Trash2, Unlock, X, type LucideIcon,
 } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Dialog } from "../Dialog.tsx";
@@ -22,10 +22,11 @@ import { useTimer, useTimerActions } from "../../lib/time.ts";
 import type { Game, GameDetail, Playthrough } from "../../lib/types.ts";
 import { toast } from "../../lib/undo.ts";
 import { useOpenGame } from "../../router.tsx";
+import { AchievementsIcon, AgainIcon, BacklogIcon, CompletedIcon, DropIcon, PauseIcon, PinIcon, PlayingIcon, StartIcon, TimeIcon, WishlistIcon } from "../icons/OwnIcon.tsx";
 import "../../styles/contextmenu.css";
 
 const ICONS: Record<string, LucideIcon> = {
-  open: Gamepad2, edit: Pencil, playing: Gamepad2, completed: CircleCheck, backlog: Archive, wishlist: Heart, move: FolderInput, pin: Pin, trophy: Trophy, clock: Clock, timer: Timer, pause: Pause, drop: CircleX,
+  open: PlayingIcon, edit: Pencil, playing: PlayingIcon, start: StartIcon, again: AgainIcon, completed: CompletedIcon, backlog: BacklogIcon, wishlist: WishlistIcon, move: FolderInput, pin: PinIcon, trophy: AchievementsIcon, clock: TimeIcon, timer: TimeIcon, pause: PauseIcon, drop: DropIcon,
   external: ExternalLink, copy: Copy, merge: Merge, trash: Trash2, flag: Flag, star: Star, lock: Lock, check: Unlock, plus: Plus, add: BookmarkPlus,
 };
 
@@ -526,7 +527,7 @@ function Entry({ it, depth, sub, setSub, onPick, render }: { it: MenuEntry; dept
           else onPick(it.id);
         }}
       >
-        <span className="cm-ic" aria-hidden="true">{ico ? <Icon icon={ico} /> : null}</span>
+        <span className="cm-ic" aria-hidden="true">{ico ? <Icon icon={ico} small /> : null}</span>
         <span className="cm-l">{it.label}</span>
         {it.shortcut ? <kbd className="cm-k">{it.shortcut}</kbd> : null}
         {it.checked && !parent ? <Icon icon={Check} className="cm-ck" /> : null}

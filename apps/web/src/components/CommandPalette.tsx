@@ -1,6 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Plus, Route as RunIcon, Search, Trophy, X } from "lucide-react";
+import { Plus, Route as RunIcon, Search, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { formatDuration } from "@gt/core";
 import { actions, addedText, useRunAction } from "../lib/actions.ts";
@@ -22,6 +22,7 @@ import { pickHero, sortPlaying } from "./playing/order.ts";
 import { useShowProgress } from "./playing/parts.tsx";
 import type { PlayingItem } from "./playing/parts.tsx";
 import { Icon, Kbd } from "./ui.tsx";
+import { AchievementsIcon } from "./icons/OwnIcon.tsx";
 
 /** Warm the games list when the search button is hovered or focused, so the palette opens with results ready. */
 export const prefetchPaletteGames = () => void prefetchGameIndex();
@@ -162,7 +163,7 @@ function PaletteBody({ onClose, onShortcuts }: { onClose: () => void; onShortcut
     // Nothing by that exact name: offer to add it, with the title already filled in.
     const addIt: Item[] = exact || (log?.first && !log.bare) ? [] : [{ key: "c-add-q", group: "Commands", label: `Add “${q.trim()}” as a new game`, icon: Plus, run: () => openAddGame({ query: q.trim() }) }];
     const found = extraQ.length >= 2 ? extras : undefined;
-    const achItems: Item[] = (found?.achievements ?? []).map((a) => ({ key: `a${a.id}`, group: "Achievements", label: a.name, hint: a.gameTitle, hue: "goal", icon: Trophy, run: () => editGame(a.gameId, "achievements") }));
+    const achItems: Item[] = (found?.achievements ?? []).map((a) => ({ key: `a${a.id}`, group: "Achievements", label: a.name, hint: a.gameTitle, hue: "goal", icon: AchievementsIcon, run: () => editGame(a.gameId, "achievements") }));
     const runItems: Item[] = (found?.runs ?? []).map((r) => ({ key: `r${r.playthroughId}`, group: "Runs", label: r.name, hint: r.gameTitle, hue: "play", icon: RunIcon, run: () => editGame(r.gameId, "runs") }));
     const above = log?.first ? logItems : [];
     const below = log?.first ? [] : logItems;

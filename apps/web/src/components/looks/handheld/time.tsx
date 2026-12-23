@@ -1,4 +1,3 @@
-import { Trophy } from "lucide-react";
 import { useMemo, useState } from "react";
 import { addDays, formatDuration, pluralize, weekSummary, yearOf, SOURCE_LABEL, type ExtraGoal } from "@gt/core";
 import { shortDate } from "../../../lib/dates.ts";
@@ -11,6 +10,7 @@ import { buildRhythm } from "../../dashboard/rhythm.ts";
 import { ErrorState, Icon, Skel } from "../../ui.tsx";
 import { expectedSoFar, goalWord, goalZones, GOAL_WORDS, lastSevenDays } from "./lib.ts";
 import { noPaceYet } from "../../../lib/firstDay.ts";
+import { AchievementsIcon } from "../../icons/OwnIcon.tsx";
 
 /* Goals, the last seven days and the tape of the last weeks. */
 
@@ -172,7 +172,7 @@ export function Week({ today }: { today: string }) {
           </p>
           {w.unlockCount ? (
             <div className="hh-unlocks">
-              <p><Icon icon={Trophy} size={14} /> {pluralize(w.unlockCount, "achievement")} unlocked this week</p>
+              <p><Icon icon={AchievementsIcon} size={14} /> {pluralize(w.unlockCount, "achievement")} unlocked this week</p>
               <ul>
                 {w.unlocks.map((u) => (
                   <li key={u.id ?? u.name}><button type="button" onClick={() => drawer.open(u.gameId)}>{u.name}<small>{title(u.gameId)}</small></button></li>

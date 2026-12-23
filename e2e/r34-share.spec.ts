@@ -253,9 +253,9 @@ test.describe("on a phone", () => {
       await open();
       const wide = await page.evaluate(() => [document.documentElement, ...document.querySelectorAll("dialog[open], dialog[open] .db")].map((e) => e.scrollWidth - e.clientWidth));
       expect(Math.max(...wide)).toBeLessThanOrEqual(0);
-      const stage = (await share(page).locator(".sh-stage").boundingBox())!;
-      const options = (await share(page).locator(".sh-opts").boundingBox())!;
-      expect(options.y).toBeGreaterThanOrEqual(stage.y + stage.height);
+      // Both in one go: the window may still be sliding up, and two separate readings catch it in two places.
+      const gap = await share(page).evaluate((d) => d.querySelector(".sh-opts")!.getBoundingClientRect().top - d.querySelector(".sh-stage")!.getBoundingClientRect().bottom);
+      expect(gap).toBeGreaterThanOrEqual(0);
     }
   });
 });

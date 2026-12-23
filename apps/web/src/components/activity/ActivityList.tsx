@@ -1,7 +1,8 @@
 import type { CSSProperties } from "react";
-import { Archive, Check, Clock, Gamepad2, Pencil, Play, Plus, Search, Settings2, Tag, Trash2, Trophy, Undo2, Upload, type LucideIcon } from "lucide-react";
+import { Archive, Check, Pencil, Plus, Search, Settings2, Tag, Trash2, Undo2, Upload, type LucideIcon } from "lucide-react";
 import { Icon } from "../ui.tsx";
 import type { ActivityItem } from "../../lib/types.ts";
+import { AchievementsIcon, PlayingIcon, StartIcon, TimeIcon } from "../icons/OwnIcon.tsx";
 
 /** Each entry gets an icon tinted by what kind of change it was: green for finishing, blue for play, gold for achievements, cyan for lookup, orange for deletes. */
 function kind(action: string): { icon: LucideIcon; hue: string } {
@@ -9,9 +10,9 @@ function kind(action: string): { icon: LucideIcon; hue: string } {
   if (area === "undo" || action === "undo") return { icon: Undo2, hue: "neutral" };
   if (verb === "delete" || verb === "remove") return { icon: Trash2, hue: "warn" };
   if (area === "completion" || verb === "complete") return { icon: Check, hue: "done" };
-  if (verb === "startPlaying" || area === "playthrough") return { icon: Play, hue: "play" };
-  if (area === "session") return { icon: Clock, hue: "play" };
-  if (area === "achievement") return { icon: Trophy, hue: "goal" };
+  if (verb === "startPlaying" || area === "playthrough") return { icon: StartIcon, hue: "play" };
+  if (area === "session") return { icon: TimeIcon, hue: "play" };
+  if (area === "achievement") return { icon: AchievementsIcon, hue: "goal" };
   if (area === "lookup") return { icon: Search, hue: "lookup" };
   if (area === "settings") return { icon: Settings2, hue: "neutral" };
   if (area === "import" || action.startsWith("import") || area === "restore") return { icon: Upload, hue: "backlog" };
@@ -19,7 +20,7 @@ function kind(action: string): { icon: LucideIcon; hue: string } {
   if (verb.startsWith("tag")) return { icon: Tag, hue: "neutral" };
   if (verb === "create") return { icon: Plus, hue: "backlog" };
   if (verb === "update") return { icon: Pencil, hue: "neutral" };
-  return { icon: Gamepad2, hue: "neutral" };
+  return { icon: PlayingIcon, hue: "neutral" };
 }
 
 const SOURCE: Record<string, string> = { ui: "You", api: "API", cli: "Import" };
@@ -58,7 +59,7 @@ export function ActivityList({ items, busyId, undone, onUndo }: { items: Activit
               return (
                 <li key={it.id} className={`act-row${isUndone ? " done" : ""}`}>
                   <span className="act-ico" style={{ "--h": ki.hue === "warn" ? "var(--warn)" : `var(--h-${ki.hue})` } as CSSProperties}>
-                    <Icon icon={ki.icon} />
+                    <Icon icon={ki.icon} small />
                   </span>
                   <span className="act-what">{it.summary}</span>
                   <span className="act-meta">

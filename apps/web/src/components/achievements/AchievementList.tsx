@@ -1,4 +1,4 @@
-import { Check, ChevronDown, ExternalLink, Gem, GripVertical, Lock, MoreHorizontal } from "lucide-react";
+import { Check, ChevronDown, ExternalLink, GripVertical, Lock, MoreHorizontal } from "lucide-react";
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { formatPercent, isRare } from "@gt/core";
 import { GameArt, type ArtGame } from "../GameArt.tsx";
@@ -8,6 +8,7 @@ import type { Achievement } from "../../lib/types.ts";
 import { today } from "./AchievementDialog.tsx";
 import { AchIcon } from "./AchIcon.tsx";
 import { HIDDEN_BY_STEAM, hiddenBySteam } from "./achOne.ts";
+import { RareIcon } from "../icons/OwnIcon.tsx";
 
 export interface AchGroup {
   gameId: number;
@@ -70,7 +71,7 @@ const Row = memo(function Row({ a, isSel, onSelect, onToggle, onEdit, onMenu }: 
           <>
             <span className="ach-rbar" aria-hidden="true"><i style={{ width: `${Math.max(2, Math.min(100, a.rarityPct))}%` }} /></span>
             <span className="ach-pct">
-              {rare ? <Icon icon={Gem} label="Rare" /> : null}
+              {rare ? <Icon icon={RareIcon} small label="Rare" /> : null}
               {formatPercent(a.rarityPct / 100, 1)}
             </span>
           </>
@@ -237,7 +238,7 @@ export function AchievementList({ isOpen, onToggleGroup, groups, title, selected
                 </span>
                 <span className="ach-gsub">
                   {g.unlocked} of {g.items.length} unlocked
-                  {g.rare > 0 ? <span className="ach-rare-n"><Icon icon={Gem} />{g.rare} rare</span> : null}
+                  {g.rare > 0 ? <span className="ach-rare-n"><Icon icon={RareIcon} small />{g.rare} rare</span> : null}
                 </span>
               </div>
               <div className="ach-gfoot">

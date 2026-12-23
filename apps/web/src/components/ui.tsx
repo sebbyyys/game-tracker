@@ -6,8 +6,8 @@ import { hueVars, type Section } from "../lib/nav.ts";
 
 export { GameArt } from "./GameArt.tsx";
 
-/** Lucide icon with the design system's sizing (svg.i) and stroke. */
-export function Icon({ icon: I, size, className = "", style, label }: { icon: LucideIcon; size?: number; className?: string; style?: CSSProperties; label?: string }) {
+/** A lucide or own icon with the design system's sizing (svg.i) and stroke. `small`: a stylesheet shows it under 16px (own icons care). */
+export function Icon({ icon: I, size, small, className = "", style, label }: { icon: LucideIcon; size?: number; small?: boolean; className?: string; style?: CSSProperties; label?: string }) {
   return (
     <I
       className={`i ${className}`}
@@ -16,6 +16,7 @@ export function Icon({ icon: I, size, className = "", style, label }: { icon: Lu
       aria-hidden={label ? undefined : true}
       aria-label={label}
       role={label ? "img" : undefined}
+      data-small={small || undefined}
     />
   );
 }
@@ -125,9 +126,10 @@ export function Kbd({ children }: { children: ReactNode }) {
 }
 
 /** Compact empty panel: optional icon, one title, one line of help, one action. `row` makes it a single 64px inline row. */
-export function EmptyState({ title, children, action, icon, row }: { title: string; children?: ReactNode; action?: ReactNode; icon?: LucideIcon; row?: boolean }) {
+export function EmptyState({ title, children, action, icon, art, row }: { title: string; children?: ReactNode; action?: ReactNode; icon?: LucideIcon; art?: ReactNode; row?: boolean }) {
   return (
     <div className={`state${row ? " row" : ""}`}>
+      {art}
       {icon ? (
         <span className="st-ico">
           <Icon icon={icon} size={18} />
@@ -181,7 +183,7 @@ export function Button({ variant = "secondary", size, icon, className = "", chil
   const cls = ["btn", variant === "secondary" ? "" : variant, size && size !== "md" ? size : "", className].filter(Boolean).join(" ");
   return (
     <button type={type} className={cls} {...rest}>
-      {icon ? <Icon icon={icon} /> : null}
+      {icon ? <Icon icon={icon} small /> : null}
       {children}
     </button>
   );

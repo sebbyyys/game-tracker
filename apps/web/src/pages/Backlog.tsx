@@ -1,4 +1,4 @@
-import { AlignJustify, LibraryBig, Play, Plus, RotateCcw, Search, SlidersHorizontal, StretchHorizontal } from "lucide-react";
+import { AlignJustify, LibraryBig, Plus, Search, SlidersHorizontal, StretchHorizontal } from "lucide-react";
 import { lazy, Suspense, useCallback, useDeferredValue, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { usePhone } from "../lib/use-media.ts";
@@ -32,6 +32,8 @@ import type { ViewGame } from "../lib/types.ts";
 import { useOpenGame, type RootSearch } from "../router.tsx";
 import "../styles/backlog.css";
 import { PlatformLabel, platformFacet } from "../components/platforms/PlatformIcon.tsx";
+import { AgainIcon, StartIcon } from "../components/icons/OwnIcon.tsx";
+import { EmptyArt } from "../components/icons/EmptyArt.tsx";
 
 // Lamplight's side preview, loaded only in that look. Its table starts with the columns the preview doesn't repeat.
 const LampSleeve = lazy(() => import("../components/looks/lamplight/Sleeve.tsx"));
@@ -152,7 +154,7 @@ export function BacklogPage() {
   /** Phone rows: swipe right to start, left to log time. */
   const swipe = useCallback(
     (r: Row): SwipeActions => ({
-      start: { label: "Start playing", name: `Start playing ${r.game.title}`, icon: Play, run: () => startGame(r.game) },
+      start: { label: "Start playing", name: `Start playing ${r.game.title}`, icon: StartIcon, run: () => startGame(r.game) },
       end: r.row.owned ? { label: "Log time", name: `Log time on ${r.game.title}`, icon: Plus, run: () => setLogging(r.game) } : undefined,
     }),
     [startGame],
@@ -266,7 +268,7 @@ export function BacklogPage() {
             {r.row.wishlist ? <WishlistChip /> : null}
             {r.game.playedBefore ? (
               <span className="mk" title="Played before, this would be a replay" role="img" aria-label="Played before">
-                <Icon icon={RotateCcw} />
+                <Icon icon={AgainIcon} small />
               </span>
             ) : null}
           </div>
@@ -352,7 +354,7 @@ export function BacklogPage() {
           <span className="row-acts">
             <LengthMark bucket={r.row.lengthBucket} color={bucketColor(settings.data, r.row.lengthBucket)} ongoing={r.game.ongoing} />
             <button type="button" className="ibtn2 row-play" aria-label={`Start playing ${r.game.title}`} title="Start playing (P)" onClick={() => startGame(r.game)}>
-              <Icon icon={Play} />
+              <Icon icon={StartIcon} />
             </button>
           </span>
         ),
@@ -427,7 +429,7 @@ export function BacklogPage() {
   const total = rows.length;
   const emptyList =
     allRows.length === 0 ? (
-      <EmptyState title="Your backlog is empty" action={<button className="btn primary" onClick={() => openAddGame({ status: "backlog" })}>Add your first game</button>}>
+      <EmptyState art={<EmptyArt name="backlog" />} title="Your backlog is empty" action={<button className="btn primary" onClick={() => openAddGame({ status: "backlog" })}>Add your first game</button>}>
         Add the games you want to play. They get a pick rank once you've set a priority.
       </EmptyState>
     ) : (

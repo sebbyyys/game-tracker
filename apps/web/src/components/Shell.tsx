@@ -1,5 +1,5 @@
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
-import { History, MoreHorizontal, Moon, PanelLeftClose, PanelLeftOpen, Search, Sparkles, Sun } from "lucide-react";
+import { MoreHorizontal, Moon, PanelLeftClose, PanelLeftOpen, Search, Sparkles, Sun } from "lucide-react";
 import { pluralize } from "@gt/core";
 import { Avatar } from "./Avatar.tsx";
 import { BrandMark } from "./BrandMark.tsx";
@@ -24,6 +24,7 @@ import { Toaster } from "./Toaster.tsx";
 import "../styles/profile.css";
 import "../styles/contrast.css";
 import { Icon } from "./ui.tsx";
+import { ActivityIcon } from "./icons/OwnIcon.tsx";
 
 /** Is the user typing somewhere (so global single-key shortcuts must not fire)? */
 export const isTyping = (e: KeyboardEvent) => {
@@ -227,8 +228,8 @@ function PhoneTabs({ current }: { current?: Section["to"] }) {
       </button>
       <Menu anchor={anchor} open={more} onClose={() => setMore(false)} label="More sections" align="end">
         {extra.map((s) => (
-          <Link key={s.to} to={s.to} className="opt" role="menuitem" style={hueVars(s.hue)} onClick={() => setMore(false)}>
-            <Icon icon={s.icon} style={{ color: "var(--h)" }} />
+          <Link key={s.to} to={s.to} className="opt opt-sec" role="menuitem" style={hueVars(s.hue)} onClick={() => setMore(false)}>
+            <Icon icon={s.icon} />
             {s.label}
           </Link>
         ))}
@@ -237,7 +238,7 @@ function PhoneTabs({ current }: { current?: Section["to"] }) {
           Wrapped
         </Link>
         <Link to="/activity" className="opt" role="menuitem" onClick={() => setMore(false)}>
-          <Icon icon={History} />
+          <Icon icon={ActivityIcon} />
           Activity log
         </Link>
       </Menu>

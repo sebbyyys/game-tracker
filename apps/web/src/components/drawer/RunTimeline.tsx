@@ -1,4 +1,3 @@
-import { Trophy } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { buildRunTimeline, formatDuration, pluralize, type Game, type Run, type TimelineDay } from "@gt/core";
 import type { Achievement, PlaySession } from "../../lib/types.ts";
@@ -6,6 +5,7 @@ import { Icon } from "../ui.tsx";
 import { sampleMood, type Mood } from "../wrapped/mood.ts";
 import { niceDate } from "./shared.tsx";
 import type { RunEvent } from "./RunsTab.tsx";
+import { AchievementsIcon } from "../icons/OwnIcon.tsx";
 
 const BAR_MAX = 72;
 const dayLabel = (d: TimelineDay) => `${niceDate(d.date)}: ${d.minutes > 0 ? formatDuration(d.minutes) : "no play"}${d.unlocks.length ? `, ${pluralize(d.unlocks.length, "achievement")}` : ""}`;
@@ -78,7 +78,7 @@ export function RunTimeline({ run, game, sessions, achievements, today, events }
               ))}
             </ul>
           ) : <p className="sub">No play logged this day.</p>}
-          {sel.unlocks.length ? <ul className="rt-un">{sel.unlocks.map((u, i) => <li key={u.id ?? i}><Icon icon={Trophy} size={14} /> {u.name}</li>)}</ul> : null}
+          {sel.unlocks.length ? <ul className="rt-un">{sel.unlocks.map((u, i) => <li key={u.id ?? i}><Icon icon={AchievementsIcon} size={14} /> {u.name}</li>)}</ul> : null}
         </div>
       ) : null}
     </div>

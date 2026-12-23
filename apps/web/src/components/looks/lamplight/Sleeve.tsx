@@ -2,7 +2,6 @@
  * The Lamplight backlog's side sleeve: the game of the row under the pointer or the keyboard, with its cover, how many
  * evenings it takes and Start playing. Wide screens only; the table beside it is unchanged.
  */
-import { Play } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { formatDuration } from "@gt/core";
 import { useSessions } from "../../../lib/queries.ts";
@@ -12,6 +11,7 @@ import { GameArt } from "../../GameArt.tsx";
 import { Icon } from "../../ui.tsx";
 import { eveningFrom, usualEvening } from "./lampData.ts";
 import { useSleeveTint } from "./tint.ts";
+import { StartIcon } from "../../icons/OwnIcon.tsx";
 import "./sleeve.css";
 
 type Row = BacklogView["rows"][number];
@@ -91,7 +91,7 @@ export default function Sleeve({ rows, today, onStart, onOpen }: { rows: Row[]; 
             </dl>
             {hit.row.whatNextReasons.length ? <p className="ll-sleeve-why">{hit.row.whatNextReasons.join(". ")}.</p> : null}
             <div className="ll-sleeve-acts">
-              <button type="button" className="btn primary" onClick={() => onStart(game)}><Icon icon={Play} /> Start playing</button>
+              <button type="button" className="btn primary" onClick={() => onStart(game)}><Icon icon={StartIcon} small /> Start playing</button>
               <button type="button" className="btn" onClick={() => onOpen(game.id)}>Open</button>
             </div>
           </div>

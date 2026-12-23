@@ -1,6 +1,7 @@
-import { Square, Timer as TimerIcon } from "lucide-react";
+import { Square } from "lucide-react";
 import { clock, useElapsedSec, useTimer, useTimerActions } from "../../lib/time.ts";
 import { Icon } from "../ui.tsx";
+import { TimeIcon } from "../icons/OwnIcon.tsx";
 import "../../styles/time-sources.css";
 
 /** Start or stop the session timer for one game. One timer runs at a time; the others are disabled while it does. */
@@ -18,7 +19,7 @@ export function TimerButton({ gameId, title, className = "btn" }: { gameId: numb
   }
   return (
     <button type="button" className={className} disabled={!!timer} title={timer ? `The timer is running for ${timer.title}. Stop it first.` : "Time this session and log it when you stop"} onClick={() => void start(gameId, title)}>
-      <Icon icon={TimerIcon} /> Start timer
+      <Icon icon={TimeIcon} small /> Start timer
     </button>
   );
 }

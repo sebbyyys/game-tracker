@@ -1,4 +1,3 @@
-import { Dices } from "lucide-react";
 import { memo, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { formatDuration, pluralize } from "@gt/core";
@@ -23,6 +22,7 @@ import { SortSeg, type SortPreset } from "./SortSeg.tsx";
 import { useFlick } from "./useFlick.ts";
 import { useSeen } from "./useSeen.ts";
 import { headerOnly, tintVar, useTint } from "./useTint.ts";
+import { PickIcon } from "../../icons/OwnIcon.tsx";
 import "./shelf.css";
 
 /* The backlog as a shelf: a preview screen, then one spine per game, thicker for a longer one. */
@@ -216,7 +216,7 @@ export default function Shelf({ rows, loading, games, sort, setSort, sortOptions
   const head = (
     <div className="hh-shelf-head">
       <p>{shelfSummary({ games: games(rows.length), mainMin, perWeek: stats.data?.pace?.minPerWeek })}</p>
-      {rows.length > 1 ? <button type="button" className="btn primary" disabled={busy} onClick={pick}><Icon icon={Dices} /> Pick for me</button> : null}
+      {rows.length > 1 ? <button type="button" className="btn primary" disabled={busy} onClick={pick}><Icon icon={PickIcon} small /> Pick for me</button> : null}
     </div>
   );
   const order = (

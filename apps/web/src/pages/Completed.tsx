@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, MemoryStick, RotateCcw } from "lucide-react";
+import { ArrowDown, ArrowUp, MemoryStick } from "lucide-react";
 import { lazy, Suspense, useCallback, useMemo, useState, type ReactNode } from "react";
 import { formatDuration, formatNumber, formatRatio } from "@gt/core";
 import { MonthBars, type MonthBar } from "../components/charts/index.ts";
@@ -28,6 +28,7 @@ import { doneSentence } from "../components/looks/lamplight/lampData.ts";
 import { PlatformLabel, platformFacet } from "../components/platforms/PlatformIcon.tsx";
 import { useShowProgress } from "../components/playing/parts.tsx";
 import { FinishedNext } from "../components/playing/NothingOn.tsx";
+import { AgainIcon } from "../components/icons/OwnIcon.tsx";
 
 // The Handheld look's own view of finished games, loaded only when it is on.
 const CartWall = lazy(() => import("../components/looks/handheld/CartWall.tsx"));
@@ -215,7 +216,7 @@ export function CompletedPage() {
   const [replaying, setReplaying] = useState<Item["game"] | null>(null);
   /** Phone rows: swipe left to play it again. */
   const swipe = useCallback(
-    (r: Item): SwipeActions => ({ end: { label: "Play again", name: `Play again: ${r.game.title}`, icon: RotateCcw, run: () => setReplaying(r.game) } }),
+    (r: Item): SwipeActions => ({ end: { label: "Play again", name: `Play again: ${r.game.title}`, icon: AgainIcon, run: () => setReplaying(r.game) } }),
     [],
   );
   const tableSearch = useMemo(

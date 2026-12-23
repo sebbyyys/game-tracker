@@ -1,5 +1,5 @@
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { ChevronsDownUp, ChevronsUpDown, Plus, Trophy } from "lucide-react";
+import { ChevronsDownUp, ChevronsUpDown, Plus } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { formatPercent, isRare } from "@gt/core";
 import { AchievementDialog, today } from "../components/achievements/AchievementDialog.tsx";
@@ -24,6 +24,7 @@ import { useRunAction } from "../lib/actions.ts";
 import { useAchievements, useAchievementSummary, useGameIndex } from "../lib/queries.ts";
 import type { Achievement } from "../lib/types.ts";
 import { useGameDrawer } from "../router.tsx";
+import { AchievementsIcon } from "../components/icons/OwnIcon.tsx";
 import "../styles/backlog.css";
 import "../styles/achievements.css";
 
@@ -83,7 +84,7 @@ function OnePage({ tabs, gameId, picks, onSwitch }: { tabs: React.ReactNode; gam
             <Panel><Skeleton heights={[96, 40, 40, 40]} gap={8} /></Panel>
           ) : (
             <Panel>
-              <EmptyState icon={Trophy} title="No achievements yet" action={addBtn}>
+              <EmptyState icon={AchievementsIcon} title="No achievements yet" action={addBtn}>
                 Add the achievements you're chasing in a game, or let Steam sync them.
               </EmptyState>
             </Panel>
@@ -241,7 +242,7 @@ function AllGames({ tabs }: { tabs: React.ReactNode }) {
         <Panel><Skeleton heights={[46, 40, 40, 40]} gap={8} /></Panel>
       ) : all.length === 0 ? (
         <Panel>
-          <EmptyState icon={Trophy} title="No achievements yet" action={addBtn}>
+          <EmptyState icon={AchievementsIcon} title="No achievements yet" action={addBtn}>
             Add the achievements you're chasing in a game, and tick them off as you unlock them.
           </EmptyState>
         </Panel>

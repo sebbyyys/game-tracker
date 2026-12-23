@@ -1,4 +1,4 @@
-import { Clock, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { formatDuration, runLengthText } from "@gt/core";
 import { useAchievements, usePlaying, useSessions, useStats } from "../../../lib/queries.ts";
@@ -17,6 +17,7 @@ import { eveningFrom, heroFacts, usualEvening, verdict } from "./lampData.ts";
 import { useSynced } from "./synced.ts";
 import { Tonight } from "./Switch.tsx";
 import { NextGameLink } from "../../playing/NothingOn.tsx";
+import { TimeIcon } from "../../icons/OwnIcon.tsx";
 
 /** How bright a cover is on average, 0 to 1. */
 const lightness = (hex: string) => [1, 3, 5].reduce((sum, at, i) => sum + parseInt(hex.slice(at, at + 2), 16) * [0.2126, 0.7152, 0.0722][i]!, 0) / 255;
@@ -83,7 +84,7 @@ function Feature({ item, today, merged, children }: { item: PlayingItem; today: 
           {synced ? (
             <p className="ll-synced"><Icon icon={RefreshCw} size={15} /> Synced from Steam</p>
           ) : (
-            <button type="button" className="btn primary" onClick={() => setLogging(true)}><Icon icon={Clock} /> Log time</button>
+            <button type="button" className="btn primary" onClick={() => setLogging(true)}><Icon icon={TimeIcon} small /> Log time</button>
           )}
           <button type="button" className="btn" onClick={() => drawer.open(r.gameId)}>Open game</button>
         </div>

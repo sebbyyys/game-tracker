@@ -1,4 +1,4 @@
-import { Clock, RefreshCw, Trophy } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { formatDuration, formatPercent } from "@gt/core";
 import { actions, useRunAction } from "../../lib/actions.ts";
@@ -15,6 +15,7 @@ import { lastSession, nextAchievement, steamSynced } from "./leftOff.ts";
 import { agoWords } from "./rhythm.ts";
 import { useGameSwitch } from "./useGameSwitch.ts";
 import { NextGameLink } from "../playing/NothingOn.tsx";
+import { AchievementsIcon, TimeIcon } from "../icons/OwnIcon.tsx";
 import "../../styles/leftoff.css";
 
 const FAILED = "That didn't save. Check the message above and try again.";
@@ -69,7 +70,7 @@ export function LeftOffBody({ item, today, act = true }: { item: PlayingItem; to
           <h3>Next achievement</h3>
           {next === undefined ? <Skel h={40} /> : next.kind === "next" ? (
             <div className="lo-ach">
-              {next.a.hasIcon ? <AchIcon a={next.a} /> : <span className="lo-ico" aria-hidden="true"><Icon icon={Trophy} /></span>}
+              {next.a.hasIcon ? <AchIcon a={next.a} /> : <span className="lo-ico" aria-hidden="true"><Icon icon={AchievementsIcon} /></span>}
               <div>
                 <p><b>{next.a.name}</b></p>
                 <p className="lo-why">
@@ -90,7 +91,7 @@ export function LeftOffBody({ item, today, act = true }: { item: PlayingItem; to
             {synced ? (
               <p className="lo-synced"><Icon icon={RefreshCw} size={14} /> Synced from Steam</p>
             ) : (
-              <button type="button" className="btn primary" onClick={() => setLogging(true)}><Icon icon={Clock} /> Log time</button>
+              <button type="button" className="btn primary" onClick={() => setLogging(true)}><Icon icon={TimeIcon} small /> Log time</button>
             )}
           </div>
         ) : null}

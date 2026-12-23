@@ -1,4 +1,4 @@
-import { Clock, Pencil, Play, RefreshCw } from "lucide-react";
+import { Pencil, RefreshCw } from "lucide-react";
 import { useMemo, useState, type MouseEvent } from "react";
 import { formatDuration, pluralize, runLengthText } from "@gt/core";
 import { initials, pickArt } from "../../../lib/art.ts";
@@ -22,6 +22,7 @@ import { wideKind } from "../../wrapped/mood.ts";
 import { gameDays, paceLine } from "./lib.ts";
 import { Roll } from "./Roll.tsx";
 import { tintVar, useTint } from "./useTint.ts";
+import { StartIcon, TimeIcon } from "../../icons/OwnIcon.tsx";
 import "./parts.css";
 import "./screens.css";
 
@@ -113,9 +114,9 @@ function PlayScreen({ item, wide, pinned, sessions, today, showProgress, select 
         {synced ? (
           <p className="hh-play-synced"><Icon icon={RefreshCw} size={14} /> Synced from Steam</p>
         ) : (
-          <button type="button" className="btn primary" onClick={() => setLogging(true)}><Icon icon={Clock} /> Log time</button>
+          <button type="button" className="btn primary" onClick={() => setLogging(true)}><Icon icon={TimeIcon} small /> Log time</button>
         )}
-        {g.steamAppId ? <a className="btn" href={`steam://run/${g.steamAppId}`}><Icon icon={Play} /> Play on Steam</a> : null}
+        {g.steamAppId ? <a className="btn" href={`steam://run/${g.steamAppId}`}><Icon icon={StartIcon} small /> Play on Steam</a> : null}
         <button type="button" className="btn" onClick={() => edit(r.gameId, "play")}><Icon icon={Pencil} /> Edit</button>
         <button type="button" className="btn" onClick={() => drawer.open(r.gameId)}>Details</button>
         <button type="button" className="btn hh-play-more" aria-label={`More actions for ${r.title}`} aria-haspopup="menu" onClick={openMenu}><span className="kdots" aria-hidden="true" /></button>

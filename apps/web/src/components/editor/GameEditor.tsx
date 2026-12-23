@@ -1,4 +1,4 @@
-import { Award, Pencil } from "lucide-react";
+import { Pencil } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { actions, useRunAction } from "../../lib/actions.ts";
 import type { Playthrough, ViewGame } from "../../lib/types.ts";
@@ -13,6 +13,7 @@ import { CompletionFields } from "./CompletionSection.tsx";
 import { GameSection, gameValuesOf, type GameSave } from "./GameSection.tsx";
 import { PlayFields } from "./PlaySection.tsx";
 import type { EditorSection } from "./store.ts";
+import { AchievementsIcon } from "../icons/OwnIcon.tsx";
 import "../../styles/editor.css";
 
 const LABELS: Record<EditorSection, string> = { game: "Game", play: "Play", completion: "Completion", prices: "Prices", achievements: "Achievements", runs: "Runs" };
@@ -97,7 +98,7 @@ export function GameEditor({ d, section, nonce, onOpenAchievements }: { d: Drawe
             {d.achievements.length ? `${d.achievements.length} tracked for this game.` : "Nothing tracked for this game yet."} Achievements have their own tab, with the list, the progress and the sync.
           </p>
           <button type="button" className="btn" onClick={onOpenAchievements}>
-            <Icon icon={Award} />
+            <Icon icon={AchievementsIcon} small />
             Open achievements
           </button>
         </div>
