@@ -99,6 +99,7 @@ export interface ResetCounts {
   lookupItems: number;
   playthroughs: number;
   playSessions: number;
+  runNotes: number;
   suggestions: number;
   notifications: number;
   gamePrices: number;
@@ -120,6 +121,7 @@ export async function resetCounts(db: Db | Tx): Promise<ResetCounts> {
     lookupItems: await c(s.lookupItems),
     playthroughs: await c(s.playthroughs),
     playSessions: await c(s.playSessions),
+    runNotes: await c(s.runNotes),
     suggestions: await c(s.suggestions),
     notifications: await c(s.notifications),
     gamePrices: await c(s.gamePrices),
@@ -137,7 +139,7 @@ export async function resetAllData(db: Db, source: ActivitySource): Promise<Rese
   const s = schema;
   return db.transaction(async (tx) => {
     const counts = await resetCounts(tx);
-    for (const t of [s.pricePoints, s.gamePrices, s.playSessions, s.completions, s.achievements, s.suggestions, s.notifications, s.lookupItems, s.playthroughs, s.games, s.activity]) {
+    for (const t of [s.pricePoints, s.gamePrices, s.playSessions, s.runNotes, s.completions, s.achievements, s.suggestions, s.notifications, s.lookupItems, s.playthroughs, s.games, s.activity]) {
       await tx.delete(t);
     }
     await record(tx, { action: "data.reset", summary: "Started fresh: deleted all games and lookup items", undo: null, source });

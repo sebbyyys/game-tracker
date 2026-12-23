@@ -30,6 +30,7 @@ const RestoreCountsModel = z
     lookupItems: z.number().int(),
     gamePrices: z.number().int(),
     pricePoints: z.number().int(),
+    runNotes: z.number().int(),
   })
   .openapi("RestoreCounts");
 
@@ -48,6 +49,7 @@ const BackupFileModel = z
     lookupItems: Rows,
     gamePrices: Rows.optional().openapi({ description: "Wishlist prices (absent in older backups)." }),
     pricePoints: Rows.optional().openapi({ description: "Price history (absent in older backups)." }),
+    runNotes: Rows.optional().openapi({ description: "Run notes and Area history (absent in older backups)." }),
   })
   .openapi("BackupFile", { description: "Full export. Ids are kept; dates are yyyy-mm-dd, timestamps ISO strings." });
 
@@ -60,6 +62,7 @@ const ResetDeletedModel = z
     lookupItems: z.number().int(),
     playthroughs: z.number().int(),
     playSessions: z.number().int(),
+    runNotes: z.number().int(),
     suggestions: z.number().int(),
     notifications: z.number().int(),
     gamePrices: z.number().int(),
@@ -232,7 +235,7 @@ export function registerDataRoutes(app: OpenAPIHono<AppEnv>) {
       tags: [TAG],
       summary: "Download a full backup",
       description:
-        "Everything (games, playthroughs, sessions, completions, achievements, lookup items, settings) as one JSON file, " +
+        "Everything (games, playthroughs, sessions, run notes, completions, achievements, lookup items, settings) as one JSON file, " +
         "served as a download named `game-tracker-backup-YYYY-MM-DD.json`. Restore it with POST /api/restore.",
       responses: {
         200: json(BackupFileModel, "Backup file (sent as a download)"),
@@ -482,7 +485,7 @@ export function registerDataRoutes(app: OpenAPIHono<AppEnv>) {
       description:
         "Send `{ \"confirm\": \"DELETE\" }`. First writes a full backup to `DATA_DIR/backups/game-tracker-before-reset-YYYYMMDD-HHMMSS.json.gz` " +
         "and checks it; if that fails nothing is deleted (500). Then, in one transaction, deletes all games and everything attached to them " +
-        "(playthroughs, sessions, completions, achievements, wishlist prices, suggestions, notifications, lookup items) and the activity log. " +
+        "(playthroughs, sessions, run notes, completions, achievements, wishlist prices, suggestions, notifications, lookup items) and the activity log. " +
         "Settings and sign-in sessions stay. This can't be undone from the activity log; restore the backup file via POST /api/restore. " +
         "Download the file with GET /api/backups/{name}.",
       request: { body: { content: { "application/json": { schema: ResetBody } }, required: true } },
