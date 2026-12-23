@@ -3,17 +3,16 @@
 Ideas parked for later. Sizes: S (under an hour), M (a few hours), L (a day or more).
 
 ## Everyday use
-- Quick log from the phone home screen: PWA shortcuts such as "+30m to pinned game" and "Start session" (M)
 - Search that groups its results by kind with "View all", and suggests something when it is empty (S)
 - Setup checklist for a new install: import games, link Steam, set a goal (S)
 
 ## Insights
-- Wrapped per run: replays this year, longest run, most-shelved game, fastest vs HowLongToBeat (M)
+- Wrapped per run: replays this year, longest run, most-shelved game (M)
 - Wrapped against your own past years (M)
 - New releases or older games: how this year's play time splits by release year (S)
 - On this day: what you were playing or finished a year ago or more (S)
 - Usual range: the last 90 days against what is normal for you, as a band on the monthly charts (M)
-- Backlog age: how long games have waited, and which have waited longest; needs an "added" date (S)
+- Backlog age: how long games have waited, and which have waited longest. "Added on" dates can now come from Steam (S)
 - Genre spread: which genres you own, play and finish (S)
 
 ## Achievements
@@ -23,13 +22,13 @@ Ideas parked for later. Sizes: S (under an hour), M (a few hours), L (a day or m
 ## Runs
 - Activity patterns: favourite weekdays, and time of day for timed sessions (S)
 - Run vs run comparison: hours, days taken, score, achievements side by side; score and review history across runs (M)
-- Achievements earned in a run, the rarest one, and milestones such as "50% on day 6" (S)
+- Achievements earned in a run, the rarest one, and dated milestones (S)
 - Dated notes on the run timeline (journal) and "where you're up to" history (M)
 - Split or merge runs, with undo (M)
 - Share card: an image summing up a finished run (M)
 
 ## Completed
-- Score distribution and best-of lists per year and genre (S)
+- Best-of lists per year and genre (S)
 
 ## Wishlist
 - Calendar feed (ICS): wishlist launch days in your own calendar app, behind a private link (M)
@@ -41,25 +40,17 @@ Ideas parked for later. Sizes: S (under an hour), M (a few hours), L (a day or m
 - Critic score from IGDB beside your own (S)
 
 ## Look and feel
-- The cover grows into the drawer when a game is opened (M)
-- Now playing tinted by each game's own art (M)
+- Now playing tinted by each game's own art in Classic and Midnight; Lamplight and Handheld already do it (M)
 - One plain sentence at the top of the dashboard that sums up the week (S)
-- Settings: gather the sections into a few groups (M)
 - Counts beside each filter choice, and "Clear filters" on every empty result (S)
 - Undo messages that name the value they bring back (S)
 - Warmer off-white light mode, and a higher-contrast option (M)
 - One set of rules for motion: what moves, how far and how fast (S)
 
 ## Phone
-- Bottom-sheet quick actions: log time, end run, pin (M)
-- Swipe gestures on rows: shelve, complete. Must leave the screen edges to the phone's own back gesture, and offer undo (M)
-- Bigger tap areas for small links, checkboxes and dashboard titles (S)
-- 16px text in every input, so iOS does not zoom in on focus (S)
 - Calendar table: shorter dates, and game names that wrap (S)
 - Settings: keep long commands on one scrolling line (S)
-- Now playing: fit a card's controls in fewer rows (S)
 - Timer focus mode: one big clock with stop and note (M)
-- Log time while offline and send it once back online (L)
 
 ## Notifications and integrations
 - Discord status: "Playing X — run 2, 14h in" (M)
