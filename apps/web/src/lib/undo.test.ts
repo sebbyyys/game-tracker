@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cover, dismiss, hold, release, toast, undo, useToasts, type Toast } from "./undo.ts";
 
-const api = vi.hoisted(() => ({ undoActivity: vi.fn(async () => {}) }));
+type Undone = { result: { message?: string } };
+const api = vi.hoisted(() => ({ undoActivity: vi.fn(async (): Promise<{ result: { message?: string } }> => ({ result: {} })) }));
 vi.mock("./queries.ts", () => ({ undoActivity: api.undoActivity, queryClient: { invalidateQueries: async () => {} } }));
 // The store is read through a React hook; hand back its snapshot so the test needs no rendering.
 vi.mock("react", () => ({ useSyncExternalStore: (_: unknown, get: () => unknown) => get() }));
@@ -92,16 +93,31 @@ describe("toast timer", () => {
   });
 
   it("does not run out while the undo request is on its way", async () => {
-    let done = () => {};
-    api.undoActivity.mockImplementationOnce(() => new Promise<void>((r) => (done = r)));
+    let done = (_: Undone) => {};
+    api.undoActivity.mockImplementationOnce(() => new Promise<Undone>((r) => (done = r)));
     toast("a", { activityId: 3 });
     vi.advanceTimersByTime(6900);
     const pending = undo(shown()[0]!);
     vi.advanceTimersByTime(30_000);
     expect(messages()).toEqual(["a"]);
-    done();
+    done({ result: {} });
     await pending;
     expect(messages()).toEqual(["Undone."]);
+  });
+
+  it("says what is back, a little longer, when the server can name it", async () => {
+    api.undoActivity.mockResolvedValueOnce({ result: { message: "Undone. The priority of Hades is High again." } });
+    toast("a", { activityId: 4 });
+    await undo(shown()[0]!);
+    expect(shown()[0]).toMatchObject({ message: "Undone. The priority of Hades is High again.", undone: true, life: 4000, left: 4000 });
+  });
+
+  it("stays at Undone. when two changes are taken back at once", async () => {
+    api.undoActivity.mockResolvedValue({ result: { message: "Undone: Added 1h 00m to Hades" } });
+    toast("a", { activityId: 6, thenUndo: [5] });
+    await undo(shown()[0]!);
+    expect(messages()).toEqual(["Undone."]);
+    api.undoActivity.mockResolvedValue({ result: {} });
   });
 });
 

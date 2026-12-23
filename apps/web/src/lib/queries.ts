@@ -202,4 +202,4 @@ export function useApiMutation<TVars, TResult>(fn: (vars: TVars) => Promise<Muta
   });
 }
 
-export const undoActivity = (id: number) => api<Mutation<unknown>>(`/api/activity/${id}/undo`, { method: "POST" });
+export const undoActivity = (id: number) => api<Mutation<{ message?: string }>>(`/api/activity/${id}/undo`, { method: "POST" });

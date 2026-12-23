@@ -20,6 +20,7 @@ import {
   type GameRow,
   type PlaySession,
 } from "../db/mappers.ts";
+import { bulkEditSummary, editSummary } from "./edit-words.ts";
 import { getSettings } from "./settings.ts";
 import { NotFoundError, ValidationError } from "./errors.ts";
 
@@ -208,7 +209,7 @@ export async function updateGame(db: Db, id: number, patch: GamePatch, source: A
       [updated] = (await tx.update(games).set(changes).where(eq(games.id, id)).returning()) as [GameRow];
     }
     const art = Object.keys(changes).length > 0 && Object.keys(changes).every((k) => k === "coverFocus" || k === "bannerFocus");
-    const activityId = await record(tx, { action: "game.update", summary: art ? `Moved the picture focus of ${updated.title}` : `Edited ${updated.title}`, undo, source });
+    const activityId = await record(tx, { action: "game.update", summary: art ? `Moved the picture focus of ${updated.title}` : editSummary("games", updated.title, row, changes, `Edited ${updated.title}`), undo, source });
     return { result: toGame(updated), activityId };
   });
 }
@@ -300,13 +301,10 @@ export async function bulkUpdateGames(
       const [u] = await tx.update(games).set(changes).where(eq(games.id, row.id)).returning();
       result.push(toGame(u!));
     }
-    const parts = Object.keys(values);
-    if (add.length) parts.push(`added tag${add.length === 1 ? "" : "s"} ${add.join(", ")}`);
-    if (remove.length) parts.push(`removed tag${remove.length === 1 ? "" : "s"} ${remove.join(", ")}`);
-    const fields = parts.join("; ");
+    const whom = result.length === 1 ? result[0]!.title : `${unique.length} games`;
     const activityId = await record(tx, {
       action: "game.bulkUpdate",
-      summary: `Changed ${fields} on ${unique.length} ${unique.length === 1 ? "game" : "games"}`,
+      summary: bulkEditSummary(values, add, remove, whom),
       undo,
       source,
     });

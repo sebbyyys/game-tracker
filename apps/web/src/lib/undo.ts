@@ -38,6 +38,8 @@ const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 const TTL = 7000;
 const UNDONE_TTL = 2000;
+/** A sentence saying what is back takes longer to read than "Undone.". */
+const UNDONE_READ_TTL = 4000;
 /** After being held, a toast stays at least this long. */
 const MIN_AFTER_HOLD = 2000;
 const clocks = new Map<number, { since: number; timer?: ReturnType<typeof setTimeout>; holds: Set<Hold> }>();
@@ -117,8 +119,12 @@ export async function undo(t: Toast) {
   if (!t.activityId) return;
   hold(t.id, "undo"); // the message must not run out while the request is on its way
   try {
-    for (const id of [t.activityId, ...(t.thenUndo ?? [])]) await undoActivity(id);
-    patch(t.id, { message: "Undone.", undone: true, activityId: undefined, action: undefined, life: UNDONE_TTL, left: UNDONE_TTL });
+    let back: string | undefined;
+    for (const id of [t.activityId, ...(t.thenUndo ?? [])]) back = (await undoActivity(id)).result?.message;
+    // Two changes at once (start, then log) have no single thing to name.
+    const message = (!t.thenUndo?.length && back) || "Undone.";
+    const life = message === "Undone." ? UNDONE_TTL : UNDONE_READ_TTL;
+    patch(t.id, { message, undone: true, activityId: undefined, action: undefined, life, left: life });
     await queryClient.invalidateQueries({ queryKey: ["data"] });
     release(t.id, "undo");
   } catch (e) {

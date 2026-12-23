@@ -27,7 +27,12 @@ const ActivityPage = z
   .openapi("ActivityPage");
 
 const UndoResultModel = z
-  .object({ undoneActivityId: z.number().int(), action: z.string(), summary: z.string() })
+  .object({
+    undoneActivityId: z.number().int(),
+    action: z.string(),
+    summary: z.string(),
+    message: z.string().optional().openapi({ description: 'What is back, for a toast: "Undone. The priority of Hades is High again."' }),
+  })
   .openapi("UndoResult");
 
 const Filters = z.object({
