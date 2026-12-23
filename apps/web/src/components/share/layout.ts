@@ -57,32 +57,34 @@ export function mostlyWide(pictures: readonly ({ naturalWidth: number; naturalHe
 /**
  * Where each of `count` covers goes inside `area`. Of the column counts that suit this many games, the one that fills the
  * most room with the fewest holes wins; tiles keep a cover-like (or header-like) shape, the block is centred, and so is
- * a short last row.
+ * a short last row. Wide tiles are few to a row, so there the gaps are shared out (13 games: 3, 3, 3, 2, 2) rather than
+ * leaving one tile alone at the end.
  */
 export function wallLayout(count: number, area: Rect, shape: TileShape = "auto", gap = WALL_GAP): Rect[] {
   const n = Math.min(Math.max(0, count), WALL_MAX);
   if (n === 0) return [];
   let best: { score: number; cols: number; rows: number; w: number; h: number } | null = null;
   const { min, max, columns } = TILES[shape];
-  for (const cols of columns(n)) {
-    const rows = Math.ceil(n / cols);
+  const shared = shape === "wide";
+  for (const choice of columns(n)) {
+    const rows = Math.ceil(n / choice);
+    const cols = shared ? Math.ceil(n / rows) : choice;
     let w = (area.w - gap * (cols - 1)) / cols;
     let h = (area.h - gap * (rows - 1)) / rows;
     if (w / h < min) h = w / min;
     else if (w / h > max) w = h * max;
     const holes = cols * rows - n;
     // A last row less than half full looks broken: only when nothing else is on offer.
-    const score = (n * w * h) / (area.w * area.h) - 0.35 * (holes / cols) - (holes * 2 > cols ? 0.5 : 0);
+    const score = (n * w * h) / (area.w * area.h) - (shared ? 0 : 0.35 * (holes / cols) + (holes * 2 > cols ? 0.5 : 0));
     if (!best || score > best.score) best = { score, cols, rows, w, h };
   }
   const { cols, rows, w, h } = best!;
   const top = area.y + (area.h - (rows * h + (rows - 1) * gap)) / 2;
-  return Array.from({ length: n }, (_, i) => {
-    const row = Math.floor(i / cols);
-    const inRow = Math.min(cols, n - row * cols);
+  return Array.from({ length: rows }, (_, row) => {
+    const inRow = shared ? Math.floor(n / rows) + (row < n % rows ? 1 : 0) : Math.min(cols, n - row * cols);
     const left = area.x + (area.w - (inRow * w + (inRow - 1) * gap)) / 2;
-    return { x: left + (i % cols) * (w + gap), y: top + row * (h + gap), w, h };
-  });
+    return Array.from({ length: inRow }, (_, i) => ({ x: left + i * (w + gap), y: top + row * (h + gap), w, h }));
+  }).flat();
 }
 
 /**

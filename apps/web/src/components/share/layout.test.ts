@@ -90,3 +90,9 @@ it("crops as object-fit cover does, at the saved point and zoom", () => {
   expect(cropRect(100, 100, box, { x: 50, y: 50, zoom: 2, fit: "fill" })).toEqual({ x: -50, y: -50, w: 200, h: 200 });
   expect(containRect(200, 100, box)).toEqual({ x: 0, y: 25, w: 100, h: 50 });
 });
+
+it("shares the gaps between the rows of wide tiles", () => {
+  const rects = wallLayout(13, wallFrame("post", 180), "wide");
+  const rows = [...new Set(rects.map((r) => r.y))].map((y) => rects.filter((r) => r.y === y).length);
+  expect(rows).toEqual([3, 3, 3, 2, 2]);
+});
