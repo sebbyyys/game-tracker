@@ -1,10 +1,11 @@
 /**
  * Keeps the tracker current from Steam: play time (hourly, first run ~3 minutes after start) and the wishlist (when 3 hours have passed since its last run).
+ * Play time can also be synced for one game. Both ways read Steam and write inside one queue, so they never overlap.
  * Needs STEAM_API_KEY, STEAM_ID and ENRICH on; main.ts only creates it then. Keys never appear in status or errors.
  */
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
-import { games } from "../db/schema.ts";
+import { completions, games } from "../db/schema.ts";
 import type { FetchLike } from "../enrich/sources.ts";
 import { SteamApi, SteamError, SteamUnavailableError } from "../import/steam.ts";
 import { getSettings } from "../services/settings.ts";
@@ -15,6 +16,15 @@ export const SYNC_INTERVAL_MS = 3600_000;
 /** The wishlist is read at most this often by the timer (a manual run always reads it). */
 export const WISHLIST_INTERVAL_MS = 3 * 3600_000;
 const FIRST_RUN_DELAY_MS = 3 * 60_000;
+
+/** What a one-game play time sync did. */
+export interface GamePlaytime {
+  state: "added" | "started" | "suggested" | "finished" | "unchanged" | "off" | "other-source" | "not-in-library" | "failed";
+  addedMin: number;
+  /** Why it failed; never contains the API key. */
+  message: string | null;
+  activityId: number | null;
+}
 
 export interface SteamSyncStatus {
   configured: boolean;
@@ -35,6 +45,7 @@ export class SteamSync {
   private wishlist: WishlistClient;
   private steamId: string | null = null;
   private running: Promise<SteamSyncStatus> | null = null;
+  private queue: Promise<unknown> = Promise.resolve();
   private state: SteamSyncStatus = { configured: true, playtime: { lastRunAt: null, lastError: null }, wishlist: { lastRunAt: null, lastError: null, added: 0 } };
   private timers: { first?: NodeJS.Timeout; every?: NodeJS.Timeout } = {};
 
@@ -61,6 +72,37 @@ export class SteamSync {
     return msg.split(this.cfg.apiKey).join("***");
   }
 
+  /**
+   * One read of Steam play time and its write at a time. A run that read earlier and wrote later would lower the cached
+   * minutes, and the next run would count that time a second time.
+   */
+  private inTurn<T>(job: () => Promise<T>): Promise<T> {
+    const next = this.queue.then(job);
+    this.queue = next.catch(() => {});
+    return next;
+  }
+
+  private async readOwned() {
+    const steamId = (this.steamId ??= await this.api.resolveSteamId(this.cfg.steamId));
+    return this.api.ownedGames(steamId, this.cfg.timeZone);
+  }
+
+  /** Play time for one game now. Waits for a sync that is running, and later syncs wait for this one. */
+  async syncGame(gameId: number, source = "system"): Promise<GamePlaytime> {
+    // Noted before waiting: a completion made after this means the game was finished while being synced.
+    const [last] = await this.db.select({ id: sql<number>`coalesce(max(${completions.id}), 0)::int` }).from(completions).where(eq(completions.gameId, gameId));
+    return this.inTurn(async () => {
+      try {
+        const owned = await this.readOwned();
+        const r = await syncPlaytime(this.db, owned, { timeZone: this.cfg.timeZone, now: this.now(), source, only: { gameId, completionsBefore: last!.id } });
+        const state = !r.games ? "not-in-library" : (r.note ?? (r.started ? "started" : r.sessions ? "added" : r.suggested ? "suggested" : "unchanged"));
+        return { state, addedMin: r.addedMin, message: null, activityId: r.activityId };
+      } catch (e) {
+        return { state: "failed" as const, addedMin: 0, message: this.safe(e), activityId: null };
+      }
+    });
+  }
+
   async status(): Promise<SteamSyncStatus> {
     if (!this.state.playtime.lastRunAt) {
       const [r] = await this.db.select({ at: sql<Date | null>`max(${games.steamPlaytimeSyncedAt})` }).from(games);
@@ -79,22 +121,18 @@ export class SteamSync {
 
   private async runOnce(source: string, throttleWishlist: boolean): Promise<SteamSyncStatus> {
     const now = this.now();
-    let steamId: string | null = null;
-    let owned: Awaited<ReturnType<SteamApi["ownedGames"]>> | null = null;
-    try {
-      steamId = this.steamId ??= await this.api.resolveSteamId(this.cfg.steamId);
-      owned = await this.api.ownedGames(steamId, this.cfg.timeZone);
-    } catch (e) {
-      this.state.playtime = { lastRunAt: this.state.playtime.lastRunAt, lastError: this.safe(e) };
-    }
-    if (owned) {
+    await this.inTurn(async () => {
+      const at = this.now();
       try {
-        await syncPlaytime(this.db, owned, { timeZone: this.cfg.timeZone, now, source });
-        this.state.playtime = { lastRunAt: now.toISOString(), lastError: null };
+        const owned = await this.readOwned();
+        await syncPlaytime(this.db, owned, { timeZone: this.cfg.timeZone, now: at, source });
+        this.state.playtime = { lastRunAt: at.toISOString(), lastError: null };
       } catch (e) {
         this.state.playtime = { lastRunAt: this.state.playtime.lastRunAt, lastError: this.safe(e) };
       }
-    }
+    });
+    // The wishlist needs the Steam id too; without one (it could not be looked up) there is nothing to read.
+    const steamId = this.steamId;
 
     let wishlistMode: "ask" | "auto" | "off" = "ask";
     try {

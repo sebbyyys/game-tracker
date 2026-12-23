@@ -15,7 +15,7 @@ import { bulkDeleteAchievements, importAchievementList, createAchievement, delet
 
 const TAG = "Achievements";
 
-const SyncResultModel = z
+export const SyncResultModel = z
   .object({
     gameId: z.number().int(),
     title: z.string(),
@@ -53,11 +53,11 @@ const SyncStatusModel = z
   })
   .openapi("AchievementSyncStatus");
 
-const OFF = "Steam achievement sync isn't set up. Add STEAM_API_KEY and STEAM_ID to the server's .env and restart.";
-const ENRICH_OFF = "Steam achievement sync is off because ENRICH=off keeps the server from contacting Steam.";
+export const OFF = "Steam achievement sync isn't set up. Add STEAM_API_KEY and STEAM_ID to the server's .env and restart.";
+export const ENRICH_OFF = "Steam achievement sync is off because ENRICH=off keeps the server from contacting Steam.";
 
 /** The sync main.ts started, or one built from the environment (tests, no scheduler). Null when Steam isn't configured. */
-function syncOf(deps: AppDeps): AchievementSync | null {
+export function syncOf(deps: AppDeps): AchievementSync | null {
   const found = syncFor(deps.db);
   if (found) return found;
   const { STEAM_API_KEY, STEAM_ID, TZ, ENRICH } = deps.env;

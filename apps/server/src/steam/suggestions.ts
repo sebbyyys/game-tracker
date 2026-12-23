@@ -81,6 +81,8 @@ export async function acceptSuggestion(
     .innerJoin(games, eq(games.id, suggestions.gameId))
     .where(and(eq(suggestions.id, id), isNull(games.deletedAt)));
   if (!row) throw new NotFoundError("That suggestion doesn't exist.");
+  // Finishing the game already answers "Mark complete?", so saying so again is fine.
+  if (row.s.kind === "mark_complete" && row.s.resolution === "accepted") return { result: { id }, activityId: null };
   if (row.s.resolvedAt) throw new ConflictError("That suggestion was already dealt with.");
   const resolve = async () => {
     const [done] = await db.update(suggestions).set({ resolvedAt: new Date(), resolution: "accepted" }).where(and(eq(suggestions.id, id), isNull(suggestions.resolvedAt))).returning({ id: suggestions.id });
