@@ -1,4 +1,5 @@
 import { addDays } from "../dates.ts";
+import { formatDuration } from "../durations.ts";
 
 /** Monday of the week that holds `iso` (weeks run Monday to Sunday). */
 export function weekStartOf(iso: string): string {
@@ -61,4 +62,53 @@ export function weekSummary(
     .filter((a): a is typeof a & { unlockedOn: string } => !!a.unlockedOn && a.unlockedOn >= weekStart && a.unlockedOn <= today)
     .sort((a, b) => (a.unlockedOn < b.unlockedOn ? 1 : a.unlockedOn > b.unlockedOn ? -1 : (b.id ?? 0) - (a.id ?? 0)));
   return { weekStart, prevStart, thisMin, lastMin, lastToDateMin, deltaMin: thisMin - lastToDateMin, sessions: count, days: days.size, unlockCount: unlocks.length, unlocks: unlocks.slice(0, 3) };
+}
+
+/** The dashboard's one-line summary of the week: plain text with the games it names as parts of their own. */
+export type WeekPart = string | { id: number; title: string };
+
+/**
+ * "You've played 5h 20m over 3 days this week, mostly X, and finished Y." Null when there is nothing to say about this
+ * week or the last one. It never compares the weeks (the This week strip does) and never mentions goals or game length.
+ */
+export function weekSentence(
+  sessions: readonly { gameId: number; title: string; playedOn: string; minutes: number }[],
+  finishes: readonly { gameId: number; title: string; completedOn: string }[],
+  today: string,
+): WeekPart[] | null {
+  const w = weekSummary(sessions, [], today);
+
+  /** "mostly X" (the game with the most time) or, with only one game, "all of it X". */
+  const mostly = (from: string, to: string): WeekPart[] => {
+    const by = new Map<number, { id: number; title: string; min: number; last: string }>();
+    for (const s of sessions) {
+      if (!(s.minutes > 0) || s.playedOn < from || s.playedOn > to) continue;
+      const g = by.get(s.gameId) ?? { id: s.gameId, title: s.title, min: 0, last: s.playedOn };
+      g.min += s.minutes;
+      if (s.playedOn > g.last) g.last = s.playedOn;
+      by.set(s.gameId, g);
+    }
+    const [top] = [...by.values()].sort((a, b) => b.min - a.min || b.last.localeCompare(a.last) || a.id - b.id);
+    return [by.size > 1 ? "mostly " : "all of it ", { id: top!.id, title: top!.title }];
+  };
+
+  const done = new Map<number, { id: number; title: string }>();
+  for (const f of [...finishes].sort((a, b) => a.completedOn.localeCompare(b.completedOn) || a.gameId - b.gameId))
+    if (f.completedOn >= w.weekStart && f.completedOn <= today) done.set(f.gameId, { id: f.gameId, title: f.title });
+  const games = [...done.values()];
+  const finished: WeekPart[] = games.length > 2 ? [`${games.length} games`] : games.length === 2 ? [games[0]!, " and ", games[1]!] : games;
+
+  if (w.thisMin > 0) {
+    const days = w.days > 1 ? ` over ${w.days} days` : "";
+    return [
+      `You've played ${formatDuration(w.thisMin)}${days} this week, `,
+      ...mostly(w.weekStart, today),
+      ...(finished.length ? [", and finished ", ...finished] : []),
+      ".",
+    ];
+  }
+  if (finished.length) return ["You finished ", ...finished, " this week."];
+  if (w.lastMin > 0)
+    return [`Nothing logged yet this week. Last week you played ${formatDuration(w.lastMin)}, `, ...mostly(w.prevStart, addDays(w.weekStart, -1)), "."];
+  return null;
 }
