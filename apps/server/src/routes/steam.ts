@@ -58,7 +58,7 @@ const ApplyBody = z
 const SyncStatusModel = z
   .object({
     configured: z.boolean(),
-    playtime: z.object({ lastRunAt: z.string().nullable(), lastError: z.string().nullable() }),
+    playtime: z.object({ lastRunAt: z.string().nullable(), lastError: z.string().nullable(), addedMin: z.number().int().optional().openapi({ description: "Minutes the last run added to games." }) }),
     wishlist: z.object({ lastRunAt: z.string().nullable(), lastError: z.string().nullable(), added: z.number().int() }),
   })
   .openapi("SteamSyncStatus");

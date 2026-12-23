@@ -28,7 +28,7 @@ export interface GamePlaytime {
 
 export interface SteamSyncStatus {
   configured: boolean;
-  playtime: { lastRunAt: string | null; lastError: string | null };
+  playtime: { lastRunAt: string | null; lastError: string | null; addedMin?: number };
   wishlist: { lastRunAt: string | null; lastError: string | null; added: number };
 }
 
@@ -125,8 +125,8 @@ export class SteamSync {
       const at = this.now();
       try {
         const owned = await this.readOwned();
-        await syncPlaytime(this.db, owned, { timeZone: this.cfg.timeZone, now: at, source });
-        this.state.playtime = { lastRunAt: at.toISOString(), lastError: null };
+        const { addedMin } = await syncPlaytime(this.db, owned, { timeZone: this.cfg.timeZone, now: at, source });
+        this.state.playtime = { lastRunAt: at.toISOString(), lastError: null, addedMin };
       } catch (e) {
         this.state.playtime = { lastRunAt: this.state.playtime.lastRunAt, lastError: this.safe(e) };
       }

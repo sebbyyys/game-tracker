@@ -47,23 +47,30 @@ export interface GameSyncDeps {
   detailsWaitMs?: number;
 }
 
-async function syncDetails(db: Db, gameId: number, source: ActivitySource, waitMs: number): Promise<GameDetailsPart & { activityId: number | null }> {
+/**
+ * Start filling the game's empty details. It runs beside the other parts; what comes back waits for it a moment at most.
+ */
+function startDetails(db: Db, gameId: number, source: ActivitySource): (waitMs: number) => Promise<GameDetailsPart & { activityId: number | null }> {
   const none = { filled: [], message: null, activityId: null };
   const filler = detailsFor(db);
-  if (!filler?.enabled) return { state: "off", ...none };
+  if (!filler?.enabled) return async () => ({ state: "off", ...none });
   const job = filler.fillOne(gameId, source).then(
     (r) => ({ state: r.filled.length ? ("filled" as const) : ("unchanged" as const), filled: r.filled, message: null, activityId: r.activityId }),
     (e) => ({ ...none, state: "failed" as const, message: e instanceof DetailsBusyError ? e.message : "Couldn't look up the game's details." }),
   );
-  let timer: NodeJS.Timeout | undefined;
-  const late = new Promise<GameDetailsPart & { activityId: null }>((done) => {
-    timer = setTimeout(() => done({ state: "working", ...none }), waitMs);
-  });
-  return Promise.race([job, late]).finally(() => clearTimeout(timer));
+  return (waitMs) => {
+    let timer: NodeJS.Timeout | undefined;
+    const late = new Promise<GameDetailsPart & { activityId: null }>((done) => {
+      timer = setTimeout(() => done({ state: "working", ...none }), waitMs);
+    });
+    return Promise.race([job, late]).finally(() => clearTimeout(timer));
+  };
 }
 
 async function syncAll(deps: GameSyncDeps, game: { id: number; title: string }, source: ActivitySource): Promise<SteamGameSync> {
   const { db } = deps;
+  // Started first, so it is normally done, and in the activity log, before the game can be marked complete.
+  const detailsWithin = startDetails(db, game.id, source);
   // Play time first: the achievement sync may suggest completing the game, with the hours played.
   const play = await deps.playtime.syncGame(game.id, source);
   let achievements: GameSyncResult | null = null;
@@ -78,7 +85,7 @@ async function syncAll(deps: GameSyncDeps, game: { id: number; title: string }, 
     const known = e instanceof SteamError || e instanceof ConflictError || e instanceof NotFoundError;
     achievementsMessage = known ? e.message : "Couldn't sync achievements from Steam.";
   }
-  const { activityId: detailsActivity, ...details } = await syncDetails(db, game.id, source, deps.detailsWaitMs ?? DETAILS_WAIT_MS);
+  const { activityId: detailsActivity, ...details } = await detailsWithin(deps.detailsWaitMs ?? DETAILS_WAIT_MS);
   // Linux ratings are cached facts, not part of the answer.
   const compat = compatFor(db);
   if (compat?.enabled) void compat.checkOne(game.id).catch(() => {});
