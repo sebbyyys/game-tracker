@@ -1,4 +1,4 @@
-"""Tests for apps/web/public/gt-launchers.py: made-up Heroic and Lutris files and a fake local server.
+"""Tests for apps/web/public/gt-launchers.py: made-up Heroic, Lutris and Prism Launcher files and a fake local server.
 
 Run with: python3 -m unittest discover -s apps/server/test -p "gt_launchers_test.py"
 """
@@ -10,6 +10,7 @@ import csv
 import datetime as dt
 import json
 import os
+import shutil
 import sqlite3
 import stat
 import subprocess
@@ -30,6 +31,7 @@ class Fake:
     def __init__(self):
         self.requests: list = []
         self.script: list = []
+        self.old = False  # a Game Tracker from before totals took over from start and stop
         fake = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -40,7 +42,8 @@ class Fake:
                 length = int(self.headers.get("content-length") or 0)
                 body = json.loads(self.rfile.read(length) or b"null")
                 fake.requests.append({"method": self.command, "path": self.path, "headers": {k.lower(): v for k, v in self.headers.items()}, "body": body})
-                status, headers, reply = fake.script.pop(0) if fake.script else (200, {}, {"linked": False, "addedMin": 0, "outcome": "kept", "activityId": None})
+                usual = {"sources": [], **({} if fake.old else {"totalsOverEvents": True})} if self.command == "GET" else {"linked": False, "addedMin": 0, "outcome": "kept", "activityId": None}
+                status, headers, reply = fake.script.pop(0) if fake.script else (200, {}, usual)
                 data = reply.encode() if isinstance(reply, str) else json.dumps(reply).encode()
                 self.send_response(status)
                 for k, v in headers.items():
@@ -163,7 +166,7 @@ class Reading(Base):
     def test_nothing_installed_is_not_an_error(self):
         done = self.run_script("sync")
         self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertIn("No Heroic or Lutris games found", done.stdout)
+        self.assertIn("No Prism, Heroic or Lutris games found", done.stdout)
         self.assertEqual(self.fake.requests, [])
 
     def test_the_lutris_database_is_left_as_it_was(self):
@@ -373,6 +376,290 @@ class SettingUp(Base):
         self.assertFalse(copy.exists())
         self.assertIn("--user disable --now game-tracker-launchers.timer", log.read_text())
         self.assertIn("no timer", self.run_script("remove-timer", env=env).stdout)
+
+
+def unix(**delta) -> int:
+    return int((dt.datetime.now(dt.timezone.utc) - dt.timedelta(**delta)).timestamp())
+
+
+class PrismBase(Base):
+    def setUp(self):
+        super().setUp()
+        self.prism = self.home / ".local/share/PrismLauncher"
+
+    def instance(self, folder: str, name: str | None = None, total=0, session=0, launch=0, root=None, more="", version="1.3"):
+        """An instance.cfg as Prism writes it. total and session are seconds, launch is unix seconds (written as ms)."""
+        lines = ["[General]", f"ConfigVersion={version}", "InstanceType=OneSix"] if version else ["InstanceType=OneSix"]
+        if name is not None:
+            lines.append(f"name={name}")
+        if total:
+            lines += [f"totalTimePlayed={total}", f"lastTimePlayed={session}"]
+        if launch:
+            lines.append(f"lastLaunchTime={launch * 1000}")
+        self.write((root or self.prism / "instances") / folder / "instance.cfg", "\n".join([*lines, more, ""]))
+
+    def remove(self, folder: str):
+        shutil.rmtree(self.prism / "instances" / folder)
+
+    def prism_settings(self, *lines, folder=None):
+        self.write((folder or self.prism) / "prismlauncher.cfg", "\n".join(["[General]", "ConfigVersion=1.3", *lines, ""]))
+
+    def sync(self) -> dict:
+        """Run a sync and give back what was sent, by key."""
+        self.fake.requests.clear()
+        done = self.run_script("sync")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        return {b["key"]: b for b in self.fake.bodies()}
+
+    def look_was(self, **delta):
+        """Pretend the last look, and everything remembered about each instance, is this old."""
+        state = self.state()
+        state["since"] = state["prism"]["scanned"] = ago(**delta)
+        for record in state["prism"]["instances"].values():
+            record["seen"] = ago(**delta)
+        self.write(self.home / ".local/state/game-tracker/launchers-state.json", state)
+
+    def minutes(self, sent: dict) -> dict:
+        return {k: (b["totalMin"], b.get("baselineMin")) for k, b in sent.items()}
+
+
+class PrismTime(PrismBase):
+    def setUp(self):
+        super().setUp()
+        self.old_launch = unix(days=40)
+        self.instance("vanilla", "Made Up Vanilla", total=36000, session=1800, launch=self.old_launch)
+        self.instance("unplayed", "Made Up Unplayed")
+
+    def test_the_first_sync_only_notes_old_hours_and_later_play_is_sent(self):
+        sent = self.sync()
+        end = dt.datetime.fromtimestamp(self.old_launch + 1800, dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        self.assertEqual(sent, {"Made Up Vanilla": {"source": "Prism", "kind": "prism", "key": "Made Up Vanilla", "name": "Made Up Vanilla", "totalMin": 600, "at": end}})
+        self.assertEqual(self.sync(), {})
+        self.look_was(hours=3)
+        launch = unix(hours=2)
+        self.instance("vanilla", "Made Up Vanilla", total=36000 + 3600, session=3600, launch=launch)
+        sent = self.sync()
+        self.assertEqual(self.minutes(sent), {"Made Up Vanilla": (660, None)})
+        self.assertEqual(sent["Made Up Vanilla"]["at"], dt.datetime.fromtimestamp(launch + 3600, dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
+
+    def test_prism_new_to_an_existing_install_adds_no_old_hours(self):
+        shutil.rmtree(self.prism)
+        self.lutris_games([{"name": "Made Up Lutris", "slug": "m", "playtime": 1}])
+        self.sync()
+        state = self.state()
+        state["since"] = ago(days=90)
+        self.write(self.home / ".local/state/game-tracker/launchers-state.json", state)
+        self.instance("vanilla", "Made Up Vanilla", total=36000, session=1800, launch=unix(hours=1))
+        dry = self.run_script("sync", "--dry-run")
+        self.assertIn("Prism Launcher is new here", dry.stdout)
+        self.assertEqual(self.minutes(self.sync()), {"Made Up Vanilla": (600, None)})
+        self.assertNotIn("is new here", self.run_script("sync", "--dry-run").stdout)
+
+    def test_a_new_instance_counts_from_zero(self):
+        self.sync()
+        self.look_was(hours=5)
+        self.instance("fresh", "Made Up Fresh", total=3600, session=3600, launch=unix(hours=2))  # made and played since the last look
+        self.instance("later", "Made Up Later")
+        self.assertEqual(self.minutes(self.sync()), {"Made Up Fresh": (60, 0)})
+        self.instance("later", "Made Up Later", total=120, session=120, launch=unix(seconds=130))
+        self.assertEqual(self.minutes(self.sync()), {"Made Up Later": (2, 0)})
+
+    def test_an_instance_brought_in_with_hours_adds_none_of_them(self):
+        self.sync()
+        self.look_was(days=2)
+        self.instance("old-launch", "Made Up Imported", total=3600, session=600, launch=unix(days=300))
+        self.instance("too-much", "Made Up Moved Over", total=500 * 3600, session=600, launch=unix(hours=1))
+        self.assertEqual(self.minutes(self.sync()), {"Made Up Imported": (60, None), "Made Up Moved Over": (30000, None)})
+
+    def test_a_copy_with_its_play_time_is_not_counted_again(self):
+        self.sync()
+        self.instance("vanilla (2)", "Made Up Copy", total=36000, session=1800, launch=self.old_launch)
+        self.instance("vanilla (3)", "Made Up Vanilla", total=36000, session=1800, launch=self.old_launch)
+        self.assertEqual(self.minutes(self.sync()), {"Made Up Copy": (600, None)})  # and the same name adds nothing
+
+    def test_a_renamed_instance_carries_on_from_where_it_was(self):
+        self.sync()
+        self.look_was(hours=3)
+        self.instance("vanilla", "Made Up Renamed", total=36000 + 1800, session=1800, launch=unix(hours=1))
+        self.assertEqual(self.minutes(self.sync()), {"Made Up Renamed": (630, 600)})
+        # And back again: the old name only gets what is new.
+        self.instance("vanilla", "Made Up Vanilla", total=36000 + 2400, session=600, launch=unix(seconds=700))
+        self.assertEqual(self.minutes(self.sync()), {"Made Up Vanilla": (610, None)})
+
+    def test_a_renamed_folder_is_still_the_same_instance(self):
+        self.instance("packed", "Made Up Pack", total=7200, session=600, launch=unix(days=9), more="uuid=abc123")
+        self.sync()
+        self.look_was(hours=3)
+        self.remove("vanilla")
+        self.instance("Renamed Vanilla", "Renamed Vanilla", total=36000, session=1800, launch=self.old_launch)  # no uuid: same figures
+        self.remove("packed")
+        self.instance("Renamed Pack", "Renamed Pack", total=7200 + 1200, session=1200, launch=unix(hours=1), more="uuid=abc123")
+        self.assertEqual(self.minutes(self.sync()), {"Renamed Pack": (140, 120), "Renamed Vanilla": (600, None)})
+
+    def test_a_reset_or_replaced_instance_adds_nothing_twice(self):
+        self.instance("packed", "Made Up Pack", total=7200, session=600, launch=unix(days=9), more="uuid=one")
+        self.sync()
+        self.look_was(hours=2)
+        self.instance("vanilla", "Made Up Vanilla", launch=self.old_launch)  # "Reset playtime"
+        self.instance("packed", "Made Up Pack", total=72000, session=600, launch=unix(hours=1), more="uuid=two")  # another one under the same folder name
+        self.assertEqual(self.sync(), {})
+        self.look_was(hours=2)
+        self.instance("vanilla", "Made Up Vanilla", total=900, session=900, launch=unix(hours=1))
+        self.assertEqual(self.minutes(self.sync()), {"Made Up Vanilla": (615, None)})
+
+    def test_an_old_copy_put_back_and_then_undone_is_not_play(self):
+        newer, older = unix(days=2), unix(days=20)
+        self.instance("vanilla", "Made Up Vanilla", total=36000, session=1800, launch=newer)
+        self.sync()
+        self.instance("vanilla", "Made Up Vanilla", total=18000, session=1800, launch=older)
+        self.assertEqual(self.sync(), {})
+        self.instance("vanilla", "Made Up Vanilla", total=36000, session=1800, launch=newer)
+        self.assertEqual(self.sync(), {})
+
+    def test_more_hours_than_there_has_been_time_for_are_not_play(self):
+        self.instance("vanilla", "Made Up Vanilla", total=36000, session=1800, launch=unix(hours=5))
+        self.sync()
+        self.instance("vanilla", "Made Up Vanilla", total=360000, session=1800, launch=unix(hours=4))  # a restored or swapped folder
+        self.assertEqual(self.sync(), {})
+
+    def test_a_deleted_instance_and_a_new_one_with_its_name(self):
+        self.sync()
+        self.remove("vanilla")
+        self.assertEqual(self.sync(), {})
+        self.look_was(hours=3)
+        self.instance("vanilla2", "Made Up Vanilla", total=600, session=600, launch=unix(hours=1))
+        self.assertEqual(self.minutes(self.sync()), {"Made Up Vanilla": (610, None)})
+
+    def test_instances_sharing_a_name_add_up(self):
+        self.instance("other", "Made Up Vanilla", total=600, session=600, launch=unix(days=2))
+        self.assertEqual(self.minutes(self.sync()), {"Made Up Vanilla": (610, None)})
+
+    def test_a_drive_that_is_away_changes_nothing(self):
+        away = self.home / "drive/instances"
+        self.prism_settings(f"InstanceDir={away}")
+        self.instance("there", "Made Up There", total=600, session=600, launch=unix(days=2), root=away)
+        self.assertEqual(list(self.sync()), ["Made Up There"])
+        away.rename(self.home / "unplugged")
+        self.assertEqual(self.sync(), {})
+        (self.home / "unplugged").rename(away)
+        self.assertEqual(self.sync(), {})
+
+    def test_an_older_server_gets_no_prism_time_but_the_rest_still_goes(self):
+        self.lutris_games([{"name": "Made Up Lutris", "slug": "m", "playtime": 1}])
+        self.fake.old = True
+        done = self.run_script("sync")
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("Update Game Tracker", done.stderr)
+        self.assertEqual(done.stderr.count("wasn't sent"), 1)
+        self.assertEqual([b["source"] for b in self.fake.bodies()], ["Lutris"])
+        self.fake.old = False
+        self.assertEqual(self.minutes(self.sync()), {"Made Up Vanilla": (600, None)})
+
+
+class PrismFiles(PrismBase):
+    def test_names_as_prism_writes_them(self):
+        names = {
+            "quoted": ('"Made Up, Pack; v=2"', "Made Up, Pack; v=2"),
+            "escaped": ('Say \\"hi\\" \\\\ there', 'Say "hi" \\ there'),
+            "utf8": ("Caf\u00e9 \u2603", "Caf\u00e9 \u2603"),
+            "hex": ("Caf\\xe9 \\xd83d\\xde00", "Caf\u00e9 \U0001F600"),
+            "at": ("@@home", "@home"),
+            "spaces": ('"  Padded  "', "Padded"),
+            "hash": ("Pack #3", "Pack #3"),
+        }
+        for folder, (written, _) in names.items():
+            self.instance(folder, written, total=600)
+        self.instance("old", r"Old \# MultiMC # a comment", total=600, version=None)
+        self.instance("v11", r'"\"Old, quoted\""', total=600, version="1.1")
+        self.instance("nameless", None, total=600)
+        self.assertEqual(sorted(self.sync()), sorted([*(n for _, n in names.values()), "Old # MultiMC", "Old, quoted", "Unnamed Instance"]))
+
+    def test_odd_values_and_other_things_in_the_folder(self):
+        root = self.prism / "instances"
+        self.instance("words", "Made Up Words", more="totalTimePlayed=lots\nlastLaunchTime=never")
+        self.instance("negative", "Made Up Negative", more="totalTimePlayed=-50")
+        self.instance("sections", "Made Up Sections", total=600, more="[UI]\nname=Not this\ntotalTimePlayed=999999")
+        self.instance("no-launch", "Made Up No Launch", total=600, session=600)
+        self.instance("absurd", "Made Up Absurd", total=600, launch=10**15)
+        self.write(root / "instgroups.json", {"formatVersion": "1", "groups": {"Made Up Group": {"instances": ["sections"]}}})
+        self.write(root / ".tmp/abc/instance.cfg", "[General]\nname=Half made\ntotalTimePlayed=600\n")
+        (root / "not-an-instance").mkdir()
+        sent = self.sync()
+        self.assertEqual(self.minutes(sent), {"Made Up Sections": (10, None), "Made Up No Launch": (10, None), "Made Up Absurd": (10, None)})
+        self.assertNotIn("at", sent["Made Up No Launch"])
+
+    def test_the_files_are_left_as_they_were(self):
+        self.prism_settings("RecordGameTime=true")
+        self.instance("a", "Made Up", total=600)
+        before = {p: (p.read_bytes(), p.stat().st_mtime_ns) for p in self.prism.rglob("*") if p.is_file()}
+        self.sync()
+        self.assertEqual({p: (p.read_bytes(), p.stat().st_mtime_ns) for p in self.prism.rglob("*") if p.is_file()}, before)
+
+    def test_flatpak_and_moved_instance_folders(self):
+        flat = self.home / ".var/app/org.prismlauncher.PrismLauncher/data/PrismLauncher"
+        self.instance("f", "Made Up Flatpak", total=600, root=flat / "instances")
+        self.prism_settings("InstanceDir=packs", 'AdditionalInstanceDirs="[\\"more\\"]"')
+        self.instance("r", "Made Up Relative", total=600, root=self.prism / "packs")
+        self.instance("m", "Made Up More", total=600, root=self.prism / "more")
+        self.instance("stale", "Made Up Not Looked At", total=600)
+        self.assertEqual(sorted(self.sync()), ["Made Up Flatpak", "Made Up More", "Made Up Relative"])
+        self.prism_settings(f"InstanceDir={self.home / 'games'}")
+        self.instance("g", "Made Up Absolute", total=600, root=self.home / "games")
+        self.assertIn("Made Up Absolute", self.sync())
+
+    def test_setup_takes_a_folder_and_sync_keeps_using_it(self):
+        env = {"HOME": str(self.home), "PATH": self.env["PATH"]}
+        env_with_server = {**env, "GT_URL": self.fake.url, "GT_TOKEN": TOKEN}
+        portable = self.home / "Portable Prism"
+        self.prism_settings(folder=portable)
+        self.instance("p", "Made Up Portable", total=5400, root=portable / "instances")
+        done = self.run_script("setup", "--prism", str(portable), env=env_with_server)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("Prism Launcher: 1 instance, 1h 30m played", done.stdout)
+        self.assertIn("Heroic: not found", done.stdout)
+        config = self.home / ".config/game-tracker/launchers.json"
+        self.assertEqual(json.loads(config.read_text())["prism"], str(portable))
+        self.assertEqual(self.run_script("sync", env=env).returncode, 0)
+        self.assertEqual([b["key"] for b in self.fake.bodies()], ["Made Up Portable"])
+        # Running setup again keeps it, and the instances folder itself works too.
+        self.assertEqual(self.run_script("setup", env=env_with_server).returncode, 0)
+        self.assertEqual(json.loads(config.read_text())["prism"], str(portable))
+        done = self.run_script("setup", "--prism", str(portable / "instances"), env=env_with_server)
+        self.assertIn("1 instance", done.stdout)
+        wrong = self.run_script("setup", "--prism", str(self.home / "nowhere"), env=env_with_server)
+        self.assertEqual(wrong.returncode, 2)
+        self.assertIn("doesn't look like a Prism Launcher folder", wrong.stderr)
+
+    def test_dry_run_says_what_was_found(self):
+        self.instance("a", "Made Up", total=600)
+        self.lutris_games([{"name": "Made Up Lutris", "slug": "m", "playtime": 1}, {"name": "S", "slug": "s", "runner": "steam", "playtime": 1}])
+        done = self.run_script("sync", "--dry-run")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("Prism Launcher: 1 instance, 10m played", done.stdout)
+        self.assertIn("Heroic: not found", done.stdout)
+        self.assertIn("Lutris: 1 game (1 Steam games left out)", done.stdout)
+        self.assertIn("Would send 2 of 2 games", done.stdout)
+        self.assertEqual(self.fake.requests, [])
+        self.assertFalse((self.home / ".local/state").exists())
+
+    def test_record_game_time_off_is_said_clearly(self):
+        self.instance("a", "Made Up A", total=600)
+        self.instance("b", "Made Up B", total=600)
+        self.assertNotIn("Record time", self.run_script("sync").stdout)
+        self.prism_settings("RecordGameTime=false")
+        self.assertIn("Prism is not recording play time", self.run_script("sync").stdout)
+        # An instance's own setting counts only when it overrides the general one.
+        self.instance("a", "Made Up A", total=600, more="OverrideGameTime=true\nRecordGameTime=true")
+        out = self.run_script("sync", "--dry-run").stdout
+        self.assertIn("off in Prism for Made Up B:", out)
+        self.prism_settings("RecordGameTime=true")
+        self.instance("a", "Made Up A", total=600, more="OverrideGameTime=false\nRecordGameTime=false")
+        self.instance("b", "Made Up B", total=600, more="OverrideGameTime=true\nRecordGameTime=false")
+        self.assertIn("off in Prism for Made Up B:", self.run_script("sync").stdout)
+
+    def test_an_older_copy_for_the_timer_is_pointed_out(self):
+        self.write(self.home / ".local/share/game-tracker/gt-launchers.py", "# older\n")
+        self.assertIn("install-timer", self.run_script("sync", "--dry-run").stdout)
 
 
 if __name__ == "__main__":

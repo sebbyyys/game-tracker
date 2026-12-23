@@ -3,7 +3,8 @@
  * HTTP request.
  *
  * A source reports either a lifetime total for a key ("totalMin": the gain since the last report is the new play time; the
- * first report only sets the baseline, unless it says what the baseline was, "baselineMin") or a start/stop pair. A key is linked to a game by you; time reported before that is
+ * first report only sets the baseline, unless it says what the baseline was, "baselineMin") or a start/stop pair. A key that has had a total ignores start and
+ * stop from then on, so the same play is never counted by both (the Minecraft server source aside). A key is linked to a game by you; time reported before that is
  * kept (at most 50 day entries) and applied when you link it. Only one source adds time to a game (counting.ts); the
  * others just have their totals noted. Linked time goes through the same rules as Steam's (applyGain): an open run gets
  * it, a backlog game is started or suggested.
@@ -138,7 +139,7 @@ export async function reportTime(db: Db, ctx: TimeCtx, input: ReportInput): Prom
   return db.transaction(async (tx) => {
     const source = await getOrCreateSource(tx, input.source, input.kind ?? "generic");
     const key = input.key.trim();
-    await tx.insert(timeLinks).values({ sourceId: source.id, externalKey: key, displayName: (input.name ?? key).slice(0, 200) }).onConflictDoNothing();
+    const made = await tx.insert(timeLinks).values({ sourceId: source.id, externalKey: key, displayName: (input.name ?? key).slice(0, 200) }).onConflictDoNothing().returning({ id: timeLinks.id });
     const [link] = await tx.select().from(timeLinks).where(and(eq(timeLinks.sourceId, source.id), eq(timeLinks.externalKey, key))).for("update");
     if (!link) throw new NotFoundError("That key couldn't be saved.");
     await tx.update(timeSources).set({ lastReportAt: ctx.now }).where(eq(timeSources.id, source.id));
@@ -153,7 +154,12 @@ export async function reportTime(db: Db, ctx: TimeCtx, input: ReportInput): Prom
     let minutes = 0;
     const set: Partial<typeof timeLinks.$inferInsert> = { ...seen };
     let outcome: ReportResult["outcome"] = "empty";
-    if (input.event === "start") {
+    // A key with totals takes its time from those alone: start and stop (the old Prism commands, next to the launcher
+    // script) would count the same play twice. The Minecraft server's totals come from no launcher, so it is left as it was.
+    if (input.event && link.lastTotalMin !== null && source.kind !== "mcserver") {
+      set.openSessionAt = null;
+      outcome = "ignored";
+    } else if (input.event === "start") {
       set.openSessionAt = at;
       outcome = "started-session";
     } else if (input.event === "stop") {
@@ -161,11 +167,12 @@ export async function reportTime(db: Db, ctx: TimeCtx, input: ReportInput): Prom
       set.openSessionAt = null;
     } else if (input.totalMin !== undefined) {
       const total = input.totalMin;
-      // baselineMin only stands in while the key has no total of its own.
-      const before = link.lastTotalMin ?? input.baselineMin ?? null;
+      // baselineMin only stands in for a key's very first report. A key already known from start and stop may have had this play counted.
+      const before = link.lastTotalMin ?? (made.length ? (input.baselineMin ?? null) : null);
       if (before == null || total < before) outcome = "baseline";
       else minutes = total - before;
       set.lastTotalMin = total;
+      set.openSessionAt = null; // a session still open when totals begin is part of a later total
     }
     if (minutes > 0 && link.gameId && source.kind !== "timer") {
       const c = await countingOf(tx, link.gameId, steamSyncOn(await getSettings(tx), ctx.steamConfigured));

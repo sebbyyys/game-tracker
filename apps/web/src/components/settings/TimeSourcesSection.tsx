@@ -190,13 +190,14 @@ export function TimeSourcesSection() {
           <div className="ts-srcs">
             {os === "linux" ? (
               <SourceRow key="linux" id="ts-launchers" title="Prism, Heroic and Lutris" status={sourceStatus("prism", "heroic", "lutris")}>
-                <p>For Heroic and Lutris, including Epic, GOG and Amazon games, a small script reads the play time they keep and sends it here. It needs Python 3. Run these on the gaming PC, in this order.</p>
+                <p>A small script reads the play time Prism, Heroic and Lutris keep (Epic, GOG and Amazon games too) and sends it here. It needs Python 3. Run these on the gaming PC, in this order.</p>
                 <CodeCopy label="Download command" code={`curl -fsSLO "${url}/gt-launchers.py"`} />
                 <CodeCopy label="Setup command" code="python3 gt-launchers.py setup" />
                 <CodeCopy label="Trial run command (sends nothing)" code="python3 gt-launchers.py sync --dry-run" />
                 <CodeCopy label="Timer command (every 10 minutes)" code="python3 gt-launchers.py install-timer" />
                 <p>Setup asks for this app's address (<code>{url}</code>) and the API token. Hours from before you set it up aren't added. To bring in your games with their totals, use the script's <code>export</code> command and Settings, Backup and import.</p>
-                <p>The script doesn't read Prism Launcher. For Prism, paste its two commands, below.</p>
+                <p>In Prism's settings, <b>Record time spent playing instances</b> must be on. If Prism is in an unusual place, run <code>python3 gt-launchers.py setup --prism FOLDER</code>.</p>
+                <p>Already using the script or Prism's commands? Download it again, then run the timer command again. Prism's old commands can go: once the script reports an instance, they no longer count.</p>
                 <details className="ts-without">
                   <summary>Without the script: Prism Launcher</summary>
                   <p>In the instance's Settings, Custom commands, tick Override global settings and paste these. The instance name is the key.</p>

@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""Send Heroic and Lutris play time from this PC to Game Tracker.
+"""Send Prism Launcher, Heroic and Lutris play time from this PC to Game Tracker.
 
     python3 gt-launchers.py setup          ask for the app's address and API token
+                        setup --prism DIR  also look for Prism Launcher in DIR (a portable or moved install)
     python3 gt-launchers.py sync --dry-run show what would be sent; sends nothing
     python3 gt-launchers.py                send what changed (the same as "sync")
     python3 gt-launchers.py install-timer  sync every 10 minutes (systemd user timer, no root)
     python3 gt-launchers.py remove-timer   undo install-timer
-    python3 gt-launchers.py export my.csv  your Heroic and Lutris games, for Settings, Import
+    python3 gt-launchers.py export my.csv  your Heroic and Lutris games, for Settings, Backup and import
 
-Heroic's and Lutris' files are only ever read. Hours you played before the first sync are not added.
+The launchers' files are only ever read. Hours you played before the first sync are not added.
 Steam games listed in Lutris are left out: Game Tracker reads those from Steam itself.
 Python 3.9 or newer, standard library only.
 """
@@ -23,6 +24,7 @@ import getpass
 import http.client
 import json
 import os
+import re
 import shutil
 import sqlite3
 import subprocess
@@ -35,7 +37,7 @@ import urllib.request
 from pathlib import Path
 
 UNIT = "game-tracker-launchers"
-SOURCES = {"Heroic": "heroic", "Lutris": "lutris"}
+SOURCES = {"Heroic": "heroic", "Lutris": "lutris", "Prism": "prism"}
 # Heroic's library files and the store each one holds.
 HEROIC_LIBRARIES = (
     ("store_cache/legendary_library.json", "Epic"),
@@ -47,6 +49,8 @@ STEAM_SERVICES = {"steam", "steamwindows", "steamfamily"}
 STEAM_RUNNERS = {"steam", "winesteam"}
 MAX_TOTAL = 60_000_000
 PER_MINUTE = 55  # the server allows 60
+SLACK = 300  # seconds of leeway between this PC's clock and what Prism wrote
+OLD_SERVER = "Prism Launcher's time wasn't sent: your Game Tracker is older than this script. Update Game Tracker and it is sent then."
 
 
 class Stop(Exception):
@@ -84,6 +88,12 @@ def heroic_dirs() -> list:
 
 def lutris_dbs() -> list:
     return [xdg("XDG_DATA_HOME", ".local/share") / "lutris/pga.db", Path.home() / ".var/app/net.lutris.Lutris/data/lutris/pga.db"]
+
+
+def prism_dirs(extra: str) -> list:
+    """Prism Launcher's data folders (prismlauncher.org/wiki/getting-started/data-location; launcher/Application.cpp)."""
+    dirs = [xdg("XDG_DATA_HOME", ".local/share") / "PrismLauncher", Path.home() / ".var/app/org.prismlauncher.PrismLauncher/data/PrismLauncher"]
+    return dirs + [Path(p) for p in (os.environ.get("PRISMLAUNCHER_DATA_DIR", ""), extra) if p]
 
 
 def write_private(path: Path, text: str) -> None:
@@ -233,6 +243,257 @@ def read_lutris(problems: list, skipped: list) -> list:
     return list(found.values())
 
 
+# Prism Launcher. What its files hold, from its source (github.com/PrismLauncher/PrismLauncher):
+#   launcher/BaseInstance.cpp, setMinecraftRunning: lastLaunchTime is when the last session began, in milliseconds since 1970;
+#     totalTimePlayed is all sessions and lastTimePlayed the length of the last one, both in seconds. With RecordGameTime
+#     off none of them change. An instance's own RecordGameTime counts only with OverrideGameTime on.
+#   launcher/minecraft/MinecraftInstance.cpp: $INST_NAME is the "name" setting.
+#   launcher/InstanceList.cpp: every folder in InstanceDir with an instance.cfg is an instance. Groups are only a list
+#     in instgroups.json, not folders.
+
+
+def qt_value(raw: str) -> str:
+    """One value as Qt's QSettings writes it (qtbase, src/corelib/io/qsettings.cpp): quotes and backslash escapes."""
+    escapes = {"0": "\0", "a": "\a", "b": "\b", "f": "\f", "n": "\n", "r": "\r", "t": "\t", "v": "\v"}
+    out: list = []
+    quoted = False
+    keep = i = 0  # trailing spaces outside quotes are dropped
+    while i < len(raw):
+        c = raw[i]
+        i += 1
+        if c == '"':
+            quoted = not quoted
+            keep = len(out)
+            continue
+        if c == ";" and not quoted:
+            break
+        escaped = c == "\\" and i < len(raw)
+        if escaped:
+            c = raw[i]
+            i += 1
+            if c == "x":
+                digits = re.match("[0-9a-fA-F]*", raw[i:]).group()
+                i += len(digits)
+                if not digits:
+                    continue
+                c = chr(int(digits, 16) & 0xFFFF)
+            else:
+                c = escapes.get(c, c)
+        out.append(c)
+        if quoted or escaped or not c.isspace():
+            keep = len(out)
+    text = "".join(out[:keep])
+    if text.startswith("@@"):
+        text = text[1:]
+    return text.encode("utf-16", "surrogatepass").decode("utf-16", "replace")  # joins \x escaped pairs
+
+
+def unquote(text: str) -> str:
+    return text[1:-1] if len(text) > 1 and text[0] == text[-1] == '"' and any(c in text for c in ";=,") else text
+
+
+def old_value(raw: str) -> str:
+    """A value in the older MultiMC format, which has no ConfigVersion (launcher/settings/INIFile.cpp, parseOldFileFormat)."""
+    raw = re.split(r"(?<!\\)#", raw, maxsplit=1)[0].strip()
+    return unquote(re.sub(r"\\(.)", lambda m: {"n": "\n", "t": "\t"}.get(m[1], m[1]), raw))
+
+
+def read_ini(path: Path) -> dict:
+    """The [General] settings of a prismlauncher.cfg or instance.cfg."""
+    with open(path, encoding="utf-8-sig", errors="replace") as f:
+        lines = f.read().split("\n")
+    pairs: dict = {}
+    section = "General"
+    for line in lines:
+        line = line.strip()
+        if line.startswith("[") and line.endswith("]"):
+            section = line[1:-1]
+        elif section == "General" and "=" in line and not line.startswith((";", "#")):
+            key, value = line.split("=", 1)
+            pairs[key.strip()] = value.strip()
+    version = pairs.get("ConfigVersion")
+    if version is None:
+        return {k: old_value(v) for k, v in pairs.items()}
+    values = {k: qt_value(v) for k, v in pairs.items()}
+    return {k: unquote(v) for k, v in values.items()} if version == "1.1" else values
+
+
+def flag(value, default: bool) -> bool:
+    return {"true": True, "1": True, "false": False, "0": False}.get(str(value).strip().lower(), default)
+
+
+def instance_folders(path: Path) -> bool:
+    try:
+        return any((child / "instance.cfg").is_file() for child in path.iterdir())
+    except OSError:
+        return False
+
+
+def looks_like_prism(path: Path) -> bool:
+    return (path / "prismlauncher.cfg").is_file() or (path / "instances").is_dir() or instance_folders(path)
+
+
+def read_instance(folder: Path, records: bool) -> dict:
+    cfg = read_ini(folder / "instance.cfg")
+    if flag(cfg.get("OverrideGameTime"), False):
+        records = flag(cfg.get("RecordGameTime"), records)
+    # Prism calls an instance with no name "Unnamed Instance"; the server trims keys and takes 200 characters.
+    name = cfg.get("name", "").strip()[:200].strip() or "Unnamed Instance"
+    return {
+        "id": str(folder.resolve()),
+        "key": name,
+        "sec": int(min(number(cfg.get("totalTimePlayed")), MAX_TOTAL * 60)),
+        "session": int(min(number(cfg.get("lastTimePlayed")), MAX_TOTAL * 60)),
+        "launch": int(min(number(cfg.get("lastLaunchTime")), 1e14)),
+        "uuid": cfg.get("uuid", ""),
+        "records": records,
+    }
+
+
+def read_prism(extra: str, problems: list) -> dict:
+    """Every instance in every Prism folder found. "folders" lists the instance folders that could be looked into."""
+    folders: list = []
+    instances: dict = {}
+    off = False
+    for data in prism_dirs(extra):
+        if not data.is_dir():
+            continue
+        settings: dict = {}
+        try:
+            for name in ("prismlauncher.cfg", "polymc.cfg", "multimc.cfg"):
+                if (data / name).is_file():
+                    settings = read_ini(data / name)
+                    break
+        except OSError as e:
+            problems.append(f"Can't read Prism Launcher's settings: {e}")
+            continue  # without them neither the instances folder nor "record game time" is known
+        records = flag(settings.get("RecordGameTime"), True)
+        try:
+            more = json.loads(settings.get("AdditionalInstanceDirs") or "[]")
+        except ValueError:
+            more = []
+        names = [settings.get("InstanceDir") or "instances"] + [d for d in (more if isinstance(more, list) else []) if isinstance(d, str) and d]
+        roots = [data / n for n in names]  # a relative one is inside the data folder
+        if extra and data == Path(extra) and not any(r.is_dir() for r in roots) and instance_folders(data):
+            roots = [data]  # setup was given the instances folder itself
+        for root in roots:
+            if not root.is_dir():
+                continue
+            try:
+                children = sorted(root.iterdir())
+            except OSError as e:
+                problems.append(f"Can't read {root}: {e}")
+                continue
+            folders.append(root)
+            off = off or not records
+            for child in children:
+                try:
+                    if (child / "instance.cfg").is_file():
+                        one = read_instance(child, records)
+                        instances.setdefault(one["id"], one)
+                except OSError as e:
+                    problems.append(f"Can't read {child / 'instance.cfg'}: {e}")
+    return {"folders": list(dict.fromkeys(folders)), "instances": list(instances.values()), "off": off}
+
+
+def tally_prism(instances: list, state: dict, now: dt.datetime) -> list:
+    """One row per instance name, with a total that only grows by play seen on this PC.
+
+    Prism keeps a total per instance. Sending that as it is would add old hours again when an instance is renamed, copied with
+    its play time, brought from another PC or replaced, so the last figures of every instance are remembered and a name's
+    total only grows by what was played since. A name seen for the first time gets a note in the state, like any other game.
+    """
+    memory = state.get("prism")
+    if not isinstance(memory, dict) or not isinstance(memory.get("instances"), dict):
+        memory = state["prism"] = {"scanned": None, "instances": {}}
+    known = memory["instances"]
+    scanned = parse_time(memory.get("scanned"))
+    earlier = [(r["sec"], r["launch"]) for r in known.values()]
+    present = {i["id"] for i in instances}
+    stamp = now.timestamp()
+    totals: dict = {}
+    for one in instances:
+        record = known.get(one["id"])
+        if record is None:  # a folder renamed with its instance: the same uuid, or exactly the same figures
+            for old, r in known.items():
+                if old not in present and ((one["uuid"] and r["uuid"] == one["uuid"]) or (one["sec"] and (r["sec"], r["launch"]) == (one["sec"], one["launch"]))):
+                    record = known.pop(old)
+                    break
+        if record and record["uuid"] and one["uuid"] and record["uuid"] != one["uuid"]:
+            record = None  # another instance has taken over the folder
+        played = 0
+        was = record.get("was") if record else None  # the figures from before the total last went down
+        if record:
+            grew = one["sec"] - record["sec"]
+            # Never more than the time gone by since the last session known about, and sessions only move forward.
+            start = record["launch"] / 1000 or parse_time(record["seen"]).timestamp()
+            if 0 < grew <= stamp - start + SLACK and one["launch"] >= record["launch"] and [one["sec"], one["launch"]] != was:
+                played = grew
+            elif grew < 0:
+                was = [record["sec"], record["launch"]]
+        elif scanned and (one["sec"], one["launch"]) not in earlier:
+            # A new instance counts only if all of its time fits since the last look. A copy or an import doesn't.
+            last_look = scanned.timestamp()
+            if one["launch"] / 1000 >= last_look - SLACK and one["sec"] <= stamp - last_look + SLACK:
+                played = one["sec"]
+        known[one["id"]] = {"sec": one["sec"], "launch": one["launch"], "uuid": one["uuid"], "seen": iso(now), "was": was}
+        t = totals.setdefault(one["key"], {"sec": 0, "played": 0, "end": 0})
+        t["sec"] += one["sec"]
+        t["played"] += played
+        if one["launch"]:
+            t["end"] = max(t["end"], one["launch"] / 1000 + one["session"])
+    memory["scanned"] = iso(now)
+    rows = []
+    for key, t in sorted(totals.items(), key=lambda kv: kv[0].lower()):
+        ident = f"Prism:{key}"
+        note = state["games"].get(ident)
+        if note is None:
+            before = t["sec"] - t["played"]
+            note = state["games"][ident] = {"base": before // 60, "sent": None, "sec": before}
+        note["sec"] += t["played"]
+        rows.append(game("Prism", key, key, note["sec"] // 60, last=parse_time(t["end"]), installed=True))
+    return rows
+
+
+def found_lines(games: list, prism: dict, skipped: list) -> list:
+    """What was found per launcher, and whether Prism is recording time at all."""
+    ones = prism["instances"]
+    if prism["folders"]:
+        where = ", ".join(str(f) for f in prism["folders"])
+        out = [f"Prism Launcher: {len(ones)} {'instance' if len(ones) == 1 else 'instances'}, {duration(sum(i['sec'] for i in ones) // 60)} played, in {where}"]
+    else:
+        out = ["Prism Launcher: not found (if yours is somewhere else: python3 gt-launchers.py setup --prism FOLDER)"]
+    for source, there in (("Heroic", any(d.is_dir() for d in heroic_dirs())), ("Lutris", any(d.is_file() for d in lutris_dbs()))):
+        count = sum(g["source"] == source for g in games)
+        left = f" ({len(skipped)} Steam games left out)" if source == "Lutris" and skipped else ""
+        out.append(f"{source}: {count} {'game' if count == 1 else 'games'}{left}" if there else f"{source}: not found")
+    warning = record_warning(prism)
+    return out + [warning] if warning else out
+
+
+def record_warning(prism: dict) -> str:
+    """What to say when Prism's "Record time spent playing instances" is off; "" when it is on."""
+    ones = prism["instances"]
+    off = sorted({i["key"] for i in ones if not i["records"]})
+    if (off and len(off) == len({i["key"] for i in ones})) or (not ones and prism["off"]):
+        return "Prism is not recording play time: tick \"Record time spent playing instances\" in Prism's settings (Game Time), or nothing is counted."
+    if not off:
+        return ""
+    more = f" and {len(off) - 5} more" if len(off) > 5 else ""
+    return f"\"Record time spent playing instances\" is off in Prism for {', '.join(off[:5])}{more}: that time isn't counted."
+
+
+def stale_timer_note() -> str:
+    """The timer runs its own copy of this script, so a fresh download doesn't reach it by itself."""
+    copy, this = installed_script(), Path(__file__).resolve()
+    try:
+        if copy.is_file() and copy.resolve() != this and copy.read_bytes() != this.read_bytes():
+            return "The timer runs a different copy of this script. To update it: python3 gt-launchers.py install-timer"
+    except OSError:
+        pass
+    return ""
+
+
 def read_launchers() -> tuple:
     problems: list = []
     skipped: list = []
@@ -260,11 +521,12 @@ def load_config(required: bool = True) -> dict:
             raise Stop(f"Can't read {path}: {e}\nRun setup again.", 2)
     url = str(os.environ.get("GT_URL") or data.get("url") or "").rstrip("/")
     token = str(os.environ.get("GT_TOKEN") or data.get("token") or "")
+    prism = str(data.get("prism") or "")
     if required and not url:
         raise Stop("Not set up yet. Run: python3 gt-launchers.py setup", 2)
     if url:
         check_url(url)
-    return {"url": url, "token": token}
+    return {"url": url, "token": token, "prism": prism}
 
 
 def check_url(url: str) -> None:
@@ -367,12 +629,14 @@ def save_state(state: dict) -> None:
     write_private(state_file(), json.dumps(state, indent=1))
 
 
-def plan(games: list, state: dict | None, url: str, now: dt.datetime) -> tuple:
+def plan(games: list, state: dict | None, url: str, now: dt.datetime, prism: dict | None = None) -> tuple:
     """What to send, and the state with every game noted. Nothing is written here."""
     first = state is None
     if state is None:
         state = {"server": url, "since": iso(now), "games": {}}
     since = parse_time(state["since"])
+    if prism and prism["folders"]:
+        games = games + tally_prism(prism["instances"], state, now)
     elapsed = max(0.0, (now - since).total_seconds() / 60) + 5  # a little slack for clocks
     out = []
     for g in games:
@@ -407,7 +671,7 @@ OUTCOMES = {
     "started": "added, game started",
     "suggested": "waiting for you in the app",
     "baseline": "noted, counting starts from here",
-    "kept": "waiting to be linked (Settings, Time sources)",
+    "kept": "waiting to be linked (Settings, Steam and launchers)",
     "not-counted": "not counted, the game's time comes from another source",
     "ignored": "ignored (switched off in the app)",
     "empty": "no new time",
@@ -432,28 +696,50 @@ def cmd_sync(dry_run: bool) -> int:
             print("Another sync is running.")
             return 0
     games, problems, skipped = read_launchers()
+    prism = read_prism(config["prism"], problems)
     report_problems(problems)
-    if not games and not problems:
-        print("No Heroic or Lutris games found yet.")
+    if not games and not prism["instances"] and not problems:
+        print("No Prism, Heroic or Lutris games found yet.")
     now = dt.datetime.now(dt.timezone.utc)
     stored = load_state(config["url"])
-    todo, state = plan(games, stored, config["url"], now)
+    first_prism = bool(prism["folders"]) and not (stored or {}).get("prism")
+    todo, state = plan(games, stored, config["url"], now, prism)
+    found = found_lines(games, prism, skipped)
+    note = stale_timer_note()
 
     if dry_run:
+        print("\n".join(found))
         for _, g, body in todo:
             print(f"{g['source']:6}  {duration(g['total']):>8}  {g['name']}" + ("  (first time: all counted)" if body.get("baselineMin") == 0 else ""))
-        print(f"Would send {len(todo)} of {len(games)} games. Nothing was sent.")
+        total = len(games) + len({i["key"] for i in prism["instances"]})
+        print(f"Would send {len(todo)} of {total} games. Nothing was sent.")
         if skipped:
             print(f"Left out {len(skipped)} Steam games in Lutris.")
         if stored is None:
             print("On the first sync, hours you've already played are only noted, not added.")
+        elif first_prism:
+            print("Prism Launcher is new here: hours you've already played in it are only noted, not added.")
+        if note:
+            print(note)
         return 1 if problems else 0
 
+    # The timer's log gets only what needs doing something about.
+    for line in filter(None, (record_warning(prism), note)):
+        print(line)
     failed = 0
+    takes_prism = None
     sends: list = []
     try:
         save_state(state)  # the first sync's totals are kept even if the server can't be reached
         for ident, g, body in todo:
+            if g["source"] == "Prism":
+                if takes_prism is None:  # an older server would count the old start and stop commands on top of the totals
+                    takes_prism = request(config, "/api/time/sources").get("totalsOverEvents") is True
+                    if not takes_prism:
+                        print(OLD_SERVER, file=sys.stderr)
+                if not takes_prism:
+                    failed += 1
+                    continue
             sends = [t for t in sends if time.monotonic() - t < 60]
             if len(sends) >= PER_MINUTE:
                 print("Pausing to stay within the server's limit.")
@@ -482,11 +768,18 @@ def cmd_sync(dry_run: bool) -> int:
 # Setup, export, timer
 
 
-def cmd_setup() -> int:
+def cmd_setup(prism: str | None = None) -> int:
     try:
         old = load_config(required=False)
     except Stop:
-        old = {"url": "", "token": ""}
+        old = {"url": "", "token": "", "prism": ""}
+    if prism is None:
+        prism = old["prism"]
+    elif prism:
+        folder = Path(prism).expanduser().resolve()  # the timer runs from somewhere else
+        if not looks_like_prism(folder):
+            raise Stop(f"That doesn't look like a Prism Launcher folder: {folder}\nGive the folder that holds prismlauncher.cfg or your instances.", 2)
+        prism = str(folder)
     url = os.environ.get("GT_URL")
     if not url:
         hint = f" [{old['url']}]" if old["url"] else ""
@@ -497,9 +790,17 @@ def cmd_setup() -> int:
     if token is None:
         token = getpass.getpass("API token (API_TOKEN in the server's .env; leave empty if sign-in is off): ")
     token = token.strip()
-    write_private(config_file(), json.dumps({"url": url, "token": token}, indent=1))
+    write_private(config_file(), json.dumps({"url": url, "token": token, **({"prism": prism} if prism else {})}, indent=1))
     print(f"Saved to {config_file()} (only you can read it).")
-    request({"url": url, "token": token}, "/api/time/sources")
+    reply = request({"url": url, "token": token}, "/api/time/sources")
+    games, problems, skipped = read_launchers()
+    found = read_prism(prism, problems)
+    report_problems(problems)
+    print("\n".join(found_lines(games, found, skipped)))
+    if found["instances"] and reply.get("totalsOverEvents") is not True:
+        print("Update Game Tracker: this one is too old to take Prism Launcher's time.", file=sys.stderr)
+    if stale_timer_note():
+        print(stale_timer_note())
     print("Connected. Next: python3 gt-launchers.py sync --dry-run")
     return 0
 
@@ -516,7 +817,7 @@ def cmd_export(target: str) -> int:
         out.writerow(["Name", "Source", "Platforms", "Playtime Minutes", "Last Activity", "Installed"])
         for g in rows:
             out.writerow([g["name"], g["store"], g["platform"], g["total"], g["last"].astimezone().strftime("%Y-%m-%d") if g["last"] else "", "true" if g["installed"] else "false"])
-    print(f"Wrote {len(rows)} games to {target}. Import it under Settings, Import.")
+    print(f"Wrote {len(rows)} games to {target}. Import it under Settings, Backup and import.")
     if skipped:
         print(f"Left out {len(skipped)} Steam games in Lutris: import those from Steam.")
     return 1 if problems else 0
@@ -555,7 +856,7 @@ def cmd_install_timer() -> int:
     service = unit_dir() / f"{UNIT}.service"
     timer = unit_dir() / f"{UNIT}.timer"
     unit_dir().mkdir(parents=True, exist_ok=True)
-    service.write_text(f"[Unit]\nDescription=Send Heroic and Lutris play time to Game Tracker\n\n[Service]\nType=oneshot\nExecStart={systemd_quote(sys.executable)} {systemd_quote(str(script))} sync\n", encoding="utf-8")
+    service.write_text(f"[Unit]\nDescription=Send Prism, Heroic and Lutris play time to Game Tracker\n\n[Service]\nType=oneshot\nExecStart={systemd_quote(sys.executable)} {systemd_quote(str(script))} sync\n", encoding="utf-8")
     timer.write_text("[Unit]\nDescription=Game Tracker play time, every 10 minutes\n\n[Timer]\nOnStartupSec=2min\nOnUnitActiveSec=10min\n\n[Install]\nWantedBy=timers.target\n", encoding="utf-8")
     print(f"Wrote {script}\nWrote {service}\nWrote {timer}")
     if not (systemctl("daemon-reload") and systemctl("enable", "--now", f"{UNIT}.timer")):
@@ -585,17 +886,17 @@ def main(argv: list | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     if not argv or argv[0] == "--dry-run":
         argv.insert(0, "sync")
-    parser = argparse.ArgumentParser(prog="gt-launchers.py", description="Send Heroic and Lutris play time to Game Tracker.")
+    parser = argparse.ArgumentParser(prog="gt-launchers.py", description="Send Prism, Heroic and Lutris play time to Game Tracker.")
     sub = parser.add_subparsers(dest="command", required=True)
-    sub.add_parser("setup", help="ask for the app's address and API token")
+    sub.add_parser("setup", help="ask for the app's address and API token").add_argument("--prism", metavar="FOLDER", help="Prism Launcher's folder, if it isn't the usual one")
     sub.add_parser("sync", help="send what changed (the default)").add_argument("--dry-run", action="store_true", help="show what would be sent; send nothing")
-    sub.add_parser("export", help="write your games to a CSV file for Settings, Import").add_argument("file")
+    sub.add_parser("export", help="write your games to a CSV file for Settings, Backup and import").add_argument("file")
     sub.add_parser("install-timer", help="sync every 10 minutes with a systemd user timer")
     sub.add_parser("remove-timer", help="undo install-timer")
     args = parser.parse_args(argv)
     try:
         if args.command == "setup":
-            return cmd_setup()
+            return cmd_setup(args.prism)
         if args.command == "sync":
             return cmd_sync(args.dry_run)
         if args.command == "export":

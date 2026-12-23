@@ -11,7 +11,7 @@ const fileName = (path: string) => path.slice(path.lastIndexOf("/") + 1);
 /** Headings and labels that are not rows anyone would search for: an import's review and result, and the art counts. */
 const NOT_ROWS = new Set([
   "Possible duplicates (kept separate)", "Warnings", "Skipped rows and unreadable values", "Ignored columns", "Search the file", "Library", "Platform for added games",
-  "With art", "Not on Steam", "No match", "Failed",
+  "With art", "Not on Steam", "No match", "Failed", "The copied page",
 ]);
 
 /** Every row title written out in the sources: title and label props, headings, field labels, About's terms. */

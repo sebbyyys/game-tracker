@@ -30,7 +30,7 @@ const ReportBody = z
     name: z.string().trim().max(200).optional().openapi({ description: "A readable name for the key." }),
     totalMin: z.number().int().min(0).max(60_000_000).optional().openapi({ description: "The key's lifetime play time in minutes. The first report only sets the baseline; later ones add the difference." }),
     baselineMin: z.number().int().min(0).max(60_000_000).optional().openapi({ description: "With `totalMin`, for a key's first total only: what the total stood at before. 0 counts everything, such as a game first played since you set syncing up. Ignored once the key has a total." }),
-    event: z.enum(["start", "stop"]).optional().openapi({ description: "A session started or stopped now (or at `at`). A stop adds the minutes since the start (at most 16 hours)." }),
+    event: z.enum(["start", "stop"]).optional().openapi({ description: "A session started or stopped now (or at `at`). A stop adds the minutes since the start (at most 16 hours). Ignored for a key that has had a `totalMin`, so the same play is never counted twice." }),
     at: z.iso.datetime({ offset: true }).optional().openapi({ description: "When the event happened, or with `totalMin` when the game was last played, so the time lands on that day (default now; a time in the future counts as now)." }),
   })
   .openapi("TimeReportBody");
@@ -106,11 +106,11 @@ export function registerTimeRoutes(app: OpenAPIHono<AppEnv>) {
       path: "/api/time/sources",
       tags: [TAG],
       summary: "Time sources, their keys, and the running timer",
-      responses: { 200: json(z.object({ sources: z.array(SourceModel), links: z.array(LinkModel), games: z.array(GameCounting), timer: TimerModel, minecraftConfigured: z.boolean(), appUrl: z.string().nullable() })), 401: errorResponses[401] },
+      responses: { 200: json(z.object({ sources: z.array(SourceModel), links: z.array(LinkModel), games: z.array(GameCounting), timer: TimerModel, minecraftConfigured: z.boolean(), appUrl: z.string().nullable(), totalsOverEvents: z.boolean().openapi({ description: "True: a key with totals ignores start and stop. gt-launchers.py needs this before it sends Prism Launcher's totals." }) })), 401: errorResponses[401] },
     }),
     async (c) => {
       const { db, env } = c.get("deps");
-      return c.json({ ...(await listTime(db, { steamConfigured: serverSyncsSteam(env) })), timer: await runningTimer(db), minecraftConfigured: !!env.MC_STATS_DIR, appUrl: env.APP_URL ?? null }, 200);
+      return c.json({ ...(await listTime(db, { steamConfigured: serverSyncsSteam(env) })), timer: await runningTimer(db), minecraftConfigured: !!env.MC_STATS_DIR, appUrl: env.APP_URL ?? null, totalsOverEvents: true }, 200);
     },
   );
 

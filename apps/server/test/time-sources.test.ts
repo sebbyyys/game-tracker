@@ -82,6 +82,67 @@ describe("time sources: start and stop", () => {
   });
 });
 
+describe("time sources: a key with totals ignores start and stop", () => {
+  const played = async (t: Awaited<ReturnType<typeof setup>>) => (await t.db.select().from(playthroughs))[0]!.playedMin;
+  const linked = async () => {
+    const t = await setup();
+    const g = await t.add({ title: "Hades", status: "playing" });
+    return { ...t, join: () => t.db.update(timeLinks).set({ gameId: g.id }) };
+  };
+
+  it("totals first: the old commands add nothing on top", async () => {
+    const t = await linked();
+    await t.report("2026-12-12T10:00:00Z", { key: "Hades", totalMin: 100 });
+    await t.join();
+    expect((await t.report("2026-12-12T11:00:00Z", { key: "Hades", event: "start" })).outcome).toBe("ignored");
+    expect((await t.link()).openSessionAt).toBeNull();
+    expect(await t.report("2026-12-12T11:30:00Z", { key: "Hades", event: "stop" })).toMatchObject({ outcome: "ignored", addedMin: 0 });
+    expect((await t.report("2026-12-12T11:31:00Z", { key: "Hades", totalMin: 130 })).addedMin).toBe(30);
+    expect(await played(t)).toBe(30);
+  });
+
+  it("start and stop first: the first total doesn't count that play again, and takes over", async () => {
+    const t = await linked();
+    await t.report("2026-12-12T10:00:00Z", { key: "Hades", event: "start" });
+    await t.join();
+    expect((await t.report("2026-12-12T10:40:00Z", { key: "Hades", event: "stop" })).addedMin).toBe(40);
+    // The script says the instance is new since it was set up (baselineMin 0), but these minutes are already in.
+    expect((await t.report("2026-12-12T10:45:00Z", { key: "Hades", totalMin: 40, baselineMin: 0 })).outcome).toBe("baseline");
+    await t.report("2026-12-12T11:00:00Z", { key: "Hades", event: "start" });
+    expect((await t.report("2026-12-12T11:20:00Z", { key: "Hades", event: "stop" })).addedMin).toBe(0);
+    expect((await t.report("2026-12-12T11:25:00Z", { key: "Hades", totalMin: 60 })).addedMin).toBe(20);
+    expect(await played(t)).toBe(60);
+  });
+
+  it("a session open when the first total arrives is counted once, by the totals", async () => {
+    const t = await linked();
+    await t.report("2026-12-12T10:00:00Z", { key: "Hades", event: "start" });
+    await t.join();
+    await t.report("2026-12-12T10:05:00Z", { key: "Hades", totalMin: 100 });
+    expect((await t.link()).openSessionAt).toBeNull();
+    expect((await t.report("2026-12-12T11:00:00Z", { key: "Hades", event: "stop" })).addedMin).toBe(0);
+    expect((await t.report("2026-12-12T11:05:00Z", { key: "Hades", totalMin: 160 })).addedMin).toBe(60);
+    expect(await played(t)).toBe(60);
+  });
+
+  it("keeps what start and stop saved for an unlinked key, and leaves other keys alone", async () => {
+    const t = await setup();
+    await t.report("2026-12-12T10:00:00Z", { key: "Hades", event: "start" });
+    await t.report("2026-12-12T10:30:00Z", { key: "Hades", event: "stop" });
+    await t.report("2026-12-12T11:00:00Z", { key: "Hades", totalMin: 30, baselineMin: 0 });
+    await t.report("2026-12-12T12:00:00Z", { key: "Hades", event: "start" });
+    await t.report("2026-12-12T12:30:00Z", { key: "Hades", event: "stop" });
+    expect((await t.link()).pending).toEqual([{ date: "2026-12-12", minutes: 30 }]);
+    await t.report("2026-12-12T13:00:00Z", { key: "Commands only", event: "start" });
+    expect((await t.report("2026-12-12T13:30:00Z", { key: "Commands only", event: "stop" })).outcome).toBe("kept");
+  });
+
+  it("is what the API tells the launcher script", async () => {
+    const t = await setup();
+    expect(await body(await t.api("/api/time/sources"))).toMatchObject({ totalsOverEvents: true });
+  });
+});
+
 describe("time sources: unlinked keys, links, ignoring", () => {
   it("keeps time while unlinked and applies it when the key is linked (undoable)", async () => {
     const t = await setup();
