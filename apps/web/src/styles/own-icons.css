@@ -11,13 +11,16 @@ svg.own-tiles { shape-rendering: crispEdges; }
 svg.own-duo .a { fill: var(--ic-h, currentColor); opacity: .34; }
 svg.own-duo .c { stroke: var(--ic-h, currentColor); opacity: .34; stroke-width: 2.6; }
 svg.own-duo .d { stroke-width: 2.8; }
+/* At button size the faint part nearly vanishes on a filled button (the arc of "Play again"). */
+.btn svg.own-duo :is(.a, .c) { opacity: .5; }
 svg.own-solid .a { fill: var(--ic-h, currentColor); fill-rule: evenodd; }
 svg.own-solid .c { stroke: var(--ic-h, currentColor); stroke-width: 2.2; }
 svg.own-solid .d { stroke-width: 3; }
 
-/* A pressed pin fills in, as the outline one did. Solid and tiles are filled already: their button shows it. */
+/* A pressed pin fills in, as the outline one did: the solid one is hollow until then. */
 .hero-pin[aria-pressed="true"] svg.own .c { fill: currentColor; }
 .hero-pin[aria-pressed="true"] svg.own-duo .a { opacity: 1; }
+.hero-pin[aria-pressed="false"] svg.own-solid :is(.a, .b) { fill: none; stroke: currentColor; stroke-width: 1.8; }
 
 /* Tiles: 9 blocks want a whole number of pixels each. The -1px keeps the 16px box, so nothing moves. */
 svg.i.own-tiles { width: 18px; height: 18px; margin: -1px; }
