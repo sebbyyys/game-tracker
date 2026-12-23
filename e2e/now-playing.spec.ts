@@ -19,11 +19,11 @@ const view = async (page: Page) => (await (await page.request.get("api/views/pla
 const counts = async (page: Page) => (await (await page.request.get("api/counts")).json()) as { backlog: number; playing: number; completed: number };
 const playedKey = (r: Row) => JSON.stringify([r.playthrough.id, r.playthrough.startedOn, r.playthrough.onHold, r.playthrough.playedMin, r.playthrough.hltbMainMin, r.playthrough.hltbExtraMin, r.playthrough.hltb100Min, r.playthrough.target]);
 
-/** Other spec files save the whole settings document in parallel and can write back a stale "Show time left: off"; start each test from on. */
-async function timeLeftOn(page: Page) {
-  const s = (await (await page.request.get("api/settings")).json()) as { playing?: { showTimeLeft?: boolean } };
-  if (s.playing?.showTimeLeft === true) return;
-  await page.request.put("api/settings", { headers: { "x-gt-client": "1", "content-type": "application/json" }, data: { ...s, playing: { ...s.playing, showTimeLeft: true } } });
+/** "Progress towards game length" is off by default and other spec files save the whole settings document; start each test from on. */
+async function progressOn(page: Page) {
+  const s = (await (await page.request.get("api/settings")).json()) as { playing?: { showProgress?: boolean } };
+  if (s.playing?.showProgress === true) return;
+  await page.request.put("api/settings", { headers: { "x-gt-client": "1", "content-type": "application/json" }, data: { ...s, playing: { ...s.playing, showProgress: true } } });
 }
 
 let before: { counts: Awaited<ReturnType<typeof counts>>; playing: string[]; settings: unknown };
@@ -50,7 +50,7 @@ test.beforeEach(async ({ page }) => {
     await page.getByRole("button", { name: "Sign in" }).click();
     await expect(page.getByRole("heading", { name: "Dashboard", level: 1 })).toBeVisible();
   }
-  await timeLeftOn(page);
+  await progressOn(page);
   if (!before) before = { counts: await counts(page), playing: (await view(page)).rows.map(playedKey), settings: (await (await page.request.get("api/settings")).json()).playing };
 });
 
@@ -195,7 +195,7 @@ test("hiding time left removes it from the page, the editor and the dashboard", 
   const sub = page.locator(".page-head p");
   await expect(sub).toContainText("left between them");
   await page.getByRole("switch", { name: "Show time left" }).click();
-  await expect(page.getByRole("switch", { name: "Show time left" })).not.toBeChecked();
+  await expect(page.getByRole("switch", { name: "Show time left" })).toHaveCount(0);
   await expect(sub).not.toContainText("left between them");
   await expect(sub).toContainText(`${rows.length} games`);
   await expect(editor(page, r.game.title).getByLabel("Time left")).toHaveCount(0);
@@ -204,17 +204,17 @@ test("hiding time left removes it from the page, the editor and the dashboard", 
   await expect(page.locator(".pband .pr").first()).toBeVisible();
   await expect(page.locator(".pband .pr-left")).toHaveCount(0);
   await expect(page.locator(".pband .sum")).not.toContainText("left between");
+  await progressOn(page);
   await page.goto("playing");
-  await page.getByRole("switch", { name: "Show time left" }).click();
   await expect(page.locator(".page-head p")).toContainText("left between them");
 });
 
-test("with Show time left off, no target figures show in any layout, the editor or the dashboard band", async ({ page }) => {
+test("with progress off, no target figures show in any layout, the editor or the dashboard band", async ({ page }) => {
   const { rows } = await view(page);
   const r = rows.find((x) => x.row.targetMin != null)!;
   await page.goto("playing");
   await page.getByRole("switch", { name: "Show time left" }).click();
-  await expect(page.getByRole("switch", { name: "Show time left" })).not.toBeChecked();
+  await expect(page.getByRole("switch", { name: "Show time left" })).toHaveCount(0);
   const noTarget = async () => {
     await expect(page.getByRole("progressbar")).toHaveCount(0);
     await expect(page.locator(".pbar")).toHaveCount(0);
@@ -224,12 +224,11 @@ test("with Show time left off, no target figures show in any layout, the editor 
   };
   for (const which of ["List", "Two panes", "Cards"] as const) {
     await openFirst(page, which, r.game.title);
-    await page.getByRole("switch", { name: "Show time left" }).waitFor();
     await noTarget();
     const ed = editor(page, r.game.title);
     await expect(ed.getByLabel("Target time")).toHaveCount(0);
     await expect(ed.getByLabel("Time left")).toHaveCount(0);
-    await expect(ed.getByRole("button", { name: "100%" })).toHaveCount(0);
+    await expect(ed.getByRole("button", { name: "100%" })).toBeVisible(); // the target choice is your data: still editable
     await expect(ed.getByText("Estimated finish")).toHaveCount(0);
     await expect(ed.getByLabel("Played")).toBeVisible();
     await expect(ed.getByText("Last played")).toBeVisible();
@@ -240,12 +239,12 @@ test("with Show time left off, no target figures show in any layout, the editor 
   await expect(page.locator(".pband")).not.toContainText(/\d+% of /);
   await expect(page.locator(".pband dt", { hasText: "Target" })).toHaveCount(0);
   await expect(page.locator(".pband .pct.played").first()).toContainText("played");
+  await progressOn(page);
   await page.goto("playing");
-  await page.getByRole("switch", { name: "Show time left" }).click();
   await expect(page.getByRole("switch", { name: "Show time left" })).toBeChecked();
 });
 
-test("with Show time left on, the target figures and the editor's target fields are back", async ({ page }) => {
+test("with progress on, the target figures and the editor's target fields are back", async ({ page }) => {
   const { rows } = await view(page);
   const r = rows.find((x) => x.row.targetMin != null)!;
   await openFirst(page, "List", r.game.title);
