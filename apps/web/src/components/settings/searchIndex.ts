@@ -69,7 +69,7 @@ export const SETTINGS_INDEX: SettingEntry[] = [
   { title: "Your sources", section: "time", words: "launchers on off remove minecraft" },
   { title: "Set up a source", section: "time", words: "commands script api token launcher minecraft" },
   { title: "This computer runs", section: "time", help: "Shows only the steps you need.", words: "linux windows mac" },
-  { title: "Prism, Heroic and Lutris", section: "time", help: "A small script reads the play time those launchers keep and sends it here.", words: "minecraft gt-launchers epic gog amazon timer without the script", or: ["Prism Launcher"] },
+  { title: "Prism, Heroic and Lutris", section: "time", help: "A small script reads Heroic and Lutris play time and sends it here. Prism uses two commands.", words: "minecraft gt-launchers epic gog amazon timer without the script", or: ["Prism Launcher"] },
   { title: "Prism Launcher", section: "time", help: "Paste two commands into Prism's custom commands. The instance name is the key.", words: "minecraft powershell instance", or: ["Prism, Heroic and Lutris"] },
   { title: "Minecraft server", section: "time", help: "Counts time from the server's player stats.", words: "stats MC_STATS_DIR" },
   { title: "Anything else", section: "time", help: "Send a total or a start and stop from any script.", words: "custom curl api import minecraft" },

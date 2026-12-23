@@ -1,6 +1,6 @@
 /** Puts the part of Settings someone asked for in view: unfolds it, scrolls there and, for a search result, lights up the row. */
 
-const ROW = ".st-srow, .field, .st-fold, .lp-row, .st-block, .ts-card, label.check, dl > div, .st-sec";
+const ROW = ".st-srow, .field, .st-fold, .lp-row, .st-block, label.check, dl > div, .st-sec";
 
 /** The labelled thing in a section with this wording: a row, a field, a fold or a card. */
 function findRow(section: Element, names: string[]): HTMLElement | null {
