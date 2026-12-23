@@ -1,16 +1,20 @@
 import { readFile } from "node:fs/promises";
 import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
+import type { Context } from "hono";
 import { and, eq, isNull, sql } from "drizzle-orm";
-import { ART_KINDS, type ArtKind } from "@gt/core";
+import { ART_KINDS, shapeOf, slotForShape, type ArtSlot } from "@gt/core";
+import type { Db } from "../db/client.ts";
 import { games } from "../db/schema.ts";
 import { toGame } from "../db/mappers.ts";
-import { artFileForGame, enrichCounts } from "../enrich/enricher.ts";
+import { artFileForGame, fetchedKinds, fetchedShapes, kindsWithOwn, ownArt, sortOne } from "../enrich/art-slots.ts";
+import { enrichCounts } from "../enrich/enricher.ts";
+import { imageSize } from "../enrich/image-size.ts";
 import type { AppEnv } from "../http/context.ts";
 import { GameModel } from "../http/models.ts";
 import { errorResponses, IdParam, json } from "../http/schemas.ts";
 import { ConflictError, NotFoundError, ValidationError } from "../services/errors.ts";
 import { readArtReport } from "../enrich/art-report.ts";
-import { checkBytes, customArtFile, CustomArtError, downloadCustomImage, removeCustomArt, writeCustomArt, type CustomExt } from "../enrich/custom-art.ts";
+import { checkBytes, CustomArtError, downloadCustomImage, removeCustomArt, removeCustomFile, writeCustomArt, type CustomExt } from "../enrich/custom-art.ts";
 
 const { 400: e400, 401: e401, 404: e404, 409: e409 } = errorResponses;
 
@@ -75,13 +79,30 @@ const ArtReportModel = z
   })
   .openapi("ArtReport");
 
+const SlotQuery = z.object({
+  slot: z.enum(["cover", "banner"]).optional().openapi({ param: { name: "slot", in: "query" }, description: "cover: the tall picture; banner: the wide one." }),
+});
+
+const COLUMNS = { cover: { file: "customCover", focus: "coverFocus" }, banner: { file: "customBanner", focus: "bannerFocus" } } as const;
+
+/** Sorts a single cover from before the slots (when readable) and returns the game as it then is. */
+async function sortedRow(db: Db, dataDir: string, id: number) {
+  const where = and(eq(games.id, id), isNull(games.deletedAt));
+  let [row] = await db.select().from(games).where(where);
+  if (!row) throw new NotFoundError("That game doesn't exist.");
+  if (await sortOne(db, dataDir, row)) [row] = await db.select().from(games).where(where);
+  return row!;
+}
+
 const CustomCoverBody = z.object({ url: z.string().min(1).max(2048) }).openapi("CustomCoverRequest");
 
-/** Kinds that have a cached image for this game right now. */
-async function presentKinds(dataDir: string, g: { id: number; steamAppId: number | null }): Promise<ArtKind[]> {
-  const out: ArtKind[] = [];
-  for (const k of ART_KINDS) if (await artFileForGame(dataDir, g, k)) out.push(k);
-  return out;
+/** An image file as a response; `immutable` when the address names the current art version. */
+async function image(c: Context, f: { file: string; type: string }, immutable: boolean) {
+  return c.body(await readFile(f.file), 200, {
+    "content-type": f.type,
+    "cache-control": immutable ? "private, max-age=31536000, immutable" : "private, no-cache",
+    "x-content-type-options": "nosniff",
+  }) as never;
 }
 
 const OFF_MESSAGE = "Art and link lookup is off (ENRICH=off in the server's settings).";
@@ -101,10 +122,34 @@ export function registerEnrichRoutes(app: OpenAPIHono<AppEnv>) {
     async (c) => {
       const { id } = c.req.valid("param");
       const { db, env } = c.get("deps");
-      const [g] = await db.select({ id: games.id, steamAppId: games.steamAppId }).from(games).where(and(eq(games.id, id), isNull(games.deletedAt)));
+      const [g] = await db.select({ id: games.id, customCover: games.customCover, customBanner: games.customBanner }).from(games).where(and(eq(games.id, id), isNull(games.deletedAt)));
       if (!g) throw new NotFoundError("That game doesn't exist.");
-      const custom = (await customArtFile(env.DATA_DIR, id, "header")) != null;
+      const custom = (await ownArt(env.DATA_DIR, g)).any;
       return c.json({ report: await readArtReport(env.DATA_DIR, id), custom }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/api/games/{id}/art/custom",
+      tags: ["Art"],
+      summary: "Your own picture of one slot",
+      description: "The file you set for the slot (cover: tall, banner: wide). Add ?v=<artVersion> for a long cache. 404 when the slot has none.",
+      request: { params: IdParam, query: z.object({ slot: z.enum(["cover", "banner"]).openapi({ param: { name: "slot", in: "query" } }), v: z.string().optional() }) },
+      responses: { 200: { description: "The image", content: { "image/jpeg": { schema: z.string().openapi({ format: "binary" }) } } }, 401: e401, 404: e404 },
+    }),
+    async (c) => {
+      const { id } = c.req.valid("param");
+      const { slot, v } = c.req.valid("query");
+      const { db, env } = c.get("deps");
+      const [g] = await db
+        .select({ id: games.id, customCover: games.customCover, customBanner: games.customBanner, artVersion: games.artVersion })
+        .from(games)
+        .where(and(eq(games.id, id), isNull(games.deletedAt)));
+      const f = g ? (await ownArt(env.DATA_DIR, g))[slot] : null;
+      if (!g || !f) throw new NotFoundError("This game has no picture of yours there.");
+      return image(c, f, v !== undefined && v === String(g.artVersion));
     },
   );
 
@@ -113,17 +158,17 @@ export function registerEnrichRoutes(app: OpenAPIHono<AppEnv>) {
       method: "post",
       path: "/api/games/{id}/art/custom",
       tags: ["Art"],
-      summary: "Set your own cover",
+      summary: "Set your own cover or banner",
       description:
-        "Send JSON {\"url\": \"https://...\"} (the server downloads it: http/https only, never a private or local address, at most 3 redirects, 8 MB, 15 s) or the image itself as multipart/form-data (field \"file\") or a raw image/* body. JPEG, PNG, WebP, AVIF or GIF, checked by content. The cover is used for the hero and header slots and is never replaced by lookups. Not an undoable activity (activityId is not returned); DELETE removes it.",
-      request: { params: IdParam },
+        "Send JSON {\"url\": \"https://...\"} (the server downloads it: http/https only, never a private or local address, at most 3 redirects, 8 MB, 15 s) or the image itself as multipart/form-data (field \"file\") or a raw image/* body. JPEG, PNG, WebP, AVIF or GIF, checked by content. " +
+        "?slot=cover sets the tall picture, ?slot=banner the wide one; without it the picture's shape decides (wider than 1.2:1 is a banner). Your pictures are never replaced by lookups. Not an undoable activity (activityId is not returned); DELETE removes them.",
+      request: { params: IdParam, query: SlotQuery },
       responses: { 200: json(GameModel, "The game with its new art version"), 400: e400, 401: e401, 404: e404 },
     }),
     async (c) => {
       const { id } = c.req.valid("param");
       const { db, env } = c.get("deps");
-      const [row] = await db.select().from(games).where(and(eq(games.id, id), isNull(games.deletedAt)));
-      if (!row) throw new NotFoundError("That game doesn't exist.");
+      let row = await sortedRow(db, env.DATA_DIR, id);
       const ct = (c.req.header("content-type") ?? "").toLowerCase();
       let img: { bytes: Uint8Array; ext: CustomExt };
       try {
@@ -143,14 +188,30 @@ export function registerEnrichRoutes(app: OpenAPIHono<AppEnv>) {
         if (e instanceof CustomArtError) throw new ValidationError(e.message);
         throw e;
       }
-      await writeCustomArt(env.DATA_DIR, id, img);
-      const kinds: ArtKind[] = ["hero", "header", ...(row.artKinds.includes("logo") ? (["logo"] as const) : [])];
+      const size = imageSize(img.bytes);
+      const slot: ArtSlot = c.req.valid("query").slot ?? (size ? slotForShape(shapeOf(size.width, size.height)) : "cover");
+      const { legacy } = await ownArt(env.DATA_DIR, row);
+      const previous = row[COLUMNS[slot].file];
+      const name = await writeCustomArt(env.DATA_DIR, id, slot, img);
+      if (previous && previous !== name) await removeCustomFile(env.DATA_DIR, id, previous);
+      // An old single cover whose size can't be read stays in use: as the other slot's picture.
+      const other = slot === "cover" ? "banner" : "cover";
+      const fetched = await fetchedKinds(env.DATA_DIR, row);
       await db
         .update(games)
-        .set({ artStatus: "found", artKinds: kinds, artVersion: sql`${games.artVersion} + 1`, enrichError: null })
+        .set({
+          [COLUMNS[slot].file]: name,
+          [COLUMNS[slot].focus]: null,
+          ...(legacy ? { [COLUMNS[other].file]: legacy.name } : {}),
+          artStatus: "found",
+          artKinds: kindsWithOwn(fetched),
+          artFetched: await fetchedShapes(env.DATA_DIR, row),
+          artVersion: sql`${games.artVersion} + 1`,
+          enrichError: null,
+        })
         .where(eq(games.id, id));
-      const [after] = await db.select().from(games).where(eq(games.id, id));
-      return c.json(toGame(after!), 200);
+      [row] = (await db.select().from(games).where(eq(games.id, id))) as [typeof row];
+      return c.json(toGame(row), 200);
     },
   );
 
@@ -159,23 +220,34 @@ export function registerEnrichRoutes(app: OpenAPIHono<AppEnv>) {
       method: "delete",
       path: "/api/games/{id}/art/custom",
       tags: ["Art"],
-      summary: "Remove your own cover",
-      description: "Deletes the custom cover and queues the game for another art lookup (when lookups are on).",
-      request: { params: IdParam },
+      summary: "Remove your own pictures",
+      description: "Deletes your picture of the slot (?slot=cover or banner), or both without it, and queues the game for another art lookup (when lookups are on).",
+      request: { params: IdParam, query: SlotQuery },
       responses: { 200: json(GameModel, "The game after removal"), 401: e401, 404: e404 },
     }),
     async (c) => {
       const { id } = c.req.valid("param");
+      const { slot } = c.req.valid("query");
       const { db, env, enricher } = c.get("deps");
-      const [row] = await db.select().from(games).where(and(eq(games.id, id), isNull(games.deletedAt)));
-      if (!row) throw new NotFoundError("That game doesn't exist.");
-      await removeCustomArt(env.DATA_DIR, id);
-      const kinds = await presentKinds(env.DATA_DIR, row);
+      const row = await sortedRow(db, env.DATA_DIR, id);
+      const gone: { customCover?: null; coverFocus?: null; customBanner?: null; bannerFocus?: null } = {};
+      for (const s of slot ? [slot] : (["cover", "banner"] as const)) {
+        const name = row[COLUMNS[s].file];
+        if (name == null) continue;
+        await removeCustomFile(env.DATA_DIR, id, name);
+        Object.assign(gone, { [COLUMNS[s].file]: null, [COLUMNS[s].focus]: null });
+      }
+      if (!slot) await removeCustomArt(env.DATA_DIR, id);
+      const own = await ownArt(env.DATA_DIR, { ...row, ...gone });
+      const fetched = await fetchedKinds(env.DATA_DIR, row);
+      const kinds = own.any ? kindsWithOwn(fetched) : fetched;
       await db
         .update(games)
         .set({
+          ...gone,
           artStatus: enricher ? null : kinds.length > 0 ? "found" : row.notOnSteam ? "skipped" : "not_found",
           artKinds: kinds,
+          artFetched: own.any ? await fetchedShapes(env.DATA_DIR, row) : null,
           artVersion: sql`${games.artVersion} + 1`,
           enrichError: null,
         })
@@ -193,8 +265,9 @@ export function registerEnrichRoutes(app: OpenAPIHono<AppEnv>) {
       tags: ["Art"],
       summary: "Game art image",
       description:
-        "A cached Steam (or SteamGridDB, IGDB or Wikipedia) image for the game. Add ?v=<artVersion> (from the game) and the response may be cached for a year; the version changes whenever the art does.",
-      request: { params: ArtParams, query: z.object({ v: z.string().optional() }) },
+        "A cached Steam (or SteamGridDB, IGDB or Wikipedia) image for the game. Header and hero are wide: your banner comes first, then fetched wide art, then your cover. ?fetched=1 leaves your own pictures out. " +
+        "Add ?v=<artVersion> (from the game) and the response may be cached for a year; the version changes whenever the art does.",
+      request: { params: ArtParams, query: z.object({ v: z.string().optional(), fetched: z.enum(["1"]).optional() }) },
       responses: {
         200: { description: "The image", content: { "image/jpeg": { schema: z.string().openapi({ format: "binary" }) } } },
         401: e401,
@@ -203,22 +276,16 @@ export function registerEnrichRoutes(app: OpenAPIHono<AppEnv>) {
     }),
     async (c) => {
       const { id, kind } = c.req.valid("param");
-      const { v } = c.req.valid("query");
+      const { v, fetched } = c.req.valid("query");
       const { db, env } = c.get("deps");
       const [g] = await db
-        .select({ id: games.id, steamAppId: games.steamAppId, artKinds: games.artKinds, artVersion: games.artVersion })
+        .select({ id: games.id, steamAppId: games.steamAppId, artKinds: games.artKinds, artVersion: games.artVersion, customCover: games.customCover, customBanner: games.customBanner })
         .from(games)
         .where(and(eq(games.id, id), isNull(games.deletedAt)));
       if (!g || !g.artKinds.includes(kind)) throw new NotFoundError("This game has no art of that kind.");
-      const f = await artFileForGame(env.DATA_DIR, g, kind);
+      const f = await artFileForGame(env.DATA_DIR, g, kind, fetched === "1");
       if (!f) throw new NotFoundError("This game has no art of that kind.");
-      const bytes = await readFile(f.file);
-      const immutable = v !== undefined && v === String(g.artVersion);
-      return c.body(bytes, 200, {
-        "content-type": f.type,
-        "cache-control": immutable ? "private, max-age=31536000, immutable" : "private, no-cache",
-        "x-content-type-options": "nosniff",
-      }) as never;
+      return image(c, f, v !== undefined && v === String(g.artVersion));
     },
   );
 

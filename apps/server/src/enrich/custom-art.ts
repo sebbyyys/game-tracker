@@ -1,6 +1,6 @@
 /**
- * A cover you set yourself (pasted link or uploaded file): DATA_DIR/art/custom/<gameId>/header.<ext>.
- * It beats every other source and the enricher never overwrites it.
+ * Pictures you set yourself (pasted link or uploaded file): DATA_DIR/art/custom/<gameId>/{cover,banner}.<ext>, one tall and
+ * one wide (header.<ext> is the single cover from before there were two). The enricher never overwrites them.
  * Link downloads are guarded against server-side request forgery: http(s) only, every host (and every redirect,
  * at most 3) is resolved and refused when it points at a private, loopback or link-local address, 8 MB cap, 15 s timeout.
  * Type is decided from the bytes, never from the header.
@@ -9,7 +9,7 @@ import { lookup } from "node:dns/promises";
 import { access, mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { isIP } from "node:net";
 import path from "node:path";
-import type { ArtKind } from "@gt/core";
+import type { ArtSlot } from "@gt/core";
 
 export const MAX_CUSTOM_BYTES = 8 * 1024 * 1024;
 const EXTS = ["jpg", "png", "webp", "avif", "gif"] as const;
@@ -179,31 +179,49 @@ export function checkBytes(bytes: Uint8Array): { bytes: Uint8Array; ext: CustomE
 
 export const customDir = (dataDir: string, gameId: number) => path.join(dataDir, "art", "custom", String(gameId));
 
-export async function writeCustomArt(dataDir: string, gameId: number, img: { bytes: Uint8Array; ext: CustomExt }): Promise<void> {
+/** A stored picture's file name. Names come from the database (and so from backups): nothing else is ever opened. */
+export const CUSTOM_NAME = /^(header|cover|banner)\.(jpg|png|webp|avif|gif)$/;
+
+/** A stored picture by its file name, or null when there is none. */
+export async function customFile(dataDir: string, gameId: number, name: string | null | undefined): Promise<{ name: string; file: string; type: string } | null> {
+  const ext = name ? CUSTOM_NAME.exec(name)?.[2] : undefined;
+  if (!name || !ext) return null;
+  const file = path.join(customDir(dataDir, gameId), name);
+  try {
+    await access(file);
+  } catch {
+    return null;
+  }
+  return { name, file, type: TYPES[ext as CustomExt] };
+}
+
+/** The single cover saved before there were two slots, or null. */
+export async function legacyCustomArt(dataDir: string, gameId: number) {
+  for (const ext of EXTS) {
+    const found = await customFile(dataDir, gameId, `header.${ext}`);
+    if (found) return found;
+  }
+  return null;
+}
+
+/** Store a picture for a slot; returns its file name. */
+export async function writeCustomArt(dataDir: string, gameId: number, slot: ArtSlot, img: { bytes: Uint8Array; ext: CustomExt }): Promise<string> {
   const dir = customDir(dataDir, gameId);
   await mkdir(dir, { recursive: true });
-  for (const ext of EXTS) if (ext !== img.ext) await rm(path.join(dir, `header.${ext}`), { force: true });
-  const final = path.join(dir, `header.${img.ext}`);
+  const name = `${slot}.${img.ext}`;
+  const final = path.join(dir, name);
   const tmp = `${final}.${process.pid}.tmp`;
   await writeFile(tmp, img.bytes);
   await rename(tmp, final);
+  for (const ext of EXTS) if (ext !== img.ext) await rm(path.join(dir, `${slot}.${ext}`), { force: true });
+  return name;
+}
+
+/** Delete one stored picture (you replaced or removed it). */
+export async function removeCustomFile(dataDir: string, gameId: number, name: string): Promise<void> {
+  if (CUSTOM_NAME.test(name)) await rm(path.join(customDir(dataDir, gameId), name), { force: true });
 }
 
 export async function removeCustomArt(dataDir: string, gameId: number): Promise<void> {
   await rm(customDir(dataDir, gameId), { recursive: true, force: true });
-}
-
-/** The custom cover for a game, served for the hero and header slots (not the logo), or null. */
-export async function customArtFile(dataDir: string, gameId: number, kind: ArtKind): Promise<{ file: string; type: string } | null> {
-  if (kind === "logo") return null;
-  for (const ext of EXTS) {
-    const file = path.join(customDir(dataDir, gameId), `header.${ext}`);
-    try {
-      await access(file);
-      return { file, type: TYPES[ext] };
-    } catch {
-      /* next */
-    }
-  }
-  return null;
 }

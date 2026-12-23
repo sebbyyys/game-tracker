@@ -2,7 +2,7 @@ import { and, asc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import { titleKey, type ArtKind, type ArtStatus } from "@gt/core";
 import { record, toJsonRow, type ActivitySource, type Mutation, type UndoOp } from "../activity.ts";
 import type { Db } from "../db/client.ts";
-import { toGame } from "../db/mappers.ts";
+import { artPrefsOf, toGame } from "../db/mappers.ts";
 import * as schema from "../db/schema.ts";
 import { insertGame, requireGameRow } from "../services/games.ts";
 import { getSettings } from "../services/settings.ts";
@@ -84,6 +84,7 @@ export async function listWishlist(db: Db) {
     artStatus: g.artStatus as ArtStatus | null,
     artVersion: g.artVersion,
     artKinds: g.artKinds as ArtKind[],
+    artPrefs: artPrefsOf(g),
     priceTargetMinor: g.priceTargetMinor,
     fromSteam: g.source === "steam_wishlist",
     price: toPriceView(p),

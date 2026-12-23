@@ -3,11 +3,12 @@
  * prices, the "Time comes from" pick) moves onto the first, empty fields are filled from it, and it is soft-deleted. One activity, one undo.
  */
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
-import { normalizeTags, similarTitleKey, tagKey, type Game } from "@gt/core";
+import { normalizeTags, similarTitleKey, tagKey, type ArtKind, type Game } from "@gt/core";
 import { record, restoreOp, toJsonRow, type ActivitySource, type Mutation, type UndoOp } from "../activity.ts";
 import type { Db } from "../db/client.ts";
 import * as schema from "../db/schema.ts";
 import { toGame } from "../db/mappers.ts";
+import { kindsWithOwn } from "../enrich/art-slots.ts";
 import { countingFor, noteSteamTakeover, steamSyncOn } from "../time/counting.ts";
 import { ConflictError, ValidationError } from "./errors.ts";
 import { requireGameRow } from "./games.ts";
@@ -293,6 +294,12 @@ export async function mergeGames(db: Db, keepId: number, dropId: number, source:
     if (status !== keep.status) {
       put("status", status);
       put("statusChangedAt", drop.statusChangedAt);
+    }
+    // Your own pictures stay with their game, so the kept game's hero and header must survive the other game's art.
+    if ((keep.customCover || keep.customBanner) && fill.artKinds) {
+      put("artFetched", fill.artKinds.length ? ["wide"] : []);
+      put("artKinds", kindsWithOwn(fill.artKinds as ArtKind[]));
+      put("artVersion", Math.max(keep.artVersion, drop.artVersion) + 1); // a new address: your pictures are cached by it
     }
     if (Object.keys(fill).length) {
       ops.push(restoreOp("games", keep, fill));

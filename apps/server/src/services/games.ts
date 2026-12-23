@@ -191,7 +191,8 @@ export async function updateGame(db: Db, id: number, patch: GamePatch, source: A
       undo.push(restoreOp("games", row, changes));
       [updated] = (await tx.update(games).set(changes).where(eq(games.id, id)).returning()) as [GameRow];
     }
-    const activityId = await record(tx, { action: "game.update", summary: `Edited ${updated.title}`, undo, source });
+    const art = Object.keys(changes).length > 0 && Object.keys(changes).every((k) => k === "coverFocus" || k === "bannerFocus");
+    const activityId = await record(tx, { action: "game.update", summary: art ? `Moved the picture focus of ${updated.title}` : `Edited ${updated.title}`, undo, source });
     return { result: toGame(updated), activityId };
   });
 }

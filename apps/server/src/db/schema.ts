@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import type { ArtFocus, ArtShape } from "@gt/core";
 import {
   boolean,
   check,
@@ -63,6 +64,15 @@ export const games = pgTable(
     artVersion: integer("art_version").notNull().default(0),
     /** Which art files are cached for steam_app_id under DATA_DIR/art/steam/<appId>/ (hero, header, logo). */
     artKinds: text("art_kinds").array().notNull().default(sql`'{}'::text[]`),
+    /**
+     * Your own pictures: file names under DATA_DIR/art/custom/<id>/ for the tall and the wide slot, and where each slot's
+     * picture is focused. art_fetched lists the shapes of fetched art kept alongside them (null when there are none of yours).
+     */
+    customCover: text("custom_cover"),
+    customBanner: text("custom_banner"),
+    coverFocus: jsonb("cover_focus").$type<ArtFocus>(),
+    bannerFocus: jsonb("banner_focus").$type<ArtFocus>(),
+    artFetched: text("art_fetched").array().$type<ArtShape[]>(),
     /** Your labels (see core/tags.ts); filtered with a GIN index. */
     tags: text("tags").array().notNull().default(sql`'{}'::text[]`),
     /** Marked "not on Steam": the enricher skips the art and only looks for a Backloggd link. */

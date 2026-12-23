@@ -13,6 +13,7 @@ import { ensureUsers } from "./auth/users.ts";
 import { startBackupScheduler } from "./backup/scheduler.ts";
 import { runBackupCheck } from "./backup/verify.ts";
 import { connect } from "./db/client.ts";
+import { sortCustomArt } from "./enrich/art-slots.ts";
 import { Enricher } from "./enrich/enricher.ts";
 import { detailsFor, DetailsFiller, registerDetails } from "./enrich/details.ts";
 import { CompatChecker, registerCompat } from "./enrich/compat.ts";
@@ -45,6 +46,9 @@ async function main() {
   const handle = await connect(env.DATABASE_URL);
   log("Database connected and migrations applied.");
   if (await seedExamplesIfEmpty(handle.db)) log("First start: added a few example games. Import your data from Settings.");
+  // Covers from before there were two picture slots are sorted into cover or banner (only the database changes).
+  const sorted = await sortCustomArt(handle.db, env.DATA_DIR).catch((e) => (log(`Sorting custom covers failed: ${(e as Error).message}`), 0));
+  if (sorted) log(`Sorted ${sorted} custom cover${sorted === 1 ? "" : "s"} into the cover or banner slot.`);
   await ensureUsers(handle.db, env, log);
   await purgeExpiredSessions(handle.db);
 

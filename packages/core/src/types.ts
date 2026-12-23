@@ -3,6 +3,7 @@
  * Every duration is an integer number of minutes (`*Min`). Every date is an ISO `yyyy-mm-dd` string.
  * Missing values are `null`, never `undefined`, so JSON round-trips are lossless.
  */
+import type { ArtPrefs } from "./art.ts";
 
 export const GAME_TYPES = ["Game", "DLC"] as const;
 export type GameType = (typeof GAME_TYPES)[number];
@@ -70,6 +71,8 @@ export interface Game {
   /** Changes whenever the cached art changes (append to image URLs). */
   artVersion: number;
   artKinds: ArtKind[];
+  /** Your own pictures and where they are focused; null or absent when there are neither. */
+  artPrefs?: ArtPrefs | null;
   /** Your labels, in the order you added them. */
   tags: string[];
   /** Steam achievement tracking: null = automatic (playing or completed), true = always, false = never. */

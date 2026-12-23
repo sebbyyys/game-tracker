@@ -14,7 +14,9 @@ import {
   RUN_RESULTS,
   STATUSES,
   TARGETS,
+  isDefaultFocus,
   normalizeTags,
+  parseFocus,
   titleKey,
   type Achievement,
   type AchievementStatus,
@@ -36,6 +38,9 @@ import {
   type Target,
   PLAY_SOURCES,
   type PlaySource,
+  type ArtFocus,
+  type ArtPrefs,
+  type ArtShape,
 } from "@gt/core";
 import { ValidationError } from "../services/errors.ts";
 import type * as schema from "./schema.ts";
@@ -61,6 +66,14 @@ export interface PlaySession {
 // ---------------------------------------------------------------------------------------------------------------
 // Row → domain
 
+/** What a game carries about its own pictures and focus; null when there is neither. */
+export function artPrefsOf(r: { customCover: string | null; customBanner: string | null; coverFocus: unknown; bannerFocus: unknown; artFetched: string[] | null }): ArtPrefs | null {
+  const coverFocus = parseFocus(r.coverFocus);
+  const bannerFocus = parseFocus(r.bannerFocus);
+  if (!r.customCover && !r.customBanner && !coverFocus && !bannerFocus) return null;
+  return { cover: !!r.customCover, banner: !!r.customBanner, coverFocus, bannerFocus, fetched: (r.artFetched ?? []) as ArtShape[] };
+}
+
 export const toGame = (r: GameRow): Game => ({
   id: r.id,
   title: r.title,
@@ -84,6 +97,7 @@ export const toGame = (r: GameRow): Game => ({
   artStatus: r.artStatus as ArtStatus | null,
   artVersion: r.artVersion,
   artKinds: r.artKinds as ArtKind[],
+  artPrefs: artPrefsOf(r),
   tags: r.tags,
   trackAchievements: r.trackAchievements,
   achievementsSyncedAt: r.achievementsSyncedAt ? r.achievementsSyncedAt.toISOString() : null,
@@ -202,6 +216,12 @@ export const v = {
   },
   bool: (val: unknown, label: string) => (typeof val === "boolean" ? val : fail(`${label} must be yes or no.`)),
   optBool: (val: unknown, label: string) => (val == null ? null : v.bool(val, label)),
+  /** A picture focus; the default one is stored as null, so each spot keeps its own framing. */
+  optFocus: (val: unknown, label: string) => {
+    if (val == null) return null;
+    const f = parseFocus(val) ?? fail(`${label} needs x and y from 0 to 100, zoom from 1 to 2 and fit "fill" or "whole".`);
+    return isDefaultFocus(f) ? null : f;
+  },
   int:
     (min: number, max: number): Check =>
     (val, label) =>
@@ -305,6 +325,8 @@ const GAME_FIELDS: FieldSpec = {
   priceTargetMinor: ["Price target", v.optInt(0, 100_000_000)],
   ongoing: ["Ongoing", v.bool],
   ongoingReviewed: ["Ongoing reviewed", v.bool],
+  coverFocus: ["Cover position", v.optFocus],
+  bannerFocus: ["Banner position", v.optFocus],
 };
 /** Status changes go through the lifecycle services; the external ids can only be set when a game is created. */
 const { status: _s, igdbId: _i, steamAppId: _a, ...GAME_PATCH_FIELDS } = GAME_FIELDS;
@@ -366,9 +388,9 @@ const LOOKUP_FIELDS: FieldSpec = {
 
 /** Fields the server fills in itself (sync, details lookup, Steam import); not part of create/update input. */
 type ServerManaged = "detailsSkip" | "achievementsSyncedAt" | "releaseDate" | "detailsCheckedAt" | "steamPlaytimeMin" | "steamLastPlayedOn" | "steamPlaytimeSyncedAt" | "protondbTier" | "deckStatus" | "compatCheckedAt" | "ongoingHint" | "earlyAccess" | "releaseNote";
-export type GameInput = { title: string } & Partial<Omit<Game, "id" | "title" | ServerManaged>> & { igdbId?: number | null };
+export type GameInput = { title: string } & Partial<Omit<Game, "id" | "title" | "artPrefs" | ServerManaged>> & { igdbId?: number | null };
 /** Status changes go through the lifecycle services, not plain updates. */
-export type GamePatch = Partial<Omit<Game, "id" | "status" | "steamAppId" | "igdbId" | ServerManaged>>;
+export type GamePatch = Partial<Omit<Game, "id" | "status" | "steamAppId" | "igdbId" | "artPrefs" | ServerManaged>> & { coverFocus?: ArtFocus | null; bannerFocus?: ArtFocus | null };
 export type BulkGamePatch = Partial<Pick<Game, "priority" | "platform" | "owned" | "type" | "genre" | "ongoing">> & {
   /** Tags to add to / remove from every selected game (case-insensitive). */
   addTags?: string[];

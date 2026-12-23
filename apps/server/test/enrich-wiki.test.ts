@@ -4,7 +4,8 @@ import path from "node:path";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { games } from "../src/db/schema.ts";
-import { artFileForGame, Enricher } from "../src/enrich/enricher.ts";
+import { fetchedArtFile } from "../src/enrich/art-slots.ts";
+import { Enricher } from "../src/enrich/enricher.ts";
 import { expandAbbreviations, normalizeTitle } from "../src/enrich/match.ts";
 import { downloadSteamCover, HttpClient, RateLimitedError, type FetchLike } from "../src/enrich/sources.ts";
 import { findWikiCover, splitDisambiguator } from "../src/enrich/wikipedia.ts";
@@ -126,7 +127,7 @@ describe("Wikipedia in the art chain", () => {
     const g = await add({ title: "GTA VI" });
     await t.enricher!.drain();
     expect(await game(g.id)).toMatchObject({ artStatus: "found", steamAppId: null, artKinds: ["header"] });
-    const f = await artFileForGame(dataDir, { id: g.id, steamAppId: null }, "header");
+    const f = await fetchedArtFile(dataDir, { id: g.id, steamAppId: null }, "header");
     expect(f!.file).toBe(path.join(dataDir, "art", "wiki", "777", "header.jpg"));
     expect(JSON.parse(await readFile(path.join(dataDir, "art", "wiki", "index.json"), "utf8"))).toEqual({ [g.id]: 777 });
     expect((await t.api(`/api/games/${g.id}/art/header`)).status).toBe(200);

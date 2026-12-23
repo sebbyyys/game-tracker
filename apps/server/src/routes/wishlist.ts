@@ -5,7 +5,7 @@ import { getSettings } from "../services/settings.ts";
 import { sourceOf, type AppEnv } from "../http/context.ts";
 import { apiError, } from "../http/errors.ts";
 import { GameModel } from "../http/models.ts";
-import { ErrorSchema, errorResponses, IdParam, json, mutation } from "../http/schemas.ts";
+import { ArtPrefsModel, ErrorSchema, errorResponses, IdParam, json, mutation } from "../http/schemas.ts";
 import { requireGameRow } from "../services/games.ts";
 import { ValidationError } from "../services/errors.ts";
 import { IMAGE_ID_RE } from "../wishlist/covers.ts";
@@ -94,6 +94,7 @@ const WishlistItemModel = z
     artStatus: z.enum(ART_STATUSES).nullable(),
     artVersion: z.number().int(),
     artKinds: z.array(z.enum(ART_KINDS)),
+    artPrefs: ArtPrefsModel.nullable().optional(),
     priceTargetMinor: z.number().int().nullable().openapi({ description: "Price alert target in minor units; null: no alert." }),
     fromSteam: z.boolean().openapi({ description: "Added by Steam wishlist sync." }),
     price: PriceModel,

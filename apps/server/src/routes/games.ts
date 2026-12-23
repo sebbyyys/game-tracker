@@ -15,7 +15,7 @@ import {
   SessionResultModel,
   StartResultModel,
 } from "../http/models.ts";
-import { DurationInput, errorResponses, IdParam, IsoDate, json, mutation, NullableDurationInput } from "../http/schemas.ts";
+import { ArtFocusModel, DurationInput, errorResponses, IdParam, IsoDate, json, mutation, NullableDurationInput } from "../http/schemas.ts";
 import {
   addSession,
   bulkDeleteGames,
@@ -102,6 +102,8 @@ const GamePatchBody = z
     ongoing: z.boolean().openapi({ description: "Mark the game as one that never finishes. It leaves backlog totals, time to clear and picks." }),
     ongoingReviewed: z.boolean().openapi({ description: "You accepted or dismissed the ongoing suggestion (ongoingHint); hides the hint." }),
     tags: z.array(z.string()).max(50).openapi({ description: "Replaces the game's tags. Up to 20, each up to 32 characters; duplicates (any case) are dropped." }),
+    coverFocus: ArtFocusModel.nullable().openapi({ description: "Where the tall picture is held when cropped; null: centred (each spot's own framing)." }),
+    bannerFocus: ArtFocusModel.nullable().openapi({ description: "The same for the wide picture." }),
   })
   .partial()
   .extend(HltbFields)
@@ -308,6 +310,7 @@ export function registerGamesRoutes(app: OpenAPIHono<AppEnv>) {
           artStatus: g.artStatus,
           artVersion: g.artVersion,
           artKinds: g.artKinds,
+          artPrefs: g.artPrefs ?? null,
         })),
         200,
       );

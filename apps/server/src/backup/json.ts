@@ -23,6 +23,8 @@ import {
 import { fromJsonRow, record, resetIdSequences, toJsonRow, type ActivitySource, type JsonRow, type Mutation } from "../activity.ts";
 import type { Db, Tx } from "../db/client.ts";
 import * as schema from "../db/schema.ts";
+import { CUSTOM_NAME } from "../enrich/custom-art.ts";
+import { ArtFocusModel } from "../http/schemas.ts";
 import { ValidationError, describeZodIssue } from "../services/errors.ts";
 import { coerceSettings, getSettings } from "../services/settings.ts";
 
@@ -202,6 +204,13 @@ const gameRow = z.object({
   ongoingReviewed: z.boolean().optional(),
   earlyAccess: z.boolean().nullable().optional(),
   releaseNote: z.string().max(200).nullable().optional(),
+  // Your own pictures: only their names and framing are restored, the files stay in the data folder (as covers always
+  // have). Absent in backups made before there were two. Names are checked: they are later used to open files.
+  // artFetched is not restored: like the art kinds it describes the cache and is worked out again.
+  customCover: z.string().regex(CUSTOM_NAME).nullable().optional(),
+  customBanner: z.string().regex(CUSTOM_NAME).nullable().optional(),
+  coverFocus: ArtFocusModel.nullable().optional(),
+  bannerFocus: ArtFocusModel.nullable().optional(),
   steamExtrasCheckedAt: ts.nullable().optional(),
   priceAlertedMinor: z.number().int().nullable().optional(),
   releaseNotifiedAt: ts.nullable().optional(),

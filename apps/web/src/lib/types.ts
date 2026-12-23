@@ -137,6 +137,7 @@ export interface GameIndexItem {
   artStatus: Game["artStatus"];
   artVersion: number;
   artKinds: Game["artKinds"];
+  artPrefs?: Game["artPrefs"];
 }
 
 export interface AchievementSummaryRow {

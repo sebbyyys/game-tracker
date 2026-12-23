@@ -154,7 +154,7 @@ describe("not-on-Steam games get the newer art sources", () => {
     expect(after).toMatchObject({ artStatus: "found", artKinds: ["hero", "header"], artVersion: 1 });
     expect(new Uint8Array(await (await t.api(`/api/games/${g.id}/art/hero?v=1`)).arrayBuffer())).toEqual(PNG);
     expect((await t.api(`/api/games/${g.id}/art/logo`)).status).toBe(404);
-    await access(path.join(dataDir, "art", "custom", String(g.id), "header.png"));
+    await access(path.join(dataDir, "art", "custom", String(g.id), "cover.png")); // no readable size: the tall slot
     expect(((await (await t.api(`/api/games/${g.id}/art/report`)).json()) as any).custom).toBe(true); // eslint-disable-line @typescript-eslint/no-explicit-any
   });
 
@@ -166,13 +166,13 @@ describe("not-on-Steam games get the newer art sources", () => {
     await t.api(`/api/games/${g.id}/enrich`, { method: "POST", json: {} });
     n.requests.length = 0;
     await t.enricher!.drain();
+    // One picture and nothing fetched on file (fetching again dropped it): art is looked up for the other spots, yours still wins.
     expect(await game(g.id)).toMatchObject({ artStatus: "found", artKinds: ["hero", "header"] });
-    expect(n.requests.some((u) => u.includes("wikipedia"))).toBe(false);
     expect(new Uint8Array(await (await t.api(`/api/games/${g.id}/art/header`)).arrayBuffer())).toEqual(PNG);
 
     const del = await t.api(`/api/games/${g.id}/art/custom`, { method: "DELETE" });
     expect(del.status).toBe(200);
-    expect(await row(g.id)).toMatchObject({ artStatus: null, artKinds: [] }); // wikipedia link was cleared by the refetch above
+    expect(await row(g.id)).toMatchObject({ artStatus: null, artKinds: ["header"] }); // the fetched Wikipedia cover is still there
     await expect(access(path.join(dataDir, "art", "custom", String(g.id)))).rejects.toThrow();
     await t.enricher!.drain();
     expect(await game(g.id)).toMatchObject({ artStatus: "found", artKinds: ["header"] });
@@ -265,7 +265,7 @@ describe("not-on-Steam games get the newer art sources", () => {
     const g = await add({ title: "Good Link Game" });
     setCustomNet({ resolve: async () => ["93.184.216.34"], fetch: async () => new Response(JPEG, { headers: { "content-type": "image/jpeg; charset=binary" } }) });
     expect((await link(g.id, "https://example.com/c.jpg")).status).toBe(200);
-    expect(new Uint8Array(await readFile(path.join(dataDir, "art", "custom", String(g.id), "header.jpg")))).toEqual(JPEG);
+    expect(new Uint8Array(await readFile(path.join(dataDir, "art", "custom", String(g.id), "cover.jpg")))).toEqual(JPEG);
     expect((await t.api(`/api/games/${g.id}/art/custom`, { method: "DELETE" })).status).toBe(200);
     expect(await row(g.id)).toMatchObject({ artKinds: [] });
   });

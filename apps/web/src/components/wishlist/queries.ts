@@ -5,6 +5,7 @@ import { queryClient, useSettings } from "../../lib/queries.ts";
 import type { Game } from "../../lib/types.ts";
 import { toast } from "../../lib/undo.ts";
 import { formatMinor } from "./price.ts";
+import type { ArtPrefs } from "@gt/core";
 import type { ArtKind } from "../../lib/art.ts";
 
 /** One store's latest offer (GET /api/wishlist price.stores). Key shops never count toward the best price. */
@@ -54,6 +55,7 @@ export interface WishlistItem {
   artStatus: "pending" | "found" | "not_found" | "skipped" | "error" | null;
   artVersion: number;
   artKinds: ArtKind[];
+  artPrefs?: ArtPrefs | null;
   price: WishlistPrice;
   /** Alert below this price, in minor units (null = no alert). */
   priceTargetMinor?: number | null;

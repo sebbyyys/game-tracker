@@ -1,3 +1,4 @@
+import type { ArtPrefs } from "../art.ts";
 import { addDays, daysBetween, isIsoDate } from "../dates.ts";
 
 // The play calendar: play_sessions rows grouped by local day, then by game. Pure; dates are local yyyy-mm-dd strings.
@@ -23,6 +24,7 @@ export interface PlayCalendarRow {
   status: "backlog" | "playing" | "completed";
   artVersion: number;
   artKinds: string[];
+  artPrefs?: ArtPrefs | null;
   playedOn: string;
   minutes: number;
   source: PlaySource;
@@ -44,6 +46,7 @@ export interface PlayDayGame {
   status: "backlog" | "playing" | "completed";
   artVersion: number;
   artKinds: string[];
+  artPrefs?: ArtPrefs | null;
   minutes: number;
   steamMin: number;
   manualMin: number;
@@ -89,7 +92,7 @@ export function buildCalendar(rows: readonly PlayCalendarRow[], from: string, to
     if (!day) byDay.set(r.playedOn, (day = new Map()));
     let g = day.get(r.gameId);
     if (!g) {
-      g = { gameId: r.gameId, title: r.title, platform: r.platform, status: r.status, artVersion: r.artVersion, artKinds: r.artKinds, minutes: 0, steamMin: 0, manualMin: 0, otherMin: 0, playthroughId: r.playthroughId, entries: [], lastId: -1 };
+      g = { gameId: r.gameId, title: r.title, platform: r.platform, status: r.status, artVersion: r.artVersion, artKinds: r.artKinds, artPrefs: r.artPrefs ?? null, minutes: 0, steamMin: 0, manualMin: 0, otherMin: 0, playthroughId: r.playthroughId, entries: [], lastId: -1 };
       day.set(r.gameId, g);
     }
     g.minutes += r.minutes;

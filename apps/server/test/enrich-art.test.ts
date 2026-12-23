@@ -2,7 +2,8 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { artFileForGame, Enricher } from "../src/enrich/enricher.ts";
+import { fetchedArtFile } from "../src/enrich/art-slots.ts";
+import { Enricher } from "../src/enrich/enricher.ts";
 import { findBaseGame, normalizeTitle, pickBest } from "../src/enrich/match.ts";
 import type { FetchLike } from "../src/enrich/sources.ts";
 import { loadEnv } from "../src/env.ts";
@@ -197,7 +198,7 @@ describe("DLC base art and SteamGridDB", () => {
     await t.api(`/api/games/${dlc.id}/enrich`, { method: "POST", json: {} });
     await t.enricher!.drain();
     expect(await game(base.id)).toMatchObject({ steamAppId: 12210, artStatus: "found" });
-    expect(await artFileForGame(dataDir, { id: base.id, steamAppId: 12210 }, "header")).not.toBeNull();
+    expect(await fetchedArtFile(dataDir, { id: base.id, steamAppId: 12210 }, "header")).not.toBeNull();
   });
 
   it("serves SteamGridDB art through the art route, and 404s without any", async () => {
@@ -232,11 +233,11 @@ describe("DLC base art and SteamGridDB", () => {
     expect(web.requests.some((u) => u.includes("evil.example"))).toBe(false);
     expect(web.auth.filter((a) => a === "Bearer secret-key").length).toBeGreaterThan(0);
     expect(web.requests.filter((u) => u.includes("cdn2.steamgriddb.com")).length).toBeGreaterThan(0);
-    const f = await artFileForGame(dataDir, { id: g.id, steamAppId: null }, "header");
+    const f = await fetchedArtFile(dataDir, { id: g.id, steamAppId: null }, "header");
     expect(f).toMatchObject({ type: "image/png" });
     expect(f!.file).toBe(path.join(dataDir, "art", "sgdb", "5001", "header.png"));
     expect([...(await readFile(f!.file))].slice(0, 4)).toEqual([0x89, 0x50, 0x4e, 0x47]);
-    expect(await artFileForGame(dataDir, { id: g.id, steamAppId: null }, "logo")).toBeNull(); // html is not an image
+    expect(await fetchedArtFile(dataDir, { id: g.id, steamAppId: null }, "logo")).toBeNull(); // html is not an image
     // The key never reaches the image CDN.
     expect(web.auth.filter((a) => a == null).length).toBeGreaterThan(0);
   });

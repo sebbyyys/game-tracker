@@ -15,7 +15,7 @@ import {
   UNSET_PRIORITY,
   PLAY_SOURCES,
 } from "@gt/core";
-import { IsoDate, Minutes } from "./schemas.ts";
+import { ArtPrefsModel, IsoDate, Minutes } from "./schemas.ts";
 
 /** OpenAPI output models mirroring packages/core/src/types.ts. */
 const nMin = Minutes.nullable();
@@ -51,6 +51,7 @@ export const GameModel = z
     artKinds: z
       .array(z.enum(ART_KINDS))
       .openapi({ description: "Art files available at GET /api/games/{id}/art/{kind}." }),
+    artPrefs: ArtPrefsModel.nullable().optional().openapi({ description: "Your own pictures and their framing; null when there are neither." }),
     tags: z.array(z.string()).openapi({ description: "Your labels, in the order added.", example: ["co-op", "comfort"] }),
     trackAchievements: z
       .boolean()
@@ -97,6 +98,7 @@ export const GameIndexItemModel = z
     artStatus: z.enum(ART_STATUSES).nullable(),
     artVersion: z.number().int(),
     artKinds: z.array(z.enum(ART_KINDS)),
+    artPrefs: ArtPrefsModel.nullable().optional(),
   })
   .openapi("GameIndexItem", { description: "A game reduced to what search lists and pickers need." });
 

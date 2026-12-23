@@ -1,6 +1,6 @@
 import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
 import { sourceOf, type AppEnv } from "../http/context.ts";
-import { errorResponses, json, mutation } from "../http/schemas.ts";
+import { ArtPrefsModel, errorResponses, json, mutation } from "../http/schemas.ts";
 import { markFinding, runDataCheck } from "../services/index.ts";
 
 const TAG = "Data";
@@ -11,6 +11,7 @@ const CheckGame = z.object({
   status: z.enum(["backlog", "playing", "completed"]),
   artVersion: z.number().int(),
   artKinds: z.array(z.enum(["hero", "header", "logo"])),
+  artPrefs: ArtPrefsModel.nullable().optional(),
 });
 
 const Finding = z

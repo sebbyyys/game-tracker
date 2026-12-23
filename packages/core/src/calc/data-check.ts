@@ -4,6 +4,7 @@
  * Steam suggests is ongoing and you haven't answered), and a wishlist game needs no platform until you own it.
  * There is no check for play time outside a run: every session belongs to one.
  */
+import type { ArtPrefs } from "../art.ts";
 import { yearOf } from "../dates.ts";
 import type { ArtKind, Completion, Game, GameStatus, Playthrough, TrackerData } from "../types.ts";
 import { isOngoing, isWishlist } from "./backlog.ts";
@@ -21,6 +22,7 @@ export interface DataCheckGame {
   status: GameStatus;
   artVersion: number;
   artKinds: ArtKind[];
+  artPrefs?: ArtPrefs | null;
 }
 
 export type DataDateKind = "added" | "started" | "finished" | "ended" | "lastPlayed" | "session" | "unlocked";
@@ -72,7 +74,7 @@ function fingerprint(values: unknown): string {
   return h.toString(36);
 }
 
-const slim = (g: Game): DataCheckGame => ({ id: g.id, title: g.title, status: g.status, artVersion: g.artVersion, artKinds: g.artKinds });
+const slim = (g: Game): DataCheckGame => ({ id: g.id, title: g.title, status: g.status, artVersion: g.artVersion, artKinds: g.artKinds, artPrefs: g.artPrefs ?? null });
 
 /** Not out yet: a later release day or year, or only Steam's vague release text ("Coming soon"). */
 const unreleased = (g: Game, today: string) =>

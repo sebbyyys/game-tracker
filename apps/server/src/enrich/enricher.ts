@@ -12,7 +12,7 @@
 import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { and, asc, eq, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
-import { ART_KINDS, type ArtKind } from "@gt/core";
+import { ART_KINDS, type ArtKind, type ArtShape } from "@gt/core";
 import type { Db } from "../db/client.ts";
 import { games } from "../db/schema.ts";
 import { AuthError, TransientError } from "../wishlist/http.ts";
@@ -21,7 +21,7 @@ import { downloadIgdbArt, findIgdbGame, igdbArtFile, igdbRoot, setIgdbLink, writ
 import { findBaseGame } from "./match.ts";
 import { downloadWikiCover, findWikiCover, setWikiLink, type WikiInfo, wikiArtFile, writeWikiArt } from "./wikipedia.ts";
 import { type ArtReport, httpFailure, writeArtReport } from "./art-report.ts";
-import { customArtFile } from "./custom-art.ts";
+import { fetchedKinds, fetchedShapes, kindsWithOwn, ownArt, sortOne } from "./art-slots.ts";
 import { downloadSgdbArt, findSgdbGame, sgdbArtFile, sgdbRoot, SgdbAuthError, setSgdbLink, writeSgdbArt } from "./steamgriddb.ts";
 import {
   downloadSteamArt,
@@ -289,15 +289,17 @@ export class Enricher {
   private async enrichOne(row: typeof games.$inferSelect): Promise<void> {
     const isDlc = row.type === "DLC";
     const report: ArtReport = { steam: "not checked", steamgriddb: "not checked", igdb: "not checked", wikipedia: "not checked", checkedAt: new Date().toISOString() };
-    // A cover you set yourself wins over every source; skip the art lookups (the Backloggd link below still runs).
-    const custom = (await customArtFile(this.dataDir, row.id, "header")) != null;
+    // Your own pictures win over every source. With one of each shape, or art already on file for the other, the art
+    // lookups are skipped (the Backloggd link below still runs); with one picture and nothing fetched they still look.
+    const current = (await sortOne(this.db, this.dataDir, row)) ? (await this.db.select().from(games).where(eq(games.id, row.id)))[0]! : row;
+    const own = await ownArt(this.dataDir, current);
+    const custom = !!own.legacy || !!(own.cover && own.banner) || (own.any && (await fetchedKinds(this.dataDir, row)).length > 0);
     let appId = row.notOnSteam ? null : row.steamAppId;
     let kinds: ArtKind[] = [];
     let sgdbId: number | null = null;
     let igdbId: number | null = null;
     let wikiId: number | null = null;
     if (custom) {
-      kinds = ["hero", "header"];
       for (const k of ["steam", "steamgriddb", "igdb", "wikipedia"] as const) report[k] = "not needed (custom cover)";
     } else {
       // Steam art
@@ -399,11 +401,20 @@ export class Enricher {
       }
     }
 
+    // Skipped lookups keep the links to what was fetched before; it serves the slot you have no picture for.
+    if (!custom) {
+      await setSgdbLink(this.dataDir, row.id, sgdbId);
+      await setIgdbLink(this.dataDir, row.id, igdbId);
+      await setWikiLink(this.dataDir, row.id, wikiId);
+    }
+    let fetched: ArtShape[] | null = null;
+    if (own.any) {
+      const art = { id: row.id, steamAppId: appId ?? row.steamAppId };
+      kinds = kindsWithOwn(custom ? await fetchedKinds(this.dataDir, art) : kinds);
+      fetched = await fetchedShapes(this.dataDir, art);
+    }
     // Art from any source makes the game "found" (a not-on-Steam game keeps notOnSteam; Steam is never re-linked).
     const status = kinds.length > 0 ? "found" : row.notOnSteam ? "skipped" : "not_found";
-    await setSgdbLink(this.dataDir, row.id, sgdbId);
-    await setIgdbLink(this.dataDir, row.id, igdbId);
-    await setWikiLink(this.dataDir, row.id, wikiId);
     await writeArtReport(this.dataDir, row.id, report).catch((e: unknown) => this.log(`art report for game ${row.id}: ${(e as Error).message}`));
     // Guarded on 'pending': if you pressed "Fetch again" or "Not on Steam" meanwhile, that wins and this result is dropped.
     await this.db
@@ -412,6 +423,7 @@ export class Enricher {
         artStatus: status,
         steamAppId: row.notOnSteam ? row.steamAppId : appId ?? row.steamAppId,
         artKinds: kinds,
+        artFetched: fetched,
         artVersion: sql`${games.artVersion} + 1`,
         enrichedAt: new Date(),
         enrichError: note,
@@ -599,24 +611,6 @@ async function cachedArt(artRoot: string, appId: number): Promise<Map<ArtKind, s
     if (m) out.set(m[1] as ArtKind, f);
   }
   return out;
-}
-
-/**
- * Cached image for a game: its Steam app's art, or else its SteamGridDB art. Works with ENRICH=off too.
- * Used by the art route in place of artFile so games without a steamAppId can serve SteamGridDB art.
- */
-export async function artFileForGame(
-  dataDir: string,
-  g: { id: number; steamAppId: number | null },
-  kind: ArtKind,
-): Promise<{ file: string; type: string } | null> {
-  const mine = await customArtFile(dataDir, g.id, kind);
-  if (mine) return mine;
-  if (g.steamAppId != null) {
-    const f = await artFile(dataDir, g.steamAppId, kind);
-    if (f) return f;
-  }
-  return (await sgdbArtFile(dataDir, g.id, kind)) ?? (await igdbArtFile(dataDir, g.id, kind)) ?? wikiArtFile(dataDir, g.id, kind);
 }
 
 /** Path and content type of a cached image, or null. Works with ENRICH=off too (serves what's cached). */

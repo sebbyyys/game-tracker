@@ -183,6 +183,13 @@
       "when": 1797950139000,
       "tag": "0025_heroic_lutris",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1797984391491,
+      "tag": "0026_art_slots",
+      "breakpoints": true
     }
   ]
 }

@@ -5,6 +5,25 @@ import { parseDuration } from "@gt/core";
  * Shared OpenAPI/zod schemas. Durations are integer minutes; inputs also accept strings like "23h 50m".
  * A bare number in the API is MINUTES (unlike the UI duration field, where a bare number means hours).
  */
+export const ArtFocusModel = z
+  .object({
+    x: z.number().min(0).max(100).openapi({ description: "Percent across the picture." }),
+    y: z.number().min(0).max(100).openapi({ description: "Percent down the picture." }),
+    zoom: z.number().min(1).max(2),
+    fit: z.enum(["fill", "whole"]).openapi({ description: "fill: crop the picture to the spot around x and y. whole: show all of it over a blurred backdrop." }),
+  })
+  .openapi("ArtFocus");
+
+export const ArtPrefsModel = z
+  .object({
+    cover: z.boolean().openapi({ description: "You have your own tall picture." }),
+    banner: z.boolean().openapi({ description: "You have your own wide picture." }),
+    coverFocus: ArtFocusModel.nullable(),
+    bannerFocus: ArtFocusModel.nullable(),
+    fetched: z.array(z.enum(["tall", "wide"])).openapi({ description: "With a picture of your own: the shapes of fetched art still on file for the other spots." }),
+  })
+  .openapi("ArtPrefs");
+
 export const Minutes = z.number().int().min(0).openapi({ description: "Duration in whole minutes", example: 1430 });
 
 export const DurationInput = z

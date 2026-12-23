@@ -4,7 +4,8 @@ import path from "node:path";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { games } from "../src/db/schema.ts";
-import { artFileForGame, Enricher } from "../src/enrich/enricher.ts";
+import { fetchedArtFile } from "../src/enrich/art-slots.ts";
+import { Enricher } from "../src/enrich/enricher.ts";
 import { findIgdbGame } from "../src/enrich/igdb-art.ts";
 import type { FetchLike } from "../src/enrich/sources.ts";
 import { IgdbClient } from "../src/wishlist/igdb.ts";
@@ -124,7 +125,7 @@ describe("IGDB art fallback", () => {
     expect(web.requests.some((u) => u.includes("images.igdb.com/igdb/image/upload/t_1080p/arBig.jpg"))).toBe(true);
     expect(web.requests.some((u) => u.includes("t_720p/co1gta.jpg"))).toBe(true);
     expect(web.requests.some((u) => u.includes("arSmall"))).toBe(false);
-    const f = await artFileForGame(dataDir, { id: g.id, steamAppId: null }, "header");
+    const f = await fetchedArtFile(dataDir, { id: g.id, steamAppId: null }, "header");
     expect(f).toMatchObject({ type: "image/jpeg" });
     expect(f!.file).toBe(path.join(dataDir, "art", "igdb", "9001", "header.jpg"));
     expect((await t.api(`/api/games/${g.id}/art/hero`)).status).toBe(200);
@@ -165,7 +166,7 @@ describe("IGDB art fallback", () => {
     await t.enricher!.drain();
     expect(await game(g.id)).toMatchObject({ artStatus: "found", artKinds: ["hero", "header"] });
     expect(web.requests.some((u) => u.includes("t_720p/co9direct.jpg"))).toBe(true);
-    expect((await artFileForGame(dataDir, { id: g.id, steamAppId: null }, "hero"))!.file).toContain(path.join("igdb", "9100"));
+    expect((await fetchedArtFile(dataDir, { id: g.id, steamAppId: null }, "hero"))!.file).toContain(path.join("igdb", "9100"));
   });
 
   it("rejects weak matches: subtitle sequels, wrong year, and DLC for a game", async () => {

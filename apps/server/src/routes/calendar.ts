@@ -4,8 +4,9 @@ import { PLAY_SOURCES, buildCalendar, checkCalendarRange, CALENDAR_MAX_DAYS, typ
 import { and, asc, eq, gte, isNull, lte } from "drizzle-orm";
 import { games, playSessions, playthroughs } from "../db/schema.ts";
 import type { AppEnv } from "../http/context.ts";
-import { errorResponses, IsoDate, json } from "../http/schemas.ts";
+import { ArtPrefsModel, errorResponses, IsoDate, json } from "../http/schemas.ts";
 import { ValidationError } from "../services/errors.ts";
+import { artPrefsOf } from "../db/mappers.ts";
 
 const { 400: e400, 401: e401 } = errorResponses;
 
@@ -23,6 +24,7 @@ const GameModel = z.object({
   status: z.enum(["backlog", "playing", "completed"]),
   artVersion: z.number().int(),
   artKinds: z.array(z.string()).openapi({ description: "Art on file (\"header\", \"hero\"); build the picture URL from gameId, kind and artVersion." }),
+  artPrefs: ArtPrefsModel.nullable().optional(),
   minutes: z.number().int(),
   steamMin: z.number().int(),
   manualMin: z.number().int(),
@@ -65,6 +67,11 @@ export function registerCalendarRoutes(app: OpenAPIHono<AppEnv>) {
           status: games.status,
           artVersion: games.artVersion,
           artKinds: games.artKinds,
+          customCover: games.customCover,
+          customBanner: games.customBanner,
+          coverFocus: games.coverFocus,
+          bannerFocus: games.bannerFocus,
+          artFetched: games.artFetched,
           playedOn: playSessions.playedOn,
           minutes: playSessions.minutes,
           source: playSessions.source,
@@ -75,7 +82,8 @@ export function registerCalendarRoutes(app: OpenAPIHono<AppEnv>) {
         .innerJoin(games, eq(games.id, playthroughs.gameId))
         .where(and(isNull(games.deletedAt), gte(playSessions.playedOn, from), lte(playSessions.playedOn, to), gameId != null ? eq(games.id, gameId) : undefined))
         .orderBy(asc(playSessions.playedOn), asc(playSessions.id));
-      return c.json(buildCalendar(rows as PlayCalendarRow[], from, to), 200);
+      const withPrefs = rows.map(({ customCover, customBanner, coverFocus, bannerFocus, artFetched, ...r }) => ({ ...r, artPrefs: artPrefsOf({ customCover, customBanner, coverFocus, bannerFocus, artFetched }) }));
+      return c.json(buildCalendar(withPrefs as PlayCalendarRow[], from, to), 200);
     },
   );
 }
