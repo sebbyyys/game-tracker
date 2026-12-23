@@ -21,7 +21,7 @@ const localToday = () => new Intl.DateTimeFormat("en-CA", { year: "numeric", mon
 
 /** Stats, now playing and the weekly sessions in one wave (they used to wait for stats, then for the page to mount). */
 export function prefetchDashboard(qc: QueryClient) {
-  go(qc, q.stats(), q.playing(), q.sessions({ from: sessionsFrom(localToday()) }));
+  go(qc, q.stats(), q.playing(), q.sessions({ from: sessionsFrom(localToday()) }), q.insights());
 }
 export const prefetchPlaying = (qc: QueryClient) => go(qc, q.playing());
 export const prefetchBacklog = (qc: QueryClient) => go(qc, q.backlog(), q.settings());

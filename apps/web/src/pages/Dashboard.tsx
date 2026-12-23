@@ -23,7 +23,7 @@ import { Menu, MenuOpt } from "../components/Menu.tsx";
 import { SessionsPanel } from "../components/sessions/SessionsPanel.tsx";
 import { BigDuration, DotLabel, ErrorState, Icon, PageHead, Panel, Skel, Skeleton, Stars, Warn } from "../components/ui.tsx";
 import { idlePanels, noPaceYet } from "../lib/firstDay.ts";
-import { useCounts, usePlaying, useSettings, useStats, useSetup } from "../lib/queries.ts";
+import { useCounts, useInsights, usePlaying, useSettings, useStats, useSetup } from "../lib/queries.ts";
 import { usePhone } from "../lib/use-media.ts";
 import { dashboardClear, sentence } from "../lib/forecast.ts";
 import { ExtraGoalRows, GoalEditor } from "../components/dashboard/ExtraGoals.tsx";
@@ -144,7 +144,10 @@ export function DashboardPage() {
   const counts = useCounts().data;
   const idle = !editing && (playing ? playing.rows.length === 0 : counts?.playing === 0);
   const saved = layout.order.filter((id) => isVisible(layout, id));
-  const shown = idle ? idlePanels(saved) : saved;
+  // Looking back takes no room until it has something to say; editing shows the layout as saved.
+  const insights = useInsights();
+  const nothingBack = !editing && !insights.isError && !insights.data?.lookBack.length;
+  const shown = (idle ? idlePanels(saved) : saved).filter((id) => !(nothingBack && id === "onthisday"));
   const setup = useSetup().data?.setup;
   const firstSteps = !editing && setup && !setup.hidden ? setup : null;
   const hidden = layout.order.filter((id) => !isVisible(layout, id) && PANEL_BY_ID.has(id));
@@ -615,14 +618,20 @@ function BacklogPanel({ stats }: { stats: Dashboard | undefined }) {
 
 /* ── Lower panels ── */
 
-type PanelKey = "upnext" | "recent" | "breakdown" | "scores" | "platform" | "facts";
+type PanelKey = "upnext" | "recent" | "breakdown" | "backlogage" | "scores" | "platform" | "facts";
 /** The default arrangement of the built-in cards, per column count. */
 const LAYOUT: Record<1 | 2 | 3, PanelKey[][]> = {
   3: [["upnext", "facts"], ["recent", "scores"], ["breakdown", "platform"]],
   2: [["upnext", "recent", "scores"], ["breakdown", "facts", "platform"]],
-  1: [["upnext", "recent", "breakdown", "scores", "platform", "facts"]],
+  1: [["upnext", "recent", "breakdown", "backlogage", "scores", "platform", "facts"]],
 };
-const BUILT_IN: PanelKey[] = ["upnext", "recent", "breakdown", "scores", "platform", "facts"];
+/** With Backlog age, a seventh card, it goes under the breakdown and By platform starts a new row, so the gap is at the end. */
+const LAYOUT_AGE: typeof LAYOUT = {
+  3: [["upnext", "facts", "platform"], ["recent", "scores"], ["breakdown", "backlogage"]],
+  2: [["upnext", "recent", "scores", "platform"], ["breakdown", "backlogage", "facts"]],
+  1: LAYOUT[1],
+};
+const BUILT_IN: PanelKey[] = ["upnext", "recent", "breakdown", "backlogage", "scores", "platform", "facts"];
 
 /**
  * Which card goes in which column. While the built-in cards are in their default order (some may be hidden) they keep the
@@ -634,7 +643,7 @@ function dealColumns(ids: string[], mode: 1 | 2 | 3): string[][] {
   const inOrder = builtIn.every((id, i) => i === 0 || BUILT_IN.indexOf(id as PanelKey) > BUILT_IN.indexOf(builtIn[i - 1] as PanelKey));
   const extrasLast = ids.slice(0, builtIn.length).every((id) => builtIn.includes(id));
   if (inOrder && extrasLast) {
-    const cols = LAYOUT[mode].map((c) => c.filter((k) => ids.includes(k)) as string[]);
+    const cols = (ids.includes("backlogage") ? LAYOUT_AGE : LAYOUT)[mode].map((c) => c.filter((k) => ids.includes(k)) as string[]);
     for (const id of ids.slice(builtIn.length)) {
       const short = cols.reduce((a, c, i) => (c.length < cols[a]!.length ? i : a), 0);
       cols[short]!.push(id);
@@ -670,9 +679,10 @@ function CardRun({ ids, stats, ctx, renderExtra }: { ids: string[]; stats: Dashb
     ro.observe(el);
     return () => ro.disconnect();
   }, [stats]);
-  const needsStats = ids.some((id) => BUILT_IN.includes(id as PanelKey));
+  // Backlog age has its place among the built-in cards but loads its own numbers.
+  const needsStats = ids.some((id) => id !== "backlogage" && BUILT_IN.includes(id as PanelKey));
   if (needsStats && !stats) return <LowerSkeleton />;
-  const panels: Record<PanelKey, ReactNode> | null = stats
+  const panels: Partial<Record<PanelKey, ReactNode>> | null = stats
     ? {
         upnext: <UpNext stats={stats} />,
         recent: <Recent stats={stats} />,
