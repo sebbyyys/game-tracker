@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { genreSpread, type Completion, type Game, type Playthrough } from "../src/index.ts";
+import { genreSentence, genreSpread, type Completion, type Game, type Playthrough } from "../src/index.ts";
 
 let id = 0;
 const game = (over: Partial<Game> = {}) => ({ id: ++id, status: "backlog", owned: true, genre: null, genres: null, ...over }) as Game;
@@ -43,5 +43,36 @@ describe("genreSpread", () => {
     const wished = g({ owned: false });
     const r = spread([untouched, playing, shelved, finished, replaying, wished], [run(playing), run(shelved), run(replaying), run(replaying), run(wished)], [completion(finished), completion(replaying), completion(replaying)]);
     expect(r).toEqual({ rows: [{ name: "Action", owned: 5, started: 4, finished: 2 }], known: 5, unknown: 0 });
+  });
+});
+
+describe("genreSentence", () => {
+  const say = (...rows: [name: string, owned: number, finished: number][]) => genreSentence({ rows: rows.map(([name, owned, finished]) => ({ name, owned, started: finished, finished })) });
+
+  it("names the genre finished most often and the one that waits the most", () => {
+    expect(say(["Action", 20, 5], ["Adventure", 14, 6], ["Strategy", 12, 1])).toBe("You finish Adventure games most often: 6 of 14. Strategy games wait the most: 1 of 12 finished.");
+  });
+
+  it("reads naturally for names that aren't plain nouns", () => {
+    expect(say(["RPG", 8, 4], ["Massively Multiplayer", 6, 0])).toBe("You finish RPG games most often: 4 of 8. Massively Multiplayer games wait the most: 0 of 6 finished.");
+    expect(say(["Card & Board Game", 5, 2])).toBe("You finish Card & Board games most often: 2 of 5.");
+  });
+
+  it("uses only genres with five or more games", () => {
+    expect(say(["Puzzle", 4, 4], ["Action", 10, 2], ["Racing", 3, 0])).toBe("You finish Action games most often: 2 of 10.");
+    expect(say(["Puzzle", 4, 4])).toBeNull();
+  });
+
+  it("drops the second half when the shares are equal", () => {
+    expect(say(["Action", 10, 5], ["RPG", 6, 3])).toBe("You finish Action games most often: 5 of 10.");
+  });
+
+  it("gives a tie to the genre with more games", () => {
+    expect(say(["Action", 12, 6], ["RPG", 10, 5], ["Puzzle", 9, 0], ["Racing", 5, 0])).toBe("You finish Action games most often: 6 of 12. Puzzle games wait the most: 0 of 9 finished.");
+  });
+
+  it("says nothing while nothing is finished", () => {
+    expect(say(["Action", 10, 0], ["RPG", 6, 0], ["Puzzle", 2, 2])).toBeNull();
+    expect(say()).toBeNull();
   });
 });

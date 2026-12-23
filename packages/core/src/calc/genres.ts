@@ -58,3 +58,23 @@ export function genreSpread(data: Pick<TrackerData, "games" | "playthroughs" | "
   }
   return { rows: [...rows.values()].sort((a, b) => b.owned - a.owned || a.name.localeCompare(b.name)), known, unknown };
 }
+
+/** A genre with fewer games than this says too little about how often you finish it. */
+export const SENTENCE_MIN_OWNED = 5;
+
+/**
+ * "You finish Adventure games most often: 6 of 14. Strategy games wait the most: 1 of 12 finished."
+ * Null while nothing is finished. The second half needs a genre with a lower share than the first.
+ */
+export function genreSentence({ rows }: Pick<GenreSpread, "rows">): string | null {
+  const share = (r: GenreSpreadRow) => r.finished / r.owned;
+  // "Card & Board Game" reads as "Card & Board games".
+  const games = (r: GenreSpreadRow) => `${r.name.replace(/\s+games?$/i, "")} games`;
+  // `rows` comes most owned first, so a tie goes to the bigger genre.
+  const enough = rows.filter((r) => r.owned >= SENTENCE_MIN_OWNED);
+  const best = enough.reduce<GenreSpreadRow | undefined>((a, r) => (!a || share(r) > share(a) ? r : a), undefined);
+  if (!best?.finished) return null;
+  const worst = enough.reduce((a, r) => (share(r) < share(a) ? r : a), best);
+  const first = `You finish ${games(best)} most often: ${best.finished} of ${best.owned}.`;
+  return share(worst) < share(best) ? `${first} ${games(worst)} wait the most: ${worst.finished} of ${worst.owned} finished.` : first;
+}
