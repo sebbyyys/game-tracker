@@ -8,6 +8,7 @@ import { Icon } from "../ui.tsx";
 import { api } from "../../lib/api.ts";
 import { shortDate } from "../../lib/dates.ts";
 import { toast } from "../../lib/undo.ts";
+import "../../styles/steam.css";
 import "../../styles/steam-dates.css";
 import { SRow } from "./common.tsx";
 
