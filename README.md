@@ -13,6 +13,7 @@ A self-hosted, single-user tracker for your backlog, the games you're playing, w
 - Achievements with Steam sync, per-game sync choice and an import list.
 - Wishlist with prices from IsThereAnyDeal, Steam and GG.deals, price history and launch-day alerts.
 - Add game by searching IGDB, with cover art and HowLongToBeat-style lengths.
+- **Related games** in a game's details (same series or developer, and where each one stands), and the critics' score (Metacritic or IGDB) beside your own.
 - Platform icons, tags, and **Pick for tonight** (three suggestions for the time you have).
 - Sounds, off until you turn them on in Settings → Appearance: for finishing and starting a game, logging time, achievements (rare ones too) and reaching a goal. Each of the four styles has its own set, made in the browser with no audio files. Volume and which moments are chosen per device.
 - Username login with several devices, undo for every change (activity log), a yearly Wrapped page and an installable phone app (PWA).

@@ -28,9 +28,7 @@ Ideas parked for later. Sizes: S (under an hour), M (a few hours), L (a day or m
 
 ## Game drawer
 - One combined timeline: added, started, runs, sessions, achievements, completions, price changes (M)
-- Related games: same series or developer, what's in the backlog or wishlist (M)
 - Latest Steam news for a game (S)
-- Critic score from IGDB beside your own (S)
 
 ## Look and feel
 - Now playing tinted by each game's own art in Classic and Midnight; Lamplight and Handheld already do it (M)

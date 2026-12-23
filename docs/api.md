@@ -10,7 +10,7 @@ Back to the [README](../README.md).
 
 | Area | Endpoints |
 |---|---|
-| Games | `GET/POST /api/games`, `GET/PATCH/DELETE /api/games/{id}`, `POST /api/games/bulk`, `GET /api/games/index` (slim list of every game for search and pickers: `id`, `title`, `status`, `hltbMainMin`, `steamAppId`, `artStatus`, `artVersion`, `artKinds`, `artPrefs`) |
+| Games | `GET/POST /api/games`, `GET/PATCH/DELETE /api/games/{id}`, `POST /api/games/bulk`, `GET /api/games/{id}/related` (see [below](#related-games-and-critic-scores)), `GET /api/games/index` (slim list of every game for search and pickers: `id`, `title`, `status`, `hltbMainMin`, `steamAppId`, `artStatus`, `artVersion`, `artKinds`, `artPrefs`) |
 | Lifecycle | `POST /api/games/{id}/start` (`target`, `platform`, `startedOn`, `clockStart`), `POST /api/games/{id}/complete`, `POST /api/games/{id}/backlog` |
 | Play time | `POST /api/playthroughs/{id}/sessions` (`duration`, `playedOn`, `note`), `PATCH/DELETE /api/playthroughs/{id}`, `PATCH/DELETE /api/sessions/{id}` (hand-logged time only) |
 | Run notes | `POST /api/playthroughs/{id}/notes` (`text`, `notedOn`), `PATCH/DELETE /api/run-notes/{id}`; read them as `journal` on each run of `GET /api/games/{id}`, see [below](#run-notes) |
@@ -70,6 +70,14 @@ Each game has two slots for pictures of your own: a **cover** (tall) and a **ban
 A single custom cover from before the two slots is sorted into one of them by its shape when the server starts; the file is left as it is. Pictures live in `data/art/custom/<gameId>/`. Backups record the slots and the framing, not the image files.
 
 A wrong or missing match is fixed in the game's **Details** tab: paste the Steam store link (or app number), mark it **Not on Steam**, or fetch again. **Settings → Lookups and prices → Art and links** shows the counts and can retry every game without art. If Steam or Backloggd is unreachable or asks the app to slow down, lookups pause for five minutes and resume by themselves.
+
+### Related games and critic scores
+A game's details list others of yours from the same series and by the same developer, each with where it stands (six of each, and the rest on request), and show a critics' score where one is known. The score is information only: no pick score or statistic uses it.
+
+- **Where the facts come from:** the game details lookup, from answers it already asks for, so nothing more is sent anywhere. Steam's store details give the developers and the Metacritic score. IGDB (only with keys) gives developers, series names and its own critic score, when at least three reviews are behind it. Steam wins where both know.
+- **On a game:** `developers`, `series` (both `null` until looked up, `[]` when the source lists none), `criticScore` (0 to 100 or `null`) and `criticSource` (`"metacritic"` or `"igdb"`). They can't be edited, don't show in the activity log, and are kept in backups. Games you already have are filled in once, in batches like any lookup.
+- **Without a lookup** titles that differ only in their number or subtitle ("Portal" and "Portal 2") still count as one series.
+- `GET /api/games/{id}/related` answers `{"series": {"name", "total", "games"}, "developer": {…}}`, at most `limit` games in each (default 6). A game already under the series is left out of the developer's.
 
 ### Logging play time
 ```bash
