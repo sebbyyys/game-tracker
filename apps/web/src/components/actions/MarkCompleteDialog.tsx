@@ -1,24 +1,34 @@
+import { RefreshCw, TriangleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import type { Recommend } from "@gt/core";
+import { formatDuration, type Recommend } from "@gt/core";
 import { actions, useRunAction } from "../../lib/actions.ts";
 import { useDurationField } from "../../lib/duration-field.ts";
+import { describeFinishSync, finishHours, finishMinutes } from "../../lib/steam-sync.ts";
 import type { Playthrough } from "../../lib/types.ts";
 import { Dialog } from "../Dialog.tsx";
 import { DurationField } from "../DurationField.tsx";
 import { RecommendPicker, ScorePicker } from "../editor/controls.tsx";
 import { useEditGame } from "../editor/store.ts";
 import { openShare } from "../share/store.ts";
+import { Icon } from "../ui.tsx";
+import { useFinishSync } from "./finishSync.ts";
+import "../../styles/steam-sync.css";
 import { GameSub, type DialogGame } from "./shared.tsx";
 
 const FLOURISH_MS = 560;
+/** How long a finish waits for Steam before "Finish without waiting" is offered. */
+const PATIENCE_MS = 10_000;
 const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** Now playing → Completed: date, hours (pre-filled), score, 100%, recommend, notes. */
+/**
+ * Now playing → Completed: date, hours (pre-filled), score, 100%, recommend, notes. A Steam game is synced as the window
+ * opens, so the hours and achievements are current before it is finished.
+ */
 export function MarkCompleteDialog({
-  game,
-  playthrough,
+  game: gameNow,
+  playthrough: runNow,
   today,
-  playedMin,
+  playedMin: playedNow,
   onCompleted,
   onClose,
 }: {
@@ -31,6 +41,8 @@ export function MarkCompleteDialog({
   onCompleted?: () => void;
   onClose: () => void;
 }) {
+  // What the window was opened with: a refresh underneath must not swap the game or the run.
+  const [{ game, playthrough, playedMin }] = useState({ game: gameNow, playthrough: runNow, playedMin: playedNow });
   const [started, setStarted] = useState(playthrough?.startedOn ?? "");
   const [date, setDate] = useState(today);
   const played = useDurationField(playedMin ?? (playthrough ? Math.max(0, playthrough.playedMin - playthrough.clockStartMin) : null));
@@ -43,7 +55,75 @@ export function MarkCompleteDialog({
   const [done, setDone] = useState(false);
   const timer = useRef<number>(0);
   useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  const steam = useFinishSync(game);
+  const [hoursTyped, setHoursTyped] = useState(false);
+  const [startTyped, setStartTyped] = useState(false);
+  /** "Mark complete" was pressed while Steam was still answering. */
+  const [waiting, setWaiting] = useState(false);
+  const [patient, setPatient] = useState(true);
+  const sent = useRef(false);
+
+  // What a fresh sync means here: hours and the start date go in only where you haven't typed.
+  const result = steam.result && steam.result.playtime.state !== "failed" ? steam.result : null;
+  const fresh = result ? finishMinutes(result, playedMin !== undefined) : null;
+  const changedStart = result?.startedOn && (playthrough ? result.startedOn !== playthrough.startedOn : result.playtime.state === "started") ? result.startedOn : null;
+  // Never after the finish date you picked: that would only leave "Mark complete" greyed out.
+  const newStart = changedStart && !(date && changedStart > date) ? changedStart : null;
+  const hours = finishHours({ touched: hoursTyped, current: played.minutes, fresh, steamMin: result?.playtime.steamMin ?? null });
+  const minutes = hours.fill ?? played.minutes;
+  const startedOn = !startTyped && newStart ? newStart : started;
+  useEffect(() => {
+    if (!result) return;
+    if (hours.fill !== null) played.reset(hours.fill);
+    if (!startTyped && newStart) setStarted(newStart);
+  }, [result]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const valid = minutes !== undefined && !!date && !(!!startedOn && startedOn > date);
+  const finish = async () => {
+    if (!game || !valid || sent.current) return;
+    sent.current = true;
+    const r = await run(
+      () =>
+        actions.complete(game.id, {
+          startedOn: startedOn || null,
+          completedOn: date,
+          played: minutes ?? undefined,
+          score,
+          hundredPercent: hundred,
+          recommend,
+          notes: notes.trim() || null,
+        }),
+      `${game.title} marked complete.`,
+      // The toast stays after sharing, so Undo is still there.
+      ({ completion }) => ({ label: "Share", keep: true, run: () => openShare({ kind: "game", gameId: game.id, completionId: completion.id }) }),
+    );
+    if (!r) {
+      sent.current = false;
+      return;
+    }
+    onCompleted?.();
+    // One quick check over the form, once; people who prefer less motion just get the close.
+    if (calm()) return onClose();
+    setDone(true);
+    timer.current = window.setTimeout(onClose, FLOURISH_MS);
+  };
+
+  // The waiting finish goes as soon as Steam has answered. If any of it couldn't be read, you see that and decide.
+  useEffect(() => {
+    if (!waiting || steam.busy) return;
+    setWaiting(false);
+    if (result && !describeFinishSync(result, fresh).bad) void finish();
+  }, [waiting, steam.busy]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    setPatient(true);
+    if (!waiting) return;
+    const t = window.setTimeout(() => setPatient(false), PATIENCE_MS);
+    return () => window.clearTimeout(t);
+  }, [waiting]);
+
   if (!game) return null;
+  const line = steam.busy ? { message: "Getting the latest from Steam…", bad: false } : steam.result ? describeFinishSync(steam.result, fresh) : steam.error ? { message: `Couldn't sync with Steam. ${steam.error}`, bad: true } : null;
   return (
     <Dialog
       open
@@ -51,29 +131,10 @@ export function MarkCompleteDialog({
       title="Mark complete"
       sub={<GameSub game={game} />}
       width={540}
-      onSubmit={async () => {
-        if (played.minutes === undefined || done) return;
-        const r = await run(
-          () =>
-            actions.complete(game.id, {
-              startedOn: started || null,
-              completedOn: date,
-              played: played.minutes ?? undefined,
-              score,
-              hundredPercent: hundred,
-              recommend,
-              notes: notes.trim() || null,
-            }),
-          `${game.title} marked complete.`,
-          // The toast stays after sharing, so Undo is still there.
-          ({ completion }) => ({ label: "Share", keep: true, run: () => openShare({ kind: "game", gameId: game.id, completionId: completion.id }) }),
-        );
-        if (!r) return;
-        onCompleted?.();
-        // One quick check over the form, once; people who prefer less motion just get the close.
-        if (calm()) return onClose();
-        setDone(true);
-        timer.current = window.setTimeout(onClose, FLOURISH_MS);
+      onSubmit={() => {
+        if (done || waiting || !valid) return;
+        if (steam.busy) return setWaiting(true);
+        void finish();
       }}
       footer={
         <>
@@ -91,23 +152,82 @@ export function MarkCompleteDialog({
           <button type="button" className="btn" onClick={onClose}>
             Cancel
           </button>
-          <button className="btn primary" disabled={busy || done || played.minutes === undefined || !date || (!!started && started > date)}>
-            Mark complete
+          {waiting && !patient ? (
+            <button
+              type="button"
+              className="btn"
+              disabled={busy || done}
+              onClick={() => {
+                setWaiting(false);
+                void finish();
+              }}
+            >
+              Finish without waiting
+            </button>
+          ) : null}
+          <button className="btn primary" disabled={busy || done || waiting || !valid}>
+            {waiting ? "Syncing…" : "Mark complete"}
           </button>
         </>
       }
     >
       <div className="mc-body" data-done={done || undefined}>
+      {steam.on && line ? (
+        <div className={`mc-sync${line.bad ? " bad" : ""}${steam.busy ? " is-syncing" : ""}`} inert={done}>
+          <p role="status">
+            <Icon icon={line.bad ? TriangleAlert : RefreshCw} />
+            <span>{line.message}</span>
+          </p>
+          {line.bad && !steam.busy ? (
+            <button type="button" className="btn sm" onClick={steam.retry}>
+              Try again
+            </button>
+          ) : null}
+        </div>
+      ) : null}
       <div className="form-grid" inert={done}>
         <div className="field">
           <label htmlFor="sdate">Started on</label>
-          <input id="sdate" type="date" className="inp num" value={started} max={date || today} onChange={(e) => setStarted(e.target.value)} />
+          <input
+            id="sdate"
+            type="date"
+            className="inp num"
+            value={started}
+            max={date || today}
+            onChange={(e) => {
+              setStartTyped(true);
+              setStarted(e.target.value);
+            }}
+          />
         </div>
         <div className="field">
           <label htmlFor="cdate">Finished on</label>
           <input id="cdate" type="date" className="inp num" value={date} max={today} onChange={(e) => setDate(e.target.value)} />
         </div>
-        <DurationField label="Hours played" field={played} />
+        <DurationField
+          label="Hours played"
+          field={{
+            ...played,
+            setText: (t) => {
+              setHoursTyped(true);
+              played.setText(t);
+            },
+          }}
+        />
+        {hours.offer !== null ? (
+          <div className="field mc-use">
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                setHoursTyped(false);
+                played.reset(hours.offer);
+              }}
+            >
+              Use {formatDuration(hours.offer)} from Steam
+            </button>
+          </div>
+        ) : null}
         <div className="field span2">
           <ScorePicker labelId="score-l" value={score} onChange={setScore} />
         </div>

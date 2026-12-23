@@ -17,7 +17,7 @@ export interface Suggestion {
 
 export interface SteamSyncStatus {
   configured: boolean;
-  playtime: { lastRunAt: string | null; lastError: string | null };
+  playtime: { lastRunAt: string | null; lastError: string | null; addedMin?: number };
   wishlist: { lastRunAt: string | null; lastError: string | null; added: number };
 }
 

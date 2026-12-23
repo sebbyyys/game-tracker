@@ -3,6 +3,12 @@
 export interface ColumnPrefs {
   hidden: string[];
   order: string[];
+  /** Widths the user chose, in px, by column id. */
+  widths?: Record<string, number>;
+  /** How wide the flexible (title) column stays at least, after another column was widened past the panel. */
+  hold?: number;
+  /** `hidden` is the look's default, not the user's choice, so it isn't stored. */
+  auto?: boolean;
 }
 
 export const EMPTY_PREFS: ColumnPrefs = { hidden: [], order: [] };
@@ -20,6 +26,15 @@ export const prefsKey = (tableId: string) => `gt.${tableId}.columns`;
 
 const strings = (v: unknown): string[] => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === "string"))] : []);
 
+const px = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 1 ? Math.round(v) : undefined);
+
+/** The stored widths that are usable numbers; how small or large they may be is the table's business. */
+function widthsOf(v: unknown): Record<string, number> | undefined {
+  if (v == null || typeof v !== "object" || Array.isArray(v)) return undefined;
+  const out = Object.entries(v).flatMap(([id, w]) => (px(w) == null ? [] : [[id, px(w)!] as const]));
+  return out.length ? Object.fromEntries(out) : undefined;
+}
+
 /** Reads whatever is stored; bad JSON or a wrong shape gives the defaults. */
 export function parsePrefs(raw: string | null | undefined): ColumnPrefs {
   if (!raw) return EMPTY_PREFS;
@@ -27,13 +42,35 @@ export function parsePrefs(raw: string | null | undefined): ColumnPrefs {
     const v: unknown = JSON.parse(raw);
     if (v == null || typeof v !== "object") return EMPTY_PREFS;
     const o = v as Record<string, unknown>;
-    return { hidden: strings(o.hidden), order: strings(o.order) };
+    const widths = widthsOf(o.widths);
+    const hold = widths && px(o.hold);
+    return { hidden: strings(o.hidden), order: strings(o.order), ...(widths ? { widths } : null), ...(hold ? { hold } : null) };
   } catch {
     return EMPTY_PREFS;
   }
 }
 
-export const isDefaultPrefs = (p: ColumnPrefs) => p.hidden.length === 0 && p.order.length === 0;
+/** Whether the stored value says which columns to show (a value holding only widths does not). */
+function choseColumns(raw: string | null | undefined): boolean {
+  try {
+    const o = JSON.parse(raw ?? "null") as Record<string, unknown> | null;
+    return Array.isArray(o?.hidden) || Array.isArray(o?.order);
+  } catch {
+    return false;
+  }
+}
+
+/** `parsePrefs`, with a look's starting set of hidden columns until the user chooses columns. */
+export function readPrefs(raw: string | null | undefined, defaultHidden?: readonly string[]): ColumnPrefs {
+  const p = parsePrefs(raw);
+  return !defaultHidden || choseColumns(raw) ? p : { ...p, hidden: [...defaultHidden], auto: true };
+}
+
+export function storePrefs({ hidden, order, auto, ...sizes }: ColumnPrefs): string {
+  return JSON.stringify(auto ? sizes : { hidden, order, ...sizes });
+}
+
+export const isDefaultPrefs = (p: ColumnPrefs) => p.hidden.length === 0 && p.order.length === 0 && !p.widths;
 
 /**
  * The movable columns in the user's order. Ids the user never ordered (new columns) go right after the column
@@ -57,7 +94,7 @@ export function orderedIds(defaults: string[], order: string[]): string[] {
  * in the chosen order, minus the hidden ones. Returns the same array when the prefs change nothing.
  */
 export function applyPrefs<C extends ColLike>(columns: C[], prefs: ColumnPrefs): C[] {
-  if (isDefaultPrefs(prefs)) return columns;
+  if (!prefs.hidden.length && !prefs.order.length) return columns;
   const movable = columns.filter((c) => !isFixedColumn(c));
   const byId = new Map(movable.map((c) => [c.id, c]));
   const seq = orderedIds(movable.map((c) => c.id), prefs.order).map((id) => byId.get(id)!);
@@ -89,10 +126,12 @@ export function moveColumn<C extends ColLike>(columns: C[], prefs: ColumnPrefs, 
   const j = i + dir;
   if (i < 0 || j < 0 || j >= ids.length) return prefs;
   [ids[i], ids[j]] = [ids[j]!, ids[i]!];
-  return { hidden: prefs.hidden, order: ids };
+  const { auto: _, ...rest } = prefs;
+  return { ...rest, order: ids };
 }
 
 export function toggleColumn(prefs: ColumnPrefs, id: string, show: boolean): ColumnPrefs {
   const hidden = prefs.hidden.filter((x) => x !== id);
-  return { order: prefs.order, hidden: show ? hidden : [...hidden, id] };
+  const { auto: _, ...rest } = prefs;
+  return { ...rest, hidden: show ? hidden : [...hidden, id] };
 }

@@ -29,6 +29,7 @@ import type { Settings } from "../lib/types.ts";
 import { useNothingToPick } from "../components/playing/NothingOn.tsx";
 import { openAddGame } from "../components/editor/store.ts";
 import { EmptyArt } from "../components/icons/EmptyArt.tsx";
+import { SyncAllButton } from "../components/steam/SyncSteam.tsx";
 import "../styles/backlog.css";
 import "../styles/playing.css";
 import "../styles/playing-page.css";
@@ -120,7 +121,7 @@ export function PlayingPage() {
   const timeLeft = showProgress ? <Switch label="Show time left" checked onChange={setShowProgress} /> : null;
   return (
     <>
-      <PageHead title="Now playing" sub={sub}>
+      <PageHead title="Now playing" sub={sub} aside={<SyncAllButton />}>
         {!some ? null : small ? (
           // On a phone the view controls fold into one button, so the first game is at the top.
           <>

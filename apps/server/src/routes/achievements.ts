@@ -15,12 +15,13 @@ import { bulkDeleteAchievements, importAchievementList, createAchievement, delet
 
 const TAG = "Achievements";
 
-const SyncResultModel = z
+export const SyncResultModel = z
   .object({
     gameId: z.number().int(),
     title: z.string(),
     added: z.number().int().openapi({ description: "Achievements added to the game's list." }),
     unlocked: z.number().int().openapi({ description: "Achievements newly marked unlocked." }),
+    unlockedRare: z.number().int().openapi({ description: "How many of those are rare (under 5% of players have them)." }),
     updated: z.number().int().openapi({ description: "Existing achievements that got Steam's id, rarity or description." }),
     total: z.number().int(),
     unlockedTotal: z.number().int(),
@@ -28,9 +29,17 @@ const SyncResultModel = z
   })
   .openapi("AchievementSyncResult");
 
-const SyncRunModel = z
-  .object({ at: z.string(), games: z.number().int(), added: z.number().int(), unlocked: z.number().int(), skipped: z.number().int(), stoppedBecause: z.string().nullable() })
-  .openapi("AchievementSyncRun");
+const syncRun = {
+  at: z.string(),
+  games: z.number().int(),
+  added: z.number().int(),
+  unlocked: z.number().int(),
+  unlockedRare: z.number().int().openapi({ description: "How many of the unlocked ones are rare (under 5% of players have them)." }),
+  firstRead: z.boolean().openapi({ description: "Everything unlocked came from games read for the first time (old history)." }),
+  skipped: z.number().int(),
+  stoppedBecause: z.string().nullable(),
+};
+const SyncRunModel = z.object(syncRun).openapi("AchievementSyncRun");
 
 const SyncStatusModel = z
   .object({
@@ -38,19 +47,17 @@ const SyncStatusModel = z
     enabled: z.boolean().openapi({ description: "False when ENRICH=off." }),
     running: z.boolean(),
     lastRunAt: z.string().nullable(),
-    lastRun: z
-      .object({ at: z.string(), games: z.number().int(), added: z.number().int(), unlocked: z.number().int(), skipped: z.number().int(), stoppedBecause: z.string().nullable() })
-      .nullable(),
+    lastRun: z.object(syncRun).nullable(),
     nextRunAt: z.string().nullable(),
     tracked: z.number().int().openapi({ description: "Games that get synced: playing or completed with a Steam app, plus ones switched on." }),
   })
   .openapi("AchievementSyncStatus");
 
-const OFF = "Steam achievement sync isn't set up. Add STEAM_API_KEY and STEAM_ID to the server's .env and restart.";
-const ENRICH_OFF = "Steam achievement sync is off because ENRICH=off keeps the server from contacting Steam.";
+export const OFF = "Steam achievement sync isn't set up. Add STEAM_API_KEY and STEAM_ID to the server's .env and restart.";
+export const ENRICH_OFF = "Steam achievement sync is off because ENRICH=off keeps the server from contacting Steam.";
 
 /** The sync main.ts started, or one built from the environment (tests, no scheduler). Null when Steam isn't configured. */
-function syncOf(deps: AppDeps): AchievementSync | null {
+export function syncOf(deps: AppDeps): AchievementSync | null {
   const found = syncFor(deps.db);
   if (found) return found;
   const { STEAM_API_KEY, STEAM_ID, TZ, ENRICH } = deps.env;
@@ -346,7 +353,7 @@ export function registerAchievementsRoutes(app: OpenAPIHono<AppEnv>) {
       tags: [TAG],
       summary: "Sync every tracked game from Steam now",
       description:
-        "Runs the same pass the scheduler does: tracked games that were not synced in the last 6 hours, oldest first, at Steam's usual pace. " +
+        "Every tracked game you are playing, and other tracked games that were not synced in the last 6 hours, oldest first, at Steam's usual pace. " +
         "`stoppedBecause` says why it ended early (Steam busy, a run already going). 503 when Steam isn't set up or is switched off.",
       responses: {
         200: json(SyncRunModel),
@@ -359,7 +366,7 @@ export function registerAchievementsRoutes(app: OpenAPIHono<AppEnv>) {
       const sync = syncOf(deps);
       if (!sync) return c.json(apiError("unavailable", OFF), 503);
       if (!deps.env.ENRICH) return c.json(apiError("unavailable", ENRICH_OFF), 503);
-      return c.json(await sync.run(), 200);
+      return c.json(await sync.run({ asked: true }), 200);
     },
   );
 

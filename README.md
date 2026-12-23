@@ -5,12 +5,15 @@ A self-hosted, single-user tracker for your backlog, the games you're playing, w
 ## Features
 
 - Dashboard, Now playing, Backlog, Completed, Achievements, Lookup (HowLongToBeat queue) and Settings.
+- Table columns can be resized by dragging the edge of a header (double-click resets one; arrow keys work too). Widths are kept on each device, and each row's actions stay in view.
 - Runs and replays: start a new run or continue one, name runs, drop or shelve them, and see them in the Runs tab. With "Progress towards game length" switched on in Settings (off by default) they also show % done, time left, a pace graph against the HowLongToBeat time and a likely finish date.
 - Steam play time per day, a play calendar, and Steam library import.
+- **Sync Steam** buttons for one game (its details, right-click or Ctrl+K) or for everything (Dashboard and Now playing). "Mark complete" syncs the game first, so its hours and achievements are current.
 - Achievements with Steam sync, per-game sync choice and an import list.
 - Wishlist with prices from IsThereAnyDeal, Steam and GG.deals, price history and launch-day alerts.
 - Add game by searching IGDB, with cover art and HowLongToBeat-style lengths.
 - Platform icons, tags, and **Pick for tonight** (three suggestions for the time you have).
+- Sounds, off until you turn them on in Settings → Appearance: for finishing and starting a game, logging time, achievements (rare ones too) and reaching a goal. Each of the four styles has its own set, made in the browser with no audio files. Volume and which moments are chosen per device.
 - Username login with several devices, undo for every change (activity log), a yearly Wrapped page and an installable phone app (PWA).
 - Share cards: a picture of a finished game (card, ticket or poster) or of your year (cover wall or summary), made in your browser. You choose what it shows; nothing is uploaded. Open it from a finished run, from "Mark complete" or from the Wrapped page. Sharing and copying need https; downloading always works.
 

@@ -8,6 +8,7 @@ import { PickButton, PickRoute } from "../components/pick/PickRoute.tsx";
 import { Count, useFirstVisit } from "../components/playing/motion.tsx";
 import { DashHero } from "../components/dashboard/DashHero.tsx";
 import { GameSwitch } from "../components/dashboard/GameSwitch.tsx";
+import { SyncAllButton } from "../components/steam/SyncSteam.tsx";
 import { LeftOff } from "../components/dashboard/LeftOff.tsx";
 import { GetStarted } from "../components/setup/GetStarted.tsx";
 import type { LampId } from "../components/looks/lamplight/LampPanel.tsx";
@@ -301,7 +302,7 @@ export function DashboardPage() {
 
   return (
     <div className={`home${drag ? " is-dragging" : ""}${lamp ? " ll" : ""}`}>
-      <PageHead title="Dashboard" sub={dayLong(today)}>
+      <PageHead title="Dashboard" sub={dayLong(today)} aside={<SyncAllButton />}>
         {editing ? null : (
           <button type="button" className="btn ghost dash-quiet" onClick={() => setEditing(true)}>
             <Icon icon={SlidersHorizontal} />

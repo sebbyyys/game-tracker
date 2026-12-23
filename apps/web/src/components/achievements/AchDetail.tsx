@@ -11,6 +11,7 @@ import { isUnlocked } from "./achOne.ts";
 import { today } from "./AchievementDialog.tsx";
 import { queryClient, undoActivity } from "../../lib/queries.ts";
 import { toast } from "../../lib/undo.ts";
+import { playCue } from "../../lib/sound/cue.ts";
 import { AchievementsIcon } from "../icons/OwnIcon.tsx";
 
 /**
@@ -26,6 +27,7 @@ function useDetailAct() {
       const m = await api<Mutation<Achievement>>(`/api/achievements/${a.id}`, { method: "PATCH", json });
       await queryClient.invalidateQueries({ queryKey: ["data"] });
       setLast({ message, activityId: m.activityId });
+      if ("status" in json && json.status === "Unlocked") playCue({ unlocked: [m.result.rarityPct] });
     } catch (e) {
       toast((e as Error).message, { tone: "error" });
     } finally {

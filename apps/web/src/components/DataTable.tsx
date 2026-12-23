@@ -11,13 +11,16 @@ import { csvText } from "./table/exportCsv.ts";
 import { downloadCsv, isoDay } from "./table/csv.ts";
 import { TableTools } from "./table/TableTools.tsx";
 import { useColumnPrefs } from "./table/useColumnPrefs.ts";
+import { useColumnResize } from "./table/useColumnResize.ts";
+import { isPinnedEnd } from "./table/columnWidths.ts";
 import type { SortState, ViewMode } from "./views/types.ts";
 import { usePhone } from "../lib/use-media.ts";
 import "../styles/table.css";
 
 /**
  * The one table component every section uses (direction D "sheet" table):
- * sticky header, frozen leading columns, click-to-sort, funnel filters per column with removable chips,
+ * sticky header, frozen leading columns, a column with id "actions" pinned at the right edge, columns resized by dragging the
+ * header edges (with a `tableId`), click-to-sort, funnel filters per column with removable chips,
  * multi-select with Space/x, ↑/↓/j/k keyboard movement, Enter or click opens a row, Esc clears,
  * and a status line (row count, selection, sums).
  *
@@ -48,6 +51,8 @@ export interface Column<T> {
     name?: string;
   };
   width?: number;
+  /** Narrowest the column may be dragged (never wider than `width`). */
+  minWidth?: number;
   align?: "right";
   /** Frozen at the left while scrolling sideways (needs width). Frozen columns must come first. */
   frozen?: boolean;
@@ -126,6 +131,8 @@ function facetCounts<T>(col: Column<T>, rows: T[]): [string, number][] {
 
 const facetName = <T,>(col: Column<T>) => col.filter?.name ?? col.header;
 const C0_STYLE: CSSProperties = { left: 0 };
+/** The blank column that takes the spare room once the title has a width of its own. */
+const FILLER = { id: "__fill", header: "", cell: () => null };
 
 interface Meta<T> {
   id: string;
@@ -311,6 +318,7 @@ export function DataTable<T>({
   const [scrolled, setScrolled] = useState(false);
   // More columns off the right edge: a soft fade over that edge says the table scrolls sideways.
   const [moreRight, setMoreRight] = useState(false);
+  const [viewWidth, setViewWidth] = useState<number>();
   const wrapRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = wrapRef.current;
@@ -318,6 +326,7 @@ export function DataTable<T>({
     const measure = () => {
       const m = el.scrollLeft + el.clientWidth < el.scrollWidth - 2;
       setMoreRight((v) => (v === m ? v : m));
+      setViewWidth(el.clientWidth);
     };
     const ro = new ResizeObserver(measure);
     ro.observe(el);
@@ -327,7 +336,7 @@ export function DataTable<T>({
     return () => ro.disconnect();
     // shownColumns is declared further down, so key on the things that change the table's width.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loading, minWidth, phone]);
+  }, [loading, minWidth, phone, view, custom == null]);
   const scrollToActive = useRef(false);
 
   // Latest props, read by stable callbacks so rows are not invalidated by inline lambdas.
@@ -454,29 +463,30 @@ export function DataTable<T>({
   const { prefs, setPrefs, applied } = useColumnPrefs(tableId, columns, defaultHidden);
   const shownColumns = useMemo(() => (phone ? applied.filter((c) => !c.hideOnPhone) : applied), [applied, phone]);
 
-  // Left offsets for frozen columns.
-  const leftOf = useMemo(() => {
-    const m = new Map<string, number>();
-    let x = selectable ? 40 : 0;
-    for (const c of shownColumns) {
-      if (!c.frozen) break;
-      m.set(c.id, x);
-      x += c.width ?? 120;
-    }
-    return m;
-  }, [shownColumns, selectable]);
-  const lastFrozen = [...leftOf.keys()].pop();
+  const { layout, drag, reset, onKeyDown: onResizeKey, report } = useColumnResize(wrapRef, shownColumns, prefs, setPrefs, { lead: selectable ? 40 : 0, flexMin: phone ? 160 : 240, minWidth, view: viewWidth });
+  // Phones show cards; a table without a `tableId` has nowhere to remember widths.
+  const resizable = (c: Column<T>) => !phone && tableId != null && c.header !== "" && !isPinnedEnd(c);
 
-  const metas = useMemo<Meta<T>[]>(
-    () =>
-      shownColumns.map((c) => ({
-        id: c.id,
-        cls: [c.align === "right" ? "n" : "", leftOf.has(c.id) ? "fz" : "", c.id === lastFrozen ? "fz-last" : "", c.className ?? ""].filter(Boolean).join(" "),
-        style: leftOf.has(c.id) ? { left: leftOf.get(c.id) } : undefined,
-        cell: c.cell,
-      })),
-    [shownColumns, leftOf, lastFrozen],
-  );
+  /** The columns as laid out, with the filler just before the row actions when one is needed. */
+  const laid = useMemo<Column<T>[]>(() => {
+    if (!layout.filler) return shownColumns;
+    const at = shownColumns.findIndex(isPinnedEnd);
+    return shownColumns.toSpliced(at < 0 ? shownColumns.length : at, 0, FILLER);
+  }, [shownColumns, layout.filler]);
+  const widthOf = new Map(layout.cols.map((c) => [c.id, c.width]));
+  const pinned = shownColumns.find(isPinnedEnd);
+
+  const metas = useMemo<Meta<T>[]>(() => {
+    // Frozen columns come first; each one's offset is a CSS variable so a drag can move it without rendering rows.
+    let frozen = 0;
+    while (laid[frozen]?.frozen) frozen++;
+    return laid.map((c, i) => ({
+      id: c.id,
+      cls: [c.align === "right" ? "n" : "", i < frozen ? "fz" : "", i === frozen - 1 ? "fz-last" : "", isPinnedEnd(c) ? "fzr" : "", c.className ?? ""].filter(Boolean).join(" "),
+      style: i < frozen ? { left: `var(--fz-${i})` } : undefined,
+      cell: c.cell,
+    }));
+  }, [laid]);
 
   const chips = Object.entries(filters)
     .filter(([, v]) => v.length)
@@ -530,7 +540,7 @@ export function DataTable<T>({
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const t = e.target as HTMLElement;
-    if (t.closest("input, select, textarea, button, a") && t !== wrapRef.current) return;
+    if (t.closest("input, select, textarea, button, a, [role=separator]") && t !== wrapRef.current) return;
     const move = (d: number) => {
       e.preventDefault();
       scrollToActive.current = true;
@@ -551,13 +561,6 @@ export function DataTable<T>({
       else setActive(-1);
     }
   };
-
-  // Never squeeze a column without a fixed width (e.g. Title) below a readable width: the table scrolls sideways instead.
-  const tableMin = useMemo(() => {
-    const fixed = shownColumns.reduce((s, c) => s + (c.width ?? 0), selectable ? 40 : 0);
-    const autos = shownColumns.filter((c) => c.width == null).length;
-    return Math.max(minWidth, fixed + autos * (phone ? 160 : 240));
-  }, [shownColumns, phone, selectable, minWidth]);
 
   const sortHeader = (c: Column<T>) => () =>
     setSort((s) => (s?.id !== c.id ? { id: c.id, desc: c.align === "right" } : s.desc === (c.align === "right") ? { id: c.id, desc: !s.desc } : undefined));
@@ -713,11 +716,14 @@ export function DataTable<T>({
   }
 
   const dens = density ?? (roomy ? "comfortable" : undefined);
+  const span = laid.length + (selectable ? 1 : 0);
+  // Never squeeze the title below a readable width: the table scrolls sideways instead (see tableLayout).
+  const tableStyle = { minWidth: layout.minWidth, ...Object.fromEntries(layout.lefts.map((x, i) => [`--fz-${i}`, `${x}px`])) } as CSSProperties;
   return (
     <>
       {toolbar ? toolbar(ctx) : null}
       <div className={panelCls}>
-        <div className={`tw-box${moreRight ? " more-r" : ""}`}>
+        <div className={`tw-box${moreRight ? " more-r" : ""}${pinned ? " pinned" : ""}`}>
         <div
           ref={wrapRef}
           className={`tw${scrolled ? " scrolled" : ""}`}
@@ -725,6 +731,7 @@ export function DataTable<T>({
           role="region"
           aria-label={`${label}. Arrow keys or j and k move${selectable ? ", space selects" : ""}${onOpen ? ", Enter opens" : ""}.`}
           aria-busy={loading || undefined}
+          style={pinned ? { scrollPaddingRight: pinned.width } : undefined}
           onKeyDown={onKeyDown}
           onScroll={(e) => {
             const el = e.target as HTMLElement;
@@ -734,11 +741,11 @@ export function DataTable<T>({
             setMoreRight((v) => (v === m ? v : m));
           }}
         >
-          <table className={`sheet${dens === "comfortable" ? " roomy" : ""}${dens === "compact" ? " compact" : ""}`} style={{ minWidth: tableMin }} aria-rowcount={loading ? undefined : visible.length}>
+          <table className={`sheet${dens === "comfortable" ? " roomy" : ""}${dens === "compact" ? " compact" : ""}`} style={tableStyle} aria-rowcount={loading ? undefined : visible.length}>
             <colgroup>
               {selectable ? <col style={{ width: 40 }} /> : null}
-              {shownColumns.map((c) => (
-                <col key={c.id} style={c.width ? { width: c.width } : undefined} />
+              {laid.map((c) => (
+                <col key={c.id} data-col={c.id} style={widthOf.get(c.id) ? { width: widthOf.get(c.id) } : undefined} />
               ))}
             </colgroup>
             <thead>
@@ -757,12 +764,18 @@ export function DataTable<T>({
                     />
                   </th>
                 ) : null}
-                {shownColumns.map((c, i) => {
+                {laid.map((c, i) => {
+                  if (c.id === FILLER.id) return <th key={c.id} aria-hidden="true" />;
                   const sorted = sort?.id === c.id ? (sort.desc ? "descending" : "ascending") : undefined;
                   const fOn = (filters[c.id]?.length ?? 0) > 0;
                   const m = metas[i]!;
+                  const sizing = resizable(c);
+                  const next = laid[i + 1];
+                  const prev = laid[i - 1];
+                  // A handle is its own edge plus a strip of the next header; before the pinned or filler column it is all its own.
+                  const wide = !next || isPinnedEnd(next) || next.id === FILLER.id;
                   return (
-                    <th key={c.id} className={m.cls} style={m.style} aria-sort={sorted ?? (c.sort ? "none" : undefined)} scope="col">
+                    <th key={c.id} data-col={c.id} className={m.cls} style={m.style} aria-sort={sorted ?? (c.sort ? "none" : undefined)} aria-label={sizing ? c.header : undefined} scope="col">
                       <div className={`th-in${c.align === "right" ? " n" : ""}`}>
                         {c.sort ? (
                           <button className="sort" onClick={sortHeader(c)}>
@@ -780,6 +793,22 @@ export function DataTable<T>({
                           </button>
                         ) : null}
                       </div>
+                      {sizing ? (
+                        <span
+                          className={`col-rz${wide ? " wide" : ""}`}
+                          role="separator"
+                          aria-orientation="vertical"
+                          aria-label={`Resize ${c.header}`}
+                          title="Drag to resize, double-click to reset"
+                          tabIndex={0}
+                          data-col={c.id}
+                          onPointerDown={drag(c)}
+                          onDoubleClick={() => reset(c)}
+                          onKeyDown={onResizeKey(c)}
+                          onFocus={(e) => report(e.currentTarget)}
+                        />
+                      ) : null}
+                      {prev && resizable(prev) && !isPinnedEnd(c) ? <span className="col-rz tail" aria-hidden="true" onPointerDown={drag(prev)} onDoubleClick={() => reset(prev)} /> : null}
                     </th>
                   );
                 })}
@@ -790,7 +819,7 @@ export function DataTable<T>({
                 Array.from({ length: skeletonRows }, (_, i) => (
                   <tr className="skr" key={i} aria-hidden="true">
                     {selectable ? <td className="fz c0" style={C0_STYLE} /> : null}
-                    {shownColumns.map((c, j) => (
+                    {laid.map((c, j) => (
                       <td key={c.id} className={metas[j]!.cls} style={metas[j]!.style}>
                         {j === 0 && skeletonArt ? (
                           <span className="ttl">
@@ -806,22 +835,21 @@ export function DataTable<T>({
                 ))
               ) : ordered.length === 0 ? (
                 <tr className="empty-row">
-                  <td colSpan={shownColumns.length + (selectable ? 1 : 0)}>{empty ?? "Nothing matches these filters."}</td>
+                  <td colSpan={span}>{empty ?? "Nothing matches these filters."}</td>
                 </tr>
               ) : (
                 (() => {
-                  const span0 = shownColumns.length + (selectable ? 1 : 0);
                   const rowOf = (r: T, i: number, ri?: number): ReactNode[] => {
                     const id = rowKey(r);
                     const node = <Row<T> key={id} r={r} id={id} ri={ri} isSel={selectedIds.has(id)} isActive={i === active} selectable={selectable} metas={metas} className={rowCls(r)} onToggle={onToggle} onRowClick={onRowClick} warm={warm} gid={gidOf(r)} />;
                     const more = expanded?.(r);
-                    return more ? [node, <tr className="xrow" key={`x-${id}`}><td colSpan={span0}>{more}</td></tr>] : [node];
+                    return more ? [node, <tr className="xrow" key={`x-${id}`}><td colSpan={span}>{more}</td></tr>] : [node];
                   };
                   if (sections) {
                     const out: ReactNode[] = [];
                     let at = 0;
                     for (const sec of sections) {
-                      out.push(groupHead(sec.key, sec.rows.length, "th", span0));
+                      out.push(groupHead(sec.key, sec.rows.length, "th", span));
                       if (groups!.collapsed.has(sec.key)) continue;
                       for (const r of sec.rows) out.push(...rowOf(r, at++));
                     }
@@ -833,7 +861,6 @@ export function DataTable<T>({
                   const to = items ? (items[items.length - 1]?.index ?? -1) + 1 : visible.length;
                   const top = items ? from * virtual!.row : 0;
                   const bottom = items ? (visible.length - to) * virtual!.row : 0;
-                  const span = shownColumns.length + (selectable ? 1 : 0);
                   const out: ReactNode[] = [];
                   if (top > 0) out.push(<tr className="vs" key="vs-top" aria-hidden="true"><td colSpan={span} style={{ height: top }} /></tr>);
                   for (let i = from; i < to; i++) {

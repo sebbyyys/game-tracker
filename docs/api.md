@@ -27,6 +27,7 @@ Back to the [README](../README.md).
 | Commands | `POST /api/command` (`text`, `dryRun`): spoken-style commands, see [below](#commands-for-hermes) |
 | Wishlist | `GET /api/wishlist`, `GET /api/wishlist/search` (`q`, IGDB), `POST /api/wishlist` (`igdbId`, or `title` with `year`/`platform`), `GET /api/wishlist/status` (`{search, prices}`: which sources are set up, no outside calls), `PATCH /api/games/{id}/price` (`overrideMinor`, `overrideNote`), `POST /api/games/{id}/price/refresh`, `POST /api/wishlist/prices/refresh`, `GET /api/prices/stores`, `GET /api/igdb/cover/{imageId}`, `GET /api/pick/pool` |
 | Steam import | `GET /api/import/steam`, `POST /api/import/steam/preview`, `GET /api/import/steam/preview/{id}`, `POST /api/import/steam/apply` |
+| Steam sync | `POST /api/steam/sync` (play time and wishlist), `GET /api/steam/sync/status`, `POST /api/games/{id}/steam-sync` (one game, see [below](#sync-from-steam-now)), `POST /api/achievements/sync`, `POST /api/games/{id}/achievements/sync` |
 | Data | `GET /api/backup`, `POST /api/restore`, `POST /api/import/seed`, `POST /api/import/sheet`, `GET /api/backups`, `POST /api/backups/run`, `GET /api/backups/{name}` |
 | Check my data | `GET /api/data/check` (read only), `POST /api/data/check/fine` (`key`, `fine`: hide a finding or show it again) |
 | Health | `GET /healthz` (no auth) |
@@ -79,6 +80,15 @@ curl -X POST https://games.home.lan/api/playthroughs/7/sessions \
 The active playthrough ids come from `GET /api/views/playing`. In the app, **Log time** (Now playing, the game's Edit and Play history tabs, and the right-click menu) adds time for a day you pick; in Play history you can edit or delete what you logged.
 
 **Steam play time per day.** With a Steam key, the server reads your play time every hour. Steam only reports a running total and the last time you played, so the gain since the last read is placed on the days it was played: a 10-hour session that ends at 01:14 counts 8h 46m on the first day and 1h 14m on the next (split at local midnight in your `TZ`). Each game gets one Steam row per day, shown as "Steam" in Play history; Steam rows can't be edited, but time you log by hand sits beside them as a separate "Logged" row. The first run after midnight adds one note to the Activity log with the day's Steam time per game. Every hourly change can be undone from Activity. The wishlist is still read every three hours.
+
+### Sync from Steam now
+The automatic syncs need no help, but you don't have to wait for them.
+
+- **One game:** **Sync Steam** in the game's details (also in its right-click menu and in Ctrl+K) reads that game's play time and achievements and fills any details that are still empty. Art and links are left as they are. One toast says what changed, and its Undo takes it back. No other game is touched.
+- **Everything:** **Sync Steam** at the top of the Dashboard and Now playing reads play time, the wishlist and every tracked game's achievements.
+- **Finishing a game:** opening **Mark complete** for a Steam game syncs it first, so the hours and achievements are current. Hours you haven't typed are filled with the fresh number; if you have, yours stay and Steam's are offered beside them. You can finish without waiting: time Steam reports afterwards goes on the run you just finished.
+
+`POST /api/games/{id}/steam-sync` answers with what happened to each part (`playtime`, `achievements`, `details`), the active run's time afterwards and `activityIds`, newest first; undo them in that order to take it all back. A part that fails says why and doesn't stop the others. It waits for a Steam sync that is already running, so time is never counted twice. 404 for an unknown game, 409 for one without a Steam app, 503 when Steam isn't set up or `ENRICH` is off.
 
 ### Commands for Hermes
 `POST /api/command` takes one sentence and answers with a short one to say aloud. The parsing is fixed (no AI).

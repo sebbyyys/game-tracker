@@ -324,14 +324,15 @@ export function BacklogPage() {
       {
         id: "priority",
         header: "Priority",
-        width: 92,
+        width: 108,
+        minWidth: 88,
         sort: (r) => PRI_ORDER.indexOf(r.game.priority ?? "Not set"),
         csv: (r) => r.game.priority ?? "",
         filter: { value: (r) => r.game.priority ?? "Not set", order: PRI_ORDER },
         cell: (r) => <PriorityTrigger game={r.game} onOpen={openPop} />,
       },
-      { id: "main", header: "Main", sortLabel: "Main story hours", align: "right", width: 72, sort: (r) => known(r.game.hltbMainMin), csv: (r) => csvDur(r.game.hltbMainMin), cell: (r) => fmt(r.game.hltbMainMin) },
-      { id: "full", header: "100%", sortLabel: "100% hours", align: "right", width: 80, sort: (r) => known(r.game.hltb100Min), csv: (r) => csvDur(r.game.hltb100Min), cell: (r) => fmt(r.game.hltb100Min) },
+      { id: "main", header: "Main", sortLabel: "Main story hours", align: "right", width: 88, sort: (r) => known(r.game.hltbMainMin), csv: (r) => csvDur(r.game.hltbMainMin), cell: (r) => fmt(r.game.hltbMainMin) },
+      { id: "full", header: "100%", sortLabel: "100% hours", align: "right", width: 88, sort: (r) => known(r.game.hltb100Min), csv: (r) => csvDur(r.game.hltb100Min), cell: (r) => fmt(r.game.hltb100Min) },
       {
         id: "ratio",
         header: "100% ÷ main",
@@ -347,17 +348,11 @@ export function BacklogPage() {
         header: "Length",
         sortLabel: "Length bucket",
         width: 104,
+        minWidth: 92,
         sort: (r) => (r.row.lengthBucket ? (buckets?.indexOf(r.row.lengthBucket) ?? 0) : null),
         csv: (r) => r.row.lengthBucket ?? "",
         filter: { value: (r) => r.row.lengthBucket ?? "Unknown", order: buckets, label: (v) => shortBucket(v) },
-        cell: (r) => (
-          <span className="row-acts">
-            <LengthMark bucket={r.row.lengthBucket} color={bucketColor(settings.data, r.row.lengthBucket)} ongoing={r.game.ongoing} />
-            <button type="button" className="ibtn2 row-play" aria-label={`Start playing ${r.game.title}`} title="Start playing (P)" onClick={() => startGame(r.game)}>
-              <Icon icon={StartIcon} />
-            </button>
-          </span>
-        ),
+        cell: (r) => <LengthMark bucket={r.row.lengthBucket} color={bucketColor(settings.data, r.row.lengthBucket)} ongoing={r.game.ongoing} />,
       },
       ...(anyTags ? [{ id: "tags", header: "Tags", width: 190, hideOnPhone: true, csv: (r: Row) => r.game.tags.join("; "), cell: (r: Row) => <TagChips tags={r.game.tags} /> } satisfies Column<Row>] : []),
       ...(showScore
@@ -366,8 +361,15 @@ export function BacklogPage() {
       {
         id: "actions",
         header: "",
-        width: 44,
-        cell: (r) => <KebabTrigger game={r.game} onOpen={openPop} />,
+        width: 76,
+        cell: (r) => (
+          <span className="row-acts">
+            <button type="button" className="ibtn2 row-play" aria-label={`Start playing ${r.game.title}`} title="Start playing (P)" onClick={() => startGame(r.game)}>
+              <Icon icon={StartIcon} />
+            </button>
+            <KebabTrigger game={r.game} onOpen={openPop} />
+          </span>
+        ),
       },
     ],
     [tied, buckets, settings.data, anyTags, showPick, showScore, art, openPop, startGame],
@@ -481,7 +483,7 @@ export function BacklogPage() {
         onKeyDown={(e) => {
           // P starts the keyboard row (the highlighted one) playing.
           if (e.key.toLowerCase() !== "p" || e.metaKey || e.ctrlKey || e.altKey) return;
-          if ((e.target as HTMLElement).closest("input, select, textarea, button, a, dialog, [contenteditable]")) return;
+          if ((e.target as HTMLElement).closest("input, select, textarea, button, a, dialog, [contenteditable], [role=separator]")) return;
           const id = Number(e.currentTarget.querySelector<HTMLElement>("tbody tr.is-kb")?.dataset.id);
           const hit = rows.find((r) => r.game.id === id);
           if (hit) {

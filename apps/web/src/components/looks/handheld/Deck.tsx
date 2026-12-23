@@ -1,5 +1,4 @@
 import { Link } from "@tanstack/react-router";
-import { RefreshCw } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { formatDuration, runLength } from "@gt/core";
 import { initials, pickArt } from "../../../lib/art.ts";
@@ -21,6 +20,7 @@ import { paceLine } from "./lib.ts";
 import { Roll } from "./Roll.tsx";
 import { tintVar, useTint } from "./useTint.ts";
 import { TimeIcon } from "../../icons/OwnIcon.tsx";
+import { SyncedMark } from "../../steam/SyncSteam.tsx";
 
 /**
  * The top of the dashboard: the game on the go on a dark screen, the other games as cartridges under it (keys 1 to 5),
@@ -118,7 +118,7 @@ function Screen({ item, today, logHere }: { item: PlayingItem; today: string; lo
         {showProgress ? <p className="hh-pace">{paceLine(r, g.ongoing, today)}</p> : null}
         {logHere ? (
           synced ? (
-            <p className="hh-synced"><Icon icon={RefreshCw} size={14} /> Synced from Steam</p>
+            <p className="hh-synced"><SyncedMark game={g} /> Synced from Steam</p>
           ) : (
             <button type="button" className="btn primary hh-log" onClick={() => setLogging(true)}><Icon icon={TimeIcon} small /> Log time</button>
           )

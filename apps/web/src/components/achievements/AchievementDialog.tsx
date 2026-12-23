@@ -4,6 +4,7 @@ import { Dialog } from "../Dialog.tsx";
 import { api, type Mutation } from "../../lib/api.ts";
 import { useRunAction } from "../../lib/actions.ts";
 import { useGameIndex } from "../../lib/queries.ts";
+import { playCue } from "../../lib/sound/cue.ts";
 import type { Achievement } from "../../lib/types.ts";
 import { GamePicker } from "./GamePicker.tsx";
 import { Select, strOptions } from "../Select.tsx";
@@ -54,6 +55,8 @@ export function AchievementDialog({ open, onClose, item, defaultGameId }: { open
           : api<Mutation<Achievement>>("/api/achievements", { method: "POST", json: { gameId, ...body } }),
       item ? `Saved ${name.trim()}.` : `Added ${name.trim()}.`,
     );
+    // Only a locked one marked unlocked makes a sound; adding one that is already unlocked is just record keeping.
+    if (res && item && item.status !== "Unlocked" && status === "Unlocked") playCue({ unlocked: [res.rarityPct] });
     if (res) onClose();
   };
 

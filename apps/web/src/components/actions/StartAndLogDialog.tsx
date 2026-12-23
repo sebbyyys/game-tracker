@@ -1,6 +1,6 @@
 import { buildRuns, continuableRun, defaultStartMode, formatDuration } from "@gt/core";
 import { useState } from "react";
-import { actions, useRunAction } from "../../lib/actions.ts";
+import { actions, useRunAction, withCue } from "../../lib/actions.ts";
 import { useDurationField } from "../../lib/duration-field.ts";
 import { undoActivity, useGame } from "../../lib/queries.ts";
 import { Dialog } from "../Dialog.tsx";
@@ -43,7 +43,7 @@ export function StartAndLogDialog({ game, onClose }: { game: DialogGame; onClose
       onSubmit={async () => {
         const minutes = time.minutes;
         if (!ready || minutes == null) return;
-        if (await run(() => startAndLog(minutes), `Logged ${formatDuration(minutes)}. ${game.title} moved to Now playing.`)) onClose();
+        if (await run(() => withCue(["start", "log"], () => startAndLog(minutes)), `Logged ${formatDuration(minutes)}. ${game.title} moved to Now playing.`)) onClose();
       }}
       footer={
         <>

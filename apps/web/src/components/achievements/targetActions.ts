@@ -1,6 +1,7 @@
 import { useCallback } from "react";
 import { api, type Mutation } from "../../lib/api.ts";
 import { useRunAction } from "../../lib/actions.ts";
+import { playCue } from "../../lib/sound/cue.ts";
 import type { Achievement } from "../../lib/types.ts";
 import { router } from "../../router.tsx";
 import { today } from "./AchievementDialog.tsx";
@@ -17,11 +18,14 @@ export function useTargetActions() {
 
   /** Manual lock/unlock (for achievements Steam doesn't track, or to correct one). */
   const setUnlocked = useCallback(
-    (a: Pick<Achievement, "id" | "name">, unlocked: boolean, on: string = today()) =>
-      run(
+    async (a: Pick<Achievement, "id" | "name">, unlocked: boolean, on: string = today()) => {
+      const r = await run(
         () => api<Mutation<Achievement>>(`/api/achievements/${a.id}`, { method: "PATCH", json: { status: unlocked ? "Unlocked" : "Locked", unlockedOn: unlocked ? on : null } }),
         unlocked ? `${a.name} unlocked.` : `${a.name} locked again.`,
-      ),
+      );
+      if (r && unlocked) playCue({ unlocked: [r.rarityPct] });
+      return r;
+    },
     [run],
   );
 

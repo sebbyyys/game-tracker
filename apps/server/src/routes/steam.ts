@@ -1,10 +1,12 @@
 import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
 import { sourceOf, type AppEnv } from "../http/context.ts";
 import { apiError } from "../http/errors.ts";
-import { errorResponses, json, mutation } from "../http/schemas.ts";
+import { errorResponses, IdParam, json, mutation } from "../http/schemas.ts";
 import { ConflictError } from "../services/errors.ts";
+import { syncSteamGame } from "../steam/game-sync.ts";
 import { steamSyncFor } from "../steam/sync.ts";
 import { addPendingWishlist, ignorePendingWishlist, listPendingWishlist } from "../steam/wishlist-sync.ts";
+import { ENRICH_OFF, OFF as ACHIEVEMENTS_OFF, syncOf, SyncResultModel } from "./achievements.ts";
 
 const TAG = "Import";
 const OFF = "Steam import isn't set up. Add STEAM_API_KEY and STEAM_ID to the server's .env and restart.";
@@ -56,13 +58,40 @@ const ApplyBody = z
 const SyncStatusModel = z
   .object({
     configured: z.boolean(),
-    playtime: z.object({ lastRunAt: z.string().nullable(), lastError: z.string().nullable() }),
+    playtime: z.object({ lastRunAt: z.string().nullable(), lastError: z.string().nullable(), addedMin: z.number().int().optional().openapi({ description: "Minutes the last run added to games." }) }),
     wishlist: z.object({ lastRunAt: z.string().nullable(), lastError: z.string().nullable(), added: z.number().int() }),
   })
   .openapi("SteamSyncStatus");
 const PendingModel = z.object({ appId: z.number().int(), title: z.string(), type: z.enum(["Game", "DLC"]), addedOn: z.string().nullable() }).openapi("SteamWishlistSuggestion");
 const AppIdsBody = z.object({ appIds: z.array(z.number().int().positive()).min(1).max(500) });
 const SYNC_OFF = "Steam sync isn't set up. Add STEAM_API_KEY and STEAM_ID to the server's .env (and leave ENRICH on), then restart.";
+
+const GameSyncModel = z
+  .object({
+    gameId: z.number().int(),
+    title: z.string(),
+    playtime: z.object({
+      state: z
+        .enum(["added", "started", "suggested", "finished", "unchanged", "off", "other-source", "not-in-library", "failed"])
+        .openapi({ description: '"finished": the game was marked complete while this ran, so the time went on that run. "other-source": another tracker counts this game\'s time.' }),
+      addedMin: z.number().int().openapi({ description: "Minutes put on a run by this sync." }),
+      steamMin: z.number().int().nullable().openapi({ description: "Steam's total play time for the game." }),
+      message: z.string().nullable().openapi({ description: "Why play time failed." }),
+    }),
+    achievements: SyncResultModel.nullable(),
+    achievementsMessage: z.string().nullable().openapi({ description: "Why achievements failed." }),
+    details: z.object({
+      state: z.enum(["filled", "unchanged", "working", "off", "failed"]).openapi({ description: '"working": still looking; it finishes on its own.' }),
+      filled: z.array(z.string()),
+      message: z.string().nullable(),
+    }),
+    playedMin: z.number().int().nullable().openapi({ description: "The active run's clock afterwards, including clockStartMin." }),
+    clockStartMin: z.number().int().nullable(),
+    runMin: z.number().int().nullable().openapi({ description: "The active run's time as the app shows it." }),
+    startedOn: z.string().nullable(),
+    activityIds: z.array(z.number().int()).openapi({ description: "What this sync changed, newest first. Undo them in this order to take it all back." }),
+  })
+  .openapi("SteamGameSyncResult");
 
 const jobView = (j: { id: string; state: "running" | "done" | "failed"; progress: { done: number; total: number; step: string }; result: unknown; error: string | null }) => ({
   id: j.id,
@@ -166,6 +195,30 @@ export function registerSteamRoutes(app: OpenAPIHono<AppEnv>) {
       const sync = steamSyncFor(c.get("deps").db);
       if (!sync) return c.json(apiError("unavailable", SYNC_OFF), 503);
       return c.json(await sync.run(sourceOf(c.get("auth"))), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/api/games/{id}/steam-sync",
+      tags: ["Games"],
+      summary: "Sync one game from Steam now",
+      description:
+        "Play time, achievements and empty details for this game only, by the same rules as the automatic syncs (art and links are left alone). Each part succeeds or fails on its own and says so. " +
+        "It waits for a running Steam sync, and asking again while it runs gets the same answer. " +
+        "404 unknown game, 409 no Steam app, 503 when Steam isn't set up or ENRICH is off.",
+      request: { params: IdParam },
+      responses: { 200: json(GameSyncModel), 503: { description: "Not set up", content: errorResponses[404].content }, ...errorResponses },
+    }),
+    async (c) => {
+      const deps = c.get("deps");
+      const achievements = syncOf(deps);
+      const playtime = steamSyncFor(deps.db);
+      if (!achievements) return c.json(apiError("unavailable", ACHIEVEMENTS_OFF), 503);
+      if (!deps.env.ENRICH) return c.json(apiError("unavailable", ENRICH_OFF), 503);
+      if (!playtime) return c.json(apiError("unavailable", SYNC_OFF), 503);
+      return c.json(await syncSteamGame({ db: deps.db, playtime, achievements }, c.req.valid("param").id, sourceOf(c.get("auth"))), 200);
     },
   );
 

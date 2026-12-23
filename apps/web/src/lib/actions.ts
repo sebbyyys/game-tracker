@@ -4,16 +4,31 @@ import { formatDuration, type Recommend, type RunResult, type Target } from "@gt
 import { api, type Mutation } from "./api.ts";
 import { canPatchOptimistically, invalidateData, optimisticAddSession, optimisticUpdateGame, SKIP, type Optimistic, type Skip } from "./optimistic.ts";
 import { keys } from "./queries.ts";
+import { goalsBefore, playCue, type Cue } from "./sound/cue.ts";
+import type { Moment } from "./sound/prefs.ts";
 import type { Completion, EnrichBody, Game, GameDetail, Playthrough } from "./types.ts";
 import { toast, type ToastAction } from "./undo.ts";
 
-/** What a write knows about itself, attached to its request promise (see `tag`): which parts of the cache it can't touch, and how to show it early. */
+/**
+ * What a write knows about itself, attached to its request promise (see `tag`): which parts of the cache it can't touch,
+ * how to show it early, and which sound it may make.
+ */
 interface ActionMeta {
   skip?: Skip;
   optimistic?: Optimistic;
+  cue?: Cue;
 }
 const metaOf = new WeakMap<Promise<unknown>, ActionMeta>();
 const tag = <P extends Promise<unknown>>(p: P, m: ActionMeta): P => (metaOf.set(p, m), p);
+
+/**
+ * A write that finishes a game or logs time, so it may also reach a goal: the stats from before it are read first
+ * (only when that sound is on; otherwise it is sent at once).
+ */
+export function withCue<T>(moments: readonly Moment[], send: () => Promise<T>, meta?: ActionMeta): Promise<T> {
+  const before = goalsBefore();
+  return tag(before ? before.then(send) : send(), { ...meta, cue: { moments, goalsBefore: before } });
+}
 
 /**
  * Every write goes through `run`: it calls the API, refreshes the data it touched, and shows a toast
@@ -45,6 +60,7 @@ export function useRunAction() {
         if (rollback) void invalidateData(qc, skip); // settle in the background, the screen is already right
         else await invalidateData(qc, skip);
         toast(typeof message === "function" ? message(m.result) : message, { activityId: m.activityId, thenUndo: m.thenUndo, action: action?.(m.result) });
+        if (meta?.cue) playCue(meta.cue);
         return m.result;
       } catch (e) {
         rollback?.();
@@ -63,17 +79,17 @@ export function useRunAction() {
 /** API calls for the lifecycle and common edits (durations in minutes). */
 export const actions = {
   addSession: (playthroughId: number, minutes: number, playedOn?: string) =>
-    tag(api<Mutation<{ playthrough: Playthrough }>>(`/api/playthroughs/${playthroughId}/sessions`, { method: "POST", json: { duration: minutes, playedOn } }), {
+    withCue(["log"], () => api<Mutation<{ playthrough: Playthrough }>>(`/api/playthroughs/${playthroughId}/sessions`, { method: "POST", json: { duration: minutes, playedOn } }), {
       skip: SKIP.session,
       // Only a log for today can be shown early; a backdated one moves "last played" differently.
       optimistic: playedOn === undefined ? optimisticAddSession(playthroughId, minutes) : undefined,
     }),
   start: (gameId: number, body: { target: Target; platform?: string | null; startedOn?: string; clockStart?: number; mode?: "new" | "continue"; name?: string | null }) =>
-    tag(api<Mutation<{ game: Game; playthrough: Playthrough }>>(`/api/games/${gameId}/start`, { method: "POST", json: body }), { skip: SKIP.lifecycle }),
+    tag(api<Mutation<{ game: Game; playthrough: Playthrough }>>(`/api/games/${gameId}/start`, { method: "POST", json: body }), { skip: SKIP.lifecycle, cue: { moments: ["start"] } }),
   complete: (
     gameId: number,
     body: { startedOn?: string | null; completedOn?: string; played?: number; score?: number | null; hundredPercent?: boolean; recommend?: Recommend | null; notes?: string | null },
-  ) => tag(api<Mutation<{ game: Game; completion: Completion }>>(`/api/games/${gameId}/complete`, { method: "POST", json: body }), { skip: SKIP.lifecycle }),
+  ) => withCue(["finish"], () => api<Mutation<{ game: Game; completion: Completion }>>(`/api/games/${gameId}/complete`, { method: "POST", json: body }), { skip: SKIP.lifecycle }),
   /** Drop or shelve the current run: the game goes back to the backlog and the run stays in its history. */
   endRun: (gameId: number, result: RunResult) =>
     tag(api<Mutation<{ game: Game; playthrough: Playthrough }>>(`/api/games/${gameId}/end-run`, { method: "POST", json: { result } }), { skip: SKIP.lifecycle }),
@@ -93,8 +109,10 @@ export const actions = {
   bulkUpdate: (ids: number[], patch: Record<string, unknown>) =>
     tag(api<Mutation<Game[]>>("/api/games/bulk", { method: "POST", json: { ids, patch } }), { skip: SKIP.game }),
   /** Shelve, drop or complete several games being played, in one undoable change. `date` is the end or completion day (default today). */
-  bulkRun: (ids: number[], action: "shelve" | "drop" | "complete", date?: string) =>
-    tag(api<Mutation<{ count: number }>>("/api/games/bulk-run", { method: "POST", json: { ids, action, date } }), { skip: SKIP.lifecycle }),
+  bulkRun: (ids: number[], action: "shelve" | "drop" | "complete", date?: string) => {
+    const send = () => api<Mutation<{ count: number }>>("/api/games/bulk-run", { method: "POST", json: { ids, action, date } });
+    return action === "complete" ? withCue(["finish"], send, { skip: SKIP.lifecycle }) : tag(send(), { skip: SKIP.lifecycle });
+  },
   /** Set (or clear, with null) the score of several completions. */
   bulkScore: (ids: number[], score: number | null) =>
     tag(api<Mutation<{ count: number }>>("/api/completions/bulk", { method: "POST", json: { ids, patch: { score } } }), { skip: SKIP.completion }),

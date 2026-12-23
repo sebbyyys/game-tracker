@@ -1,0 +1,34 @@
+/* "Sync Steam": the page head button, the one in game details and the small mark beside "from Steam". Tokens only. */
+.is-syncing svg.i { animation: ss-spin 1s linear infinite; }
+@keyframes ss-spin { to { rotate: 360deg; } }
+@media (prefers-reduced-motion: reduce) { .is-syncing svg.i { animation: none; } }
+
+.ss-mini { position: relative; display: inline-grid; place-items: center; width: 28px; height: 28px; flex: none; margin-right: 2px; padding: 0; vertical-align: middle; border: 1px solid var(--line2); border-radius: 50%; background: var(--panel); color: var(--text2); }
+.ss-mini:hover { background: var(--inset); color: var(--text); }
+.ss-mini:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.ss-mini::after { content: ""; position: absolute; inset: -8px; }
+/* In a narrow column the words wrap beside the button, not under it. */
+.hero-stats .sub:has(.ss-mini) { display: flex; align-items: center; gap: 4px; }
+/* Lamplight's pill keeps its width: the button takes the room its side padding had. */
+html[data-style="lamplight"] .ll-synced:has(.ss-mini) { padding-inline: 8px 12px; }
+html[data-style="lamplight"] .ll-synced .ss-mini { margin: 0; }
+
+/* Game details: beside the close and side/middle buttons, over the art. */
+.ibtn2.dw-sync { position: absolute; z-index: 5; top: 6px; right: calc(var(--s-2) + 76px); display: inline-flex; align-items: center; gap: 6px; width: auto; padding: 0 var(--s-3); font-size: var(--fs-sm); background: var(--panel); box-shadow: 0 0 0 1px var(--line2), 0 2px 8px rgb(0 0 0 / .25); }
+.ibtn2.dw-sync:hover { background: var(--panel); color: var(--text); }
+.dw-mid .ibtn2.dw-sync { top: 8px; right: 114px; height: 40px; padding: 0 var(--s-4); border-radius: 999px; background: color-mix(in srgb, var(--panel) 78%, transparent); }
+.dw-mid .ibtn2.dw-sync:hover { background: var(--panel); }
+/* Without art the title would run into it. */
+.dw-hero:not(.has-art):has(.dw-sync) .dw-hd { padding-top: 48px; }
+
+@media (max-width: 760px) {
+  .btn.ss-all { width: var(--btn-h); padding: 0; }
+  .ss-all .ss-label { display: none; }
+  /* The close button's size and line, with a 44px tap area. */
+  .ibtn2.dw-sync { top: 2px; right: 52px; width: 40px; height: 40px; padding: 0; justify-content: center; }
+  .ibtn2.dw-sync::after { content: ""; position: absolute; inset: -2px; }
+  .dw-sync .ss-label { display: none; }
+  /* The sheet's drag strip lies over the content and would take the tap, so it ends before this button (handle still centred). */
+  .drawer.dw:has(.dw-sync) .dw-grab { right: 96px; }
+  .drawer.dw:has(.dw-sync) .dw-grab::before { left: calc(50% + 48px); }
+}

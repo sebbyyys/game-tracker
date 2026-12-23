@@ -140,7 +140,7 @@ describe("Steam achievement sync", () => {
     expect(st.lastRunAt).toBeTruthy();
   });
 
-  it("POST /api/achievements/sync runs the tracked pass and respects the 6 hour throttle", async () => {
+  it("POST /api/achievements/sync always reads games being played, and others at most every 6 hours", async () => {
     const f: Fake = { requests: [], unlocked: {} };
     const t = await setup(f);
     const { games } = await import("../src/db/schema.ts");
@@ -150,6 +150,10 @@ describe("Steam achievement sync", () => {
     const r1 = await t.api("/api/achievements/sync", { method: "POST" });
     expect(r1.status).toBe(200);
     expect(await body(r1)).toMatchObject({ games: 1, added: 3, stoppedBecause: null });
+    f.unlocked.A1 = "2026-11-02";
+    expect((await t.sync.run()).games).toBe(0); // the scheduler still waits
+    expect(await body(await t.api("/api/achievements/sync", { method: "POST" }))).toMatchObject({ games: 1, unlocked: 1 });
+    await t.db.update(games).set({ status: "completed" }).where(eq(games.id, g.id));
     expect(await body(await t.api("/api/achievements/sync", { method: "POST" }))).toMatchObject({ games: 0 });
   });
 
@@ -195,6 +199,35 @@ describe("Steam achievement sync", () => {
     expect(await t.list(h.id)).toHaveLength(0);
   });
 
+  it("counts the rare ones among the newly unlocked, and marks a run that only read old history", async () => {
+    const f: Fake = { requests: [], unlocked: { A3: "2026-11-02" } }; // A3 is at 3.2%, A1 at 61.2%
+    const t = await setup(f);
+    const { games } = await import("../src/db/schema.ts");
+    const { eq } = await import("drizzle-orm");
+    const g = await t.game({ title: "Hades II", status: "playing" });
+    await t.db.update(games).set({ steamAppId: 1145350 }).where(eq(games.id, g.id));
+    const due = () => t.db.update(games).set({ achievementsSyncedAt: new Date("2026-01-01") }).where(eq(games.id, g.id));
+    const lastRun = async () => (await body(await t.api("/api/achievements/sync/status"))).lastRun;
+
+    // The game's first read: what was already unlocked is history.
+    expect(await t.sync.run()).toMatchObject({ unlocked: 1, unlockedRare: 1, firstRead: true });
+    expect(await lastRun()).toMatchObject({ unlockedRare: 1, firstRead: true });
+
+    f.unlocked.A1 = "2026-12-01";
+    await due();
+    await t.sync.run();
+    expect(await lastRun()).toMatchObject({ unlocked: 1, unlockedRare: 0, firstRead: false });
+
+    // Nothing new is not "history" either.
+    await due();
+    expect(await t.sync.run()).toMatchObject({ unlocked: 0, unlockedRare: 0, firstRead: false });
+
+    // One game synced by hand reports its rare ones too.
+    f.unlocked.A2 = "2026-12-02";
+    const one = await body(await t.api(`/api/games/${g.id}/achievements/sync`, { method: "POST" }));
+    expect(one.result).toMatchObject({ unlocked: 1, unlockedRare: 0 });
+  });
+
   it("runPending() pulls the full list for new Steam-linked games of any status, once, and leaves switched-off ones alone", async () => {
     const f: Fake = { requests: [], unlocked: { A1: "2026-11-02" } };
     const t = await setup(f);
@@ -209,7 +242,7 @@ describe("Steam achievement sync", () => {
     const off = await mk("Off", { trackAchievements: false }, 3);
     const noApp = await mk("X", {}, null);
     const out = await t.sync.runPending();
-    expect(out).toMatchObject({ games: 1, added: 3, unlocked: 1 });
+    expect(out).toMatchObject({ games: 1, added: 3, unlocked: 1, unlockedRare: 0, firstRead: true });
     const rows = await t.list(backlog.id);
     expect(rows.map((r) => r.status)).toEqual(["Unlocked", "Locked", "Locked"]);
     for (const g of [off, noApp]) expect(await t.list(g.id)).toHaveLength(0);

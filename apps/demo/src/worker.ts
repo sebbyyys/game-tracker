@@ -34,6 +34,7 @@ const NOT_AVAILABLE: [method: RegExp, path: RegExp][] = [
   [/^(GET|POST)$/, /^\/api\/import\/steam(\/|$)/],
   [/^POST$/, /^\/api\/steam\/sync$/],
   [/^POST$/, /^\/api\/games\/\d+\/achievements\/sync$/],
+  [/^POST$/, /^\/api\/games\/\d+\/steam-sync$/],
   [/^POST$/, /^\/api\/wishlist\/prices\/refresh$/],
   [/^POST$/, /^\/api\/games\/\d+\/price\/refresh$/],
   [/^GET$/, /^\/api\/wishlist\/search$/],

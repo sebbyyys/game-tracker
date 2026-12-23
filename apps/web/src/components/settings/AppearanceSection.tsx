@@ -6,6 +6,7 @@ import { setLookPrefs, setTheme, useLookPrefs, useStyle, useTheme, type Theme } 
 import "../../styles/accent.css";
 import { Section, SRow } from "./common.tsx";
 import { LookPicker } from "./LookPicker.tsx";
+import { SoundSettings } from "./SoundSettings.tsx";
 
 const THEMES: [Theme, string][] = [
   ["dark", "Dark"],
@@ -212,6 +213,7 @@ export function AppearanceSection() {
       ) : (
         <SRow title="Colours" help="Classic has one set of colours. The other styles let you change them." children={null} />
       )}
+      <SoundSettings />
     </Section>
   );
 }

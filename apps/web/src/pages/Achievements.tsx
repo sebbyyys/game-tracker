@@ -22,6 +22,7 @@ import { Button, EmptyState, ErrorState, PageHead, Panel, Skeleton } from "../co
 import { api, type Mutation } from "../lib/api.ts";
 import { useRunAction } from "../lib/actions.ts";
 import { useAchievements, useAchievementSummary, useGameIndex } from "../lib/queries.ts";
+import { playCue } from "../lib/sound/cue.ts";
 import type { Achievement } from "../lib/types.ts";
 import { useGameDrawer } from "../router.tsx";
 import { AchievementsIcon } from "../components/icons/OwnIcon.tsx";
@@ -126,7 +127,9 @@ function AllGames({ tabs }: { tabs: React.ReactNode }) {
       void run(
         () => api<Mutation<Achievement>>(`/api/achievements/${a.id}`, { method: "PATCH", json: { status: unlocking ? "Unlocked" : "Locked", unlockedOn: unlocking ? today() : null } }),
         unlocking ? `Unlocked ${a.name}.` : `Locked ${a.name} again.`,
-      );
+      ).then((r) => {
+        if (r && unlocking) playCue({ unlocked: [r.rarityPct] });
+      });
     },
     [run],
   );

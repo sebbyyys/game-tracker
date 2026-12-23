@@ -50,3 +50,24 @@
   .cl-bar.gl-bar { flex-wrap: wrap; justify-content: flex-end; row-gap: var(--s-1); }
   .cl-bar .vsw { flex: none; }
 }
+
+/* ── Row actions stay at the right edge while the table scrolls sideways; a soft edge says columns are hidden behind them ── */
+.sheet .fzr { position: sticky; right: 0; z-index: 1; }
+.sheet td.fzr { overflow: visible; }
+/* The header is see-through elsewhere; here columns pass under it. */
+.tpanel .sheet thead th.fzr { z-index: 4; background: var(--panel); }
+html[data-style="handheld"] .wl-page .tpanel .sheet thead th.fzr { background: var(--shell); }
+.tw-box.pinned::after { display: none; }
+.tw-box.more-r .sheet .fzr { box-shadow: inset 1px 0 0 var(--line2); }
+.tw-box.more-r .sheet .fzr::before { content: ""; position: absolute; top: 0; bottom: 0; right: 100%; width: 16px; pointer-events: none; background: linear-gradient(to right, transparent, rgb(0 0 0 / .3)); }
+html[data-theme="light"] .tw-box.more-r .sheet .fzr::before { background: linear-gradient(to right, transparent, rgb(0 0 0 / .09)); }
+
+/* ── Column resize handles: a grab strip on each header's right edge, with a line on hover, focus and while dragging ── */
+.sheet thead .col-rz { position: absolute; top: 0; bottom: 0; right: 0; width: 5px; cursor: col-resize; outline: none; }
+.sheet thead .col-rz.wide { width: 9px; }
+.sheet thead .col-rz.tail { right: auto; left: 0; width: 4px; }
+.col-rz::after { content: ""; position: absolute; top: 0; bottom: 0; right: 0; width: 2px; background: var(--focus); opacity: 0; }
+.col-rz.tail::after { right: auto; left: 0; }
+.col-rz:hover::after, .col-rz:focus-visible::after, th.rz-on .col-rz:not(.tail)::after { opacity: 1; }
+.col-rz:focus-visible::after { width: 4px; }
+html.col-resizing, html.col-resizing * { cursor: col-resize !important; user-select: none !important; }

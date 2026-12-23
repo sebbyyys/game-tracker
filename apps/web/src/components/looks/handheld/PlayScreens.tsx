@@ -1,4 +1,4 @@
-import { Pencil, RefreshCw } from "lucide-react";
+import { Pencil } from "lucide-react";
 import { useMemo, useState, type MouseEvent } from "react";
 import { formatDuration, pluralize, runLengthText } from "@gt/core";
 import { initials, pickArt } from "../../../lib/art.ts";
@@ -25,6 +25,7 @@ import { tintVar, useTint } from "./useTint.ts";
 import { StartIcon, TimeIcon } from "../../icons/OwnIcon.tsx";
 import "./parts.css";
 import "./screens.css";
+import { SyncedMark } from "../../steam/SyncSteam.tsx";
 
 /* Now playing as a screen per game: art, what is left, when it would be done, and the last four weeks. */
 
@@ -112,7 +113,7 @@ function PlayScreen({ item, wide, pinned, sessions, today, showProgress, select 
       </div>
       <div className="hh-play-keys" inert={!!choosing}>
         {synced ? (
-          <p className="hh-play-synced"><Icon icon={RefreshCw} size={14} /> Synced from Steam</p>
+          <p className="hh-play-synced"><SyncedMark game={g} /> Synced from Steam</p>
         ) : (
           <button type="button" className="btn primary" onClick={() => setLogging(true)}><Icon icon={TimeIcon} small /> Log time</button>
         )}
