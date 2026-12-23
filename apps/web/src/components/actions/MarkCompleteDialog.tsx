@@ -7,6 +7,7 @@ import { Dialog } from "../Dialog.tsx";
 import { DurationField } from "../DurationField.tsx";
 import { RecommendPicker, ScorePicker } from "../editor/controls.tsx";
 import { useEditGame } from "../editor/store.ts";
+import { openShare } from "../share/store.ts";
 import { GameSub, type DialogGame } from "./shared.tsx";
 
 const FLOURISH_MS = 560;
@@ -64,6 +65,8 @@ export function MarkCompleteDialog({
               notes: notes.trim() || null,
             }),
           `${game.title} marked complete.`,
+          // The toast stays after sharing, so Undo is still there.
+          ({ completion }) => ({ label: "Share", keep: true, run: () => openShare({ kind: "game", gameId: game.id, completionId: completion.id }) }),
         );
         if (!r) return;
         onCompleted?.();

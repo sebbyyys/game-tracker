@@ -9,6 +9,8 @@ import { queryClient, undoActivity } from "./queries.ts";
 export interface ToastAction {
   label: string;
   run: () => void;
+  /** The toast stays after it (the button is an extra, e.g. "Share" beside Undo). */
+  keep?: boolean;
 }
 
 export interface Toast {

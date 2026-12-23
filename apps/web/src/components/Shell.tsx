@@ -19,6 +19,7 @@ import { TimerChip } from "./time/TimerButton.tsx";
 import { LogLaunch, PhoneAdd } from "./PhoneAdd.tsx";
 import { RoomLight } from "./RoomLight.tsx";
 import { ShortcutsOverlay } from "./ShortcutsOverlay.tsx";
+import { ShareHost } from "./share/ShareHost.tsx";
 import { Toaster } from "./Toaster.tsx";
 import "../styles/profile.css";
 import "../styles/contrast.css";
@@ -193,6 +194,7 @@ export function Shell() {
       <GlobalShortcuts />
       <LogLaunch />
       <ContextMenuHost />
+      <ShareHost />
       {style === "lamplight" ? <RoomLight /> : null}
       <Toaster />
     </div>
