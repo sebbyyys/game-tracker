@@ -65,7 +65,7 @@ curl -fsS http://localhost:8080/healthz
 
 `/healthz` returns `{"status":"ok"}` only when the database answers; Docker's HEALTHCHECK uses the same check. If Postgres is still starting (e.g. after a host reboot), the app waits up to a minute for it instead of exiting.
 
-On first start with an empty database the app adds 2–3 example games per section, so you can see how everything works. Import your real data when you are ready ([import.md](import.md)); a **Replace** import removes the examples.
+On first start with an empty database the app adds 2–3 example games per section, so you can see how everything works. A Get started card on the dashboard walks you through adding your games, connecting Steam, setting a goal and clearing the examples (they go to the trash, so it can be undone); installs that already existed never see it. Import your real data when you are ready ([import.md](import.md)); a **Replace** import removes the examples.
 
 **No Postgres of your own?** `docker compose --profile bundled-db up -d --build` also starts a Postgres 18 container. Use the `db` lines in `.env.example` for `DATABASE_URL` and `BUNDLED_DB_PASSWORD`. Its files live in `./pgdata` (owned by the container's postgres user; leave its ownership alone), separate from the app's `./data`. The app waits for it to accept connections, so the start order doesn't matter.
 

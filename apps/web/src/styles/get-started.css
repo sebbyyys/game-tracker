@@ -1,0 +1,31 @@
+/* The "Get started" card and its clear-the-examples list. Tokens only, so every look gets it for free. */
+.home > .getstart { grid-column: 1 / -1; }
+.getstart .ph h2 { margin: 0; }
+.getstart-hide { margin-left: auto; }
+.getstart-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.getstart-step { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; gap: var(--s-1) var(--s-3); padding: var(--s-3) 0; border-top: 1px solid var(--line); }
+.getstart-step:first-child { border-top: 0; }
+.getstart-step:last-child { padding-bottom: 0; }
+.getstart-mark { width: 22px; height: 22px; display: grid; place-items: center; border: 1.5px solid var(--line2); border-radius: 50%; }
+.getstart-step[data-done] .getstart-mark { border-color: var(--h-done); color: var(--h-done); }
+.getstart-text h3 { margin: 0; font: 600 var(--fs-body)/1.35 var(--ui); }
+.getstart-text p { margin: 0; color: var(--text2); font-size: var(--fs-ui); }
+.getstart-step[data-done] .getstart-text h3 { color: var(--text2); }
+.getstart-opt { color: var(--text2); font-weight: 400; }
+.getstart-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--s-2); }
+.getstart-acts a { text-decoration: none; }
+.getstart-done { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-3); }
+.getstart-done p { margin: 0; color: var(--text2); }
+.getstart-say { margin: 0 0 var(--s-3); color: var(--text2); font-size: var(--fs-ui); }
+.getstart-ex { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-1); }
+.getstart-ex li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--s-3); min-height: 28px; }
+.getstart-ex .check { min-width: 0; }
+.getstart-ex .check span { overflow-wrap: anywhere; }
+.getstart-note { color: var(--text2); font-size: var(--fs-sm); }
+
+@media (max-width: 760px) {
+  .getstart-step { grid-template-columns: 22px minmax(0, 1fr); }
+  .getstart-acts { grid-column: 2; justify-content: flex-start; margin-top: var(--s-1); }
+  .getstart .btn { height: var(--hit); }
+  .getstart-ex li { min-height: var(--hit); }
+}
