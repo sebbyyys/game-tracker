@@ -9,6 +9,7 @@ A self-hosted, single-user tracker for your backlog, the games you're playing, w
 - Table columns can be resized by dragging the edge of a header (double-click resets one; arrow keys work too). Widths are kept on each device, and each row's actions stay in view.
 - Runs and replays: start a new run or continue one, name runs, drop or shelve them, and see them in the Runs tab. Each run lists the achievements unlocked during it, and two runs can be compared side by side. A run also keeps your dated notes and a history of the areas you have been in. With "Progress towards game length" switched on in Settings (off by default) they also show % done, time left, a pace graph against the HowLongToBeat time and a likely finish date.
 - Steam play time per day, a play calendar, and Steam library import.
+- One timeline per game (in Play history): added, started, days played, achievements, notes, completions and price changes. The latest Steam news for a game is on its Overview.
 - **Sync Steam** buttons for one game (its details, right-click or Ctrl+K) or for everything (Dashboard and Now playing). "Mark complete" syncs the game first, so its hours and achievements are current.
 - Achievements with Steam sync, per-game sync choice and an import list.
 - Wishlist with prices from IsThereAnyDeal, Steam and GG.deals, price history and launch-day alerts.
