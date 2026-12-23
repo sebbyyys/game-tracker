@@ -1,7 +1,7 @@
 /**
  * Multi-store prices on the wishlist: shown-store columns, the price history graph (dialog and drawer) and the Settings
- * choice of shown stores. The server's settings, wishlist, history, store list and status are mocked with page.route
- * (nothing is saved), so no real data changes and nothing outside the app is called.
+ * choice of shown stores. The server's settings, wishlist, history, store list and status are mocked with page.route,
+ * so nothing outside the app is called. Each test makes three made-up wishlist games, shows only those, and removes them.
  */
 import { expect, test, type Page } from "@playwright/test";
 import { openSettings } from "./settings-helpers.ts";
@@ -22,6 +22,23 @@ const HISTORY = {
   ],
 };
 
+const WRITE = { "x-gt-client": "e2e" };
+let made: number[] = [];
+
+test.beforeEach(async ({ page }) => {
+  made = [];
+  const stamp = Date.now();
+  for (const n of ["A", "B", "C"]) {
+    const res = await page.request.post("api/games", { headers: WRITE, data: { title: `Zz e2e prices ${n} ${stamp}`, owned: false } });
+    expect(res.ok()).toBeTruthy();
+    made.push(((await res.json()) as { result: { id: number } }).result.id);
+  }
+});
+
+test.afterEach(async ({ page }) => {
+  for (const id of made) await page.request.delete(`api/games/${id}`, { headers: WRITE });
+});
+
 async function mock(page: Page, shown = SHOWN) {
   await page.route("**/api/settings", async (route) => {
     if (route.request().method() !== "GET") return route.fulfill({ status: 500, body: "{}" });
@@ -34,8 +51,9 @@ async function mock(page: Page, shown = SHOWN) {
     if (route.request().method() !== "GET") return route.continue();
     const res = await route.fetch();
     const body = await res.json();
+    body.items = body.items.filter((it: { id: number }) => made.includes(it.id)); // by title: A, B, C
     body.items.forEach((it: { price: Record<string, unknown> }, i: number) => {
-      it.price.stores = i % 3 === 2 ? [offer("Steam", 3499)] : [offer("GG.deals key shops", 1349, "keyshop"), offer("Steam", 1749, "retail", 50), offer("GOG", 2099, "retail", 40)];
+      it.price.stores = i === 2 ? [offer("Steam", 3499)] : [offer("GG.deals key shops", 1349, "keyshop"), offer("Steam", 1749, "retail", 50), offer("GOG", 2099, "retail", 40)];
     });
     await route.fulfill({ response: res, json: body });
   });

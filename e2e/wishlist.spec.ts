@@ -42,6 +42,14 @@ const counts = async (page: Page) => (await (await page.request.get("api/counts"
 const row = (page: Page, title: string) => page.locator("tbody tr", { has: page.getByText(title, { exact: true }) });
 const searchBox = (page: Page) => page.getByRole("combobox", { name: "Search for a game to add" });
 
+/** A made-up wishlist game (not owned) whose title sorts first. The caller deletes it. */
+async function wished(page: Page, name: string) {
+  const title = `AAA e2e ${name} ${Date.now()}`;
+  const res = await page.request.post("api/games", { headers: WRITE, data: { title, owned: false } });
+  expect(res.ok()).toBeTruthy();
+  return { id: ((await res.json()) as { result: { id: number } }).result.id, title };
+}
+
 /** Open the wishlist with a known view. */
 async function open(page: Page, view: "table" | "gallery" = "table") {
   await signIn(page);
@@ -137,11 +145,19 @@ test("add through a mocked search, then undo", async ({ page }) => {
 
 test("set a price by hand, see it marked, then undo", async ({ page }) => {
   const errors = collectErrors(page);
-  await open(page);
-  const item = (await wishlist(page)).find((i) => i.price.overrideMinor == null)!;
-  expect(item).toBeTruthy();
-  let changed = false;
+  await signIn(page);
+  const item = await wished(page, "price");
+  // Nothing checks prices here, so a checked price is filled in on the way to the page. The override stays the server's own.
+  await page.route("**/api/wishlist", async (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    const res = await route.fetch();
+    const body = await res.json();
+    const price = (body.items as { id: number; price: Record<string, unknown> }[]).find((i) => i.id === item.id)?.price;
+    if (price) Object.assign(price, { currentMinor: 3499, store: "Steam", checkedAt: new Date().toISOString(), effectiveMinor: price.overrideMinor ?? 3499 });
+    await route.fulfill({ response: res, json: body });
+  });
   try {
+    await open(page);
     await page.getByRole("button", { name: `More actions for ${item.title}` }).click();
     await page.getByRole("menuitem", { name: "Edit price" }).click();
     const dialog = page.getByRole("dialog", { name: "Edit price" });
@@ -151,7 +167,6 @@ test("set a price by hand, see it marked, then undo", async ({ page }) => {
     await expect(dialog.getByText(/= £19\.99/)).toBeVisible();
     await dialog.getByLabel("Note (optional)").fill("Seen in a sale");
     await dialog.getByRole("button", { name: "Save" }).click();
-    changed = true;
     const toast = page.locator(".toast", { hasText: `Set your price for ${item.title} to £19.99.` });
     await expect(toast).toBeVisible();
     await expect(row(page, item.title).getByText("£19.99")).toBeVisible();
@@ -160,11 +175,10 @@ test("set a price by hand, see it marked, then undo", async ({ page }) => {
 
     await toast.getByRole("button", { name: "Undo" }).click();
     await expect(page.locator(".toast", { hasText: "Undone." })).toBeVisible();
-    changed = false;
     await expect(row(page, item.title).getByText("Override")).toHaveCount(0);
     expect((await wishlist(page)).find((i) => i.id === item.id)!.price.overrideMinor).toBeNull();
   } finally {
-    if (changed) await page.request.patch(`api/games/${item.id}/price`, { headers: WRITE, data: { overrideMinor: null, overrideNote: null } });
+    await page.request.delete(`api/games/${item.id}`, { headers: WRITE });
   }
   expect(errors).toEqual([]);
 });
@@ -184,17 +198,24 @@ test("search that isn't set up explains itself and still adds by title", async (
 });
 
 test("gallery view shows a card per game with prices, and survives a reload", async ({ page }) => {
-  await open(page);
-  const items = await wishlist(page);
-  await page.getByRole("group", { name: "View" }).getByRole("button", { name: "Gallery view" }).click();
-  await expect(page.locator(".gl-card")).toHaveCount(items.length);
-  await expect(page.locator(".gl-card").first().locator(".wl-price")).toBeVisible();
-  await pickOption(page, page.getByRole("combobox", { name: "Sort by" }), "Price");
-  await page.reload();
-  await expect(page.locator(".gl-card").first()).toBeVisible();
-  await expect(page.getByRole("group", { name: "View" }).getByRole("button", { name: "Gallery view" })).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("group", { name: "View" }).getByRole("button", { name: "Table view" }).click();
-  await expect(page.locator("tbody tr[data-id]").first()).toBeVisible();
+  await signIn(page);
+  const item = await wished(page, "gallery");
+  try {
+    expect((await page.request.patch(`api/games/${item.id}/price`, { headers: WRITE, data: { overrideMinor: 1234 } })).ok()).toBeTruthy();
+    await open(page);
+    const items = await wishlist(page);
+    await page.getByRole("group", { name: "View" }).getByRole("button", { name: "Gallery view" }).click();
+    await expect(page.locator(".gl-card")).toHaveCount(items.length);
+    await expect(page.locator(".gl-card").filter({ hasText: item.title }).locator(".wl-price")).toHaveText("£12.34");
+    await pickOption(page, page.getByRole("combobox", { name: "Sort by" }), "Price");
+    await page.reload();
+    await expect(page.locator(".gl-card").first()).toBeVisible();
+    await expect(page.getByRole("group", { name: "View" }).getByRole("button", { name: "Gallery view" })).toHaveAttribute("aria-pressed", "true");
+    await page.getByRole("group", { name: "View" }).getByRole("button", { name: "Table view" }).click();
+    await expect(page.locator("tbody tr[data-id]").first()).toBeVisible();
+  } finally {
+    await page.request.delete(`api/games/${item.id}`, { headers: WRITE });
+  }
 });
 
 test.describe("phone", () => {
