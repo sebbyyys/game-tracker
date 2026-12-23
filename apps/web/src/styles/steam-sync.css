@@ -28,4 +28,7 @@ html[data-style="lamplight"] .ll-synced .ss-mini { margin: 0; }
   .ibtn2.dw-sync { top: 2px; right: 52px; width: 40px; height: 40px; padding: 0; justify-content: center; }
   .ibtn2.dw-sync::after { content: ""; position: absolute; inset: -2px; }
   .dw-sync .ss-label { display: none; }
+  /* The sheet's drag strip lies over the content and would take the tap, so it ends before this button (handle still centred). */
+  .drawer.dw:has(.dw-sync) .dw-grab { right: 96px; }
+  .drawer.dw:has(.dw-sync) .dw-grab::before { left: calc(50% + 48px); }
 }

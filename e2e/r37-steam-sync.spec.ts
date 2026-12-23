@@ -115,6 +115,10 @@ test("game details: the button is there at the side, in the middle and on a phon
   const box = (await button.boundingBox())!;
   expect(box.width).toBe((await drawer.getByRole("button", { name: "Close game details" }).boundingBox())!.width);
   expect(await button.evaluate((el) => { const r = el.getBoundingClientRect(); return el === document.elementFromPoint(r.left - 1, r.top - 1); })).toBe(true);
+  // A real tap: nothing on the sheet (its drag strip) may lie over the button.
+  await button.click();
+  await expect.poll(() => steam.calls).toBe(2);
+  await expect(page.getByText(`Synced ${game.title}:`, { exact: false })).toBeVisible();
 });
 
 test("right-click menu and Ctrl+K sync one game", async ({ page, request }) => {
