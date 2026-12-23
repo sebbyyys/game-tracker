@@ -17,6 +17,7 @@ import { NowPlayingBand } from "../components/playing/NowPlayingBand.tsx";
 import { ComingSoon } from "../components/dashboard/ComingSoon.tsx";
 import { AchievementsPanel, ContinuePanel, DealPanel, KpiPanel, RhythmPanel } from "../components/dashboard/Hub.tsx";
 import { CHART_PANELS } from "../components/dashboard/ChartPanels.tsx";
+import { WeekLine } from "../components/dashboard/WeekLine.tsx";
 import { SIZES, SIZE_LABEL, isVisible, moveTarget, sizeOf, useDashboardLayout, type PanelSize } from "../components/dashboard/layout.ts";
 import { PANEL_BY_ID } from "../components/dashboard/panels.ts";
 import { Menu, MenuOpt } from "../components/Menu.tsx";
@@ -305,7 +306,7 @@ export function DashboardPage() {
 
   return (
     <div className={`home${drag ? " is-dragging" : ""}${lamp ? " ll" : ""}`}>
-      <PageHead title="Dashboard" sub={dayLong(today)} aside={<SyncAllButton />}>
+      <PageHead title="Dashboard" sub={dayLong(today)} aside={<SyncAllButton />} below={<WeekLine today={today} />}>
         {editing ? null : (
           <button type="button" className="btn ghost dash-quiet" onClick={() => setEditing(true)}>
             <Icon icon={SlidersHorizontal} />
