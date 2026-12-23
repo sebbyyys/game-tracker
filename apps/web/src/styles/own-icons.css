@@ -13,6 +13,8 @@ svg.own-duo .c { stroke: var(--ic-h, currentColor); opacity: .34; stroke-width: 
 svg.own-duo .d { stroke-width: 2.8; }
 /* At button size the faint part nearly vanishes on a filled button (the arc of "Play again"). */
 .btn svg.own-duo :is(.a, .c) { opacity: .5; }
+/* The same on the page you are on, whose row or pill is lighter than the rest of the menu. */
+:is(.nv, .tb, .opt-sec)[aria-current="page"] svg.own-duo :is(.a, .c) { opacity: .5; }
 svg.own-solid .a { fill: var(--ic-h, currentColor); fill-rule: evenodd; }
 svg.own-solid .c { stroke: var(--ic-h, currentColor); stroke-width: 2.2; }
 svg.own-solid .d { stroke-width: 3; }
