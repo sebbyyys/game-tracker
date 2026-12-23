@@ -1,4 +1,4 @@
-import { RefreshCw } from "lucide-react";
+import { RefreshCw, TriangleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { formatDuration, type Recommend } from "@gt/core";
 import { actions, useRunAction } from "../../lib/actions.ts";
@@ -10,7 +10,6 @@ import { DurationField } from "../DurationField.tsx";
 import { RecommendPicker, ScorePicker } from "../editor/controls.tsx";
 import { useEditGame } from "../editor/store.ts";
 import { openShare } from "../share/store.ts";
-import { AlertIcon } from "../icons/OwnIcon.tsx";
 import { Icon } from "../ui.tsx";
 import { useFinishSync } from "./finishSync.ts";
 import "../../styles/steam-sync.css";
@@ -68,7 +67,9 @@ export function MarkCompleteDialog({
   // What a fresh sync means here: hours and the start date go in only where you haven't typed.
   const result = steam.result && steam.result.playtime.state !== "failed" ? steam.result : null;
   const fresh = result ? finishMinutes(result, playedMin !== undefined) : null;
-  const newStart = result?.startedOn && (playthrough ? result.startedOn !== playthrough.startedOn : result.playtime.state === "started") ? result.startedOn : null;
+  const changedStart = result?.startedOn && (playthrough ? result.startedOn !== playthrough.startedOn : result.playtime.state === "started") ? result.startedOn : null;
+  // Never after the finish date you picked: that would only leave "Mark complete" greyed out.
+  const newStart = changedStart && !(date && changedStart > date) ? changedStart : null;
   const hours = finishHours({ touched: hoursTyped, current: played.minutes, fresh, steamMin: result?.playtime.steamMin ?? null });
   const minutes = hours.fill ?? played.minutes;
   const startedOn = !startTyped && newStart ? newStart : started;
@@ -108,11 +109,11 @@ export function MarkCompleteDialog({
     timer.current = window.setTimeout(onClose, FLOURISH_MS);
   };
 
-  // The waiting finish goes as soon as Steam has answered. If the play time couldn't be read, you decide instead.
+  // The waiting finish goes as soon as Steam has answered. If any of it couldn't be read, you see that and decide.
   useEffect(() => {
     if (!waiting || steam.busy) return;
     setWaiting(false);
-    if (result) void finish();
+    if (result && !describeFinishSync(result, fresh).bad) void finish();
   }, [waiting, steam.busy]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     setPatient(true);
@@ -174,7 +175,7 @@ export function MarkCompleteDialog({
       {steam.on && line ? (
         <div className={`mc-sync${line.bad ? " bad" : ""}${steam.busy ? " is-syncing" : ""}`} inert={done}>
           <p role="status">
-            <Icon icon={line.bad ? AlertIcon : RefreshCw} />
+            <Icon icon={line.bad ? TriangleAlert : RefreshCw} />
             <span>{line.message}</span>
           </p>
           {line.bad && !steam.busy ? (
