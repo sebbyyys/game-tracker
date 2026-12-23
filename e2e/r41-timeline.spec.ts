@@ -223,6 +223,9 @@ for (const style of LOOKS) {
       await tall(".gtl-switch button");
       await tall(".gtl-chips button");
       await tall(".gtl-more");
+      // The chosen chip is filled, so it doesn't look like the others.
+      const fill = (pressed: boolean) => panel.locator(`.gtl-chips .chip[aria-pressed="${pressed}"]`).first().evaluate((e) => getComputedStyle(e).backgroundColor);
+      expect(await fill(true), `${style} chosen chip`).not.toBe(await fill(false));
     }
   });
 }

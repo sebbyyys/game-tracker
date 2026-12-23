@@ -4,6 +4,8 @@
 .gtl-chips { display: flex; flex-wrap: wrap; gap: var(--s-2); }
 .gtl-chips .chip { min-width: 0; }
 .gtl-chips .chip .num { font-weight: 500; opacity: .75; }
+/* The chosen filter is filled. Its own hover rule, so a look's hover colour can't end up under the light text. */
+.gtl-chips .chip[aria-pressed="true"], .gtl-chips .chip[aria-pressed="true"]:hover { background: var(--btn); color: var(--on-btn); border-color: var(--btn); }
 .gtl-month { margin: 0 0 var(--s-3); }
 .gtl-days { list-style: none; margin: 0; padding: 0; }
 .gtl-day { display: grid; grid-template-columns: 36px minmax(0, 1fr); column-gap: var(--s-3); }
