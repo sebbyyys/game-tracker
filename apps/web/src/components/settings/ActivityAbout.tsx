@@ -32,7 +32,7 @@ export function ActivitySection() {
   };
 
   return (
-    <Section id="activity" title="Activity log" help="Your latest changes from you, the API and imports. Most can be undone.">
+    <Section id="activity" title="Activity log" help="Your latest changes from you, the API and imports. Most can be undone." fold={{ status: !first.data ? undefined : items.length === 0 ? "No changes yet" : "Recent changes and undo" }}>
       {first.isLoading ? <p className="muted">Loading…</p> : items.length === 0 ? <p className="muted">No activity yet. Changes you make show up here.</p> : (
         <table className="table st-act">
           <thead><tr><th>When</th><th>What happened</th><th>By</th><th /></tr></thead>

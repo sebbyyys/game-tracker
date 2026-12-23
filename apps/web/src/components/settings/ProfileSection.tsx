@@ -8,6 +8,7 @@ import type { Profile } from "../../lib/types.ts";
 import { Avatar } from "../Avatar.tsx";
 import { Button, Icon } from "../ui.tsx";
 import { Section, SRow } from "./common.tsx";
+import { Fold } from "./Fold.tsx";
 import { TwoStepRow } from "./TwoStepRow.tsx";
 import "../../styles/profile.css";
 
@@ -258,8 +259,8 @@ function SessionsRow({ p, onDone }: { p: Profile; onDone: () => Promise<void> })
     }
   };
   return (
-    <>
-      <SRow title="Signed-in devices" help={others === 0 ? "Only this device is signed in." : `${others} other ${others === 1 ? "device is" : "devices are"} signed in.`}>
+    <Fold title="Signed-in devices" status={p.sessions.length === 1 ? "1 device" : `${p.sessions.length} devices`}>
+      <SRow title="Other devices" help={others === 0 ? "Only this device is signed in." : `${others} other ${others === 1 ? "device is" : "devices are"} signed in.`}>
         <Button disabled={busy || others === 0} onClick={() => void signOutOthers()}>Sign out other devices</Button>
       </SRow>
       <ul className="pf-sessions" aria-label="Signed-in devices">
@@ -276,6 +277,6 @@ function SessionsRow({ p, onDone }: { p: Profile; onDone: () => Promise<void> })
           <Icon icon={LogOut} />Sign out
         </button>
       </div>
-    </>
+    </Fold>
   );
 }

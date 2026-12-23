@@ -11,6 +11,11 @@ import { setShowPlatformIcons, useShowPlatformIcons } from "./prefs.ts";
 import { squareIcon } from "./squareIcon.ts";
 import { platformsKey, usePlatforms, type PlatformItem } from "./usePlatforms.ts";
 
+const iconStatus = (show: boolean, list: PlatformItem[] | undefined) => {
+  const own = list?.filter((p) => p.iconUrl != null).length ?? 0;
+  return !show ? "Off" : !list ? undefined : own ? `${own} of your own` : "Built-in";
+};
+
 /** Settings > Platform icons: every platform in use, with its icon, and a way to upload your own. */
 export function PlatformIconsSection() {
   const show = useShowPlatformIcons();
@@ -18,7 +23,7 @@ export function PlatformIconsSection() {
   const qc = useQueryClient();
   const refresh = () => qc.invalidateQueries({ queryKey: platformsKey });
   return (
-    <Section id="platform-icons" title="Platform icons" help="A small icon beside each platform name. Known platforms get one automatically; upload your own to replace it.">
+    <Section id="platform-icons" title="Platform icons" help="A small icon beside each platform name. Known platforms get one automatically; upload your own to replace it." fold={{ status: iconStatus(show, q.data) }}>
       <SRow title="Show platform icons" help="Turn this off to show names only. It applies to this browser.">
         <label className="check">
           <input type="checkbox" role="switch" checked={show} onChange={(e) => setShowPlatformIcons(e.target.checked)} />

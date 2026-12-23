@@ -1,8 +1,11 @@
 import { ArrowDown, ArrowUp, Plus, Star, Trash2 } from "lucide-react";
+import { DEFAULT_WHAT_NEXT } from "@gt/core";
 import { useEffect, useMemo, useState } from "react";
 import { Icon } from "../ui.tsx";
 import type { Settings } from "../../lib/types.ts";
 import { NumField, Section, num, useSettingsSlice, type Slice } from "./common.tsx";
+import { Fold } from "./Fold.tsx";
+import { SHIPPED_PICK, sameValue } from "./shipped.ts";
 
 /** Each section edits a draft of its own slice of the settings and saves just that slice. */
 function useDraft<T>(source: T) {
@@ -20,6 +23,9 @@ function useSlice<T>(id: string, label: string, d: ReturnType<typeof useDraft<T>
 }
 
 const bad = (what: string) => `Enter a number for ${what}.`;
+
+/** What a folded tuning section says: whether it still matches what the app ships with. */
+const asShipped = (a: unknown, b: unknown) => (sameValue(a, b) ? "Default" : "Changed");
 
 export function GoalsSection({ s }: { s: Settings }) {
   const src = { yearlyGoal: String(s.yearlyGoal), hoursPerWeek: String(s.hoursPerWeek), follow: s.statsYear == null, statsYear: String(s.statsYear ?? new Date().getFullYear()), quick: String(s.quickWinUnderHours), stale: String(s.staleAfterDays), showLeft: s.playing?.showTimeLeft ?? true };
@@ -78,7 +84,7 @@ export function PickScoreSection({ s }: { s: Settings }) {
     return { priorityPoints: pp, lengthBuckets };
   });
   return (
-    <Section id="pick" title="Pick score" help="Up next ranks backlog games by priority points plus a bonus for how long they are.">
+    <Section id="pick" title="Pick score" help="Up next ranks backlog games by priority points plus a bonus for how long they are." fold={{ status: asShipped({ priorityPoints: s.priorityPoints, lengthBuckets: s.lengthBuckets }, SHIPPED_PICK), dirty: draft.dirty }}>
       <form onSubmit={(e) => { e.preventDefault(); void save(); }} className="st-form">
         <h3 className="st-sub">Priority points</h3>
         <div className="form-grid st-grid4">
@@ -120,12 +126,12 @@ const NEXT_WEIGHTS = [
 
 /** How much each thing counts in the Backlog "What next" ranking. 0 ignores it, 1 is the usual weight. */
 export function WhatNextSection({ s }: { s: Settings }) {
-  const w = s.backlog?.whatNext ?? { priority: 1, length: 1, waiting: 0.5, owned: 1, price: 0.5 };
+  const w = s.backlog?.whatNext ?? DEFAULT_WHAT_NEXT;
   const draft = useDraft(w);
   const { draft: d, setDraft } = draft;
   useSlice("whatnext", "What next", draft, (d) => ({ backlog: { whatNext: d } }));
   return (
-    <Section id="what-next" title="What next" help="The Backlog page's What next sort and Up next strip rank games by these. 0 ignores a factor, 1 is the usual weight, 3 counts triple.">
+    <Section id="what-next" title="What next" help="The Backlog page's What next sort and Up next strip rank games by these. 0 ignores a factor, 1 is the usual weight, 3 counts triple." fold={{ status: asShipped(w, DEFAULT_WHAT_NEXT), dirty: draft.dirty }}>
       <div className="st-form">
         <div className="st-weights">
           {NEXT_WEIGHTS.map(([k, label, hint]) => (
@@ -139,7 +145,7 @@ export function WhatNextSection({ s }: { s: Settings }) {
             </div>
           ))}
         </div>
-        <button type="button" className="btn st-add" onClick={() => setDraft({ priority: 1, length: 1, waiting: 0.5, owned: 1, price: 0.5 })}>
+        <button type="button" className="btn st-add" onClick={() => setDraft(DEFAULT_WHAT_NEXT)}>
           Reset to defaults
         </button>
       </div>
@@ -163,8 +169,7 @@ export function BandsSection({ s }: { s: Settings }) {
     <Section id="bands" title="Score bands and release eras" help="Bands name your ratings on the Completed page. Eras group games by release year in charts.">
       <form onSubmit={(e) => { e.preventDefault(); void save(); }} className="st-form">
         <div className="st-two">
-          <div>
-            <h3 className="st-sub">Score bands</h3>
+          <Fold title="Score bands" status={`${d.bands.length} bands`} dirty={JSON.stringify(d.bands) !== JSON.stringify(src.bands)} openOnLink>
             <div className="st-rows" role="group" aria-label="Score bands">
               <div className="st-row st-hd st-s"><span>Label</span><span>From score</span><span /></div>
               {d.bands.map((b, i) => (
@@ -180,9 +185,8 @@ export function BandsSection({ s }: { s: Settings }) {
             <button type="button" className="btn st-add" onClick={() => setDraft({ ...d, bands: [...d.bands, { label: "", from: "1" }] })}>
               <Icon icon={Plus} />Add band
             </button>
-          </div>
-          <div>
-            <h3 className="st-sub">Release eras (start years)</h3>
+          </Fold>
+          <Fold title="Release eras (start years)" status={`${d.eras.length} eras`} dirty={JSON.stringify(d.eras) !== JSON.stringify(src.eras)} openOnLink>
             <div className="st-rows" role="group" aria-label="Release eras">
               {d.eras.map((y, i) => (
                 <div className="st-row st-e" key={i}>
@@ -196,7 +200,7 @@ export function BandsSection({ s }: { s: Settings }) {
             <button type="button" className="btn st-add" onClick={() => setDraft({ ...d, eras: [...d.eras, String((Number(d.eras.at(-1)) || 2010) + 10)] })}>
               <Icon icon={Plus} />Add era
             </button>
-          </div>
+          </Fold>
         </div>
       </form>
     </Section>
@@ -228,7 +232,7 @@ export function PlatformsSection({ s }: { s: Settings }) {
     setNext("");
   };
   return (
-    <Section id="platforms" title="Platforms" help={`The choices offered when you add a game or start playing one. ${list[def] ? `New games get ${list[def]}.` : "Star one to use it for new games."}`}>
+    <Section id="platforms" title="Platforms" help={`The choices offered when you add a game or start playing one. ${list[def] ? `New games get ${list[def]}.` : "Star one to use it for new games."}`} fold={{ status: list[def] ? `${list.length} platforms, ${list[def]} for new games` : `${list.length} platforms`, dirty: draft.dirty }}>
       <form onSubmit={(e) => { e.preventDefault(); void save(); }} className="st-form">
         <ul className="st-rows st-plat" aria-label="Platforms">
           {list.map((p, i) => (

@@ -3,6 +3,7 @@ import { useSettings } from "../../lib/queries.ts";
 import { useChannels } from "../../lib/notifications.ts";
 import { useEnrichSources, type EnrichSources } from "../../lib/sources.ts";
 import { Section, SRow, useSettingsSlice } from "./common.tsx";
+import { Fold } from "./Fold.tsx";
 
 type ServiceId = keyof EnrichSources | "ntfy" | "discord";
 
@@ -23,6 +24,8 @@ const SERVICES: Service[] = [
   { id: "ntfy", name: "ntfy", adds: "Sends price drops and release days to your phone.", env: ["NTFY_URL", "NTFY_TOKEN (only if your topic needs one)"] },
   { id: "discord", name: "Discord", adds: "Sends price drops and release days to a Discord channel.", env: ["DISCORD_WEBHOOK_URL"] },
 ];
+
+const servicesStatus = (on: number, all: number) => `${on} on, ${all - on} not set up`;
 
 const list = (names: string[]) => names.map((n, i) => (
   <span key={n}>
@@ -73,36 +76,38 @@ export function SourcesSection() {
               {autoFill ? "On" : "Off"}
             </label>
           </SRow>
-          <p className="st-int-how">To turn a service on, add its keys to the server's .env file and restart the server. The keys stay there and are never entered here.</p>
-          <div className="st-int-wrap">
-            <table className="st-int">
-              <thead>
-                <tr>
-                  <th scope="col">Service</th>
-                  <th scope="col">Status</th>
-                  <th scope="col">What it does</th>
-                  <th scope="col">Keys in .env</th>
-                </tr>
-              </thead>
-              <tbody>
-                {SERVICES.map((svc) => {
-                  const v = on(svc.id);
-                  return (
-                    <tr key={svc.id}>
-                      <th scope="row">{svc.name}</th>
-                      <td data-label="Status">
-                        <span className={`st-int-st${v ? " is-on" : ""}`} data-source={svc.id} data-on={v ? "on" : "off"}>
-                          {v === undefined ? "Checking…" : v ? "On" : "Off"}
-                        </span>
-                      </td>
-                      <td data-label="What it does">{svc.adds}</td>
-                      <td data-label="Keys in .env">{svc.env ? list(svc.env) : <span className="muted">None needed</span>}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          <Fold title="Services" status={s.enrich ? servicesStatus(SERVICES.filter((v) => on(v.id)).length, SERVICES.length) : "Lookups are off"} openOnLink>
+            <p className="st-int-how">To turn a service on, add its keys to the server's .env file and restart the server. The keys stay there and are never entered here.</p>
+            <div className="st-int-wrap">
+              <table className="st-int">
+                <thead>
+                  <tr>
+                    <th scope="col">Service</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">What it does</th>
+                    <th scope="col">Keys in .env</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {SERVICES.map((svc) => {
+                    const v = on(svc.id);
+                    return (
+                      <tr key={svc.id}>
+                        <th scope="row">{svc.name}</th>
+                        <td data-label="Status">
+                          <span className={`st-int-st${v ? " is-on" : ""}`} data-source={svc.id} data-on={v ? "on" : "off"}>
+                            {v === undefined ? "Checking…" : v ? "On" : "Off"}
+                          </span>
+                        </td>
+                        <td data-label="What it does">{svc.adds}</td>
+                        <td data-label="Keys in .env">{svc.env ? list(svc.env) : <span className="muted">None needed</span>}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </Fold>
         </>
       )}
     </Section>

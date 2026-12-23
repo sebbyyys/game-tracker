@@ -3,6 +3,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { api, type Mutation } from "../../lib/api.ts";
 import { toast } from "../../lib/undo.ts";
 import type { Settings } from "../../lib/types.ts";
+import { Fold } from "./Fold.tsx";
+import { SettingsNav, newTabClick } from "./nav.ts";
 
 /** What one settings section tells the page-level bar: is it changed, how to undo that, and the PUT body it contributes (or the sentence that explains what is wrong). */
 export interface Slice {
@@ -121,27 +123,39 @@ export function useSettingsSlice(id: string, slice: Slice) {
 }
 
 /** A settings section: anchor id for the in-page nav, title, one-line help. */
-export function Section({ id, title, help, children }: { id: string; title: string; help?: ReactNode; children: ReactNode }) {
+/** `fold` puts a long section behind its title, with a short status. */
+export function Section({ id, title, help, fold, children }: { id: string; title: string; help?: ReactNode; fold?: { status?: ReactNode; dirty?: boolean }; children: ReactNode }) {
   return (
     <section id={id} className="pn st-sec" aria-labelledby={`${id}-h`} data-sec={id}>
-      <div className="st-head">
-        <h2 id={`${id}-h`}>{title}</h2>
-        {help ? <p>{help}</p> : null}
-      </div>
-      {children}
+      {fold ? (
+        <Fold title={<h2 id={`${id}-h`}>{title}</h2>} status={fold.status} dirty={fold.dirty} openOnLink>
+          {help ? <p className="st-fold-help">{help}</p> : null}
+          {children}
+        </Fold>
+      ) : (
+        <>
+          <div className="st-head">
+            <h2 id={`${id}-h`}>{title}</h2>
+            {help ? <p>{help}</p> : null}
+          </div>
+          {children}
+        </>
+      )}
     </section>
   );
 }
 
 /** A link to another settings section. It scrolls in place, so it works under a <base href> (the demo) too. */
 export function SectionLink({ to, children }: { to: string; children: ReactNode }) {
+  const go = useContext(SettingsNav);
   return (
     <a
       className="st-link"
       href={`#${to}`}
       onClick={(e) => {
+        if (newTabClick(e)) return;
         e.preventDefault();
-        document.getElementById(to)?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+        go?.(to);
       }}
     >
       {children}

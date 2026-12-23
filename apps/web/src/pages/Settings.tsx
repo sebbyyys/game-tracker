@@ -12,7 +12,7 @@ import { SteamSection } from "../components/settings/SteamSection.tsx";
 import { TimeSourcesSection } from "../components/settings/TimeSourcesSection.tsx";
 import { TagsSection } from "../components/settings/TagsSection.tsx";
 import { DuplicatesSection } from "../components/merge/DuplicatesSection.tsx";
-import { BackupSection, ImportSection } from "../components/settings/DataSections.tsx";
+import { BackupSection, DataCheckSection, ImportSection, StartFreshSection } from "../components/settings/DataSections.tsx";
 import { SettingsForm } from "../components/settings/common.tsx";
 import { BandsSection, GoalsSection, PickScoreSection, PlatformsSection, WhatNextSection } from "../components/settings/TuningSections.tsx";
 import { ErrorState, PageHead, Panel, Skeleton } from "../components/ui.tsx";
@@ -128,7 +128,9 @@ export function SettingsPage() {
               <PricesSection s={q.data!} />
               <NotificationsSection s={q.data!} />
               <BackupSection />
+              <DataCheckSection />
               <ImportSection />
+              <StartFreshSection />
               <DuplicatesSection />
               <SteamSection />
               <TimeSourcesSection />

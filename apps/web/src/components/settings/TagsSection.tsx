@@ -16,7 +16,7 @@ export function TagsSection() {
   const tags = useTags();
   const list = tags.data ?? [];
   return (
-    <Section id="tags" title="Tags" help="Labels you put on games, like co-op or comfort. Renaming a tag to the name of another one merges them.">
+    <Section id="tags" title="Tags" help="Labels you put on games, like co-op or comfort. Renaming a tag to the name of another one merges them." fold={{ status: !tags.data ? undefined : list.length === 0 ? "No tags" : list.length === 1 ? "1 tag" : `${list.length} tags` }}>
       {tags.isError ? (
         <p className="tg-err" role="alert">
           Couldn't load tags. {(tags.error as Error).message}

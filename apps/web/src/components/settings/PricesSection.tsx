@@ -7,6 +7,7 @@ import { isRegion } from "../wishlist/price.ts";
 import { useStores, useWishlistStatus } from "../wishlist/queries.ts";
 import "../../styles/wishlist.css";
 import { Section, SectionLink, SRow, useSettingsSlice } from "./common.tsx";
+import { Fold } from "./Fold.tsx";
 
 const norm = (s: string) => s.trim().toLowerCase();
 
@@ -109,58 +110,60 @@ export function PricesSection({ s }: { s: Settings }) {
           </div>
         </div>
 
-        <h3 className="st-sub">Stores to show side by side</h3>
-        <p className="hint" id="st-shown-h">
-          Pick up to {MAX_SHOWN}. The wishlist then shows each one's price next to the best price, and the price history graph draws a line for each.
-        </p>
-        {shownStores.length ? (
-          <ul className="wl-st-chips" aria-label="Shown stores">
-            {shownStores.map((n) => (
-              <li key={n} className="wl-st-chip">
-                {n}
-                <button type="button" aria-label={`Stop showing ${n}`} onClick={() => toggleShown(n, false)}>
-                  <Icon icon={X} size={13} />
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="muted">No stores chosen. The wishlist shows the best price only.</p>
-        )}
-        {hasList ? (
-          <div className="wl-st-list" role="group" aria-label="Stores to show" aria-describedby="st-shown-h">
-            {list.map((n) => {
-              const on = shownStores.some((x) => norm(x) === norm(n));
-              return (
-                <label key={n} className={!on && full ? "off" : undefined}>
-                  <input type="checkbox" checked={on} disabled={!on && full} onChange={(e) => toggleShown(n, e.target.checked)} />
+        <Fold title="Stores to show side by side" status={shownStores.length === 0 ? "Best price only" : shownStores.length === 1 ? "1 store" : `${shownStores.length} stores`} dirty={JSON.stringify(shownStores) !== JSON.stringify(saved.shown)}>
+          <p className="hint" id="st-shown-h">
+            Pick up to {MAX_SHOWN}. The wishlist then shows each one's price next to the best price, and the price history graph draws a line for each.
+          </p>
+          {shownStores.length ? (
+            <ul className="wl-st-chips" aria-label="Shown stores">
+              {shownStores.map((n) => (
+                <li key={n} className="wl-st-chip">
                   {n}
-                </label>
-              );
-            })}
-          </div>
-        ) : (
-          <div className="st-addrow">
-            <input
-              className="inp"
-              aria-label="Store name to show"
-              placeholder="Store name"
-              value={shownTyped}
-              disabled={full}
-              onChange={(e) => setShownTyped(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  addShownTyped();
-                }
-              }}
-            />
-            <button type="button" className="btn" disabled={!shownTyped.trim() || full} onClick={addShownTyped}>
-              <Icon icon={Plus} />
-              Show
-            </button>
-          </div>
-        )}
+                  <button type="button" aria-label={`Stop showing ${n}`} onClick={() => toggleShown(n, false)}>
+                    <Icon icon={X} size={13} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="muted">No stores chosen. The wishlist shows the best price only.</p>
+          )}
+          {hasList ? (
+            <div className="wl-st-list" role="group" aria-label="Stores to show" aria-describedby="st-shown-h">
+              {list.map((n) => {
+                const on = shownStores.some((x) => norm(x) === norm(n));
+                return (
+                  <label key={n} className={!on && full ? "off" : undefined}>
+                    <input type="checkbox" checked={on} disabled={!on && full} onChange={(e) => toggleShown(n, e.target.checked)} />
+                    {n}
+                  </label>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="st-addrow">
+              <input
+                className="inp"
+                aria-label="Store name to show"
+                placeholder="Store name"
+                value={shownTyped}
+                disabled={full}
+                onChange={(e) => setShownTyped(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    addShownTyped();
+                  }
+                }}
+              />
+              <button type="button" className="btn" disabled={!shownTyped.trim() || full} onClick={addShownTyped}>
+                <Icon icon={Plus} />
+                Show
+              </button>
+            </div>
+          )}
+
+        </Fold>
 
         <label className="check" style={{ marginTop: 16 }}>
           <input type="checkbox" role="switch" checked={showKeys} onChange={(e) => setShowKeys(e.target.checked)} />
@@ -168,60 +171,61 @@ export function PricesSection({ s }: { s: Settings }) {
         </label>
         <p className="hint">Key shops sell activation keys, so check the seller before you buy. Turn this off to hide their prices and skip the GG.deals lookup.</p>
 
-        <h3 className="st-sub">Stores to leave out</h3>
-        {excluded.length ? (
-          <ul className="wl-st-chips" aria-label="Excluded stores">
-            {excluded.map((n) => (
-              <li key={n} className="wl-st-chip">
-                {n}
-                <button type="button" aria-label={`Include ${n} again`} onClick={() => toggle(n, false)}>
-                  <Icon icon={X} size={13} />
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="muted">No stores are left out.</p>
-        )}
-        {hasList ? (
-          <>
-            <input className="inp" type="search" aria-label="Filter stores" placeholder="Filter stores" value={filter} onChange={(e) => setFilter(e.target.value)} style={{ maxWidth: 280, marginTop: 8 }} />
-            <div className="wl-st-list" role="group" aria-label="Stores">
-              {shown.map((n) => (
-                <label key={n}>
-                  <input type="checkbox" checked={excluded.some((x) => norm(x) === norm(n))} onChange={(e) => toggle(n, e.target.checked)} />
+        <Fold title="Stores to leave out" status={excluded.length === 0 ? "None" : `${excluded.length} left out`} dirty={JSON.stringify(excluded) !== JSON.stringify(saved.excluded)}>
+          {excluded.length ? (
+            <ul className="wl-st-chips" aria-label="Excluded stores">
+              {excluded.map((n) => (
+                <li key={n} className="wl-st-chip">
                   {n}
-                </label>
+                  <button type="button" aria-label={`Include ${n} again`} onClick={() => toggle(n, false)}>
+                    <Icon icon={X} size={13} />
+                  </button>
+                </li>
               ))}
-              {shown.length === 0 ? <span className="muted">No store matches “{filter}”.</span> : null}
-            </div>
-          </>
-        ) : (
-          <>
-            <p className="hint" style={{ marginTop: 4 }}>
-              {stores.isPending ? "Loading the store list…" : "The store list comes from IsThereAnyDeal, which isn't set up. Until then, type the names of stores to leave out, as IsThereAnyDeal spells them."}
-            </p>
-            <div className="st-addrow">
-              <input
-                className="inp"
-                aria-label="Store name to leave out"
-                placeholder="Store name"
-                value={typed}
-                onChange={(e) => setTyped(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    addTyped();
-                  }
-                }}
-              />
-              <button type="button" className="btn" disabled={!typed.trim()} onClick={addTyped}>
-                <Icon icon={Plus} />
-                Leave out
-              </button>
-            </div>
-          </>
-        )}
+            </ul>
+          ) : (
+            <p className="muted">No stores are left out.</p>
+          )}
+          {hasList ? (
+            <>
+              <input className="inp" type="search" aria-label="Filter stores" placeholder="Filter stores" value={filter} onChange={(e) => setFilter(e.target.value)} style={{ maxWidth: 280, marginTop: 8 }} />
+              <div className="wl-st-list" role="group" aria-label="Stores">
+                {shown.map((n) => (
+                  <label key={n}>
+                    <input type="checkbox" checked={excluded.some((x) => norm(x) === norm(n))} onChange={(e) => toggle(n, e.target.checked)} />
+                    {n}
+                  </label>
+                ))}
+                {shown.length === 0 ? <span className="muted">No store matches “{filter}”.</span> : null}
+              </div>
+            </>
+          ) : (
+            <>
+              <p className="hint" style={{ marginTop: 4 }}>
+                {stores.isPending ? "Loading the store list…" : "The store list comes from IsThereAnyDeal, which isn't set up. Until then, type the names of stores to leave out, as IsThereAnyDeal spells them."}
+              </p>
+              <div className="st-addrow">
+                <input
+                  className="inp"
+                  aria-label="Store name to leave out"
+                  placeholder="Store name"
+                  value={typed}
+                  onChange={(e) => setTyped(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      addTyped();
+                    }
+                  }}
+                />
+                <button type="button" className="btn" disabled={!typed.trim()} onClick={addTyped}>
+                  <Icon icon={Plus} />
+                  Leave out
+                </button>
+              </div>
+            </>
+          )}
+        </Fold>
       </form>
 
       <h3 className="st-sub">Price services</h3>

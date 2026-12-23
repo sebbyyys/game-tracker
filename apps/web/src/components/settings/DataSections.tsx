@@ -10,6 +10,7 @@ import { toast } from "../../lib/undo.ts";
 import { PlayniteImport } from "../playnite/PlayniteImport.tsx";
 import { StartFresh } from "./StartFresh.tsx";
 import { fmtBytes, Section, SRow } from "./common.tsx";
+import { Fold } from "./Fold.tsx";
 
 const dl = (path: string) => `${BASE}${path}`;
 
@@ -27,6 +28,10 @@ const checkTime = (iso: string) => {
   const d = new Date(iso);
   return `${d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}, ${d.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`;
 };
+
+/** "14 kept, tested OK" on the folded daily backups. */
+const dailyStatus = (kept: number | undefined, last: BackupCheck | undefined) =>
+  kept === undefined ? undefined : `${kept} kept${last?.status === "passed" ? ", tested OK" : last?.status === "failed" ? ", restore test failed" : ""}`;
 
 export function BackupSection() {
   const qc = useQueryClient();
@@ -97,56 +102,52 @@ export function BackupSection() {
       <SRow title="Restore from file" help="A .json file from Download backup, or a daily .json.gz. You confirm before anything is replaced.">
         <input ref={fileRef} type="file" accept=".json,.gz,.json.gz,application/json,application/gzip" aria-label="Backup file" className="st-file" onChange={(e) => { setFile(e.target.files?.[0] ?? null); setErr(null); }} />
       </SRow>
-      <SRow title="Daily backups" help="A backup is written every day and the last 14 are kept.">
-        <button type="button" className="btn" disabled={running} onClick={() => void runNow()}>
-          Back up now
-        </button>
-      </SRow>
-      <SRow
-        title="Restore test"
-        help="After each daily backup the file is unpacked and restored in a trial run that is always undone, to prove it works. Failures send a notification."
-      >
-        <button type="button" className="btn" disabled={testing} onClick={() => void testNow()}>
-          <Icon icon={ShieldCheck} />
-          Test latest backup now
-        </button>
-      </SRow>
-      {last ? (
-        <p className={`st-check ${last.status}`} role="status">
-          <Icon icon={last.status === "passed" ? CheckCircle2 : TriangleAlert} />
-          <span>
-            <b>Last restore test: {last.status} {checkTime(last.checkedAt)}</b>
-            {last.status === "passed" ? "" : `. ${last.detail}`}
-          </span>
-        </p>
-      ) : (
-        <p className="muted st-none">{checks.isLoading ? "Loading…" : "No restore test has run yet."}</p>
-      )}
-      {backups.data && backups.data.items.length > 0 ? (
-        <table className="table st-bk">
-          <thead>
-            <tr><th>Date</th><th>File</th><th className="n">Size</th><th /></tr>
-          </thead>
-          <tbody>
-            {backups.data.items.map((b) => (
-              <tr key={b.name}>
-                <td>{b.date}</td>
-                <td className="muted st-fname">{b.name}</td>
-                <td className="n">{fmtBytes(b.size)}</td>
-                <td className="n"><a href={dl(`/api/backups/${encodeURIComponent(b.name)}`)} download>Download</a></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      ) : (
-        <p className="muted st-none">{backups.isLoading ? "Loading…" : "No daily backups yet."}</p>
-      )}
-      <SRow title="Check my data" help="Lists games with something missing or wrong, such as no length, a likely duplicate or a date in the future.">
-        <Link to="/data-check" className="btn">
-          <Icon icon={ListChecks} />
-          Check my data
-        </Link>
-      </SRow>
+      <Fold title="Daily backups" status={dailyStatus(backups.data?.items.length, last)} tone={last?.status === "failed" ? "bad" : undefined} defaultOpen={last?.status === "failed"} openOnLink>
+        <SRow title="Automatic backups" help="A backup is written every day and the last 14 are kept.">
+          <button type="button" className="btn" disabled={running} onClick={() => void runNow()}>
+            Back up now
+          </button>
+        </SRow>
+        <SRow
+          title="Restore test"
+          help="After each daily backup the file is unpacked and restored in a trial run that is always undone, to prove it works. Failures send a notification."
+        >
+          <button type="button" className="btn" disabled={testing} onClick={() => void testNow()}>
+            <Icon icon={ShieldCheck} />
+            Test latest backup now
+          </button>
+        </SRow>
+        {last ? (
+          <p className={`st-check ${last.status}`} role="status">
+            <Icon icon={last.status === "passed" ? CheckCircle2 : TriangleAlert} />
+            <span>
+              <b>Last restore test: {last.status} {checkTime(last.checkedAt)}</b>
+              {last.status === "passed" ? "" : `. ${last.detail}`}
+            </span>
+          </p>
+        ) : (
+          <p className="muted st-none">{checks.isLoading ? "Loading…" : "No restore test has run yet."}</p>
+        )}
+        {backups.data && backups.data.items.length > 0 ? (
+          <table className="table st-bk">
+            <thead>
+              <tr><th>Date</th><th>File</th><th className="n">Size</th><th /></tr>
+            </thead>
+            <tbody>
+              {backups.data.items.map((b) => (
+                <tr key={b.name}>
+                  <td>{b.date}</td>
+                  <td className="muted st-fname">{b.name}</td>
+                  <td className="n">{fmtBytes(b.size)}</td>
+                  <td className="n"><a href={dl(`/api/backups/${encodeURIComponent(b.name)}`)} download>Download</a></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <p className="muted st-none">{backups.isLoading ? "Loading…" : "No daily backups yet."}</p>
+        )}
+      </Fold>
 
       <Dialog
         open={file !== null}
@@ -170,6 +171,19 @@ export function BackupSection() {
   );
 }
 
+export function DataCheckSection() {
+  return (
+    <section id="data-check" className="pn st-sec" aria-label="Check my data">
+      <SRow title="Check my data" help="Lists games with something missing or wrong, such as no length, a likely duplicate or a date in the future.">
+        <Link to="/data-check" className="btn">
+          <Icon icon={ListChecks} />
+          Check my data
+        </Link>
+      </SRow>
+    </section>
+  );
+}
+
 interface Plan {
   dryRun: boolean;
   counts: Record<string, number>;
@@ -181,7 +195,7 @@ interface Plan {
   rowWarnings?: string[];
 }
 
-function ImportCard({ title, help, endpoint, field, multiple, accept, withSettings, extra }: { title: string; help: string; endpoint: string; field: string; multiple?: boolean; accept: string; withSettings?: boolean; extra?: ReactNode }) {
+function ImportCard({ title, status, help, endpoint, field, multiple, accept, withSettings, extra }: { title: string; status: string; help: string; endpoint: string; field: string; multiple?: boolean; accept: string; withSettings?: boolean; extra?: ReactNode }) {
   const qc = useQueryClient();
   const ref = useRef<HTMLInputElement>(null);
   const [files, setFiles] = useState<File[]>([]);
@@ -228,78 +242,79 @@ function ImportCard({ title, help, endpoint, field, multiple, accept, withSettin
   const ignored = Object.entries(plan?.ignoredColumns ?? {}).filter(([, v]) => v.length > 0);
 
   return (
-    <div className="st-block">
-      <h3>{title}</h3>
-      <p className="muted">{help}</p>
-      {extra}
-      <input ref={ref} type="file" multiple={multiple} accept={accept} aria-label={title} className="st-file" onChange={(e) => { setFiles([...(e.target.files ?? [])]); setErr(null); }} />
-      <div className="st-opts">
-        <div className="seg-ctl lg" role="group" aria-label="Import mode" style={{ marginLeft: 0 }}>
-          <button type="button" aria-pressed={mode === "merge"} onClick={() => setMode("merge")}>Merge</button>
-          <button type="button" aria-pressed={mode === "replace"} onClick={() => setMode("replace")}>Replace</button>
+    <Fold title={title} status={status} openOnLink>
+      <div className="st-block">
+        <p className="muted">{help}</p>
+        {extra}
+        <input ref={ref} type="file" multiple={multiple} accept={accept} aria-label={title} className="st-file" onChange={(e) => { setFiles([...(e.target.files ?? [])]); setErr(null); }} />
+        <div className="st-opts">
+          <div className="seg-ctl lg" role="group" aria-label="Import mode" style={{ marginLeft: 0 }}>
+            <button type="button" aria-pressed={mode === "merge"} onClick={() => setMode("merge")}>Merge</button>
+            <button type="button" aria-pressed={mode === "replace"} onClick={() => setMode("replace")}>Replace</button>
+          </div>
+          {withSettings ? (
+            <label className="check">
+              <input type="checkbox" checked={settings} onChange={(e) => setSettings(e.target.checked)} />
+              Include settings
+            </label>
+          ) : null}
         </div>
-        {withSettings ? (
-          <label className="check">
-            <input type="checkbox" checked={settings} onChange={(e) => setSettings(e.target.checked)} />
-            Include settings
-          </label>
-        ) : null}
-      </div>
-      <p className="hint">{mode === "merge" ? "Merge adds new games and updates matching ones." : "Replace deletes everything first, then imports the file."}</p>
-      {err && !plan ? <p className="st-err" role="alert">{err}</p> : null}
-      <button type="button" className="btn" disabled={files.length === 0 || busy} onClick={() => void review()}>
-        <Icon icon={Upload} />Review import
-      </button>
+        <p className="hint">{mode === "merge" ? "Merge adds new games and updates matching ones." : "Replace deletes everything first, then imports the file."}</p>
+        {err && !plan ? <p className="st-err" role="alert">{err}</p> : null}
+        <button type="button" className="btn" disabled={files.length === 0 || busy} onClick={() => void review()}>
+          <Icon icon={Upload} />Review import
+        </button>
 
-      <Dialog
-        open={plan !== null}
-        onClose={() => { setPlan(null); setErr(null); }}
-        title="Import plan"
-        sub={`${files.map((f) => f.name).join(", ")} · ${mode === "merge" ? "merge" : "replace everything"}`}
-        width={560}
-        onSubmit={() => void confirm()}
-        footer={
-          <>
-            <button type="button" className="btn ghost" onClick={() => setPlan(null)}>Cancel</button>
-            <button type="submit" className="btn primary" disabled={busy}>{mode === "replace" ? "Replace and import" : "Import"}</button>
-          </>
-        }
-      >
-        <div className="st-plan">
-          {[["Backlog", c.backlog], ["Playing", c.playing], ["Completed", c.completed], ["Achievements", c.achievements], ["Lookup", c.lookup]].map(([l, n]) => (
-            <div key={l as string}><b className="num">{n ?? 0}</b><span>{l}</span></div>
-          ))}
-        </div>
-        {mode === "replace" ? <p className="st-err">Replace removes all current games first.</p> : null}
-        {withSettings && plan?.hasSettings ? <p className="muted">The file has settings{settings ? "; they will be imported." : "; they will be left alone."}</p> : null}
-        {plan && plan.nearDuplicates.length > 0 ? (
-          <>
-            <h4 className="st-sub2">Possible duplicates (kept separate)</h4>
-            <ul className="st-list">{plan.nearDuplicates.map((d, i) => <li key={i}>{d.a} and {d.b}</li>)}</ul>
-          </>
-        ) : null}
-        {plan && plan.warnings.length > 0 ? (
-          <>
-            <h4 className="st-sub2">Warnings</h4>
-            <ul className="st-list">{plan.warnings.map((w, i) => <li key={i}>{w}</li>)}</ul>
-          </>
-        ) : null}
-        {plan?.rowWarnings && plan.rowWarnings.length > 0 ? (
-          <>
-            <h4 className="st-sub2">Skipped rows and unreadable values</h4>
-            <ul className="st-list">{plan.rowWarnings.map((w, i) => <li key={i}>{w}</li>)}</ul>
-          </>
-        ) : null}
-        {ignored.length > 0 ? (
-          <>
-            <h4 className="st-sub2">Ignored columns</h4>
-            <ul className="st-list">{ignored.map(([tab, cols]) => <li key={tab}><b>{tab}:</b> {cols.join(", ")}</li>)}</ul>
-          </>
-        ) : null}
-        {plan && !plan.warnings.length && !plan.nearDuplicates.length && !plan.rowWarnings?.length ? <p className="muted">No warnings.</p> : null}
-        {err ? <p className="st-err" role="alert">{err}</p> : null}
-      </Dialog>
-    </div>
+        <Dialog
+          open={plan !== null}
+          onClose={() => { setPlan(null); setErr(null); }}
+          title="Import plan"
+          sub={`${files.map((f) => f.name).join(", ")} · ${mode === "merge" ? "merge" : "replace everything"}`}
+          width={560}
+          onSubmit={() => void confirm()}
+          footer={
+            <>
+              <button type="button" className="btn ghost" onClick={() => setPlan(null)}>Cancel</button>
+              <button type="submit" className="btn primary" disabled={busy}>{mode === "replace" ? "Replace and import" : "Import"}</button>
+            </>
+          }
+        >
+          <div className="st-plan">
+            {[["Backlog", c.backlog], ["Playing", c.playing], ["Completed", c.completed], ["Achievements", c.achievements], ["Lookup", c.lookup]].map(([l, n]) => (
+              <div key={l as string}><b className="num">{n ?? 0}</b><span>{l}</span></div>
+            ))}
+          </div>
+          {mode === "replace" ? <p className="st-err">Replace removes all current games first.</p> : null}
+          {withSettings && plan?.hasSettings ? <p className="muted">The file has settings{settings ? "; they will be imported." : "; they will be left alone."}</p> : null}
+          {plan && plan.nearDuplicates.length > 0 ? (
+            <>
+              <h4 className="st-sub2">Possible duplicates (kept separate)</h4>
+              <ul className="st-list">{plan.nearDuplicates.map((d, i) => <li key={i}>{d.a} and {d.b}</li>)}</ul>
+            </>
+          ) : null}
+          {plan && plan.warnings.length > 0 ? (
+            <>
+              <h4 className="st-sub2">Warnings</h4>
+              <ul className="st-list">{plan.warnings.map((w, i) => <li key={i}>{w}</li>)}</ul>
+            </>
+          ) : null}
+          {plan?.rowWarnings && plan.rowWarnings.length > 0 ? (
+            <>
+              <h4 className="st-sub2">Skipped rows and unreadable values</h4>
+              <ul className="st-list">{plan.rowWarnings.map((w, i) => <li key={i}>{w}</li>)}</ul>
+            </>
+          ) : null}
+          {ignored.length > 0 ? (
+            <>
+              <h4 className="st-sub2">Ignored columns</h4>
+              <ul className="st-list">{ignored.map(([tab, cols]) => <li key={tab}><b>{tab}:</b> {cols.join(", ")}</li>)}</ul>
+            </>
+          ) : null}
+          {plan && !plan.warnings.length && !plan.nearDuplicates.length && !plan.rowWarnings?.length ? <p className="muted">No warnings.</p> : null}
+          {err ? <p className="st-err" role="alert">{err}</p> : null}
+        </Dialog>
+      </div>
+    </Fold>
   );
 }
 
@@ -335,12 +350,23 @@ function TemplateLinks() {
 export function ImportSection() {
   return (
     <Section id="import" title="Import" help="Bring in data from the old spreadsheet or a list of your games. You see a plan first and nothing changes until you confirm.">
-      <div className="st-cards">
-        <ImportCard title="seed-data.json" help="The JSON export of the spreadsheet." endpoint="/api/import/seed" field="file" accept=".json,application/json" withSettings />
-        <ImportCard title="Sheet export" help="One .xlsx file, or one .csv per tab (named after the tab)." endpoint="/api/import/sheet" field="files" multiple accept=".xlsx,.csv" extra={<TemplateLinks />} />
+      <div className="st-folds">
+        <ImportCard title="seed-data.json" status="Old spreadsheet" help="The JSON export of the spreadsheet." endpoint="/api/import/seed" field="file" accept=".json,application/json" withSettings />
+        <ImportCard title="Sheet export" status="CSV or Excel" help="One .xlsx file, or one .csv per tab (named after the tab)." endpoint="/api/import/sheet" field="files" multiple accept=".xlsx,.csv" extra={<TemplateLinks />} />
       </div>
-      <PlayniteImport />
-      <StartFresh />
+      <div className="st-folds">
+        <Fold title="Import a game library" status="Heroic, Lutris, Playnite" openOnLink>
+          <PlayniteImport />
+        </Fold>
+      </div>
     </Section>
+  );
+}
+
+export function StartFreshSection() {
+  return (
+    <section id="start-fresh" className="pn st-sec" aria-label="Start fresh">
+      <StartFresh />
+    </section>
   );
 }
