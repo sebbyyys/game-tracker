@@ -130,6 +130,20 @@ html[data-style="midnight"] .cal-title { font-stretch: normal; letter-spacing: -
 .cal-table th[scope="row"] { font-weight: 500; text-align: left; }
 .cal-table tr.is-sel { background: var(--sel); }
 .cal-table-g { color: var(--text2); }
+.cal-d-brief { display: none; }
+@media (max-width: 640px) {
+  .cal-d-full { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .cal-d-brief { display: inline; }
+  /* Narrow columns for the date and the time; the games take the rest and wrap. */
+  .cal-table thead th:first-child { width: 96px; }
+  .cal-table thead th.n { width: 62px; }
+  .cal-table thead th:last-child { padding-left: var(--s-2); }
+  .cal-table tr > :first-child { padding-left: var(--s-2); }
+  .cal-table tr > :last-child { padding-right: var(--s-2); }
+  .cal-table tbody th, .cal-table tbody td { height: 44px; }
+  .cal-table tbody th .rowlink { min-height: 44px; display: flex; align-items: center; }
+  .cal-table tbody td.cal-table-g { padding-block: var(--s-1); padding-inline: var(--s-2); white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+}
 
 /* ── Day ── */
 .cal-day { container-type: inline-size; display: grid; gap: var(--s-4); }

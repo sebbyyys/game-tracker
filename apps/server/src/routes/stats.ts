@@ -1,5 +1,5 @@
 import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
-import { backlogAge, backlogRow, chartsSessionsFrom, completedRow, computeCharts, computeDashboard, computeExtraGoals, genreSpread, lookBack, rankPicks, rankWhatNext, recentPace, type Game } from "@gt/core";
+import { backlogAge, backlogRow, chartsSessionsFrom, completedRow, computeCharts, computeDashboard, computeExtraGoals, genreSpread, lookBack, rankPicks, rankWhatNext, recentPace, releaseAgeSplit, yearOf, type Game } from "@gt/core";
 import type { AppEnv } from "../http/context.ts";
 import { viewGame, BacklogViewModel, CompletedViewModel, DashboardModel, PlayingViewModel } from "../http/models.ts";
 import { errorResponses, IsoDate, json } from "../http/schemas.ts";
@@ -98,6 +98,13 @@ const InsightsModel = z
         unknown: int.openapi({ description: "Library games with none" }),
       })
       .openapi({ description: "Owned, started and finished games per genre, without the wishlist. A game counts under each of its genres." }),
+    releaseAge: z
+      .object({
+        year: int.openapi({ description: "The stats year" }),
+        total: int.openapi({ description: "Minutes of play in that year: logged sessions, plus hours a run only has as a total, in the year it was finished or last played" }),
+        groups: z.array(z.object({ id: z.enum(["new", "recent", "older", "classic", "unknown"]), label: z.string(), minutes: int })).openapi({ description: "Newest first; unknown is there only when it has time" }),
+      })
+      .openapi({ description: "That year's play time by how old each game was in it. A release after the play year counts as out that year." }),
   })
   .openapi("DashboardInsights");
 
@@ -236,18 +243,18 @@ export function registerStatsRoutes(app: OpenAPIHono<AppEnv>) {
       method: "get",
       path: "/api/stats/insights",
       tags: ["Stats"],
-      summary: "Looking back, backlog age and genres",
+      summary: "Looking back, backlog age, genres and release ages",
       description:
-        "What you finished, started or played around this day 1, 3 and 6 months and whole years ago, how long backlog games have waited, and what you own, start and finish by genre. Games added on a day that looks like an import are counted as unknown.",
+        "What you finished, started or played around this day 1, 3 and 6 months and whole years ago, how long backlog games have waited, what you own, start and finish by genre, and the stats year's play time by how old the games were. Games added on a day that looks like an import are counted as unknown.",
       request: { query: z.object({ today: IsoDate.optional().openapi({ description: "Compute as if today were this date" }) }) },
       responses: { 200: json(InsightsModel), 400: e400, 401: e401 },
     }),
     async (c) => {
       const { db, today, env } = c.get("deps");
       const day = c.req.valid("query").today ?? today();
-      const [data, sessions, created] = await Promise.all([loadTrackerData(db), listSessions(db), backlogCreatedDays(db, env.TZ)]);
+      const [data, sessions, created, settings] = await Promise.all([loadTrackerData(db), listSessions(db), backlogCreatedDays(db, env.TZ), getSettings(db)]);
       const aged = data.games.map((g) => ({ ...g, createdOn: created.get(g.id) ?? null }));
-      return c.json({ lookBack: lookBack(data, sessions, day), backlogAge: backlogAge({ games: aged, completions: data.completions }, day), genres: genreSpread(data) }, 200);
+      return c.json({ lookBack: lookBack(data, sessions, day), backlogAge: backlogAge({ games: aged, completions: data.completions }, day), genres: genreSpread(data), releaseAge: releaseAgeSplit(data, sessions, settings.statsYear ?? yearOf(day)) }, 200);
     },
   );
 }

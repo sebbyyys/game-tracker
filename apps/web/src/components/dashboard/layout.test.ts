@@ -123,25 +123,29 @@ describe("dashboard layout per style", () => {
     expect(moveTarget(l, "kpis", 1, group)).toBe("achievements");
     expect(moveShown(l, "kpis", 1, group).order.indexOf("kpis")).toBeGreaterThan(moveShown(l, "kpis", 1, group).order.indexOf("achievements"));
   });
-  it("shows Looking back in every look, right after the hero panels, and Backlog age and Genres in Classic only", () => {
+  it("shows Looking back in every look, right after the hero panels, and Backlog age, Genres and New or older games in Classic only", () => {
     for (const look of ["classic", "midnight", "lamplight", "handheld"] as const) {
       const l = defaultLayout(PANELS, look);
       expect(isVisible(l, "onthisday")).toBe(true);
       expect(l.order.indexOf("onthisday")).toBe(l.order.indexOf("suggestions") + 1);
       expect(isVisible(l, "backlogage")).toBe(look === "classic");
       expect(isVisible(l, "genres")).toBe(look === "classic");
+      expect(isVisible(l, "releaseage")).toBe(look === "classic");
     }
     const classic = defaultLayout().order;
     expect(classic.indexOf("backlogage")).toBe(classic.indexOf("breakdown") + 1);
     expect(classic.indexOf("genres")).toBe(classic.indexOf("backlogage") + 1);
+    expect(classic.indexOf("releaseage")).toBe(classic.indexOf("genres") + 1);
   });
   it("slots the new panels into layouts saved before them, as each look starts them", () => {
     for (const look of ["classic", "midnight", "lamplight", "handheld"] as const) {
-      const before = defaultLayout(PANELS, look).order.filter((id) => id !== "onthisday" && id !== "backlogage" && id !== "genres");
+      const before = defaultLayout(PANELS, look).order.filter((id) => id !== "onthisday" && id !== "backlogage" && id !== "genres" && id !== "releaseage");
       const l = parseLayout(JSON.stringify({ order: before, vis: { goal: false } }), PANELS, look);
       expect(l.order.indexOf("onthisday")).toBe(l.order.indexOf("suggestions") + 1);
       expect(l.order.indexOf("backlogage")).toBe(l.order.indexOf("breakdown") + 1);
       expect(l.order.indexOf("genres")).toBe(l.order.indexOf("backlogage") + 1);
+      expect(l.order.indexOf("releaseage")).toBe(l.order.indexOf("genres") + 1);
+      expect(isVisible(l, "releaseage")).toBe(look === "classic");
       expect(isVisible(l, "onthisday")).toBe(true);
       expect(isVisible(l, "backlogage")).toBe(look === "classic");
       expect(isVisible(l, "genres")).toBe(look === "classic");

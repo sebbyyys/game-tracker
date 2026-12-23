@@ -11,6 +11,7 @@ import { openAchievementsView } from "../achievements/targetActions.ts";
 import { useEditGame } from "../editor/store.ts";
 import { GameArt, Icon, IconButton } from "../ui.tsx";
 import { defaultPick } from "./order.ts";
+import { useArtTint } from "./useArtTint.ts";
 import type { PlayingItem } from "./parts.tsx";
 import { FactList, HeroStats, LinkIcons, useFacts } from "./facts.tsx";
 import { PinIcon, StartIcon, TimeIcon } from "../icons/OwnIcon.tsx";
@@ -30,6 +31,7 @@ export function ContinueHero({ items, today, showProgress }: { items: PlayingIte
   const item = items[idx];
   const n = items.length;
   const touch = useRef<{ x: number; y: number } | null>(null);
+  const tint = useArtTint(item?.game);
 
   if (!item) return null;
   const go = (to: number) => {
@@ -56,6 +58,7 @@ export function ContinueHero({ items, today, showProgress }: { items: PlayingIte
   return (
     <section
       className="hero"
+      {...tint}
       aria-roledescription="carousel"
       aria-label="Continue playing"
       tabIndex={0}

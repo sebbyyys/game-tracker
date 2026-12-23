@@ -9,6 +9,7 @@ import { Bar, quietNote, TimeLeft, type PlayingItem } from "./parts.tsx";
 import { FactList, genreYear, RowFacts, useFacts, type Facts } from "./facts.tsx";
 import { joinMeta, PlatformLabel } from "../platforms/PlatformIcon.tsx";
 import { SelMark, type PlaySelect } from "./select.tsx";
+import { useArtTint } from "./useArtTint.ts";
 
 export interface LayoutProps {
   /** Games being played, then games on hold, each already sorted. */
@@ -53,6 +54,7 @@ function ListRow({ item, props, focusMe, clearFocus }: { item: PlayingItem; prop
   const f = useFacts(item);
   const showProgress = props.showProgress && !item.game.ongoing;
   const length = props.showProgress ? null : lengthOf(item, f);
+  const tint = useArtTint(item.game);
   useEffect(() => {
     if (focusMe) {
       head.current?.focus();
@@ -60,7 +62,7 @@ function ListRow({ item, props, focusMe, clearFocus }: { item: PlayingItem; prop
     }
   }, [focusMe, clearFocus]);
   return (
-    <article className={`pl-item${open ? " open" : ""}${r.onHold ? " held" : ""}${picked ? " picked" : ""}`} aria-label={r.title} data-pt={id} data-game-id={r.gameId}>
+    <article className={`pl-item${open ? " open" : ""}${r.onHold ? " held" : ""}${picked ? " picked" : ""}`} aria-label={r.title} data-pt={id} data-game-id={r.gameId} {...tint}>
       {sel ? <SelMark picked={picked} /> : null}
       <div className="pl-row">
         <button ref={head} type="button" className={`pl-head${showProgress ? "" : " nl"}`} aria-expanded={sel ? undefined : open} aria-pressed={sel ? picked : undefined} aria-controls={sel ? undefined : `pl-ed-${id}`} onClick={() => (sel ? sel.toggle(r.gameId) : props.setOpen(open ? null : id))}>
@@ -135,6 +137,29 @@ export function ListLayout(props: LayoutProps) {
 
 /* ── B: Two panes. A compact list on the left, the selected game's editor on the right. ── */
 
+function PaneItem({ item: i, props, on: current }: { item: PlayingItem; props: LayoutProps; on: boolean }) {
+  const r = i.row;
+  const choosing = props.select?.on ? props.select : null;
+  const picked = !!choosing?.has(r.gameId);
+  const on = !choosing && current;
+  const showProgress = props.showProgress && !i.game.ongoing;
+  const tint = useArtTint(i.game);
+  return (
+    <button type="button" className={`pp-item${on ? " on" : ""}${r.onHold ? " held" : ""}${picked ? " picked" : ""}`} data-pt={r.playthroughId} data-game-id={r.gameId} {...tint} aria-current={on ? "true" : undefined} aria-pressed={choosing ? picked : undefined} onClick={() => (choosing ? choosing.toggle(r.gameId) : props.setOpen(r.playthroughId))}>
+      {choosing ? <SelMark picked={picked} /> : null}
+      <span className="pp-title">
+        {r.title}
+        {i.game.ongoing ? <OngoingTag /> : null}
+        {r.onHold ? <HoldTag /> : null}
+      </span>
+      {showProgress ? <Bar title={r.title} frac={r.progress ?? 0} pct={pct(i)} enter={props.enter} plain head={false} /> : null}
+      <span className="pp-line">
+        <span>{!showProgress ? `${shortHours(r.playedMin)} played` : r.targetMin == null ? ofLine(r) : `${shortHours(r.playedMin)} / ${shortHours(r.targetMin)}`}</span>
+      </span>
+    </button>
+  );
+}
+
 export function PanesLayout(props: LayoutProps) {
   const all = [...props.active, ...props.held];
   const picked = all.find((i) => i.row.playthroughId === props.openId);
@@ -157,36 +182,17 @@ export function PanesLayout(props: LayoutProps) {
       document.querySelector<HTMLElement>(".pp-main .ed input, .pp-main .ed button")?.focus();
     }
   };
-  const item = (i: PlayingItem) => {
-    const r = i.row;
-    const choosing = props.select?.on ? props.select : null;
-    const picked = !!choosing?.has(r.gameId);
-    const on = !choosing && sel.row.playthroughId === r.playthroughId;
-    const showProgress = props.showProgress && !i.game.ongoing;
-    return (
-      <button key={r.playthroughId} type="button" className={`pp-item${on ? " on" : ""}${r.onHold ? " held" : ""}${picked ? " picked" : ""}`} data-pt={r.playthroughId} data-game-id={r.gameId} aria-current={on ? "true" : undefined} aria-pressed={choosing ? picked : undefined} onClick={() => (choosing ? choosing.toggle(r.gameId) : props.setOpen(r.playthroughId))}>
-        {choosing ? <SelMark picked={picked} /> : null}
-        <span className="pp-title">
-          {r.title}
-          {i.game.ongoing ? <OngoingTag /> : null}
-          {r.onHold ? <HoldTag /> : null}
-        </span>
-        {showProgress ? <Bar title={r.title} frac={r.progress ?? 0} pct={pct(i)} enter={props.enter} plain head={false} /> : null}
-        <span className="pp-line">
-          <span>{!showProgress ? `${shortHours(r.playedMin)} played` : r.targetMin == null ? ofLine(r) : `${shortHours(r.playedMin)} / ${shortHours(r.targetMin)}`}</span>
-        </span>
-      </button>
-    );
-  };
+  const item = (i: PlayingItem) => <PaneItem key={i.row.playthroughId} item={i} props={props} on={sel.row.playthroughId === i.row.playthroughId} />;
   const r = sel.row;
   const sf = useFacts(sel);
+  const selTint = useArtTint(sel.game);
   const selLeft = props.showProgress && !sel.game.ongoing;
   return (
     <div ref={root} className="pp" data-open={picked && !props.select?.on ? "yes" : "no"} data-selecting={props.select?.on ? "" : undefined} onKeyDown={key}>
       <nav className="pp-list" aria-label="Games on the go">
         {[...props.active.map(item), ...(props.held.length ? [<h2 key="hold" className="pl-group">On hold</h2>] : []), ...props.held.map(item)]}
       </nav>
-      <section className="pp-main pn" aria-label={`Edit ${r.title}`}>
+      <section className="pp-main pn" aria-label={`Edit ${r.title}`} {...selTint}>
         <button type="button" className="btn ghost pp-back" onClick={() => props.setOpen(null)}>
           <Icon icon={ArrowLeft} /> Back to the list
         </button>
@@ -230,6 +236,7 @@ function Card({ item, props, open }: { item: PlayingItem; props: LayoutProps; op
   const f = useFacts(item);
   const showProgress = props.showProgress && !item.game.ongoing;
   const length = props.showProgress ? null : lengthOf(item, f);
+  const tint = useArtTint(item.game);
   const choosing = props.select?.on ? props.select : null;
   const picked = !!choosing?.has(r.gameId);
   const [phase, setPhase] = useState<Phase>(open ? "back" : "front");
@@ -268,7 +275,7 @@ function Card({ item, props, open }: { item: PlayingItem; props: LayoutProps; op
   return (
     <article className={`pc${showBack ? " flipped" : ""}${r.onHold ? " held" : ""}${picked ? " picked" : ""}`} data-phase={phase} data-anim={animate.current ? "1" : undefined} data-pt={id} data-game-id={r.gameId} aria-label={r.title}>
       {!showBack ? (
-        <div className="pc-front" onAnimationEnd={next}>
+        <div className="pc-front" onAnimationEnd={next} {...tint}>
           {choosing ? <SelMark picked={picked} /> : null}
           <button ref={face} type="button" className="pc-face" aria-label={choosing ? r.title : `Edit ${r.title}`} aria-expanded={choosing ? undefined : open} aria-pressed={choosing ? picked : undefined} onClick={() => (choosing ? choosing.toggle(r.gameId) : props.setOpen(id))}>
             <GameArt game={item.game} w={460} style={{ width: "100%" }} />
@@ -300,7 +307,7 @@ function Card({ item, props, open }: { item: PlayingItem; props: LayoutProps; op
           </button>
         </div>
       ) : (
-        <div className="pc-back" onAnimationEnd={next}>
+        <div className="pc-back" onAnimationEnd={next} {...tint}>
           <header className="pc-bhead">
             <GameArt game={item.game} w={96} />
             <h2>

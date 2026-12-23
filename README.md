@@ -5,7 +5,7 @@ A self-hosted, single-user tracker for your backlog, the games you're playing, w
 ## Features
 
 - Dashboard, Now playing, Backlog, Completed, Achievements, Lookup (HowLongToBeat queue) and Settings.
-- The Dashboard sums up your week in one sentence, and has cards for **Looking back** (what you finished, started or played around this day in the past), **Backlog age** (how long games have waited) and **Genres** (what you own, start and finish).
+- The Dashboard sums up your week in one sentence, and has cards for **Looking back** (what you finished, started or played around this day in the past), **Backlog age** (how long games have waited), **Genres** (what you own, start and finish) and **New or older games** (how the year's play time splits by how old each game was).
 - Table columns can be resized by dragging the edge of a header (double-click resets one; arrow keys work too). Widths are kept on each device, and each row's actions stay in view.
 - Runs and replays: start a new run or continue one, name runs, drop or shelve them, and see them in the Runs tab. Each run lists the achievements unlocked during it, and two runs can be compared side by side. A run also keeps your dated notes and a history of the areas you have been in. With "Progress towards game length" switched on in Settings (off by default) they also show % done, time left, a pace graph against the HowLongToBeat time and a likely finish date.
 - Steam play time per day, a play calendar, and Steam library import.
@@ -17,6 +17,7 @@ A self-hosted, single-user tracker for your backlog, the games you're playing, w
 - **Related games** in a game's details (same series or developer, and where each one stands), and the critics' score (Metacritic or IGDB) beside your own.
 - Platform icons, tags, and **Pick for tonight** (three suggestions for the time you have).
 - **Search** with Ctrl+K: games, sections, commands, achievements and named runs, grouped by kind with **View all** when there are more, and **Did you mean** for a near miss. Filter choices on the lists show how many rows each would give, and **Clear filters** brings an emptied list back.
+- Now playing takes a soft wash of each game's art colour in every look; in Classic and Midnight you can switch it off in Settings → Appearance.
 - Sounds, off until you turn them on in Settings → Appearance: for finishing and starting a game, logging time, achievements (rare ones too) and reaching a goal. Each of the four styles has its own set, made in the browser with no audio files. Volume and which moments are chosen per device.
 - Username login with several devices, undo for every change (activity log), a yearly Wrapped page and an installable phone app (PWA).
 - Share cards: a picture of a finished game (card, ticket or poster) or of your year (cover wall or summary), made in your browser. You choose what it shows; nothing is uploaded. Open it from a finished run, from "Mark complete" or from the Wrapped page. Sharing and copying need https; downloading always works.

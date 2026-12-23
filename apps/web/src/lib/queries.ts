@@ -1,6 +1,6 @@
 import { QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
-import type { BacklogAge, GenreSpread, LookBackRow } from "@gt/core";
+import type { BacklogAge, GenreSpread, LookBackRow, ReleaseAgeSplit } from "@gt/core";
 import { api, type Mutation } from "./api.ts";
 import type {
   AchievementSummaryRow,
@@ -65,11 +65,12 @@ export const keys = {
   syncStatus: ["data", "achievements", "sync-status"] as const,
 };
 
-/** `/api/stats/insights`: what happened around this day in the past, how long the backlog has waited, and genres. */
+/** `/api/stats/insights`: what happened around this day in the past, how long the backlog has waited, genres and release ages. */
 export interface Insights {
   lookBack: LookBackRow[];
   backlogAge: BacklogAge;
   genres: GenreSpread;
+  releaseAge: ReleaseAgeSplit;
 }
 
 /** Query option builders, shared by the hooks and by prefetching (route loaders, hover), so both use the same key and fetcher. */
@@ -100,7 +101,7 @@ export const useAuthStatus = () => useQuery(queryOptions.auth());
 export const useCurrentUser = () => useAuthStatus().data?.user ?? null;
 export const useProfile = () => useQuery({ queryKey: keys.profile, queryFn: () => api<Profile>("/api/profile") });
 export const useStats = (year?: number) => useQuery(queryOptions.stats(year));
-/** One request shared by the Looking back, Backlog age and Genres cards. */
+/** One request shared by the Looking back, Backlog age, Genres and New or older games cards. */
 export const useInsights = () => useQuery(queryOptions.insights());
 /** The sidebar numbers (`/api/counts`): `{ backlog, playing, completed, lookupPending }`. Tiny, so it is fine on every page. */
 export const useCounts = () => useQuery(queryOptions.counts());

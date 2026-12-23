@@ -27,6 +27,9 @@ export function toHsl(r: number, g: number, b: number): [number, number, number]
   return [h * 60, s, l];
 }
 
+/** Small cards only show the header picture, so their colour is read from that rather than the big hero art. */
+export const headerOnly = <T extends ArtGame>(g: T): ArtGame => (g.artKinds?.includes("header") ? { ...g, artKinds: ["header"] } : g);
+
 const cache = new Map<string, Promise<Mood | null>>();
 
 /** Average of the vivid pixels of a 24px downscale, nudged into a range that stays readable on the scrim. Cached per game and art version. */
