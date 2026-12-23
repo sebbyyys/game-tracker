@@ -1,6 +1,6 @@
 import { Clock, Pencil, Play, RefreshCw } from "lucide-react";
 import { useMemo, useState, type MouseEvent } from "react";
-import { formatDuration, pluralize } from "@gt/core";
+import { formatDuration, pluralize, runLengthText } from "@gt/core";
 import { initials, pickArt } from "../../../lib/art.ts";
 import { shortDate } from "../../../lib/dates.ts";
 import { usePinned } from "../../../lib/pin.ts";
@@ -69,6 +69,7 @@ function PlayScreen({ item, wide, pinned, sessions, today, showProgress, select 
   const target = !g.ongoing && showProgress ? r.targetMin : null;
   const pct = target ? Math.round((r.playedMin / target) * 100) : null;
   const left = target != null && r.hoursLeftMin != null ? r.hoursLeftMin : null;
+  const length = showProgress ? null : runLengthText(pt, { ...g, hltbExtraMin: f.extra });
   const meta = [
     [r.platform, r.currentArea].filter(Boolean).join(", "),
     r.startedOn ? `Started ${shortDate(r.startedOn, today)}` : null,
@@ -98,7 +99,7 @@ function PlayScreen({ item, wide, pinned, sessions, today, showProgress, select 
               <span style={{ width: `${Math.min(100, pct)}%` }} />
             </div>
           ) : null}
-          {showProgress ? <p className="hh-pace">{paceLine(r, g.ongoing, today)}</p> : null}
+          {showProgress ? <p className="hh-pace">{paceLine(r, g.ongoing, today)}</p> : length ? <p className="hh-pace">{length}.</p> : null}
           <div className="hh-month-tape" aria-hidden="true">
             {tape.days.map((d) => <i key={d.date} title={`${shortDate(d.date, today)}: ${d.minutes ? formatDuration(d.minutes) : "nothing"}`}>{d.minutes ? <b style={{ height: `${Math.max(14, (d.minutes / most) * 100)}%` }} /> : null}</i>)}
           </div>

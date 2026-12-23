@@ -11,6 +11,12 @@ export const SORTS: { value: PlaySort; label: string }[] = [
   { value: "title", label: "Title" },
 ];
 
+/** Orders that rank games against their length: offered only with "Progress towards game length" on. */
+const NEEDS_PROGRESS: readonly PlaySort[] = ["left", "progress"];
+export const sortOptions = (progress: boolean) => SORTS.filter((s) => progress || !NEEDS_PROGRESS.includes(s.value));
+/** A saved "time left" order reads as "recently played" while progress is off; what is saved is left alone. */
+export const usableSort = (sort: PlaySort, progress: boolean): PlaySort => (!progress && NEEDS_PROGRESS.includes(sort) ? "recent" : sort);
+
 const KEY = "gt-play-sort";
 const read = (): PlaySort => {
   try {
@@ -21,10 +27,10 @@ const read = (): PlaySort => {
   }
 };
 
-export function usePlaySort(): [PlaySort, (s: PlaySort) => void] {
+export function usePlaySort(progress: boolean): [PlaySort, (s: PlaySort) => void] {
   const [sort, set] = useState<PlaySort>(read);
   return [
-    sort,
+    usableSort(sort, progress),
     (s) => {
       set(s);
       try {

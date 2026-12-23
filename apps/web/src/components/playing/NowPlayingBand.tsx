@@ -17,15 +17,15 @@ import { BandRow, BandRowSkeleton } from "./BandRow.tsx";
  */
 export function NowPlayingBand() {
   const q = usePlaying();
-  const [sort] = usePlaySort();
   const first = useFirstVisit("band");
   const rows = q.data?.rows;
   useEffect(() => {
     if (rows) writeHint({ playing: rows.length });
   }, [rows?.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  const showProgress = useShowProgress();
+  const [sort] = usePlaySort(showProgress);
   const sorted = useMemo(() => (rows ? sortPlaying(rows as PlayingItem[], sort) : []), [rows, sort]);
   const hint = useMemo(readHint, []).playing;
-  const showProgress = useShowProgress();
   return (
     <section className="pband" aria-labelledby="h-np" aria-busy={q.isPending || undefined}>
       <div className="pband-head">

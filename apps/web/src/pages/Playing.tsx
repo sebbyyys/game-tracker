@@ -5,7 +5,7 @@ import { playingSummary } from "@gt/core";
 import { Switch } from "../components/playing/fields.tsx";
 import { LayoutSwitcher, useOpenParam, usePlayLayout } from "../components/playing/layoutBits.tsx";
 import { useFirstVisit } from "../components/playing/motion.tsx";
-import { readHint, withSteamPlayed, SORTS, sortPlaying, usePlaySort, writeHint, type PlaySort } from "../components/playing/order.ts";
+import { readHint, withSteamPlayed, sortOptions, sortPlaying, usePlaySort, writeHint, type PlaySort } from "../components/playing/order.ts";
 import { ContinueHero } from "../components/playing/ContinueHero.tsx";
 import { CardsLayout, ListLayout, PanesLayout } from "../components/playing/PlayLayouts.tsx";
 import { PlayingBar } from "../components/playing/PlayingBar.tsx";
@@ -42,7 +42,7 @@ export function PlayingPage() {
   const settings = useSettings();
   const showProgress = useShowProgress();
   const { run } = useRunAction();
-  const [sort, setSort] = usePlaySort();
+  const [sort, setSort] = usePlaySort(showProgress);
   const [layout, setLayout] = usePlayLayout();
   const handheld = useStyle() === "handheld";
   // Screens are Handheld's own layout, and what it starts on until you have picked any layout here.
@@ -105,7 +105,7 @@ export function PlayingPage() {
   const sorter = rows && rows.length > 1 ? (
     <label className="play-sort">
       <span>Sort</span>
-      <Select className="sm" fit="min" aria-label="Sort" value={sort} onChange={(v) => setSort(v as PlaySort)} options={SORTS.map((s) => ({ value: s.value, label: s.label }))} />
+      <Select className="sm" fit="min" aria-label="Sort" value={sort} onChange={(v) => setSort(v as PlaySort)} options={sortOptions(showProgress).map((s) => ({ value: s.value, label: s.label }))} />
     </label>
   ) : null;
   const selectButton = (

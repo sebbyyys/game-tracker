@@ -83,10 +83,17 @@ export function PlayFields({ item, today }: { item: PlayingItem; today: string }
   const own = ownTime(item, row.target);
   const field = TARGET_OVERRIDE_FIELD[row.target];
   const note = quietNote(row, game.ongoing);
+  // What you're aiming for is your own choice, so it stays editable with progress off.
+  const picker = game.ongoing ? null : (
+    <div className="field ed-t">
+      <TargetPicker value={row.target} labelId={`${uid}-t`} onChange={(t) => void savePt({ target: t }, `Set the target of ${row.title} to ${t}.`)} />
+    </div>
+  );
 
   return (
     <div className={`ed${showProgress ? "" : " nl"}`}>
       <div className="ed-grid">
+        {showProgress ? null : picker}
         <div className="field ed-start">
           <label htmlFor={`${uid}-start`}>Started on</label>
           <input
@@ -112,9 +119,7 @@ export function PlayFields({ item, today }: { item: PlayingItem; today: string }
 
         {showProgress ? (
           <>
-            <div className="field ed-t">
-              <TargetPicker value={row.target} labelId={`${uid}-t`} onChange={(t) => void savePt({ target: t }, `Set the target of ${row.title} to ${t}.`)} />
-            </div>
+            {picker}
             <DurationCommit
               label="Target time"
               minutes={row.targetMin}

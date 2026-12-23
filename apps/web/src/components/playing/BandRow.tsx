@@ -1,6 +1,7 @@
 import { AlertCircle, Check, CircleX, MoreHorizontal, Pause, Pencil } from "lucide-react";
 import { useState } from "react";
-import { formatDuration } from "@gt/core";
+import { formatDuration, runLengthText } from "@gt/core";
+import { ago } from "../../lib/dates.ts";
 import { actions, useRunAction } from "../../lib/actions.ts";
 import { useGameDrawer } from "../../router.tsx";
 import { useEditGame } from "../editor/store.ts";
@@ -23,7 +24,10 @@ export function BandRow({ item: raw, today, enter = false }: { item: PlayingItem
   const drawer = useGameDrawer();
   const { run } = useRunAction();
   const ongoing = item.game.ongoing;
-  const showProgress = useShowProgress() && !ongoing;
+  const progress = useShowProgress();
+  const showProgress = progress && !ongoing;
+  // With progress off, the game's length is only written out.
+  const length = progress ? null : runLengthText(item.playthrough, item.game);
   const [menuOpen, setMenuOpen] = useState(false);
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
   const [completing, setCompleting] = useState(false);
@@ -43,7 +47,7 @@ export function BandRow({ item: raw, today, enter = false }: { item: PlayingItem
         </h3>
         <span className={`br-sub${note ? " quiet" : ""}`} title={note ?? undefined}>
           {note ? <Icon icon={AlertCircle} /> : null}
-          {showProgress ? r.target : joinMeta([r.platform ? <PlatformLabel name={r.platform} /> : null, ongoing ? "Ongoing" : null])}
+          {showProgress ? r.target : joinMeta([r.platform ? <PlatformLabel name={r.platform} /> : null, ongoing ? "Ongoing" : length])}
         </span>
       </div>
       <div className="pr-prog">
@@ -53,7 +57,9 @@ export function BandRow({ item: raw, today, enter = false }: { item: PlayingItem
             <span className="pct"><Pct pct={pct} /></span>
           </>
         ) : (
-          <span className="pct played"><b>{formatDuration(r.playedMin)}</b> played</span>
+          <span className="pct played">
+            <b>{formatDuration(r.playedMin)}</b> played{!progress && r.lastPlayedOn ? `, last played ${ago(r.daysSincePlayed)}` : ""}
+          </span>
         )}
       </div>
       {showProgress ? (
