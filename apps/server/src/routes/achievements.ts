@@ -21,6 +21,7 @@ const SyncResultModel = z
     title: z.string(),
     added: z.number().int().openapi({ description: "Achievements added to the game's list." }),
     unlocked: z.number().int().openapi({ description: "Achievements newly marked unlocked." }),
+    unlockedRare: z.number().int().openapi({ description: "How many of those are rare (under 5% of players have them)." }),
     updated: z.number().int().openapi({ description: "Existing achievements that got Steam's id, rarity or description." }),
     total: z.number().int(),
     unlockedTotal: z.number().int(),
@@ -28,9 +29,17 @@ const SyncResultModel = z
   })
   .openapi("AchievementSyncResult");
 
-const SyncRunModel = z
-  .object({ at: z.string(), games: z.number().int(), added: z.number().int(), unlocked: z.number().int(), skipped: z.number().int(), stoppedBecause: z.string().nullable() })
-  .openapi("AchievementSyncRun");
+const syncRun = {
+  at: z.string(),
+  games: z.number().int(),
+  added: z.number().int(),
+  unlocked: z.number().int(),
+  unlockedRare: z.number().int().openapi({ description: "How many of the unlocked ones are rare (under 5% of players have them)." }),
+  firstRead: z.boolean().openapi({ description: "Everything unlocked came from games read for the first time (old history)." }),
+  skipped: z.number().int(),
+  stoppedBecause: z.string().nullable(),
+};
+const SyncRunModel = z.object(syncRun).openapi("AchievementSyncRun");
 
 const SyncStatusModel = z
   .object({
@@ -38,9 +47,7 @@ const SyncStatusModel = z
     enabled: z.boolean().openapi({ description: "False when ENRICH=off." }),
     running: z.boolean(),
     lastRunAt: z.string().nullable(),
-    lastRun: z
-      .object({ at: z.string(), games: z.number().int(), added: z.number().int(), unlocked: z.number().int(), skipped: z.number().int(), stoppedBecause: z.string().nullable() })
-      .nullable(),
+    lastRun: z.object(syncRun).nullable(),
     nextRunAt: z.string().nullable(),
     tracked: z.number().int().openapi({ description: "Games that get synced: playing or completed with a Steam app, plus ones switched on." }),
   })

@@ -41,6 +41,8 @@ export interface GameSyncResult {
   added: number;
   /** Rows newly marked unlocked. */
   unlocked: number;
+  /** How many of those are rare (under 5% of players have them). */
+  unlockedRare: number;
   /** Older rows that adopted Steam's name for them, or got rarity or description filled in. */
   updated: number;
   total: number;
@@ -54,6 +56,10 @@ export interface RunResult {
   games: number;
   added: number;
   unlocked: number;
+  /** How many of those are rare (under 5% of players have them). */
+  unlockedRare: number;
+  /** Everything unlocked came from games read for the first time: old history, not something just earned. */
+  firstRead: boolean;
   skipped: number;
   /** Why the run stopped early, if it did. */
   stoppedBecause: string | null;
@@ -92,6 +98,8 @@ const PENDING_BACKOFF_MS = 15 * 60_000;
 const PENDING_BATCH = 20;
 
 const norm = (s: string) => s.trim().toLowerCase();
+/** The app's "Rare" mark, as core's `isRare`: known rarity under 5%. */
+const isRarePct = (pct: number | null) => pct !== null && pct < 5;
 
 export class AchievementSync {
   private api: SteamApi;
@@ -152,7 +160,7 @@ export class AchievementSync {
     return this.db.transaction(async (tx) => {
       const [game] = await tx.select().from(games).where(eq(games.id, gameId)).for("update");
       if (!game) throw new NotFoundError("That game doesn't exist.");
-      const base = { gameId, title: game.title, added: 0, unlocked: 0, updated: 0 };
+      const base = { gameId, title: game.title, added: 0, unlocked: 0, unlockedRare: 0, updated: 0 };
       if (list === null) {
         await tx.update(games).set({ achievementsSyncedAt: syncedAt }).where(eq(games.id, gameId));
         const n = await tx.select({ id: achievements.id, status: achievements.status }).from(achievements).where(eq(achievements.gameId, gameId));
@@ -166,6 +174,7 @@ export class AchievementSync {
       const fresh: (typeof achievements.$inferInsert)[] = [];
       let added = 0;
       let unlocked = 0;
+      let unlockedRare = 0;
       let updated = 0;
       let unlockedTotal = rows.filter((r) => r.status === "Unlocked").length;
       const newlyUnlocked: FullAchievement[] = [];
@@ -196,6 +205,7 @@ export class AchievementSync {
           added++;
           if (s.unlockedOn) {
             unlocked++;
+            if (isRarePct(s.rarityPct)) unlockedRare++;
             newlyUnlocked.push(s);
           }
           continue;
@@ -219,6 +229,7 @@ export class AchievementSync {
           newlyUnlocked.push(s);
           unlocked++;
           unlockedTotal++;
+          if (isRarePct(s.rarityPct ?? row.rarityPct)) unlockedRare++;
         } else if (changes.steamApiName || changes.rarityPct !== undefined || changes.description || changes.hidden !== undefined || changes.iconUrl || changes.iconGrayUrl) updated++;
       }
       if (fresh.length) {
@@ -229,7 +240,7 @@ export class AchievementSync {
       await tx.update(games).set({ achievementsSyncedAt: syncedAt }).where(eq(games.id, gameId));
       // "Mark complete?" when every achievement is unlocked or the story's last one just was (playing and backlog games).
       await suggestCompletion(tx, game, list, newlyUnlocked, { now: syncedAt });
-      const result: GameSyncResult = { ...base, added, unlocked, updated, total: rows.length + fresh.length, unlockedTotal, skipped: null };
+      const result: GameSyncResult = { ...base, added, unlocked, unlockedRare, updated, total: rows.length + fresh.length, unlockedTotal, skipped: null };
       if (undo.length === 0) return { result, activityId: null };
       const parts = [added && `${added} added`, unlocked && `${unlocked} unlocked`, updated && `${updated} updated`].filter(Boolean).join(", ");
       const activityId = await record(tx, { action: "steam.achievements", summary: `Steam achievements for ${game.title}: ${parts}`, undo, source, parents: [`games:${gameId}`] });
@@ -253,7 +264,8 @@ export class AchievementSync {
   }
 
   async run(only: { pendingOnly?: boolean } = {}): Promise<RunResult> {
-    const out: RunResult = { at: this.now().toISOString(), games: 0, added: 0, unlocked: 0, skipped: 0, stoppedBecause: null };
+    const out: RunResult = { at: this.now().toISOString(), games: 0, added: 0, unlocked: 0, unlockedRare: 0, firstRead: false, skipped: 0, stoppedBecause: null };
+    let sinceLastRead = 0; // unlocked in games that had been read before
     if (this.running) return { ...out, stoppedBecause: "A sync is already running." };
     if (this.opts.enabled === false) return { ...out, stoppedBecause: "Steam sync is off (ENRICH=off)." };
     this.running = true;
@@ -284,6 +296,8 @@ export class AchievementSync {
           out.games++;
           out.added += result.added;
           out.unlocked += result.unlocked;
+          out.unlockedRare += result.unlockedRare;
+          if (g.at) sinceLastRead += result.unlocked;
           if (result.skipped) out.skipped++;
         } catch (e) {
           if (e instanceof SteamError) {
@@ -297,6 +311,7 @@ export class AchievementSync {
       out.stoppedBecause = e instanceof SteamError ? e.message : `Sync failed: ${(e as Error).message}`;
     } finally {
       this.running = false;
+      out.firstRead = out.unlocked > 0 && sinceLastRead === 0;
       if (!only.pendingOnly || out.games || out.stoppedBecause) this.lastRun = out;
     }
     if (out.games || out.stoppedBecause) {
