@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
-import { formatDuration, type Recommend, type RunResult, type Target } from "@gt/core";
+import { formatDuration, type Recommend, type RunNote, type RunResult, type Target } from "@gt/core";
 import { api, type Mutation } from "./api.ts";
 import { canPatchOptimistically, invalidateData, optimisticAddSession, optimisticUpdateGame, SKIP, type Optimistic, type Skip } from "./optimistic.ts";
 import { keys } from "./queries.ts";
@@ -120,6 +120,12 @@ export const actions = {
     tag(api<Mutation<Playthrough>>(`/api/playthroughs/${id}`, { method: "PATCH", json: patch }), { skip: SKIP.playthrough }),
   updateCompletion: (id: number, patch: Record<string, unknown>) =>
     tag(api<Mutation<Completion>>(`/api/completions/${id}`, { method: "PATCH", json: patch }), { skip: SKIP.completion }),
+  /** Dated notes on a run; `updateNote` and `deleteNote` also work on the Area history entries. */
+  addNote: (playthroughId: number, body: { text: string; notedOn: string }) =>
+    tag(api<Mutation<RunNote>>(`/api/playthroughs/${playthroughId}/notes`, { method: "POST", json: body }), { skip: SKIP.session }),
+  updateNote: (id: number, body: { text: string; notedOn: string }) =>
+    tag(api<Mutation<RunNote>>(`/api/run-notes/${id}`, { method: "PATCH", json: body }), { skip: SKIP.session }),
+  deleteNote: (id: number) => tag(api<Mutation<RunNote>>(`/api/run-notes/${id}`, { method: "DELETE" }), { skip: SKIP.session }),
 };
 
 /** "+1h" → toast text: "Added 1h 00m to Hades." */

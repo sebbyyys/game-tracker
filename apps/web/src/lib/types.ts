@@ -10,6 +10,7 @@ import type {
   PlaySource,
   PickSuggestion,
   PlayingRow,
+  RunNote,
   Settings,
   Wrapped,
 } from "@gt/core";
@@ -98,7 +99,8 @@ export interface PlaySession {
 
 export interface GameDetail {
   game: Game;
-  playthroughs: (Playthrough & { sessions: PlaySession[] })[];
+  /** `journal`: the run's notes and Area history, oldest first. */
+  playthroughs: (Playthrough & { sessions: PlaySession[]; journal: RunNote[] })[];
   completions: Completion[];
   achievements: Achievement[];
   /** Automatic lookups for a newly added game are still under way. */

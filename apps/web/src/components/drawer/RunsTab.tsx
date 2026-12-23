@@ -1,7 +1,8 @@
-import { ArrowLeftRight, ChartLine, Pencil, Share2 } from "lucide-react";
+import { ArrowLeftRight, ChartLine, Pencil, Share2, StickyNote } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
-import { achievementsByRun, buildRuns, daysBetween, formatDuration, isFirstRun, playingRow, pluralize, runStats, targetMinutes, type Game, type Playthrough, type Run, type RunAchievements, type RunStatus } from "@gt/core";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { achievementsByRun, buildRuns, daysBetween, formatDuration, isFirstRun, playingRow, pluralize, runStats, targetMinutes, type Game, type Playthrough, type Run, type RunAchievements, type RunNote, type RunStatus } from "@gt/core";
 import { actions, useRunAction } from "../../lib/actions.ts";
 import { api, type Mutation } from "../../lib/api.ts";
 import { keys, useSettings } from "../../lib/queries.ts";
@@ -15,6 +16,7 @@ import { useShowProgress } from "../playing/parts.tsx";
 import { openShare } from "../share/store.ts";
 import { RunEarned } from "./RunEarned.tsx";
 import { RunCompare } from "./RunCompare.tsx";
+import { RunNotes } from "./RunNotes.tsx";
 import { RunPace } from "./PaceChart.tsx";
 import { RunTimeline } from "./RunTimeline.tsx";
 import { emptyToNull, niceDate, RUN_STATUS_LABEL, type DrawerData } from "./shared.tsx";
@@ -27,8 +29,11 @@ export interface RunEvent {
   label: string;
 }
 
-/** Every run of the game, oldest first: name, dates, this run's hours, how it ended, score and review. */
-export function RunsTab({ d }: { d: DrawerData }) {
+/**
+ * Every run of the game, oldest first: name, dates, this run's hours, how it ended, score, review and notes.
+ * `addNote`: "Add note" was picked elsewhere, so the run being played opens its form (then `onNoteOpened`).
+ */
+export function RunsTab({ d, addNote = false, onNoteOpened }: { d: DrawerData; addNote?: boolean; onNoteOpened?: () => void }) {
   const runs = useMemo(() => buildRuns(d.game, d.detail.playthroughs, d.detail.completions), [d.game, d.detail.playthroughs, d.detail.completions]);
   const events = useQuery({ queryKey: [...keys.game(d.game.id), "run-events"], queryFn: () => api<{ events: RunEvent[] }>(`/api/games/${d.game.id}/run-events`), enabled: runs.length > 0 }).data?.events;
   // The run whose pace graph shows: the one asked for, else the one being played, else the latest. Only runs with a playthrough have one.
@@ -38,6 +43,7 @@ export function RunsTab({ d }: { d: DrawerData }) {
   const shownPace = paceKey === null || runs.some((r) => r.key === paceKey) ? paceKey : usual;
   const earned = useMemo(() => achievementsByRun(runs, d.detail.achievements, d.today), [runs, d.detail.achievements, d.today]);
   const [comparing, setComparing] = useState(false);
+  const current = runs.find((r) => r.status === "playing" && r.playthroughId !== null)?.key;
   if (!runs.length) return <EmptyState title="No runs yet">When you start playing {d.game.title}, each run is listed here with its hours, how it ended and your review.</EmptyState>;
   return (
     <div className="rn-list">
@@ -64,6 +70,8 @@ export function RunsTab({ d }: { d: DrawerData }) {
             firstRun={pt !== null && isFirstRun(pt, d.detail.playthroughs, d.detail.completions)}
             pace={shownPace === r.key}
             onPace={pt && tracked.length > 1 ? () => setPaceKey(shownPace === r.key ? null : r.key) : undefined}
+            openNote={addNote && r.key === current}
+            onNoteOpened={onNoteOpened}
           />
         );
       })}
@@ -94,7 +102,7 @@ export function RunRing({ frac, label }: { frac: number; label: string }) {
   );
 }
 
-function RunCard({ run, game, pt, today, achievements, earned, events, firstRun, pace, onPace }: { run: Run; game: Game; pt: (Playthrough & { sessions: PlaySession[] }) | null; today: string; achievements: Achievement[]; earned: RunAchievements<Achievement>; events?: RunEvent[]; firstRun: boolean; pace: boolean; onPace?: () => void }) {
+function RunCard({ run, game, pt, today, achievements, earned, events, firstRun, pace, onPace, openNote, onNoteOpened }: { run: Run; game: Game; pt: (Playthrough & { sessions: PlaySession[]; journal: RunNote[] }) | null; today: string; achievements: Achievement[]; earned: RunAchievements<Achievement>; events?: RunEvent[]; firstRun: boolean; pace: boolean; onPace?: () => void; openNote: boolean; onNoteOpened?: () => void }) {
   const title = game.title;
   const open = run.status === "playing";
   const stats = useMemo(() => (pt ? runStats(pt.sessions, { today, open }) : null), [pt, today, open]);
@@ -116,6 +124,17 @@ function RunCard({ run, game, pt, today, achievements, earned, events, firstRun,
   const [score, setScore] = useState<number | null>(run.score);
   const [review, setReview] = useState(run.review ?? "");
   const finished = run.completionId !== null && (run.status === "completed" || run.status === "mastered");
+  const [adding, setAdding] = useState(false);
+  const addButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!openNote) return;
+    setAdding(true);
+    onNoteOpened?.();
+  }, [openNote, onNoteOpened]);
+  const closeNote = () => {
+    flushSync(() => setAdding(false));
+    addButton.current?.focus();
+  };
 
   async function saveName() {
     setRenaming(false);
@@ -201,7 +220,7 @@ function RunCard({ run, game, pt, today, achievements, earned, events, firstRun,
         </dl>
       ) : null}
       {progress && pace && pt ? <RunPace run={run} game={game} pt={pt} today={today} firstRun={firstRun} /> : null}
-      {pt ? <RunTimeline run={run} game={game} sessions={pt.sessions} achievements={achievements} today={today} events={events} /> : null}
+      {pt ? <RunTimeline run={run} game={game} sessions={pt.sessions} achievements={achievements} notes={pt.journal} today={today} events={events} /> : null}
       {earned.count ? <RunEarned label={run.label} earned={earned} today={today} /> : null}
       {run.score !== null ? (
         <p className="rn-meta">
@@ -232,6 +251,7 @@ function RunCard({ run, game, pt, today, achievements, earned, events, firstRun,
           </div>
         </div>
       ) : null}
+      {pt ? <RunNotes playthroughId={pt.id} journal={pt.journal} current={open ? pt.currentArea : null} today={today} adding={adding} onAdded={closeNote} /> : null}
       <div className="rn-act">
         {editing ? (
           <>
@@ -244,6 +264,11 @@ function RunCard({ run, game, pt, today, achievements, earned, events, firstRun,
           </>
         ) : (
           <>
+            {pt && !adding ? (
+              <button ref={addButton} type="button" className="btn sm" onClick={() => setAdding(true)}>
+                <Icon icon={StickyNote} /> Add note
+              </button>
+            ) : null}
             <button type="button" className="btn sm" onClick={() => setEditing(true)}>
               <Icon icon={Pencil} /> Edit run
             </button>

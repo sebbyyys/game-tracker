@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { buildRunTimeline, formatDuration, pluralize, type Game, type Run, type TimelineDay } from "@gt/core";
+import { buildRunTimeline, formatDuration, pluralize, type Game, type Run, type RunNote, type TimelineDay } from "@gt/core";
 import type { Achievement, PlaySession } from "../../lib/types.ts";
 import { Icon } from "../ui.tsx";
 import { sampleMood, type Mood } from "../wrapped/mood.ts";
@@ -8,11 +8,11 @@ import type { RunEvent } from "./RunsTab.tsx";
 import { AchievementsIcon } from "../icons/OwnIcon.tsx";
 
 const BAR_MAX = 72;
-const dayLabel = (d: TimelineDay) => `${niceDate(d.date)}: ${d.minutes > 0 ? formatDuration(d.minutes) : "no play"}${d.unlocks.length ? `, ${pluralize(d.unlocks.length, "achievement")}` : ""}`;
+const dayLabel = (d: TimelineDay) => `${niceDate(d.date)}: ${d.minutes > 0 ? formatDuration(d.minutes) : "no play"}${d.unlocks.length ? `, ${pluralize(d.unlocks.length, "achievement")}` : ""}${d.notes.length ? `, ${pluralize(d.notes.length, "note")}` : ""}`;
 
-/** A run laid out day by day: a bar per day (height is minutes), achievement dots above, shelve/resume flags. Click a day to list it. */
-export function RunTimeline({ run, game, sessions, achievements, today, events }: { run: Run; game: Game; sessions: readonly PlaySession[]; achievements: readonly Achievement[]; today: string; events?: readonly RunEvent[] }) {
-  const t = useMemo(() => buildRunTimeline({ sessions, achievements, startedOn: run.startedOn, endedOn: run.endedOn, status: run.status, today, events }), [sessions, achievements, run.startedOn, run.endedOn, run.status, today, events]);
+/** A run laid out day by day: a bar per day (height is minutes), achievement dots above, a diamond for notes, shelve/resume flags. Click a day to list it. */
+export function RunTimeline({ run, game, sessions, achievements, notes, today, events }: { run: Run; game: Game; sessions: readonly PlaySession[]; achievements: readonly Achievement[]; notes: readonly RunNote[]; today: string; events?: readonly RunEvent[] }) {
+  const t = useMemo(() => buildRunTimeline({ sessions, achievements, notes, startedOn: run.startedOn, endedOn: run.endedOn, status: run.status, today, events }), [sessions, achievements, notes, run.startedOn, run.endedOn, run.status, today, events]);
   const [mood, setMood] = useState<Mood | null>(null);
   const [hover, setHover] = useState<string | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
@@ -60,6 +60,7 @@ export function RunTimeline({ run, game, sessions, achievements, today, events }
               >
                 <span className="rt-dots" aria-hidden="true">{d.unlocks.slice(0, 4).map((u, i) => <i key={u.id ?? i} />)}</span>
                 <span className="rt-flag" aria-hidden="true" data-has={marks ? "" : undefined} data-approx={marks?.approx ? "" : undefined}>{marks ? <em>{marks.labels.join(", ")}</em> : null}</span>
+                {d.notes.length ? <span className="rt-mark" aria-hidden="true" /> : null}
                 <span className="rt-bar" aria-hidden="true" style={{ height: d.minutes > 0 ? Math.max(4, (d.minutes / t.maxMin) * BAR_MAX) : 2 }} />
               </button>
             );
@@ -78,6 +79,13 @@ export function RunTimeline({ run, game, sessions, achievements, today, events }
               ))}
             </ul>
           ) : <p className="sub">No play logged this day.</p>}
+          {sel.notes.length ? (
+            <ul className="rt-notes">
+              {sel.notes.map((n, i) => (
+                <li key={n.id ?? i}><span className="rt-mark" aria-hidden="true" /><span>{n.kind === "area" ? `Area: ${n.text}` : n.text}</span></li>
+              ))}
+            </ul>
+          ) : null}
           {sel.unlocks.length ? <ul className="rt-un">{sel.unlocks.map((u, i) => <li key={u.id ?? i}><Icon icon={AchievementsIcon} size={14} /> {u.name}</li>)}</ul> : null}
         </div>
       ) : null}
