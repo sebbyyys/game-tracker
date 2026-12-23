@@ -117,6 +117,7 @@ export const toGame = (r: GameRow): Game => ({
   ongoingReviewed: r.ongoingReviewed,
   earlyAccess: r.earlyAccess,
   releaseNote: r.releaseNote,
+  genres: r.genres,
 });
 
 export const toPlaythrough = (r: PlaythroughRow): Playthrough => ({
@@ -387,7 +388,7 @@ const LOOKUP_FIELDS: FieldSpec = {
 // Input types and → insert/update values
 
 /** Fields the server fills in itself (sync, details lookup, Steam import); not part of create/update input. */
-type ServerManaged = "detailsSkip" | "achievementsSyncedAt" | "releaseDate" | "detailsCheckedAt" | "steamPlaytimeMin" | "steamLastPlayedOn" | "steamPlaytimeSyncedAt" | "protondbTier" | "deckStatus" | "compatCheckedAt" | "ongoingHint" | "earlyAccess" | "releaseNote";
+type ServerManaged = "detailsSkip" | "achievementsSyncedAt" | "releaseDate" | "detailsCheckedAt" | "steamPlaytimeMin" | "steamLastPlayedOn" | "steamPlaytimeSyncedAt" | "protondbTier" | "deckStatus" | "compatCheckedAt" | "ongoingHint" | "earlyAccess" | "releaseNote" | "genres";
 export type GameInput = { title: string } & Partial<Omit<Game, "id" | "title" | "artPrefs" | ServerManaged>> & { igdbId?: number | null };
 /** Status changes go through the lifecycle services, not plain updates. */
 export type GamePatch = Partial<Omit<Game, "id" | "status" | "steamAppId" | "igdbId" | "artPrefs" | ServerManaged>> & { coverFocus?: ArtFocus | null; bannerFocus?: ArtFocus | null };

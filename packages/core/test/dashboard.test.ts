@@ -41,6 +41,7 @@ function game(over: Partial<Game> & Pick<Game, "id" | "title">): Game {
     ongoingReviewed: false,
     earlyAccess: null,
     releaseNote: null,
+    genres: null,
     achievementsSyncedAt: null,
     owned: true,
     playedBefore: false,

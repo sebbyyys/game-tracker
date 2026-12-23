@@ -169,6 +169,7 @@ const gameRow = z.object({
   type: z.enum(GAME_TYPES),
   platform: text,
   genre: text,
+  genres: z.array(z.string().max(64)).max(20).nullable().optional(), // absent in backups made before every genre was kept
   owned: z.boolean(),
   playedBefore: z.boolean(),
   priority: z.enum(PRIORITIES).nullable(),
