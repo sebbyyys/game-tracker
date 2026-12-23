@@ -1,6 +1,7 @@
 /**
  * Round 9: the "?" shortcuts overlay, Add game's "Add to" choice (one Undo takes the game back out), the Wrapped
- * share card download. Real dev app; every change is undone. Needs AUTH_MODE=none, or E2E_PASSWORD.
+ * share card download (now from the share window). Real dev app; every change is undone. Needs AUTH_MODE=none, or
+ * E2E_PASSWORD.
  */
 import { expect, test, type Page } from "@playwright/test";
 
@@ -65,10 +66,12 @@ for (const [choice, key] of [["Now playing", "playing"], ["Wishlist", "wishlist"
 test("Wrapped downloads a PNG share card", async ({ page }) => {
   await signIn(page);
   await page.goto("wrapped");
-  // The story opens first; the one-page view has the download button.
+  // The story opens first; the one-page view has the Share button.
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toBeHidden();
-  const [dl] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download image" }).click()]);
-  expect(dl.suggestedFilename()).toMatch(/-in-games\.png$/);
+  await page.getByRole("button", { name: "Share", exact: true }).click();
+  const share = page.locator("dialog[open]").filter({ has: page.getByRole("heading", { name: "Share" }) });
+  const [dl] = await Promise.all([page.waitForEvent("download"), share.getByRole("button", { name: "Download" }).click()]);
+  expect(dl.suggestedFilename()).toMatch(/^\d{4}-(wall|summary)-post\.png$/);
 });

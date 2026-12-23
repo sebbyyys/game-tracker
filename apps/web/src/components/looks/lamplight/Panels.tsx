@@ -3,7 +3,7 @@ import { ArrowDown, ArrowUp, Check, Minus } from "lucide-react";
 import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
 import { addDays, formatDuration, pluralize, SOURCE_LABEL, weekStartOf, weekSummary, type ExtraGoal } from "@gt/core";
 import { sessionsFrom } from "../../../lib/prefetch.ts";
-import { useAchievements, useGameIndex, useSessions, useSettings, useStats } from "../../../lib/queries.ts";
+import { useAchievements, useGameIndex, useSessions, useSettings, useSetup, useStats } from "../../../lib/queries.ts";
 import type { Dashboard } from "../../../lib/types.ts";
 import { useGameDrawer } from "../../../router.tsx";
 import { agoWords } from "../../dashboard/rhythm.ts";
@@ -11,6 +11,7 @@ import { GameArt, type ArtGame } from "../../GameArt.tsx";
 import { Icon, Skeleton } from "../../ui.tsx";
 import { elapsed, eveningFrom, eveningsText, usualEvening, zones, type ZoneState } from "./lampData.ts";
 import { useSleeveTint } from "./tint.ts";
+import { noPaceYet } from "../../../lib/firstDay.ts";
 
 const day = (iso: string, opts: Intl.DateTimeFormatOptions = { day: "numeric", month: "short" }) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { ...opts, timeZone: "UTC" });
 
@@ -30,7 +31,8 @@ const STATE: Record<ZoneState, { word: string; icon: typeof Check }> = {
   done: { word: "Done.", icon: Check },
 };
 
-function ZoneRow({ name, value, goal, valueText, goalText, expected, slack, say }: { name: string; value: number; goal: number; valueText: string; goalText: string; expected: number; slack: number; say: (s: ZoneState) => string }) {
+/** `plain` replaces the verdict: no behind or ahead, just the words given. */
+function ZoneRow({ name, value, goal, valueText, goalText, expected, slack, say, plain }: { name: string; value: number; goal: number; valueText: string; goalText: string; expected: number; slack: number; say: (s: ZoneState) => string; plain?: string }) {
   const z = zones(value, goal, expected, slack);
   const s = STATE[z.state];
   const words = z.state === "done" ? "Goal reached." : say(z.state);
@@ -40,16 +42,20 @@ function ZoneRow({ name, value, goal, valueText, goalText, expected, slack, say 
         <span>{name}</span>
         <span className="ll-goal-val"><b className="num">{valueText}</b> of {goalText}</span>
       </p>
-      <div className="ll-zones" role="progressbar" aria-label={name} aria-valuemin={0} aria-valuemax={goal} aria-valuenow={Math.min(value, goal)} aria-valuetext={`${valueText} of ${goalText}. ${s.word} ${words}`}>
+      <div className="ll-zones" role="progressbar" aria-label={name} aria-valuemin={0} aria-valuemax={goal} aria-valuenow={Math.min(value, goal)} aria-valuetext={`${valueText} of ${goalText}. ${plain ?? `${s.word} ${words}`}`}>
         <span className="z-behind" style={{ width: `${z.lo}%` }} />
         <span className="z-on" style={{ width: `${z.hi - z.lo}%` }} />
         <span className="z-ahead" />
         <i style={{ width: `${z.at}%` }} />
       </div>
-      <p className={`ll-goal-say is-${z.state}`}>
-        <Icon icon={s.icon} size={15} />
-        <span><b>{s.word}</b> {words}</span>
-      </p>
+      {plain ? (
+        <p className="ll-goal-say"><span>{plain}</span></p>
+      ) : (
+        <p className={`ll-goal-say is-${z.state}`}>
+          <Icon icon={s.icon} size={15} />
+          <span><b>{s.word}</b> {words}</span>
+        </p>
+      )}
     </div>
   );
 }
@@ -64,7 +70,10 @@ const UNIT_GOAL: Record<ExtraGoal["kind"], { period: "week" | "month"; hours: bo
 export function GoalZones({ stats }: { stats: Dashboard }) {
   const { goal, statsYear, today } = stats;
   const weekday = day(today, { weekday: "long" });
-  const expected = goal.expectedByToday ?? 0;
+  const setup = useSetup().data?.setup;
+  // Nothing finished yet, or no goal of your own: there is no pace to be behind.
+  const fresh = noPaceYet(stats.tiles, setup);
+  const expected = fresh ? 0 : (goal.expectedByToday ?? 0);
   return (
     <div className="ll-goals">
       <ZoneRow
@@ -75,6 +84,7 @@ export function GoalZones({ stats }: { stats: Dashboard }) {
         goalText={String(goal.goal)}
         expected={expected}
         slack={0.5}
+        plain={fresh ? `${goal.goal - goal.done} to go by 31 December.` : undefined}
         say={(s) => (s === "behind" ? `Pace says ${expected} finished by today.` : s === "ahead" ? `${expected} would be on pace for today.` : `${goal.goal - goal.done} to go by 31 December.`)}
       />
       {(stats.extraGoals ?? []).map((g) => {

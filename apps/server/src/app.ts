@@ -23,6 +23,7 @@ import { registerGamesRoutes } from "./routes/games.ts";
 import { registerLookupRoutes } from "./routes/lookup.ts";
 import { registerSearchRoutes } from "./routes/search.ts";
 import { registerSettingsRoutes } from "./routes/settings.ts";
+import { registerSetupRoutes } from "./routes/setup.ts";
 import { registerStatsRoutes } from "./routes/stats.ts";
 import { registerTagRoutes } from "./routes/tags.ts";
 import { registerInsightRoutes } from "./routes/insights.ts";
@@ -111,6 +112,7 @@ export function createApp(given: AppDeps) {
   registerLookupRoutes(api);
   registerSearchRoutes(api);
   registerSettingsRoutes(api);
+  registerSetupRoutes(api);
   registerActivityRoutes(api);
   registerDataRoutes(api);
   registerDataCheckRoutes(api);

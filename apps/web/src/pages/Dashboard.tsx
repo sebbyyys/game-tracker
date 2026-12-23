@@ -9,6 +9,7 @@ import { Count, useFirstVisit } from "../components/playing/motion.tsx";
 import { DashHero } from "../components/dashboard/DashHero.tsx";
 import { GameSwitch } from "../components/dashboard/GameSwitch.tsx";
 import { LeftOff } from "../components/dashboard/LeftOff.tsx";
+import { GetStarted } from "../components/setup/GetStarted.tsx";
 import type { LampId } from "../components/looks/lamplight/LampPanel.tsx";
 import { Suggestions } from "../components/dashboard/Suggestions.tsx";
 import { NowPlayingBand } from "../components/playing/NowPlayingBand.tsx";
@@ -20,7 +21,8 @@ import { PANEL_BY_ID } from "../components/dashboard/panels.ts";
 import { Menu, MenuOpt } from "../components/Menu.tsx";
 import { SessionsPanel } from "../components/sessions/SessionsPanel.tsx";
 import { BigDuration, DotLabel, ErrorState, Icon, PageHead, Panel, Skel, Skeleton, Stars, Warn } from "../components/ui.tsx";
-import { useSettings, useStats } from "../lib/queries.ts";
+import { idlePanels, noPaceYet } from "../lib/firstDay.ts";
+import { useCounts, usePlaying, useSettings, useStats, useSetup } from "../lib/queries.ts";
 import { usePhone } from "../lib/use-media.ts";
 import { dashboardClear, sentence } from "../lib/forecast.ts";
 import { ExtraGoalRows, GoalEditor } from "../components/dashboard/ExtraGoals.tsx";
@@ -136,7 +138,14 @@ export function DashboardPage() {
   const addRef = useRef<HTMLButtonElement>(null);
   const focusAfter = useRef<{ id: string; act: string } | null>(null);
 
-  const shown = layout.order.filter((id) => isVisible(layout, id));
+  // With nothing on the go only one panel says so. Editing shows the layout as saved.
+  const playing = usePlaying().data;
+  const counts = useCounts().data;
+  const idle = !editing && (playing ? playing.rows.length === 0 : counts?.playing === 0);
+  const saved = layout.order.filter((id) => isVisible(layout, id));
+  const shown = idle ? idlePanels(saved) : saved;
+  const setup = useSetup().data?.setup;
+  const firstSteps = !editing && setup && !setup.hidden ? setup : null;
   const hidden = layout.order.filter((id) => !isVisible(layout, id) && PANEL_BY_ID.has(id));
 
   // Hub panels move within their own column; everything else moves among the other panels (Handheld has one column).
@@ -246,7 +255,7 @@ export function DashboardPage() {
   const merged = lamp && !editing && shown.includes("hero") && shown[shown.indexOf("hero") + 1] === "leftoff";
   const renderBlock = (id: string): ReactNode => {
     switch (id) {
-      case "hero": return lamp ? lampPiece("hero", { today, merged, staged: !editing && shown[0] === "hero" }) : style === "midnight" ? <Suspense fallback={<Skel h={430} r={26} />}><MidnightHero today={today} /></Suspense> : <DashHero today={today} />;
+      case "hero": return lamp ? lampPiece("hero", { today, merged, staged: !editing && !firstSteps && shown[0] === "hero" }) : style === "midnight" ? <Suspense fallback={<Skel h={430} r={26} />}><MidnightHero today={today} /></Suspense> : <DashHero today={today} />;
       case "leftoff": return merged ? null : <LeftOff today={today} act={!(lamp && shown.includes("hero"))} />;
       case "picks": case "latest": return lampPiece(id, { today });
       case "suggestions": return <Suggestions today={today} />;
@@ -306,6 +315,7 @@ export function DashboardPage() {
         <PickButton primary />
       </PageHead>
       <PickRoute />
+      {firstSteps ? <GetStarted setup={firstSteps} /> : null}
       {/* One switcher at a time. Midnight's sits under its hero, Handheld's cartridges are its switcher, and on a phone
           Lamplight's sits inside its hero. The plain one stands in for Midnight and Handheld when the hero is hidden. */}
       {!lookOf(style).switcher || editing || ((style === "midnight" || handheld || (lamp && phone)) && shown.includes("hero")) ? null : lamp ? lampPiece("switch", { today }) : <GameSwitch today={today} />}
@@ -399,6 +409,7 @@ function LowerSkeleton() {
 
 function GoalPanel({ stats, year, zones }: { stats: Dashboard | undefined; year: number; /** Lamplight's goal bars, drawn instead of the yearly bar and the other goals' rows. */ zones?: ReactNode }) {
   const first = useFirstVisit("goal");
+  const setup = useSetup().data?.setup;
   const [view, setView] = useState<"chart" | "table">("chart");
   const [toggled, setToggled] = useState(false);
   const settings = useSettings().data;
@@ -473,7 +484,7 @@ function GoalPanel({ stats, year, zones }: { stats: Dashboard | undefined; year:
       )}
       <div className="pace">
         <span>On pace for <b>{Math.round(tiles.onPaceFor.value)}</b>, about {tiles.onPaceFor.gamesPerMonth.toFixed(1)} a month</span>
-        {behind > 0 ? <Warn>{behind} behind the pace for {goal.goal}</Warn> : null}
+        {behind > 0 && !noPaceYet(tiles, setup) ? <Warn>{behind} behind the pace for {goal.goal}</Warn> : null}
       </div>
       {zones ? null : <ExtraGoalRows rows={stats.extraGoals ?? []} />}
       <div className="gsub">

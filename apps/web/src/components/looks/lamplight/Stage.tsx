@@ -1,4 +1,3 @@
-import { Link } from "@tanstack/react-router";
 import { Clock, RefreshCw } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { formatDuration, runLengthText } from "@gt/core";
@@ -17,6 +16,7 @@ import { Icon, Skel } from "../../ui.tsx";
 import { eveningFrom, heroFacts, usualEvening, verdict } from "./lampData.ts";
 import { useSynced } from "./synced.ts";
 import { Tonight } from "./Switch.tsx";
+import { NextGameLink } from "../../playing/NothingOn.tsx";
 
 /** How bright a cover is on average, 0 to 1. */
 const lightness = (hex: string) => [1, 3, 5].reduce((sum, at, i) => sum + parseInt(hex.slice(at, at + 2), 16) * [0.2126, 0.7152, 0.0722][i]!, 0) / 255;
@@ -142,7 +142,7 @@ export function Stage({ today, merged, staged }: { today: string; merged: boolea
   const phone = usePhone();
   return (
     <>
-      <section className={`ll-hero${staged ? " staged" : " card"}`} aria-labelledby={hero ? (merged ? "lo-h" : "ll-title") : "ll-title"} aria-busy={loading} data-game-id={hero?.row.gameId}>
+      <section className={`ll-hero${!loading && !hero ? " card idle" : staged ? " staged" : " card"}`} aria-labelledby={hero ? (merged ? "lo-h" : "ll-title") : "ll-title"} aria-busy={loading} data-game-id={hero?.row.gameId}>
         <StageArt game={hero?.game} />
         {loading ? (
           <div className="ll-feature"><Skel h={230} r={14} /></div>
@@ -151,7 +151,7 @@ export function Stage({ today, merged, staged }: { today: string; merged: boolea
         ) : (
           <div className="ll-feature">
             <h2 id="ll-title" className="ll-title">Nothing on the go</h2>
-            <p className="ll-facts"><Link to="/backlog">Pick something from the backlog.</Link></p>
+            <p className="ll-facts"><NextGameLink /></p>
           </div>
         )}
       </section>

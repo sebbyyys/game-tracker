@@ -133,6 +133,12 @@ export function WishlistPage() {
   }, []);
   const shown = useShownStores();
   const items = useMemo(() => wl.data ?? [], [wl.data]);
+  // The first game added swaps the bare page for the table; the search is then focused again, ready for the next one.
+  const wasBare = useRef(false);
+  const bare = !wl.isLoading && items.length === 0;
+  useEffect(() => {
+    if (bare) wasBare.current = true;
+  }, [bare]);
   const decades = useMemo(() => sortDecades(items.map(decadeOf)), [items]);
   // A chosen decade that no longer has games (the last one was removed) stops filtering.
   const activeDecade = decade && decades.includes(decade) ? decade : null;
@@ -310,6 +316,37 @@ export function WishlistPage() {
 
   if (wl.isError && !wl.data) return <ErrorState error={wl.error} retry={() => void wl.refetch()} />;
   const loading = wl.isLoading;
+  const emptyList = (
+    <EmptyState
+      icon={Bookmark}
+      title="Your wishlist is empty"
+      action={
+        <button type="button" className="btn primary" onClick={() => inputRef.current?.focus()}>
+          <Icon icon={Plus} />
+          Search for a game
+        </button>
+      }
+    >
+      Add games you want but don't own yet. The server checks their prices on IsThereAnyDeal or Steam, and you can set your own price by hand. Games you buy move to your backlog.
+    </EmptyState>
+  );
+
+  // Nothing on it at all: no columns, sort or selection to show, just the title, the search and Add game.
+  if (bare)
+    return (
+      <>
+        <div className="bl-bar wl-bar bl-bare">
+          <h1>Wishlist</h1>
+          <AddSearch inputRef={inputRef} />
+          <div className="bl-end">
+            <AddGameButton status="wishlist" primary />
+          </div>
+        </div>
+        <SteamWishlistBanner />
+        <SteamSyncNote />
+        <div className="pn">{emptyList}</div>
+      </>
+    );
 
   return (
     <>
@@ -340,21 +377,8 @@ export function WishlistPage() {
           loading={loading}
           skeletonRows={14}
           skeletonArt={art}
-          empty={
-            <EmptyState
-              icon={Bookmark}
-              title="Your wishlist is empty"
-              action={
-                <button type="button" className="btn primary" onClick={() => inputRef.current?.focus()}>
-                  <Icon icon={Plus} />
-                  Search for a game
-                </button>
-              }
-            >
-              Add games you want but don't own yet. The server checks their prices on IsThereAnyDeal or Steam, and you can set your own price by hand. Games you buy move to your backlog.
-            </EmptyState>
-          }
-          toolbar={(ctx) => <Toolbar ctx={ctx} phone={phone} total={items.length} loading={loading} inputRef={inputRef} view={view} setView={setView} all={all} groupBy={groupBy} setGroupBy={setGroupBy} decades={decades} decadeCounts={decadeCounts} decade={activeDecade} setDecade={setDecade} dealCount={dealCount} dealsOnly={activeDeals} setDealsOnly={setDealsOnly} />}
+          empty={emptyList}
+          toolbar={(ctx) => <Toolbar focusSearch={wasBare.current} ctx={ctx} phone={phone} total={items.length} loading={loading} inputRef={inputRef} view={view} setView={setView} all={all} groupBy={groupBy} setGroupBy={setGroupBy} decades={decades} decadeCounts={decadeCounts} decade={activeDecade} setDecade={setDecade} dealCount={dealCount} dealsOnly={activeDeals} setDealsOnly={setDealsOnly} />}
           status={(ctx) => <Status ctx={ctx} total={items.length} />}
         />
       </div>
@@ -370,6 +394,7 @@ export function WishlistPage() {
 }
 
 function Toolbar({
+  focusSearch,
   ctx,
   phone,
   total,
@@ -388,6 +413,7 @@ function Toolbar({
   dealsOnly,
   setDealsOnly,
 }: {
+  focusSearch: boolean;
   ctx: TableContext<WishlistItem>;
   phone: boolean;
   total: number;
@@ -425,7 +451,7 @@ function Toolbar({
     <>
       <div className="bl-bar wl-bar">
         <h1>Wishlist</h1>
-        <AddSearch inputRef={inputRef} />
+        <AddSearch inputRef={inputRef} autoFocus={focusSearch} />
         {phone ? null : (
           <div className="bl-end">
             <span className="wl-sum" aria-live="polite">
@@ -502,7 +528,7 @@ function Status({ ctx, total }: { ctx: TableContext<WishlistItem>; total: number
   return (
     <>
       <span>
-        <b>{n === total ? n : `${n} of ${total}`}</b> games
+        <b>{n === total ? n : `${n} of ${total}`}</b> {total === 1 ? "game" : "games"}
       </span>
       <span>
         <b>{onSale}</b> on sale

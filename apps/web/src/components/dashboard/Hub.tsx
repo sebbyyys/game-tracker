@@ -13,6 +13,7 @@ import { useWishlist } from "../wishlist/queries.ts";
 import { formatMinor, relativeTime } from "../wishlist/price.ts";
 import { agoWords, buildRhythm, dayTitle, lastWeek, rhythmStart, RHYTHM_WEEKS, type RhythmLevel } from "./rhythm.ts";
 import { joinMeta, PlatformLabel } from "../platforms/PlatformIcon.tsx";
+import { NextGameLink } from "../playing/NothingOn.tsx";
 
 /**
  * The Midnight home: Continue playing, Play rhythm, key numbers, achievements with up next, and a wishlist deal.
@@ -90,7 +91,7 @@ export function ContinuePanel({ today: fallbackToday }: { today: string }) {
     return (
       <section className="pn hub-pn hc">
         <Head icon={Play} title="Continue playing" />
-        <EmptyState row title="Nothing on the go."><Link to="/backlog">Pick something from the backlog.</Link></EmptyState>
+        <EmptyState row title="Nothing on the go."><NextGameLink /></EmptyState>
       </section>
     );
 

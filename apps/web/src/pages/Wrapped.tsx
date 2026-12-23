@@ -1,5 +1,5 @@
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
-import { ChevronLeft, ChevronRight, Download, Play } from "lucide-react";
+import { ChevronLeft, ChevronRight, Play, Share2 } from "lucide-react";
 import { useCallback, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { formatDuration, formatNumber } from "@gt/core";
 import type { Wrapped, WrappedCompletion } from "@gt/core";
@@ -8,14 +8,14 @@ import { GameArt, type ArtGame } from "../components/GameArt.tsx";
 import { Story } from "../components/wrapped/Story.tsx";
 import { Reveal } from "../components/wrapped/Reveal.tsx";
 import { WBars } from "../components/wrapped/WBars.tsx";
-import { downloadShareCard } from "../components/wrapped/shareCard.ts";
+import { openShare } from "../components/share/store.ts";
 import { CountUp, EmptyState, ErrorState, Icon, Panel, Skeleton } from "../components/ui.tsx";
 import { hueVars, type Section } from "../lib/nav.ts";
-import { toast } from "../lib/undo.ts";
 import { useGameIndex, useWrapped, useWrappedYears } from "../lib/queries.ts";
 import { useGameDrawer } from "../router.tsx";
 import "../styles/wrapped.css";
 import { Select } from "../components/Select.tsx";
+import { FinishedNext } from "../components/playing/NothingOn.tsx";
 
 const MONTH_LONG = Array.from({ length: 12 }, (_, i) => new Date(Date.UTC(2000, i, 1)).toLocaleDateString("en-GB", { month: "long", timeZone: "UTC" }));
 const MONTH_SHORT = MONTH_LONG.map((m) => m.slice(0, 3));
@@ -57,7 +57,10 @@ function WrappedYear({ year, years, current }: { year: number; years: number[]; 
           <Icon icon={Play} />
           Play the story
         </button>
-        <ShareButton w={q.data} />
+        <button type="button" className="btn" onClick={() => openShare({ kind: "year", year })}>
+          <Icon icon={Share2} />
+          Share
+        </button>
       </>
     ) : null;
   return (
@@ -69,7 +72,7 @@ function WrappedYear({ year, years, current }: { year: number; years: number[]; 
         <ErrorState error={q.error} retry={() => void q.refetch()} />
       ) : q.data.empty ? (
         <Panel>
-          <EmptyState title={`Nothing in ${year} yet`} action={<Link to="/playing" className="btn primary">Go to now playing</Link>}>
+          <EmptyState title={`Nothing in ${year} yet`} action={<FinishedNext />}>
             Complete a game or log some play time and it shows up here.
           </EmptyState>
         </Panel>
@@ -77,29 +80,6 @@ function WrappedYear({ year, years, current }: { year: number; years: number[]; 
         <WrappedBody w={q.data} current={current} story={story} onCloseStory={() => setStory(false)} />
       )}
     </div>
-  );
-}
-
-/** Draws the share card in the browser and saves it as a PNG. The cover is the favourite's cached art, when there is one. */
-function ShareButton({ w }: { w: Wrapped }) {
-  const idx = useGameIndex();
-  const [busy, setBusy] = useState(false);
-  const download = async () => {
-    setBusy(true);
-    try {
-      const cover = w.favourite ? (idx.data ?? []).find((g) => g.id === w.favourite!.gameId) ?? null : null;
-      await downloadShareCard(w, cover);
-    } catch (e) {
-      toast((e as Error).message || "Could not make the image. Try again.", { tone: "error" });
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <button type="button" className="btn" onClick={() => void download()} disabled={busy}>
-      <Icon icon={Download} />
-      {busy ? "Making the image" : "Download image"}
-    </button>
   );
 }
 

@@ -127,6 +127,23 @@ export interface Counts {
   wishlist: number;
 }
 
+/** GET /api/setup: the "Get started" card. `setup` is null on installs that were there before the card existed. */
+export interface SetupStep {
+  id: "games" | "steam" | "goal" | "examples";
+  done: boolean;
+  optional: boolean;
+}
+export interface SetupView {
+  hidden: boolean;
+  steps: SetupStep[];
+  /** Example games still there. `changed`: you have done something with it since. */
+  examples: { id: number; title: string; changed: boolean }[];
+  exampleLookupIds: number[];
+}
+export interface SetupState {
+  setup: SetupView | null;
+}
+
 /** GET /api/games/index: search lists and pickers. */
 export interface GameIndexItem {
   id: number;

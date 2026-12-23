@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { ChevronLeft, ChevronRight, Table2 } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
@@ -11,7 +12,7 @@ import { WeekCard } from "../components/calendar/WeekCard.tsx";
 import { WeekChart } from "../components/calendar/WeekChart.tsx";
 import { ReleasesView } from "../components/calendar/ReleasesView.tsx";
 import { Button, ErrorState, Icon, PageHead } from "../components/ui.tsx";
-import { useSettings } from "../lib/queries.ts";
+import { queryOptions, useSettings } from "../lib/queries.ts";
 import { addMonths, dayLong, useCalendar, dayShort, monthTitle, rangeOf, stepDate, yearRange, todayLocal, mondayOf, sundayOf, type CalendarView } from "../lib/calendar.ts";
 
 import "../styles/calendar.css";
@@ -54,6 +55,8 @@ export function CalendarPage() {
   const range = rangeOf(view, date);
   // One request covers the whole year (whole weeks), so the day, week and month colour scales all come from the same data.
   const q = useCalendar(yearRange(date));
+  // Only asked when this year is empty, to tell a quiet year from a tracker with no play yet.
+  const everPlayed = useQuery({ ...queryOptions.sessions(), enabled: q.data?.days.length === 0 });
   const byDate = useMemo(() => new Map((q.data?.days ?? []).map((d) => [d.date, d] as const)), [q.data]);
   const scales = useMemo(() => {
     const days = q.data?.days ?? [];
@@ -79,7 +82,9 @@ export function CalendarPage() {
   const summary = q.data
     ? total > 0
       ? `${formatDuration(total)} over ${plural(inPeriod.length, "day", "days")}${topGame ? `. Most played: ${topGame.title} (${formatDuration(topGame.minutes)}).` : "."}`
-      : "Nothing played in this period."
+      : everPlayed.data?.length === 0
+        ? "Time you log or sync shows up here."
+        : "Nothing played in this period."
     : "Loading.";
 
   const onMove = (key: string) => {

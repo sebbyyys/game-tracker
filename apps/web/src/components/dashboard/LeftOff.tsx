@@ -1,4 +1,3 @@
-import { Link } from "@tanstack/react-router";
 import { Clock, RefreshCw, Trophy } from "lucide-react";
 import { useState } from "react";
 import { formatDuration, formatPercent } from "@gt/core";
@@ -15,6 +14,7 @@ import { EmptyState, Icon, Skel } from "../ui.tsx";
 import { lastSession, nextAchievement, steamSynced } from "./leftOff.ts";
 import { agoWords } from "./rhythm.ts";
 import { useGameSwitch } from "./useGameSwitch.ts";
+import { NextGameLink } from "../playing/NothingOn.tsx";
 import "../../styles/leftoff.css";
 
 const FAILED = "That didn't save. Check the message above and try again.";
@@ -34,7 +34,7 @@ export function LeftOff({ today, act = true }: { today: string; /** False where 
         {hero ? <button type="button" className="rowlink lo-game" onClick={() => drawer.open(hero.row.gameId)}>{hero.row.title}</button> : null}
       </div>
       {loading ? <Skel h={180} r={12} /> : hero ? <LeftOffBody key={hero.playthrough.id} item={hero} today={day} act={act} /> : (
-        <EmptyState row title="Nothing on the go."><Link to="/backlog">Pick something from the backlog.</Link></EmptyState>
+        <EmptyState row title="Nothing on the go."><NextGameLink /></EmptyState>
       )}
     </section>
   );

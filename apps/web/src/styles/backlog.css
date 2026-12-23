@@ -58,6 +58,12 @@
 .plat-free { display: flex; gap: 6px; border-top: 1px solid var(--line); margin-top: 6px; padding-top: 8px; }
 .plat-free .inp { height: 30px; min-width: 0; }
 .bl-search.span2 { width: auto; }
+/* No games yet: the bar is only the title, a search and Add game. On a phone the search gets its own line. */
+@media (max-width: 760px) {
+  .bl-bare :is(.bl-filters, .wl-add) { order: 1; width: 100%; flex-basis: 100%; }
+  .bl-bare .bl-search { width: 100%; }
+  .bl-bare .bl-search .inp { height: var(--hit); font-size: 16px; }
+}
 
 /* ── Bulk-edit bar: floats at the bottom of the table and slides up when rows are selected ── */
 .bbar {

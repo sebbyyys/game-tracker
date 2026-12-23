@@ -1,0 +1,37 @@
+/* The share window: preview beside the choices, on top of them on phones. Tokens only; the card itself is drawn on a canvas. */
+dialog.mdlg:has(.sh) { max-height: calc(100dvh - 32px); }
+.sh { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: var(--s-5); align-items: start; }
+.sh-stage { position: sticky; top: 0; display: grid; place-items: center; min-height: 320px; padding: var(--s-4); border-radius: var(--r-panel); background: var(--inset); }
+.sh-img { display: block; width: auto; height: auto; max-width: 100%; max-height: max(280px, calc(100dvh - 250px)); border-radius: 6px; box-shadow: var(--shadow-pop); }
+.sh-img.skel { width: 100%; max-width: 380px; box-shadow: none; }
+.sh-msg { color: var(--text2); text-align: center; max-width: 32ch; }
+.sh-opts { display: grid; gap: var(--s-4); min-width: 0; }
+.sh-opts fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.sh-opts legend { padding: 0; margin-bottom: var(--s-2); font-size: var(--fs-ui); font-weight: 600; }
+.sh .seg-ctl.sh-seg { display: flex; margin-left: 0; width: 100%; }
+.sh .sh-seg button { flex: 1 1 auto; white-space: nowrap; }
+.sh-seg button:disabled { opacity: .45; cursor: not-allowed; }
+.sh-seg button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.sh-hint { margin-top: var(--s-2); color: var(--text2); font-size: var(--fs-sm); }
+.sh-switches { display: grid; }
+.sh .check { display: flex; min-height: 32px; min-width: 0; }
+.sh .check span { min-width: 0; overflow-wrap: anywhere; }
+.sh .check small { color: var(--text3); font-size: inherit; }
+.sh .check:has(input:disabled) { cursor: default; }
+.sh-games summary { cursor: pointer; font-size: var(--fs-ui); font-weight: 600; min-height: 32px; align-content: center; }
+.sh-games summary span { color: var(--text2); font-weight: 400; margin-left: var(--s-2); }
+.sh-games ul { list-style: none; margin: var(--s-1) 0; padding: 2px; max-height: 260px; overflow: auto; overscroll-behavior: contain; }
+.sh-note { flex-basis: 100%; color: var(--text2); font-size: var(--fs-sm); }
+.sh-status { margin-right: auto; align-self: center; color: var(--text2); font-size: var(--fs-ui); }
+dialog.mdlg:has(.sh) .df { flex-wrap: wrap; }
+
+@media (max-width: 760px) {
+  .sh { grid-template-columns: minmax(0, 1fr); gap: var(--s-4); }
+  .sh-stage { position: static; min-height: 0; padding: var(--s-3); }
+  .sh-img { max-height: 40dvh; }
+  .sh-img.skel { height: 40dvh; width: auto; }
+  .sh .check { min-height: var(--hit); }
+  .sh-games summary { min-height: var(--hit); }
+  .sh-status:empty { display: none; }
+  .sh-status { flex-basis: 100%; }
+}

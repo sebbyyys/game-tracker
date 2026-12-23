@@ -14,14 +14,14 @@ export const ago = (days: number | null | undefined): string =>
 
 /**
  * "Last played" for a Now playing row, the same wording everywhere:
- * "today" / "yesterday" / "12 days ago"; never played: "not yet, started today" / "never, started 16 Oct";
- * no start date and nothing logged: "never".
+ * "today" / "yesterday" / "12 days ago"; never played: "not yet, started today" / "not yet, started 16 Oct";
+ * no start date and nothing logged: "not yet".
  */
 export function lastPlayedText(
   row: { lastPlayedOn: string | null; daysSincePlayed: number | null; startedOn: string | null; daysActive: number | null },
   today: string,
 ): string {
   if (row.lastPlayedOn) return ago(row.daysSincePlayed);
-  if (row.startedOn) return row.daysActive === 0 ? "not yet, started today" : `never, started ${shortDate(row.startedOn, today)}`;
-  return "never";
+  if (row.startedOn) return `not yet, started ${row.daysActive === 0 ? "today" : shortDate(row.startedOn, today)}`;
+  return "not yet";
 }

@@ -12,6 +12,7 @@ A self-hosted, single-user tracker for your backlog, the games you're playing, w
 - Add game by searching IGDB, with cover art and HowLongToBeat-style lengths.
 - Platform icons, tags, and **Pick for tonight** (three suggestions for the time you have).
 - Username login with several devices, undo for every change (activity log), a yearly Wrapped page and an installable phone app (PWA).
+- Share cards: a picture of a finished game (card, ticket or poster) or of your year (cover wall or summary), made in your browser. You choose what it shows; nothing is uploaded. Open it from a finished run, from "Mark complete" or from the Wrapped page. Sharing and copying need https; downloading always works.
 
 <table>
 <tr>
@@ -36,7 +37,7 @@ docker compose up -d --build
 curl -fsS http://localhost:8080/healthz
 ```
 
-Open `http://localhost:8080` and sign in with `APP_USERNAME` (default `admin`) and your password. The first start adds a few example games; import your real data from Settings → Backup and import. Migrations run on every start.
+Open `http://localhost:8080` and sign in with `APP_USERNAME` (default `admin`) and your password. The first start adds a few example games and shows a Get started card on the dashboard, which helps you add your own games and clear the examples; you can also import from Settings → Backup and import. Migrations run on every start.
 
 ## Update
 

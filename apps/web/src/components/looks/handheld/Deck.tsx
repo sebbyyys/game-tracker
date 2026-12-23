@@ -12,6 +12,8 @@ import { agoWords } from "../../dashboard/rhythm.ts";
 import { useGameSwitch, useSwitchKeys } from "../../dashboard/useGameSwitch.ts";
 import { GameArt } from "../../GameArt.tsx";
 import { useShowProgress, type PlayingItem } from "../../playing/parts.tsx";
+import { openAddGame } from "../../editor/store.ts";
+import { useNothingToPick } from "../../playing/NothingOn.tsx";
 import { Icon, Skel } from "../../ui.tsx";
 import { useArtImages } from "../../artImages.tsx";
 import { wideKind } from "../../wrapped/mood.ts";
@@ -26,6 +28,7 @@ import { tintVar, useTint } from "./useTint.ts";
 export function Deck({ today, side, keys, hasLeftOff }: { today: string; side: ReactNode; keys: boolean; hasLeftOff: boolean }) {
   const { loading, day, hero, choices, choose } = useGameSwitch(today);
   const said = useSwitchKeys(keys ? choices : [], choose);
+  const nothingToPick = useNothingToPick();
   return (
     <div className={`hh-deck${side ? "" : " alone"}`}>
       <div className="hh-deck-main">
@@ -36,8 +39,12 @@ export function Deck({ today, side, keys, hasLeftOff }: { today: string; side: R
         ) : (
           <div className="hh-screen hh-now hh-empty">
             <div className="hh-now-body">
-              <p>Nothing is in the slot. Start a game from the backlog.</p>
-              <Link to="/backlog" className="btn primary">Open the backlog</Link>
+              <p>Nothing is in the slot. {nothingToPick ? "Add a game to fill it." : "Start a game from the backlog."}</p>
+              {nothingToPick ? (
+                <button type="button" className="btn primary" onClick={() => openAddGame({ status: "playing" })}>Add a game</button>
+              ) : (
+                <Link to="/backlog" className="btn primary">Open the backlog</Link>
+              )}
             </div>
           </div>
         )}
