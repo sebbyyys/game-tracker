@@ -147,10 +147,10 @@ export function gameTimeSource(item: PlayingItem, f: Facts): string {
 }
 
 /** The hero's compact stat row: game time, progress, last played and achievements. Ongoing games have no progress. */
-export function HeroStats({ item, f, today, showLeft }: { item: PlayingItem; f: Facts; today: string; showLeft: boolean }) {
+export function HeroStats({ item, f, today, showProgress }: { item: PlayingItem; f: Facts; today: string; showProgress: boolean }) {
   const r = item.row;
   const pct = Math.round((r.progress ?? 0) * 100);
-  const hasProgress = showLeft && r.targetMin != null && r.progress != null;
+  const hasProgress = showProgress && r.targetMin != null && r.progress != null;
   return (
     <dl className="hero-stats" aria-label={`Stats for ${r.title}`}>
       <div>

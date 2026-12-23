@@ -27,7 +27,7 @@ export const DEFAULT_SETTINGS: Settings = {
   prices: { excludedStores: [], region: "GB", shownStores: [], alertKeyshops: true, showKeyshops: true },
   details: { autoFill: true },
   steam: { playtimeSync: "ask", wishlistSync: "ask" },
-  playing: { showTimeLeft: true, pinnedGameId: null },
+  playing: { showProgress: false, pinnedGameId: null },
   goals: {},
   notify: { digestDay: 1, digestHour: 9 },
   backlog: { views: null, whatNext: { priority: 1, length: 1, waiting: 0.5, owned: 1, price: 0.5 } },
@@ -90,8 +90,10 @@ export const settingsSchema = z
       .object({ playtimeSync: z.enum(["ask", "auto", "off"]).default("ask"), wishlistSync: wishlistSyncSchema })
       .default({ playtimeSync: "ask", wishlistSync: "ask" }),
     playing: z
-      .object({ showTimeLeft: z.boolean().default(true), pinnedGameId: z.number().int().positive().nullable().default(null) })
-      .default({ showTimeLeft: true, pinnedGameId: null }),
+      // Was `showTimeLeft` (default on). A new key, so a saved `true` that was only that default does not carry over;
+      // the old one is dropped on the next read, save or restore.
+      .object({ showProgress: z.boolean().default(false), pinnedGameId: z.number().int().positive().nullable().default(null) })
+      .default({ showProgress: false, pinnedGameId: null }),
     goals: z
       .object({
         weekHours: z.number().finite().gt(0).max(168).nullable().optional(),

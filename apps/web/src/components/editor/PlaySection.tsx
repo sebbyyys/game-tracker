@@ -6,7 +6,7 @@ import { api, type Mutation } from "../../lib/api.ts";
 import { lastPlayedText, shortDate } from "../../lib/dates.ts";
 import { useSessions } from "../../lib/queries.ts";
 import { DurationCommit, Switch, TextCommit, type SaveResult } from "../playing/fields.tsx";
-import { paceText, quietNote, useShowTimeLeft, type PlayingItem } from "../playing/parts.tsx";
+import { paceText, quietNote, useShowProgress, type PlayingItem } from "../playing/parts.tsx";
 import { IconButton, Icon } from "../ui.tsx";
 import { LogTimeDialog } from "../actions/LogTimeDialog.tsx";
 import { TargetPicker } from "./controls.tsx";
@@ -76,7 +76,7 @@ function Sessions({ item, today }: { item: PlayingItem; today: string }) {
 export function PlayFields({ item, today }: { item: PlayingItem; today: string }) {
   const { row, playthrough: pt, game } = item;
   const { run } = useRunAction();
-  const showLeft = useShowTimeLeft() && !game.ongoing;
+  const showProgress = useShowProgress() && !game.ongoing;
   const [startErr, setStartErr] = useState<string | null>(null);
   const uid = useId();
   const savePt = async (patch: Record<string, unknown>, message: string): Promise<SaveResult> => ((await run(() => actions.updatePlaythrough(pt.id, patch), message)) ? null : FAILED);
@@ -85,7 +85,7 @@ export function PlayFields({ item, today }: { item: PlayingItem; today: string }
   const note = quietNote(row, game.ongoing);
 
   return (
-    <div className={`ed${showLeft ? "" : " nl"}`}>
+    <div className={`ed${showProgress ? "" : " nl"}`}>
       <div className="ed-grid">
         <div className="field ed-start">
           <label htmlFor={`${uid}-start`}>Started on</label>
@@ -110,7 +110,7 @@ export function PlayFields({ item, today }: { item: PlayingItem; today: string }
           </span>
         </div>
 
-        {showLeft ? (
+        {showProgress ? (
           <>
             <div className="field ed-t">
               <TargetPicker value={row.target} labelId={`${uid}-t`} onChange={(t) => void savePt({ target: t }, `Set the target of ${row.title} to ${t}.`)} />
@@ -150,7 +150,7 @@ export function PlayFields({ item, today }: { item: PlayingItem; today: string }
           }
         />
 
-        {showLeft ? (
+        {showProgress ? (
           <DurationCommit
             label="Time left"
             minutes={row.hoursLeftMin}
@@ -178,7 +178,7 @@ export function PlayFields({ item, today }: { item: PlayingItem; today: string }
 
         <div className="ed-full ed-hold">
           <Switch label="On hold" checked={row.onHold} onChange={(v) => void savePt({ onHold: v }, v ? `${row.title} is on hold.` : `${row.title} is back on the go.`)} />
-          <span className="hint">{showLeft ? "Games on hold sit at the bottom and are left out of the time-left total." : "Games on hold sit at the bottom of the list."}</span>
+          <span className="hint">{showProgress ? "Games on hold sit at the bottom and are left out of the time-left total." : "Games on hold sit at the bottom of the list."}</span>
         </div>
       </div>
 

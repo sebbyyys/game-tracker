@@ -8,7 +8,7 @@ import { MarkCompleteDialog } from "../actions/MarkCompleteDialog.tsx";
 import { Menu, MenuOpt } from "../Menu.tsx";
 import { GameArt, Icon, Skel } from "../ui.tsx";
 import { withSteamPlayed } from "./order.ts";
-import { Bar, Pct, quietNote, TimeLeft, useShowTimeLeft, type PlayingItem } from "./parts.tsx";
+import { Bar, Pct, quietNote, TimeLeft, useShowProgress, type PlayingItem } from "./parts.tsx";
 import "../../styles/band.css";
 import { joinMeta, PlatformLabel } from "../platforms/PlatformIcon.tsx";
 
@@ -23,7 +23,7 @@ export function BandRow({ item: raw, today, enter = false }: { item: PlayingItem
   const drawer = useGameDrawer();
   const { run } = useRunAction();
   const ongoing = item.game.ongoing;
-  const showLeft = useShowTimeLeft() && !ongoing;
+  const showProgress = useShowProgress() && !ongoing;
   const [menuOpen, setMenuOpen] = useState(false);
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
   const [completing, setCompleting] = useState(false);
@@ -33,7 +33,7 @@ export function BandRow({ item: raw, today, enter = false }: { item: PlayingItem
   const note = quietNote(r, ongoing);
   const open = () => drawer.open(r.gameId);
   return (
-    <article className={`pr br${showLeft ? "" : " noleft"}${r.onHold ? " held" : ""}`} aria-label={r.title} data-game-id={r.gameId}>
+    <article className={`pr br${showProgress ? "" : " noleft"}${r.onHold ? " held" : ""}`} aria-label={r.title} data-game-id={r.gameId}>
       <button type="button" className="pr-art" tabIndex={-1} aria-hidden="true" onClick={open}>
         <GameArt game={item.game} w={96} />
       </button>
@@ -43,11 +43,11 @@ export function BandRow({ item: raw, today, enter = false }: { item: PlayingItem
         </h3>
         <span className={`br-sub${note ? " quiet" : ""}`} title={note ?? undefined}>
           {note ? <Icon icon={AlertCircle} /> : null}
-          {showLeft ? r.target : joinMeta([r.platform ? <PlatformLabel name={r.platform} /> : null, ongoing ? "Ongoing" : null])}
+          {showProgress ? r.target : joinMeta([r.platform ? <PlatformLabel name={r.platform} /> : null, ongoing ? "Ongoing" : null])}
         </span>
       </div>
       <div className="pr-prog">
-        {showLeft ? (
+        {showProgress ? (
           <>
             <Bar title={r.title} frac={frac} pct={pct} enter={enter} head={false} />
             <span className="pct"><Pct pct={pct} /></span>
@@ -56,7 +56,7 @@ export function BandRow({ item: raw, today, enter = false }: { item: PlayingItem
           <span className="pct played"><b>{formatDuration(r.playedMin)}</b> played</span>
         )}
       </div>
-      {showLeft ? (
+      {showProgress ? (
         <div className="pr-left">
           <TimeLeft minutes={r.hoursLeftMin} />
           <span>{r.hoursLeftMin == null ? "no target" : "left"}</span>

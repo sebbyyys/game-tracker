@@ -9,6 +9,7 @@ import type { Game, Settings, TrackerData } from "../types.ts";
 
 import { isBacklog, lengthBucket, rankPicks } from "./backlog.ts";
 import { playingRow } from "./playing.ts";
+import { runLengthText, showsProgress } from "./progress.ts";
 import { isFirstRun } from "./runs.ts";
 
 export type PickMode = "any" | "continue" | "new";
@@ -63,6 +64,7 @@ export function pickForTonight(data: TrackerData, settings: Settings, today: str
   const games = new Map(data.games.map((g) => [g.id, g]));
   const tagged = (g: Game) => (wantTag === null || g.tags.some((t) => tagKey(t) === wantTag)) && (!opts.linux || runsWellOnLinux(g));
   const out: PickSuggestion[] = [];
+  const progress = showsProgress(settings);
 
   if (mode !== "new") {
     for (const pt of data.playthroughs) {
@@ -70,17 +72,18 @@ export function pickForTonight(data: TrackerData, settings: Settings, today: str
       if (!pt.active || pt.onHold || !game || game.status !== "playing" || !tagged(game)) continue;
       const row = playingRow(pt, game, settings, today, isFirstRun(pt, data.playthroughs, data.completions));
       const left = row.hoursLeftMin;
-      const fits = minutes !== null && left !== null && left <= minutes;
+      // With progress off, a game in progress is never measured against its length.
+      const fits = progress && minutes !== null && left !== null && left <= minutes;
       const reasons: string[] = [];
       let score = 55;
       if (fits) {
         score += 30;
         reasons.push(left === 0 ? "You've reached your target: wrap it up tonight" : `You could finish it tonight (${formatDuration(left)} left)`);
-      } else if (left !== null) {
+      } else if (progress && left !== null) {
         if (minutes !== null && left <= minutes * 3) score += 12;
         reasons.push(`${formatDuration(left)} to go`);
       }
-      if (row.progress !== null && row.progress >= 0.75 && !fits) {
+      if (progress && row.progress !== null && row.progress >= 0.75 && !fits) {
         score += 8;
         reasons.push(`${Math.round(row.progress * 100)}% done`);
       }
@@ -91,6 +94,11 @@ export function pickForTonight(data: TrackerData, settings: Settings, today: str
       } else if (row.daysSincePlayed !== null && row.daysSincePlayed <= 3) {
         score += 10;
         reasons.push(row.daysSincePlayed === 0 ? "You played it today" : `Played ${row.daysSincePlayed === 1 ? "yesterday" : `${row.daysSincePlayed} days ago`}`);
+      }
+      if (!progress) {
+        if (row.playedMin > 0) reasons.push(`${formatDuration(row.playedMin)} played`);
+        const length = runLengthText(pt, game);
+        if (length) reasons.push(length);
       }
       if (reasons.length === 0) reasons.push("In progress");
       out.push({ gameId: game.id, title: game.title, kind: "continue", reasons, minutesLeft: left, fitsTonight: fits, score });

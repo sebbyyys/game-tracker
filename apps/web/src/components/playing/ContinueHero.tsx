@@ -19,7 +19,7 @@ import { FactList, HeroStats, LinkIcons, useFacts } from "./facts.tsx";
  * Arrows, the keyboard (Left/Right while it has focus), a swipe or the cover strip move between games; none of that changes the pin.
  * Each slide has game time, progress, last played and achievements, the next achievements going for, and the quick actions.
  */
-export function ContinueHero({ items, today, showLeft }: { items: PlayingItem[]; today: string; showLeft: boolean }) {
+export function ContinueHero({ items, today, showProgress }: { items: PlayingItem[]; today: string; showProgress: boolean }) {
   const pinned = usePinned();
   const def = defaultPick(items, pinned);
   // The game the visitor moved to; null follows the default (the pin, or the most recent), also when the data changes.
@@ -79,7 +79,7 @@ export function ContinueHero({ items, today, showLeft }: { items: PlayingItem[];
           <IconButton icon={ChevronRight} label="Next game" onClick={() => go(idx + 1)} />
         </div>
       </div>
-      <Slide key={item.row.gameId} item={item} today={today} showLeft={showLeft} dir={dir} pinned={item.row.gameId === pinned} label={`${idx + 1} of ${n}`} />
+      <Slide key={item.row.gameId} item={item} today={today} showProgress={showProgress} dir={dir} pinned={item.row.gameId === pinned} label={`${idx + 1} of ${n}`} />
       <ul className="hero-strip" aria-label="Games on the go">
         {items.map((it, i) => (
           <li key={it.row.gameId}>
@@ -96,14 +96,14 @@ export function ContinueHero({ items, today, showLeft }: { items: PlayingItem[];
   );
 }
 
-function Slide({ item, today, showLeft, dir, pinned, label }: { item: PlayingItem; today: string; showLeft: boolean; dir: "next" | "prev" | null; pinned: boolean; label: string }) {
+function Slide({ item, today, showProgress, dir, pinned, label }: { item: PlayingItem; today: string; showProgress: boolean; dir: "next" | "prev" | null; pinned: boolean; label: string }) {
   const r = item.row;
   const drawer = useGameDrawer();
   const edit = useEditGame();
   const f = useFacts(item);
   const [completing, setCompleting] = useState(false);
   const [logging, setLogging] = useState(false);
-  const left = showLeft && !item.game.ongoing;
+  const left = showProgress && !item.game.ongoing;
   // Lamplight hangs the big art across the top of the card, with the title over its faded foot.
   const lamp = useStyle() === "lamplight";
   return (
@@ -117,7 +117,7 @@ function Slide({ item, today, showLeft, dir, pinned, label }: { item: PlayingIte
             {r.title}
           </button>
         </h2>
-        <HeroStats item={item} f={f} today={today} showLeft={left} />
+        <HeroStats item={item} f={f} today={today} showProgress={left} />
         <div className="hero-act">
           {item.game.steamAppId ? (
             <a className="btn primary" href={`steam://run/${item.game.steamAppId}`}>

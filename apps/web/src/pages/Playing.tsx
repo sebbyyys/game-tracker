@@ -10,7 +10,7 @@ import { ContinueHero } from "../components/playing/ContinueHero.tsx";
 import { CardsLayout, ListLayout, PanesLayout } from "../components/playing/PlayLayouts.tsx";
 import { PlayingBar } from "../components/playing/PlayingBar.tsx";
 import { usePlaySelect } from "../components/playing/select.tsx";
-import { type PlayingItem, useShowTimeLeft } from "../components/playing/parts.tsx";
+import { type PlayingItem, useShowProgress } from "../components/playing/parts.tsx";
 import { PickButton, PickRoute } from "../components/pick/PickRoute.tsx";
 import { KindSeg } from "../components/backlog/OngoingBits.tsx";
 import { usePinCleanup } from "../lib/pin.ts";
@@ -40,7 +40,7 @@ const PlayScreens = lazy(() => import("../components/looks/handheld/PlayScreens.
 export function PlayingPage() {
   const q = usePlaying();
   const settings = useSettings();
-  const showLeft = useShowTimeLeft();
+  const showProgress = useShowProgress();
   const { run } = useRunAction();
   const [sort, setSort] = usePlaySort();
   const [layout, setLayout] = usePlayLayout();
@@ -69,7 +69,7 @@ export function PlayingPage() {
   usePinCleanup(rows?.map((r) => r.game.id));
 
   // While loading, an invisible line of the usual length keeps the header wrapping as it will once loaded.
-  const sub = !ready ? <span aria-hidden="true" style={{ visibility: "hidden" }}>{`${Math.max(hint, 1)} games, 00h 00m left between them`}</span> : playingSummary(shown.map((r) => r.row), showLeft && shown.some((i) => !i.game.ongoing && !i.row.onHold));
+  const sub = !ready ? <span aria-hidden="true" style={{ visibility: "hidden" }}>{`${Math.max(hint, 1)} games${showProgress ? ", 00h 00m left between them" : ""}`}</span> : playingSummary(shown.map((r) => r.row), showProgress && shown.some((i) => !i.game.ongoing && !i.row.onHold));
 
   if (q.isError)
     return (
@@ -79,10 +79,11 @@ export function PlayingPage() {
       </>
     );
 
-  const setShowLeft = (v: boolean) =>
-    void run(() => api<Mutation<Settings>>("/api/settings", { method: "PUT", json: { playing: { showTimeLeft: v } } }), v ? "Time left is showing again." : "Time left is hidden.");
+  // Only offered while progress is on; once off, it is switched back on in Settings.
+  const setShowProgress = (v: boolean) =>
+    void run(() => api<Mutation<Settings>>("/api/settings", { method: "PUT", json: { playing: { showProgress: v } } }), v ? "Progress is showing again." : "Progress is hidden. Turn it back on in Settings.");
 
-  const props = { active, held, today, openId, setOpen, showLeft, enter: first, select: sel.select };
+  const props = { active, held, today, openId, setOpen, showProgress, enter: first, select: sel.select };
   const picked = sorted.filter((i) => sel.ids.has(i.row.gameId)).map((i) => i.row.gameId);
   const some = !!rows && rows.length > 0;
   const toggleSelect = () => {
@@ -112,7 +113,7 @@ export function PlayingPage() {
       {sel.select.on ? "Done selecting" : "Select"}
     </button>
   );
-  const timeLeft = <Switch label="Show time left" checked={showLeft} onChange={setShowLeft} />;
+  const timeLeft = showProgress ? <Switch label="Show time left" checked onChange={setShowProgress} /> : null;
   return (
     <>
       <PageHead title="Now playing" sub={sub}>
@@ -202,7 +203,7 @@ export function PlayingPage() {
         </div>
       ) : (
         <>
-          {!screens && active.length > 1 ? <ContinueHero items={active} today={today} showLeft={showLeft} /> : null}
+          {!screens && active.length > 1 ? <ContinueHero items={active} today={today} showProgress={showProgress} /> : null}
           {screens ? (
             <Suspense fallback={<Skel h={360} r={18} />}>
               <PlayScreens {...props} />

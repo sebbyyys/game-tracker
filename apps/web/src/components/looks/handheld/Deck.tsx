@@ -11,7 +11,7 @@ import { steamSynced } from "../../dashboard/leftOff.ts";
 import { agoWords } from "../../dashboard/rhythm.ts";
 import { useGameSwitch, useSwitchKeys } from "../../dashboard/useGameSwitch.ts";
 import { GameArt } from "../../GameArt.tsx";
-import { useShowTimeLeft, type PlayingItem } from "../../playing/parts.tsx";
+import { useShowProgress, type PlayingItem } from "../../playing/parts.tsx";
 import { Icon, Skel } from "../../ui.tsx";
 import { useArtImages } from "../../artImages.tsx";
 import { wideKind } from "../../wrapped/mood.ts";
@@ -57,8 +57,8 @@ export function Deck({ today, side, keys, hasLeftOff }: { today: string; side: R
 
 function Slot({ item: { row: r, game: g }, n, pressed, onChoose }: { item: PlayingItem; n: number; pressed: boolean; onChoose: (id: number) => void }) {
   const tint = useTint(g);
-  const showLeft = useShowTimeLeft();
-  const foot = g.ongoing ? "Ongoing" : showLeft && r.hoursLeftMin != null ? `${formatDuration(r.hoursLeftMin)} left` : `${formatDuration(r.playedMin)} played`;
+  const showProgress = useShowProgress();
+  const foot = g.ongoing ? "Ongoing" : showProgress && r.hoursLeftMin != null ? `${formatDuration(r.hoursLeftMin)} left` : `${formatDuration(r.playedMin)} played`;
   return (
     <button type="button" className="hh-cart hh-slot" style={tintVar(tint)} data-game-id={r.gameId} title={r.title} aria-pressed={pressed} aria-keyshortcuts={String(n)} onClick={() => onChoose(r.gameId)}>
       <span className="hh-grip" aria-hidden="true" />
@@ -80,7 +80,7 @@ function Screen({ item, today, logHere }: { item: PlayingItem; today: string; lo
   const tint = useTint(g);
   const settings = useSettings().data;
   const sources = useEnrichSources();
-  const showLeft = useShowTimeLeft();
+  const showProgress = useShowProgress();
   const [logging, setLogging] = useState(false);
   const art = useArtImages(g, pickArt(g, "wide", { kind: wideKind(g) }), { className: "hh-screen-art", lazy: false });
   const pct = !g.ongoing && r.targetMin ? Math.round((r.playedMin / r.targetMin) * 100) : null;
@@ -96,7 +96,7 @@ function Screen({ item, today, logHere }: { item: PlayingItem; today: string; lo
         <p className="hh-sub">{where ? `${where}. ` : ""}{last}</p>
         <dl className="hh-readouts">
           <div><dt>Played</dt><dd><Roll value={formatDuration(r.playedMin)} /></dd></div>
-          {showLeft && pct !== null && r.hoursLeftMin != null ? <div><dt>Left</dt><dd><Roll value={formatDuration(r.hoursLeftMin)} /></dd></div> : null}
+          {showProgress && pct !== null && r.hoursLeftMin != null ? <div><dt>Left</dt><dd><Roll value={formatDuration(r.hoursLeftMin)} /></dd></div> : null}
           {pct !== null ? <div><dt>{OF_WORDS[r.target ?? "Main"]}</dt><dd><Roll value={`${pct}%`} /></dd></div> : null}
         </dl>
         {pct !== null ? (

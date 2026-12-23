@@ -1,4 +1,4 @@
-import { formatDuration, pluralize } from "@gt/core";
+import { formatDuration, pluralize, showsProgress } from "@gt/core";
 import type { PlayingRow } from "@gt/core";
 import { useSettings } from "../../lib/queries.ts";
 import type { Playthrough, ViewGame } from "../../lib/types.ts";
@@ -40,9 +40,12 @@ export function quietNote(r: PlayingRow, ongoing = false): string | null {
 /** Ongoing games (Overwatch and the like) have no end: no target, time left, progress or estimated finish. */
 export const isOngoing = (i: PlayingItem) => i.game.ongoing;
 
-/** Whether time-left numbers show (Settings, or the switch on Now playing). On until settings have loaded. */
-export function useShowTimeLeft(): boolean {
-  return useSettings().data?.playing?.showTimeLeft ?? true;
+/**
+ * "Progress towards game length" (Settings): % done, time left, progress bars and estimated finishes. The one place
+ * the web app decides it. Off until settings have loaded, so nothing flashes up and then goes.
+ */
+export function useShowProgress(): boolean {
+  return showsProgress(useSettings().data);
 }
 
 /** The big "time left" number: rolls to the new value when a session is added. */

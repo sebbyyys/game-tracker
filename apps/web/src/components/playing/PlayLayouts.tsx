@@ -17,7 +17,7 @@ export interface LayoutProps {
   /** The playthrough id in `?open=`, or null. */
   openId: number | null;
   setOpen: (id: number | null) => void;
-  showLeft: boolean;
+  showProgress: boolean;
   enter: boolean;
   /** Select mode (for the bulk bar); absent or off means a click opens the editor. */
   select?: PlaySelect;
@@ -47,7 +47,7 @@ function ListRow({ item, props, focusMe, clearFocus }: { item: PlayingItem; prop
   const open = props.openId === id && !sel;
   const head = useRef<HTMLButtonElement>(null);
   const f = useFacts(item);
-  const showLeft = props.showLeft && !item.game.ongoing;
+  const showProgress = props.showProgress && !item.game.ongoing;
   useEffect(() => {
     if (focusMe) {
       head.current?.focus();
@@ -58,7 +58,7 @@ function ListRow({ item, props, focusMe, clearFocus }: { item: PlayingItem; prop
     <article className={`pl-item${open ? " open" : ""}${r.onHold ? " held" : ""}${picked ? " picked" : ""}`} aria-label={r.title} data-pt={id} data-game-id={r.gameId}>
       {sel ? <SelMark picked={picked} /> : null}
       <div className="pl-row">
-        <button ref={head} type="button" className={`pl-head${showLeft ? "" : " nl"}`} aria-expanded={sel ? undefined : open} aria-pressed={sel ? picked : undefined} aria-controls={sel ? undefined : `pl-ed-${id}`} onClick={() => (sel ? sel.toggle(r.gameId) : props.setOpen(open ? null : id))}>
+        <button ref={head} type="button" className={`pl-head${showProgress ? "" : " nl"}`} aria-expanded={sel ? undefined : open} aria-pressed={sel ? picked : undefined} aria-controls={sel ? undefined : `pl-ed-${id}`} onClick={() => (sel ? sel.toggle(r.gameId) : props.setOpen(open ? null : id))}>
           <GameArt game={item.game} w={96} />
           <span className="pl-main">
             <span className="pl-title">
@@ -66,15 +66,15 @@ function ListRow({ item, props, focusMe, clearFocus }: { item: PlayingItem; prop
               {item.game.ongoing ? <OngoingTag /> : null}
               {r.onHold ? <HoldTag /> : null}
             </span>
-            <span className="pl-meta">{joinMeta([genreYear(f), metaLine(r, props.today, showLeft)])}</span>
-            {showLeft ? <Bar title={r.title} frac={r.progress ?? 0} pct={pct(item)} enter={props.enter} plain /> : null}
+            <span className="pl-meta">{joinMeta([genreYear(f), metaLine(r, props.today, showProgress)])}</span>
+            {showProgress ? <Bar title={r.title} frac={r.progress ?? 0} pct={pct(item)} enter={props.enter} plain /> : null}
             <span className="pl-line">
-              {showLeft ? ofLine(r) : `${ofLine(r, false)}, last played ${lastPlayedText(r, props.today)}`}
+              {showProgress ? ofLine(r) : `${ofLine(r, false)}, last played ${lastPlayedText(r, props.today)}`}
               <Note item={item} />
             </span>
           </span>
-          <RowFacts f={f} row={r} lastPlayed={showLeft} />
-          {showLeft ? (
+          <RowFacts f={f} row={r} lastPlayed={showProgress} />
+          {showProgress ? (
             <span className="pl-left">
               <TimeLeft minutes={r.hoursLeftMin} />
               <span>{r.hoursLeftMin == null ? "no target time" : "left"}</span>
@@ -157,7 +157,7 @@ export function PanesLayout(props: LayoutProps) {
     const choosing = props.select?.on ? props.select : null;
     const picked = !!choosing?.has(r.gameId);
     const on = !choosing && sel.row.playthroughId === r.playthroughId;
-    const showLeft = props.showLeft && !i.game.ongoing;
+    const showProgress = props.showProgress && !i.game.ongoing;
     return (
       <button key={r.playthroughId} type="button" className={`pp-item${on ? " on" : ""}${r.onHold ? " held" : ""}${picked ? " picked" : ""}`} data-pt={r.playthroughId} data-game-id={r.gameId} aria-current={on ? "true" : undefined} aria-pressed={choosing ? picked : undefined} onClick={() => (choosing ? choosing.toggle(r.gameId) : props.setOpen(r.playthroughId))}>
         {choosing ? <SelMark picked={picked} /> : null}
@@ -166,16 +166,16 @@ export function PanesLayout(props: LayoutProps) {
           {i.game.ongoing ? <OngoingTag /> : null}
           {r.onHold ? <HoldTag /> : null}
         </span>
-        {showLeft ? <Bar title={r.title} frac={r.progress ?? 0} pct={pct(i)} enter={props.enter} plain head={false} /> : null}
+        {showProgress ? <Bar title={r.title} frac={r.progress ?? 0} pct={pct(i)} enter={props.enter} plain head={false} /> : null}
         <span className="pp-line">
-          <span>{!showLeft ? `${shortHours(r.playedMin)} played` : r.targetMin == null ? ofLine(r) : `${shortHours(r.playedMin)} / ${shortHours(r.targetMin)}`}</span>
+          <span>{!showProgress ? `${shortHours(r.playedMin)} played` : r.targetMin == null ? ofLine(r) : `${shortHours(r.playedMin)} / ${shortHours(r.targetMin)}`}</span>
         </span>
       </button>
     );
   };
   const r = sel.row;
   const sf = useFacts(sel);
-  const selLeft = props.showLeft && !sel.game.ongoing;
+  const selLeft = props.showProgress && !sel.game.ongoing;
   return (
     <div ref={root} className="pp" data-open={picked && !props.select?.on ? "yes" : "no"} data-selecting={props.select?.on ? "" : undefined} onKeyDown={key}>
       <nav className="pp-list" aria-label="Games on the go">
@@ -222,7 +222,7 @@ function Card({ item, props, open }: { item: PlayingItem; props: LayoutProps; op
   const r = item.row;
   const id = r.playthroughId;
   const f = useFacts(item);
-  const showLeft = props.showLeft && !item.game.ongoing;
+  const showProgress = props.showProgress && !item.game.ongoing;
   const choosing = props.select?.on ? props.select : null;
   const picked = !!choosing?.has(r.gameId);
   const [phase, setPhase] = useState<Phase>(open ? "back" : "front");
@@ -270,10 +270,10 @@ function Card({ item, props, open }: { item: PlayingItem; props: LayoutProps; op
               {item.game.ongoing ? <OngoingTag /> : null}
               {r.onHold ? <HoldTag /> : null}
             </span>
-            {showLeft ? <Bar title={r.title} frac={r.progress ?? 0} pct={pct(item)} enter={props.enter} plain /> : null}
+            {showProgress ? <Bar title={r.title} frac={r.progress ?? 0} pct={pct(item)} enter={props.enter} plain /> : null}
             <span className="pc-sub">{joinMeta([genreYear(f), r.platform ? <PlatformLabel name={r.platform} /> : null]) ?? "\u00a0"}</span>
             <span className="pc-line">
-              {showLeft ? (
+              {showProgress ? (
                 r.hoursLeftMin == null ? (
                   "No target time"
                 ) : (

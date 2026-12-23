@@ -13,7 +13,7 @@ import { GameSwitch, type SwitchView } from "../../dashboard/GameSwitch.tsx";
 import { steamSynced } from "../../dashboard/leftOff.ts";
 import { agoWords, lastWeek } from "../../dashboard/rhythm.ts";
 import { useGameSwitch } from "../../dashboard/useGameSwitch.ts";
-import { isOngoing, useShowTimeLeft, type PlayingItem } from "../../playing/parts.tsx";
+import { isOngoing, useShowProgress, type PlayingItem } from "../../playing/parts.tsx";
 import { PlatformLabel } from "../../platforms/PlatformIcon.tsx";
 import { EmptyState, GameArt, Icon, Skel } from "../../ui.tsx";
 import { relativeTime } from "../../wishlist/price.ts";
@@ -51,7 +51,7 @@ function Card({ item, today }: { item: PlayingItem; today: string }) {
   const mine = useSessions({ gameId: r.gameId });
   const settings = useSettings().data;
   const sources = useEnrichSources();
-  const showLeft = useShowTimeLeft();
+  const showProgress = useShowProgress();
   const pinned = usePinned() === r.gameId;
   const [logging, setLogging] = useState(false);
   const [glow, setGlow] = useState<string | null>(null);
@@ -65,7 +65,7 @@ function Card({ item, today }: { item: PlayingItem; today: string }) {
   const run = useMemo(() => (detail.data ? buildRuns(detail.data.game, detail.data.playthroughs, detail.data.completions).find((x) => x.playthroughId === pt.id) : undefined), [detail.data, pt.id]);
   const target = detail.data ? targetMinutes(pt, detail.data.game) : r.targetMin;
   const ongoing = isOngoing(item);
-  const pct = showLeft && !ongoing && target && target > 0 ? Math.round((r.playedMin / target) * 100) : null;
+  const pct = showProgress && !ongoing && target && target > 0 ? Math.round((r.playedMin / target) * 100) : null;
   const marks = pct === null || !target ? [] : ([
     ["Main", pt.hltbMainMin ?? g.hltbMainMin],
     ["Extra", pt.hltbExtraMin ?? detail.data?.game.hltbExtraMin ?? null],
@@ -109,7 +109,7 @@ function Card({ item, today }: { item: PlayingItem; today: string }) {
           {pct !== null && r.hoursLeftMin != null ? (
             <div><dt>Left</dt><dd className="num">{formatDuration(r.hoursLeftMin)}</dd><small>{TARGET_WORD[pt.target] ?? pt.target}</small></div>
           ) : (
-            <div><dt>Target</dt><dd>{ongoing ? "Ongoing" : r.target}</dd><small>{ongoing ? "no end" : showLeft ? "no length known" : "time left is off"}</small></div>
+            <div><dt>Target</dt><dd>{ongoing ? "Ongoing" : r.target}</dd><small>{ongoing ? "no end" : showProgress ? "no length known" : "time left is off"}</small></div>
           )}
           <div><dt>Last 7 days</dt><dd className="num">{week.count ? formatDuration(week.minutes) : "None"}</dd>{week.count ? <small>{pluralize(week.count, "day")}</small> : null}</div>
           {ach.length ? <div><dt>Achievements</dt><dd className="num">{unlocked} / {ach.length}</dd><small>{Math.round((unlocked / ach.length) * 100)}% unlocked</small></div> : null}
@@ -146,11 +146,11 @@ function Card({ item, today }: { item: PlayingItem; today: string }) {
 
 /** Small covers for the games on the go. GameSwitch owns the number keys. */
 function Switcher({ hero, choices, choose }: SwitchView) {
-  const showLeft = useShowTimeLeft();
+  const showProgress = useShowProgress();
   return (
     <div className="mh-sw" role="group" aria-label="Choose the game on the dashboard">
       {choices.map((c, n) => {
-        const left = showLeft && !isOngoing(c) && c.row.hoursLeftMin != null;
+        const left = showProgress && !isOngoing(c) && c.row.hoursLeftMin != null;
         return (
           <button key={c.row.gameId} type="button" data-game-id={c.row.gameId} title={c.row.title} aria-pressed={c.row.gameId === hero?.row.gameId} aria-keyshortcuts={String(n + 1)} onClick={() => choose(c.row.gameId)}>
             <GameArt game={c.game} />
@@ -169,11 +169,11 @@ function Switcher({ hero, choices, choose }: SwitchView) {
 function SummaryLine({ today }: { today: string }) {
   const stats = useStats().data;
   const playing = usePlaying().data;
-  const showLeft = useShowTimeLeft();
+  const showProgress = useShowProgress();
   const drawer = useGameDrawer();
   if (!stats || !playing) return <p className="mh-say" aria-hidden="true">&nbsp;</p>;
   const rows = playing.rows as PlayingItem[];
-  const near = showLeft
+  const near = showProgress
     ? rows.filter((i) => !i.row.onHold && !isOngoing(i) && (i.row.hoursLeftMin ?? 0) > 0).sort((a, b) => a.row.hoursLeftMin! - b.row.hoursLeftMin!)[0]
     : undefined;
   const t = stats.tiles;
