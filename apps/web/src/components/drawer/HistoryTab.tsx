@@ -1,5 +1,5 @@
 import { Pencil, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { formatDuration, SOURCE_LABEL } from "@gt/core";
 import { api, type Mutation } from "../../lib/api.ts";
 import { useRunAction } from "../../lib/actions.ts";
@@ -8,8 +8,57 @@ import { LogTimeDialog } from "../actions/LogTimeDialog.tsx";
 import { EmptyState, Icon } from "../ui.tsx";
 import "../../styles/log-time.css";
 import { niceDate, type DrawerData } from "./shared.tsx";
+import { TimelineView } from "./TimelineView.tsx";
 
-export function HistoryTab({ d }: { d: DrawerData }) {
+type View = "timeline" | "playtime";
+const VIEWS: [View, string][] = [
+  ["timeline", "Timeline"],
+  ["playtime", "Play time"],
+];
+const VIEW_KEY = "gt.history.view";
+
+function savedView(): View {
+  try {
+    return localStorage.getItem(VIEW_KEY) === "playtime" ? "playtime" : "timeline";
+  } catch {
+    return "timeline";
+  }
+}
+
+/**
+ * The timeline, or the play time of each playthrough with editing. The switch is remembered.
+ * `playTime`: "All play history" was picked on Overview, so this visit starts on Play time (then `onPlayTimeOpened`).
+ */
+export function HistoryTab({ d, playTime = false, onPlayTimeOpened }: { d: DrawerData; playTime?: boolean; onPlayTimeOpened?: () => void }) {
+  const [view, setView] = useState<View>(() => (playTime ? "playtime" : savedView()));
+  useEffect(() => {
+    if (!playTime) return;
+    setView("playtime");
+    onPlayTimeOpened?.();
+  }, [playTime, onPlayTimeOpened]);
+  const pick = (next: View) => {
+    setView(next);
+    try {
+      localStorage.setItem(VIEW_KEY, next);
+    } catch {
+      // Private mode: the choice lasts while the tab is open.
+    }
+  };
+  return (
+    <div className="dw-sec">
+      <div className="seg-ctl lg gtl-switch" role="group" aria-label="Play history view">
+        {VIEWS.map(([id, label]) => (
+          <button key={id} type="button" aria-pressed={view === id} onClick={() => pick(id)}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {view === "timeline" ? <TimelineView d={d} /> : <PlayTime d={d} />}
+    </div>
+  );
+}
+
+function PlayTime({ d }: { d: DrawerData }) {
   const list = [...d.detail.playthroughs].sort((a, b) => Number(b.active) - Number(a.active) || (b.startedOn ?? "").localeCompare(a.startedOn ?? "") || b.id - a.id);
   if (!list.length) return <EmptyState title="No playthroughs yet">When you start playing {d.game.title}, each playthrough and its sessions are listed here.</EmptyState>;
   return (

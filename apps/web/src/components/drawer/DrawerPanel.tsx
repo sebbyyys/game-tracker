@@ -33,11 +33,12 @@ import { AgainIcon, CompletedIcon, DropIcon, PauseIcon, StartIcon, TimeIcon } fr
 
 type TabProps = { d: DrawerData };
 type RunsProps = TabProps & { addNote: boolean; onNoteOpened: () => void };
+type HistoryProps = TabProps & { playTime: boolean; onPlayTimeOpened: () => void };
 // Everything but Overview loads on demand, so opening a game only pays for the tab you look at.
 const loaders = {
   edit: () => import("../editor/GameEditor.tsx").then((m) => ({ default: m.GameEditor as ComponentType<EditProps> })),
   runs: () => import("./RunsTab.tsx").then((m) => ({ default: m.RunsTab as ComponentType<RunsProps> })),
-  history: () => import("./HistoryTab.tsx").then((m) => ({ default: m.HistoryTab as ComponentType<TabProps> })),
+  history: () => import("./HistoryTab.tsx").then((m) => ({ default: m.HistoryTab as ComponentType<HistoryProps> })),
   calendar: () => import("../calendar/GameCalendar.tsx").then((m) => ({ default: m.GameCalendar as ComponentType<TabProps> })),
   achievements: () => import("./AchievementsTab.tsx").then((m) => ({ default: m.AchievementsTab as ComponentType<TabProps> })),
 };
@@ -75,10 +76,19 @@ export default function DrawerPanel({ gameId, onClose, titleId, mid }: { gameId:
     setTab("runs");
   };
 
+  // Overview's "All play history" opens the Play history tab on Play time, once, whichever view is remembered.
+  const [playTimeAsked, setPlayTimeAsked] = useState(false);
+  const playTimeOpened = useCallback(() => setPlayTimeAsked(false), []);
+  const openTab = (to: "history" | "achievements") => {
+    if (to === "history") setPlayTimeAsked(true);
+    setTab(to);
+  };
+
   // Reset to Overview when another game is opened.
   useEffect(() => {
     setTab("overview");
     setNoteAsked(false);
+    setPlayTimeAsked(false);
   }, [gameId]);
 
   // An "Edit" button elsewhere (Now playing, the editor links) asks for the Edit tab at a section.
@@ -167,8 +177,8 @@ export default function DrawerPanel({ gameId, onClose, titleId, mid }: { gameId:
   const hasArt = g.artKinds.length > 0;
   // Under the hero; on phones it is a bar at the foot of the sheet, in thumb reach.
   const actionRow = <Actions d={data} onClose={onClose} onEdit={editSection} />;
-  // Overview, Edit and Runs take more than the data, so they are written out below.
-  const Tab = tab === "overview" || tab === "edit" || tab === "runs" ? null : LazyTabs[tab];
+  // Overview, Edit, Runs and Play history take more than the data, so they are written out below.
+  const Tab = tab === "overview" || tab === "edit" || tab === "runs" || tab === "history" ? null : LazyTabs[tab];
   return (
     <ArtScope game={g}>
       <div className="dw-scroll">
@@ -222,12 +232,16 @@ export default function DrawerPanel({ gameId, onClose, titleId, mid }: { gameId:
               <Suspense fallback={<Skeleton rows={5} height={40} />}>
                 <LazyTabs.runs d={data} addNote={noteAsked} onNoteOpened={noteOpened} />
               </Suspense>
+            ) : tab === "history" ? (
+              <Suspense fallback={<Skeleton rows={5} height={40} />}>
+                <LazyTabs.history d={data} playTime={playTimeAsked} onPlayTimeOpened={playTimeOpened} />
+              </Suspense>
             ) : Tab ? (
               <Suspense fallback={<Skeleton rows={5} height={40} />}>
                 <Tab d={data} />
               </Suspense>
             ) : (
-              <OverviewTab d={data} mid={mid} onTab={setTab} onAddNote={addNote} />
+              <OverviewTab d={data} mid={mid} onTab={openTab} onAddNote={addNote} />
             )}
           </div>
         </div>
