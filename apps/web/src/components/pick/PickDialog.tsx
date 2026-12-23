@@ -252,7 +252,7 @@ function PickCard({ s, art, onOpen, onStart, onLog }: { s: PickSuggestion; art: 
         <ul className="pk-reasons">
           {s.reasons.map((r) => <li key={r}>{r}</li>)}
         </ul>
-        {/* The reasons already state the time left (in progress) or that it fits tonight; add the length otherwise. */}
+        {/* The reasons for a game in progress already state the time left (or, with progress off, the length); add it for new ones. */}
         {isNew && !s.fitsTonight ? (
           <p className="pk-left">{s.minutesLeft != null ? `About ${formatDuration(s.minutesLeft)} for the main story` : "No time estimate yet"}</p>
         ) : null}

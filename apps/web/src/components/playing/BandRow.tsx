@@ -15,7 +15,7 @@ import { joinMeta, PlatformLabel } from "../platforms/PlatformIcon.tsx";
 
 /**
  * One game on the go in the dashboard's Now playing band: a single slim row with small art, title and target,
- * a thin progress bar and time left. Time comes from Steam.
+ * the time played and, with progress towards game length on, a thin progress bar and time left. Time comes from Steam.
  * The Now playing page has its own layouts (PlayList, PlayPanes, PlayCards).
  */
 export function BandRow({ item: raw, today, enter = false }: { item: PlayingItem; today: string; enter?: boolean }) {
