@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo, useState } from "react";
 import { ActivityFilters, hasFilter } from "../components/activity/ActivityFilters.tsx";
 import { ActivityList } from "../components/activity/ActivityList.tsx";
-import { SearchX } from "lucide-react";
+import { NoMatches } from "../components/NoMatches.tsx";
 import { Button, EmptyState, ErrorState, PageHead, Panel, Skeleton } from "../components/ui.tsx";
 import { api } from "../lib/api.ts";
 import { undoActivity, useActivityFiltered } from "../lib/queries.ts";
@@ -69,9 +69,7 @@ export function ActivityPage() {
           <Skeleton rows={8} height={44} gap={4} />
         ) : items.length === 0 ? (
           hasFilter(filter) ? (
-            <EmptyState icon={SearchX} title="Nothing matches these filters" action={<Button size="sm" onClick={() => setFilter({})}>Clear filters</Button>}>
-              Try a wider date range or a different search.
-            </EmptyState>
+            <NoMatches onClear={() => setFilter({})} />
           ) : (
             <EmptyState icon={ActivityIcon} title="No activity yet">Changes you make, and changes from the API and imports, show up here.</EmptyState>
           )

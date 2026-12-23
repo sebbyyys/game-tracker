@@ -9,12 +9,13 @@ import { SyncLine } from "../components/achievements/sync.tsx";
 import { AchievementList, type AchGroup } from "../components/achievements/AchievementList.tsx";
 import { AchFilterBar } from "../components/achievements/AchFilters.tsx";
 import { AchGrid, AchTimeline, type ItemHandlers } from "../components/achievements/AchViews.tsx";
-import { DEFAULT_FILTERS, FILTERS_KEY, ORDER_KEY, SORT_KEY, VIEW_KEY, type AchView, moveInOrder, rankOrder, readFilters, readOrder, readSort, readView, useStored, type AchFilters, type StatusFilter } from "../components/achievements/achViews.ts";
+import { DEFAULT_FILTERS, FILTERS_KEY, ORDER_KEY, SORT_KEY, VIEW_KEY, achChoiceCounts, matchesAch, type AchView, moveInOrder, rankOrder, readFilters, readOrder, readSort, readView, useStored, type AchFilters } from "../components/achievements/achViews.ts";
 import { useOpenGroups } from "../components/achievements/useOpenGroups.ts";
 import { OneGame, usePickGames } from "../components/achievements/OneGame.tsx";
 import { saveLastGame } from "../components/achievements/achOne.ts";
 import { usePinned } from "../lib/pin.ts";
 import { HuntingView } from "../components/achievements/HuntingView.tsx";
+import { NoMatches } from "../components/NoMatches.tsx";
 import { huntGroups } from "../components/achievements/targets.ts";
 import { DeleteBar } from "../components/backlog/DeleteSelected.tsx";
 import { Menu, MenuOpt } from "../components/Menu.tsx";
@@ -142,20 +143,15 @@ function AllGames({ tabs }: { tabs: React.ReactNode }) {
   const view: AchView = viewPick ?? (all.some((a) => a.target) ? "hunting" : "game");
   // Only rows that still exist count (a delete or an undo elsewhere can change the list under the selection).
   const picked = useMemo(() => all.filter((a) => selected.has(a.id)).map((a) => ({ id: a.id, title: a.name })), [all, selected]);
-  const counts = useMemo<Record<StatusFilter, number>>(() => ({ all: all.length, unlocked: all.filter((a) => a.status === "Unlocked").length, locked: all.filter((a) => a.status !== "Unlocked").length }), [all]);
-
   const filtered = useMemo(() => {
     const needle = q.trim().toLowerCase();
-    const only = filters.games.length ? new Set(filters.games) : null;
-    return all.filter((a) => {
-      if (filters.status === "unlocked" && a.status !== "Unlocked") return false;
-      if (filters.status === "locked" && a.status === "Unlocked") return false;
-      if (filters.type !== "all" && a.type !== filters.type) return false;
-      if (filters.rare && !isRare(a)) return false;
-      if (only && !only.has(a.gameId)) return false;
-      return !needle || `${a.name} ${a.description ?? ""} ${title(a.gameId)}`.toLowerCase().includes(needle);
-    });
+    return all.filter((a) => matchesAch(a, filters, needle, title));
   }, [all, filters, q, title]);
+  // Each view lists different things (targets, unlocked ones or all of them), so the choices count what this one would show.
+  const counts = useMemo(() => {
+    const pool = view === "hunting" ? all.filter((a) => a.target) : view === "timeline" ? all.filter((a) => a.status === "Unlocked") : all;
+    return achChoiceCounts(pool, filters, q.trim().toLowerCase(), title);
+  }, [all, view, filters, q, title]);
 
   const allIds = useMemo(() => [...new Set(all.map((a) => a.gameId))], [all]);
   const fullOrder = useMemo(() => rankOrder(allIds, order, title), [allIds, order, title]);
@@ -265,12 +261,14 @@ function AllGames({ tabs }: { tabs: React.ReactNode }) {
           </div>
           <div className="sr-only" role="status" aria-live="polite">{announce}</div>
           {view === "hunting" ? (
-            <HuntingView groups={hunt} game={artGame} today={today()} onOpenGame={openGame} />
+            <HuntingView groups={hunt} game={artGame} today={today()} onOpenGame={openGame} noMatches={all.some((a) => a.target) ? <NoMatches onClear={clearFilters} /> : undefined} />
+          ) : view === "timeline" && !all.some((a) => a.status === "Unlocked") ? (
+            <Panel>
+              <EmptyState row title="Nothing unlocked yet">The timeline shows unlocked achievements.</EmptyState>
+            </Panel>
           ) : (view === "timeline" ? filtered.every((a) => a.status !== "Unlocked") : groups.length === 0) ? (
             <Panel>
-              <EmptyState row title="Nothing matches">
-                {view === "timeline" && filtered.length > 0 ? "The timeline shows unlocked achievements. Try another filter." : "Try another filter or search."}
-              </EmptyState>
+              <NoMatches onClear={clearFilters}>{view === "timeline" && filtered.length > 0 ? "The timeline shows unlocked achievements." : null}</NoMatches>
             </Panel>
           ) : view === "grid" ? (
             <AchGrid items={flat} h={handlers} />

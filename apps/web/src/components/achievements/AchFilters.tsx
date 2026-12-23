@@ -2,7 +2,7 @@ import { Crosshair, History, LayoutGrid, LayoutList, Search, X } from "lucide-re
 import { Select } from "../Select.tsx";
 import { Button, Icon } from "../ui.tsx";
 import "../../styles/views.css";
-import type { AchFilters, AchSort, AchView, StatusFilter, TypeFilter } from "./achViews.ts";
+import type { AchChoiceCounts, AchFilters, AchSort, AchView, StatusFilter, TypeFilter } from "./achViews.ts";
 
 const VIEWS: [AchView, string, typeof LayoutList][] = [
   ["game", "By game", LayoutList],
@@ -51,7 +51,7 @@ export function AchFilterBar({
 }: {
   filters: AchFilters;
   onChange: (f: AchFilters) => void;
-  counts: Record<StatusFilter, number>;
+  counts: AchChoiceCounts;
   q: string;
   onQ: (q: string) => void;
   /** Games that have achievements (the ones you can filter by). */
@@ -77,21 +77,21 @@ export function AchFilterBar({
       <div className="ach-bar-row" role="search">
         <div className="seg-ctl lg ach-seg" role="group" aria-label="Show achievements">
           {STATUSES.map(([k, label]) => (
-            <button key={k} type="button" aria-pressed={filters.status === k} onClick={() => set({ status: k })}>
-              {label} <span className="num muted">{counts[k]}</span>
+            <button key={k} type="button" className={counts.status[k] === 0 ? "is-zero" : undefined} aria-pressed={filters.status === k} onClick={() => set({ status: k })}>
+              {label} <span className="num muted">{counts.status[k]}</span>
             </button>
           ))}
         </div>
         <AchViewSwitch value={view} onChange={onView} />
         <label className="ach-q">
           <Search aria-hidden="true" className="i" />
-          <input type="search" className="inp" aria-label="Search achievements" placeholder="Search achievements" value={q} onChange={(e) => onQ(e.target.value)} />
+          <input type="search" className="inp" aria-label="Search achievements" placeholder="Search achievements" value={q} onChange={(e) => onQ(e.target.value)} data-filter-search />
         </label>
       </div>
       <div className="ach-filters">
-        <Select className="sm ach-fsel" fit="min" aria-label="Filter by game" value="" onChange={(v) => v && set({ games: [...filters.games, Number(v)] })} options={[{ value: "", label: filters.games.length ? "Add a game" : "Any game" }, ...left.map((g) => ({ value: String(g.id), label: g.title }))]} />
-        <Select className="sm ach-fsel" aria-label="Filter by type" value={filters.type} onChange={(v) => set({ type: v as TypeFilter })} options={[{ value: "all", label: "Any type" }, { value: "Base", label: "Base game" }, { value: "DLC", label: "DLC" }]} />
-        <Select className="sm ach-fsel" fit="min" aria-label="Filter by rarity" value={filters.rare ? "rare" : "all"} onChange={(v) => set({ rare: v === "rare" })} options={[{ value: "all", label: "Any rarity" }, { value: "rare", label: "Rare (under 5%)" }]} />
+        <Select className="sm ach-fsel" fit="min" aria-label="Filter by game" value="" onChange={(v) => v && set({ games: [...filters.games, Number(v)] })} options={[filters.games.length ? { value: "", label: "Add a game" } : { value: "", label: "Any game", count: counts.anyGame }, ...left.map((g) => ({ value: String(g.id), label: g.title, count: counts.games.get(g.id) ?? 0 }))]} />
+        <Select className="sm ach-fsel" aria-label="Filter by type" value={filters.type} onChange={(v) => set({ type: v as TypeFilter })} options={[{ value: "all", label: "Any type", count: counts.type.all }, { value: "Base", label: "Base game", count: counts.type.Base }, { value: "DLC", label: "DLC", count: counts.type.DLC }]} />
+        <Select className="sm ach-fsel" fit="min" aria-label="Filter by rarity" value={filters.rare ? "rare" : "all"} onChange={(v) => set({ rare: v === "rare" })} options={[{ value: "all", label: "Any rarity", count: counts.rare.all }, { value: "rare", label: "Rare (under 5%)", count: counts.rare.rare }]} />
         {showSort ? (
           <label className="sortc-f ach-sort">
             <span>Sort by</span>

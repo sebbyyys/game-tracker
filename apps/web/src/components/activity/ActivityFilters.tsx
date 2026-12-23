@@ -49,7 +49,7 @@ export function ActivityFilters({ value, onChange }: { value: ActivityFilter; on
     <div className="act-filters" role="search">
       <div className="field act-q">
         <label htmlFor="act-q">Search</label>
-        <input id="act-q" className="inp" type="search" placeholder="Game or what happened" value={text} onChange={(e) => setText(e.target.value)} />
+        <input id="act-q" className="inp" type="search" placeholder="Game or what happened" value={text} onChange={(e) => setText(e.target.value)} data-filter-search />
       </div>
       <div className="field">
         <label htmlFor="act-area">What</label>

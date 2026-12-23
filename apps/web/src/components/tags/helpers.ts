@@ -14,6 +14,12 @@ export function tagOptions(games: readonly Pick<ViewGame, "tags">[]): { name: st
   return [...m.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "en-GB"));
 }
 
+/** The same tags in the same order, counted over the games the other filters leave (0 where none are left). */
+export function recount(options: readonly { name: string }[], matching: readonly Pick<ViewGame, "tags">[]): { name: string; count: number }[] {
+  const m = new Map(tagOptions(matching).map((o) => [tagKey(o.name), o.count]));
+  return options.map((o) => ({ name: o.name, count: m.get(tagKey(o.name)) ?? 0 }));
+}
+
 /** True when the game has any of the selected tags (or nothing is selected). */
 export function hasAnyTag(game: Pick<ViewGame, "tags">, selected: readonly string[]): boolean {
   if (selected.length === 0) return true;

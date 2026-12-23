@@ -9,14 +9,18 @@ type Opt = { name: string; count: number };
 
 const toggle = (sel: string[], name: string, on: boolean) => (on ? [...sel, name] : sel.filter((s) => tagKey(s) !== tagKey(name)));
 
+/** Selected tags that no row has any more are still listed so they can be switched off. */
+function withSelected(options: Opt[], selected: string[]): Opt[] {
+  const have = new Set(options.map((o) => tagKey(o.name)));
+  return [...options, ...selected.filter((s) => !have.has(tagKey(s))).map((name) => ({ name, count: 0 }))];
+}
+
 /** Toolbar tag filter: a Tags button with a checklist menu, plus a removable chip for the active selection. */
 export function TagFilter({ options, selected, onChange, className = "" }: { options: Opt[]; selected: string[]; onChange: (v: string[]) => void; className?: string }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLButtonElement>(null);
   if (options.length === 0 && selected.length === 0) return null;
-  // Selected tags that no row has any more are still listed so they can be switched off.
-  const have = new Set(options.map((o) => tagKey(o.name)));
-  const all = [...options, ...selected.filter((s) => !have.has(tagKey(s))).map((name) => ({ name, count: 0 }))];
+  const all = withSelected(options, selected);
   const on = new Set(selected.map(tagKey));
   return (
     <span className={`tg-filter ${className}`}>
@@ -28,7 +32,7 @@ export function TagFilter({ options, selected, onChange, className = "" }: { opt
         <div className="mh">Show games with any of</div>
         <div className="tg-menu-list">
           {all.map((o) => (
-            <label key={tagKey(o.name)} className="opt">
+            <label key={tagKey(o.name)} className={`opt${o.count === 0 ? " is-zero" : ""}`}>
               <input type="checkbox" className="cb" checked={on.has(tagKey(o.name))} onChange={(e) => onChange(toggle(selected, o.name, e.target.checked))} />
               {o.name}
               <span className="ct2">{o.count}</span>
@@ -58,14 +62,14 @@ export function TagFilter({ options, selected, onChange, className = "" }: { opt
 
 /** The same filter as a group of pills for the phone filter sheet. */
 export function TagFilterGroup({ options, selected, onChange }: { options: Opt[]; selected: string[]; onChange: (v: string[]) => void }) {
-  if (options.length === 0) return null;
+  if (options.length === 0 && selected.length === 0) return null;
   const on = new Set(selected.map(tagKey));
   return (
     <fieldset className="fs-group">
       <legend>Tags</legend>
       <div className="fs-opts">
-        {options.map((o) => (
-          <label key={tagKey(o.name)} className={`fs-opt${on.has(tagKey(o.name)) ? " on" : ""}`}>
+        {withSelected(options, selected).map((o) => (
+          <label key={tagKey(o.name)} className={`fs-opt${on.has(tagKey(o.name)) ? " on" : ""}${o.count === 0 ? " is-zero" : ""}`}>
             <input type="checkbox" checked={on.has(tagKey(o.name))} onChange={(e) => onChange(toggle(selected, o.name, e.target.checked))} />
             {o.name}
             <span className="ct2">{o.count}</span>

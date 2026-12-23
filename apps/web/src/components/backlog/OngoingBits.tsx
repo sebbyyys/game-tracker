@@ -14,13 +14,14 @@ export const OngoingBadge = () => (
   </span>
 );
 
-/** All / Finishable / Ongoing, shared by Backlog and Now playing. */
-export function KindSeg({ kind, setKind, className = "", label = "Show finishable or ongoing games" }: { kind: Kind; setKind: (k: Kind) => void; className?: string; label?: string }) {
+/** All / Finishable / Ongoing, shared by Backlog and Now playing. With `counts`, each choice says how many games it would show. */
+export function KindSeg({ kind, setKind, className = "", label = "Show finishable or ongoing games", counts }: { kind: Kind; setKind: (k: Kind) => void; className?: string; label?: string; counts?: Record<Kind, number> }) {
   return (
     <div className={`seg-ctl kind-seg ${className}`} role="group" aria-label={label}>
       {KINDS.map(([k, l]) => (
-        <button key={k} type="button" data-k={k} aria-pressed={kind === k} onClick={() => setKind(k)}>
+        <button key={k} type="button" data-k={k} className={counts?.[k] === 0 ? "is-zero" : undefined} aria-pressed={kind === k} onClick={() => setKind(k)}>
           {l}
+          {counts ? <span className="sc">{counts[k]}</span> : null}
         </button>
       ))}
     </div>

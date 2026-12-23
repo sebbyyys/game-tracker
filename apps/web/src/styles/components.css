@@ -319,3 +319,10 @@ input[type=checkbox]:focus-visible, input[type=radio]:focus-visible { outline: 2
 .cbx-opt.dis { opacity: .45; cursor: not-allowed; }
 .cbx-none { padding: 8px; color: var(--text3); font-size: var(--fs-sm); }
 @media (max-width: 760px) { .cbx-inp { font-size: 16px; } .cbx-btn { width: 40px; } .cbx-opt { min-height: var(--hit); } }
+
+/* A list its search or filters have emptied (components/NoMatches.tsx), and filter choices that would give nothing. */
+.nomatch { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--s-2) var(--s-4); padding: var(--s-4) 0; text-align: center; color: var(--text2); }
+.nomatch p { margin: 0; }
+.seg-ctl button.is-zero:not([aria-pressed="true"], [aria-selected="true"]), .wl-seg button.is-zero:not([aria-pressed="true"]), .wl-chip.is-zero:not([aria-pressed="true"]), .tg-chip.is-zero:not([aria-pressed="true"]), .menu .opt.is-zero, .fs-opt.is-zero:not(.on), .cbx-opt.is-zero { color: var(--text3); }
+.cbx-n { margin-left: auto; padding-left: var(--s-3); color: var(--text3); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
+@media (max-width: 767px) { html .nomatch .btn { min-height: 44px; } }

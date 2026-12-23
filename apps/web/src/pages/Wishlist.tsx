@@ -5,6 +5,7 @@ import { formatDuration } from "@gt/core";
 import { DataTable, type Column, type TableContext, type TableGroups } from "../components/DataTable.tsx";
 import { DeleteBar } from "../components/backlog/DeleteSelected.tsx";
 import { useViewPref, ViewSwitcher, type GalleryConfig } from "../components/views/index.ts";
+import { applyFilters } from "../components/table/facets.ts";
 import { AddGameButton } from "../components/editor/AddGameButton.tsx";
 import { openAddGame } from "../components/editor/store.ts";
 import { AddSearch } from "../components/wishlist/AddSearch.tsx";
@@ -41,6 +42,8 @@ const niceDate = (d: string | null) => (d ? new Date(`${d}T00:00:00`).toLocaleDa
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 const CROWDED_OUT = new Set(["platform", "main", "added"]);
+/** How many games each decade and price chip would show. */
+type ChipCounts = { all: number; decade: ReadonlyMap<string, number>; deals: number };
 
 const GROUP_KEY = "gt.wishlist.group";
 const COLLAPSED_KEY = "gt.wishlist.collapsed";
@@ -143,11 +146,6 @@ export function WishlistPage() {
   const decades = useMemo(() => sortDecades(items.map(decadeOf)), [items]);
   // A chosen decade that no longer has games (the last one was removed) stops filtering.
   const activeDecade = decade && decades.includes(decade) ? decade : null;
-  const decadeCounts = useMemo(() => {
-    const m = new Map<string, number>();
-    for (const i of items) m.set(decadeOf(i), (m.get(decadeOf(i)) ?? 0) + 1);
-    return m;
-  }, [items]);
   const dealCount = useMemo(() => items.filter((i) => goodDeal(i)).length, [items]);
   // Like a decade, the deals filter stops applying once nothing matches it.
   const activeDeals = dealsOnly && dealCount > 0;
@@ -155,6 +153,18 @@ export function WishlistPage() {
     () => (activeDecade || activeDeals ? (r: WishlistItem) => (!activeDecade || decadeOf(r) === activeDecade) && (!activeDeals || goodDeal(r) != null) : undefined),
     [activeDecade, activeDeals],
   );
+  /** What each decade and price chip would show: the column filters and the other chip row apply, never its own. */
+  const chipCounts = (colFilters: Record<string, string[]>): ChipCounts => {
+    const found = applyFilters(items, columns, colFilters);
+    const forDecade = activeDeals ? found.filter((i) => goodDeal(i)) : found;
+    const decade = new Map<string, number>();
+    for (const i of forDecade) decade.set(decadeOf(i), (decade.get(decadeOf(i)) ?? 0) + 1);
+    return { all: forDecade.length, decade, deals: found.filter((i) => (!activeDecade || decadeOf(i) === activeDecade) && goodDeal(i)).length };
+  };
+  const clearFilters = () => {
+    setDecade(null);
+    setDealsOnly(false);
+  };
   const groupKey = useCallback((r: WishlistItem) => (groupBy === "decade" ? decadeOf(r) : sectionLabel(releaseSection(r))), [groupBy]);
   const groups = useMemo<TableGroups<WishlistItem> | undefined>(
     () =>
@@ -378,8 +388,8 @@ export function WishlistPage() {
           loading={loading}
           skeletonRows={14}
           skeletonArt={art}
-          empty={emptyList}
-          toolbar={(ctx) => <Toolbar focusSearch={wasBare.current} ctx={ctx} phone={phone} total={items.length} loading={loading} inputRef={inputRef} view={view} setView={setView} all={all} groupBy={groupBy} setGroupBy={setGroupBy} decades={decades} decadeCounts={decadeCounts} decade={activeDecade} setDecade={setDecade} dealCount={dealCount} dealsOnly={activeDeals} setDealsOnly={setDealsOnly} />}
+          onClear={clearFilters}
+          toolbar={(ctx) => <Toolbar focusSearch={wasBare.current} ctx={ctx} phone={phone} total={items.length} loading={loading} inputRef={inputRef} view={view} setView={setView} all={all} groupBy={groupBy} setGroupBy={setGroupBy} decades={decades} counts={chipCounts(ctx.filters)} decade={activeDecade} setDecade={setDecade} hasDeals={dealCount > 0} dealsOnly={activeDeals} setDealsOnly={setDealsOnly} />}
           status={(ctx) => <Status ctx={ctx} total={items.length} />}
         />
       </div>
@@ -407,10 +417,10 @@ function Toolbar({
   groupBy,
   setGroupBy,
   decades,
-  decadeCounts,
+  counts,
   decade,
   setDecade,
-  dealCount,
+  hasDeals,
   dealsOnly,
   setDealsOnly,
 }: {
@@ -426,10 +436,10 @@ function Toolbar({
   groupBy: GroupBy;
   setGroupBy: (g: GroupBy) => void;
   decades: string[];
-  decadeCounts: ReadonlyMap<string, number>;
+  counts: ChipCounts;
   decade: string | null;
   setDecade: (d: string | null) => void;
-  dealCount: number;
+  hasDeals: boolean;
   dealsOnly: boolean;
   setDealsOnly: (on: boolean) => void;
 }) {
@@ -490,25 +500,26 @@ function Toolbar({
             <div className="wl-gb-set" role="group" aria-label="Filter by decade">
               <span className="wl-gb-l">Decade</span>
               <div className="wl-chips">
-                <button type="button" className="wl-chip" aria-pressed={decade == null} onClick={() => setDecade(null)}>
+                <button type="button" className={`wl-chip${counts.all === 0 ? " is-zero" : ""}`} aria-pressed={decade == null} onClick={() => setDecade(null)}>
                   All
+                  <span className="wl-chip-n">{counts.all}</span>
                 </button>
                 {decades.map((d) => (
-                  <button key={d} type="button" className="wl-chip" aria-pressed={decade === d} onClick={() => setDecade(decade === d ? null : d)}>
+                  <button key={d} type="button" className={`wl-chip${counts.decade.get(d) ? "" : " is-zero"}`} aria-pressed={decade === d} onClick={() => setDecade(decade === d ? null : d)}>
                     {d}
-                    <span className="wl-chip-n">{decadeCounts.get(d) ?? 0}</span>
+                    <span className="wl-chip-n">{counts.decade.get(d) ?? 0}</span>
                   </button>
                 ))}
               </div>
             </div>
           ) : null}
-          {dealCount > 0 ? (
+          {hasDeals ? (
             <div className="wl-gb-set" role="group" aria-label="Filter by price">
               <span className="wl-gb-l">Price</span>
               <div className="wl-chips">
-                <button type="button" className="wl-chip" aria-pressed={dealsOnly} onClick={() => setDealsOnly(!dealsOnly)}>
+                <button type="button" className={`wl-chip${counts.deals === 0 ? " is-zero" : ""}`} aria-pressed={dealsOnly} onClick={() => setDealsOnly(!dealsOnly)}>
                   Good deals
-                  <span className="wl-chip-n">{dealCount}</span>
+                  <span className="wl-chip-n">{counts.deals}</span>
                 </button>
               </div>
             </div>

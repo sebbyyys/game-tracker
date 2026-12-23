@@ -1,4 +1,5 @@
 import { Star } from "lucide-react";
+import type { ReactNode } from "react";
 import { GameArt, type ArtGame } from "../GameArt.tsx";
 import { EmptyState, Panel } from "../ui.tsx";
 import type { Achievement } from "../../lib/types.ts";
@@ -8,8 +9,9 @@ import type { HuntGroup } from "./targets.ts";
 import "../../styles/ach-targets.css";
 
 /** Every target across games, grouped by game: locked ones first, a star to stop going for one, a link into the game's Achievements tab. */
-export function HuntingView({ groups, game, today, onOpenGame }: { groups: HuntGroup[]; game: (id: number) => ArtGame; today: string; onOpenGame: (id: number) => void }) {
+export function HuntingView({ groups, game, today, onOpenGame, noMatches }: { groups: HuntGroup[]; game: (id: number) => ArtGame; today: string; onOpenGame: (id: number) => void; /** Shown when there are targets, all filtered out. */ noMatches?: ReactNode }) {
   const tg = useTargetActions();
+  if (groups.length === 0 && noMatches) return <Panel>{noMatches}</Panel>;
   if (groups.length === 0) {
     return (
       <Panel>

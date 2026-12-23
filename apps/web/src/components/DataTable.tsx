@@ -1,13 +1,15 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ChevronDown, Filter, X } from "lucide-react";
-import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type CSSProperties, type Dispatch, type KeyboardEvent, type MouseEvent, type ReactNode, type SetStateAction } from "react";
 import { preloadGameDrawer } from "./GameDrawer.tsx";
 import { Menu } from "./Menu.tsx";
+import { NoMatches } from "./NoMatches.tsx";
 import { useSwipe, type SwipeActions } from "./rows/useSwipe.tsx";
 import { Icon } from "./ui.tsx";
 import { Gallery, type GalleryConfig } from "./views/Gallery.tsx";
 import { SortControl } from "./views/SortControl.tsx";
 import { csvText } from "./table/exportCsv.ts";
+import { applyFilters, facetCounts } from "./table/facets.ts";
 import { downloadCsv, isoDay } from "./table/csv.ts";
 import { TableTools } from "./table/TableTools.tsx";
 import { useColumnPrefs } from "./table/useColumnPrefs.ts";
@@ -107,6 +109,8 @@ export interface TableContext<T> {
   setFilter: (columnId: string, values: string[]) => void;
   /** Drop every column facet filter. */
   clearFilters: () => void;
+  /** "Nothing matches these filters" with a button that clears the page's filters and the column ones (for a `custom` view). */
+  noMatches: ReactNode;
   /** The current sort and a way to set it (for saved views). */
   sort: SortState | undefined;
   setSort: (s: SortState | undefined) => void;
@@ -117,17 +121,6 @@ export interface TableContext<T> {
 }
 
 const collator = new Intl.Collator("en-GB", { numeric: true });
-
-/** Distinct facet values with counts, in the column's order (or natural order). */
-function facetCounts<T>(col: Column<T>, rows: T[]): [string, number][] {
-  const m = new Map<string, number>();
-  for (const r of rows) {
-    const v = col.filter!.value(r);
-    for (const x of Array.isArray(v) ? v : [v]) m.set(x, (m.get(x) ?? 0) + 1);
-  }
-  const order = col.filter!.order;
-  return [...m.entries()].sort((a, b) => (order ? (order.indexOf(a[0]) + 1 || 999) - (order.indexOf(b[0]) + 1 || 999) : collator.compare(a[0], b[0])));
-}
 
 const facetName = <T,>(col: Column<T>) => col.filter?.name ?? col.header;
 const C0_STYLE: CSSProperties = { left: 0 };
@@ -221,6 +214,8 @@ export function DataTable<T>({
   density,
   minWidth = 900,
   empty,
+  onClear,
+  filterState,
   toolbar,
   status,
   after,
@@ -257,7 +252,12 @@ export function DataTable<T>({
   /** Row height: compact 36, comfortable 48. Without it, `roomy` picks 46 and the default is 36. */
   density?: "comfortable" | "compact";
   minWidth?: number;
+  /** Shown instead of the rows when there is nothing at all yet. Without it an empty list means the filters left nothing. */
   empty?: ReactNode;
+  /** Clears the page's own search and filters; "Clear filters" runs it and drops the column filters too. */
+  onClear?: () => void;
+  /** The column filters, when the page needs them outside the table. */
+  filterState?: [Record<string, string[]>, Dispatch<SetStateAction<Record<string, string[]>>>];
   toolbar?: (ctx: TableContext<T>) => ReactNode;
   status?: (ctx: TableContext<T>) => ReactNode;
   /** Rendered after the table with the same context (e.g. a filter sheet). */
@@ -311,7 +311,8 @@ export function DataTable<T>({
   const [picking, setPicking] = useState(false);
   const checks = selectable && (!picker || picking);
   const [sort, setSort] = useState<SortState | undefined>(initialSort);
-  const [filters, setFilters] = useState<Record<string, string[]>>({});
+  const ownFilters = useState<Record<string, string[]>>({});
+  const [filters, setFilters] = filterState ?? ownFilters;
   const [selectedIds, setSelectedIds] = useState<Set<number | string>>(() => new Set());
   const [active, setActive] = useState(-1);
   const [menu, setMenu] = useState<{ col: Column<T>; anchor: HTMLElement } | null>(null);
@@ -347,15 +348,7 @@ export function DataTable<T>({
   // The header reflects a sort click at once; reordering the rows follows without blocking that paint.
   const rowSort = useDeferredValue(sort);
   const ordered = useMemo(() => {
-    let out = search ? rows.filter(search) : rows;
-    for (const [id, vals] of Object.entries(filters)) {
-      const col = columns.find((c) => c.id === id);
-      if (!col?.filter || vals.length === 0) continue;
-      out = out.filter((r) => {
-        const v = col.filter!.value(r);
-        return Array.isArray(v) ? v.some((x) => vals.includes(x)) : vals.includes(v);
-      });
-    }
+    let out = applyFilters(search ? rows.filter(search) : rows, columns, filters);
     if (rowSort) {
       const col = columns.find((c) => c.id === rowSort.id);
       if (col?.sort) {
@@ -503,13 +496,23 @@ export function DataTable<T>({
       );
     });
   const searched = useMemo(() => (search ? rows.filter(search) : rows), [rows, search]);
+  // A choice's count takes the search and the other columns' filters into account, never its own.
   const facets = useMemo(
-    () => columns.filter((c) => c.filter).map((c) => ({ id: c.id, name: facetName(c), label: c.filter!.label, options: facetCounts(c, searched) })),
-    [columns, searched],
+    () => columns.filter((c) => c.filter).map((c) => ({ id: c.id, name: facetName(c), label: c.filter!.label, options: facetCounts(c, rows, applyFilters(searched, columns, filters, c.id), filters[c.id]) })),
+    [columns, rows, searched, filters],
   );
   const clearSelection = useCallback(() => setSelectedIds(new Set()), []);
-  const setFilter = useCallback((id: string, values: string[]) => setFilters((f) => ({ ...f, [id]: values })), []);
-  const clearFilters = useCallback(() => setFilters({}), []);
+  const setFilter = useCallback((id: string, values: string[]) => setFilters((f) => ({ ...f, [id]: values })), [setFilters]);
+  const clearFilters = useCallback(() => setFilters({}), [setFilters]);
+  const noMatches = (
+    <NoMatches
+      onClear={() => {
+        onClear?.();
+        setFilters({});
+      }}
+    />
+  );
+  const none = empty ?? noMatches;
   const exportCsv = () => downloadCsv(`${tableId}-${isoDay()}.csv`, csvText(shownColumns, ordered));
   const tableTools = tableId ? (
     <TableTools columns={columns} prefs={prefs} setPrefs={setPrefs} showColumns={!galleryOn && !cards && !custom} onExport={exportCsv} canExport={!loading && ordered.length > 0} />
@@ -524,6 +527,7 @@ export function DataTable<T>({
     filters,
     setFilter,
     clearFilters,
+    noMatches,
     sort,
     setSort,
     facets,
@@ -660,7 +664,7 @@ export function DataTable<T>({
               {loading
                 ? null
                 : sections.length === 0
-                  ? <div className="gl-empty">{empty ?? "Nothing matches these filters."}</div>
+                  ? <div className="gl-empty">{none}</div>
                   : sections.map((sec) => (
                       <section key={sec.key} className="gl-sec" aria-label={String(sec.key)}>
                         {groupHead(sec.key, sec.rows.length, "div")}
@@ -685,7 +689,7 @@ export function DataTable<T>({
               onToggle={onToggle}
               loading={loading}
               skeletonCount={Math.min(skeletonRows, 24)}
-              empty={empty}
+              empty={none}
               scroll={fill && !phone ? "self" : "page"}
             />
           ) : (
@@ -701,7 +705,7 @@ export function DataTable<T>({
                     </li>
                   ))
                 : ordered.length === 0
-                  ? <li className="cl-empty">{empty ?? "Nothing matches these filters."}</li>
+                  ? <li className="cl-empty">{none}</li>
                   : visible.map((r) => {
                       const id = rowKey(r);
                       return <CardRow<T> key={id} r={r} id={id} isSel={selectedIds.has(id)} selectable={checks} card={card!} className={rowCls(r)} onToggle={onToggle} onRowClick={onRowClick} open={open} warm={warm} gid={gidOf(r)} swipe={swipe} />;
@@ -835,7 +839,7 @@ export function DataTable<T>({
                 ))
               ) : ordered.length === 0 ? (
                 <tr className="empty-row">
-                  <td colSpan={span}>{empty ?? "Nothing matches these filters."}</td>
+                  <td colSpan={span}>{none}</td>
                 </tr>
               ) : (
                 (() => {
@@ -883,7 +887,7 @@ export function DataTable<T>({
         <FilterMenu
           col={menu.col}
           anchor={menu.anchor}
-          rows={searched}
+          options={facets.find((f) => f.id === menu.col.id)?.options ?? []}
           value={filters[menu.col.id] ?? []}
           onChange={(v) => setFilters((f) => ({ ...f, [menu.col.id]: v }))}
           onClose={() => setMenu(null)}
@@ -896,25 +900,24 @@ export function DataTable<T>({
 function FilterMenu<T>({
   col,
   anchor,
-  rows,
+  options,
   value,
   onChange,
   onClose,
 }: {
   col: Column<T>;
   anchor: HTMLElement;
-  rows: T[];
+  options: [value: string, count: number][];
   value: string[];
   onChange: (v: string[]) => void;
   onClose: () => void;
 }) {
-  const counts = useMemo(() => facetCounts(col, rows), [rows, col]);
   return (
     <Menu anchor={anchor} open onClose={onClose} label={`Filter ${facetName(col)}`}>
       <div className="mh">Show {facetName(col).toLowerCase()}</div>
       <div style={{ maxHeight: 300, overflow: "auto" }}>
-        {counts.map(([v, n]) => (
-          <label key={v} className="opt">
+        {options.map(([v, n]) => (
+          <label key={v} className={`opt${n === 0 ? " is-zero" : ""}`}>
             <input type="checkbox" className="cb" checked={value.includes(v)} onChange={(e) => onChange(e.target.checked ? [...value, v] : value.filter((x) => x !== v))} />
             {col.filter!.label ? col.filter!.label(v) : v}
             <span className="ct2">{n}</span>

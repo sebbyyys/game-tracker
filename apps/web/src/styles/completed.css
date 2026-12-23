@@ -2,7 +2,9 @@
 .cp-chart { margin-bottom: var(--s-4); }
 .cp-chart .chart { height: 150px; }
 .cp-chart .seg-ctl { margin-left: auto; }
-.cp-chart .seg-ctl button { height: 28px; }
+.cp-chart .seg-ctl button { height: 28px; white-space: nowrap; flex: none; }
+/* Many years, each with its count: the switch scrolls sideways instead of widening the page. */
+.cp-chart .seg-ctl, html[data-style] .cp-chart .seg-ctl { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 .cp-bar { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; margin-bottom: var(--s-3); }
 .cp-bar .srch-inp { width: 240px; max-width: 100%; height: 32px; }
 .cp-bar .cp-view { margin-left: auto; }

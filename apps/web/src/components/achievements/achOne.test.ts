@@ -1,6 +1,6 @@
 import { describe as suite, expect, it } from "vitest";
 import type { Achievement } from "../../lib/types.ts";
-import { DEFAULT_ONE, bandCounts, bandOf, describe, filterOne, oneFacts, oneProgress, parseOne, SORTS, sortOne } from "./achOne.ts";
+import { DEFAULT_ONE, bandCounts, bandOf, describe, filterOne, oneCounts, oneFacts, oneProgress, parseOne, SORTS, sortOne } from "./achOne.ts";
 
 let n = 0;
 const ach = (o: Partial<Achievement>): Achievement => ({ id: ++n, gameId: 1, name: `A${n}`, description: null, type: "Base", status: "Locked", unlockedOn: null, rarityPct: null, notes: null, steamApiName: null, hidden: false, target: false, targetedAt: null, ...o });
@@ -78,5 +78,13 @@ suite("hidden descriptions", () => {
     expect(describe({ hidden: true, status: "Locked", description: null, steamApiName: null }, true)).toEqual({ kind: "none" });
     expect(describe({ hidden: true, status: "Unlocked", description: "Done", steamApiName: "A" }, false)).toEqual({ kind: "text", text: "Done" });
     expect(describe({ hidden: false, status: "Locked", description: null, steamApiName: "A" }, false)).toEqual({ kind: "none" });
+  });
+});
+
+suite("oneCounts", () => {
+  it("counts each chip with the rarity band and the search applied", () => {
+    expect(oneCounts(list)).toEqual({ all: 6, locked: 3, unlocked: 3, going: 2 });
+    expect(oneCounts(list, "ultra")).toEqual({ all: 2, locked: 1, unlocked: 1, going: 1 });
+    expect(oneCounts(list, null, "fish")).toEqual({ all: 1, locked: 1, unlocked: 0, going: 1 });
   });
 });

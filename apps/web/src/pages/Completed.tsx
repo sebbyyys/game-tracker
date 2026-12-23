@@ -6,7 +6,8 @@ import { ago, shortDate } from "../lib/dates.ts";
 import { ScoreCell } from "../components/completed/ScoreCell.tsx";
 import { TagChips } from "../components/tags/TagChips.tsx";
 import { TagFilter } from "../components/tags/TagFilter.tsx";
-import { hasAnyTag, tagOptions } from "../components/tags/helpers.ts";
+import { hasAnyTag, recount, tagOptions } from "../components/tags/helpers.ts";
+import { applyFilters } from "../components/table/facets.ts";
 import { DataTable, type Column, type WallConfig } from "../components/DataTable.tsx";
 import { CoverCard, WallHeading } from "../components/completed/CoverWall.tsx";
 import { coverName, coverWidth, yearSections } from "../components/completed/wall.ts";
@@ -91,6 +92,8 @@ export function CompletedPage() {
   const inYear = useMemo(() => rows.filter((r) => year === "all" || r.row?.year === year), [rows, year]);
   const needle = search.trim().toLowerCase();
   const shown = useMemo(() => inYear.filter((r) => hasAnyTag(r.game, tagSel) && (!needle || r.game.title.toLowerCase().includes(needle))), [inYear, needle, tagSel]);
+  // The table's column filters, held here because the year switch above the table counts with them.
+  const colFilters = useState<Record<string, string[]>>({});
   const tagOpts = useMemo(() => tagOptions(rows.map((r) => r.game)), [rows]);
   // Optional columns only appear once some game has a value for them.
   const anyTags = tagOpts.length > 0;
@@ -212,6 +215,16 @@ export function CompletedPage() {
     [today, anyTags, has, progress],
   );
 
+  // What each year and tag would show: the search, column filters and the other choice apply, never its own.
+  const byName = (r: Item) => !needle || r.game.title.toLowerCase().includes(needle);
+  const forYears = applyFilters(rows.filter((r) => byName(r) && hasAnyTag(r.game, tagSel)), columns, colFilters[0]);
+  const yearCount = (y: number | "all") => (y === "all" ? forYears.length : forYears.filter((r) => r.row?.year === y).length);
+  const tagChoices = recount(tagOpts, applyFilters(inYear.filter(byName), columns, colFilters[0]).map((r) => r.game));
+  const clearFilters = () => {
+    setYearSel("all");
+    setSearch("");
+    setTagSel([]);
+  };
   const onOpenRow = useCallback((r: Item) => openGame(r.game.id), [openGame]);
   const [replaying, setReplaying] = useState<Item["game"] | null>(null);
   /** Phone rows: swipe left to play it again. */
@@ -321,20 +334,17 @@ export function CompletedPage() {
 
   const yearSeg = (
     <div className="seg-ctl" role="group" aria-label="Year">
-      {years.map((y) => (
-        <button key={y} aria-pressed={year === y} onClick={() => setYearSel(y)} className="num">
-          {y}
+      {[...years, "all" as const].map((y) => (
+        <button key={y} type="button" aria-pressed={year === y} onClick={() => setYearSel(y)} className={`num${yearCount(y) === 0 ? " is-zero" : ""}`}>
+          {y === "all" ? "All" : y} <span className="muted">{yearCount(y)}</span>
         </button>
       ))}
-      <button aria-pressed={year === "all"} onClick={() => setYearSel("all")}>
-        All
-      </button>
     </div>
   );
   const bar = (chips: ReactNode, tools: ReactNode) => (
     <div className="cp-bar">
-      <input className="inp srch-inp" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search titles" aria-label="Search completed titles" />
-      <TagFilter options={tagOpts} selected={tagSel} onChange={setTagSel} />
+      <input className="inp srch-inp" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search titles" aria-label="Search completed titles" data-filter-search />
+      <TagFilter options={tagChoices} selected={tagSel} onChange={setTagSel} />
       {chips}
       {phone ? null : viewSwitch("cp-view")}
       {tools}
@@ -378,13 +388,8 @@ export function CompletedPage() {
           loading={loading}
           skeletonRows={Math.min(counts.data?.completed ?? 12, 40)}
           skeletonArt={64}
-          empty={
-            inYear.length === 0 ? (
-              <EmptyState title={`Nothing finished in ${year}.`} action={<button className="btn" onClick={() => setYearSel("all")}>Show all years</button>}>
-                Pick another year, or mark a game complete.
-              </EmptyState>
-            ) : undefined
-          }
+          onClear={clearFilters}
+          filterState={colFilters}
           custom={
             carts
               ? (ctx) => (
@@ -401,7 +406,7 @@ export function CompletedPage() {
                       yearSeg={yearSeg}
                       switcher={viewSwitch()}
                       subSlot={subSlot}
-                      empty={inYear.length === 0 ? `Nothing finished in ${year}.` : "Nothing matches these filters."}
+                      empty={ctx.noMatches}
                       onOpen={openGame}
                     />
                   </Suspense>

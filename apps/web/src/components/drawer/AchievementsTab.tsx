@@ -6,6 +6,7 @@ import { actions, useRunAction } from "../../lib/actions.ts";
 import { ago, useSyncGame } from "../achievements/sync.tsx";
 import { ImportListDialog } from "../achievements/ImportListDialog.tsx";
 import { TargetRow } from "../achievements/TargetRow.tsx";
+import { NoMatches } from "../NoMatches.tsx";
 import { openAchievementsView, useTargetActions } from "../achievements/targetActions.ts";
 import { drawerSections, filterList, progressLine, targetCounts, type TargetFilter } from "../achievements/targets.ts";
 import type { Achievement } from "../../lib/types.ts";
@@ -39,6 +40,7 @@ export function AchievementsTab({ d }: { d: DrawerData }) {
   const counts = useMemo(() => targetCounts(list), [list]);
   const sections = useMemo(() => drawerSections(list), [list]);
   const shown = useMemo(() => filterList(list, filter, q), [list, filter, q]);
+  const chipCounts = useMemo(() => targetCounts(filterList(list, "all", q)), [list, q]);
   const [name, setName] = useState("");
   const [type, setType] = useState<AchievementType>("Base");
   const [rarity, setRarity] = useState("");
@@ -99,14 +101,14 @@ export function AchievementsTab({ d }: { d: DrawerData }) {
           <div className="tg-bar">
             <div className="tg-chips" role="group" aria-label="Show achievements">
               {CHIPS.map(([k, label]) => (
-                <button key={k} type="button" className="tg-chip" aria-pressed={filter === k} onClick={() => setFilter(k)}>
-                  {label} <b className="num">{counts[k]}</b>
+                <button key={k} type="button" className={`tg-chip${chipCounts[k] === 0 ? " is-zero" : ""}`} aria-pressed={filter === k} onClick={() => setFilter(k)}>
+                  {label} <b className="num">{chipCounts[k]}</b>
                 </button>
               ))}
             </div>
             <label className="tg-q">
               <Icon icon={Search} />
-              <input className="inp" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search achievements" aria-label="Search achievements" autoComplete="off" />
+              <input className="inp" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search achievements" aria-label="Search achievements" autoComplete="off" data-filter-search />
             </label>
           </div>
           {filter === "all" && !q.trim() ? (
@@ -125,8 +127,10 @@ export function AchievementsTab({ d }: { d: DrawerData }) {
             </>
           ) : shown.length ? (
             rows(shown)
+          ) : filter === "going" && counts.going === 0 && !q.trim() ? (
+            <p className="dw-note tg-empty">No targets yet. Press the star on an achievement to go for it.</p>
           ) : (
-            <p className="dw-note tg-empty">{q.trim() ? "Nothing matches that search." : filter === "going" ? "No targets yet. Press the star on an achievement to go for it." : "Nothing here."}</p>
+            <NoMatches onClear={() => { setQ(""); setFilter("all"); }} />
           )}
         </>
       ) : (
