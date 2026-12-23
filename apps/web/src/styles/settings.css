@@ -16,7 +16,8 @@
 .st-main { min-width: 0; }
 .st-topic-head { margin-bottom: var(--s-4); }
 .st-topic-head:empty { display: none; }
-.st-topic-head h2 { font-size: var(--fs-h2); }
+/* A step above the section titles, whose size each look sets (up to 22px). */
+html[data-style] .st-topic-head h2 { font-size: 1.625rem; }
 .st-topic-head p { color: var(--text2); font-size: var(--fs-ui); margin-top: var(--s-1); text-wrap: pretty; }
 .st-back { display: inline-flex; align-items: center; gap: 4px; min-height: var(--hit); padding: 0 var(--s-2) 0 0; border: 0; background: none; color: var(--text2); font: inherit; font-size: var(--fs-ui); cursor: pointer; }
 .st-body { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; padding-bottom: 72px; }
@@ -38,6 +39,9 @@
 /* A fold among rows is divided from them the way rows are from each other. */
 .st-sec .st-fold:not(.st-sec > .st-fold) { border-top: 1px solid var(--line); padding-block: var(--s-1); }
 .st-sec .st-fold-in > .st-srow:first-child { padding-top: 0; border-top: 0; }
+/* A dividing line keeps its distance from text or fields above it; rows and folds bring their own space. */
+.st-sec :not(.st-srow, .st-fold, .st-head, h2, h3, h4) + :is(.st-srow, .st-fold) { margin-top: var(--s-4); }
+.st-sec .hint + .wl-st-src { margin-top: var(--s-4); }
 
 /* The row a search result pointed at. */
 .st-hit { animation: st-hit 2.4s var(--ease-out); border-radius: var(--r-ctl); }
