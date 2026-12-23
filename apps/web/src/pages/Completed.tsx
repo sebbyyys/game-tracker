@@ -1,4 +1,3 @@
-import { Link } from "@tanstack/react-router";
 import { ArrowDown, ArrowUp, MemoryStick, RotateCcw } from "lucide-react";
 import { lazy, Suspense, useCallback, useMemo, useState, type ReactNode } from "react";
 import { formatDuration, formatNumber, formatRatio } from "@gt/core";
@@ -28,6 +27,7 @@ import { salonWall } from "../components/looks/lamplight/salon.tsx";
 import { doneSentence } from "../components/looks/lamplight/lampData.ts";
 import { PlatformLabel, platformFacet } from "../components/platforms/PlatformIcon.tsx";
 import { useShowProgress } from "../components/playing/parts.tsx";
+import { FinishedNext } from "../components/playing/NothingOn.tsx";
 
 // The Handheld look's own view of finished games, loaded only when it is on.
 const CartWall = lazy(() => import("../components/looks/handheld/CartWall.tsx"));
@@ -311,8 +311,8 @@ export function CompletedPage() {
           <AddGameButton status="completed" primary />
         </PageHead>
         <div className="pn">
-          <EmptyState title="No finished games yet." action={<Link to="/playing" className="btn primary">Go to now playing</Link>}>
-            Mark a game complete from Now playing and it will appear here.
+          <EmptyState title="No finished games yet." action={<FinishedNext />}>
+            {counts.data?.playing === 0 ? "Games you finish show up here. You can also add one you finished before." : "Mark a game complete from Now playing and it will appear here."}
           </EmptyState>
         </div>
       </>

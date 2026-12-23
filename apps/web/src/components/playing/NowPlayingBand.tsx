@@ -9,6 +9,7 @@ import { readHint, sortPlaying, usePlaySort, writeHint } from "./order.ts";
 import type { PlayingItem } from "./parts.tsx";
 import { useShowProgress } from "./parts.tsx";
 import { BandRow, BandRowSkeleton } from "./BandRow.tsx";
+import { NextGameLink } from "./NothingOn.tsx";
 
 /**
  * The dashboard's hero: the games on the go, each with art, progress and "+ time".
@@ -49,7 +50,7 @@ export function NowPlayingBand() {
       ) : rows.length === 0 ? (
         <div className="pband-empty">
           <EmptyState row title="Nothing on the go.">
-            <Link to="/backlog">Pick something from the backlog.</Link>
+            <NextGameLink />
           </EmptyState>
         </div>
       ) : (

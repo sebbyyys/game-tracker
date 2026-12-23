@@ -446,6 +446,25 @@ export function BacklogPage() {
         </button>
       </>
     );
+  // No games at all: nothing to filter, sort, select or add up, so just the title, search and Add game.
+  if (!loading && allRows.length === 0)
+    return (
+      <>
+        <div className="bl-bar bl-bare">
+          <h1>Backlog</h1>
+          <div className="bl-filters">
+            <SearchBox q={q} setQ={setQ} />
+          </div>
+          <div className="bl-end">
+            <button type="button" className="btn primary" onClick={() => openAddGame({ status: "backlog" })}>
+              <Icon icon={Plus} />
+              Add game
+            </button>
+          </div>
+        </div>
+        <div className="pn">{emptyList}</div>
+      </>
+    );
   /** Up next and the forecast: above the table, under the shelf. */
   const extras = (
     <>

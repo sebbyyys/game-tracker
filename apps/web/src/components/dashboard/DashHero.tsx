@@ -1,4 +1,3 @@
-import { Link } from "@tanstack/react-router";
 import { ArrowDown, ArrowUp, Clock, ExternalLink, Trophy } from "lucide-react";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { addDays, buildRuns, formatDuration, pluralize, runLengthText, targetMinutes, weekSummary } from "@gt/core";
@@ -14,6 +13,7 @@ import { sampleMood, type Mood } from "../wrapped/mood.ts";
 import { EmptyState, GameArt, Icon, Skel } from "../ui.tsx";
 import { ExtraGoalRows } from "./ExtraGoals.tsx";
 import { agoWords } from "./rhythm.ts";
+import { NextGameLink } from "../playing/NothingOn.tsx";
 import "../../styles/runs.css";
 import "../../styles/dash-hero.css";
 
@@ -27,7 +27,7 @@ export function DashHero({ today }: { today: string }) {
   return (
     <section className="pn dh" aria-label="This week and the game on the go" aria-busy={!q.data}>
       {!q.data ? <Skel className="dh-sk" h={250} r={14} /> : item ? <Hero item={item} today={day} /> : (
-        <div className="dh-card dh-empty"><EmptyState row title="Nothing on the go."><Link to="/backlog">Pick something from the backlog.</Link></EmptyState></div>
+        <div className="dh-card dh-empty"><EmptyState row title="Nothing on the go."><NextGameLink /></EmptyState></div>
       )}
       <WeekStrip today={day} />
     </section>

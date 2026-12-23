@@ -26,6 +26,8 @@ import { api, type Mutation } from "../lib/api.ts";
 import { usePlaying, useSettings } from "../lib/queries.ts";
 import { useSmallScreen } from "../lib/use-media.ts";
 import type { Settings } from "../lib/types.ts";
+import { useNothingToPick } from "../components/playing/NothingOn.tsx";
+import { openAddGame } from "../components/editor/store.ts";
 import "../styles/backlog.css";
 import "../styles/playing.css";
 import "../styles/playing-page.css";
@@ -54,6 +56,7 @@ export function PlayingPage() {
   const sel = usePlaySelect();
   const small = useSmallScreen();
   const [viewOpen, setViewOpen] = useState(false);
+  const nothingToPick = useNothingToPick();
   const rows = q.data?.rows;
   const hint = useMemo(readHint, []).playing;
   useEffect(() => {
@@ -163,12 +166,18 @@ export function PlayingPage() {
           <EmptyState
             title="Nothing on the go."
             action={
-              <Link to="/backlog" className="btn primary">
-                Open the backlog
-              </Link>
+              nothingToPick ? (
+                <button type="button" className="btn primary" onClick={() => openAddGame({ status: "playing" })}>
+                  Add a game
+                </button>
+              ) : (
+                <Link to="/backlog" className="btn primary">
+                  Open the backlog
+                </Link>
+              )
             }
           >
-            Start a game from the backlog and it will show up here.
+            {nothingToPick ? "Add the game you're playing and it will show up here." : "Start a game from the backlog and it will show up here."}
           </EmptyState>
         </div>
       ) : ready && sorted.length === 0 ? (

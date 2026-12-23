@@ -16,6 +16,7 @@ import { useGameIndex, useWrapped, useWrappedYears } from "../lib/queries.ts";
 import { useGameDrawer } from "../router.tsx";
 import "../styles/wrapped.css";
 import { Select } from "../components/Select.tsx";
+import { FinishedNext } from "../components/playing/NothingOn.tsx";
 
 const MONTH_LONG = Array.from({ length: 12 }, (_, i) => new Date(Date.UTC(2000, i, 1)).toLocaleDateString("en-GB", { month: "long", timeZone: "UTC" }));
 const MONTH_SHORT = MONTH_LONG.map((m) => m.slice(0, 3));
@@ -69,7 +70,7 @@ function WrappedYear({ year, years, current }: { year: number; years: number[]; 
         <ErrorState error={q.error} retry={() => void q.refetch()} />
       ) : q.data.empty ? (
         <Panel>
-          <EmptyState title={`Nothing in ${year} yet`} action={<Link to="/playing" className="btn primary">Go to now playing</Link>}>
+          <EmptyState title={`Nothing in ${year} yet`} action={<FinishedNext />}>
             Complete a game or log some play time and it shows up here.
           </EmptyState>
         </Panel>
