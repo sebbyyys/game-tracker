@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { backlogAge, lookBack, monthsBefore, monthsBetween, type AgedGame, type Completion, type Playthrough } from "../src/index.ts";
 
-const game = (id: number, over: Partial<AgedGame> = {}) => ({ id, title: `Game ${id}`, status: "backlog", addedOn: null, ...over }) as AgedGame;
+const game = (id: number, over: Partial<AgedGame> = {}) => ({ id, title: `Game ${id}`, status: "backlog", owned: true, addedOn: null, ...over }) as AgedGame;
 const done = (gameId: number, completedOn: string, over: Partial<Completion> = {}) => ({ id: gameId, gameId, completedOn, startedOn: null, score: null, ...over }) as Completion;
 const run = (gameId: number, startedOn: string | null) => ({ id: gameId, gameId, startedOn }) as Playthrough;
 const s = (gameId: number, playedOn: string, minutes = 60) => ({ gameId, playedOn, minutes });
@@ -72,6 +72,10 @@ describe("lookBack", () => {
 describe("backlogAge", () => {
   const today = "2026-12-23";
   const age = (list: AgedGame[], completions: Completion[] = []) => backlogAge({ games: list, completions }, today);
+
+  it("leaves the wishlist out", () => {
+    expect(age([game(1, { addedOn: "2020-01-01", owned: false }), game(2, { addedOn: "2026-06-01" })])).toMatchObject({ total: 1, known: 1, oldest: [{ gameId: 2 }] });
+  });
 
   it("is all zero for an empty backlog", () => {
     expect(age([game(1, { status: "completed", addedOn: "2020-01-01" })])).toMatchObject({ total: 0, known: 0, unknownImport: 0, unknownNoDate: 0, median: null, oldest: [] });

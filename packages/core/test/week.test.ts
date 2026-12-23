@@ -90,6 +90,7 @@ describe("weekSentence", () => {
     const played = [s(1, "2026-12-23", 60)];
     expect(say(played, [f(3, "2026-12-23"), f(2, "2026-12-22"), f(2, "2026-12-23")])).toBe("You've played 1h 00m this week, all of it [Game 1], and finished [Game 2] and [Game 3].");
     expect(say(played, [f(2, "2026-12-22"), f(3, "2026-12-22"), f(4, "2026-12-22")])).toBe("You've played 1h 00m this week, all of it [Game 1], and finished 3 games.");
+    expect(say(played, [f(1, "2026-12-22")])).toBe("You've played 1h 00m this week, all of it [Game 1], and finished it.");
   });
   it("says a finish with no time logged", () => {
     expect(say([s(1, "2026-12-15", 60)], [f(2, "2026-12-21")])).toBe("You finished [Game 2] this week.");

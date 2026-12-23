@@ -100,10 +100,13 @@ export function weekSentence(
 
   if (w.thisMin > 0) {
     const days = w.days > 1 ? ` over ${w.days} days` : "";
+    const top = mostly(w.weekStart, today);
+    // The one game finished is the one just named: "it", not its name again.
+    const same = games.length === 1 && top.some((x) => typeof x === "object" && x.id === games[0]!.id);
     return [
       `You've played ${formatDuration(w.thisMin)}${days} this week, `,
-      ...mostly(w.weekStart, today),
-      ...(finished.length ? [", and finished ", ...finished] : []),
+      ...top,
+      ...(finished.length ? [", and finished ", ...(same ? ["it"] : finished)] : []),
       ".",
     ];
   }

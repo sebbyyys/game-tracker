@@ -4,6 +4,8 @@
  *
  * Rules:
  *  - only empty fields are filled; a value you (or the sheet) set is never overwritten;
+ *  - server-kept copies of what a store says (the Steam extras, and every genre it lists) are written quietly and
+ *    refreshed: they are not edits, so no activity and no undo;
  *  - sources in order: IGDB (only with IGDB keys; by id, by Steam app, else a careful title match), then the Steam store
  *    appdetails API (keyless, only for games with a Steam app). HowLongToBeat is never contacted;
  *  - a game that changed gets one undoable activity ("details.fill"); the lookup time itself is not an activity;
@@ -11,7 +13,7 @@
  * It is kicked after changes and by the art lookup, and in turn kicks the Linux compatibility lookup (see pace.ts).
  */
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
-import { todayIn, type Game } from "@gt/core";
+import { todayIn, WEAK_GENRES, type Game } from "@gt/core";
 import { record, restoreOp, type ActivitySource, type UndoOp } from "../activity.ts";
 import type { Db, Tx } from "../db/client.ts";
 import { toGame } from "../db/mappers.ts";
@@ -38,6 +40,8 @@ export interface Found {
   releaseYear?: number;
   releaseDate?: string;
   genre?: string;
+  /** Every genre listed: Steam's, else IGDB's (empty: IGDB answered and lists none). */
+  genres?: string[];
   isDlc?: boolean;
   igdbId?: number;
   steamAppId?: number;
@@ -186,16 +190,24 @@ const GENRE_SHORT: Record<string, string> = {
   "point-and-click": "Adventure",
   "visual novel": "Visual novel",
 };
-/** Tags that are not really genres; used only when nothing better exists. */
-const WEAK_GENRES = new Set(["indie", "free to play", "early access", "massively multiplayer", "pinball", "utilities", "design & illustration", "animation & modeling", "audio production", "video production", "web publishing", "game development", "photo editing", "software training", "education", "accounting", "movie", "documentary", "episodic", "short", "360 video"]);
+const shortGenre = (name: string) => GENRE_SHORT[name.toLowerCase()] ?? name.replace(/\s*\([^)]*\)\s*$/, "").split("/")[0]!.trim();
+
+/** A source's whole list with short names: blanks and repeats (ignoring case) dropped, at most 20 names of 64 characters. */
+export function genreList(names: string[]): string[] {
+  const out = new Map<string, string>();
+  for (const n of names) {
+    const short = shortGenre(n.trim()).slice(0, 64).trim();
+    if (short && !out.has(short.toLowerCase())) out.set(short.toLowerCase(), short);
+  }
+  return [...out.values()].slice(0, 20);
+}
 
 /** One short genre name from a source's list: the first real genre, else the first one. */
 export function primaryGenre(names: string[]): string | null {
   const clean = names.map((n) => n.trim()).filter(Boolean);
   const pick = clean.find((n) => !WEAK_GENRES.has(n.toLowerCase())) ?? clean[0];
   if (!pick) return null;
-  const short = GENRE_SHORT[pick.toLowerCase()] ?? pick.replace(/\s*\([^)]*\)\s*$/, "").split("/")[0]!.trim();
-  return short.slice(0, 40) || null;
+  return shortGenre(pick).slice(0, 40) || null;
 }
 
 const blank = (s: string | null | undefined) => !s || !s.trim();
@@ -212,7 +224,8 @@ export function isTransient(e: unknown): boolean {
 /** Which of the game's fields the found values would fill (pure; `row` is the current state). */
 export function planFill(row: typeof games.$inferSelect, f: Found, platform: string | null, manual = false): Partial<typeof games.$inferInsert> {
   const c: Partial<typeof games.$inferInsert> = {};
-  const skip = manual ? [] : row.detailsSkip;
+  // Steam has answered for this game before: a "Game" that it calls DLC was set back by hand, so leave it.
+  const skip = manual ? [] : row.steamExtrasCheckedAt ? [...row.detailsSkip, "type"] : row.detailsSkip;
   const done = planFillAll(row, f, platform);
   for (const [k, v] of Object.entries(done)) if (!skip.includes(k)) (c as Record<string, unknown>)[k] = v;
   return c;
@@ -324,6 +337,7 @@ export class DetailsFiller {
       if (g.releaseDate) f.releaseDate = g.releaseDate;
       const genre = primaryGenre(g.genres);
       if (genre) f.genre = genre;
+      f.genres = genreList(g.genres);
       if (isDlcType(g.gameType)) f.isDlc = true;
       if (g.steamAppId != null) f.steamAppId = g.steamAppId;
       if (game.hltbMainMin == null || game.hltbExtraMin == null || game.hltb100Min == null) {
@@ -361,7 +375,8 @@ export class DetailsFiller {
     const stillGenre = blank(game.genre) && f.genre == null;
     // Early access, release note and the ongoing hint: read once for every Steam game, then kept fresh while unreleased.
     const extrasDue = game.steamExtrasCheckedAt == null || this.unreleased(game, f);
-    if (!stillYear && !stillDate && !stillGenre && !extrasDue) return;
+    const genresDue = game.genres == null;
+    if (!stillYear && !stillDate && !stillGenre && !extrasDue && !genresDue) return;
     try {
       const res = await this.http.get(`https://store.steampowered.com/api/appdetails?appids=${appId}&cc=GB&l=english`, "application/json");
       if (res.status === 403 || res.status >= 500) throw new TransientError(`store.steampowered.com answered ${res.status}.`);
@@ -382,8 +397,11 @@ export class DetailsFiller {
         f.releaseYear ??= parsed.year;
         if (parsed.date) f.releaseDate ??= parsed.date;
       }
-      const genre = primaryGenre((d.genres ?? []).map((x) => x.description ?? ""));
+      const names = (d.genres ?? []).map((x) => x.description ?? "");
+      const genre = primaryGenre(names);
       if (genre) f.genre ??= genre;
+      const all = genreList(names);
+      if (all.length) f.genres = all; // over IGDB's
       if (d.type === "dlc") f.isDlc = true;
     } catch (e) {
       if (isTransient(e)) throw e;
@@ -442,6 +460,10 @@ export class DetailsFiller {
         quiet.steamExtrasCheckedAt = checkedAt;
       } else if (f.steamGone) quiet.steamExtrasCheckedAt = checkedAt;
       else if (exactDate && row.releaseNote) quiet.releaseNote = null;
+      // The store's genre list. Without a fresh Steam answer, IGDB's never replaces what a Steam game already holds;
+      // and a Steam game only counts as "none listed" once Steam itself has answered.
+      if (f.genres?.length && (f.steam || row.steamAppId == null || !row.genres?.length)) quiet.genres = f.genres;
+      else if (row.genres == null && (f.steam || f.steamGone || (f.genres && row.steamAppId == null))) quiet.genres = [];
       const undo: UndoOp[] = [];
       let activityId: number | null = null;
       if (filled.length > 0) {
@@ -487,7 +509,7 @@ export class DetailsFiller {
             or (${missing} and ${games.detailsCheckedAt} < ${weekAgo})
             or (${missing} and ${games.enrichedAt} is not null and ${games.detailsCheckedAt} < ${games.enrichedAt})
             or (${unreleased} and ${games.detailsCheckedAt} < ${dayAgo})
-            or (${games.steamAppId} is not null and ${games.steamExtrasCheckedAt} is null))`,
+            or (${games.steamAppId} is not null and (${games.steamExtrasCheckedAt} is null or ${games.genres} is null)))`,
         ),
       )
       .orderBy(sql`${games.detailsCheckedAt} asc nulls first`, desc(games.id)) // the newest game first, so one you just added does not wait behind an import

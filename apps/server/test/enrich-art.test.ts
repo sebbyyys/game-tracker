@@ -2,6 +2,8 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { eq } from "drizzle-orm";
+import { games } from "../src/db/schema.ts";
 import { fetchedArtFile } from "../src/enrich/art-slots.ts";
 import { Enricher } from "../src/enrich/enricher.ts";
 import { findBaseGame, normalizeTitle, pickBest } from "../src/enrich/match.ts";
@@ -274,5 +276,19 @@ describe("DLC base art and SteamGridDB", () => {
     await t.enricher!.drain();
     expect((await game(g.id)).artStatus).toBe("found");
     expect(await t.enricher!.queueMissing()).toBe(0);
+  });
+
+  it("forgets what the store said when the Steam app changes, and keeps it when it stays", async () => {
+    await make("k");
+    const g = await add({ title: "Forza Horizon 4" });
+    await t.enricher!.drain();
+    const app = (await game(g.id)).steamAppId!;
+    const row = async () => (await t.db.select().from(games).where(eq(games.id, g.id)))[0]!;
+    const said = { genres: ["Racing"], steamExtrasCheckedAt: new Date("2026-01-01T00:00:00Z") };
+    await t.db.update(games).set(said).where(eq(games.id, g.id));
+    await t.enricher!.refetch(g.id, { steamAppId: app });
+    expect(await row()).toMatchObject(said);
+    await t.enricher!.refetch(g.id, { steamAppId: app + 1 });
+    expect(await row()).toMatchObject({ genres: null, steamExtrasCheckedAt: null });
   });
 });

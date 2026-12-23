@@ -1,6 +1,6 @@
 import { ExternalLink } from "lucide-react";
 import { useMemo } from "react";
-import { buildRuns, earlierScoredRuns, formatDuration, formatPercent, formatRatio, pluralize, runLength, SOURCE_LABEL } from "@gt/core";
+import { buildRuns, earlierScoredRuns, formatDuration, formatPercent, formatRatio, pluralize, runLength, SOURCE_LABEL, type Game } from "@gt/core";
 import { STATUS_HUE } from "../../lib/nav.ts";
 import { useSettings } from "../../lib/queries.ts";
 import { pickTip } from "../../lib/pickTip.ts";
@@ -246,10 +246,17 @@ export function OverviewTab({ d, mid, onTab }: { d: DrawerData; mid: boolean; on
         </section>
 
         {mid ? null : notes}
-        {game.genre ? <p className="dw-note">Genre: {game.genre}</p> : null}
+        {genreLine(game) ? <p className="dw-note">{genreLine(game)}</p> : null}
       </div>
     </div>
   );
+}
+
+/** "Genre: X", or every genre the store lists when there are several, with yours first if it isn't one of them. */
+function genreLine({ genre, genres }: Pick<Game, "genre" | "genres">): string | null {
+  if (!genres || genres.length < 2) return genre ? `Genre: ${genre}` : null;
+  const own = genre && !genres.some((g) => g.toLowerCase() === genre.trim().toLowerCase()) ? [genre] : [];
+  return `Genres: ${[...own, ...genres].join(", ")}`;
 }
 
 const RECENT = 6;

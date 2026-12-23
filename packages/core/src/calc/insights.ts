@@ -1,6 +1,6 @@
 import { addDays, daysBetween } from "../dates.ts";
 import type { Game, TrackerData } from "../types.ts";
-import { isBacklog } from "./backlog.ts";
+import { isBacklog, isWishlist } from "./backlog.ts";
 
 // Two looks at your own history: what happened around this day in the past, and how long the backlog has waited.
 // Pure functions of data + today; games that aren't in `data.games` (deleted ones) are left out.
@@ -132,7 +132,7 @@ export interface WaitingGame {
 }
 
 export interface BacklogAge {
-  /** Every backlog game. */
+  /** Every backlog game you own; the wishlist is not waiting to be played. */
   total: number;
   /** Games whose wait is known; only these are in the numbers. */
   known: number;
@@ -152,7 +152,7 @@ export type AgedGame = Game & { createdOn?: string | null };
 
 /** How long the backlog has waited: since the later of the day a game was added and its last finish. */
 export function backlogAge(data: { games: readonly AgedGame[]; completions: TrackerData["completions"] }, today: string): BacklogAge {
-  const games = data.games.filter(isBacklog);
+  const games = data.games.filter((g) => isBacklog(g) && !isWishlist(g));
   const lastDone = new Map<number, string>();
   for (const c of data.completions) if (c.completedOn > (lastDone.get(c.gameId) ?? "")) lastDone.set(c.gameId, c.completedOn);
 

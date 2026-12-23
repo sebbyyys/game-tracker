@@ -521,13 +521,16 @@ export class Enricher {
     await setSgdbLink(this.dataDir, gameId, null);
     await setIgdbLink(this.dataDir, gameId, null);
     await setWikiLink(this.dataDir, gameId, null);
+    const steamAppId = notOnSteam ? null : opts.steamAppId === undefined ? row.steamAppId : opts.steamAppId;
     await this.db
       .update(games)
       .set({
         artStatus: null,
         enrichError: null,
         notOnSteam,
-        steamAppId: notOnSteam ? null : opts.steamAppId === undefined ? row.steamAppId : opts.steamAppId,
+        steamAppId,
+        // What the old app's store page said does not hold for another one: the details lookup reads it again.
+        ...(steamAppId === row.steamAppId ? {} : { genres: null, steamExtrasCheckedAt: null }),
         artKinds: opts.notOnSteam ? [] : row.artKinds,
       })
       .where(eq(games.id, gameId));
