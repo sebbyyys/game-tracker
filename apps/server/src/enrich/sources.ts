@@ -49,14 +49,17 @@ export class HttpClient {
   private fetchImpl: FetchLike;
   private gaps: Record<string, number>;
   private sleep: (ms: number) => Promise<void>;
+  private timeoutMs: number;
   constructor(
     fetchImpl: FetchLike = fetch,
     gaps: Record<string, number> = DEFAULT_GAPS,
     sleep: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms)),
+    timeoutMs: number = TIMEOUT_MS,
   ) {
     this.fetchImpl = fetchImpl;
     this.gaps = gaps;
     this.sleep = sleep;
+    this.timeoutMs = timeoutMs;
   }
 
   async get(url: string, accept: string, extraHeaders: Record<string, string> = {}): Promise<Response> {
@@ -69,7 +72,7 @@ export class HttpClient {
     const res = await this.fetchImpl(url, {
       headers: { "user-agent": USER_AGENT, accept, ...extraHeaders },
       redirect: "follow",
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(this.timeoutMs),
     });
     if (res.status === 429 || res.status === 503) throw new RateLimitedError(host, retryAfter(res));
     return res;

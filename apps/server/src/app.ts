@@ -19,6 +19,7 @@ import { registerImportTemplateRoutes } from "./import/template.ts";
 import { registerDocsRoutes } from "./routes/docs.ts";
 import { registerEnrichRoutes } from "./routes/enrich.ts";
 import { registerGameInfoRoutes } from "./routes/gameinfo.ts";
+import { registerNewsRoutes } from "./routes/news.ts";
 import { registerGamesRoutes } from "./routes/games.ts";
 import { registerLookupRoutes } from "./routes/lookup.ts";
 import { registerSearchRoutes } from "./routes/search.ts";
@@ -128,6 +129,7 @@ export function createApp(given: AppDeps) {
   registerReleaseRoutes(api);
   registerCommandRoutes(api);
   registerGameInfoRoutes(api);
+  registerNewsRoutes(api);
   registerDocsRoutes(api);
 
   api.notFound((c) =>
