@@ -11,7 +11,6 @@ Ideas parked for later. Sizes: S (under an hour), M (a few hours), L (a day or m
 - Wrapped against your own past years (M)
 - New releases or older games: how this year's play time splits by release year (S)
 - Usual range: the last 90 days against what is normal for you, as a band on the monthly charts (M)
-- Genre spread: which genres you own, play and finish (S)
 
 ## Achievements
 - Sync the full achievement list for every tracked game with a Steam app id, backlog included. Right now only playing and completed games get theirs automatically, plus any game you switch on by hand in its Achievements tab (M)
