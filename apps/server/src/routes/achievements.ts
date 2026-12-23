@@ -353,7 +353,7 @@ export function registerAchievementsRoutes(app: OpenAPIHono<AppEnv>) {
       tags: [TAG],
       summary: "Sync every tracked game from Steam now",
       description:
-        "Runs the same pass the scheduler does: tracked games that were not synced in the last 6 hours, oldest first, at Steam's usual pace. " +
+        "Every tracked game you are playing, and other tracked games that were not synced in the last 6 hours, oldest first, at Steam's usual pace. " +
         "`stoppedBecause` says why it ended early (Steam busy, a run already going). 503 when Steam isn't set up or is switched off.",
       responses: {
         200: json(SyncRunModel),
@@ -366,7 +366,7 @@ export function registerAchievementsRoutes(app: OpenAPIHono<AppEnv>) {
       const sync = syncOf(deps);
       if (!sync) return c.json(apiError("unavailable", OFF), 503);
       if (!deps.env.ENRICH) return c.json(apiError("unavailable", ENRICH_OFF), 503);
-      return c.json(await sync.run(), 200);
+      return c.json(await sync.run({ asked: true }), 200);
     },
   );
 

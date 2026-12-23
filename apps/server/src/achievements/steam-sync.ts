@@ -263,7 +263,8 @@ export class AchievementSync {
     return out;
   }
 
-  async run(only: { pendingOnly?: boolean } = {}): Promise<RunResult> {
+  /** `asked`: someone pressed the button, so the games being played are read however recently they were synced. */
+  async run(only: { pendingOnly?: boolean; asked?: boolean } = {}): Promise<RunResult> {
     const out: RunResult = { at: this.now().toISOString(), games: 0, added: 0, unlocked: 0, unlockedRare: 0, firstRead: false, skipped: 0, stoppedBecause: null };
     let sinceLastRead = 0; // unlocked in games that had been read before
     if (this.running) return { ...out, stoppedBecause: "A sync is already running." };
@@ -272,7 +273,7 @@ export class AchievementSync {
     try {
       const cutoff = new Date(this.now().getTime() - (this.opts.minAgeMs ?? SYNC_INTERVAL_MS));
       const due = await this.db
-        .select({ id: games.id, title: games.title, appId: games.steamAppId, at: games.achievementsSyncedAt })
+        .select({ id: games.id, title: games.title, appId: games.steamAppId, status: games.status, at: games.achievementsSyncedAt })
         .from(games)
         .where(only.pendingOnly ? pendingWhere() : trackedWhere())
         .orderBy(sql`${games.achievementsSyncedAt} asc nulls first`, games.id)
@@ -289,7 +290,8 @@ export class AchievementSync {
       );
       const steamId = await this.steamIdOf();
       for (const g of due) {
-        if (g.at && g.at > (lacking.has(g.id) ? iconCutoff : cutoff)) continue;
+        const now = only.asked && g.status === "playing";
+        if (!now && g.at && g.at > (lacking.has(g.id) ? iconCutoff : cutoff)) continue;
         try {
           const list = await this.api.fullList(steamId, g.appId!, this.cfg.timeZone);
           const { result } = await this.apply(g.id, list, "system");
