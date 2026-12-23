@@ -51,6 +51,28 @@ describe("buildRunTimeline", () => {
     expect(t.marks.map((m) => m.kind)).toEqual(["start", "shelve"]);
   });
 
+  it("puts notes and area entries on their day and leaves off those outside the span", () => {
+    const t = buildRunTimeline({
+      ...base,
+      status: "completed",
+      startedOn: "2026-03-01",
+      endedOn: "2026-03-05",
+      sessions: [{ playedOn: "2026-03-02", minutes: 30 }],
+      notes: [
+        { id: 1, notedOn: "2026-02-28", kind: "note", text: "before" },
+        { id: 2, notedOn: "2026-03-02", kind: "area", text: "Caves" },
+        { id: 3, notedOn: "2026-03-02", kind: "note", text: "found the key" },
+        { id: 4, notedOn: "2026-03-09", kind: "note", text: "after" },
+      ],
+    })!;
+    expect([t.from, t.to]).toEqual(["2026-03-01", "2026-03-05"]);
+    expect(t.days.map((d) => d.notes.map((n) => n.id))).toEqual([[], [2, 3], [], [], []]);
+  });
+
+  it("is not made by a note alone", () => {
+    expect(buildRunTimeline({ ...base, sessions: [], notes: [{ notedOn: "2026-03-02", kind: "note", text: "x" }] })).toBeNull();
+  });
+
   it("ignores empty and future sessions, and returns null with nothing to draw", () => {
     expect(buildRunTimeline({ ...base, sessions: [{ playedOn: "2026-03-02", minutes: 0 }, { playedOn: "2026-04-01", minutes: 50 }] })).toBeNull();
     const t = buildRunTimeline({ ...base, startedOn: "2026-03-09", sessions: [] })!;
