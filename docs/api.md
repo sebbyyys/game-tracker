@@ -10,7 +10,7 @@ Back to the [README](../README.md).
 
 | Area | Endpoints |
 |---|---|
-| Games | `GET/POST /api/games`, `GET/PATCH/DELETE /api/games/{id}`, `POST /api/games/bulk`, `GET /api/games/index` (slim list of every game for search and pickers: `id`, `title`, `status`, `hltbMainMin`, `steamAppId`, `artStatus`, `artVersion`, `artKinds`) |
+| Games | `GET/POST /api/games`, `GET/PATCH/DELETE /api/games/{id}`, `POST /api/games/bulk`, `GET /api/games/index` (slim list of every game for search and pickers: `id`, `title`, `status`, `hltbMainMin`, `steamAppId`, `artStatus`, `artVersion`, `artKinds`, `artPrefs`) |
 | Lifecycle | `POST /api/games/{id}/start` (`target`, `platform`, `startedOn`, `clockStart`), `POST /api/games/{id}/complete`, `POST /api/games/{id}/backlog` |
 | Play time | `POST /api/playthroughs/{id}/sessions` (`duration`, `playedOn`, `note`), `PATCH/DELETE /api/playthroughs/{id}`, `PATCH/DELETE /api/sessions/{id}` (hand-logged time only) |
 | Completions | `GET /api/completions`, `PATCH/DELETE /api/completions/{id}` |
@@ -18,7 +18,7 @@ Back to the [README](../README.md).
 | Stats | `GET /api/stats` (every dashboard number), `GET /api/counts` (`{backlog, playing, completed, lookupPending, wishlist}`: games per status, pending lookup items and wishlist games, the sidebar numbers) |
 | Achievements | `GET/POST /api/achievements`, `PATCH/DELETE /api/achievements/{id}`, `GET /api/achievements/summary` |
 | Lookup | `GET /api/lookup?status=Pending`, `POST /api/lookup`, `POST /api/lookup/{id}/fill`, `POST /api/lookup/{id}/promote`, `PATCH/DELETE /api/lookup/{id}` |
-| Art and links | `GET /api/games/{id}/art/{hero\|header\|logo}`, `POST /api/games/{id}/enrich`, `GET /api/enrich`, `POST /api/enrich/missing`, `GET /api/games?missing=hltbUrl\|backloggdUrl\|art` |
+| Art and links | `GET /api/games/{id}/art/{hero\|header\|logo}`, `GET/POST/DELETE /api/games/{id}/art/custom` (your own cover and banner), `GET /api/games/{id}/art/report`, `POST /api/games/{id}/enrich`, `GET /api/enrich`, `POST /api/enrich/missing`, `GET /api/games?missing=hltbUrl\|backloggdUrl\|art` |
 | Settings | `GET/PUT /api/settings` (PUT is a partial update) |
 | Activity | `GET /api/activity` (`q`, `area`, `source`, `from`, `to`), `GET /api/activity/export.csv` (same filters), `POST /api/activity/{id}/undo` |
 | Tags | `GET /api/tags`, `POST /api/tags/rename` (`from`, `to`; merges into an existing tag), `POST /api/tags/remove`, `GET /api/games?tag=…`; set with `tags` on a game or `addTags`/`removeTags` in bulk |
@@ -54,6 +54,18 @@ With `ENRICH=on` (the default) the server looks up every new game in the backgro
 - **IGDB (optional):** the same `IGDB_CLIENT_ID` / `IGDB_CLIENT_SECRET` as the wishlist also fill missing art, only for games Steam and SteamGridDB both miss (for example GTA VI, which isn't on Steam yet). It uses the game's IGDB id when it has one, otherwise a strict title search (a near miss gets no art rather than the wrong picture). The largest artwork (or a screenshot) becomes the banner and the cover the header, cached in `data/art/igdb/`.
 - **Backloggd:** the game's page, found the same way. Only an empty link is filled; a link you entered is never replaced.
 - **HowLongToBeat:** not fetched by the server, because the site blocks automated clients. Hermes supplies those links via the Lookup queue (above). To backfill games you already have, Hermes can list them with `GET /api/games?missing=hltbUrl` and set each with `PATCH /api/games/{id}` `{"hltbUrl":"https://howlongtobeat.com/game/…"}`.
+
+#### Your own cover and banner
+Each game has two slots for pictures of your own: a **cover** (tall) and a **banner** (wide). Lookups never replace them.
+
+- `POST /api/games/{id}/art/custom?slot=cover|banner` sets one: JSON `{"url": "https://…"}` (the server downloads it) or the image as multipart field `file` or a raw `image/*` body. JPEG, PNG, WebP, AVIF or GIF up to 8 MB. Without `slot` the shape decides: wider than 1.2:1 is a banner.
+- `GET /api/games/{id}/art/custom?slot=cover|banner` serves one. `DELETE` with `slot` removes that one, without it both.
+- `GET /api/games/{id}/art/header` and `/hero` are wide: your banner, else fetched wide art, else your cover. `?fetched=wide|tall` leaves your pictures out.
+- Tall places in the app take your cover, else fetched tall art, else your banner, else fetched wide art.
+- `coverFocus` and `bannerFocus` on `PATCH /api/games/{id}` say which part must stay in view when a picture is cropped: `{"x": 50, "y": 20, "zoom": 1, "fit": "fill"}` (x and y 0 to 100, zoom 1 to 2; `"fit": "whole"` shows all of it over a blurred copy; `null` goes back to the centre). They can be undone like any edit, and also frame fetched art of that shape.
+- A game's `artPrefs` says which slots are filled and holds both framings; it is `null` when there is nothing to say.
+
+A single custom cover from before the two slots is sorted into one of them by its shape when the server starts; the file is left as it is. Pictures live in `data/art/custom/<gameId>/`. Backups record the slots and the framing, not the image files.
 
 A wrong or missing match is fixed in the game's **Details** tab: paste the Steam store link (or app number), mark it **Not on Steam**, or fetch again. **Settings → Art and links** shows the counts and can retry every game without art. If Steam or Backloggd is unreachable or asks the app to slow down, lookups pause for five minutes and resume by themselves.
 

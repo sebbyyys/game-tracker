@@ -183,7 +183,7 @@ pg_restore -h <pg-host> -U game_tracker -d game_tracker --clean --if-exists game
 - `data/backups/`, the daily backup files. Copy them off regularly.
 - `.env`: the database address, the first sign-in, the API token and any keys. It holds secrets, so store it as carefully as a password.
 - The password or key of whatever encrypts your backups. Without it those copies can't be read, so don't keep it only on the server or inside the backups.
-- For your own covers and the exact same art: `data/art/`.
+- For your own covers and banners, and the exact same art: `data/art/`.
 
 A copy of Postgres's own data folder (such as `./pgdata`) taken while Postgres is running is **not** a safe backup: it can be inconsistent and fail to start. Use the backup files, or `pg_dump`.
 
@@ -210,7 +210,7 @@ A copy of Postgres's own data folder (such as `./pgdata`) taken while Postgres i
 |---|---|
 | Accounts, passwords, two-step sign-in and the single sign-on link | The first account is made again from `.env`. Set your name, picture and password and turn two-step sign-in on in Settings > Profile. Single sign-on links again the next time you use it. Add other accounts with `docker compose exec app node cli.js create-user <username>`. |
 | Uploaded pictures: your profile picture and platform icons | Upload them again (Settings > Profile and Settings > Platform icons). Copying the files back isn't enough. |
-| Game art | Looked up again in the background, if `ENRICH` is `on` (the default). Covers you set yourself return only if you saved `data/art/`. |
+| Game art | Looked up again in the background, if `ENRICH` is `on` (the default). Covers and banners you set yourself return only if you saved `data/art/` (the backup remembers which is which and how each is framed). |
 | The activity log, so undo for earlier changes, and past notifications | Nothing to do; they start fresh. |
 
 **Rehearse it** with a second copy that has its own folder, database and port:

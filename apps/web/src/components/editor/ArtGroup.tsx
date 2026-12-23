@@ -86,8 +86,10 @@ export function ArtGroup({ d }: { d: DrawerData }) {
   const report = useArtReport(g);
   const items = report.data?.report ? reportItems(report.data.report) : [];
   const custom = report.data?.custom === true;
-  const cover = g.artPrefs?.cover === true;
-  const banner = g.artPrefs?.banner === true;
+  // The database can remember pictures whose files are gone (a restore without data/art): they don't count then.
+  const lost = report.data?.custom === false;
+  const cover = !lost && g.artPrefs?.cover === true;
+  const banner = !lost && g.artPrefs?.banner === true;
   // An old single cover whose size the server couldn't read sits in neither slot; it can still be removed here.
   const unsorted = custom && !cover && !banner;
   const portraits = status.data?.enabled === true;
