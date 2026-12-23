@@ -17,9 +17,6 @@ Ideas parked for later. Sizes: S (under an hour), M (a few hours), L (a day or m
 
 ## Runs
 - Activity patterns: favourite weekdays, and time of day for timed sessions (S)
-- Run vs run comparison: hours, days taken, score, achievements side by side; score and review history across runs (M)
-- Achievements earned in a run, the rarest one, and dated milestones (S)
-- Dated notes on the run timeline (journal) and "where you're up to" history (M)
 - Split or merge runs, with undo (M)
 - Share card: an image summing up a finished run (M)
 

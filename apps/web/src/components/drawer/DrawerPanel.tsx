@@ -1,5 +1,5 @@
 import { AppWindow, MoreHorizontal, PanelRight, Pencil, Plus, Trash2, Undo2 } from "lucide-react";
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ComponentType, type KeyboardEvent } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type KeyboardEvent } from "react";
 import { ApiError } from "../../lib/api.ts";
 import { actions, useRunAction } from "../../lib/actions.ts";
 import { artLookingUp, artUrl } from "../../lib/art.ts";
@@ -32,10 +32,11 @@ import { SyncGameButton } from "../steam/SyncSteam.tsx";
 import { AgainIcon, CompletedIcon, DropIcon, PauseIcon, StartIcon, TimeIcon } from "../icons/OwnIcon.tsx";
 
 type TabProps = { d: DrawerData };
+type RunsProps = TabProps & { addNote: boolean; onNoteOpened: () => void };
 // Everything but Overview loads on demand, so opening a game only pays for the tab you look at.
 const loaders = {
   edit: () => import("../editor/GameEditor.tsx").then((m) => ({ default: m.GameEditor as ComponentType<EditProps> })),
-  runs: () => import("./RunsTab.tsx").then((m) => ({ default: m.RunsTab as ComponentType<TabProps> })),
+  runs: () => import("./RunsTab.tsx").then((m) => ({ default: m.RunsTab as ComponentType<RunsProps> })),
   history: () => import("./HistoryTab.tsx").then((m) => ({ default: m.HistoryTab as ComponentType<TabProps> })),
   calendar: () => import("../calendar/GameCalendar.tsx").then((m) => ({ default: m.GameCalendar as ComponentType<TabProps> })),
   achievements: () => import("./AchievementsTab.tsx").then((m) => ({ default: m.AchievementsTab as ComponentType<TabProps> })),
@@ -66,8 +67,19 @@ export default function DrawerPanel({ gameId, onClose, titleId, mid }: { gameId:
   const playing = usePlaying();
   const completed = useCompleted();
 
+  // "Add note" (a row menu, or Overview) opens the Runs tab with the form ready, once.
+  const [noteAsked, setNoteAsked] = useState(false);
+  const noteOpened = useCallback(() => setNoteAsked(false), []);
+  const addNote = () => {
+    setNoteAsked(true);
+    setTab("runs");
+  };
+
   // Reset to Overview when another game is opened.
-  useEffect(() => setTab("overview"), [gameId]);
+  useEffect(() => {
+    setTab("overview");
+    setNoteAsked(false);
+  }, [gameId]);
 
   // An "Edit" button elsewhere (Now playing, the editor links) asks for the Edit tab at a section.
   const intent = useEditIntent(gameId);
@@ -76,6 +88,7 @@ export default function DrawerPanel({ gameId, onClose, titleId, mid }: { gameId:
     if (!intent) return;
     if (intent.section === "achievements") setTab("achievements");
     else if (intent.section === "runs") setTab("runs");
+    else if (intent.section === "note") addNote();
     else {
       setEditAt({ section: intent.section, n: intent.n });
       setTab("edit");
@@ -154,7 +167,8 @@ export default function DrawerPanel({ gameId, onClose, titleId, mid }: { gameId:
   const hasArt = g.artKinds.length > 0;
   // Under the hero; on phones it is a bar at the foot of the sheet, in thumb reach.
   const actionRow = <Actions d={data} onClose={onClose} onEdit={editSection} />;
-  const Tab = tab === "overview" || tab === "edit" ? null : LazyTabs[tab];
+  // Overview, Edit and Runs take more than the data, so they are written out below.
+  const Tab = tab === "overview" || tab === "edit" || tab === "runs" ? null : LazyTabs[tab];
   return (
     <ArtScope game={g}>
       <div className="dw-scroll">
@@ -204,12 +218,16 @@ export default function DrawerPanel({ gameId, onClose, titleId, mid }: { gameId:
               <Suspense fallback={<Skeleton rows={5} height={40} />}>
                 <LazyEdit d={data} section={editAt.section} nonce={editAt.n} onOpenAchievements={() => setTab("achievements")} />
               </Suspense>
+            ) : tab === "runs" ? (
+              <Suspense fallback={<Skeleton rows={5} height={40} />}>
+                <LazyTabs.runs d={data} addNote={noteAsked} onNoteOpened={noteOpened} />
+              </Suspense>
             ) : Tab ? (
               <Suspense fallback={<Skeleton rows={5} height={40} />}>
                 <Tab d={data} />
               </Suspense>
             ) : (
-              <OverviewTab d={data} mid={mid} onTab={setTab} />
+              <OverviewTab d={data} mid={mid} onTab={setTab} onAddNote={addNote} />
             )}
           </div>
         </div>

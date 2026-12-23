@@ -259,6 +259,27 @@ export const playSessions = pgTable(
   ],
 );
 
+/** Dated entries on a run: your journal notes, and the history of its "Area" box (`area`, written by the server). */
+export const runNotes = pgTable(
+  "run_notes",
+  {
+    id: integer("id").primaryKey().generatedByDefaultAsIdentity(),
+    playthroughId: integer("playthrough_id")
+      .notNull()
+      .references(() => playthroughs.id, { onDelete: "cascade" }),
+    notedOn: isoDate("noted_on").notNull(),
+    kind: text("kind").notNull().default("note"),
+    text: text("text").notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("run_notes_pt_idx").on(t.playthroughId, t.notedOn),
+    check("run_notes_kind_chk", inList("kind", ["note", "area"])),
+    check("run_notes_text_chk", sql`text <> ''`),
+  ],
+);
+
 /** Third-party play time: a launcher, library manager, server or the in-app timer that reports play time. */
 export const timeSources = pgTable(
   "time_sources",

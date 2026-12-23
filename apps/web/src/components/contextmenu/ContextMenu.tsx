@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { BookmarkPlus, Check, ChevronRight, Copy, ExternalLink, Flag, FolderInput, Lock, Merge, Pencil, PinOff, Plus, RefreshCw, Star, Trash2, Unlock, X, type LucideIcon } from "lucide-react";
+import { BookmarkPlus, Check, ChevronRight, Copy, ExternalLink, Flag, FolderInput, Lock, Merge, Pencil, PinOff, Plus, RefreshCw, Star, StickyNote, Trash2, Unlock, X, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Dialog } from "../Dialog.tsx";
 import { Icon } from "../ui.tsx";
@@ -26,7 +26,7 @@ import "../../styles/contextmenu.css";
 
 const ICONS: Record<string, LucideIcon> = {
   open: PlayingIcon, edit: Pencil, playing: PlayingIcon, start: StartIcon, again: AgainIcon, completed: CompletedIcon, backlog: BacklogIcon, wishlist: WishlistIcon, move: FolderInput, pin: PinIcon, trophy: AchievementsIcon, clock: TimeIcon, timer: TimeIcon, pause: PauseIcon, drop: DropIcon,
-  external: ExternalLink, copy: Copy, merge: Merge, trash: Trash2, flag: Flag, star: Star, lock: Lock, check: Unlock, plus: Plus, add: BookmarkPlus, sync: RefreshCw,
+  external: ExternalLink, copy: Copy, merge: Merge, trash: Trash2, flag: Flag, star: Star, lock: Lock, check: Unlock, plus: Plus, add: BookmarkPlus, sync: RefreshCw, note: StickyNote,
 };
 
 type Source =
@@ -266,6 +266,7 @@ export function ContextMenuHost() {
         switch (id) {
           case "open": return openGame(g.id);
           case "edit": return editGame(g.id, "game");
+          case "note": return editGame(g.id, "note");
           case "start": return setStarting(g);
           case "timer:start": return void timerActions.start(g.id, g.title);
           case "timer:stop": return void timerActions.stop();

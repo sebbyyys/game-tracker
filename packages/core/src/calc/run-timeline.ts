@@ -15,6 +15,14 @@ export interface TimelineUnlock {
   unlockedOn: string | null;
 }
 
+/** A journal note or an Area history entry of the run. */
+export interface TimelineNote {
+  id?: number;
+  notedOn: string;
+  kind: "note" | "area";
+  text: string;
+}
+
 export type TimelineMarkKind = "start" | "shelve" | "resume" | "end";
 
 export interface TimelineMark {
@@ -37,6 +45,7 @@ export interface TimelineDay {
   minutes: number;
   sessions: TimelineSession[];
   unlocks: TimelineUnlock[];
+  notes: TimelineNote[];
 }
 
 export interface RunTimeline {
@@ -58,11 +67,13 @@ const END_LABEL: Partial<Record<RunStatus, string>> = { completed: "Completed", 
  * One run as a day-by-day timeline: minutes per day, achievements unlocked on each day (inside the run's span), and marks for
  * the start, the end, and shelve/resume marks. Recorded `events` are used as they are; a long quiet stretch with no recorded event
  * in it still counts as a guessed shelve and resume (older runs), marked `approx`. Returns null when the run has no dated play
- * and no start date. `today` closes an open run.
+ * and no start date. `today` closes an open run. Notes sit on their day; they never widen the span, so one dated outside
+ * it is left off.
  */
 export function buildRunTimeline(opts: {
   sessions: readonly TimelineSession[];
   achievements?: readonly TimelineUnlock[];
+  notes?: readonly TimelineNote[];
   startedOn: string | null;
   endedOn: string | null;
   status: RunStatus;
@@ -85,7 +96,7 @@ export function buildRunTimeline(opts: {
   const n = daysBetween(from, to);
   for (let i = 0; i <= n; i++) {
     const date = addDays(from, i);
-    byDay.set(date, { date, minutes: 0, sessions: [], unlocks: [] });
+    byDay.set(date, { date, minutes: 0, sessions: [], unlocks: [], notes: [] });
   }
   for (const s of real) {
     const d = byDay.get(s.playedOn);
@@ -94,6 +105,7 @@ export function buildRunTimeline(opts: {
     d.sessions.push(s);
   }
   for (const a of opts.achievements ?? []) if (a.unlockedOn) byDay.get(a.unlockedOn)?.unlocks.push(a);
+  for (const n of opts.notes ?? []) byDay.get(n.notedOn)?.notes.push(n);
   const days = [...byDay.values()];
   const marks: TimelineMark[] = [];
   if (opts.startedOn) marks.push({ date: opts.startedOn < from ? from : opts.startedOn, kind: "start", label: "Started" });

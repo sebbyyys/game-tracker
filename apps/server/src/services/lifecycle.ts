@@ -1,7 +1,7 @@
 /**
  * Game lifecycle: backlog → playing → completed (and back), sessions, playthroughs and completions.
  */
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import {
   buildRuns,
   continuableRun,
@@ -26,6 +26,7 @@ import {
   toJsonRow,
   type ActivitySource,
   type Mutation,
+  type StoredUndo,
   type UndoOp,
 } from "../activity.ts";
 import type { Db, Tx } from "../db/client.ts";
@@ -49,7 +50,7 @@ import { addSteamDays } from "../steam/steam-days.ts";
 import { ConflictError, NotFoundError, ValidationError } from "./errors.ts";
 import { requireGameRow } from "./games.ts";
 
-const { games, playthroughs, playSessions, completions, suggestions } = schema;
+const { activity, games, playthroughs, playSessions, runNotes, completions, suggestions } = schema;
 
 async function activePlaythrough(tx: Tx, gameId: number): Promise<PlaythroughRow | undefined> {
   const [pt] = await tx
@@ -61,7 +62,7 @@ async function activePlaythrough(tx: Tx, gameId: number): Promise<PlaythroughRow
 }
 
 /** Load a playthrough whose game is not deleted. */
-async function requirePlaythrough(tx: Tx, id: number): Promise<{ pt: PlaythroughRow; game: GameRow }> {
+export async function requirePlaythrough(tx: Tx, id: number): Promise<{ pt: PlaythroughRow; game: GameRow }> {
   const [r] = await tx
     .select({ pt: playthroughs, game: games })
     .from(playthroughs)
@@ -336,10 +337,65 @@ export async function updateSession(
   });
 }
 
+/**
+ * Did a box change put this entry's text in the box? Only such an entry may be rewritten. One that a change stored to
+ * keep the value it was replacing, or one edited by hand since, may be the only copy of its text. Read from the activity
+ * log (the last change still standing that wrote the entry), so nothing extra is stored.
+ */
+async function setByBoxChange(tx: Tx, note: { id: number; text: string }) {
+  const [last] = await tx
+    .select({ action: activity.action, undo: activity.undo })
+    .from(activity)
+    .where(and(isNull(activity.undoneAt), sql`${activity.undo} -> 'touched' @> ${JSON.stringify([rowKey("runNotes", note.id)])}::jsonb`))
+    .orderBy(desc(activity.id))
+    .limit(1);
+  if (last?.action !== "playthrough.update") return false;
+  const box = (last.undo as StoredUndo).ops.find((o) => o.op === "update" && o.table === "playthroughs");
+  // An entry holding what that change replaced is a kept old value, not what it typed.
+  return box?.op === "update" && note.text !== String(box.values.currentArea ?? "").trim();
+}
+
+/**
+ * The dated history of a run's "Area" box. Call it in the transaction that changes current_area, with the run as it was
+ * before. An old value the history doesn't end with is stored first, and a correction made the same day rewrites the
+ * entry. Where that isn't certain it adds an entry instead: a duplicate is fine, lost text is not.
+ */
+async function noteAreaChange(tx: Tx, before: PlaythroughRow, area: string | null, today: string, undo: UndoOp[]) {
+  const was = before.currentArea?.trim() ?? "";
+  const now = area?.trim() ?? "";
+  if (was === now) return;
+  const [latest] = await tx
+    .select()
+    .from(runNotes)
+    .where(and(eq(runNotes.playthroughId, before.id), eq(runNotes.kind, "area")))
+    .orderBy(desc(runNotes.notedOn), desc(runNotes.id))
+    .limit(1);
+  const add = async (text: string, notedOn: string) => {
+    const [row] = await tx.insert(runNotes).values({ playthroughId: before.id, notedOn, kind: "area", text }).returning({ id: runNotes.id });
+    undo.push({ op: "delete", table: "runNotes", id: row!.id });
+  };
+  // Never filled in, or put in the box by an import: keep the old value.
+  const keep = was !== "" && latest?.text.trim() !== was;
+  if (keep) {
+    // Dated when it was last true, but not before the entry it follows, nor later than today.
+    let on = before.lastPlayedOn ?? before.startedOn ?? today;
+    if (latest && on < latest.notedOn) on = latest.notedOn;
+    await add(was, on > today ? today : on);
+  }
+  if (!now) return;
+  if (!keep && was && latest?.notedOn === today && (await setByBoxChange(tx, latest))) {
+    undo.push(restoreOp("runNotes", latest, { text: now }));
+    await tx.update(runNotes).set({ text: now }).where(eq(runNotes.id, latest.id));
+  } else {
+    await add(now, today);
+  }
+}
+
 export async function updatePlaythrough(
   db: Db,
   id: number,
   patch: PlaythroughPatch,
+  today: string,
   source: ActivitySource,
 ): Promise<Mutation<Playthrough>> {
   const values = playthroughPatchValues(patch);
@@ -350,6 +406,7 @@ export async function updatePlaythrough(
     if (updated.playedMin < updated.clockStartMin) {
       throw new ValidationError("Time played can't be less than the clock at the start.");
     }
+    if (values.currentArea !== undefined) await noteAreaChange(tx, pt, updated.currentArea, today, undo);
     const activityId = await record(tx, {
       action: "playthrough.update",
       summary: `Edited the playthrough of ${game.title}`,
@@ -360,7 +417,7 @@ export async function updatePlaythrough(
   });
 }
 
-/** Delete a finished playthrough and its sessions. The current (active) playthrough can't be deleted. */
+/** Delete a finished playthrough, its sessions and its notes. The current (active) playthrough can't be deleted. */
 export async function deletePlaythrough(db: Db, id: number, source: ActivitySource): Promise<Mutation<Playthrough>> {
   return db.transaction(async (tx) => {
     const { pt, game } = await requirePlaythrough(tx, id);
@@ -369,11 +426,13 @@ export async function deletePlaythrough(db: Db, id: number, source: ActivitySour
     }
     const linked = await tx.select().from(completions).where(eq(completions.playthroughId, id));
     const sessions = await tx.select().from(playSessions).where(eq(playSessions.playthroughId, id));
+    const notes = await tx.select().from(runNotes).where(eq(runNotes.playthroughId, id));
     // Inverse ops in the order the effects happen; undo applies them in reverse
-    // (re-insert playthrough, then its sessions, then relink completions).
+    // (re-insert playthrough, then its notes and sessions, then relink completions).
     const undo: UndoOp[] = [
       ...linked.map((c): UndoOp => ({ op: "update", table: "completions", id: c.id, values: { playthroughId: id } })),
       ...sessions.map((s): UndoOp => ({ op: "insert", table: "playSessions", row: toJsonRow(s) })),
+      ...notes.map((n): UndoOp => ({ op: "insert", table: "runNotes", row: toJsonRow(n) })),
       { op: "insert", table: "playthroughs", row: toJsonRow(pt) },
     ];
     await tx.delete(playthroughs).where(eq(playthroughs.id, id));

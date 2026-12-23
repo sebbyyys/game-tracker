@@ -13,6 +13,7 @@ Back to the [README](../README.md).
 | Games | `GET/POST /api/games`, `GET/PATCH/DELETE /api/games/{id}`, `POST /api/games/bulk`, `GET /api/games/index` (slim list of every game for search and pickers: `id`, `title`, `status`, `hltbMainMin`, `steamAppId`, `artStatus`, `artVersion`, `artKinds`, `artPrefs`) |
 | Lifecycle | `POST /api/games/{id}/start` (`target`, `platform`, `startedOn`, `clockStart`), `POST /api/games/{id}/complete`, `POST /api/games/{id}/backlog` |
 | Play time | `POST /api/playthroughs/{id}/sessions` (`duration`, `playedOn`, `note`), `PATCH/DELETE /api/playthroughs/{id}`, `PATCH/DELETE /api/sessions/{id}` (hand-logged time only) |
+| Run notes | `POST /api/playthroughs/{id}/notes` (`text`, `notedOn`), `PATCH/DELETE /api/run-notes/{id}`; read them as `journal` on each run of `GET /api/games/{id}`, see [below](#run-notes) |
 | Completions | `GET /api/completions`, `PATCH/DELETE /api/completions/{id}` |
 | Tables | `GET /api/views/backlog`, `/api/views/playing`, `/api/views/completed` (rows with every computed column) |
 | Stats | `GET /api/stats` (every dashboard number), `GET /api/stats/insights` (the Looking back, Backlog age and Genres cards, optional `today`), `GET /api/counts` (`{backlog, playing, completed, lookupPending, wishlist}`: games per status, pending lookup items and wishlist games, the sidebar numbers) |
@@ -80,6 +81,15 @@ curl -X POST https://games.home.lan/api/playthroughs/7/sessions \
 The active playthrough ids come from `GET /api/views/playing`. In the app, **Log time** (Now playing, the game's Edit and Play history tabs, and the right-click menu) adds time for a day you pick; in Play history you can edit or delete what you logged.
 
 **Steam play time per day.** With a Steam key, the server reads your play time every hour. Steam only reports a running total and the last time you played, so the gain since the last read is placed on the days it was played: a 10-hour session that ends at 01:14 counts 8h 46m on the first day and 1h 14m on the next (split at local midnight in your `TZ`). Each game gets one Steam row per day, shown as "Steam" in Play history; Steam rows can't be edited, but time you log by hand sits beside them as a separate "Logged" row. The first run after midnight adds one note to the Activity log with the day's Steam time per game. Every hourly change can be undone from Activity. The wishlist is still read every three hours.
+
+### Run notes
+Each run in `GET /api/games/{id}` has a `journal`, oldest first: `{id, playthroughId, notedOn, kind, text}`. List endpoints don't include it.
+
+- `kind: "note"` is an entry you wrote: 1 to 2000 characters (trimmed), on an open or closed run. `notedOn` defaults to today; the future is refused, a date before the run started is fine.
+- `kind: "area"` is the history of the run's **Area** box, written by the server when `currentArea` changes through `PATCH /api/playthroughs/{id}`: a correction made the same day rewrites the entry. A value the history doesn't hold yet (typed before there was a history, or filled in by an import) is stored as its own entry before it is replaced, and clearing the box keeps the history. Where it isn't certain that an entry can be rewritten, one is added, so there can be a duplicate. Imports, merges, undo and restore add nothing.
+- `PATCH` and `DELETE /api/run-notes/{id}` work on both kinds and never change `currentArea`.
+
+Notes follow their run when games are merged, are part of the JSON backup (`runNotes`), and are not in the CSV exports.
 
 ### Sync from Steam now
 The automatic syncs need no help, but you don't have to wait for them.

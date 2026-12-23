@@ -18,6 +18,7 @@ export const UNDO_TABLES = {
   games: schema.games,
   playthroughs: schema.playthroughs,
   playSessions: schema.playSessions,
+  runNotes: schema.runNotes,
   completions: schema.completions,
   achievements: schema.achievements,
   lookupItems: schema.lookupItems,

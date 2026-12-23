@@ -62,6 +62,7 @@ describe("backup and restore", () => {
       lookupItems: backup.lookupItems.length,
       gamePrices: backup.gamePrices.length,
       pricePoints: backup.pricePoints.length,
+      runNotes: backup.runNotes.length,
     });
     expect(counts).toMatchObject({ games: 1, achievements: 1, lookupItems: 1 });
     expect((await body(await b.api("/api/settings"))).yearlyGoal).toBe(33);

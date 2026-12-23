@@ -1,4 +1,4 @@
-import { AlertCircle, Check, MoreHorizontal, Pencil } from "lucide-react";
+import { AlertCircle, Check, MoreHorizontal, Pencil, StickyNote } from "lucide-react";
 import { useState } from "react";
 import { formatDuration, runLengthText } from "@gt/core";
 import { ago } from "../../lib/dates.ts";
@@ -76,6 +76,9 @@ export function BandRow({ item: raw, today, enter = false }: { item: PlayingItem
         <Menu anchor={anchor} open={menuOpen} onClose={() => setMenuOpen(false)} label={`Actions for ${r.title}`} align="end">
           <MenuOpt onSelect={() => { setMenuOpen(false); setCompleting(true); }}>
             <Icon icon={Check} /> Mark complete
+          </MenuOpt>
+          <MenuOpt onSelect={() => { setMenuOpen(false); editGame(r.gameId, "note"); }}>
+            <Icon icon={StickyNote} /> Add note
           </MenuOpt>
           <MenuOpt onSelect={() => { setMenuOpen(false); editGame(r.gameId, "play"); }}>
             <Icon icon={Pencil} /> Edit details

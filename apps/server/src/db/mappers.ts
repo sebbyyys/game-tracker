@@ -41,6 +41,8 @@ import {
   type ArtFocus,
   type ArtPrefs,
   type ArtShape,
+  type RunNote,
+  type RunNoteKind,
 } from "@gt/core";
 import { ValidationError } from "../services/errors.ts";
 import type * as schema from "./schema.ts";
@@ -48,6 +50,7 @@ import type * as schema from "./schema.ts";
 export type GameRow = typeof schema.games.$inferSelect;
 export type PlaythroughRow = typeof schema.playthroughs.$inferSelect;
 export type PlaySessionRow = typeof schema.playSessions.$inferSelect;
+export type RunNoteRow = typeof schema.runNotes.$inferSelect;
 export type CompletionRow = typeof schema.completions.$inferSelect;
 export type AchievementRow = typeof schema.achievements.$inferSelect;
 export type LookupRow = typeof schema.lookupItems.$inferSelect;
@@ -148,6 +151,14 @@ export const toPlaySession = (r: PlaySessionRow): PlaySession => ({
   minutes: r.minutes,
   note: r.note,
   source: (PLAY_SOURCES as readonly string[]).includes(r.source) ? (r.source as PlaySource) : "manual",
+});
+
+export const toRunNote = (r: RunNoteRow): RunNote => ({
+  id: r.id,
+  playthroughId: r.playthroughId,
+  notedOn: r.notedOn,
+  kind: r.kind as RunNoteKind,
+  text: r.text,
 });
 
 export const toCompletion = (r: CompletionRow): Completion => ({

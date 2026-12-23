@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import type { RunStatus } from "@gt/core";
 import type { Achievement, BacklogRow, Completion, CompletedRow, Game, GameDetail, Playthrough, PlayingRow } from "../../lib/types.ts";
 
 /** Everything the drawer tabs need about one game. Computed numbers come from the server's views. */
@@ -24,6 +25,15 @@ export function useDraft<T>(saved: T): [T, (v: T) => void] {
   useEffect(() => setDraft(saved), [saved]);
   return [draft, setDraft];
 }
+
+export const RUN_STATUS_LABEL: Record<RunStatus, string> = {
+  playing: "Playing",
+  completed: "Completed",
+  mastered: "Mastered",
+  dropped: "Dropped",
+  shelved: "Shelved",
+  stopped: "Stopped",
+};
 
 export const emptyToNull = (s: string) => (s.trim() === "" ? null : s.trim());
 

@@ -10,6 +10,7 @@ import {
   PRIORITIES,
   RECOMMEND,
   STATUSES,
+  RUN_NOTE_KINDS,
   RUN_RESULTS,
   TARGETS,
   UNSET_PRIORITY,
@@ -143,6 +144,16 @@ export const PlaythroughModel = z
   })
   .openapi("Playthrough");
 
+export const RunNoteModel = z
+  .object({
+    id: z.number().int(),
+    playthroughId: z.number().int(),
+    notedOn: IsoDate,
+    kind: z.enum(RUN_NOTE_KINDS).openapi({ description: "note: a journal entry you wrote; area: the history of the run's Area box, written by the server." }),
+    text: z.string(),
+  })
+  .openapi("RunNote");
+
 export const CompletionModel = z
   .object({
     id: z.number().int(),
@@ -197,7 +208,12 @@ export const LookupItemModel = z
 export const GameDetailModel = z
   .object({
     game: GameModel,
-    playthroughs: z.array(PlaythroughModel.extend({ sessions: z.array(PlaySessionModel) })),
+    playthroughs: z.array(
+      PlaythroughModel.extend({
+        sessions: z.array(PlaySessionModel),
+        journal: z.array(RunNoteModel).openapi({ description: "Your notes and the Area history of this run, oldest first." }),
+      }),
+    ),
     completions: z.array(CompletionModel),
     achievements: z.array(AchievementModel),
     lookingUp: z.boolean().openapi({ description: "True for about two minutes after the game was added while art, details or Linux ratings are still on their way. Poll until false." }),

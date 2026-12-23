@@ -24,7 +24,7 @@
 @media (max-width: 520px) { .rn-form { grid-template-columns: 1fr; } .rn-time { margin-left: 0; } }
 /* Earlier scores of other runs, beside the game's score. */
 .run-hint { margin-left: var(--s-2); color: var(--text3); font-size: var(--fs-xs); font-weight: 400; }
-.rn-act .btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); width: auto; }
+.rn-act .btn, .rn-top .btn, .rn-earned > .btn, .rn-jr > .btn, .rn-jr-row .btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); width: auto; }
 /* Run header card: the cover fills the header (same treatment as Achievements by game), scrim keeps text at AA. */
 .rn { padding: 0; overflow: hidden; gap: 0; }
 .rn > :not(.rn-head) { margin-inline: var(--s-4); }
@@ -73,3 +73,72 @@
 .rt-list li span { color: var(--text2); }
 .rt-un li { align-items: center; color: var(--text2); }
 .rn > .rt { margin-top: var(--s-3); }
+/* Achievements earned in a run. */
+.rn > .rn-earned { margin-top: var(--s-3); border-top: 1px solid var(--line); padding-top: var(--s-2); }
+.rn-earned { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-2); font-size: var(--fs-ui); }
+.rn-earned h4 { margin: 0; font-size: var(--fs-ui); font-weight: 600; }
+.rn-earned p { margin: 0; color: var(--text2); }
+.rn-earned .dw-ach { align-self: stretch; }
+.rn-rarest { display: flex; align-items: center; gap: var(--s-3); min-width: 0; }
+.rn-rarest .ach-ico, .rn-rarest .ach-ph { width: 36px; height: 36px; display: grid; place-items: center; flex: none; border-radius: var(--r-sm); background: var(--inset); color: var(--text3); }
+.rn-rarest > div { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; line-height: 1.35; }
+.rn-k { color: var(--text3); font-size: var(--fs-xs); }
+.rn-miles { margin: 0; display: grid; gap: var(--s-1); align-self: stretch; }
+.rn-miles > div { display: grid; grid-template-columns: minmax(0, 13em) minmax(0, 1fr); gap: 0 var(--s-3); }
+.rn-miles dt { color: var(--text3); }
+.rn-miles dd { margin: 0; overflow-wrap: anywhere; }
+.rn-miles dd span { color: var(--text2); white-space: nowrap; margin-left: var(--s-2); }
+/* Compare two runs. Differences stay in neutral ink: more or less is not better or worse. */
+.rn-top { display: flex; justify-content: flex-end; }
+.rn-cmp { border: 1px solid var(--line); border-radius: var(--r-panel); padding: var(--s-3) var(--s-4); display: flex; flex-direction: column; gap: var(--s-3); }
+.rn-cmp p { margin: 0; }
+.rn-cmp-pick { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); }
+.rn-cmp-pick label { color: var(--text3); font-size: var(--fs-xs); }
+.rn-cmp-t { width: 100%; border-collapse: collapse; font-size: var(--fs-ui); }
+.rn-cmp-t caption { text-align: left; color: var(--text2); padding-bottom: var(--s-2); }
+.rn-cmp-t th, .rn-cmp-t td { text-align: left; vertical-align: top; padding: 6px var(--s-2) 6px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.rn-cmp-t thead th { font-weight: 600; }
+.rn-cmp-t tbody th { font-weight: 400; color: var(--text3); }
+.rn-cmp-t tbody tr:last-child > * { border-bottom: 0; }
+.rn-cmp-t td:last-child { padding-right: 0; }
+.rn-cmp-d { color: var(--text2); }
+.rn-cmp-rev { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); border-top: 1px solid var(--line); padding-top: var(--s-3); }
+.rn-cmp-rev h4 { margin: 0 0 var(--s-1); font-size: var(--fs-ui); font-weight: 600; }
+@media (max-width: 520px) {
+  .rn-cmp { padding-inline: var(--s-3); }
+  .rn-cmp-t { font-size: var(--fs-xs); }
+  .rn-cmp-rev, .rn-miles > div { grid-template-columns: minmax(0, 1fr); }
+}
+/* Run notes and the Area history: dated lists on the card. */
+.rn > .rn-notes { margin-top: var(--s-3); border-top: 1px solid var(--line); padding-top: var(--s-2); }
+.rn-notes { display: flex; flex-direction: column; gap: var(--s-3); font-size: var(--fs-ui); }
+.rn-jr { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-1); }
+.rn-jr h4 { margin: 0; font-size: var(--fs-ui); font-weight: 600; }
+.rn-jr ul { list-style: none; margin: 0; padding: 0; align-self: stretch; }
+.rn-jr li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--s-2); padding-block: 2px; border-bottom: 1px solid var(--line); }
+.rn-jr li:last-child { border-bottom: 0; }
+.rn-jr li p { margin: 0; grid-column: 1 / -1; white-space: pre-wrap; overflow-wrap: anywhere; }
+.rn-jr-d { color: var(--text3); font-size: var(--fs-xs); }
+/* Edit and Delete sit at the end of the first line, whatever that line holds. */
+.rn-jr-act { grid-row: 1; grid-column: -2; display: flex; gap: var(--s-1); }
+.rn-jr:not(.area) li p { grid-row: 2; padding-bottom: var(--s-2); }
+/* Area entries are short: one line each. */
+.rn-jr.area li { grid-template-columns: 6.5em minmax(0, 1fr) auto; }
+.rn-jr.area li p { grid-column: auto; }
+.rn-now { display: inline-block; margin-left: var(--s-2); padding: 0 var(--s-2); border: 1px solid var(--line2); border-radius: var(--r-pill); font-size: var(--fs-xs); font-weight: 600; }
+.rn-jr-form { grid-column: 1 / -1; display: flex; flex-direction: column; gap: var(--s-2); padding-block: var(--s-1); }
+.rn-jr-row { display: flex; align-items: flex-end; flex-wrap: wrap; gap: var(--s-2); }
+.rn-jr-row .field { flex: 0 1 11rem; }
+@media (max-width: 760px) {
+  .rn-jr-form .txa { font-size: 16px; }
+  .rn-jr-row .inp, .rn-jr-form .inp { height: var(--hit); }
+  .rn-jr-row .field { flex-basis: 100%; }
+}
+/* A note on a day: an outlined diamond, so it is told from the round achievement dots by shape, not colour alone. */
+.rt-mark { flex: none; width: 6px; height: 6px; box-sizing: border-box; border: 1.5px solid var(--text); rotate: 45deg; margin-block: 1px; }
+.rt-notes li { align-items: center; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* Phone targets on the run cards: the rename button, and Midnight's small buttons, which are lower than the other looks'. */
+@media (max-width: 760px) {
+  .rn-h .ibtn2 { width: 36px; height: 36px; }
+  html[data-style="midnight"] :is(.rn, .rn-top) .btn.sm, html[data-style="midnight"] .btn.sm.dw-more { --btn-h: 36px; }
+}

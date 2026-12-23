@@ -5,7 +5,7 @@
  */
 import { eq, inArray, isNull } from "drizzle-orm";
 import type { Db, Tx } from "../db/client.ts";
-import { activity, achievements, completions, games, lookupItems, meta, playSessions, playthroughs } from "../db/schema.ts";
+import { activity, achievements, completions, games, lookupItems, meta, playSessions, playthroughs, runNotes } from "../db/schema.ts";
 import { rowKey, type StoredUndo } from "../activity.ts";
 import { getSettings } from "./settings.ts";
 
@@ -102,6 +102,8 @@ async function changedByHand(db: Db, ids: number[]): Promise<Set<number>> {
   if (runs.length) {
     const sessions = await db.select({ id: playSessions.id, run: playSessions.playthroughId }).from(playSessions).where(inArray(playSessions.playthroughId, runs.map((r) => r.id)));
     for (const s of sessions) owner.set(rowKey("playSessions", s.id), owner.get(rowKey("playthroughs", s.run))!);
+    const notes = await db.select({ id: runNotes.id, run: runNotes.playthroughId }).from(runNotes).where(inArray(runNotes.playthroughId, runs.map((r) => r.id)));
+    for (const n of notes) owner.set(rowKey("runNotes", n.id), owner.get(rowKey("playthroughs", n.run))!);
   }
   for (const r of await db.select({ id: completions.id, gameId: completions.gameId }).from(completions).where(inArray(completions.gameId, ids))) owner.set(rowKey("completions", r.id), r.gameId);
   for (const r of await db.select({ id: achievements.id, gameId: achievements.gameId }).from(achievements).where(inArray(achievements.gameId, ids))) owner.set(rowKey("achievements", r.id), r.gameId);
