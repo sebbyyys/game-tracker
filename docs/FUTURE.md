@@ -3,7 +3,6 @@
 Ideas parked for later. Sizes: S (under an hour), M (a few hours), L (a day or more).
 
 ## Everyday use
-- Search that groups its results by kind with "View all", and suggests something when it is empty (S)
 - Setup checklist for a new install: import games, link Steam, set a goal (S)
 
 ## Insights
@@ -28,8 +27,6 @@ Ideas parked for later. Sizes: S (under an hour), M (a few hours), L (a day or m
 
 ## Look and feel
 - Now playing tinted by each game's own art in Classic and Midnight; Lamplight and Handheld already do it (M)
-- Counts beside each filter choice, and "Clear filters" on every empty result (S)
-- Undo messages that name the value they bring back (S)
 - Warmer off-white light mode, and a higher-contrast option (M)
 - One set of rules for motion: what moves, how far and how fast (S)
 
