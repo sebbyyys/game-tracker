@@ -35,6 +35,11 @@ html[data-style="lamplight"] .home.ll > .page-head { grid-column: 1 / span 5; gr
 html[data-style="lamplight"] .home.ll > .page-head h1 { font-size: 1.25rem; }
 html[data-style="lamplight"] .home.ll > .page-head p { color: var(--text); }
 html[data-style="lamplight"] .home.ll > .page-head > div { margin: 0 0 0 -10px; gap: 2px; }
+/* "Sync Steam" beside the title and date, so the head stays as tall as it was. */
+html[data-style="lamplight"] .home.ll > .page-head:has(> .ss-all) { display: grid; grid-template-columns: max-content 1fr; column-gap: var(--s-3); }
+html[data-style="lamplight"] .home.ll > .page-head:has(> .ss-all) > :is(h1, p) { grid-column: 1; }
+html[data-style="lamplight"] .home.ll > .page-head > .ss-all { grid-column: 2; grid-row: 1 / span 2; justify-self: start; }
+html[data-style="lamplight"] .home.ll > .page-head:has(> .ss-all) > div { grid-column: 1 / -1; }
 html[data-style="lamplight"] .home.ll > .page-head .btn { background: none; border-color: transparent; color: var(--text); padding-inline: 10px; font-weight: 600; }
 html[data-style="lamplight"] .home.ll > .page-head .btn:hover { background: var(--raise); }
 html[data-style="lamplight"] .home.ll > .ll-tonight, html[data-style="lamplight"] .home.ll > .ll-wait { grid-column: 6 / -1; grid-row: 1; justify-self: end; align-self: start; min-height: 0; }

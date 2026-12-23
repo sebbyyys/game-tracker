@@ -22,11 +22,12 @@ export function Icon({ icon: I, size, small, className = "", style, label }: { i
 }
 
 /** Page title row: <h1> plus a one-line description, optional actions on the right. */
-export function PageHead({ title, sub, children }: { title: string; sub?: ReactNode; children?: ReactNode }) {
+export function PageHead({ title, sub, aside, children }: { title: string; sub?: ReactNode; /** Sits on the title's line, apart from the actions, so it never pushes them onto another row. */ aside?: ReactNode; children?: ReactNode }) {
   return (
     <header className="page-head">
       <h1>{title}</h1>
       {sub ? <p>{sub}</p> : null}
+      {aside}
       {children ? <div className="ml-auto flex items-center gap-2 flex-wrap">{children}</div> : null}
     </header>
   );

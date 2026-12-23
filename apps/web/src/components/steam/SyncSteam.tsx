@@ -40,12 +40,12 @@ export function SyncGameButton({ game, syncedAt }: { game: SyncableGame; syncedA
   );
 }
 
-/** The mark in a "from Steam" line: a small button that syncs the game when the server can, else just the mark. */
-export function SyncedMark({ game, size = 14 }: { game: SyncableGame; size?: number }) {
+/** The mark in a "from Steam" line: a small button that syncs the game when the server can, else just the mark (or, `buttonOnly`, nothing). */
+export function SyncedMark({ game, size = 14, buttonOnly }: { game: SyncableGame; size?: number; buttonOnly?: boolean }) {
   const { ready } = useSteamReady();
   const busy = useGameSyncing(game.id);
   const sync = useSteamSyncGame();
-  if (!ready || game.steamAppId == null) return <Icon icon={RefreshCw} size={size} />;
+  if (!ready || game.steamAppId == null) return buttonOnly ? null : <Icon icon={RefreshCw} size={size} />;
   return (
     <button type="button" className={`ss-mini${busy ? " is-syncing" : ""}`} aria-label={`Sync ${game.title} from Steam`} aria-disabled={busy || undefined} title="Sync from Steam now" onClick={() => void sync(game.id)}>
       <Icon icon={RefreshCw} size={size} />

@@ -302,7 +302,7 @@ export function DashboardPage() {
 
   return (
     <div className={`home${drag ? " is-dragging" : ""}${lamp ? " ll" : ""}`}>
-      <PageHead title="Dashboard" sub={dayLong(today)}>
+      <PageHead title="Dashboard" sub={dayLong(today)} aside={<SyncAllButton />}>
         {editing ? null : (
           <button type="button" className="btn ghost dash-quiet" onClick={() => setEditing(true)}>
             <Icon icon={SlidersHorizontal} />
@@ -313,7 +313,6 @@ export function DashboardPage() {
           <Icon icon={Sparkles} className="dash-phone-i" />
           <span>{yearOf(today)} in games</span>
         </Link>
-        <SyncAllButton />
         <PickButton primary />
       </PageHead>
       <PickRoute />

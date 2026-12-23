@@ -158,7 +158,7 @@ export function HeroStats({ item, f, today, showProgress }: { item: PlayingItem;
         <dt>Game time</dt>
         <dd>
           <b><BigDuration minutes={r.playedMin} /></b>
-          <span className="sub">{r.playedSource === "steam" ? <SyncedMark game={item.game} /> : null}{gameTimeSource(item, f)}</span>
+          <span className="sub">{r.playedSource === "steam" ? <SyncedMark game={item.game} buttonOnly /> : null}{gameTimeSource(item, f)}</span>
         </dd>
       </div>
       {hasProgress ? (

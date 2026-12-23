@@ -121,7 +121,7 @@ export function PlayingPage() {
   const timeLeft = showProgress ? <Switch label="Show time left" checked onChange={setShowProgress} /> : null;
   return (
     <>
-      <PageHead title="Now playing" sub={sub}>
+      <PageHead title="Now playing" sub={sub} aside={<SyncAllButton />}>
         {!some ? null : small ? (
           // On a phone the view controls fold into one button, so the first game is at the top.
           <>
@@ -139,7 +139,6 @@ export function PlayingPage() {
             {timeLeft}
           </>
         )}
-        <SyncAllButton />
         <AddGameButton status="playing" />
         <PickButton primary />
       </PageHead>
