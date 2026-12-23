@@ -1,4 +1,4 @@
-import { ChartLine, Pencil } from "lucide-react";
+import { ChartLine, Pencil, Share2 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { buildRuns, daysBetween, formatDuration, isFirstRun, playingRow, runStats, targetMinutes, type Game, type Playthrough, type Run, type RunStatus } from "@gt/core";
@@ -12,6 +12,7 @@ import { EmptyState } from "../ui.tsx";
 import { ScorePicker } from "../editor/controls.tsx";
 import "../../styles/runs.css";
 import { useShowProgress } from "../playing/parts.tsx";
+import { openShare } from "../share/store.ts";
 import { RunPace } from "./PaceChart.tsx";
 import { RunTimeline } from "./RunTimeline.tsx";
 import { emptyToNull, niceDate, type DrawerData } from "./shared.tsx";
@@ -233,6 +234,11 @@ function RunCard({ run, game, pt, today, achievements, events, firstRun, pace, o
             <button type="button" className="btn sm" onClick={() => setEditing(true)}>
               <Icon icon={Pencil} /> Edit run
             </button>
+            {finished ? (
+              <button type="button" className="btn sm" aria-label={`Share ${run.label}`} onClick={() => openShare({ kind: "game", gameId: game.id, completionId: run.completionId! })}>
+                <Icon icon={Share2} /> Share
+              </button>
+            ) : null}
             {progress && onPace ? (
               <button type="button" className="btn sm" aria-expanded={pace} onClick={onPace}>
                 <Icon icon={ChartLine} /> {pace ? "Hide pace" : "Show pace"}
