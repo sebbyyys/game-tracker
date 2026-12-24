@@ -51,6 +51,7 @@
 
 @media (max-width: 760px) {
   .lst-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lst-best .ph .aside { display: none; } /* no room beside the button; it would break the title in two */
   .lst-grip { height: var(--hit); }
   .lst-grip::after { inset: 0 -8px; }
   /* The score goes under the title, so the title keeps its width. */
