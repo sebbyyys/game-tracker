@@ -199,7 +199,10 @@ async function applyOp(tx: Tx, op: UndoOp): Promise<void> {
       await tx.delete(t).where(eq(idCol, op.id));
       return;
     case "insert":
-      await tx.insert(t).values(fromJsonRow(t, op.row) as never);
+      if (op.table === "listItems") {
+        // Put back on the list by hand since: it is there already, so there is nothing to restore.
+        await tx.insert(schema.listItems).values(fromJsonRow(t, op.row) as never).onConflictDoNothing({ target: [schema.listItems.listId, schema.listItems.gameId] });
+      } else await tx.insert(t).values(fromJsonRow(t, op.row) as never);
       await resetIdSequences(tx, [t]);
       return;
     case "undelete":

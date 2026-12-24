@@ -371,3 +371,14 @@ describe("lists API", () => {
     }
   });
 });
+
+describe("undoing a removal after the game was put back", () => {
+  it("leaves the game on the list once instead of failing", async () => {
+    const { result: g } = await createGame(db, { title: "Zz Lantern" }, "ui");
+    const { result: list } = await createList(db, { name: "Zz list", gameIds: [g.id] }, "ui");
+    const removed = await removeListGame(db, list.id, g.id, "ui");
+    await addListGames(db, list.id, [g.id], "ui");
+    await undo(db, removed.activityId!, "ui");
+    expect((await getList(db, list.id)).items.map((i) => i.game.id)).toEqual([g.id]);
+  });
+});
