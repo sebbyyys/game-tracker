@@ -177,3 +177,39 @@ test("cancelling during the sync completes nothing", async ({ page }) => {
   await page.waitForTimeout(500);
   expect(await statuses(page, games)).toEqual(["playing", "playing"]);
 });
+
+test("two toasts dismissed one right after the other both go", async ({ page }) => {
+  const games = [await playing(page, { status: "backlog" }), await playing(page, { status: "backlog" })];
+  await page.goto("backlog");
+  await page.getByRole("searchbox", { name: "Search backlog titles" }).fill(stamp);
+  for (const g of games) {
+    await page.locator(`[data-game-id="${g.id}"]`).first().click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Copy title" }).click();
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await page.waitForTimeout(800); // a second right-click sooner than this is taken for the same long press
+  }
+  const toasts = page.locator(".toasts .toast");
+  await expect(toasts).toHaveCount(2);
+  // The second goes while the first is still fading out.
+  await page.evaluate(async () => {
+    const ok = document.querySelectorAll<HTMLElement>(".toasts .toast [aria-label='Dismiss']");
+    ok[0]!.click();
+    await new Promise((done) => setTimeout(done, 80));
+    ok[1]!.click();
+  });
+  await expect(toasts).toHaveCount(0, { timeout: 2_000 });
+});
+
+for (const key of ["Tab", "Shift+Tab"])
+  test(`${key} stays in the game's window when the focused control has gone`, async ({ page }) => {
+    const game = await playing(page);
+    await page.goto(`playing?game=${game.id}`);
+    const inside = () => page.evaluate(() => !!document.activeElement?.closest(".dw"));
+    await expect.poll(inside).toBe(true);
+    await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+    expect(await inside()).toBe(false);
+    await page.keyboard.press(key);
+    expect(await inside()).toBe(true);
+    for (let i = 0; i < 3; i++) await page.keyboard.press(key);
+    expect(await inside()).toBe(true);
+  });
