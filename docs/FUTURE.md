@@ -17,9 +17,6 @@ Ideas parked for later. Sizes: S (under an hour), M (a few hours), L (a day or m
 - Activity patterns: favourite weekdays, and time of day for timed sessions (S)
 - Split or merge runs, with undo (M)
 
-## Completed
-- Best-of lists per year and genre (S)
-
 ## Wishlist
 - Calendar feed (ICS): wishlist launch days in your own calendar app, behind a private link (M)
 

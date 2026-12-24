@@ -100,6 +100,15 @@ Each run in `GET /api/games/{id}` has a `journal`, oldest first: `{id, playthrou
 
 Notes follow their run when games are merged, are part of the JSON backup (`runNotes`), and are not in the CSV exports.
 
+### Lists
+Your own lists of games, on the **Lists** page. Add a game from the list's search box, from **Add to list** in the right-click menu or a game's details, or through the API. **Best of** on the same page is worked out from your completion scores each time and stored nowhere: each game once with its best score among the completions of that year (or ever), ties to the newest finish, unscored games left out; a genre matches any of a game's genres. **Save as a list** copies it into a numbered list.
+
+- `GET /api/lists`, `GET /api/lists/{id}`, `POST /api/lists` (`{name, note?, numbered?, gameIds?}`), `PATCH` and `DELETE /api/lists/{id}`, `PUT /api/lists/order` (`{ids}`).
+- `POST /api/lists/{id}/games` (`{gameIds}`), `PUT /api/lists/{id}/order` (`{gameIds}`, every game shown, in the new order), `PATCH` and `DELETE /api/lists/{id}/games/{gameId}` (`{note}`).
+- `GET /api/lists/best?year=&genre=&limit=` (10 by default).
+
+Every change is one entry in the activity log and can be undone. A deleted game is hidden from its lists and comes back if you undo; merging two games keeps one entry per list. Lists are part of the JSON backup (`lists`, `listItems`), and older backups without them still restore.
+
 ### Sync from Steam now
 The automatic syncs need no help, but you don't have to wait for them.
 

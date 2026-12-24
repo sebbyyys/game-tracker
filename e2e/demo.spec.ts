@@ -109,6 +109,7 @@ test("first load seeds the data and every page renders without errors or outside
     [/^Backlog/, "Backlog"],
     [/^Now playing/, "Now playing"],
     [/^Completed/, "Completed"],
+    [/^Lists/, "Lists"],
     [/^Wishlist/, "Wishlist"],
     [/^Achievements/, "Achievements"],
     [/^Settings/, "Settings"],
@@ -118,6 +119,9 @@ test("first load seeds the data and every page renders without errors or outside
     await expect(page.getByRole("heading", { name: heading, level: 1 })).toBeVisible();
     await page.waitForTimeout(400); // let the page's queries settle so a late error would show
   }
+  await nav(page, /^Lists/);
+  await expect(page.getByRole("link", { name: /All-time favourites/ })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Best of all time" }).getByRole("listitem").first()).toBeVisible();
   // Covers are bundled files from the site's own origin; the app's /api/.../art URLs are never used.
   expect(await page.locator("img[src*='/api/']").count()).toBe(0);
   for (const [link, heading] of [[/^Backlog/, "Backlog"], [/^Dashboard/, "Dashboard"]] as const) {
@@ -163,6 +167,7 @@ test("every seeded game has art, every achievement an icon, and no main page has
     [/^Backlog/, "Backlog", 10],
     [/^Wishlist/, "Wishlist", 10],
     [/^Completed/, "Completed", 10],
+    [/^Lists/, "Lists", 10],
     [/^Achievements/, "Achievements", 10],
   ] as const) {
     await nav(page, link);
