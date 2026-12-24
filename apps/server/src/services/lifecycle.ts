@@ -524,7 +524,7 @@ function completionValues(input: MarkCompleteInput) {
 }
 
 /** The completion itself, inside a caller's transaction; undo ops are appended to `undo` and the caller records the activity. */
-async function markCompleteIn(tx: Tx, gameId: number, input: MarkCompleteInput, undo: UndoOp[]): Promise<CompleteResult> {
+export async function markCompleteIn(tx: Tx, gameId: number, input: MarkCompleteInput, undo: UndoOp[]): Promise<CompleteResult> {
   const values = completionValues(input);
   const row = await requireGameRow(tx, gameId, true);
   if (row.status === "completed") throw new ConflictError("This game is already completed.");

@@ -82,7 +82,7 @@ for (const [name, use] of [
       await dlg.getByText("Demos and free weekends skipped (1)").click();
       await expect(dlg).toContainText(`Something ${s} Demo`);
       await dlg.getByText("Not matched (1)").click();
-      await dlg.getByRole("combobox").fill(names.forge);
+      await dlg.getByRole("combobox", { name: /^Game for/ }).fill(names.forge);
       await dlg.getByRole("option", { name: names.forge }).click();
       await expect(dlg.getByRole("list", { name: "Not matched" }).getByRole("checkbox")).toBeChecked();
 

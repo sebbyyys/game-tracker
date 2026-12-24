@@ -1,29 +1,35 @@
 /**
  * "Got it on" (`added_on`) from Steam's licences page, which you copy and paste (the app never fetches it and never asks Steam
- * for a sign-in). Preview reads the text and changes nothing. Apply takes the games and dates you ticked and sets
- * only `added_on`, as one change with one Undo. It never adds a game: a licence for one you don't track is only listed
- * as not matched. The pasted text is not stored, logged or put in the activity log.
+ * for a sign-in). Preview reads the text and changes nothing. Apply takes the games and dates you ticked and sets only
+ * their `added_on`. A licence for a game you don't track is listed as not matched, and that game is added only if you
+ * choose it. The dates and the new games are one change with one Undo. The pasted text is not stored, logged or put in
+ * the activity log.
  */
 import { and, asc, eq, inArray, isNull, min } from "drizzle-orm";
 import {
   cleanLicenceName,
   isAddOnLicence,
   isIsoDate,
+  licenceAddSummary,
   licenceDateCheck,
+  licenceTitleKey,
   MAX_LICENCE_BYTES,
   MAX_LICENCE_ROWS,
   parseSteamLicences,
   stripLicenceEdition,
   type DateOrder,
+  type LicenceAddStatus,
   type LicenceDateCheck,
   type LicenceRow,
   type LicenceSkip,
 } from "@gt/core";
 import { isSubtitleOf, normalizeTitle, rankTitle, splitYearSuffix } from "../enrich/match.ts";
 import { record, restoreOp, type ActivitySource, type UndoOp } from "../activity.ts";
-import type { Db, DbOrTx } from "../db/client.ts";
+import type { Db, DbOrTx, Tx } from "../db/client.ts";
 import { completions, games, playSessions, playthroughs, steamWishlistItems } from "../db/schema.ts";
-import { NotFoundError, ValidationError } from "../services/errors.ts";
+import { ConflictError, NotFoundError, ValidationError } from "../services/errors.ts";
+import { insertGame } from "../services/games.ts";
+import { markCompleteIn, startPlayingIn } from "../services/lifecycle.ts";
 
 export type LicenceMatchHow = "exact" | "edition" | "weak";
 
@@ -70,6 +76,20 @@ export interface LicencePreview {
 export interface LicenceDateItem {
   gameId: number;
   date: string;
+}
+
+/** A game you don't track yet and chose to add. */
+export interface LicenceAddItem {
+  title: string;
+  /** The licence date: the new game's "Got it on". */
+  date: string;
+  status: LicenceAddStatus;
+  /** Now playing: the day you started (default today). Completed: optional. */
+  startedOn?: string;
+  /** Completed only, and required there. */
+  completedOn?: string;
+  score?: number | null;
+  playedMin?: number | null;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -259,12 +279,45 @@ export interface LicenceApplyResult {
   updated: number;
   /** Already at that date. */
   unchanged: number;
+  /** Ids of the games added, in the order given. */
+  added: number[];
 }
 
-/** Set "Got it on" for the given games: one transaction, one activity entry, one Undo. Nothing else is touched. */
-export async function applyLicenceDates(db: Db, items: LicenceDateItem[], today: string, source: ActivitySource): Promise<{ result: LicenceApplyResult; activityId: number | null }> {
-  if (items.length === 0) throw new ValidationError("Tick at least one game.");
-  if (items.length > MAX_LICENCE_ROWS) throw new ValidationError(`That's more than ${MAX_LICENCE_ROWS} games at once.`);
+/** Every date and title checked before anything is written. */
+function checkAdds(add: LicenceAddItem[], today: string) {
+  const titles = new Set<string>();
+  for (const a of add) {
+    const title = a.title.trim();
+    if (!title) throw new ValidationError("Every game you add needs a title.");
+    if (a.status === "completed" && !a.completedOn) throw new ValidationError(`Say when you finished ${title}.`);
+    const dates = [a.date, a.status === "backlog" ? undefined : a.startedOn, a.status === "completed" ? a.completedOn : undefined];
+    for (const date of dates) {
+      if (date === undefined) continue;
+      if (!isIsoDate(date)) throw new ValidationError("One of the dates doesn't exist. Use yyyy-mm-dd.");
+      if (date > today) throw new ValidationError(`The dates for ${title} can't be in the future.`);
+    }
+    const key = licenceTitleKey(title);
+    if (titles.has(key)) throw new ValidationError(`You're adding ${title} twice. Change one title or don't add it.`);
+    titles.add(key);
+  }
+}
+
+/** Add one game the way Add game does: in the backlog first, then started or finished. */
+async function addFromLicence(tx: Tx, a: LicenceAddItem, today: string, undo: UndoOp[]): Promise<number> {
+  const { row, undo: made } = await insertGame(tx, { title: a.title, type: "Game", owned: true, status: "backlog", origin: "backlog", addedOn: a.date });
+  undo.push(...made);
+  if (a.status === "playing") await startPlayingIn(tx, row.id, { target: "Main", startedOn: a.startedOn, today }, undo);
+  if (a.status === "completed") await markCompleteIn(tx, row.id, { startedOn: a.startedOn, completedOn: a.completedOn, score: a.score, playedMin: a.playedMin, today }, undo);
+  return row.id;
+}
+
+/**
+ * Set "Got it on" for the games in `items` and add the games in `add`: one transaction, one activity entry, one Undo,
+ * all or nothing. Nothing else is touched.
+ */
+export async function applyLicenceDates(db: Db, items: LicenceDateItem[], today: string, source: ActivitySource, add: LicenceAddItem[] = []): Promise<{ result: LicenceApplyResult; activityId: number | null }> {
+  if (items.length === 0 && add.length === 0) throw new ValidationError("Tick or add at least one game.");
+  if (items.length > MAX_LICENCE_ROWS || add.length > MAX_LICENCE_ROWS) throw new ValidationError(`That's more than ${MAX_LICENCE_ROWS} games at once.`);
   const want = new Map<number, string>();
   for (const { gameId, date } of items) {
     if (!isIsoDate(date)) throw new ValidationError("One of the dates doesn't exist. Use yyyy-mm-dd.");
@@ -272,6 +325,7 @@ export async function applyLicenceDates(db: Db, items: LicenceDateItem[], today:
     if (want.has(gameId)) throw new ValidationError("The same game is in the list twice.");
     want.set(gameId, date);
   }
+  checkAdds(add, today);
   return db.transaction(async (tx) => {
     const rows = await tx
       .select({ id: games.id, addedOn: games.addedOn })
@@ -280,6 +334,12 @@ export async function applyLicenceDates(db: Db, items: LicenceDateItem[], today:
       .orderBy(asc(games.id))
       .for("update");
     if (rows.length !== want.size) throw new NotFoundError("Some of those games no longer exist. Check the list again.");
+    if (add.length) {
+      // One read for the whole list.
+      const tracked = new Set((await tx.select({ title: games.title }).from(games).where(isNull(games.deletedAt))).map((g) => licenceTitleKey(g.title)));
+      const twin = add.find((a) => tracked.has(licenceTitleKey(a.title)));
+      if (twin) throw new ConflictError(`You already track ${twin.title.trim()}. Change the title or don't add it.`);
+    }
     const undo: UndoOp[] = [];
     for (const row of rows) {
       const addedOn = want.get(row.id)!;
@@ -288,9 +348,12 @@ export async function applyLicenceDates(db: Db, items: LicenceDateItem[], today:
       await tx.update(games).set({ addedOn }).where(eq(games.id, row.id));
     }
     const updated = undo.length;
-    const activityId = updated
-      ? await record(tx, { action: "game.purchaseDates", summary: `Set "Got it on" from Steam purchase dates for ${updated} ${updated === 1 ? "game" : "games"}`, undo, source })
-      : null;
-    return { result: { updated, unchanged: rows.length - updated }, activityId };
+    const added: number[] = [];
+    for (const a of add) added.push(await addFromLicence(tx, a, today, undo));
+    const summary = add.length
+      ? licenceAddSummary(add, updated)
+      : `Set "Got it on" from Steam purchase dates for ${updated} ${updated === 1 ? "game" : "games"}`;
+    const activityId = undo.length ? await record(tx, { action: "game.purchaseDates", summary, undo, source }) : null;
+    return { result: { updated, unchanged: rows.length - updated, added }, activityId };
   });
 }

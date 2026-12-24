@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { asc } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { schema, type Db, type DbHandle } from "../src/db/client.ts";
-import { listActivity, undo } from "../src/activity.ts";
+import { listActivity, record, restoreOp, undo } from "../src/activity.ts";
+import { applyLicenceDates } from "../src/import/steam-licences.ts";
 import {
   ConflictError,
   addSession,
@@ -196,5 +197,49 @@ describe("undo", () => {
     await undo(db, editA.activityId, "ui");
     expect((await getGame(db, a.id)).game.priority).toBeNull();
     expect((await getGame(db, b.id)).game.priority).toBe("Low");
+  });
+});
+
+describe("undoing an added game after the automatic details lookup filled it", () => {
+  /** What the lookup does to a game: set the empty fields, as one activity of its own. */
+  async function fill(id: number) {
+    return db.transaction(async (tx) => {
+      const [row] = await tx.select().from(schema.games).where(eq(schema.games.id, id));
+      const undoOps = [restoreOp("games", row!, { genre: "Puzzle" })];
+      await tx.update(schema.games).set({ genre: "Puzzle" }).where(eq(schema.games.id, id));
+      return record(tx, { action: "details.fill", summary: `Filled in details for ${row!.title}: genre`, undo: undoOps, source: "system" });
+    });
+  }
+  const undoneAt = async (id: number) => (await listActivity(db)).find((a) => a.id === id)!.undoneAt;
+
+  it("takes back games added from the licence list, with the dates, in one step", async () => {
+    await saveSettings(db, { defaultPlatform: "Linux" }, "ui");
+    const { result: had } = await createGame(db, { title: "Zz Harbour", addedOn: "2026-12-12" }, "ui");
+    const m = await applyLicenceDates(db, [{ gameId: had.id, date: "2024-01-05" }], today, "ui", [
+      { title: "Zz Lantern", date: "2024-02-01", status: "backlog" },
+      { title: "Zz Quarry", date: "2024-03-01", status: "completed", completedOn: "2024-04-01", score: 8, playedMin: 600 },
+    ]);
+    expect((await getGame(db, m.result.added[0]!)).game.platform).toBe("Linux");
+    const fills = [await fill(m.result.added[0]!), await fill(m.result.added[1]!)];
+    await undo(db, m.activityId!, "ui");
+    expect((await db.select().from(schema.games)).map((g) => [g.title, g.addedOn])).toEqual([["Zz Harbour", "2026-12-12"]]);
+    expect(await db.select().from(schema.completions)).toEqual([]);
+    for (const id of fills) expect(await undoneAt(id)).not.toBeNull();
+  });
+
+  it("still refuses when you changed the game yourself afterwards", async () => {
+    const { result: g, activityId } = await createGame(db, { title: "Zz Lantern" }, "ui");
+    const filled = await fill(g.id);
+    await updateGame(db, g.id, { notes: "Keep this" }, "ui", today);
+    await expect(undo(db, activityId!, "ui")).rejects.toThrow(ConflictError);
+    expect((await getGame(db, g.id)).game.notes).toBe("Keep this");
+    expect(await undoneAt(filled)).toBeNull();
+  });
+
+  it("still refuses when the fill was on a game that was there before", async () => {
+    const { result: g } = await createGame(db, { title: "Zz Lantern" }, "ui");
+    const edit = await updateGame(db, g.id, { priority: "High" }, "ui", today);
+    await fill(g.id);
+    await expect(undo(db, edit.activityId!, "ui")).rejects.toThrow(ConflictError);
   });
 });

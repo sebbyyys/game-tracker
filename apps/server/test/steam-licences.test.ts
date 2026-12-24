@@ -1,7 +1,7 @@
 /** Purchase dates from Steam's licences page. Made-up games and pages only; "today" is 2026-12-12. */
 import { asc, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { activity, games, playSessions, playthroughs, steamWishlistItems } from "../src/db/schema.ts";
+import { activity, completions, games, playSessions, playthroughs, steamWishlistItems } from "../src/db/schema.ts";
 import { LicenceIndex } from "../src/import/steam-licences.ts";
 import { testApp } from "./app-helpers.ts";
 
@@ -135,7 +135,7 @@ describe("preview and apply", () => {
   it("changes only the date, as one change with one Undo, and keeps no pasted text", async () => {
     const before = await snapshot();
     const r = await body(await apply([{ gameId: ids["Harbour Lights"], date: "2024-01-01" }, { gameId: ids["Pocket Forge"], date: "2025-04-04" }]));
-    expect(r).toEqual({ result: { updated: 2, unchanged: 0 }, activityId: expect.any(Number) });
+    expect(r).toEqual({ result: { updated: 2, unchanged: 0, added: [] }, activityId: expect.any(Number) });
     const after = await snapshot();
     expect(await addedOn()).toMatchObject({ "Harbour Lights": "2024-01-01", "Pocket Forge": "2025-04-04", "Clockwork Orchard": "2026-01-01" });
     const strip = (list: any[]) => list.map(({ addedOn: _a, updatedAt: _u, ...g }) => g);
@@ -157,7 +157,7 @@ describe("preview and apply", () => {
     // Pasting again: already set, and applying those rows records nothing.
     const again = await preview(PAGE);
     expect(again.matches.filter((m: any) => m.check === "already").map((m: any) => m.selected)).toEqual([false, false]);
-    expect(await body(await apply([{ gameId: ids["Pocket Forge"], date: "2025-04-04" }]))).toEqual({ result: { updated: 0, unchanged: 1 }, activityId: null });
+    expect(await body(await apply([{ gameId: ids["Pocket Forge"], date: "2025-04-04" }]))).toEqual({ result: { updated: 0, unchanged: 1, added: [] }, activityId: null });
 
     expect((await t.api(`/api/activity/${r.activityId}/undo`, { method: "POST" })).status).toBe(200);
     expect(await addedOn()).toMatchObject({ "Harbour Lights": "2025-05-05", "Pocket Forge": null });
@@ -231,7 +231,7 @@ describe("the wishlist, and games you don't track", () => {
     expect(by["Zz Edited"]).toMatchObject({ check: "after-added", selected: false });
   });
 
-  it("never adds a game: a licence for one you don't track is only listed as not matched", async () => {
+  it("adds no game when none is chosen: a licence for one you don't track is only listed as not matched", async () => {
     const before = await count();
     const p = await body(await t.api("/api/import/steam-licences/preview", { method: "POST", json: { text: PAGE } }));
     expect(p.unmatched).toEqual([{ name: "Zz Nobody Tracks", date: "2026-03-01", reason: "none" }]);
@@ -239,5 +239,107 @@ describe("the wishlist, and games you don't track", () => {
     const all = p.matches.map((m: any) => ({ gameId: m.gameId, date: m.date }));
     expect((await t.api("/api/import/steam-licences/apply", { method: "POST", json: { items: all } })).status).toBe(200);
     expect(await count()).toBe(before);
+  });
+});
+
+describe("adding games from the list", () => {
+  let t: T;
+  let tracked: number;
+  const apply = (items: object[], add?: object[]) => t.api("/api/import/steam-licences/apply", { method: "POST", json: { items, add } });
+  const undo = (id: number) => t.api(`/api/activity/${id}/undo`, { method: "POST" });
+  const snapshot = async () => ({
+    games: await t.db.select().from(games).orderBy(asc(games.id)),
+    runs: await t.db.select().from(playthroughs).orderBy(asc(playthroughs.id)),
+    done: await t.db.select().from(completions).orderBy(asc(completions.id)),
+    log: await t.db.select().from(activity).orderBy(asc(activity.id)),
+  });
+  const byId = async (id: number) => (await t.db.select().from(games).where(eq(games.id, id)))[0]!;
+  const later = { title: "Zz Later", date: "2024-03-03", status: "backlog" };
+  const now = { title: "Zz Current", date: "2024-04-04", status: "playing", startedOn: "2023-01-01" };
+  const done = { title: "Zz Done", date: "2024-05-05", status: "completed", completedOn: "2024-06-06", score: 8, playedMin: "12h 30m" };
+
+  beforeAll(async () => {
+    t = await testApp();
+    expect((await t.api("/api/settings", { method: "PUT", json: { platforms: ["PC"], defaultPlatform: "PC" } })).status).toBe(200);
+    tracked = (await body(await t.api("/api/games", { method: "POST", json: { title: "Zz Tracked", addedOn: "2026-01-01" } }))).result.id;
+  });
+  afterAll(async () => t.close());
+
+  it("adds to each status with the licence date, the default platform and owned", async () => {
+    const r = await body(await apply([], [later, now, done]));
+    expect(r).toEqual({ result: { updated: 0, unchanged: 0, added: [expect.any(Number), expect.any(Number), expect.any(Number)] }, activityId: expect.any(Number) });
+    const [a, b, c] = r.result.added as [number, number, number];
+    const common = { owned: true, platform: "PC", type: "Game", steamAppId: null, origin: "backlog" };
+    expect(await byId(a)).toMatchObject({ ...common, title: "Zz Later", status: "backlog", addedOn: "2024-03-03" });
+    expect(await byId(b)).toMatchObject({ ...common, title: "Zz Current", status: "playing", addedOn: "2024-04-04" });
+    expect(await byId(c)).toMatchObject({ ...common, title: "Zz Done", status: "completed", addedOn: "2024-05-05" });
+    const { runs, done: comps, log } = await snapshot();
+    expect(runs).toHaveLength(1);
+    expect(runs[0]).toMatchObject({ gameId: b, active: true, target: "Main", startedOn: "2023-01-01", playedMin: 0 });
+    expect(comps).toHaveLength(1);
+    expect(comps[0]).toMatchObject({ gameId: c, startedOn: null, completedOn: "2024-06-06", score: 8, playedMin: 750, playthroughId: null });
+    expect(log.at(-1)!.summary).toBe("Added 3 games from your Steam licences");
+
+    expect((await undo(r.activityId)).status).toBe(200);
+    const after = await snapshot();
+    expect(after.games.map((g) => g.id)).toEqual([tracked]);
+    expect(after.runs).toEqual([]);
+    expect(after.done).toEqual([]);
+  });
+
+  it("names one added game, and starts it today when no day is given", async () => {
+    for (const [add, words] of [
+      [later, "Added Zz Later to your backlog from your Steam licences"],
+      [{ ...now, startedOn: undefined }, "Added Zz Current to Now playing from your Steam licences"],
+      [done, "Added Zz Done to Completed from your Steam licences"],
+    ] as const) {
+      const r = await body(await apply([], [add]));
+      const s = await snapshot();
+      expect(s.log.at(-1)!.summary).toBe(words);
+      if (add.status === "playing") expect(s.runs.at(-1)!.startedOn).toBe("2026-12-12");
+      expect((await undo(r.activityId)).status).toBe(200);
+    }
+  });
+
+  it("does dates and additions as one change with one Undo", async () => {
+    const before = await snapshot();
+    const r = await body(await apply([{ gameId: tracked, date: "2020-02-02" }], [later, done]));
+    expect(r.result).toMatchObject({ updated: 1, unchanged: 0 });
+    const after = await snapshot();
+    expect(after.log).toHaveLength(before.log.length + 1);
+    expect(after.log.at(-1)).toMatchObject({ action: "game.purchaseDates", summary: 'Added 2 games from your Steam licences and set "Got it on" for 1 game' });
+    expect((await byId(tracked)).addedOn).toBe("2020-02-02");
+
+    expect((await undo(r.activityId)).status).toBe(200);
+    const back = await snapshot();
+    expect(back.games.map((g) => g.id)).toEqual([tracked]);
+    expect(back.done).toEqual([]);
+    expect((await byId(tracked)).addedOn).toBe("2026-01-01");
+  });
+
+  it("refuses the whole list when one game to add is wrong", async () => {
+    const before = await snapshot();
+    const date = { gameId: tracked, date: "2020-02-02" };
+    for (const [bad, status, words] of [
+      [{ ...later, title: "  zz  TRACKED\u00ae " }, 409, "You already track"],
+      [{ ...later, title: "ZZ done" }, 400, "twice"],
+      [{ ...later, title: "   " }, 400, "needs a title"],
+      [{ ...later, date: "2026-12-13" }, 400, "future"],
+      [{ ...later, date: "2024-02-30" }, 400, "date"],
+      [{ ...now, startedOn: "2026-12-13" }, 400, "future"],
+      [{ ...done, title: "Zz Other", completedOn: undefined }, 400, "when you finished"],
+      [{ ...done, title: "Zz Other", completedOn: "2026-12-13" }, 400, "future"],
+      [{ ...done, title: "Zz Other", startedOn: "2024-07-07" }, 400, "after the finish date"],
+      [{ ...done, title: "Zz Other", score: 11 }, 400, ""],
+      [{ ...later, status: "wishlist" }, 400, ""],
+    ] as const) {
+      // The good ones come first, so anything written before the refusal would show.
+      const res = await apply([date], [later, done, bad]);
+      expect(res.status, JSON.stringify(bad)).toBe(status);
+      expect((await body(res)).error.message).toContain(words);
+    }
+    expect((await apply([], [])).status).toBe(400);
+    expect((await apply([])).status).toBe(400);
+    expect(await snapshot()).toEqual(before);
   });
 });

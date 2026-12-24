@@ -6,6 +6,7 @@
  * found by the header row when there is one (browser extensions add columns of their own, which are ignored).
  */
 import { isIsoDate } from "../dates.ts";
+import { titleKey } from "../titles.ts";
 
 export const MAX_LICENCE_BYTES = 1_000_000;
 export const MAX_LICENCE_ROWS = 5_000;
@@ -204,6 +205,23 @@ export function stripLicenceEdition(cleaned: string): string {
 /** Season passes, soundtracks and the like never set a game's date. */
 export function isAddOnLicence(name: string): boolean {
   return /\b(?:season pass|expansion pass|expansion|soundtrack|ost|art ?book|dlc|add-?on|upgrade|bonus content|skin pack|costume pack|cosmetic pack|wallpapers?)\b/i.test(name);
+}
+
+/** Where a game you add from the licence list goes. */
+export type LicenceAddStatus = "backlog" | "playing" | "completed";
+
+/** Two titles with this key are the same game when adding from the licence list: case, spacing and ™®© ignored. */
+export function licenceTitleKey(title: string): string {
+  return titleKey(title.replace(/[\u2122\u00ae\u00a9\u2120]/g, ""));
+}
+
+const ADDED_TO: Record<LicenceAddStatus, string> = { backlog: "to your backlog", playing: "to Now playing", completed: "to Completed" };
+
+/** What the log and the toast say once games were added; `dated` counts the "Got it on" dates set by the same change. */
+export function licenceAddSummary(added: { title: string; status: LicenceAddStatus }[], dated: number): string {
+  const what = added.length === 1 ? `${added[0]!.title.trim()} ${ADDED_TO[added[0]!.status]}` : `${added.length} games`;
+  const dates = dated ? ` and set "Got it on" for ${dated} ${dated === 1 ? "game" : "games"}` : "";
+  return `Added ${what} from your Steam licences${dates}`;
 }
 
 export type LicenceDateCheck = "ok" | "already" | "wishlist" | "after-added" | "after-play";
