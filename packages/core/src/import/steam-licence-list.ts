@@ -46,6 +46,8 @@ export function oneLicencePerApp(list: Iterable<LicenceApp>): LicenceApp[] {
 
 interface Licence {
   id: number;
+  /** The rest of its "Purchased" line: day, time and how it was paid for. */
+  bought: string;
   date: string | null;
   active: boolean;
   apps: number[];
@@ -66,14 +68,16 @@ function readApps(into: number[], line: string): boolean {
 }
 
 export function parseLicenceList(text: string): ParsedLicenceList {
-  const licences = new Map<number, Licence>();
+  const licences = new Map<string, Licence>();
   let at: Licence | null = null;
   /** The field whose value is on the lines that follow (the log splits them off). */
   let reading: "state" | "apps" | null = null;
   let cutOff = false;
-  // Printed again later, a licence replaces what was read before. Package 0 is Steam's own, dated to the account's start.
+  // Printed again later, a licence replaces what was read before. The package alone doesn't tell licences apart: one that
+  // came with a subscription (EA Play) and ended stays listed beside the copy bought afterwards, in any order.
+  // Package 0 is Steam's own, dated to the account's start.
   const keep = () => {
-    if (at && at.id !== 0 && at.date) licences.set(at.id, at);
+    if (at && at.id !== 0 && at.date) licences.set(`${at.id} ${at.bought}`, at);
   };
 
   for (const raw of text.split(/\r\n|\r|\n/)) {
@@ -82,7 +86,7 @@ export function parseLicenceList(text: string): ParsedLicenceList {
     const header = HEADER.exec(line);
     if (header) {
       keep();
-      at = { id: Number(header[1]), date: null, active: true, apps: [] };
+      at = { id: Number(header[1]), bought: "", date: null, active: true, apps: [] };
       reading = null;
       continue;
     }
@@ -111,7 +115,10 @@ export function parseLicenceList(text: string): ParsedLicenceList {
     const bought = PURCHASED.exec(line);
     if (bought) {
       const read = readLicenceDate(`${bought[2]} ${bought[1]}, ${bought[3]}`);
-      if (read && "iso" in read) at.date = read.iso;
+      if (read && "iso" in read) {
+        at.date = read.iso;
+        at.bought = line.slice(line.indexOf("- Purchased")).replace(/\s+/g, " ");
+      }
     }
   }
   keep();
