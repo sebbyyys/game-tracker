@@ -1,4 +1,4 @@
-import type { GameList, GameListDetail } from "@gt/core";
+import type { GameList, GameListDetail, ListViewMode } from "@gt/core";
 import { api, type Mutation } from "./api.ts";
 
 type Changed = Promise<Mutation<GameListDetail>>;
@@ -12,6 +12,8 @@ export const listApi = {
   take: (id: number, gameId: number): Changed => api(`/api/lists/${id}/games/${gameId}`, { method: "DELETE" }),
   takeMany: (id: number, gameIds: number[]): Changed => api(`/api/lists/${id}/games/remove`, { method: "POST", json: { gameIds } }),
   order: (id: number, gameIds: number[]): Changed => api(`/api/lists/${id}/order`, { method: "PUT", json: { gameIds } }),
+  /** The view this list opens in. A preference, so there is no change to undo. */
+  view: (id: number, view: ListViewMode): Promise<GameListDetail> => api(`/api/lists/${id}/view`, { method: "PUT", json: { view } }),
   /** The order of the lists themselves; `ids` is every list. */
   orderAll: (ids: number[]): Promise<Mutation<GameList[]>> => api("/api/lists/order", { method: "PUT", json: { ids } }),
 };

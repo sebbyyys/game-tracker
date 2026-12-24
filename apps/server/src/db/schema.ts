@@ -300,6 +300,12 @@ export const lists = pgTable(
     note: text("note"),
     numbered: boolean("numbered").notNull().default(false),
     position: integer("position").notNull(),
+    /** How the list opens: covers or details; null is the plain list. */
+    view: text("view"),
+    /** The game whose art is the cover. It counts only while that game is on the list. */
+    coverGameId: integer("cover_game_id"),
+    /** Your own cover picture, a file name in DATA_DIR/art/lists/<list id>/. With both empty the cover is the four-game mosaic. */
+    coverPath: text("cover_path"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

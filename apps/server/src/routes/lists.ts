@@ -1,5 +1,5 @@
 import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
-import { ART_KINDS, STATUSES } from "@gt/core";
+import { ART_KINDS, LIST_VIEWS, STATUSES } from "@gt/core";
 import { sourceOf, type AppEnv } from "../http/context.ts";
 import { ArtPrefsModel, IdParam, IsoDate, errorResponses, json, mutation } from "../http/schemas.ts";
 import {
@@ -13,6 +13,7 @@ import {
   removeListGames,
   reorderListGames,
   reorderLists,
+  setListView,
   updateList,
   updateListEntry,
 } from "../services/index.ts";
@@ -40,6 +41,7 @@ const summary = {
   name: z.string(),
   note: z.string().nullable(),
   numbered: z.boolean(),
+  view: z.enum(LIST_VIEWS).nullable().openapi({ description: "The view the list opens in; null is the plain list." }),
   createdAt: z.string(),
   updatedAt: z.string(),
   gameIds: z.array(z.number().int()).openapi({ description: "Every game on the list, in order. Deleted games are left out." }),
@@ -147,6 +149,19 @@ export function registerListRoutes(app: OpenAPIHono<AppEnv>) {
       responses: ok,
     }),
     async (c) => c.json(await updateList(c.get("deps").db, c.req.valid("param").id, c.req.valid("json"), sourceOf(c.get("auth"))), 200),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "put",
+      path: "/api/lists/{id}/view",
+      tags: [TAG],
+      summary: "Choose the view a list opens in",
+      description: "`view` is list, covers or details; null is list. A preference: it isn't logged and can't be undone.",
+      request: { params: IdParam, ...body(z.object({ view: z.enum(LIST_VIEWS).nullable() }).openapi("ListViewChoice")) },
+      responses: { 200: json(ListDetailModel), 400: errorResponses[400], 401: errorResponses[401], 404: errorResponses[404] },
+    }),
+    async (c) => c.json(await setListView(c.get("deps").db, c.req.valid("param").id, c.req.valid("json").view), 200),
   );
 
   app.openapi(

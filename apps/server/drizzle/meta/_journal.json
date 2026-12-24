@@ -225,6 +225,13 @@
       "when": 1798140601543,
       "tag": "0031_play_hours",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1798148030582,
+      "tag": "0032_list_view_cover",
+      "breakpoints": true
     }
   ]
 }

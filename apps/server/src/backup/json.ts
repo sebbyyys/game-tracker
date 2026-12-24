@@ -16,6 +16,7 @@ import {
   RECOMMEND,
   STATUSES,
   TARGETS,
+  LIST_VIEWS,
   titleKey,
   type Settings,
   PLAY_SOURCES,
@@ -309,6 +310,7 @@ const listRow = z.object({
   note: text,
   numbered: z.boolean(),
   position: z.number().int(),
+  view: z.enum(LIST_VIEWS).nullable().optional(), // absent in backups made before lists had views and covers
   ...stamps,
 });
 const listItemRow = z.object({ id, listId: id, gameId: id, position: z.number().int(), note: text });

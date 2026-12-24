@@ -3,7 +3,7 @@
  * Every change is one undoable activity. A deleted game keeps its entries, hidden, so undoing the delete brings them back.
  */
 import { and, asc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
-import type { BestOf, GameList, GameListDetail, GameStatus, ListEntry, ListGame, ArtKind } from "@gt/core";
+import { LIST_VIEWS, type BestOf, type GameList, type GameListDetail, type GameStatus, type ListEntry, type ListGame, type ListViewMode, type ArtKind } from "@gt/core";
 import { changedValues, record, restoreOp, rowKey, toJsonRow, type ActivitySource, type Mutation, type UndoOp } from "../activity.ts";
 import type { Db, Tx } from "../db/client.ts";
 import * as schema from "../db/schema.ts";
@@ -73,6 +73,7 @@ function summaryOf(row: ListRow, entries: { game: GameRow }[], scores: Map<numbe
     name: row.name,
     note: row.note,
     numbered: row.numbered,
+    view: LIST_VIEWS.find((v) => v === row.view) ?? null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
     gameIds: entries.map((e) => e.game.id),
@@ -177,6 +178,15 @@ export async function updateList(
           : `Edited the list ${row.name}`;
     const activityId = await record(tx, { action: "list.update", summary, undo, source });
     return { result: await detailOf(tx, id), activityId };
+  });
+}
+
+/** A preference, like the view of any page: saved with the list, but not a change to log or undo. */
+export async function setListView(db: Db, id: number, view: ListViewMode | null): Promise<GameListDetail> {
+  return db.transaction(async (tx) => {
+    const row = await requireList(tx, id, true);
+    await tx.update(lists).set({ view: view === "list" ? null : view, updatedAt: row.updatedAt }).where(eq(lists.id, id));
+    return detailOf(tx, id);
   });
 }
 

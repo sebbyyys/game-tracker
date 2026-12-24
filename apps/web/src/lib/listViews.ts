@@ -1,9 +1,7 @@
 /** What a list shows and in what order: the logic behind the Lists page, apart from React. */
 import type { ListGame } from "@gt/core";
 
-/** The views of one list, and of the lists themselves. */
-export const LIST_VIEWS = ["list", "covers", "details"] as const;
-export type ListViewMode = (typeof LIST_VIEWS)[number];
+/** The views of the lists themselves; one list's views are saved with it (LIST_VIEWS in core). */
 export const OVERVIEW_VIEWS = ["cards", "rows"] as const;
 export type OverviewViewMode = (typeof OVERVIEW_VIEWS)[number];
 

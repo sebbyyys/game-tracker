@@ -1,13 +1,14 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, LayoutGrid, LayoutList, Pencil, Rows3, Trash2, X } from "lucide-react";
-import { useRef, useState } from "react";
-import { pluralize, type GameListDetail, type ListEntry } from "@gt/core";
+import { useDeferredValue, useRef, useState } from "react";
+import { pluralize, type GameListDetail, type ListEntry, type ListViewMode } from "@gt/core";
 import { useRunAction } from "../../lib/actions.ts";
 import { listApi } from "../../lib/lists.ts";
-import { arrange, LIST_VIEWS, type ListViewMode, type StatusFilter } from "../../lib/listViews.ts";
+import { arrange, type StatusFilter } from "../../lib/listViews.ts";
 import { STATUS_LABEL } from "../../lib/nav.ts";
-import { queryOptions } from "../../lib/queries.ts";
+import { keys, queryOptions } from "../../lib/queries.ts";
+import { toast } from "../../lib/undo.ts";
 import { useOpenGame } from "../../router.tsx";
 import { GamePicker } from "../achievements/GamePicker.tsx";
 import { Dialog } from "../Dialog.tsx";
@@ -16,7 +17,6 @@ import { Select } from "../Select.tsx";
 import { Button, EmptyState, ErrorState, Icon, PageHead, Panel, Skeleton } from "../ui.tsx";
 import { SortControl, type SortOption } from "../views/SortControl.tsx";
 import type { SortState } from "../views/types.ts";
-import { useViewPref } from "../views/useViewPrefs.ts";
 import { ViewSwitcher, type ViewChoice } from "../views/ViewSwitcher.tsx";
 import { ListDialog } from "./ListDialog.tsx";
 import { ListCovers, ListDetails, ListRows } from "./ListViews.tsx";
@@ -40,8 +40,24 @@ const FILTERS: { value: StatusFilter; label: string }[] = [
   { value: "completed", label: STATUS_LABEL.completed },
 ];
 
-/** The view a list is shown in: one choice for every list, remembered like other pages'. A view per list would be read here. */
-const useListView = () => useViewPref<ListViewMode>("list", "list", LIST_VIEWS);
+/**
+ * The view this list opens in, saved with it. The switch shows a new choice at once; `shown` follows without blocking
+ * that paint, as on other pages. Choices are saved one after another, so the last one wins.
+ */
+function useListView(list: GameListDetail) {
+  const qc = useQueryClient();
+  const [picked, setPicked] = useState<ListViewMode | null>(null);
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const view = picked ?? list.view ?? "list";
+  const setView = (v: ListViewMode) => {
+    setPicked(v);
+    queue.current = queue.current
+      .then(() => listApi.view(list.id, v))
+      .then((saved) => qc.setQueryData(keys.list(list.id), saved))
+      .catch((e: Error) => void toast(e.message, { tone: "error" }));
+  };
+  return [view, setView, useDeferredValue(view)] as const;
+}
 
 const AllLists = () => (
   <Link to="/lists" className="btn ghost sm lst-back">
@@ -87,7 +103,7 @@ function ListView({ list }: { list: GameListDetail }) {
   // The switch shows the new setting at once, not after the round trip.
   const [numbering, setNumbering] = useState<boolean | null>(null);
   const numbered = numbering ?? list.numbered;
-  const [view, setView, shownView] = useListView();
+  const [view, setView, shownView] = useListView(list);
   const [sort, setSort] = useState<SortState>();
   const [filter, setFilter] = useState<StatusFilter>("all");
 
