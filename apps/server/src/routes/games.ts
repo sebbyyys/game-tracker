@@ -93,10 +93,10 @@ const GamePatchBody = z
     type: z.enum(GAME_TYPES),
     platform: nText,
     genre: nText,
-    owned: z.boolean(),
+    owned: z.boolean().openapi({ description: "false with status backlog: a wishlist game. Making a game owned sets addedOn to today, or to the day it was first played if that is earlier (a started or finished game keeps a later date), unless addedOn is sent too." }),
     playedBefore: z.boolean(),
     priority: z.enum(PRIORITIES).nullable(),
-    addedOn: IsoDate.nullable(),
+    addedOn: IsoDate.nullable().openapi({ description: "The day you got the game; for a wishlist game, the day you wanted it." }),
     notes: nText,
     backloggdUrl: nText,
     hltbUrl: nText,
@@ -447,8 +447,8 @@ export function registerGamesRoutes(app: OpenAPIHono<AppEnv>) {
       responses: { 200: json(mutation(GameModel)), ...errs },
     }),
     async (c) => {
-      const { db } = c.get("deps");
-      const r = await updateGame(db, c.req.valid("param").id, gameValues(c.req.valid("json")), sourceOf(c.get("auth")));
+      const { db, today } = c.get("deps");
+      const r = await updateGame(db, c.req.valid("param").id, gameValues(c.req.valid("json")), sourceOf(c.get("auth")), today());
       return c.json(r, 200);
     },
   );
@@ -529,7 +529,7 @@ export function registerGamesRoutes(app: OpenAPIHono<AppEnv>) {
     }),
     async (c) => {
       const { ids, patch } = c.req.valid("json");
-      return c.json(await bulkUpdateGames(c.get("deps").db, ids, patch, sourceOf(c.get("auth"))), 200);
+      return c.json(await bulkUpdateGames(c.get("deps").db, ids, patch, sourceOf(c.get("auth")), c.get("deps").today()), 200);
     },
   );
 

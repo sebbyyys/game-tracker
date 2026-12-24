@@ -103,7 +103,7 @@ test("newest first, with filters that count, twenty days at a time", async ({ pa
   await panel.getByRole("button", { name: "Show more" }).click();
   await expect(days).toHaveCount(27);
   await expect(days.nth(25)).toContainText("Started playing");
-  await expect(days.last()).toContainText("Added to your games");
+  await expect(days.last()).toContainText("You got it");
   await expect(panel.getByRole("button", { name: "Show more" })).toHaveCount(0);
   await expect(panel.getByRole("heading", { level: 3 })).toHaveText(["March 2026", "February 2026", "January 2026"]);
 
@@ -121,7 +121,7 @@ test("newest first, with filters that count, twenty days at a time", async ({ pa
 
 test("a finished game with no tracked run, a wishlist game with prices, and a brand-new one", async ({ page }) => {
   let panel = await history(page, done);
-  await expect(panel.locator(".gtl-item")).toHaveText([/Completed, scored 8\/10/, /Added to your games/]);
+  await expect(panel.locator(".gtl-item")).toHaveText([/Completed, scored 8\/10/, /You got it/]);
   await expect(panel.getByRole("group", { name: "Show in the timeline" })).toHaveCount(0);
 
   const point = (day: string, priceMinor: number) => ({ at: `2026-${day}T09:00:00.000Z`, priceMinor });

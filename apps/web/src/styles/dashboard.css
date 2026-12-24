@@ -61,8 +61,8 @@
 .grid3, .col { gap: var(--gap); }
 .lower-sk { min-height: 480px; }
 .sm .row > .n { white-space: nowrap; }
-.sm:not(.scores) { grid-template-columns: 62px minmax(0, 1fr) 28px 88px 38px; }
-@media (max-width: 760px) { .sm:not(.scores) { grid-template-columns: 58px minmax(0, 1fr) 28px 88px 38px; } }
+.sm:where(div):not(.scores) { grid-template-columns: 62px minmax(0, 1fr) 28px 88px 38px; }
+@media (max-width: 760px) { .sm:where(div):not(.scores) { grid-template-columns: 58px minmax(0, 1fr) 28px 88px 38px; } }
 
 /* Play sessions: the chart and the table sit side by side; when empty it is one line */
 .sess { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-5); min-height: 190px; }

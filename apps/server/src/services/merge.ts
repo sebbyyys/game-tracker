@@ -10,6 +10,7 @@ import * as schema from "../db/schema.ts";
 import { toGame } from "../db/mappers.ts";
 import { kindsWithOwn } from "../enrich/art-slots.ts";
 import { countingFor, noteSteamTakeover, steamSyncOn } from "../time/counting.ts";
+import { inBrackets, wishlistedSince } from "./edit-words.ts";
 import { ConflictError, ValidationError } from "./errors.ts";
 import { requireGameRow } from "./games.ts";
 import { getSettings } from "./settings.ts";
@@ -295,6 +296,12 @@ export async function mergeGames(db: Db, keepId: number, dropId: number, source:
     const extra = drop.tags.filter((t) => !keys.has(tagKey(t)));
     if (extra.length) put("tags", normalizeTags([...keep.tags, ...extra]));
     if (!keep.owned && drop.owned) put("owned", true);
+    // A wishlist entry's date is the day you wanted it. Owned now, the game takes the day you got it: the owned
+    // entry's, even an empty one (unknown: it may have been finished years ago, so never today). The other way round,
+    // a wishlist date is not when you got a game you already own.
+    const wished = (g: GameRow) => g.status === "backlog" && !g.owned;
+    if (wished(keep) && drop.owned) put("addedOn", drop.addedOn);
+    if (wished(drop) && keep.owned) delete fill.addedOn;
     if (!keep.playedBefore && drop.playedBefore) put("playedBefore", true);
     const status = dropActive ? "playing" : keep.status === "backlog" && drop.status !== "backlog" ? drop.status : keep.status;
     if (status !== keep.status) {
@@ -324,7 +331,7 @@ export async function mergeGames(db: Db, keepId: number, dropId: number, source:
 
     const activityId = await record(tx, {
       action: "game.merge",
-      summary: `Merged ${drop.title} into ${keep.title}`,
+      summary: `Merged ${drop.title} into ${keep.title}${inBrackets(wishlistedSince(keep, fill))}`,
       undo: ops,
       source,
     });

@@ -88,7 +88,7 @@ for (const [name, use] of [
 
       await dlg.getByRole("button", { name: "Set 2 dates" }).click();
       await expect(dlg).toBeHidden();
-      const toast = page.locator(".toast").filter({ hasText: 'Set "Added on" for 2 games.' });
+      const toast = page.locator(".toast").filter({ hasText: 'Set "Got it on" for 2 games.' });
       await expect(toast).toBeVisible();
       expect(await addedOn(page, ids.orchard)).toBe("2023-12-12");
       expect(await addedOn(page, ids.forge)).toBe("2024-04-04");

@@ -1,5 +1,6 @@
 import { Pencil } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
+import { isWishlist } from "@gt/core";
 import { actions, useRunAction } from "../../lib/actions.ts";
 import type { Playthrough, ViewGame } from "../../lib/types.ts";
 import type { DrawerData } from "../drawer/shared.tsx";
@@ -62,6 +63,7 @@ export function GameEditor({ d, section, nonce, onOpenAchievements }: { d: Drawe
       <Section id="game" title="Game">
         <GameSection
           values={gameValuesOf(g)}
+          wishlist={isWishlist(g)}
           save={save}
           tags={<TagEditor gameId={g.id} title={g.title} tags={g.tags ?? []} />}
           art={<ArtGroup d={d} />}

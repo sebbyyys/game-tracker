@@ -108,7 +108,7 @@ describe("game lifecycle", () => {
   it("validates input with plain messages", async () => {
     await expect(createGame(db, { title: "  " }, "ui")).rejects.toThrow("Title can't be empty.");
     const { result: g } = await createGame(db, { title: "X" }, "ui");
-    await expect(updateGame(db, g.id, { priority: "Urgent" as never }, "ui")).rejects.toThrow(ValidationError);
+    await expect(updateGame(db, g.id, { priority: "Urgent" as never }, "ui", today)).rejects.toThrow(ValidationError);
     const { result } = await startPlaying(db, g.id, { target: "Main", today }, "ui");
     await expect(addSession(db, result.playthrough!.id, { minutes: 0, today }, "ui")).rejects.toThrow(ValidationError);
     await expect(getGame(db, 9999)).rejects.toThrow(NotFoundError);
@@ -120,14 +120,14 @@ describe("games", () => {
     const ids: number[] = [];
     for (const title of ["A", "B", "C"]) ids.push((await createGame(db, { title }, "ui")).result.id);
     const before = (await listActivity(db, { limit: 100 })).length;
-    const r = await bulkUpdateGames(db, ids, { priority: "High", owned: false }, "ui");
+    const r = await bulkUpdateGames(db, ids, { priority: "High", owned: false }, "ui", today);
     expect(r.result.map((g) => [g.priority, g.owned])).toEqual([
       ["High", false],
       ["High", false],
       ["High", false],
     ]);
     expect((await listActivity(db, { limit: 100 })).length).toBe(before + 1);
-    await expect(bulkUpdateGames(db, [ids[0]!, 999], { priority: "Low" }, "ui")).rejects.toThrow(NotFoundError);
+    await expect(bulkUpdateGames(db, [ids[0]!, 999], { priority: "Low" }, "ui", today)).rejects.toThrow(NotFoundError);
   });
 
   it("lists by status and hides soft-deleted games", async () => {

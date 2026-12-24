@@ -49,7 +49,7 @@ const FIELDS: Record<EditedTable, Record<string, Field>> = {
     platform: { word: "platform", show: text },
     type: { word: "type", show: text },
     genre: { word: "genre", show: text },
-    addedOn: { word: "added date", show: day },
+    addedOn: { word: '"Got it on" date', show: day },
     owned: { word: "ownership", yesNo: marked("owned") },
     playedBefore: { word: "played before", yesNo: marked("played before") },
     ongoing: { word: "ongoing", yesNo: { did: ["Marked {t} as ongoing", "Marked {t} as not ongoing"], is: ["{t} is ongoing", "{t} is not ongoing"] } },
@@ -98,11 +98,31 @@ const known = (table: EditedTable, values: object) => Object.keys(FIELDS[table])
 const fill = (sentence: string, t: string) => sentence.replace("{t}", () => t);
 const and = (words: string[]) => (words.length < 2 ? (words[0] ?? "") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`);
 
+/** A change that makes a game owned: a wishlist game, or one started or finished before you owned it. */
+const gotIt = (changes: object) => (changes as Values).owned === true;
+
+/**
+ * Its date moves to the day you got it, so the day it was wanted stays readable in the log:
+ * "on the wishlist since 3 Jan 2026". Empty for any other change, or when it had no date or keeps it.
+ */
+export function wishlistedSince(before: object, changes: object): string {
+  const on = (before as Values).addedOn;
+  return gotIt(changes) && on && "addedOn" in changes ? `on the wishlist since ${day(on)}` : "";
+}
+export const inBrackets = (text: string) => (text ? ` (${text})` : "");
+
 /**
  * The summary of an edit. `before` is the row as it was and `changes` the columns written; `asBefore` is the plain
  * "Edited …" line, used when more than three fields changed, or none that has a name.
  */
 export function editSummary(table: EditedTable, title: string, before: object, changes: object, asBefore: string): string {
+  if (table !== "games" || !gotIt(changes)) return describeEdit(table, title, before, changes, asBefore);
+  // Getting a game is one thing: the date that moves with it isn't named as a second one.
+  const { addedOn: _moved, ...rest } = changes as Values;
+  return describeEdit(table, title, before, rest, asBefore) + inBrackets(wishlistedSince(before, changes));
+}
+
+function describeEdit(table: EditedTable, title: string, before: object, changes: object, asBefore: string): string {
   const keys = known(table, changes);
   const words = [...new Set(keys.map((k) => FIELDS[table][k]!.word))];
   if (words.length === 0 || words.length > 3) return asBefore;
@@ -146,7 +166,9 @@ export function bulkEditSummary(values: object, added: string[], removed: string
 
 /** What Undo says when exactly one field came back (`restored` holds the values put back); null otherwise. */
 export function restoredText(table: EditedTable, title: string, restored: object): string | null {
-  const keys = known(table, restored);
+  // "Not owned" coming back is one thing: the old date coming with it isn't a second one.
+  const notOwned = (restored as Values).owned === false;
+  const keys = known(table, restored).filter((k) => !(notOwned && k === "addedOn"));
   if (keys.length !== 1) return null;
   const key = keys[0]!;
   const f = FIELDS[table][key]!;

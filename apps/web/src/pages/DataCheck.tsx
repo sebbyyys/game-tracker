@@ -59,7 +59,7 @@ const GROUPS: Record<DataCheckId, { title: string; why: string; more?: () => Rea
 };
 
 const DATE_LABEL: Record<DataDateKind, string> = {
-  added: "Added on",
+  added: "Got it on",
   started: "Start date",
   finished: "Finish date",
   ended: "End date",

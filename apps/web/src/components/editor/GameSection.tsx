@@ -51,10 +51,11 @@ export type GameSave = (patch: Partial<GameValues>, message: string) => unknown;
 const yearError = (v: string) => (v === "" || (Number.isInteger(Number(v)) && Number(v) >= 1950 && Number(v) <= 2100) ? null : "Use a year from 1950 to 2100.");
 
 /**
- * Title, year, platform, type, priority, genre, ownership, ongoing, lengths, links, notes. `tags` and `art` are slots because
- * they need a saved game (tags and art are set after adding one).
+ * Title, year, platform, type, priority, genre, the date you got it, ownership, ongoing, lengths, links, notes. `tags` and
+ * `art` are slots because they need a saved game (tags and art are set after adding one). `wishlist` words the date as the
+ * day you wanted the game; `latest` (Add game) is the last day it may be.
  */
-export function GameSection({ values: v, save, tags, art, isNew }: { values: GameValues; save: GameSave; tags: ReactNode; art?: ReactNode; isNew?: boolean }) {
+export function GameSection({ values: v, save, tags, art, isNew, wishlist, latest }: { values: GameValues; save: GameSave; tags: ReactNode; art?: ReactNode; isNew?: boolean; wishlist: boolean; latest?: string }) {
   const settings = useSettings();
   const t = v.title.trim() || "this game";
   // In a new game each keystroke goes into the form untouched; an existing game saves trimmed text when you leave the field.
@@ -68,7 +69,16 @@ export function GameSection({ values: v, save, tags, art, isNew }: { values: Gam
         <SelectField id="type" label="Type" value={v.type} options={[...GAME_TYPES]} onSave={(x) => save({ type: x as GameType }, `Type of ${t} updated.`)} />
         <SelectField id="priority" label="Priority" value={v.priority ?? ""} options={["", ...PRIORITIES]} labels={{ "": "Not set" }} onSave={(x) => save({ priority: (x || null) as Game["priority"] }, `Priority of ${t} updated.`)} />
         <TextField id="genre" label="Genre" value={v.genre ?? ""} live={isNew} onSave={(x) => save({ genre: txt(x) }, `Genre of ${t} updated.`)} />
-        {isNew ? null : <TextField id="added" label="Added on" type="date" value={v.addedOn ?? ""} onSave={(x) => save({ addedOn: x || null }, `Added date of ${t} updated.`)} />}
+        <TextField
+          id="added"
+          label={wishlist ? "Wishlisted on" : "Got it on"}
+          type="date"
+          max={latest}
+          validate={latest ? (x) => (x > latest ? "Pick today or an earlier day." : null) : undefined}
+          value={v.addedOn ?? ""}
+          live={isNew}
+          onSave={(x) => save({ addedOn: x || null }, wishlist ? `Wishlist date of ${t} updated.` : `Date you got ${t} updated.`)}
+        />
         <div className="field">
           <span className="lbl">{isNew ? "History" : "Ownership"}</span>
           {isNew ? null : (

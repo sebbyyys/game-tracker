@@ -135,9 +135,9 @@ describe("undo", () => {
     const { g, ach } = await seed();
     const { result: b } = await createGame(db, { title: "Second", priority: "Low", owned: false }, "ui");
     const { result: c } = await createGame(db, { title: "Third", platform: "PS2" }, "ui");
-    await roundTrip(() => updateGame(db, g.id, { title: "Enshrouded (2024)", notes: "Co-op" }, "ui"), () => getGame(db, g.id));
+    await roundTrip(() => updateGame(db, g.id, { title: "Enshrouded (2024)", notes: "Co-op" }, "ui", today), () => getGame(db, g.id));
     await roundTrip(
-      () => bulkUpdateGames(db, [g.id, b.id, c.id], { priority: "High", platform: "Linux" }, "ui"),
+      () => bulkUpdateGames(db, [g.id, b.id, c.id], { priority: "High", platform: "Linux" }, "ui", today),
       () => listGames(db),
     );
     await roundTrip(() => updateAchievement(db, ach.id, { status: "Locked", unlockedOn: null }, "ui"));
@@ -164,7 +164,7 @@ describe("undo", () => {
 
   it("refuses double undo", async () => {
     const { result: g } = await createGame(db, { title: "Celeste" }, "ui");
-    const { activityId } = await updateGame(db, g.id, { priority: "High" }, "ui");
+    const { activityId } = await updateGame(db, g.id, { priority: "High" }, "ui", today);
     await undo(db, activityId, "ui");
     await expect(undo(db, activityId, "ui")).rejects.toThrow("This change was already undone.");
   });
@@ -191,8 +191,8 @@ describe("undo", () => {
   it("allows undoing an older change when later changes touched other rows", async () => {
     const { result: a } = await createGame(db, { title: "A" }, "ui");
     const { result: b } = await createGame(db, { title: "B" }, "ui");
-    const editA = await updateGame(db, a.id, { priority: "High" }, "ui");
-    await updateGame(db, b.id, { priority: "Low" }, "ui");
+    const editA = await updateGame(db, a.id, { priority: "High" }, "ui", today);
+    await updateGame(db, b.id, { priority: "Low" }, "ui", today);
     await undo(db, editA.activityId, "ui");
     expect((await getGame(db, a.id)).game.priority).toBeNull();
     expect((await getGame(db, b.id)).game.priority).toBe("Low");

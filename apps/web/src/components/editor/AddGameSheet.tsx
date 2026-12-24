@@ -3,6 +3,7 @@ import { X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { normalizeTags, type Recommend, type Target } from "@gt/core";
 import { actions } from "../../lib/actions.ts";
+import { defaultGotDate } from "../../lib/gotDate.ts";
 import { invalidateData } from "../../lib/optimistic.ts";
 import { undoActivity, useSettings } from "../../lib/queries.ts";
 import { toast } from "../../lib/undo.ts";
@@ -75,6 +76,8 @@ function Body({ request, onClose, titleId }: { request: AddRequest; onClose: () 
   }, [preferred]);
   const [tagsText, setTagsText] = useState("");
   const [busy, setBusy] = useState(false);
+  // The day you got it (wishlist: wanted it). `undefined` until you edit or clear the field.
+  const [ownDate, setOwnDate] = useState<string | null>();
   // Play (Now playing)
   const [target, setTarget] = useState<Target>("Main");
   const progress = useShowProgress();
@@ -86,8 +89,13 @@ function Body({ request, onClose, titleId }: { request: AddRequest; onClose: () 
   const [comp, setComp] = useState<CompletionValues>({ startedOn: null, completedOn: today, playedMin: null, score: null, hundredPercent: false, recommend: null as Recommend | null, notes: null });
   const bodyRef = useRef<HTMLDivElement>(null);
 
+  // Until then the date follows the form's own start and finish dates.
+  const played = status === "playing" ? [startedOn] : status === "completed" ? [comp.startedOn, comp.completedOn] : [];
+  const addedOn = ownDate !== undefined ? ownDate : defaultGotDate(today, ...played);
+
   const set = (patch: Partial<GameValues>) => {
     if ("platform" in patch) ownPlatform.current = true;
+    if (patch.addedOn !== undefined) setOwnDate(patch.addedOn);
     setVals((v) => ({ ...v, ...patch }));
   };
   const focusTitle = () => requestAnimationFrame(() => bodyRef.current?.querySelector<HTMLInputElement>("#df-title")?.focus());
@@ -118,7 +126,7 @@ function Body({ request, onClose, titleId }: { request: AddRequest; onClose: () 
     tagsErr = (e as Error).message;
   }
   const compBad = status === "completed" && (!comp.completedOn || comp.completedOn > today || (!!comp.startedOn && comp.startedOn > comp.completedOn));
-  const canSave = step === "form" && vals.title.trim() !== "" && !tagsErr && !compBad && !busy;
+  const canSave = step === "form" && vals.title.trim() !== "" && !tagsErr && !compBad && !(addedOn && addedOn > today) && !busy;
 
   const submit = async () => {
     if (!canSave) return;
@@ -134,6 +142,7 @@ function Body({ request, onClose, titleId }: { request: AddRequest; onClose: () 
         platform,
         type: vals.type,
         owned: status !== "wishlist",
+        addedOn,
         playedBefore: vals.playedBefore,
         priority: vals.priority,
         genre: vals.genre?.trim() || null,
@@ -254,7 +263,9 @@ function Body({ request, onClose, titleId }: { request: AddRequest; onClose: () 
                 </h3>
                 <GameSection
                   isNew
-                  values={vals}
+                  values={{ ...vals, addedOn }}
+                  wishlist={status === "wishlist"}
+                  latest={today}
                   save={set}
                   tags={<TextField id="tags" label="Tags" span value={tagsText} live validate={() => tagsErr} onSave={setTagsText} />}
                   art={<p className="dw-note">Art and prices are looked up once the game is added.</p>}

@@ -273,7 +273,7 @@ function BacklogOverTime() {
             hue="backlog"
             sub={estimate ? "An estimate for the past months" : "At the end of each month"}
             empty={any ? undefined : "The backlog was empty over the last 12 months. Add games and its size shows up here."}
-            note={estimate ? `${plural(missingAddedOn, "game has", "games have")} no added date, so earlier months count ${missingAddedOn === 1 ? "it" : "them"} as already in the backlog.` : undefined}
+            note={estimate ? `${plural(missingAddedOn, "game has", "games have")} no "Got it on" date, so earlier months count ${missingAddedOn === 1 ? "it" : "them"} as already in the backlog.` : undefined}
             chart={<GroupedBars className="cc-chart" labelW={30} groups={groups} series={[{ name: "Backlog games", color: "var(--h-backlog)" }]} ariaLabel={`Backlog size at the end of each of the last 12 months${estimate ? ", an estimate" : ""}. Now ${points.at(-1)?.size ?? 0} games.`} />}
             table={<Table head={["Month end", "Games"]} rows={points.map((p, i) => [i === points.length - 1 ? "Today" : monthName(p.month, true), p.size])} />}
           />
@@ -469,7 +469,7 @@ function BacklogAgeBody({ age: a }: { age: BacklogAge }) {
   const { unknownImport: imported, unknownNoDate: undated } = a;
   const unknown = [
     imported ? `${plural(imported, "game only has", "games only have")} the day you imported ${imported === 1 ? "it" : "them"}` : null,
-    undated ? `${imported ? `${undated} ${undated === 1 ? "has" : "have"}` : plural(undated, "game has", "games have")} no added date` : null,
+    undated ? `${imported ? `${undated} ${undated === 1 ? "has" : "have"}` : plural(undated, "game has", "games have")} no "Got it on" date` : null,
   ].filter(Boolean);
   const note = unknown.length ? (
     <span>

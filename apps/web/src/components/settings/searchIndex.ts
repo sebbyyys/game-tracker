@@ -65,7 +65,7 @@ export const SETTINGS_INDEX: SettingEntry[] = [
   { title: "New games on my Steam wishlist", section: "steam", help: "Every few hours the server looks at your Steam wishlist. Ask: new games wait in a list on the Wishlist page until you add or ignore them. Add automatically: they go straight onto your Wishlist, marked From Steam. Nothing is ever removed.", words: "sync automatic", or: ["Set up Steam first"] },
   { title: "Sync status", section: "steam", help: "When Steam play time and the wishlist were last synced.", words: "sync now", or: ["Set up Steam first"] },
   { title: "Library check", section: "steam", help: "Checking only reads your Steam library. Nothing in your tracker changes until you select Apply.", words: "import check my steam library owned games", or: ["Set up Steam first"] },
-  { title: "Purchase dates from Steam", section: "steam", help: "Set each game's \"Added on\" to the day you got it on Steam, from your licences page.", words: "added on bought owned licenses import paste" },
+  { title: "Purchase dates from Steam", section: "steam", help: "Set \"Got it on\" for the games you track to the day you got them on Steam, from your licences page. Games you don't track are never added.", words: "added on bought owned licenses import paste" },
   { title: "Time sources", section: "time", help: "Play time from launchers and servers other than Steam: Prism, Heroic, Lutris, a Minecraft server, or anything that can send a web request. It is added to your runs the way Steam's play time is.", words: "minecraft playnite launcher" },
   { title: "Your sources", section: "time", words: "launchers on off remove minecraft" },
   { title: "Set up a source", section: "time", words: "commands script api token launcher minecraft" },
