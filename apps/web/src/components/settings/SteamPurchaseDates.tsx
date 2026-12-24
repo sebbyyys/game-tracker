@@ -189,6 +189,8 @@ function PurchaseDialog({ open, onClose }: { open: boolean; onClose: () => void 
     const rank = (m: Match) => (m.check === "already" ? 2 : m.selected ? 0 : 1);
     return [...(review?.matches ?? [])].sort((a, b) => rank(a) - rank(b));
   }, [review]);
+  /** How many rows carry the "Inactive licence" tag: it is explained once, above the list. */
+  const inactive = matches.filter((m) => m.inactive && m.check !== "already").length;
 
   const isOn = (m: Match) => m.check !== "already" && (ticks.get(m.gameId) ?? m.selected);
   const ticked = new Set(matches.filter(isOn).map((m) => m.gameId));
@@ -367,8 +369,11 @@ function PurchaseDialog({ open, onClose }: { open: boolean; onClose: () => void 
           </p>
           {review.list?.cutOff ? <p className="sd-cut" role="alert">The start of the list is missing: Steam's window keeps only the last lines. Choose the log file to get them all.</p> : null}
           {error}
-          {matches.some((m) => m.inactive && m.check !== "already") ? (
-            <p className="sd-note sd-inactive">Steam lists this licence as inactive, for example after a refund or when a free weekend ended. The date may not be when you got the game, so it isn't ticked.</p>
+          {inactive ? (
+            <p className="sd-note sd-inactive">
+              Steam lists {inactive > 1 ? "these licences" : "this licence"} as inactive, for example after a refund, or when a free weekend or a subscription such as EA Play ended.{" "}
+              {inactive > 1 ? "The dates may not be when you got the games, so they aren't ticked." : "The date may not be when you got the game, so it isn't ticked."}
+            </p>
           ) : null}
           {matches.length ? (
             <ul className="sd-list" aria-label="Matched games">
