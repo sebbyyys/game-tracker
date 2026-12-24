@@ -136,4 +136,12 @@ describe("licence names", () => {
     expect(licenceDateCheck("2026-03-01", "2026-01-01", null)).toBe("after-added");
     expect(licenceDateCheck("2026-03-01", "2026-04-01", "2026-02-01")).toBe("after-play");
   });
+
+  it("leaves a wishlist game unticked, and takes a later date over a wishlist one once it is owned", () => {
+    expect(licenceDateCheck("2025-01-02", "2026-01-01", null, { onWishlist: true })).toBe("wishlist");
+    expect(licenceDateCheck("2025-01-02", null, null, { onWishlist: true })).toBe("wishlist");
+    expect(licenceDateCheck("2026-03-01", "2026-03-01", null, { onWishlist: true })).toBe("already");
+    expect(licenceDateCheck("2026-03-01", "2026-01-01", null, { wishlistDate: true })).toBe("ok");
+    expect(licenceDateCheck("2026-03-01", "2026-01-01", "2026-02-01", { wishlistDate: true })).toBe("after-play");
+  });
 });

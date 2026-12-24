@@ -37,7 +37,11 @@ Near-duplicates (for example "God of War Ragnarok" vs "God of War: Ragnarök") a
 The key stays on the server: the browser never sees it, and it's only sent to `api.steampowered.com`.
 
 ### Purchase dates from Steam
-Sets each tracked game's **Added on** to the day you got it on Steam. No API key is needed.
+Sets **Got it on** for the games you track to the day you got them on Steam. No API key is needed.
+
+It never adds games: a licence for a game you don't track is only listed under **Not matched**.
+
+**Got it on** is the day you got a game. For a wishlist game it is the day you wanted it (**Wishlisted on**), and marking the game as owned moves it to that day.
 
 1. In your browser, open <https://store.steampowered.com/account/licenses/> ("Licenses and product key activations") and sign in to Steam there.
 2. Select everything on the page and copy it.
@@ -47,8 +51,9 @@ The app never opens that page or asks for your Steam login, and the pasted text 
 
 - Licences are matched to tracked games by name. Exact names and editions ("... - Ultimate Edition") come ticked; other likely matches are unticked for you to check. Bundles, add-ons and unknown names are listed under **Not matched**, where you can pick a game by hand. Demos and free weekends are skipped.
 - A game with several licences gets the earliest one that is not an add-on.
-- A date is left unticked if it is later than the current one, or later than your first play, start or completion.
-- Only "Added on" changes, and the whole step is one undoable change. Pasting the page again shows those games as already set.
+- A date is left unticked if it is later than the current one, or later than your first play, start or completion. An owned game that still has the date your Steam wishlist gave it is the exception: a later date is ticked.
+- A game on your wishlist is left unticked: its date is the day you wanted it, and marking it as owned replaces it.
+- Only "Got it on" changes, and the whole step is one undoable change. Pasting the page again shows those games as already set.
 - If the dates are numbers that can be read two ways (03/04/2025), you are asked whether the day or the month comes first.
 
 ### A game library (Heroic, Lutris, Playnite or your own file)

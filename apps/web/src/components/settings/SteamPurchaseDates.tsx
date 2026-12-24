@@ -14,7 +14,7 @@ import { SRow } from "./common.tsx";
 
 const LICENCES_URL = "https://store.steampowered.com/account/licenses/";
 
-interface Game { id: number; title: string; platform: string | null; owned: boolean; addedOn: string | null; firstPlayedOn: string | null }
+interface Game { id: number; title: string; platform: string | null; owned: boolean; addedOn: string | null; onWishlist: boolean; wishlistDate: boolean; firstPlayedOn: string | null }
 interface Match { gameId: number; date: string; name: string; how: "exact" | "edition" | "weak"; others: number; check: LicenceDateCheck; selected: boolean }
 interface Preview {
   needsDateOrder: string | null;
@@ -28,7 +28,9 @@ interface Preview {
 interface Pick { text: string; on?: boolean }
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const WARN: Record<LicenceDateCheck, string | null> = { ok: null, already: "Already set", "after-added": "Later than the current date", "after-play": "Later than your first play" };
+const WARN: Record<LicenceDateCheck, string | null> = { ok: null, already: "Already set", wishlist: "On your wishlist", "after-added": "Later than the current date", "after-play": "Later than your first play" };
+
+const dateLabel = (game: Game) => (game.onWishlist ? "Wishlisted on" : "Got it on");
 
 /** "03/04/2025" → what each order would make of it. */
 function orderExamples(d: string): Record<DateOrder, string> {
@@ -37,10 +39,10 @@ function orderExamples(d: string): Record<DateOrder, string> {
   return { dmy: shortDate(iso(b, a)), mdy: shortDate(iso(a, b)) };
 }
 
-function Change({ from, to }: { from: string | null; to: string }) {
+function Change({ label, from, to }: { label: string; from: string | null; to: string }) {
   return (
     <span className="sd-change">
-      Added on: {from ? shortDate(from) : "not set"} <span aria-hidden="true">→</span>
+      {label}: {from ? shortDate(from) : "not set"} <span aria-hidden="true">→</span>
       <span className="sr-only">changes to</span> <b>{shortDate(to)}</b>
     </span>
   );
@@ -53,12 +55,11 @@ function Item({ game, date, on, check, onToggle, licence, weak }: { game: Game; 
       <input type="checkbox" className="sv-chk" checked={on} disabled={already} onChange={(e) => onToggle(e.target.checked)} />
       <span className="sd-main">
         <span className="sd-title">{game.title}{game.platform ? <span className="sd-plat">{game.platform}</span> : null}</span>
-        {already ? <span className="sd-change">Added on: {shortDate(date)}</span> : <Change from={game.addedOn} to={date} />}
+        {already ? <span className="sd-change">{dateLabel(game)}: {shortDate(date)}</span> : <Change label={dateLabel(game)} from={game.addedOn} to={date} />}
         <span className="sd-from">{licence}</span>
         <span className="sd-flags">
           {WARN[check] ? <span className={`sd-flag${already ? "" : " warn"}`}>{WARN[check]}</span> : null}
           {weak && !already ? <span className="sd-flag warn">Check the match</span> : null}
-          {game.owned ? null : <span className="sd-flag">On your wishlist</span>}
         </span>
       </span>
     </label>
@@ -116,7 +117,7 @@ function PurchaseDialog({ open, onClose }: { open: boolean; onClose: () => void 
     const p = picks.get(u.name);
     const game = p ? labels.get(p.text) : undefined;
     if (!p || !game) return null;
-    const check = licenceDateCheck(u.date, game.addedOn, game.firstPlayedOn);
+    const check = licenceDateCheck(u.date, game.addedOn, game.firstPlayedOn, game);
     return { game, check, on: check !== "already" && (p.on ?? check === "ok") };
   };
 
@@ -157,7 +158,7 @@ function PurchaseDialog({ open, onClose }: { open: boolean; onClose: () => void 
       const m = await api<{ result: { updated: number }; activityId: number | null }>("/api/import/steam-licences/apply", { method: "POST", json: { items } });
       await qc.invalidateQueries({ queryKey: ["data"] });
       onClose();
-      toast(m.activityId == null ? "Those dates were already set." : `Set "Added on" for ${plural(m.result.updated, "game")}.`, { activityId: m.activityId ?? undefined });
+      toast(m.activityId == null ? "Those dates were already set." : `Set "Got it on" for ${plural(m.result.updated, "game")}.`, { activityId: m.activityId ?? undefined });
     } catch (e) {
       setErr((e as Error).message);
     } finally {
@@ -197,7 +198,7 @@ function PurchaseDialog({ open, onClose }: { open: boolean; onClose: () => void 
         <div className="sd-review">
           <p className="sd-sum" ref={top} tabIndex={-1}>
             Read <b>{plural(review.read, "licence")}</b>: {plural(review.matches.length, "game")} matched, {review.unmatched.length} not matched, {review.skipped.length} skipped.
-            {review.ignoredLines ? ` ${plural(review.ignoredLines, "other line")} on the page ignored.` : ""} Only "Added on" changes.
+            {review.ignoredLines ? ` ${plural(review.ignoredLines, "other line")} on the page ignored.` : ""} Only "Got it on" changes.
           </p>
           {error}
           {matches.length ? (
@@ -219,6 +220,7 @@ function PurchaseDialog({ open, onClose }: { open: boolean; onClose: () => void 
           ) : (
             <p className="muted">No licence matched a game in your tracker by name. You can pick games by hand below.</p>
           )}
+          {review.unmatched.length ? <p className="sd-note">Games you don't track are never added. Under "Not matched" you can pick a game you already have.</p> : null}
           {review.unmatched.length ? (
             <details className="sd-more" open={showRest || matches.length === 0} onToggle={(e) => setShowRest(e.currentTarget.open)}>
               <summary>Not matched ({review.unmatched.length})</summary>
@@ -284,14 +286,14 @@ function PurchaseDialog({ open, onClose }: { open: boolean; onClose: () => void 
   );
 }
 
-/** Settings → Steam: set "Added on" from the licences page you copy and paste. */
+/** Settings → Steam: set "Got it on" from the licences page you copy and paste. */
 export function SteamPurchaseDates() {
   const [open, setOpen] = useState(false);
   // A fresh dialog each time it is opened.
   const [run, setRun] = useState(0);
   return (
     <div className="sd-row">
-      <SRow title="Purchase dates from Steam" help={'Set each game\'s "Added on" to the day you got it on Steam, from your licences page.'}>
+      <SRow title="Purchase dates from Steam" help={'Set "Got it on" for the games you track to the day you got them on Steam, from your licences page. Games you don\'t track are never added.'}>
         <button type="button" className="btn" onClick={() => { setRun((n) => n + 1); setOpen(true); }}>Paste purchase dates</button>
       </SRow>
       <PurchaseDialog key={run} open={open} onClose={() => setOpen(false)} />

@@ -206,12 +206,16 @@ export function isAddOnLicence(name: string): boolean {
   return /\b(?:season pass|expansion pass|expansion|soundtrack|ost|art ?book|dlc|add-?on|upgrade|bonus content|skin pack|costume pack|cosmetic pack|wallpapers?)\b/i.test(name);
 }
 
-export type LicenceDateCheck = "ok" | "already" | "after-added" | "after-play";
+export type LicenceDateCheck = "ok" | "already" | "wishlist" | "after-added" | "after-play";
 
-/** Whether setting "Added on" to `date` is safe to tick by default. */
-export function licenceDateCheck(date: string, addedOn: string | null, firstPlayedOn: string | null): LicenceDateCheck {
+/**
+ * Whether setting "Got it on" to `date` is safe to tick by default. A wishlist game's date is the day you wanted it
+ * (`onWishlist`). An owned game that still has that day (`wishlistDate`) may well get a later one.
+ */
+export function licenceDateCheck(date: string, addedOn: string | null, firstPlayedOn: string | null, about: { onWishlist?: boolean; wishlistDate?: boolean } = {}): LicenceDateCheck {
   if (addedOn === date) return "already";
+  if (about.onWishlist) return "wishlist";
   if (firstPlayedOn && date > firstPlayedOn) return "after-play";
-  if (addedOn && date > addedOn) return "after-added";
+  if (addedOn && date > addedOn && !about.wishlistDate) return "after-added";
   return "ok";
 }

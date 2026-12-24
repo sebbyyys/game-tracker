@@ -1,7 +1,7 @@
 /** Purchase dates from Steam's licences page. Made-up games and pages only; "today" is 2026-12-12. */
-import { asc } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { activity, games, playSessions, playthroughs } from "../src/db/schema.ts";
+import { activity, games, playSessions, playthroughs, steamWishlistItems } from "../src/db/schema.ts";
 import { LicenceIndex } from "../src/import/steam-licences.ts";
 import { testApp } from "./app-helpers.ts";
 
@@ -101,7 +101,7 @@ describe("preview and apply", () => {
     await add("Harbour Lights", { addedOn: "2025-05-05", platform: "PC" });
     await add("Pocket Forge");
     await add("Moss Garden", { addedOn: "2026-02-02", owned: false });
-    // Played before the licence date: not ticked, even though "Added on" is later.
+    // Played before the licence date: not ticked, even though the current date is later.
     await t.api(`/api/games/${ids["Moss Garden"]}/start`, { method: "POST", json: { target: "Main", startedOn: "2025-03-03" } });
   });
   afterAll(async () => t.close());
@@ -132,7 +132,7 @@ describe("preview and apply", () => {
     expect((await preview(text, "mdy")).matches[0]).toMatchObject({ date: "2025-03-04" });
   });
 
-  it("changes only Added on, as one change with one Undo, and keeps no pasted text", async () => {
+  it("changes only the date, as one change with one Undo, and keeps no pasted text", async () => {
     const before = await snapshot();
     const r = await body(await apply([{ gameId: ids["Harbour Lights"], date: "2024-01-01" }, { gameId: ids["Pocket Forge"], date: "2025-04-04" }]));
     expect(r).toEqual({ result: { updated: 2, unchanged: 0 }, activityId: expect.any(Number) });
@@ -146,7 +146,7 @@ describe("preview and apply", () => {
     expect(after.log).toHaveLength(before.log.length + 1);
     const entry = after.log.at(-1)!;
     expect(entry.action).toBe("game.purchaseDates");
-    expect(entry.summary).toBe('Set "Added on" from Steam purchase dates for 2 games');
+    expect(entry.summary).toBe('Set "Got it on" from Steam purchase dates for 2 games');
     const ops = (entry.undo as { ops: any[] }).ops;
     expect(ops).toEqual([
       { op: "update", table: "games", id: ids["Harbour Lights"], values: { addedOn: "2025-05-05" } },
@@ -196,5 +196,48 @@ describe("preview and apply", () => {
     const none = await send("Store\tCommunity\nAbout Steam");
     expect(none.status).toBe(400);
     expect((await body(none)).error.message).toContain("No licences found");
+  });
+});
+
+describe("the wishlist, and games you don't track", () => {
+  let t: T;
+  const ids: Record<string, number> = {};
+  const add = async (title: string, extra: object = {}) => (ids[title] = (await body(await t.api("/api/games", { method: "POST", json: { title, ...extra } }))).result.id);
+  const count = async () => (await t.db.select().from(games)).length;
+  const PAGE = [
+    "1 Mar, 2026\tZz Wished\tSteam Store",
+    "1 Mar, 2026\tZz Synced\tSteam Store",
+    "1 Mar, 2026\tZz Edited\tSteam Store",
+    "1 Mar, 2026\tZz Nobody Tracks\tSteam Store",
+  ].join("\n");
+
+  beforeAll(async () => {
+    t = await testApp();
+    await add("Zz Wished", { addedOn: "2026-01-01", owned: false });
+    // Both came from the Steam wishlist on 1 Jan 2026 and are owned now; one had its date changed since.
+    for (const [title, appId, addedOn] of [["Zz Synced", 71, "2026-01-01"], ["Zz Edited", 72, "2026-02-02"]] as const) {
+      await add(title, { addedOn });
+      await t.db.update(games).set({ steamAppId: appId }).where(eq(games.id, ids[title]!));
+      await t.db.insert(steamWishlistItems).values({ appId, title, addedOn: "2026-01-01", state: "added" });
+    }
+  });
+  afterAll(async () => t.close());
+
+  it("unticks a wishlist game and ticks a later date over a wishlist one", async () => {
+    const p = await body(await t.api("/api/import/steam-licences/preview", { method: "POST", json: { text: PAGE } }));
+    const by = Object.fromEntries(p.matches.map((m: any) => [p.games.find((g: any) => g.id === m.gameId).title, m]));
+    expect(by["Zz Wished"]).toMatchObject({ check: "wishlist", selected: false });
+    expect(by["Zz Synced"]).toMatchObject({ check: "ok", selected: true });
+    expect(by["Zz Edited"]).toMatchObject({ check: "after-added", selected: false });
+  });
+
+  it("never adds a game: a licence for one you don't track is only listed as not matched", async () => {
+    const before = await count();
+    const p = await body(await t.api("/api/import/steam-licences/preview", { method: "POST", json: { text: PAGE } }));
+    expect(p.unmatched).toEqual([{ name: "Zz Nobody Tracks", date: "2026-03-01", reason: "none" }]);
+    expect(await count()).toBe(before);
+    const all = p.matches.map((m: any) => ({ gameId: m.gameId, date: m.date }));
+    expect((await t.api("/api/import/steam-licences/apply", { method: "POST", json: { items: all } })).status).toBe(200);
+    expect(await count()).toBe(before);
   });
 });

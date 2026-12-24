@@ -8,7 +8,7 @@ import { applyLicenceDates, previewLicenceDates } from "../import/steam-licences
 
 const TAG = "Import";
 const Skip = z.enum(["demo", "free-weekend"]);
-const Check = z.enum(["ok", "already", "after-added", "after-play"]);
+const Check = z.enum(["ok", "already", "wishlist", "after-added", "after-play"]);
 
 const PreviewBody = z
   .object({
@@ -36,7 +36,7 @@ const PreviewModel = z
     unmatched: z.array(z.object({ name: z.string(), date: z.string(), reason: z.enum(["none", "add-on"]) })),
     skipped: z.array(z.object({ name: z.string(), date: z.string(), why: Skip })),
     games: z.array(
-      z.object({ id: z.number().int(), title: z.string(), platform: z.string().nullable(), owned: z.boolean(), addedOn: z.string().nullable(), firstPlayedOn: z.string().nullable() }),
+      z.object({ id: z.number().int(), title: z.string(), platform: z.string().nullable(), owned: z.boolean(), addedOn: z.string().nullable(), onWishlist: z.boolean(), wishlistDate: z.boolean(), firstPlayedOn: z.string().nullable() }),
     ),
   })
   .openapi("SteamLicencePreview");
@@ -59,7 +59,7 @@ export function registerLicenceRoutes(app: OpenAPIHono<AppEnv>) {
       path: "/api/import/steam-licences/preview",
       tags: [TAG],
       summary: "Preview purchase dates from Steam's licences page",
-      description: "Matches the licences in the pasted text to tracked games and says which \"Added on\" dates would change. Nothing is written, stored or logged.",
+      description: "Matches the licences in the pasted text to tracked games and says which \"Got it on\" dates would change. Licences for games you don't track are only listed; no game is ever added. Nothing is written, stored or logged.",
       request: { body: { content: { "application/json": { schema: PreviewBody } }, required: true } },
       responses: { 200: json(PreviewModel), ...errorResponses },
     }),
@@ -74,8 +74,8 @@ export function registerLicenceRoutes(app: OpenAPIHono<AppEnv>) {
       method: "post",
       path: "/api/import/steam-licences/apply",
       tags: [TAG],
-      summary: "Set \"Added on\" dates",
-      description: "Sets the date each listed game was added, and nothing else, as one change that Undo takes back.",
+      summary: "Set \"Got it on\" dates",
+      description: "Sets the date (`addedOn`) of each listed game, and nothing else, as one change that Undo takes back.",
       request: { body: { content: { "application/json": { schema: ApplyBody } }, required: true } },
       responses: { 200: json(ApplyModel), ...errorResponses },
     }),

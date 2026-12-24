@@ -1,7 +1,8 @@
 /**
- * "Added on" from Steam's licences page, which you copy and paste (the app never fetches it and never asks Steam
+ * "Got it on" (`added_on`) from Steam's licences page, which you copy and paste (the app never fetches it and never asks Steam
  * for a sign-in). Preview reads the text and changes nothing. Apply takes the games and dates you ticked and sets
- * only `added_on`, as one change with one Undo. The pasted text is not stored, logged or put in the activity log.
+ * only `added_on`, as one change with one Undo. It never adds a game: a licence for one you don't track is only listed
+ * as not matched. The pasted text is not stored, logged or put in the activity log.
  */
 import { and, asc, eq, inArray, isNull, min } from "drizzle-orm";
 import {
@@ -21,7 +22,7 @@ import {
 import { isSubtitleOf, normalizeTitle, rankTitle, splitYearSuffix } from "../enrich/match.ts";
 import { record, restoreOp, type ActivitySource, type UndoOp } from "../activity.ts";
 import type { Db } from "../db/client.ts";
-import { completions, games, playSessions, playthroughs } from "../db/schema.ts";
+import { completions, games, playSessions, playthroughs, steamWishlistItems } from "../db/schema.ts";
 import { NotFoundError, ValidationError } from "../services/errors.ts";
 
 export type LicenceMatchHow = "exact" | "edition" | "weak";
@@ -32,6 +33,10 @@ export interface LicenceGame {
   platform: string | null;
   owned: boolean;
   addedOn: string | null;
+  /** Backlog and not owned: `addedOn` is the day you wanted it. */
+  onWishlist: boolean;
+  /** Owned, but `addedOn` is still the day the Steam wishlist sync gave it. */
+  wishlistDate: boolean;
   /** The earliest session, run start or completion. */
   firstPlayedOn: string | null;
 }
@@ -193,11 +198,12 @@ export async function previewLicenceDates(db: Db, text: string, order?: DateOrde
   if (parsed.rows.length === 0) throw new ValidationError("No licences found in that text. Copy the whole licences page, including the Date and Item columns.");
 
   const tracked = await db
-    .select({ id: games.id, title: games.title, platform: games.platform, owned: games.owned, addedOn: games.addedOn, releaseYear: games.releaseYear, steamAppId: games.steamAppId })
+    .select({ id: games.id, title: games.title, platform: games.platform, owned: games.owned, status: games.status, addedOn: games.addedOn, releaseYear: games.releaseYear, steamAppId: games.steamAppId })
     .from(games)
     .where(isNull(games.deletedAt))
     .orderBy(asc(games.title), asc(games.id));
   const played = await firstPlayed(db);
+  const wished = new Map((await db.select({ appId: steamWishlistItems.appId, addedOn: steamWishlistItems.addedOn }).from(steamWishlistItems)).map((r) => [r.appId, r.addedOn]));
   const index = new LicenceIndex(tracked);
 
   const byGame = new Map<number, { row: LicenceRow; how: LicenceMatchHow }[]>();
@@ -219,7 +225,16 @@ export async function previewLicenceDates(db: Db, text: string, order?: DateOrde
     push(byGame, hit.gameId, { row, how: hit.how });
   }
 
-  const out: LicenceGame[] = tracked.map((g) => ({ id: g.id, title: g.title, platform: g.platform, owned: g.owned, addedOn: g.addedOn, firstPlayedOn: played.get(g.id) ?? null }));
+  const out: LicenceGame[] = tracked.map((g) => ({
+    id: g.id,
+    title: g.title,
+    platform: g.platform,
+    owned: g.owned,
+    addedOn: g.addedOn,
+    onWishlist: g.status === "backlog" && !g.owned,
+    wishlistDate: g.owned && g.addedOn !== null && g.steamAppId !== null && wished.get(g.steamAppId) === g.addedOn,
+    firstPlayedOn: played.get(g.id) ?? null,
+  }));
   const matches: LicenceMatch[] = [];
   for (const g of out) {
     const all = byGame.get(g.id);
@@ -227,7 +242,7 @@ export async function previewLicenceDates(db: Db, text: string, order?: DateOrde
     // A weak match never overrides a sure one; among equals the earliest purchase wins.
     const sure = all.filter((x) => x.how !== "weak");
     const pick = (sure.length ? sure : all).reduce((a, b) => (b.row.date < a.row.date ? b : a));
-    const check = licenceDateCheck(pick.row.date, g.addedOn, g.firstPlayedOn);
+    const check = licenceDateCheck(pick.row.date, g.addedOn, g.firstPlayedOn, g);
     matches.push({ gameId: g.id, date: pick.row.date, name: pick.row.name, how: pick.how, others: all.length - 1, check, selected: check === "ok" && pick.how !== "weak" });
   }
   return { needsDateOrder: null, read: parsed.rows.length, ignoredLines: parsed.ignoredLines, matches, unmatched: [...unmatched.values()], skipped, games: out };
@@ -242,7 +257,7 @@ export interface LicenceApplyResult {
   unchanged: number;
 }
 
-/** Set "Added on" for the given games: one transaction, one activity entry, one Undo. Nothing else is touched. */
+/** Set "Got it on" for the given games: one transaction, one activity entry, one Undo. Nothing else is touched. */
 export async function applyLicenceDates(db: Db, items: LicenceDateItem[], today: string, source: ActivitySource): Promise<{ result: LicenceApplyResult; activityId: number | null }> {
   if (items.length === 0) throw new ValidationError("Tick at least one game.");
   if (items.length > MAX_LICENCE_ROWS) throw new ValidationError(`That's more than ${MAX_LICENCE_ROWS} games at once.`);
@@ -270,7 +285,7 @@ export async function applyLicenceDates(db: Db, items: LicenceDateItem[], today:
     }
     const updated = undo.length;
     const activityId = updated
-      ? await record(tx, { action: "game.purchaseDates", summary: `Set "Added on" from Steam purchase dates for ${updated} ${updated === 1 ? "game" : "games"}`, undo, source })
+      ? await record(tx, { action: "game.purchaseDates", summary: `Set "Got it on" from Steam purchase dates for ${updated} ${updated === 1 ? "game" : "games"}`, undo, source })
       : null;
     return { result: { updated, unchanged: rows.length - updated }, activityId };
   });
