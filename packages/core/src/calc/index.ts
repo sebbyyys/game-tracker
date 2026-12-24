@@ -26,3 +26,4 @@ export * from "./insights.ts";
 export * from "./genres.ts";
 export * from "./related.ts";
 export * from "./release-age.ts";
+export * from "./habits.ts";

@@ -88,7 +88,7 @@ export const games = pgTable(
     tags: text("tags").array().notNull().default(sql`'{}'::text[]`),
     /** Marked "not on Steam": the enricher skips the art and only looks for a Backloggd link. */
     notOnSteam: boolean("not_on_steam").notNull().default(false),
-    /** Steam achievements tracking: null = automatic (playing or completed), true = always, false = never. */
+    /** Steam achievements tracking: null = automatic (often while playing or completed, else after play or monthly), true = always, false = never. */
     trackAchievements: boolean("track_achievements"),
     /** Last Steam achievement sync. */
     achievementsSyncedAt: timestamp("achievements_synced_at", { withTimezone: true }),

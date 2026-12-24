@@ -1,7 +1,7 @@
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useMemo, useState, type ComponentType, type ReactNode } from "react";
-import { daysBetween, formatDuration, formatPercent, genreSentence, releaseAgeSentence, timelineWindow, type BacklogAge, type DashboardCharts, type GenreSpread, type LookBackRow, type ReleaseAgeSplit } from "@gt/core";
+import { daysBetween, formatDuration, formatPercent, genreSentence, habitSentence, habitTime, releaseAgeSentence, timelineWindow, usualWords, WEEKDAYS, type BacklogAge, type DashboardCharts, type GenreSpread, type Habits, type LookBackRow, type ReleaseAgeSplit } from "@gt/core";
 import { api } from "../../lib/api.ts";
 import { GroupedBars, HBarList, Heatmap, Timeline, timelineSummary, TIMELINE_STATES, type BarGroup, type HeatDay } from "../charts/index.ts";
 import { Select } from "../Select.tsx";
@@ -13,8 +13,8 @@ import type { Section } from "../../lib/nav.ts";
 
 /**
  * The optional chart panels. Each is a card with a Chart/Table switch, a hover tooltip, and a plain sentence when there
- * is nothing to draw yet. They read one request, `/api/stats/charts` (Looking back, Backlog age and Genres read
- * `/api/stats/insights`), which React Query shares between them.
+ * is nothing to draw yet. They read one request, `/api/stats/charts` (Looking back, Backlog age, Genres, New or older
+ * games and Playing habits read `/api/stats/insights`), which React Query shares between them.
  * To add one: write the component here, add it to CHART_PANELS, and add its line to panels.ts.
  */
 
@@ -114,6 +114,9 @@ function Table({ head, rows, wide }: { head: string[]; rows: ReactNode[][]; wide
 /* ── Hours played per week ── */
 
 function HoursPerWeek() {
+  // From the insights request: the chart shows without it, and gets the band once it is there.
+  const usual = useInsights().data?.habits?.usual;
+  const range = usual ? `Usual week: ${usualWords(usual)}` : null;
   return (
     <WithCharts title="Hours played per week" hue="play">
       {(d) => {
@@ -135,7 +138,8 @@ function HoursPerWeek() {
             hue="play"
             sub={total ? `Last ${weeks.length} weeks: ${formatDuration(total)}` : undefined}
             empty={total ? undefined : `No play time logged in the last ${weeks.length} weeks. Add time to a game and its weeks fill in here.`}
-            chart={<GroupedBars className="cc-chart" unit="minutes" labelW={44} groups={groups} series={[{ name: "Time played", color: "var(--h-play)" }]} ariaLabel={`Time played per week over the last ${weeks.length} weeks, ${formatDuration(total)} in all.`} />}
+            chart={<GroupedBars className="cc-chart" unit="minutes" labelW={44} groups={groups} series={[{ name: "Time played", color: "var(--h-play)" }]} ariaLabel={`Time played per week over the last ${weeks.length} weeks, ${formatDuration(total)} in all.${range ? ` ${range}.` : ""}`} band={usual ?? undefined} />}
+            note={range ? <><span className="band-sw" aria-hidden="true" />{range}</> : undefined}
             table={<Table head={["Week of", "Time", "Days played"]} rows={[...weeks].reverse().map((w) => [dayMonth(w.weekStart), w.minutes ? formatDuration(w.minutes) : "—", w.sessions || "—"])} />}
           />
         );
@@ -604,10 +608,52 @@ function ReleaseAgeBody({ split }: { split: ReleaseAgeSplit }) {
   );
 }
 
+/* ── Playing habits ── */
+
+function HabitsPanel() {
+  return (
+    <WithData q={useInsights()} title="Playing habits" hue="play">
+      {(d) => <HabitsBody habits={d.habits} />}
+    </WithData>
+  );
+}
+
+function HabitsBody({ habits: h }: { habits: Habits }) {
+  const sentence = habitSentence(h);
+  const days = h.weekdays.map((d, i) => ({ ...d, name: WEEKDAYS[i]!, top: i === h.favourite }));
+  return (
+    <ChartCard
+      title="Playing habits"
+      hue="play"
+      sub={sentence}
+      empty={days.length ? undefined : sentence}
+      note={h.weekdaysFrom ? `Average per weekday since ${longDate(h.weekdaysFrom)}, days without play included.` : undefined}
+      chart={
+        <div className="habit-bars">
+          <HBarList
+            headers={["Average"]}
+            rows={days.map((d) => ({
+              key: d.name,
+              label: d.name,
+              tag: d.top ? "Most" : undefined,
+              value: d.minutes,
+              color: h.favourite === null || d.top ? "var(--h-play)" : "color-mix(in srgb, var(--h-play) 58%, transparent)",
+              cells: [habitTime(d.minutes)],
+              tip: <><b>{d.name}: {habitTime(d.minutes)} on average</b><br />Played on {d.played} of {d.days}</>,
+            }))}
+          />
+        </div>
+      }
+      table={<Table head={["Weekday", "Average", "Days played"]} rows={days.map((d) => [d.top ? `${d.name} (most)` : d.name, habitTime(d.minutes), `${d.played} of ${d.days}`])} />}
+    />
+  );
+}
+
 /** Panel id (see panels.ts) to its component. */
 export const CHART_PANELS: Record<string, ComponentType> = {
   heatmap: PlayCalendarPanel,
   hoursweek: HoursPerWeek,
+  habits: HabitsPanel,
   startedfinished: StartedFinished,
   scorespread: ScoreSpread,
   backlogtime: BacklogOverTime,

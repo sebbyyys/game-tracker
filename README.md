@@ -5,13 +5,13 @@ A self-hosted, single-user tracker for your backlog, the games you're playing, w
 ## Features
 
 - Dashboard, Now playing, Backlog, Completed, Lists, Achievements, Lookup (HowLongToBeat queue) and Settings.
-- The Dashboard sums up your week in one sentence, and has cards for **Looking back** (what you finished, started or played around this day in the past), **Backlog age** (how long games have waited), **Genres** (what you own, start and finish) and **New or older games** (how the year's play time splits by how old each game was).
+- The Dashboard sums up your week in one sentence, and has cards for **Looking back** (what you finished, started or played around this day in the past), **Backlog age** (how long games have waited), **Genres** (what you own, start and finish) and **New or older games** (how the year's play time splits by how old each game was). Optional cards under Edit dashboard include **Playing habits** (what a usual week is, how the last 90 days compare, and which weekdays you play on) and **Hours played per week**, which marks your usual week behind the bars.
 - Table columns can be resized by dragging the edge of a header (double-click resets one; arrow keys work too). Widths are kept on each device, and each row's actions stay in view.
 - Runs and replays: start a new run or continue one, name runs, drop or shelve them, and see them in the Runs tab. A run can be split in two at a day or merged with the one before it, with Undo. Each run lists the achievements unlocked during it, and two runs can be compared side by side. A run also keeps your dated notes and a history of the areas you have been in. With "Progress towards game length" switched on in Settings (off by default) they also show % done, time left, a pace graph against the HowLongToBeat time and a likely finish date.
 - Steam play time per day, a play calendar, and Steam library import.
 - One timeline per game (in Play history): added, started, days played, achievements, notes, completions and price changes. The latest Steam news for a game is on its Overview.
 - **Sync Steam** buttons for one game (its details, right-click or Ctrl+K) or for everything (Dashboard and Now playing). "Mark complete" syncs the game first, so its hours and achievements are current.
-- Achievements with Steam sync, per-game sync choice and an import list.
+- Achievements with Steam sync (every few hours, and within about 10 minutes of playing), per-game sync choice and an import list.
 - Wishlist with prices from IsThereAnyDeal, Steam and GG.deals, price history and launch-day alerts.
 - **Lists** you make yourself (numbered or not, with a note, drag or arrow keys to reorder; add from the right-click menu or a game's details; the lists themselves reorder the same way, by the grip on each card), and **Best of** by year and genre from your own scores, which you can save as a list.
 - Add game by searching IGDB, with cover art and HowLongToBeat-style lengths.

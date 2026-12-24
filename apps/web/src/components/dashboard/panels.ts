@@ -57,6 +57,7 @@ export const PANELS: readonly PanelDef[] = [
   { id: "platform", title: "Finished by platform", kind: "card", defaultVisible: true },
   { id: "facts", title: "Quick facts", kind: "card", defaultVisible: true },
   { id: "hoursweek", title: "Hours played per week", kind: "card", defaultVisible: false },
+  { id: "habits", title: "Playing habits", kind: "card", defaultVisible: false },
   { id: "startedfinished", title: "Started and finished per month", kind: "card", defaultVisible: false },
   { id: "scorespread", title: "Score spread", kind: "card", defaultVisible: false },
   { id: "backlogtime", title: "Backlog size over time", kind: "card", defaultVisible: false },
