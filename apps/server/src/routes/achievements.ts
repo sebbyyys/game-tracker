@@ -49,7 +49,7 @@ const SyncStatusModel = z
     lastRunAt: z.string().nullable(),
     lastRun: z.object(syncRun).nullable(),
     nextRunAt: z.string().nullable(),
-    tracked: z.number().int().openapi({ description: "Games that get synced: playing or completed with a Steam app, plus ones switched on." }),
+    tracked: z.number().int().openapi({ description: "Games synced every few hours: playing or completed with a Steam app, plus ones switched on. Other games on automatic are read again after they are played, or about monthly, and are not counted." }),
   })
   .openapi("AchievementSyncStatus");
 
@@ -354,6 +354,7 @@ export function registerAchievementsRoutes(app: OpenAPIHono<AppEnv>) {
       summary: "Sync every tracked game from Steam now",
       description:
         "Every tracked game you are playing, and other tracked games that were not synced in the last 6 hours, oldest first, at Steam's usual pace. " +
+        "Then the other games on automatic that Steam says were played since their last read (also at most every 6 hours). " +
         "`stoppedBecause` says why it ended early (Steam busy, a run already going). 503 when Steam isn't set up or is switched off.",
       responses: {
         200: json(SyncRunModel),

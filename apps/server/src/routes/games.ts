@@ -104,7 +104,7 @@ const GamePatchBody = z
     hltbUrl: nText,
     origin: z.enum(ORIGINS),
     priceTargetMinor: z.number().int().min(0).max(100_000_000).nullable().openapi({ description: "Price alert target in minor units (pence). Notifies when the lowest price reaches it; null clears the alert." }),
-    trackAchievements: z.boolean().nullable().openapi({ description: "Steam achievement tracking: null = automatic (playing or completed), true = always, false = never." }),
+    trackAchievements: z.boolean().nullable().openapi({ description: "Steam achievement tracking: null = automatic (every few hours while playing or completed, otherwise after it is played or about monthly), true = always, false = never." }),
     ongoing: z.boolean().openapi({ description: "Mark the game as one that never finishes. It leaves backlog totals, time to clear and picks." }),
     ongoingReviewed: z.boolean().openapi({ description: "You accepted or dismissed the ongoing suggestion (ongoingHint); hides the hint." }),
     tags: z.array(z.string()).max(50).openapi({ description: "Replaces the game's tags. Up to 20, each up to 32 characters; duplicates (any case) are dropped." }),

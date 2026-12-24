@@ -72,7 +72,7 @@ export function useSyncGame() {
 
 interface RunResult { at: string; games: number; added: number; unlocked: number; unlockedRare?: number; skipped: number; stoppedBecause: string | null }
 
-/** Sync every tracked game now (the server skips ones synced in the last 6 hours, unless you are playing them). */
+/** Sync every tracked game now, and others played since their last read (skipping ones synced in the last 6 hours, unless you are playing them). */
 export function useSyncAll() {
   const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
@@ -130,7 +130,7 @@ export function SyncLine() {
   if (!s.configured && document.documentElement.hasAttribute("data-demo")) return null;
   const why = syncBlocker(s) ?? (s.running ? "A sync is already running." : null);
   const btn = (
-    <Button size="sm" icon={RefreshCw} disabled={all.busy || why != null} title={why ?? "Sync every tracked game from Steam now"} onClick={() => void all.run()}>
+    <Button size="sm" icon={RefreshCw} disabled={all.busy || why != null} title={why ?? "Sync every tracked game now, and others you have played since their last sync"} onClick={() => void all.run()}>
       {all.busy ? "Syncing" : "Sync all"}
     </Button>
   );
@@ -151,7 +151,7 @@ export function SyncLine() {
   if (!s.enabled) text = "Steam sync is paused because ENRICH is off.";
   else {
     const next = inFuture(s.nextRunAt);
-    text = `Syncing ${s.tracked} ${s.tracked === 1 ? "game" : "games"} from Steam. Last run ${ago(s.lastRunAt)}${next ? `, next ${next}` : ""}.`;
+    text = `Syncing ${s.tracked} ${s.tracked === 1 ? "game" : "games"} from Steam, and others after you play them. Last run ${ago(s.lastRunAt)}${next ? `, next ${next}` : ""}.`;
     if (s.lastRun?.stoppedBecause) text += ` The last run stopped early: ${s.lastRun.stoppedBecause}`;
   }
   return (

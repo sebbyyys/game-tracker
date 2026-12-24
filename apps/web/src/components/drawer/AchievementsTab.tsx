@@ -59,8 +59,8 @@ export function AchievementsTab({ d }: { d: DrawerData }) {
   const modeNote =
     mode === "always" ? "Synced from Steam every few hours, whatever the status."
     : mode === "never" ? "Never synced from Steam. You can still edit achievements by hand."
-    : automaticOn ? "Synced from Steam every few hours while the game is playing or completed."
-    : "Synced from Steam once the game is playing or completed.";
+    : automaticOn ? "Synced from Steam every few hours while the game is playing or completed, and soon after you play it."
+    : "Synced from Steam soon after you play it, and about once a month otherwise.";
 
   const rows = (items: Achievement[], wrap = true) => {
     const li = items.map((a) => (

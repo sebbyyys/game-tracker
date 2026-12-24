@@ -72,7 +72,7 @@ export const GameModel = z
     trackAchievements: z
       .boolean()
       .nullable()
-      .openapi({ description: "Steam achievement tracking: null = automatic (while playing or completed), true = always, false = never." }),
+      .openapi({ description: "Steam achievement tracking: null = automatic (every few hours while playing or completed, otherwise after it is played or about monthly), true = always, false = never." }),
     achievementsSyncedAt: z.iso.datetime({ offset: true }).nullable().openapi({ description: "When achievements were last synced from Steam." }),
     igdbId: z.number().int().nullable().openapi({ description: "IGDB game id (null: unknown)." }),
     detailsSkip: z.array(z.string()).openapi({ description: "Fields the automatic details lookup leaves alone because you undid or cleared them. Fill in details now ignores this." }),

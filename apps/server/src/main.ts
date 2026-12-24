@@ -95,7 +95,7 @@ async function main() {
     achievementSync = new AchievementSync(handle.db, { apiKey: env.STEAM_API_KEY!, steamId: env.STEAM_ID!, timeZone: env.TZ }, { enabled: true, log });
     registerSync(handle.db, achievementSync);
     achievementSync.start();
-    log("Steam achievements sync automatically for playing and completed games (every 6 hours).");
+    log("Steam achievements sync automatically for playing and completed games every 6 hours, and within about 10 minutes of playing for every game not switched off.");
   }
 
   const notifyConfig = notifierConfigFromEnv(env, (m) => log(m));

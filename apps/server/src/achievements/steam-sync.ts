@@ -6,23 +6,34 @@
  * Steam list is added (locked ones included) and unlocks are kept up to date, every few hours.
  *
  * Any Steam-linked game never read before (backlog, newly added or imported) gets its full list within a minute or so.
+ * Other automatic games (backlog and the like) are read again when Steam says they were played after their last read,
+ * or when that read is over 30 days old.
+ *
+ * A light check every 10 minutes asks Steam which games have been played and reads just those, so unlocks show soon
+ * after playing. It never writes play time (that is SteamSync's job).
  *
  * Rules: rows match first by Steam's api name, then by exact name (older hand-entered rows adopt the api name);
  * a manually unlocked row is never locked again; nothing is deleted; each game's change is one undoable activity.
  * Steam being busy (429/5xx) or rejecting the key ends the run; the next run retries.
  */
-import { and, eq, isNull, or, inArray, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, isNotNull, isNull, lt, lte, notInArray, or, sql, type SQL } from "drizzle-orm";
 import { todayIn } from "@gt/core";
 import { record, restoreOp, type ActivitySource, type Mutation, type UndoOp } from "../activity.ts";
 import type { Db } from "../db/client.ts";
 import { achievements, games } from "../db/schema.ts";
 import type { FetchLike } from "../enrich/sources.ts";
-import { SteamApi, SteamError, SteamUnavailableError, type FullAchievement } from "../import/steam.ts";
+import { SteamApi, SteamError, SteamUnavailableError, type FullAchievement, type OwnedGame } from "../import/steam.ts";
 import { ConflictError, NotFoundError } from "../services/errors.ts";
 import { suggestCompletion } from "../steam/suggestions.ts";
 
 export const SYNC_INTERVAL_MS = 6 * 3600_000;
 const FIRST_RUN_DELAY_MS = 2 * 60_000;
+/** How often Steam is asked which games have been played. */
+export const CHECK_INTERVAL_MS = 10 * 60_000;
+const FIRST_CHECK_DELAY_MS = 3 * 60_000;
+/** An automatic game outside playing and completed is read again after this long, at most this many per run. */
+const STALE_MS = 30 * 24 * 3600_000;
+const STALE_PER_RUN = 20;
 /** How soon a game whose achievements lack icons is read again (Steam may simply have none). */
 const ICON_RETRY_MS = 3600_000;
 
@@ -76,12 +87,14 @@ export interface SyncStatus {
   tracked: number;
 }
 
+const AUTO_STATUSES = ["playing", "completed"] as const;
+
 /** The tracking rule: games with a Steam app that are switched on, or automatic and playing or completed. */
 export const trackedWhere = () =>
   and(
     isNull(games.deletedAt),
     sql`${games.steamAppId} is not null`,
-    or(eq(games.trackAchievements, true), and(isNull(games.trackAchievements), inArray(games.status, ["playing", "completed"]))),
+    or(eq(games.trackAchievements, true), and(isNull(games.trackAchievements), inArray(games.status, [...AUTO_STATUSES]))),
   );
 
 export async function countTracked(db: Db): Promise<number> {
@@ -107,8 +120,17 @@ export class AchievementSync {
   private running = false;
   private lastRun: RunResult | null = null;
   private nextRunAt: Date | null = null;
-  private timers: { first?: NodeJS.Timeout; every?: NodeJS.Timeout; pending?: NodeJS.Timeout } = {};
+  private timers: { first?: NodeJS.Timeout; every?: NodeJS.Timeout; pending?: NodeJS.Timeout; checkFirst?: NodeJS.Timeout; check?: NodeJS.Timeout } = {};
   private pendingPausedUntil = 0;
+  // What the light check remembers, all of it lost on restart.
+  private checking = false;
+  private checkPausedUntil = 0;
+  /** Total play time per Steam app at the last check. */
+  private totals = new Map<number, number>();
+  /** The last-played time each game was already read for, so a Steam clock ahead of ours can't cause reads for ever. */
+  private readFor = new Map<number, number>();
+  /** Games whose read failed, and until when the light check leaves them alone. */
+  private heldUntil = new Map<number, number>();
 
   private db: Db;
   private cfg: SyncConfig;
@@ -123,6 +145,11 @@ export class AchievementSync {
 
   private now() {
     return (this.opts.now ?? (() => new Date()))();
+  }
+
+  /** Error text that is safe to log: never contains the API key. */
+  private safe(e: unknown): string {
+    return (e as Error).message.split(this.cfg.apiKey).join("***");
   }
 
   private async steamIdOf(): Promise<string> {
@@ -263,8 +290,11 @@ export class AchievementSync {
     return out;
   }
 
-  /** `asked`: someone pressed the button, so the games being played are read however recently they were synced. */
-  async run(only: { pendingOnly?: boolean; asked?: boolean } = {}): Promise<RunResult> {
+  /**
+   * `asked`: someone pressed the button, so the games being played are read however recently they were synced.
+   * `played`: just these games, however recently they were synced (the light check).
+   */
+  async run(only: { pendingOnly?: boolean; asked?: boolean; played?: number[]; onRead?: (gameId: number) => void } = {}): Promise<RunResult> {
     const out: RunResult = { at: this.now().toISOString(), games: 0, added: 0, unlocked: 0, unlockedRare: 0, firstRead: false, skipped: 0, stoppedBecause: null };
     let sinceLastRead = 0; // unlocked in games that had been read before
     if (this.running) return { ...out, stoppedBecause: "A sync is already running." };
@@ -272,12 +302,11 @@ export class AchievementSync {
     this.running = true;
     try {
       const cutoff = new Date(this.now().getTime() - (this.opts.minAgeMs ?? SYNC_INTERVAL_MS));
-      const due = await this.db
-        .select({ id: games.id, title: games.title, appId: games.steamAppId, status: games.status, at: games.achievementsSyncedAt })
-        .from(games)
-        .where(only.pendingOnly ? pendingWhere() : trackedWhere())
-        .orderBy(sql`${games.achievementsSyncedAt} asc nulls first`, games.id)
-        .limit(only.pendingOnly ? PENDING_BATCH : 100_000);
+      const due = only.played
+        ? await this.oldestFirst(inArray(games.id, only.played))
+        : only.pendingOnly
+          ? await this.oldestFirst(pendingWhere(), PENDING_BATCH)
+          : [...(await this.oldestFirst(trackedWhere())), ...(await this.othersDue(!!only.asked))];
       // Games whose Steam-matched achievements have no icon yet get re-read (at most hourly) so older rows backfill.
       const iconCutoff = new Date(this.now().getTime() - ICON_RETRY_MS);
       const lacking = new Set(
@@ -290,7 +319,7 @@ export class AchievementSync {
       );
       const steamId = await this.steamIdOf();
       for (const g of due) {
-        const now = only.asked && g.status === "playing";
+        const now = !!only.played || (only.asked && g.status === "playing");
         if (!now && g.at && g.at > (lacking.has(g.id) ? iconCutoff : cutoff)) continue;
         try {
           const list = await this.api.fullList(steamId, g.appId!, this.cfg.timeZone);
@@ -301,20 +330,25 @@ export class AchievementSync {
           out.unlockedRare += result.unlockedRare;
           if (g.at) sinceLastRead += result.unlocked;
           if (result.skipped) out.skipped++;
+          this.heldUntil.delete(g.id);
+          only.onRead?.(g.id);
         } catch (e) {
+          // Busy is Steam's trouble, not this game's: anything else holds the game back from the light check.
+          if (!(e instanceof SteamUnavailableError)) this.heldUntil.set(g.id, this.now().getTime() + SYNC_INTERVAL_MS);
           if (e instanceof SteamError) {
             out.stoppedBecause = e instanceof SteamUnavailableError ? "Steam is busy; the rest will sync on the next run." : e.message;
             break;
           }
-          this.opts.log?.(`Achievement sync failed for ${g.title}: ${(e as Error).message}`);
+          this.opts.log?.(`Achievement sync failed for ${g.title}: ${this.safe(e)}`);
         }
       }
     } catch (e) {
-      out.stoppedBecause = e instanceof SteamError ? e.message : `Sync failed: ${(e as Error).message}`;
+      out.stoppedBecause = e instanceof SteamError ? e.message : `Sync failed: ${this.safe(e)}`;
     } finally {
       this.running = false;
       out.firstRead = out.unlocked > 0 && sinceLastRead === 0;
-      if (!only.pendingOnly || out.games || out.stoppedBecause) this.lastRun = out;
+      // A first-read pass or a light check that read nothing leaves "Last run" alone.
+      if (only.played ? out.games : !only.pendingOnly || out.games || out.stoppedBecause) this.lastRun = out;
     }
     if (out.games || out.stoppedBecause) {
       this.opts.log?.(`Achievement sync: ${out.games} game${out.games === 1 ? "" : "s"}, ${out.added} added, ${out.unlocked} unlocked${out.stoppedBecause ? `. Stopped: ${out.stoppedBecause}` : ""}`);
@@ -322,7 +356,104 @@ export class AchievementSync {
     return out;
   }
 
-  /** Run ~2 minutes after start, then every 6 hours. Never throws out of a timer. */
+  /** The games matching `where`, the longest unread first (never read before those). */
+  private oldestFirst(where: SQL | undefined, limit = 100_000) {
+    return this.db
+      .select({ id: games.id, title: games.title, appId: games.steamAppId, status: games.status, at: games.achievementsSyncedAt })
+      .from(games)
+      .where(where)
+      .orderBy(sql`${games.achievementsSyncedAt} asc nulls first`, games.id)
+      .limit(limit);
+  }
+
+  /**
+   * Automatic games that aren't playing or completed, and were read before: those Steam says were played since, and
+   * (not on the button) a few of those not read for 30 days.
+   */
+  private async othersDue(asked: boolean) {
+    const others = and(
+      isNull(games.deletedAt),
+      sql`${games.steamAppId} is not null`,
+      isNull(games.trackAchievements),
+      notInArray(games.status, [...AUTO_STATUSES]),
+      isNotNull(games.achievementsSyncedAt),
+    );
+    const played = await this.oldestFirst(and(others, gt(games.steamLastPlayedAt, games.achievementsSyncedAt)));
+    if (asked) return played;
+    const stale = await this.oldestFirst(
+      and(
+        others,
+        lt(games.achievementsSyncedAt, new Date(this.now().getTime() - STALE_MS)),
+        or(isNull(games.steamLastPlayedAt), lte(games.steamLastPlayedAt, games.achievementsSyncedAt)),
+      ),
+      STALE_PER_RUN,
+    );
+    return [...played, ...stale];
+  }
+
+  // --- the light check ---------------------------------------------------------------------------------------
+
+  /**
+   * One call for the Steam library, then a read of just the games Steam says were played since their achievements were
+   * last read, or whose total play time went up since the previous check. Games never read are left to `runPending`,
+   * switched-off ones are never read. Writes nothing unless it reads a game, and never play time.
+   * Null when it didn't run or nothing was due.
+   */
+  async checkPlayed(): Promise<RunResult | null> {
+    if (this.running || this.checking || this.opts.enabled === false || this.now().getTime() < this.checkPausedUntil) return null;
+    this.checking = true;
+    try {
+      const owned = await this.api.ownedGames(await this.steamIdOf(), this.cfg.timeZone);
+      const due = await this.playedSince(owned);
+      // Another run may have started while Steam answered: everything is left for the next check.
+      if (this.running) return null;
+      // A due game keeps its old total until it has been read, so a failed or unfinished check doesn't forget the gain.
+      const waiting = new Set(due.map((d) => d.appId));
+      for (const o of owned) if (!waiting.has(o.appId)) this.totals.set(o.appId, o.playtimeMin);
+      const ready = due.filter((d) => (this.heldUntil.get(d.id) ?? 0) <= this.now().getTime());
+      if (!ready.length) return null;
+      const read = new Set<number>();
+      const out = await this.run({ played: ready.map((d) => d.id), onRead: (id) => read.add(id) });
+      for (const d of ready.filter((r) => read.has(r.id))) {
+        this.totals.set(d.appId, d.totalMin);
+        this.readFor.set(d.id, d.lastPlayed);
+      }
+      if (out.stoppedBecause) this.checkPausedUntil = this.now().getTime() + PENDING_BACKOFF_MS;
+      return out;
+    } catch (e) {
+      this.checkPausedUntil = this.now().getTime() + PENDING_BACKOFF_MS;
+      this.opts.log?.(`Achievement check failed: ${this.safe(e)}`);
+      return null;
+    } finally {
+      this.checking = false;
+    }
+  }
+
+  private async playedSince(owned: OwnedGame[]) {
+    const rows = await this.db
+      .select({ id: games.id, appId: games.steamAppId, at: games.achievementsSyncedAt })
+      .from(games)
+      .where(
+        and(
+          isNull(games.deletedAt),
+          sql`${games.steamAppId} is not null`,
+          isNotNull(games.achievementsSyncedAt),
+          or(isNull(games.trackAchievements), eq(games.trackAchievements, true)),
+        ),
+      );
+    const byApp = new Map(owned.map((o) => [o.appId, o]));
+    return rows.flatMap((g) => {
+      const o = byApp.get(g.appId!);
+      if (!o) return [];
+      const lastPlayed = o.lastPlayedAt?.getTime() ?? 0;
+      const playedAfter = lastPlayed > g.at!.getTime() && this.readFor.get(g.id) !== lastPlayed;
+      const before = this.totals.get(o.appId);
+      const grew = before !== undefined && o.playtimeMin > before;
+      return playedAfter || grew ? [{ id: g.id, appId: o.appId, totalMin: o.playtimeMin, lastPlayed }] : [];
+    });
+  }
+
+  /** Run ~2 minutes after start, then every 6 hours; the light check after ~3 minutes, then every 10. Never throws out of a timer. */
   start() {
     const tick = () => {
       this.nextRunAt = new Date(Date.now() + SYNC_INTERVAL_MS);
@@ -337,12 +468,21 @@ export class AchievementSync {
     this.timers.first.unref();
     this.timers.pending = setInterval(() => void this.runPending().catch((e) => this.opts.log?.(`Achievement sync failed: ${(e as Error).message}`)), PENDING_POLL_MS);
     this.timers.pending.unref();
+    const check = () => void this.checkPlayed().catch((e) => this.opts.log?.(`Achievement check failed: ${this.safe(e)}`));
+    this.timers.checkFirst = setTimeout(() => {
+      check();
+      this.timers.check = setInterval(check, CHECK_INTERVAL_MS);
+      this.timers.check.unref();
+    }, FIRST_CHECK_DELAY_MS);
+    this.timers.checkFirst.unref();
   }
 
   stop() {
     clearTimeout(this.timers.first);
     clearInterval(this.timers.every);
     clearInterval(this.timers.pending);
+    clearTimeout(this.timers.checkFirst);
+    clearInterval(this.timers.check);
     this.nextRunAt = null;
   }
 }
