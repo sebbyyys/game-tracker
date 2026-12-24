@@ -16,6 +16,7 @@ export function TextField({
   multiline,
   type = "text",
   list,
+  max,
   required,
   validate,
   live,
@@ -29,6 +30,7 @@ export function TextField({
   multiline?: boolean;
   type?: string;
   list?: string[];
+  max?: string;
   required?: boolean;
   validate?: (v: string) => string | null;
   /** Hand every keystroke to `onSave` (the value is the form's own state) instead of saving when you leave the field. For a form that is submitted as a whole. */
@@ -82,6 +84,7 @@ export function TextField({
         <input
           className={`inp${numeric ? " num" : ""}`}
           type={type}
+          max={max}
           inputMode={numeric ? "numeric" : undefined}
           autoComplete="off"
           {...common}

@@ -6,6 +6,7 @@ import {
   filterGameTimeline,
   formatDuration,
   gameTimelineCounts,
+  isWishlist,
   pluralize,
   type GameTimelineDay,
   type GameTimelineFilter,
@@ -54,7 +55,7 @@ const weekday = (date: string) => new Date(`${date}T00:00:00`).toLocaleDateStrin
 
 const names = (list: string[]) => (list.length > 3 ? `${list.slice(0, 3).join(", ")} and ${list.length - 3} more` : list.join(", "));
 
-function describe(item: GameTimelineItem, currency: string): React.ReactNode {
+function describe(item: GameTimelineItem, currency: string, wishlist: boolean): React.ReactNode {
   switch (item.kind) {
     case "completed":
       return (
@@ -76,7 +77,7 @@ function describe(item: GameTimelineItem, currency: string): React.ReactNode {
     case "released":
       return <b>Released</b>;
     case "added":
-      return <b>Added to your games</b>;
+      return <b>{wishlist ? "Added to your wishlist" : "You got it"}</b>;
     case "played":
       return (
         <>
@@ -196,7 +197,7 @@ export function TimelineView({ d }: { d: DrawerData }) {
                         <Icon icon={ICONS[item.kind]} />
                       </span>
                       <span className="gtl-what">
-                        {describe(item, prices.data?.currency ?? "GBP")}
+                        {describe(item, prices.data?.currency ?? "GBP", isWishlist(game))}
                         {"run" in item && item.run ? <span className="gtl-run">{item.run}</span> : null}
                       </span>
                     </li>

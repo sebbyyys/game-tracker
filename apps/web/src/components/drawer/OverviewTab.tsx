@@ -51,7 +51,7 @@ export function OverviewTab({ d, mid, onTab, onAddNote }: { d: DrawerData; mid: 
         <Fact label="100%">{fmt(game.hltb100Min)}</Fact>
         <Fact label="100% ÷ main">{formatRatio(backlog?.completionistRatio)}</Fact>
         <Fact label="Age">{backlog?.releaseAge == null ? dash : pluralize(backlog.releaseAge, "year")}</Fact>
-        <Fact label="Added">{niceDate(game.addedOn)}</Fact>
+        <Fact label={game.owned ? "Got it" : "Wishlisted"}>{niceDate(game.addedOn)}</Fact>
       </dl>
     );
   else if (status === "playing" && playing && !game.ongoing)
@@ -93,7 +93,7 @@ export function OverviewTab({ d, mid, onTab, onAddNote }: { d: DrawerData; mid: 
         <Fact label="100%">{d.latest?.hundredPercent == null ? dash : d.latest.hundredPercent ? "Yes" : "No"}</Fact>
         <Fact label="Achievements">{completed?.row?.achievementsLabel ?? dash}</Fact>
         <Fact label="Released">{game.releaseYear ?? dash}</Fact>
-        <Fact label="Added">{niceDate(game.addedOn)}</Fact>
+        <Fact label="Got it">{niceDate(game.addedOn)}</Fact>
       </dl>
     );
 

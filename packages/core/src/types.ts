@@ -61,6 +61,7 @@ export interface Game {
   hltbMainMin: number | null;
   hltbExtraMin: number | null;
   hltb100Min: number | null;
+  /** The day you got it; on the wishlist, the day you wanted it. Not when you decided to play (that is a run's start). */
   addedOn: ISODate | null;
   notes: string | null;
   backloggdUrl: string | null;
