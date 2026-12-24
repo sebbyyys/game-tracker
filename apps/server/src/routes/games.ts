@@ -356,7 +356,7 @@ export function registerGamesRoutes(app: OpenAPIHono<AppEnv>) {
     async (c) => {
       const { keepId, dropId } = c.req.valid("json");
       const { db, env } = c.get("deps");
-      return c.json(await mergeGames(db, keepId, dropId, sourceOf(c.get("auth")), { steamConfigured: serverSyncsSteam(env), today: c.get("deps").today() }), 200);
+      return c.json(await mergeGames(db, keepId, dropId, sourceOf(c.get("auth")), { steamConfigured: serverSyncsSteam(env) }), 200);
     },
   );
 

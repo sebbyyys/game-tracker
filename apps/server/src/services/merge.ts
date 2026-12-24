@@ -179,7 +179,7 @@ const STEAM_SET = [
  * Move everything from `dropId` onto `keepId`. Refuses (409) when both have a run in progress.
  * Undoing the one activity puts every row back exactly as it was.
  */
-export async function mergeGames(db: Db, keepId: number, dropId: number, source: ActivitySource, o: { steamConfigured?: boolean; today?: string } = {}): Promise<Mutation<MergeResult>> {
+export async function mergeGames(db: Db, keepId: number, dropId: number, source: ActivitySource, o: { steamConfigured?: boolean } = {}): Promise<Mutation<MergeResult>> {
   if (keepId === dropId) throw new ValidationError("Choose two different games to merge.");
   return db.transaction(async (tx) => {
     const [first, second] = keepId < dropId ? [keepId, dropId] : [dropId, keepId];
@@ -297,9 +297,10 @@ export async function mergeGames(db: Db, keepId: number, dropId: number, source:
     if (extra.length) put("tags", normalizeTags([...keep.tags, ...extra]));
     if (!keep.owned && drop.owned) put("owned", true);
     // A wishlist entry's date is the day you wanted it. Owned now, the game takes the day you got it: the owned
-    // entry's, else today. The other way round, a wishlist date is not when you got a game you already own.
+    // entry's, even an empty one (unknown: it may have been finished years ago, so never today). The other way round,
+    // a wishlist date is not when you got a game you already own.
     const wished = (g: GameRow) => g.status === "backlog" && !g.owned;
-    if (wished(keep) && drop.owned) put("addedOn", drop.addedOn ?? o.today ?? keep.addedOn);
+    if (wished(keep) && drop.owned) put("addedOn", drop.addedOn);
     if (wished(drop) && keep.owned) delete fill.addedOn;
     if (!keep.playedBefore && drop.playedBefore) put("playedBefore", true);
     const status = dropActive ? "playing" : keep.status === "backlog" && drop.status !== "backlog" ? drop.status : keep.status;

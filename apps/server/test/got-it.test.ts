@@ -152,22 +152,26 @@ describe("a wishlist game that becomes owned", () => {
     expect(await now(g.id)).toEqual({ owned: true, addedOn: today });
   });
 
-  it("takes the owned copy's date in a merge, else today; never a wishlist date for an owned game", async () => {
+  it("takes the owned copy's date in a merge, even an empty one; never a wishlist date for an owned game", async () => {
     const keep = await wish("Zz Twin");
     const drop = await game("Zz Twin copy", { addedOn: "2025-11-01" });
-    const m = await mergeGames(db, keep.id, drop.id, "ui", { today });
+    const m = await mergeGames(db, keep.id, drop.id, "ui");
     expect(await now(keep.id)).toEqual({ owned: true, addedOn: "2025-11-01" });
     expect(await summaryOf(m.activityId)).toBe("Merged Zz Twin copy into Zz Twin (on the wishlist since 3 Jan 2026)");
     await undo(db, m.activityId, "ui");
     expect(await now(keep.id)).toEqual({ owned: false, addedOn: "2026-01-03" });
 
+    // The owned copy has no date: unknown, not today.
     const undated = await game("Zz Twin other");
-    await mergeGames(db, keep.id, undated.id, "ui", { today });
-    expect(await now(keep.id)).toEqual({ owned: true, addedOn: today });
+    const n = await mergeGames(db, keep.id, undated.id, "ui");
+    expect(await now(keep.id)).toEqual({ owned: true, addedOn: null });
+    expect(await summaryOf(n.activityId)).toBe("Merged Zz Twin other into Zz Twin (on the wishlist since 3 Jan 2026)");
+    await undo(db, n.activityId, "ui");
+    expect(await now(keep.id)).toEqual({ owned: false, addedOn: "2026-01-03" });
 
     const owned = await game("Zz Pair");
     const wanted = await wish("Zz Pair copy");
-    await mergeGames(db, owned.id, wanted.id, "ui", { today });
+    await mergeGames(db, owned.id, wanted.id, "ui");
     expect(await now(owned.id)).toEqual({ owned: true, addedOn: null });
   });
 });
