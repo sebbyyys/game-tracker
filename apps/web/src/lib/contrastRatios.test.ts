@@ -1,6 +1,7 @@
 /** WCAG ratios of the colour tokens in the real stylesheets, in every look and theme. */
 import { describe, expect, it } from "vitest";
-import { PRESETS } from "./accent.ts";
+import { tintFrom, titleTint } from "../components/looks/handheld/lib.ts";
+import { oklchToHex, PRESETS } from "./accent.ts";
 import { over, parseSheets, ratio, tokens } from "./cssTokens.ts";
 import { highVars } from "./highContrast.ts";
 import { PALETTES, SHELLS, lookVars, type LookPrefs } from "./lookColours.ts";
@@ -133,6 +134,26 @@ describe("lamplight's room from a game, high contrast", () => {
       for (const c of [0.09, 0.15]) {
         const inline = highVars("lamplight", roomVars({ h, c }, theme), theme);
         expect([h, c, failures(attrsOf("lamplight", theme, "more"), highChecks("lamplight"), inline)]).toEqual([h, c, []]);
+      }
+    }
+  });
+});
+
+describe("handheld's cartridges in a game's own colour, high contrast", () => {
+  // The share of the game's colour in the two backgrounds, as the stylesheet has it.
+  const shares = [...read("contrast-high.css").matchAll(/\.hh-(?:cart|slot\[aria-pressed="true"\]) \{ background: color-mix\(in srgb, var\(--tint\) (\d+%)/g)].map((m) => m[1]!);
+  const tints = [...Array(72).keys()].flatMap((i) => [tintFrom(oklchToHex({ l: 0.6, c: 0.13, h: i * 5 })), titleTint(`Game ${i}`)]);
+
+  it.each(["dark", "light"] as const)("reads at 7:1 for any colour in the %s theme", (theme) => {
+    expect(shares).toHaveLength(2);
+    const shells: LookPrefs[] = [{}, ...hexes(SHELLS).map((shell) => ({ shell }))];
+    for (const p of shells) {
+      const inline = highVars("handheld", lookVars("handheld", p, theme), theme);
+      for (const tint of tints) {
+        for (const share of shares) {
+          const cart = { ...inline, "--cart": `color-mix(in srgb, ${tint} ${share}, var(--key))` };
+          expect([p, tint, share, failures(attrsOf("handheld", theme, "more"), across([["--ink", 7], ["--ink-2", 7]], ["--cart"]), cart)]).toEqual([p, tint, share, []]);
+        }
       }
     }
   });

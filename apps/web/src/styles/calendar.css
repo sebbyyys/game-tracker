@@ -44,7 +44,7 @@ html[data-style="midnight"] .cal-title { font-stretch: normal; letter-spacing: -
 .cal-side { padding: var(--s-4); }
 
 /* ── Strips: twelve months, or the weeks of the month ── */
-.cal-strip { margin-bottom: var(--gap); padding: var(--s-3); background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-panel); }
+.cal-strip { container-type: inline-size; margin-bottom: var(--gap); padding: var(--s-3); background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-panel); }
 .cal-strip-h { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-3); margin-bottom: var(--s-2); }
 .cal-strip-h h3 { margin: 0; font-size: var(--fs-h3); font-weight: 600; }
 .cal-strip-h span { color: var(--text3); font-size: var(--fs-xs); }
@@ -53,13 +53,14 @@ html[data-style="midnight"] .cal-title { font-stretch: normal; letter-spacing: -
 .cal-chip { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: var(--s-2) var(--s-1); border: 0; border-radius: var(--r-sm); color: var(--text); cursor: pointer; font-size: var(--fs-xs); min-width: 0; }
 .cal-chip b { font-weight: 600; font-size: var(--fs-ui); }
 .cal-chip span { white-space: nowrap; }
+@container (max-width: 760px) { .cal-months .cal-chip span { white-space: normal; text-align: center; line-height: 1.25; } }
 .cal-chip.l4 b, .cal-chip.l4 span { color: var(--on-btn); }
 .cal-chip.today b { text-decoration: underline; text-decoration-color: var(--cal-hue); text-underline-offset: 3px; text-decoration-thickness: 2px; }
 .cal-chip.is-sel { box-shadow: inset 0 0 0 2px var(--text); }
 .cal-chip.is-sel.l4 { box-shadow: inset 0 0 0 2px var(--on-btn); }
 
 /* ── Month ── */
-.cal-month { display: grid; gap: 4px; }
+.cal-month { display: grid; gap: 4px; container-type: inline-size; }
 .cal-head, .cal-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)) 72px; gap: 4px; }
 .cal-wk-h { text-align: center; }
 .cal-head { padding-bottom: var(--s-1); }
@@ -83,6 +84,11 @@ html[data-style="midnight"] .cal-title { font-stretch: normal; letter-spacing: -
 .cal-cell.today .cal-num { background: var(--cal-hue); color: var(--on-btn); font-weight: 700; }
 .cal-cell.today.l4 .cal-num { background: var(--on-btn); color: var(--cal-hue); }
 .cal-hrs { grid-area: hrs; justify-self: end; font-size: var(--fs-ui); font-weight: 620; color: var(--text); line-height: 1.2; white-space: nowrap; }
+/* Beside the day panel the days are narrow: the time goes under the number instead of past the edge. */
+@container (max-width: 760px) {
+  .cal-cell { grid-template: "num" auto "hrs" auto "chips" 1fr / minmax(0, 1fr); row-gap: 3px; }
+  .cal-num, .cal-hrs { justify-self: start; }
+}
 .cal-chips { grid-area: chips; align-self: end; display: grid; gap: 3px; min-width: 0; }
 .cal-gchip { display: flex; align-items: center; gap: 5px; min-width: 0; padding: 2px 5px; border-radius: 6px; background: color-mix(in srgb, var(--panel) 78%, transparent); color: var(--text); font-size: var(--fs-xs); line-height: 1.35; }
 .cal-gchip i { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
@@ -187,7 +193,7 @@ html[data-style="midnight"] .cal-big { font-stretch: normal; letter-spacing: -.0
   .cal-month { gap: 3px; }
   .cal-cell { min-height: 50px; padding: 6px 2px 5px; grid-template: "num" auto "dots" 1fr / 1fr; justify-items: center; gap: 2px; border-radius: var(--r-sm); }
   .cal-hrs, .cal-chips { display: none; }
-  .cal-num { margin: 0; }
+  .cal-num { margin: 0; justify-self: center; }
   .cal-dots { grid-area: dots; display: flex; gap: 3px; align-self: end; }
   .cal-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1px var(--panel); }
   .cal-months { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; }

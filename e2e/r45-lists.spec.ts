@@ -245,7 +245,7 @@ test("reorder the lists themselves: keyboard, Undo, reload and Add to list", asy
 
   // The same keys as for the games inside a list: the arrows move one place, Home and End go to the ends.
   await listGrip(page, last).focus();
-  for (const [key, to] of [["ArrowLeft", n - 2], ["ArrowUp", n - 3], ["ArrowRight", n - 2], ["ArrowDown", n - 1], ["Home", 0], ["End", n - 1], ["Home", 0]] as const) {
+  for (const [key, to] of [["ArrowLeft", n - 2], ["ArrowUp", n - 3], ["ArrowRight", n - 2], ["ArrowDown", n - 1], ["ArrowUp", n - 2], ["End", n - 1], ["Home", 0]] as const) {
     await page.keyboard.press(key);
     await expect.poll(() => savedNames(request), key).toEqual(movedTo(start, last, to));
     await expect(listGrip(page, last)).toBeFocused();
@@ -253,7 +253,8 @@ test("reorder the lists themselves: keyboard, Undo, reload and Add to list", asy
   }
   expect(await cardNames(page)).toEqual(movedTo(start, last, 0));
 
-  await toast(page, `Moved ${last} to number 1.`).last().getByRole("button", { name: "Undo" }).click();
+  // Only one move went to number 1, so this is the newest toast: undoing an older move is refused.
+  await toast(page, `Moved ${last} to number 1.`).getByRole("button", { name: "Undo" }).click();
   await expect.poll(() => savedNames(request)).toEqual(start); // the move before it was End
   await expect.poll(() => cardNames(page)).toEqual(start);
 

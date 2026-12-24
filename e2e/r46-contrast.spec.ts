@@ -154,3 +154,35 @@ test("High on a phone: readable and nothing sideways", async ({ page }) => {
     }
   }
 });
+
+test("calendar days keep their time and games inside, with the day panel beside them", async ({ page, request }) => {
+  const run = (await (await request.get(`api/games/${id.playing}`)).json()).playthroughs[0].id as number;
+  // Long times on two days of a month of its own.
+  for (const [playedOn, duration] of [["2003-07-08", 1138], ["2003-07-09", 755]] as const) await post(request, `api/playthroughs/${run}/sessions`, { duration, playedOn, note: "e2e" });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  for (const width of [1280, 1100, 1600]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const style of ["classic", "midnight", "lamplight", "handheld"]) {
+      await look(page, style, "light");
+      await visit(page, "calendar?date=2003-07-08", ".cal-cell .cal-hrs");
+      await expect(page.locator(".cal-cell .cal-hrs")).toHaveCount(2);
+      const outside = await page.evaluate(() =>
+        [...document.querySelectorAll<HTMLElement>(".cal-cell .cal-hrs, .cal-cell .cal-gchip, .cal-months .cal-chip span")].flatMap((e) => {
+          const range = document.createRange();
+          range.selectNodeContents(e);
+          const [own, box] = [e.matches(".cal-gchip") ? e.getBoundingClientRect() : range.getBoundingClientRect(), e.closest(".cal-cell, .cal-chip")!.getBoundingClientRect()];
+          return own.left < box.left - 0.5 || own.right > box.right + 0.5 || own.bottom > box.bottom + 0.5 ? [`${e.className || "month"} ${e.textContent}`] : [];
+        }),
+      );
+      expect.soft(outside, `${style} at ${width}`).toEqual([]);
+    }
+  }
+  // On a phone the day numbers stay in the middle of their day.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await visit(page, "calendar?date=2003-07-08", ".cal-cell .cal-num");
+  const off = await page.locator(".cal-cell").first().evaluate((c) => {
+    const [cell, num] = [c.getBoundingClientRect(), c.querySelector(".cal-num")!.getBoundingClientRect()];
+    return Math.abs(cell.left + cell.width / 2 - (num.left + num.width / 2));
+  });
+  expect(off).toBeLessThan(1);
+});
