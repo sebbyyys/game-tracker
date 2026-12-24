@@ -1,15 +1,23 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { GripVertical, Plus } from "lucide-react";
+import { GripVertical, LayoutGrid, Plus, Rows3 } from "lucide-react";
 import { useRef, useState } from "react";
 import { pluralize, type GameList } from "@gt/core";
 import { useRunAction } from "../../lib/actions.ts";
 import { listApi } from "../../lib/lists.ts";
+import { OVERVIEW_VIEWS, type OverviewViewMode } from "../../lib/listViews.ts";
 import { useLists } from "../../lib/queries.ts";
 import { useDragReorder } from "../../lib/useDragReorder.ts";
 import { ListsIcon } from "../icons/OwnIcon.tsx";
 import { Button, EmptyState, ErrorState, GameArt, Icon, PageHead, Panel, Skeleton } from "../ui.tsx";
+import { useViewPref } from "../views/useViewPrefs.ts";
+import { ViewSwitcher, type ViewChoice } from "../views/ViewSwitcher.tsx";
 import { BestOf } from "./BestOf.tsx";
 import { ListDialog } from "./ListDialog.tsx";
+
+const VIEWS: readonly ViewChoice<OverviewViewMode>[] = [
+  { id: "cards", label: "Cards", icon: LayoutGrid },
+  { id: "rows", label: "Rows", icon: Rows3 },
+];
 
 /** Up to four covers in a fixed two-by-two, so every card is the same height. */
 function Mosaic({ list }: { list: GameList }) {
@@ -26,8 +34,8 @@ function Mosaic({ list }: { list: GameList }) {
   );
 }
 
-/** Your lists as cards. With two or more, each has a grip to put it somewhere else. */
-function ListCards({ lists, refetch }: { lists: GameList[]; refetch: () => void }) {
+/** Your lists as cards or rows. With two or more, each has a grip to put it somewhere else. */
+function ListCards({ lists, rows, refetch }: { lists: GameList[]; rows: boolean; refetch: () => void }) {
   const { run } = useRunAction();
   const [announce, setAnnounce] = useState("");
   // The order shown while a move is on its way; moves are sent one after another so the last one wins.
@@ -61,13 +69,14 @@ function ListCards({ lists, refetch }: { lists: GameList[]; refetch: () => void 
 
   return (
     <>
-      <ul className={`lst-cards${movable ? " movable" : ""}`} ref={wrap} aria-label="Your lists">
+      <ul className={`${rows ? "lst-rows" : "lst-cards"}${movable ? " movable" : ""}`} ref={wrap} aria-label="Your lists">
         {shown.map((l, i) => (
           <li key={l.id} className={`lst-slot${drag?.id === l.id ? " dragging" : ""}${dropClass(l.id)}`}>
             <Link to="/lists" search={{ list: l.id }} className="lst-card">
               <Mosaic list={l} />
               <span className="lst-name">{l.name}</span>
               <span className="lst-sub">{pluralize(l.gameIds.length, "game")}</span>
+              {rows && l.note ? <span className="lst-rownote">{l.note}</span> : null}
             </Link>
             {movable ? (
               <button
@@ -98,6 +107,7 @@ export function Overview() {
   const navigate = useNavigate();
   const { run } = useRunAction();
   const [adding, setAdding] = useState(false);
+  const [view, setView, shownView] = useViewPref<OverviewViewMode>("lists", "cards", OVERVIEW_VIEWS);
 
   const create = async (values: { name: string; note: string | null }) => {
     setAdding(false);
@@ -116,7 +126,7 @@ export function Overview() {
         {newList}
       </PageHead>
       <div className="lst-page">
-        <Panel title="Your lists" hue="done">
+        <Panel title="Your lists" hue="done" actions={lists.data?.length ? <ViewSwitcher views={VIEWS} value={view} onChange={setView} /> : null}>
           {lists.isError && !lists.data ? (
             <ErrorState error={lists.error} retry={() => void lists.refetch()} />
           ) : !lists.data ? (
@@ -126,7 +136,7 @@ export function Overview() {
               Make one for anything: favourites, games to play with friends, a ranking. Add games from the list, a game's details or a right-click.
             </EmptyState>
           ) : (
-            <ListCards lists={lists.data} refetch={() => void lists.refetch()} />
+            <ListCards lists={lists.data} rows={shownView === "rows"} refetch={() => void lists.refetch()} />
           )}
         </Panel>
         <BestOf />

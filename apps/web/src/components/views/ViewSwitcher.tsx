@@ -3,9 +3,25 @@ import { Icon } from "../ui.tsx";
 import type { ViewMode } from "./types.ts";
 import "../../styles/views.css";
 
-/** Segmented Table / Gallery switch, plus Wall and Salon where a page offers them (and a look's own view, such as Handheld's shelf). Icons always, the words too above phone width. */
-export function ViewSwitcher({ value, onChange, className = "", wall = false, salon = false, own }: { value: ViewMode; onChange: (v: ViewMode) => void; className?: string; wall?: boolean; salon?: boolean; own?: { label: string; icon: LucideIcon; on: boolean; onPick: () => void } }) {
+export interface ViewChoice<V extends string> {
+  id: V;
+  label: string;
+  icon: LucideIcon;
+}
+
+/**
+ * Segmented Table / Gallery switch, plus Wall and Salon where a page offers them (and a look's own view, such as Handheld's
+ * shelf). A page with other views passes them as `views`. Icons always, the words too above phone width.
+ */
+export function ViewSwitcher<V extends string = ViewMode>({ value, onChange, className = "", wall = false, salon = false, own, views }: { value: V; onChange: (v: V) => void; className?: string; wall?: boolean; salon?: boolean; own?: { label: string; icon: LucideIcon; on: boolean; onPick: () => void }; views?: readonly ViewChoice<V>[] }) {
   const current = own?.on ? null : value;
+  const table: (ViewChoice<ViewMode> | false)[] = [
+    salon && { id: "salon", label: "Salon", icon: GalleryThumbnails },
+    { id: "table", label: "Table", icon: Rows3 },
+    { id: "gallery", label: "Gallery", icon: LayoutGrid },
+    wall && { id: "wall", label: "Wall", icon: Library },
+  ];
+  const choices = views ?? (table.filter(Boolean) as unknown as ViewChoice<V>[]);
   return (
     <div className={`seg-ctl vsw ${className}`} role="group" aria-label="View">
       {own ? (
@@ -14,26 +30,12 @@ export function ViewSwitcher({ value, onChange, className = "", wall = false, sa
           <span className="vsw-l">{own.label}</span>
         </button>
       ) : null}
-      {salon ? (
-        <button type="button" aria-pressed={current === "salon"} aria-label="Salon view" title="Salon view" onClick={() => onChange("salon")}>
-          <Icon icon={GalleryThumbnails} />
-          <span className="vsw-l">Salon</span>
+      {choices.map((c) => (
+        <button key={c.id} type="button" aria-pressed={current === c.id} aria-label={`${c.label} view`} title={`${c.label} view`} onClick={() => onChange(c.id)}>
+          <Icon icon={c.icon} />
+          <span className="vsw-l">{c.label}</span>
         </button>
-      ) : null}
-      <button type="button" aria-pressed={current === "table"} aria-label="Table view" title="Table view" onClick={() => onChange("table")}>
-        <Icon icon={Rows3} />
-        <span className="vsw-l">Table</span>
-      </button>
-      <button type="button" aria-pressed={current === "gallery"} aria-label="Gallery view" title="Gallery view" onClick={() => onChange("gallery")}>
-        <Icon icon={LayoutGrid} />
-        <span className="vsw-l">Gallery</span>
-      </button>
-      {wall ? (
-        <button type="button" aria-pressed={current === "wall"} aria-label="Wall view" title="Wall view" onClick={() => onChange("wall")}>
-          <Icon icon={Library} />
-          <span className="vsw-l">Wall</span>
-        </button>
-      ) : null}
+      ))}
     </div>
   );
 }
