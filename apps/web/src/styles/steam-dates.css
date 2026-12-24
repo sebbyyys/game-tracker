@@ -72,7 +72,8 @@
   .sd-un-pick > .cbx { flex-basis: 100%; }
   .sd-addto { flex: 1 1 100%; }
   .sd-addto .sel { flex: 1; width: auto; }
-  .sd-stuck { flex: 1 0 100%; margin: 0; }
+  .df:has(> .sd-stuck) { flex-wrap: wrap; }
+  .sd-stuck { order: -1; flex: 1 0 100%; margin: 0; }
   /* The link's 44px area sits over the next step and clear of the sheet's header. */
   .sd-paste .sv-steps { margin-top: var(--s-1); }
   .sd-paste .sv-steps .st-link { z-index: 1; }

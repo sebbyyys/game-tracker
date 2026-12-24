@@ -106,6 +106,12 @@ test("a game added from the licences page as Completed can have a start date", a
   await row.getByLabel("Finished on").fill("2024-03-04");
   await started.fill("2030-01-01");
   await expect(row).toContainText("Pick today or an earlier day.");
+  // On a phone the footer's message has a line of its own, all of it in view.
+  const size = page.viewportSize()!;
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(dlg.getByText("1 game to add needs a fix")).toBeInViewport({ ratio: 1 });
+  await shot(page, "licence-needs-fix-390");
+  await page.setViewportSize(size);
   await started.fill("2024-05-01");
   await expect(row).toContainText("Start on or before the day you finished.");
   await started.fill("2024-02-10");
