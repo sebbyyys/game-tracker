@@ -68,7 +68,7 @@
 /* ── Bulk-edit bar: floats at the bottom of the table and slides up when rows are selected ── */
 .bbar {
   position: absolute; left: 0; right: 0; bottom: 52px; z-index: 20; margin-inline: auto; width: fit-content; max-width: calc(100% - var(--s-4));
-  display: flex; align-items: center; gap: var(--s-2); padding: var(--s-2);
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--s-2); padding: var(--s-2);
   background: var(--pop); border: 1px solid var(--line3); border-radius: var(--r-panel); box-shadow: var(--shadow-pop);
   opacity: 1; translate: 0 0; transition: opacity var(--dur-base) var(--ease-out), translate var(--dur-base) var(--ease-out);
 }

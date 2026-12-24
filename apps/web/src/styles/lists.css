@@ -88,6 +88,7 @@
 
 /* Covers: the gallery's cover cards, with the grip top left and remove top right. */
 .lst-covers .gl-page { padding: var(--s-3) 0 0; }
+.lst-covers .gl-wall .gl-row { border-bottom: 0; } /* no shelf under a list */
 .lst-covers .gl-card .gl-act { display: flex; justify-content: space-between; top: var(--s-1); left: var(--s-1); right: var(--s-1); pointer-events: none; }
 .lst-covers .gl-act .ibtn2 { pointer-events: auto; }
 .lst-covers .gl-act .lst-x { margin-left: auto; }
@@ -96,7 +97,7 @@
 .lst-covers .gl-card.dragging { opacity: .5; }
 .lst-covers .gl-card.drop-before { box-shadow: -4px 0 0 0 var(--h-done); }
 .lst-covers .gl-card.drop-after { box-shadow: 4px 0 0 0 var(--h-done); }
-.lst-cnum { bottom: var(--s-1); left: var(--s-1); right: auto; min-width: 20px; justify-content: center; font-variant-numeric: tabular-nums; }
+.lst-covers .lst-cnum { bottom: var(--s-1); left: var(--s-1); right: auto; min-width: 20px; justify-content: center; font-variant-numeric: tabular-nums; }
 .lst-cnote { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; overflow-wrap: anywhere; margin-top: var(--s-1); }
 
 .lst-back { align-self: flex-start; margin: 0 0 var(--s-2); text-decoration: none; }
@@ -132,4 +133,5 @@
   /* The cover keeps its size; the note goes under it at full width, and the controls stack on the left. */
   .lst-details .lst-item, .lst-details.numbered .lst-item { grid-template-columns: auto 80px minmax(0, 1fr); grid-template-rows: auto auto auto auto; grid-template-areas: "num cover head" "grip cover head" "x cover head" "note note note"; column-gap: var(--s-3); }
   .lst-details .lst-num { justify-self: center; }
+  .lst-dhead .lst-score { padding-left: 0; }
 }
