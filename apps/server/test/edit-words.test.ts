@@ -30,60 +30,60 @@ async function both(change: Promise<{ activityId: number }>) {
 describe("game edits", () => {
   it("names the value: changed, set from nothing, cleared", async () => {
     const g = await game("Hades", { priority: "High" });
-    expect(await both(updateGame(db, g.id, { priority: "Low" }, "ui"))).toEqual([
+    expect(await both(updateGame(db, g.id, { priority: "Low" }, "ui", today))).toEqual([
       "Changed the priority of Hades from High to Low",
       "Undone. The priority of Hades is High again.",
     ]);
-    expect(await both(updateGame(db, g.id, { priority: null }, "ui"))).toEqual([
+    expect(await both(updateGame(db, g.id, { priority: null }, "ui", today))).toEqual([
       "Cleared the priority of Hades (it was High)",
       "Undone. The priority of Hades is High again.",
     ]);
-    expect(await both(updateGame(db, g.id, { genre: "Action" }, "ui"))).toEqual(["Set the genre of Hades to Action", "Undone. Hades has no genre again."]);
+    expect(await both(updateGame(db, g.id, { genre: "Action" }, "ui", today))).toEqual(["Set the genre of Hades to Action", "Undone. Hades has no genre again."]);
   });
 
   it("uses the screens' words for lengths, dates and titles", async () => {
     const g = await game("Hades", { hltbMainMin: 1200, addedOn: "2026-01-03" });
-    expect(await both(updateGame(db, g.id, { hltbMainMin: 1500 }, "ui"))).toEqual([
+    expect(await both(updateGame(db, g.id, { hltbMainMin: 1500 }, "ui", today))).toEqual([
       "Changed the HLTB main story of Hades from 20h 00m to 25h 00m",
       "Undone. The HLTB main story of Hades is 20h 00m again.",
     ]);
-    expect((await both(updateGame(db, g.id, { addedOn: "2025-11-20" }, "ui")))[0]).toBe("Changed the added date of Hades from 3 Jan 2026 to 20 Nov 2025");
-    expect(await both(updateGame(db, g.id, { title: "Hades II" }, "ui"))).toEqual(["Renamed Hades to Hades II", "Undone. The title is Hades again."]);
+    expect((await both(updateGame(db, g.id, { addedOn: "2025-11-20" }, "ui", today)))[0]).toBe("Changed the added date of Hades from 3 Jan 2026 to 20 Nov 2025");
+    expect(await both(updateGame(db, g.id, { title: "Hades II" }, "ui", today))).toEqual(["Renamed Hades to Hades II", "Undone. The title is Hades again."]);
   });
 
   it("says yes/no fields as sentences", async () => {
     const g = await game("Hades", { owned: false });
-    expect(await both(updateGame(db, g.id, { owned: true }, "ui"))).toEqual(["Marked Hades as owned", "Undone. Hades is marked as not owned again."]);
-    expect((await both(updateGame(db, g.id, { ongoing: true }, "ui")))[0]).toBe("Marked Hades as ongoing");
-    expect((await both(updateGame(db, g.id, { trackAchievements: false }, "ui")))[0]).toBe("Changed the achievement tracking of Hades from Automatic to Never");
+    expect(await both(updateGame(db, g.id, { owned: true }, "ui", today))).toEqual(["Marked Hades as owned", "Undone. Hades is marked as not owned again."]);
+    expect((await both(updateGame(db, g.id, { ongoing: true }, "ui", today)))[0]).toBe("Marked Hades as ongoing");
+    expect((await both(updateGame(db, g.id, { trackAchievements: false }, "ui", today)))[0]).toBe("Changed the achievement tracking of Hades from Automatic to Never");
   });
 
   it("never puts notes or links in a message", async () => {
     const g = await game("Hades", { notes: "secret one" });
-    const [s1, m1] = await both(updateGame(db, g.id, { notes: "secret two" }, "ui"));
+    const [s1, m1] = await both(updateGame(db, g.id, { notes: "secret two" }, "ui", today));
     expect([s1, m1]).toEqual(["Changed the notes of Hades", "Undone. The notes of Hades are back as before."]);
-    const [s2, m2] = await both(updateGame(db, g.id, { backloggdUrl: "https://example.com/private" }, "ui"));
+    const [s2, m2] = await both(updateGame(db, g.id, { backloggdUrl: "https://example.com/private" }, "ui", today));
     expect([s2, m2]).toEqual(["Changed the Backloggd link of Hades", "Undone. Hades has no Backloggd link again."]);
-    expect((await both(updateGame(db, g.id, { notes: null }, "ui")))[0]).toBe("Cleared the notes of Hades");
+    expect((await both(updateGame(db, g.id, { notes: null }, "ui", today)))[0]).toBe("Cleared the notes of Hades");
   });
 
   it("names two or three fields, and stays as before for more or for none of the listed ones", async () => {
     const g = await game("Hades", { priority: "High" });
-    expect(await both(updateGame(db, g.id, { priority: "Low", platform: "Switch" }, "ui"))).toEqual([
+    expect(await both(updateGame(db, g.id, { priority: "Low", platform: "Switch" }, "ui", today))).toEqual([
       "Changed the priority and platform of Hades",
       "Undone: Changed the priority and platform of Hades",
     ]);
-    expect((await both(updateGame(db, g.id, { priority: "Low", platform: "PC", genre: "RPG" }, "ui")))[0]).toBe("Changed the priority, platform and genre of Hades");
-    expect((await both(updateGame(db, g.id, { priority: "Low", platform: "PC", genre: "RPG", releaseYear: 2020 }, "ui")))[0]).toBe("Edited Hades");
-    expect(await both(updateGame(db, g.id, { ongoingReviewed: true }, "ui"))).toEqual(["Edited Hades", "Undone: Edited Hades"]);
-    expect((await both(updateGame(db, g.id, { coverFocus: { x: 10, y: 20, zoom: 1.2, fit: "fill" } }, "ui")))[0]).toBe("Moved the picture focus of Hades");
+    expect((await both(updateGame(db, g.id, { priority: "Low", platform: "PC", genre: "RPG" }, "ui", today)))[0]).toBe("Changed the priority, platform and genre of Hades");
+    expect((await both(updateGame(db, g.id, { priority: "Low", platform: "PC", genre: "RPG", releaseYear: 2020 }, "ui", today)))[0]).toBe("Edited Hades");
+    expect(await both(updateGame(db, g.id, { ongoingReviewed: true }, "ui", today))).toEqual(["Edited Hades", "Undone: Edited Hades"]);
+    expect((await both(updateGame(db, g.id, { coverFocus: { x: 10, y: 20, zoom: 1.2, fit: "fill" } }, "ui", today)))[0]).toBe("Moved the picture focus of Hades");
   });
 
   it("keeps the undo answer short for a long title", async () => {
     const g = await game(`A ${"very ".repeat(30)}long title`, { priority: "High" });
-    const [, message] = await both(updateGame(db, g.id, { priority: "Low" }, "ui"));
+    const [, message] = await both(updateGame(db, g.id, { priority: "Low" }, "ui", today));
     expect(message!.length).toBeLessThanOrEqual(100);
-    const [, two] = await both(updateGame(db, g.id, { priority: "Low", genre: "RPG" }, "ui"));
+    const [, two] = await both(updateGame(db, g.id, { priority: "Low", genre: "RPG" }, "ui", today));
     expect(two!.length).toBeLessThanOrEqual(100);
   });
 });
@@ -91,11 +91,11 @@ describe("game edits", () => {
 describe("bulk edits", () => {
   it("names the one value set", async () => {
     const ids = [(await game("One", { platform: "PC" })).id, (await game("Two", { platform: "PC" })).id];
-    expect((await both(bulkUpdateGames(db, ids, { priority: "High" }, "ui")))[0]).toBe("Set the priority of 2 games to High");
-    expect((await both(bulkUpdateGames(db, ids, { owned: false }, "ui")))[0]).toBe("Marked 2 games as not owned");
-    expect((await both(bulkUpdateGames(db, ids, { platform: null }, "ui")))[0]).toBe("Cleared the platform of 2 games");
-    expect((await both(bulkUpdateGames(db, ids, { addTags: ["cozy"] }, "ui")))[0]).toBe("Added the tag cozy to 2 games");
-    expect((await both(bulkUpdateGames(db, ids, { priority: "Low", platform: "Switch" }, "ui")))).toEqual([
+    expect((await both(bulkUpdateGames(db, ids, { priority: "High" }, "ui", today)))[0]).toBe("Set the priority of 2 games to High");
+    expect((await both(bulkUpdateGames(db, ids, { owned: false }, "ui", today)))[0]).toBe("Marked 2 games as not owned");
+    expect((await both(bulkUpdateGames(db, ids, { platform: null }, "ui", today)))[0]).toBe("Cleared the platform of 2 games");
+    expect((await both(bulkUpdateGames(db, ids, { addTags: ["cozy"] }, "ui", today)))[0]).toBe("Added the tag cozy to 2 games");
+    expect((await both(bulkUpdateGames(db, ids, { priority: "Low", platform: "Switch" }, "ui", today)))).toEqual([
       "Changed the priority and platform of 2 games",
       "Undone: Changed the priority and platform of 2 games",
     ]);
@@ -103,7 +103,7 @@ describe("bulk edits", () => {
 
   it("uses the title when it was one game, and names what came back", async () => {
     const g = await game("Hades", { priority: "Medium" });
-    expect(await both(bulkUpdateGames(db, [g.id], { priority: "High" }, "ui"))).toEqual(["Set the priority of Hades to High", "Undone. The priority of Hades is Medium again."]);
+    expect(await both(bulkUpdateGames(db, [g.id], { priority: "High" }, "ui", today))).toEqual(["Set the priority of Hades to High", "Undone. The priority of Hades is Medium again."]);
   });
 });
 

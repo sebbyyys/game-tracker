@@ -20,7 +20,7 @@ import {
   type GameRow,
   type PlaySession,
 } from "../db/mappers.ts";
-import { bulkEditSummary, editSummary } from "./edit-words.ts";
+import { bulkEditSummary, editSummary, inBrackets, wishlistedSince } from "./edit-words.ts";
 import { getSettings } from "./settings.ts";
 import { NotFoundError, ValidationError } from "./errors.ts";
 
@@ -189,10 +189,20 @@ export async function createGame(db: Db, input: GameInput, source: ActivitySourc
   });
 }
 
-export async function updateGame(db: Db, id: number, patch: GamePatch, source: ActivitySource): Promise<Mutation<Game>> {
+/**
+ * A wishlist game that becomes owned was got today: its `addedOn` moves from the day you wanted it to today, unless the
+ * same change sets it. Written into `changes`, so the one Undo puts both back. Every such path goes through here.
+ */
+export function gotFromWishlist(row: GameRow, changes: Partial<GameRow>, today: string, dateGiven = false): void {
+  if (changes.owned !== true || row.status !== "backlog" || dateGiven) return;
+  if (row.addedOn !== today) changes.addedOn = today;
+}
+
+export async function updateGame(db: Db, id: number, patch: GamePatch, source: ActivitySource, today: string): Promise<Mutation<Game>> {
   return db.transaction(async (tx) => {
     const row = await requireGameRow(tx, id, true);
     const changes: Partial<GameRow> = changedValues(row, gamePatchValues(patch));
+    gotFromWishlist(row, changes, today, patch.addedOn !== undefined);
     // A corrected title deserves another art lookup if the last one found nothing.
     if (changes.title !== undefined && (row.artStatus === "not_found" || row.artStatus === "error") && row.steamAppId == null) {
       changes.artStatus = null;
@@ -270,6 +280,7 @@ export async function bulkUpdateGames(
   ids: number[],
   patch: BulkGamePatch,
   source: ActivitySource,
+  today: string,
 ): Promise<Mutation<Game[]>> {
   const unique = [...new Set(ids)];
   if (unique.length === 0) throw new ValidationError("Select at least one game.");
@@ -288,9 +299,13 @@ export async function bulkUpdateGames(
     if (rows.length !== unique.length) throw new NotFoundError("Some of the selected games no longer exist.");
     const undo: UndoOp[] = [];
     const result: Game[] = [];
+    let since = "";
     for (const row of rows.sort((a, b) => a.id - b.id)) {
       const rowValues = tagging ? { ...values, tags: tagsOrFail(() => editTags(row.tags, add, remove)) } : values;
       const changes: Record<string, unknown> = changedValues(row, rowValues);
+      gotFromWishlist(row, changes, today);
+      // With one game the log can name the day it was wanted; "5 games" can't.
+      if (rows.length === 1) since = wishlistedSince(row, changes);
       const cleared = clearedFields(row, changes);
       if (cleared.length) changes.detailsSkip = mergeSkip(row.detailsSkip, cleared);
       if (Object.keys(changes).length === 0) {
@@ -304,7 +319,7 @@ export async function bulkUpdateGames(
     const whom = result.length === 1 ? result[0]!.title : `${unique.length} games`;
     const activityId = await record(tx, {
       action: "game.bulkUpdate",
-      summary: bulkEditSummary(values, add, remove, whom),
+      summary: bulkEditSummary(values, add, remove, whom) + inBrackets(since),
       undo,
       source,
     });
