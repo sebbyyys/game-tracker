@@ -1,5 +1,5 @@
 import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
-import { backlogAge, backlogRow, chartsSessionsFrom, completedRow, computeCharts, computeDashboard, computeExtraGoals, genreSpread, lookBack, rankPicks, rankWhatNext, recentPace, releaseAgeSplit, yearOf, type Game } from "@gt/core";
+import { backlogAge, backlogRow, chartsSessionsFrom, completedRow, computeCharts, computeDashboard, computeExtraGoals, genreSpread, lookBack, playingHabits, rankPicks, rankWhatNext, recentPace, releaseAgeSplit, yearOf, type Game } from "@gt/core";
 import type { AppEnv } from "../http/context.ts";
 import { viewGame, BacklogViewModel, CompletedViewModel, DashboardModel, PlayingViewModel } from "../http/models.ts";
 import { errorResponses, IsoDate, json } from "../http/schemas.ts";
@@ -105,6 +105,21 @@ const InsightsModel = z
         groups: z.array(z.object({ id: z.enum(["new", "recent", "older", "classic", "unknown"]), label: z.string(), minutes: int })).openapi({ description: "Newest first; unknown is there only when it has time" }),
       })
       .openapi({ description: "That year's play time by how old each game was in it. A release after the play year counts as out that year." }),
+    habits: z
+      .object({
+        weeks: int.openapi({ description: "Complete weeks (Monday to Sunday) behind the usual range: at most 52, none before the first day played" }),
+        usual: z.object({ from: int, to: int }).nullable().openapi({ description: "25th to 75th percentile of minutes a week, to the quarter hour; null with under 8 weeks, or when most weeks have no play" }),
+        lately: z
+          .object({ perWeek: int, against: z.enum(["below", "within", "above"]).nullable() })
+          .nullable()
+          .openapi({ description: "Minutes a week over the last 90 days, and where that falls against the usual range" }),
+        weekdaysFrom: IsoDate.nullable(),
+        weekdays: z
+          .array(z.object({ minutes: int.openapi({ description: "Average per such day" }), played: int, days: int }))
+          .openapi({ description: "Monday to Sunday over the last 12 months, or since the first day played; empty when nothing was played" }),
+        favourite: int.nullable().openapi({ description: "Index of the weekday with the highest average; null with under 4 weeks of history or a tie" }),
+      })
+      .openapi({ description: "Playing habits, from the days played; the time of day isn't known" }),
   })
   .openapi("DashboardInsights");
 
@@ -243,9 +258,9 @@ export function registerStatsRoutes(app: OpenAPIHono<AppEnv>) {
       method: "get",
       path: "/api/stats/insights",
       tags: ["Stats"],
-      summary: "Looking back, backlog age, genres and release ages",
+      summary: "Looking back, backlog age, genres, release ages and playing habits",
       description:
-        "What you finished, started or played around this day 1, 3 and 6 months and whole years ago, how long backlog games have waited, what you own, start and finish by genre, and the stats year's play time by how old the games were. Games added on a day that looks like an import are counted as unknown.",
+        "What you finished, started or played around this day 1, 3 and 6 months and whole years ago, how long backlog games have waited, what you own, start and finish by genre, the stats year's play time by how old the games were, and your playing habits. Games added on a day that looks like an import are counted as unknown.",
       request: { query: z.object({ today: IsoDate.optional().openapi({ description: "Compute as if today were this date" }) }) },
       responses: { 200: json(InsightsModel), 400: e400, 401: e401 },
     }),
@@ -254,7 +269,7 @@ export function registerStatsRoutes(app: OpenAPIHono<AppEnv>) {
       const day = c.req.valid("query").today ?? today();
       const [data, sessions, created, settings] = await Promise.all([loadTrackerData(db), listSessions(db), backlogCreatedDays(db, env.TZ), getSettings(db)]);
       const aged = data.games.map((g) => ({ ...g, createdOn: created.get(g.id) ?? null }));
-      return c.json({ lookBack: lookBack(data, sessions, day), backlogAge: backlogAge({ games: aged, completions: data.completions }, day), genres: genreSpread(data), releaseAge: releaseAgeSplit(data, sessions, settings.statsYear ?? yearOf(day)) }, 200);
+      return c.json({ lookBack: lookBack(data, sessions, day), backlogAge: backlogAge({ games: aged, completions: data.completions }, day), genres: genreSpread(data), releaseAge: releaseAgeSplit(data, sessions, settings.statsYear ?? yearOf(day)), habits: playingHabits(sessions, day) }, 200);
     },
   );
 }

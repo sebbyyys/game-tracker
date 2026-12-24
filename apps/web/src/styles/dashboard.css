@@ -274,5 +274,9 @@ html[data-style="midnight"] .home { --gap: 18px; }
 .chart-card .genre-table .ct { table-layout: auto; }
 .chart-card .genre-table th { white-space: normal; vertical-align: bottom; }
 .chart-card .genre-table td:first-child { white-space: normal; overflow-wrap: break-word; }
+/* Playing habits: weekday, bar, average. */
+.chart-card .habit-bars .sm:not(.scores) { grid-template-columns: max-content minmax(32px, 1fr) max-content; }
+/* The band's key belongs to the chart, not the table. */
+.chart-card .chart-table ~ .foot-note .band-sw { display: none; }
 /* New or older games: label, bar, time, share. */
 .chart-card .release-bars .sm:not(.scores) { grid-template-columns: max-content minmax(32px, 1fr) repeat(2, auto); }

@@ -15,6 +15,14 @@
 .chart.play .bar.cur { fill: var(--h-play); }
 .chart .gl { stroke: var(--line); }
 .chart .bl { stroke: var(--line2); }
+/* A range behind the bars (the usual week): neutral on purpose, with dashed edges so it isn't told by the fill alone. */
+.chart .band { fill: color-mix(in srgb, var(--text) 9%, transparent); }
+.chart .band-edge { stroke: var(--text3); stroke-dasharray: 3 3; }
+.band-sw { display: inline-block; width: 14px; height: 10px; margin-right: var(--s-2); background: color-mix(in srgb, var(--text) 9%, transparent); border-block: 1px dashed var(--text3); }
+html[data-contrast="more"] .chart .band { fill: color-mix(in srgb, var(--text) 16%, transparent); }
+html[data-contrast="more"] :is(.chart .band-edge, .band-sw) { stroke: var(--text); border-color: var(--text); }
+/* A word beside a list label, such as "Most". */
+.sm .sm-tag { margin-left: var(--s-2); color: var(--text); font-size: var(--fs-2xs); font-weight: 600; }
 
 /* Grow-in, once per session (the component only sets .in on its first visit). Scales from the baseline; the stagger stops at the 8th mark. */
 @keyframes bar-in-y { from { transform: scaleY(0); } }

@@ -28,7 +28,8 @@ export const minutesShort = (m: number) => (m % 60 === 0 ? `${m / 60}h` : m < 60
  * Vertical bars, one group per category and one bar per series (up to three): thin marks with 4px rounded data ends,
  * 2px between bars, recessive grid, one axis starting at zero. The largest bar of each series and the current group carry
  * their value; a legend names the series when there is more than one. Fills its parent's width (give it a height).
- * Each group is a focusable hit target with a tooltip.
+ * Each group is a focusable hit target with a tooltip. `band` shades a range of values behind the bars; say what it is
+ * in text next to the chart.
  */
 export function GroupedBars({
   groups,
@@ -38,6 +39,7 @@ export function GroupedBars({
   unit = "count",
   labelW = 34,
   animate,
+  band,
 }: {
   groups: BarGroup[];
   series: BarSeries[];
@@ -47,6 +49,7 @@ export function GroupedBars({
   /** Width one axis label needs: labels thin out to every n-th group so none overlap. */
   labelW?: number;
   animate?: boolean;
+  band?: { from: number; to: number };
 }) {
   const [ref, { width, height }] = useSize<HTMLDivElement>();
   const { tip, bind } = useTooltip();
@@ -54,7 +57,7 @@ export function GroupedBars({
   const H = Math.max(160, height || 172);
   const fmt = unit === "minutes" ? minutesShort : (n: number) => String(n);
   const padL = unit === "minutes" ? 34 : 22, padB = 22, padT = 18, gap = 2;
-  const max = Math.max(...groups.flatMap((g) => g.values), 0);
+  const max = Math.max(...groups.flatMap((g) => g.values), band?.to ?? 0, 0);
   const top = unit === "minutes" ? (MINUTE_STEPS.find((s) => s >= max) ?? Math.ceil(max / 600) * 600) : Math.max(2, Math.ceil(max / 2) * 2);
   const bw = (W - padL) / Math.max(groups.length, 1);
   const n = series.length;
@@ -76,6 +79,12 @@ export function GroupedBars({
       <div className="chart gb-plot" ref={ref}>
         {width > 0 ? (
           <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="group" aria-label={ariaLabel}>
+            {band ? (
+              <g aria-hidden="true" pointerEvents="none">
+                <rect className="band" x={padL} width={W - padL} y={y(band.to)} height={y(band.from) - y(band.to)} />
+                {[...new Set([band.from, band.to])].filter((v) => v > 0).map((v) => <line key={v} className="band-edge" x1={padL} x2={W} y1={y(v)} y2={y(v)} />)}
+              </g>
+            ) : null}
             {[top / 2, top].map((t) => (
               <g key={t}>
                 <line className="gl" x1={padL} x2={W} y1={y(t)} y2={y(t)} />

@@ -24,6 +24,7 @@ describe("GET /api/stats/insights", () => {
     expect(d.backlogAge).toMatchObject({ total: 0, known: 0, unknownImport: 0, unknownNoDate: 0, median: null, oldest: [] });
     expect(d.genres).toEqual({ rows: [], known: 0, unknown: 0 });
     expect(d.releaseAge).toMatchObject({ total: 0, groups: [{ id: "new", minutes: 0 }, { id: "recent", minutes: 0 }, { id: "older", minutes: 0 }, { id: "classic", minutes: 0 }] });
+    expect(d.habits).toEqual({ weeks: 0, usual: null, lately: null, weekdaysFrom: null, weekdays: [], favourite: null });
     const doc: J = await (await t.app.request("/api/openapi.json")).json();
     expect(doc.paths["/api/stats/insights"].get).toBeTruthy();
   });
@@ -64,5 +65,25 @@ describe("GET /api/stats/insights", () => {
     expect(year).toMatchObject({ year: 2025, total: 45 });
     expect(year.groups.find((g: J) => g.id === "classic").minutes).toBe(45);
     expect((await get("?today=2024-06-01")).releaseAge.total).toBe(0);
+  });
+
+  it("works out playing habits from the days played, leaving out deleted games", async () => {
+    // A later year, so only these sessions fall in the 12 months.
+    const play = async (title: string, days: [string, number][]) => {
+      const id = await add(title);
+      const started: J = await (await t.api(`/api/games/${id}/start`, { method: "POST", json: { target: "Main", startedOn: days[0]![0] } })).json();
+      for (const [playedOn, minutes] of days) await t.api(`/api/playthroughs/${started.result.playthrough.id}/sessions`, { method: "POST", json: { minutes, playedOn } });
+      return id;
+    };
+    // Eight Saturdays in a row from 2 January 2027, two rows on each.
+    const saturdays = Array.from({ length: 8 }, (_, i) => new Date(Date.UTC(2027, 0, 2 + 7 * i)).toISOString().slice(0, 10));
+    await play("Saturday game", saturdays.flatMap((d): [string, number][] => [[d, 40], [d, 20]]));
+    const gone = await play("Deleted game", saturdays.map((d): [string, number] => [d, 600]));
+    await t.api(`/api/games/${gone}`, { method: "DELETE" });
+    const h = (await get("?today=2027-02-24")).habits;
+    // 8 Saturdays of 60 minutes among the 52 of the year; the deleted game's 600 are not there.
+    expect(h.weekdays[5]).toEqual({ minutes: 9, played: 8, days: 52 });
+    expect(h).toMatchObject({ weekdaysFrom: "2026-02-25", favourite: 5 });
+    expect(h.weeks).toBe(52);
   });
 });
