@@ -89,7 +89,7 @@ export function PlayingPage() {
     void run(() => api<Mutation<Settings>>("/api/settings", { method: "PUT", json: { playing: { showProgress: v } } }), v ? "Progress is showing again." : "Progress is hidden. Turn it back on in Settings.");
 
   const props = { active, held, today, openId, setOpen, showProgress, enter: first, select: sel.select };
-  const picked = sorted.filter((i) => sel.ids.has(i.row.gameId)).map((i) => i.row.gameId);
+  const picked = sorted.filter((i) => sel.ids.has(i.row.gameId)).map((i) => ({ id: i.row.gameId, title: i.row.title }));
   const some = !!rows && rows.length > 0;
   const toggleSelect = () => {
     if (!sel.select.on) setOpen(null);
@@ -221,7 +221,7 @@ export function PlayingPage() {
               <PlayScreens {...props} />
             </Suspense>
           ) : layout === "panes" ? <PanesLayout {...props} /> : layout === "cards" ? <CardsLayout {...props} /> : <ListLayout {...props} />}
-          {picked.length ? <PlayingBar ids={picked} onClear={sel.clear} onDone={sel.clear} /> : null}
+          {picked.length ? <PlayingBar games={picked} onClear={sel.clear} onDone={sel.clear} /> : null}
         </>
       )}
     </>

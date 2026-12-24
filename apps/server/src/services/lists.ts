@@ -273,6 +273,31 @@ export async function removeListGame(db: Db, listId: number, gameId: number, sou
   });
 }
 
+/** Take one or several games off a list, as one undoable change. Games that aren't on it are skipped. */
+export async function removeListGames(db: Db, listId: number, gameIds: number[], source: ActivitySource): Promise<Mutation<GameListDetail>> {
+  return db.transaction(async (tx) => {
+    const list = await requireList(tx, listId, true);
+    const chosen = await requireGames(tx, gameIds);
+    const have = await tx.select().from(listItems).where(eq(listItems.listId, listId));
+    const byGame = new Map(have.map((h) => [h.gameId, h]));
+    const on = chosen.filter((g) => byGame.has(g.id));
+    if (!on.length) {
+      throw new NotFoundError(chosen.length === 1 ? `${chosen[0]!.title} isn't on ${list.name}.` : `Those games aren't on ${list.name}.`);
+    }
+    const items = on.map((g) => byGame.get(g.id)!);
+    await tx.delete(listItems).where(inArray(listItems.id, items.map((i) => i.id)));
+    await touch(tx, listId);
+    const activityId = await record(tx, {
+      action: "list.remove",
+      summary: `Removed ${what(on)} from the list ${list.name}`,
+      undo: items.map((i) => ({ op: "insert", table: "listItems", row: toJsonRow(i) })),
+      source,
+      parents: [rowKey("lists", listId)],
+    });
+    return { result: await detailOf(tx, listId), activityId };
+  });
+}
+
 /** `gameIds` is every game shown on the list, in the new order. Entries of deleted games keep their places. */
 export async function reorderListGames(db: Db, listId: number, gameIds: number[], source: ActivitySource): Promise<Mutation<GameListDetail>> {
   return db.transaction(async (tx) => {

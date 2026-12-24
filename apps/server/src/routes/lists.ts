@@ -10,6 +10,7 @@ import {
   getList,
   listLists,
   removeListGame,
+  removeListGames,
   reorderListGames,
   reorderLists,
   updateList,
@@ -172,6 +173,19 @@ export function registerListRoutes(app: OpenAPIHono<AppEnv>) {
       responses: ok,
     }),
     async (c) => c.json(await addListGames(c.get("deps").db, c.req.valid("param").id, c.req.valid("json").gameIds, sourceOf(c.get("auth"))), 200),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/api/lists/{id}/games/remove",
+      tags: [TAG],
+      summary: "Take several games off a list",
+      description: "One undoable change. Games that aren't on the list are skipped; 404 if none of them is. The games stay in the tracker.",
+      request: { params: IdParam, ...body(z.object({ gameIds: GameIds.min(1) }).openapi("ListRemoveGames")) },
+      responses: ok,
+    }),
+    async (c) => c.json(await removeListGames(c.get("deps").db, c.req.valid("param").id, c.req.valid("json").gameIds, sourceOf(c.get("auth"))), 200),
   );
 
   app.openapi(

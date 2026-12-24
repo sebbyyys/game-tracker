@@ -3,6 +3,7 @@ import { useState } from "react";
 import { MenuButton, PriorityOptions, type Row } from "./cells.tsx";
 import { priorityValue } from "./shared.tsx";
 import { DeleteSelected } from "./DeleteSelected.tsx";
+import { AddToListButton } from "../lists/AddToList.tsx";
 import { BulkTags } from "../tags/BulkTags.tsx";
 import { MenuOpt } from "../Menu.tsx";
 import { Icon } from "../ui.tsx";
@@ -90,6 +91,7 @@ export function BulkBar({ selected, onClear, onStart }: { selected: Row[]; onCle
           )}
         </MenuButton>
         <BulkTags games={selected.map((r) => r.game)} />
+        <AddToListButton games={selected.map((r) => r.game)} />
         <DeleteSelected games={selected.map((r) => ({ id: r.game.id, title: r.game.title }))} onDone={onClear} />
         {one ? (
           <button type="button" className="btn primary" onClick={() => onStart(one)}>

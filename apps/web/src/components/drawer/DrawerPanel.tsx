@@ -415,7 +415,7 @@ function Actions({ d, onClose, onEdit }: { d: DrawerData; onClose: () => void; o
       {dlg === "start" ? <StartPlayingDialog game={g} onClose={() => setDlg(null)} /> : null}
       {dlg === "log" && play ? <LogTimeDialog playthroughId={play.id} title={g.title} onClose={() => setDlg(null)} /> : null}
       {dlg === "startlog" ? <StartAndLogDialog game={g} onClose={() => setDlg(null)} /> : null}
-      {dlg === "lists" ? <AddToListDialog game={g} onClose={() => setDlg(null)} /> : null}
+      {dlg === "lists" ? <AddToListDialog games={[g]} onClose={() => setDlg(null)} /> : null}
       {dlg === "complete" ? <MarkCompleteDialog game={g} playthrough={play} playedMin={d.playing?.row.playedMin} today={d.today} onClose={() => setDlg(null)} /> : null}
     </div>
   );

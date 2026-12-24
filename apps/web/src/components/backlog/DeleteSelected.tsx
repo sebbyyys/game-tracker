@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Dialog } from "../Dialog.tsx";
 import { Icon } from "../ui.tsx";
 import { actions, useRunAction } from "../../lib/actions.ts";
+import { AddToListButton } from "../lists/AddToList.tsx";
 
 const SHOWN = 5;
 
@@ -64,7 +65,7 @@ export function DeleteSelected({ games, onDone, kind = "game" }: { games: { id: 
   );
 }
 
-/** A small selection bar for tables without bulk edits (Completed, Wishlist): the count, Clear and Delete. */
+/** A small selection bar for tables without bulk edits (Wishlist, Achievements): the count, Clear, Add to list (games) and Delete. */
 export function DeleteBar({ games, onClear, kind = "game", className = "" }: { games: { id: number; title: string }[]; onClear: () => void; kind?: "game" | "achievement"; className?: string }) {
   return (
     <div className={`bbar ${className}`.trim()} role="region" aria-label="Selected rows">
@@ -79,6 +80,7 @@ export function DeleteBar({ games, onClear, kind = "game", className = "" }: { g
         </button>
       </div>
       <div className="bbar-acts">
+        {kind === "game" ? <AddToListButton games={games} /> : null}
         <DeleteSelected games={games} onDone={onClear} kind={kind} />
       </div>
     </div>

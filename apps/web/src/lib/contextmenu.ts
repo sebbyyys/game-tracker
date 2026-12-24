@@ -81,16 +81,22 @@ export function buildGameMenu(g: GameInfo, o: { pinned: number | null; timer?: n
 }
 
 /** Several selected games: the bulk actions the tables already have. */
-export function buildBulkMenu(n: number): MenuItem[] {
+export function buildBulkMenu(n: number, { playing = false }: { playing?: boolean } = {}): MenuItem[] {
   const games = `${n} games`;
+  const header: MenuItem = { kind: "header", label: games };
+  const lists = item("bulk:lists", `Add ${games} to list…`, { icon: "lists" });
+  const copy = item("bulk:copy", "Copy titles", { icon: "copy" });
+  // Games picked on Now playing are on the go: what you do to them there (shelve, drop, complete) is on its own bar.
+  if (playing) return [header, lists, copy];
   return [
-    { kind: "header", label: games },
+    header,
     item("bulk:priority", "Set priority", {
       icon: "flag",
       children: [item("bulk:priority:High", "High"), item("bulk:priority:Medium", "Medium"), item("bulk:priority:Low", "Low"), item("bulk:priority:none", "Not set")],
     }),
     item("bulk:status", "Mark as", { icon: "move", children: [item("bulk:owned:true", "Owned (backlog)", { icon: "backlog" }), item("bulk:owned:false", "Wishlist", { icon: "wishlist" })] }),
-    item("bulk:copy", "Copy titles", { icon: "copy" }),
+    lists,
+    copy,
     sep,
     item("bulk:delete", `Delete ${games}…`, { icon: "trash", danger: true }),
   ];

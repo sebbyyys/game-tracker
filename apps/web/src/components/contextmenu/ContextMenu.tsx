@@ -32,7 +32,7 @@ const ICONS: Record<string, LucideIcon> = {
 
 type Source =
   | { kind: "game"; game: Game; playthrough: Playthrough | null }
-  | { kind: "bulk"; ids: number[]; titles: string[] }
+  | { kind: "bulk"; ids: number[]; titles: string[]; games: { id: number; title: string }[] }
   | { kind: "ach"; ach: AchInfo }
   | { kind: "area" }
   | { kind: "error" };
@@ -101,7 +101,7 @@ export function ContextMenuHost() {
   const [logging, setLogging] = useState<{ ptId: number; title: string } | null>(null);
   const [completing, setCompleting] = useState<{ game: Game; playthrough: Playthrough | null } | null>(null);
   const [merging, setMerging] = useState<number | null>(null);
-  const [listing, setListing] = useState<{ id: number; title: string } | null>(null);
+  const [listing, setListing] = useState<{ id: number; title: string }[] | null>(null);
   const [deleting, setDeleting] = useState<{ ids: number[]; title: string } | null>(null);
   const seq = useRef(0);
   const lastOpen = useRef(0);
@@ -132,15 +132,18 @@ export function ContextMenuHost() {
       const row = el?.closest<HTMLElement>(GAME_SEL);
       if (row) {
         const id = Number(row.dataset.gameId);
-        if (row.classList.contains("is-sel")) {
-          const ids = [...new Set([...document.querySelectorAll<HTMLElement>(`${GAME_SEL}.is-sel`)].map((r) => Number(r.dataset.gameId)))];
+        // Tables and galleries mark a selected game "is-sel"; Now playing marks it "picked".
+        const mark = ["is-sel", "picked"].find((c) => row.classList.contains(c));
+        if (mark) {
+          const ids = [...new Set([...document.querySelectorAll<HTMLElement>(`${GAME_SEL}.${mark}`)].map((r) => Number(r.dataset.gameId)))];
           if (ids.length > 1) {
             // Titles are looked up before the menu shows, so "Copy titles" can write to the clipboard straight from its tap.
             const index = await qc.fetchQuery(queryOptions.gameIndex()).catch(() => []);
             if (mine !== seq.current) return;
             const byId = new Map(index.map((g) => [g.id, g.title]));
             const titles = ids.flatMap((i) => byId.get(i) ?? []);
-            show({ ...base, label: `${ids.length} games`, items: buildBulkMenu(ids.length), src: { kind: "bulk", ids, titles } });
+            const games = ids.map((i) => ({ id: i, title: byId.get(i) ?? "" }));
+            show({ ...base, label: `${ids.length} games`, items: buildBulkMenu(ids.length, { playing: mark === "picked" }), src: { kind: "bulk", ids, titles, games } });
             return;
           }
         }
@@ -290,7 +293,7 @@ export function ContextMenuHost() {
           case "steam-sync": return void syncFromSteam(g.id);
           case "copy": return void ((await copyText(g.title)) ? toast("Copied the title.") : toast("Couldn't copy. Select the title and copy it by hand.", { tone: "error" }));
           case "merge": return setMerging(g.id);
-          case "lists": return setListing({ id: g.id, title: g.title });
+          case "lists": return setListing([{ id: g.id, title: g.title }]);
           case "delete": return setDeleting({ ids: [g.id], title: g.title });
         }
         if (id.startsWith("link:")) {
@@ -301,6 +304,7 @@ export function ContextMenuHost() {
       }
       if (src.kind === "bulk") {
         if (id === "bulk:delete") return setDeleting({ ids, title: n });
+        if (id === "bulk:lists") return setListing(src.games);
         if (id === "bulk:copy") {
           const { titles } = src;
           return void (titles.length && (await copyText(titles.join("\n"))) ? toast(`Copied ${titles.length} titles.`) : toast("Couldn't copy.", { tone: "error" }));
@@ -344,7 +348,7 @@ export function ContextMenuHost() {
       {menu ? <MenuView key={`${menu.x}:${menu.y}:${lastOpen.current}`} menu={menu} onClose={close} onPick={(id) => { const src = menu.src; close(false); void act(id, src); }} /> : null}
       {logging ? <LogTimeDialog playthroughId={logging.ptId} title={logging.title} onClose={() => setLogging(null)} /> : null}
       {merging != null ? <MergeDialog aId={merging} bId={null} onClose={() => setMerging(null)} /> : null}
-      {listing ? <AddToListDialog game={listing} onClose={() => setListing(null)} /> : null}
+      {listing ? <AddToListDialog games={listing} onClose={() => setListing(null)} /> : null}
       {starting ? <StartPlayingDialog game={starting} onClose={() => setStarting(null)} /> : null}
       {completing ? <MarkCompleteDialog game={completing.game} playthrough={completing.playthrough} today={new Date().toLocaleDateString("sv")} onClose={() => setCompleting(null)} /> : null}
       <Dialog

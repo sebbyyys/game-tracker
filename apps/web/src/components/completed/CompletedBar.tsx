@@ -3,6 +3,7 @@ import { pluralize } from "@gt/core";
 import { MenuButton } from "../backlog/cells.tsx";
 import { PlatformMenu } from "../backlog/BulkBar.tsx";
 import { DeleteSelected } from "../backlog/DeleteSelected.tsx";
+import { AddToListButton } from "../lists/AddToList.tsx";
 import { MenuOpt } from "../Menu.tsx";
 import { Icon } from "../ui.tsx";
 import { actions, useRunAction } from "../../lib/actions.ts";
@@ -50,6 +51,7 @@ export function CompletedBar({ rows, onClear }: { rows: { game: ViewGame; comple
           </MenuButton>
         ) : null}
         <PlatformMenu n={n} onPick={(p) => void run(() => actions.bulkUpdate(gameIds, { platform: p }), `Platform set to ${p} for ${n}.`)} />
+        <AddToListButton games={picked.map((r) => r.game)} />
         <DeleteSelected games={picked.map((r) => ({ id: r.game.id, title: r.game.title }))} onDone={onClear} />
       </div>
     </div>

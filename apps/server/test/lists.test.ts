@@ -22,6 +22,7 @@ import {
   listLists,
   mergeGames,
   removeListGame,
+  removeListGames,
   reorderListGames,
   reorderLists,
   resetAllData,
@@ -120,6 +121,38 @@ describe("your own lists", () => {
     await expect(reorderListGames(db, id, [a.id, a.id, b.id], "ui")).rejects.toThrow(ConflictError);
     await expect(removeListGame(db, id, 9999, "ui")).rejects.toThrow(NotFoundError);
     await expect(addListGames(db, id, [9999], "ui")).rejects.toThrow(NotFoundError);
+  });
+
+  it("removes several games as one change, skipping the ones not on the list, and undoes it", async () => {
+    const [a, b, c, d] = [await game("Zz A"), await game("Zz B"), await game("Zz C"), await game("Zz D")];
+    const made = (await createList(db, { name: "Zz L", gameIds: [a.id, b.id, c.id] }, "ui")).result;
+    await updateListEntry(db, made.id, c.id, { note: "kept" }, "ui");
+    const before = (await listActivity(db, { limit: 100 })).length;
+    await new Promise((r) => setTimeout(r, 5));
+
+    const gone = await removeListGames(db, made.id, [c.id, a.id, d.id, a.id], "ui");
+    expect(gone.result.gameIds).toEqual([b.id]);
+    expect(gone.result.updatedAt > made.updatedAt).toBe(true);
+    expect((await listActivity(db, { limit: 100 })).length).toBe(before + 1);
+    expect((await last()).summary).toBe("Removed 2 games from the list Zz L");
+
+    await undo(db, gone.activityId, "ui");
+    const back = await getList(db, made.id);
+    expect(back.gameIds).toEqual([a.id, b.id, c.id]);
+    expect(back.items[2]!.note).toBe("kept");
+
+    await expect(removeListGames(db, made.id, [d.id], "ui")).rejects.toThrow("Zz D isn't on Zz L.");
+    await expect(removeListGames(db, made.id, [9999], "ui")).rejects.toThrow(NotFoundError);
+    await expect(removeListGames(db, 9999, [a.id], "ui")).rejects.toThrow(NotFoundError);
+    expect((await removeListGames(db, made.id, [b.id], "ui")).result.gameIds).toEqual([a.id, c.id]);
+    expect((await last()).summary).toBe("Removed Zz B from the list Zz L");
+  });
+
+  it("says which games are on the wishlist", async () => {
+    const wished = (await createGame(db, { title: "Zz Wished", owned: false }, "ui")).result;
+    const owned = await game("Zz Owned");
+    const made = (await createList(db, { name: "Zz L", gameIds: [wished.id, owned.id] }, "ui")).result;
+    expect(made.items.map((i) => [i.game.status, i.game.owned])).toEqual([["backlog", false], ["backlog", true]]);
   });
 
   it("keeps a note on an entry, with undo", async () => {
@@ -355,7 +388,15 @@ describe("lists API", () => {
       expect(one).toMatchObject({ numbered: true, gameIds: [b, a], items: [{ game: { title: "Zz B", score: null } }, { note: "n" }] });
       expect((await t.api(`/api/lists/${id}/games/${a}`, { method: "DELETE" })).status).toBe(200);
       expect((await t.api("/api/lists/order", { method: "PUT", json: { ids: [id] } })).status).toBe(200);
-      expect((await read(t.api("/api/lists")))[0]).toMatchObject({ name: "Zz L", gameIds: [b] });
+      expect((await read(t.api("/api/lists")))[0]).toMatchObject({ name: "Zz L", gameIds: [b], covers: [{ owned: true }] });
+      expect((await t.api(`/api/lists/${id}/games`, { method: "POST", json: { gameIds: [a] } })).status).toBe(200);
+      const several = await read(t.api(`/api/lists/${id}/games/remove`, { method: "POST", json: { gameIds: [a, b] } }));
+      expect(several.result.gameIds).toEqual([]);
+      expect((await t.api(`/api/lists/${id}/games/remove`, { method: "POST", json: { gameIds: [a] } })).status).toBe(404);
+      expect((await t.api(`/api/lists/${id}/games/remove`, { method: "POST", json: { gameIds: [] } })).status).toBe(400);
+      expect((await t.api(`/api/activity/${several.activityId}/undo`, { method: "POST" })).status).toBe(200);
+      expect((await read(t.api(`/api/lists/${id}`))).gameIds).toEqual([b, a]);
+      expect((await t.api(`/api/lists/${id}/games/${a}`, { method: "DELETE" })).status).toBe(200);
       expect((await t.api("/api/lists/best?year=2026&genre=RPG&limit=5")).status).toBe(200);
       expect((await t.api("/api/lists/best?limit=0")).status).toBe(400);
       expect((await t.api("/api/lists", { method: "POST", json: { name: "" } })).status).toBe(400);
