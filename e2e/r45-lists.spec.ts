@@ -1,0 +1,230 @@
+/** Round 45: your own lists and the best-of ranking. Makes its own games and lists and removes them. */
+import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+
+test.use({ viewport: { width: 1280, height: 900 } });
+test.describe.configure({ mode: "serial" });
+
+const H = { "x-gt-client": "e2e" };
+const STAMP = Date.now();
+const YEAR = 2003;
+const GENRE = `Zz Genre ${STAMP}`;
+const LIST = `Zz e2e list ${STAMP}`;
+const SECOND = `Zz e2e second ${STAMP}`;
+const BEST = `Best ${GENRE} games of ${YEAR}`;
+const LOOKS = ["classic", "midnight", "lamplight", "handheld"] as const;
+
+const NAMES = ["amber", "basil", "cedar", "dune"] as const;
+type Name = (typeof NAMES)[number];
+const title = (n: Name) => `Zz e2e lists ${n} ${STAMP}`;
+const id = {} as Record<Name, number>;
+let listId = 0;
+
+async function post(request: APIRequestContext, path: string, data: object) {
+  const res = await request.post(path, { headers: H, data });
+  expect(res.ok(), `${path}: ${await res.text()}`).toBe(true);
+  return res.json();
+}
+type List = { id: number; name: string; numbered: boolean; gameIds: number[] };
+const lists = async (request: APIRequestContext) => (await (await request.get("api/lists")).json()) as List[];
+const named = async (request: APIRequestContext, name: string) => (await lists(request)).find((l) => l.name === name);
+const orderOf = async (request: APIRequestContext) => (await named(request, LIST))!.gameIds.map((g) => NAMES.find((n) => id[n] === g));
+
+const toast = (page: Page, text: string) => page.locator(".toasts .toast").filter({ hasText: text });
+const rows = (page: Page, list = LIST) => page.getByRole("list", { name: list }).getByRole("listitem");
+const titles = (page: Page) => rows(page).locator(".lst-title").allInnerTexts();
+const grip = (page: Page, n: Name) => page.getByRole("button", { name: new RegExp(`^Move ${title(n)},`) });
+
+test.beforeAll(async ({ request }) => {
+  for (const n of NAMES) id[n] = (await post(request, "api/games", { title: title(n), ...(n === "dune" ? {} : { genre: GENRE }) })).result.id as number;
+  await post(request, `api/games/${id.amber}/complete`, { startedOn: null, completedOn: `${YEAR}-03-01`, score: 9 });
+  await post(request, `api/games/${id.basil}/complete`, { startedOn: null, completedOn: `${YEAR}-04-01`, score: 7 });
+  await post(request, `api/games/${id.cedar}/complete`, { startedOn: null, completedOn: `${YEAR}-05-01` });
+});
+
+test.afterAll(async ({ request }) => {
+  for (const l of await lists(request)) if (l.name.includes(String(STAMP))) await request.delete(`api/lists/${l.id}`, { headers: H });
+  for (const n of NAMES) if (id[n]) await request.delete(`api/games/${id[n]}`, { headers: H });
+});
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem("gt-e2e-style")) localStorage.setItem("gt-style", "classic");
+  });
+});
+
+test("make a list, add games by search, number it and edit its note", async ({ page, request }) => {
+  await page.goto("./");
+  await page.getByRole("navigation").getByRole("link", { name: /^Lists/ }).first().click();
+  await expect(page.getByRole("heading", { name: "Lists", level: 1 })).toBeVisible();
+  await page.getByRole("button", { name: "New list" }).click();
+  const dlg = page.getByRole("dialog", { name: "New list" });
+  await expect(dlg.getByRole("button", { name: "Make list" })).toBeDisabled();
+  await dlg.getByLabel("Name").fill(LIST);
+  await dlg.getByLabel("Note (optional)").fill("Made up for a test.");
+  await dlg.getByRole("button", { name: "Make list" }).click();
+  await expect(page.getByRole("heading", { name: LIST, level: 1 })).toBeVisible();
+  await expect(page).toHaveURL(/\/lists\?list=\d+/);
+  listId = Number(new URL(page.url()).searchParams.get("list"));
+  await expect(page.getByText("Nothing on this list yet")).toBeVisible();
+
+  const search = page.getByRole("combobox", { name: "Add a game" });
+  for (const n of ["amber", "basil", "cedar"] as const) {
+    await search.fill(title(n));
+    await page.getByRole("option", { name: title(n) }).click();
+    await expect(rows(page).filter({ hasText: title(n) })).toBeVisible();
+  }
+  expect(await titles(page)).toEqual([title("amber"), title("basil"), title("cedar")]);
+  // A game already on the list is not offered again.
+  await search.fill(title("amber"));
+  await expect(page.getByRole("option")).toHaveCount(0);
+  await search.press("Escape");
+  await expect(rows(page).first()).toContainText("9/10");
+  await expect(rows(page).last()).toContainText("Not scored");
+
+  await expect(page.locator(".lst-items .lst-num")).toHaveCount(0);
+  await page.getByRole("switch", { name: "Numbered" }).check();
+  await expect(page.locator(".lst-items .lst-num")).toHaveText(["1", "2", "3"]);
+  await expect.poll(async () => (await named(request, LIST))!.numbered).toBe(true);
+
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  const edit = page.getByRole("dialog", { name: "Edit list" });
+  await edit.getByLabel("Note (optional)").fill("A better note.");
+  await edit.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("A better note.")).toBeVisible();
+
+  // Clicking a game opens the usual details.
+  await rows(page).first().locator(".lst-open").click();
+  await expect(page.locator("aside.drawer")).toContainText(title("amber"));
+});
+
+test("add from the right-click menu, and from a game's details", async ({ page, request }) => {
+  await page.goto("backlog");
+  await page.getByRole("searchbox", { name: "Search backlog titles" }).fill(title("dune"));
+  const row = page.locator(`tbody tr[data-game-id="${id.dune}"]`);
+  await row.click({ button: "right", position: { x: 40, y: 12 } });
+  await page.getByRole("menu", { name: /^Actions for / }).getByRole("menuitem", { name: "Add to list…" }).click();
+  let dlg = page.getByRole("dialog", { name: "Add to list" });
+  const box = dlg.getByRole("checkbox", { name: LIST });
+  await expect(box).not.toBeChecked();
+  await box.check();
+  await expect.poll(() => orderOf(request)).toEqual(["amber", "basil", "cedar", "dune"]);
+  await expect(box).toBeChecked();
+  // A new list made here starts with the game on it.
+  await dlg.getByLabel("New list").fill(SECOND);
+  await dlg.getByLabel("New list").press("Enter");
+  await expect(dlg.getByRole("checkbox", { name: SECOND })).toBeChecked();
+  await dlg.getByRole("button", { name: "Done" }).click();
+  await expect(dlg).toBeHidden();
+  expect((await named(request, SECOND))!.gameIds).toEqual([id.dune]);
+
+  await page.goto(`backlog?game=${id.dune}`);
+  const drawer = page.getByRole("dialog").filter({ hasText: title("dune") });
+  await drawer.getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: "Add to list" }).click();
+  dlg = page.getByRole("dialog", { name: "Add to list" });
+  await expect(dlg.getByRole("checkbox", { name: LIST })).toBeChecked();
+  const two = dlg.getByRole("checkbox", { name: SECOND });
+  await two.uncheck();
+  await expect.poll(async () => (await named(request, SECOND))!.gameIds).toEqual([]);
+  await two.check();
+  await expect.poll(async () => (await named(request, SECOND))!.gameIds).toEqual([id.dune]);
+  // Esc closes the dialog and leaves the details open.
+  await page.keyboard.press("Escape");
+  await expect(dlg).toBeHidden();
+  await expect(drawer).toBeVisible();
+});
+
+test("reorder with the keyboard and by dragging, remove and undo", async ({ page, request }) => {
+  await page.goto(`lists?list=${listId}`);
+  await expect(rows(page)).toHaveCount(4);
+
+  await grip(page, "dune").focus();
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("ArrowUp");
+  await expect.poll(() => orderOf(request)).toEqual(["amber", "dune", "basil", "cedar"]);
+  await expect(grip(page, "dune")).toBeFocused();
+  await page.keyboard.press("Home");
+  await expect.poll(() => orderOf(request)).toEqual(["dune", "amber", "basil", "cedar"]);
+  await expect(grip(page, "dune")).toBeFocused();
+  await page.reload();
+  await expect(rows(page).first()).toContainText(title("dune"));
+
+  // Hovering waits until the grip really is under the pointer (the page is still fading in after the reload).
+  await grip(page, "dune").hover();
+  const from = (await grip(page, "dune").boundingBox())!;
+  const to = (await rows(page).last().boundingBox())!;
+  await page.mouse.down();
+  await page.mouse.move(from.x + from.width / 2, to.y + to.height - 4, { steps: 12 });
+  await page.mouse.up();
+  await expect.poll(() => orderOf(request)).toEqual(["amber", "basil", "cedar", "dune"]);
+  await expect.poll(() => titles(page)).toEqual(NAMES.map(title));
+
+  await page.getByRole("button", { name: `Remove ${title("basil")} from this list` }).click();
+  await expect(rows(page)).toHaveCount(3);
+  await toast(page, "Removed").getByRole("button", { name: "Undo" }).click();
+  await expect(rows(page)).toHaveCount(4);
+  await expect.poll(() => orderOf(request)).toEqual(["amber", "basil", "cedar", "dune"]);
+});
+
+test("best of: by year and genre, saved as a list, then deleted and brought back", async ({ page, request }) => {
+  await page.goto("lists");
+  await page.getByRole("combobox", { name: "Year" }).click();
+  await page.getByRole("option", { name: String(YEAR), exact: true }).click();
+  await page.getByRole("combobox", { name: "Genre" }).click();
+  await page.getByRole("option", { name: GENRE, exact: true }).click();
+  const ranks = page.getByRole("list", { name: BEST }).getByRole("listitem");
+  await expect(ranks).toHaveCount(2); // the unscored one is left out
+  await expect(ranks.first()).toContainText(title("amber"));
+  await expect(ranks.first()).toContainText("9/10");
+  await expect(ranks.last()).toContainText(title("basil"));
+
+  await page.getByRole("button", { name: "Save as a list" }).click();
+  await expect(page.getByRole("heading", { name: BEST, level: 1 })).toBeVisible();
+  await expect(page.getByRole("switch", { name: "Numbered" })).toBeChecked();
+  await expect(rows(page, BEST)).toHaveCount(2);
+  expect((await named(request, BEST))!.gameIds).toEqual([id.amber, id.basil]);
+
+  await page.getByRole("button", { name: "Delete list" }).click();
+  const dlg = page.getByRole("dialog", { name: `Delete ${BEST}?` });
+  await expect(dlg).toContainText("games stay in the tracker");
+  await dlg.getByRole("button", { name: "Delete list" }).click();
+  await expect(page).toHaveURL(/\/lists$/);
+  const card = page.getByRole("link", { name: new RegExp(`^${BEST}`) });
+  await expect(card).toHaveCount(0);
+  await toast(page, "Deleted the list").getByRole("button", { name: "Undo" }).click();
+  await expect(card).toBeVisible();
+  await expect(card).toContainText("2 games");
+});
+
+test("Lists fits every look on desktop and phone", async ({ page }) => {
+  await page.addInitScript(() => sessionStorage.setItem("gt-e2e-style", "1"));
+  for (const size of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(size);
+    for (const look of LOOKS) {
+      for (const path of ["lists", `lists?list=${listId}`]) {
+        await page.goto(path);
+        await page.evaluate((l) => localStorage.setItem("gt-style", l), look);
+        await page.reload();
+        await expect(page.locator(path === "lists" ? ".lst-cards" : ".lst-items")).toBeVisible();
+        await expect(page.locator("html")).toHaveAttribute("data-style", look);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth), `${look} ${path} at ${size.width}`).toBeLessThanOrEqual(size.width);
+      }
+    }
+  }
+});
+
+test.describe("phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("Lists is under More, and the targets are big enough to tap", async ({ page }) => {
+    await page.goto("./");
+    const bar = page.getByRole("navigation", { name: "Sections" });
+    await bar.getByRole("button", { name: "More", exact: true }).tap();
+    await page.getByRole("menu", { name: "More sections" }).getByRole("menuitem", { name: "Lists" }).tap();
+    await expect(page.getByRole("heading", { name: "Lists", level: 1 })).toBeVisible();
+    await page.getByRole("link", { name: new RegExp(`^${LIST}`) }).tap();
+    await expect(rows(page)).toHaveCount(4);
+    for (const target of [grip(page, "amber"), rows(page).first().locator(".lst-open")]) expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect(await page.getByRole("combobox", { name: "Add a game" }).evaluate((e) => parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(16);
+  });
+});

@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, GripVertical, Pencil, Trash2, X } from "lucide-react";
 import { useRef, useState } from "react";
@@ -6,7 +6,7 @@ import { pluralize, type GameListDetail, type ListEntry } from "@gt/core";
 import { useRunAction } from "../../lib/actions.ts";
 import { listApi } from "../../lib/lists.ts";
 import { STATUS_HUE, STATUS_LABEL } from "../../lib/nav.ts";
-import { keys, queryOptions } from "../../lib/queries.ts";
+import { queryOptions } from "../../lib/queries.ts";
 import { useDragReorder } from "../../lib/useDragReorder.ts";
 import { useOpenGame } from "../../router.tsx";
 import { GamePicker } from "../achievements/GamePicker.tsx";
@@ -34,7 +34,6 @@ export function OneList({ id }: { id: number }) {
 }
 
 function ListView({ list }: { list: GameListDetail }) {
-  const qc = useQueryClient();
   const navigate = useNavigate();
   const openGame = useOpenGame();
   const { run } = useRunAction();
@@ -45,6 +44,9 @@ function ListView({ list }: { list: GameListDetail }) {
   const [pending, setPending] = useState<number[] | null>(null);
   const moves = useRef(0);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
+  // The switch shows the new setting at once, not after the round trip.
+  const [numbering, setNumbering] = useState<boolean | null>(null);
+  const numbered = numbering ?? list.numbered;
 
   const byId = new Map(list.items.map((i) => [i.game.id, i]));
   const shown = pending ? pending.map((g) => byId.get(g)).filter((i): i is ListEntry => !!i) : list.items;
@@ -68,11 +70,9 @@ function ListView({ list }: { list: GameListDetail }) {
   };
   const { wrap, drag, startDrag, gripKey, dropClass } = useDragReorder<HTMLOListElement>({ items: ".lst-item", ids, onMove: move, rootClass: "ach-dragging" });
 
-  const setNumbered = (numbered: boolean) => {
-    qc.setQueryData<GameListDetail>(keys.list(list.id), (d) => (d ? { ...d, numbered } : d));
-    void run(() => listApi.update(list.id, { numbered }), numbered ? "Numbering on." : "Numbering off.").then((done) => {
-      if (!done) void qc.invalidateQueries({ queryKey: keys.list(list.id) });
-    });
+  const setNumbered = (on: boolean) => {
+    setNumbering(on);
+    void run(() => listApi.update(list.id, { numbered: on }), on ? "Numbering on." : "Numbering off.").then(() => setNumbering(null));
   };
   const rename = (values: { name: string; note: string | null }) => {
     setEditing(false);
@@ -93,7 +93,7 @@ function ListView({ list }: { list: GameListDetail }) {
       <AllLists />
       <PageHead title={list.name} sub={pluralize(list.items.length, "game")}>
         <label className="check">
-          <input type="checkbox" role="switch" checked={list.numbered} onChange={(e) => setNumbered(e.target.checked)} />
+          <input type="checkbox" role="switch" checked={numbered} onChange={(e) => setNumbered(e.target.checked)} />
           Numbered
         </label>
         <Button icon={Pencil} onClick={() => setEditing(true)}>
@@ -111,7 +111,7 @@ function ListView({ list }: { list: GameListDetail }) {
             Search above, or choose Add to list on any game.
           </EmptyState>
         ) : (
-          <ol className={`lst-items${list.numbered ? " numbered" : ""}`} ref={wrap} aria-label={list.name}>
+          <ol className={`lst-items${numbered ? " numbered" : ""}`} ref={wrap} aria-label={list.name}>
             {shown.map((it, i) => (
               <li key={it.game.id} className={`lst-item${drag?.id === it.game.id ? " dragging" : ""}${dropClass(it.game.id)}`}>
                 <button
@@ -126,7 +126,7 @@ function ListView({ list }: { list: GameListDetail }) {
                 >
                   <Icon icon={GripVertical} />
                 </button>
-                {list.numbered ? <span className="lst-num">{i + 1}</span> : null}
+                {numbered ? <span className="lst-num">{i + 1}</span> : null}
                 <button type="button" className="lst-open" data-game-id={it.game.id} onClick={() => openGame(it.game.id)}>
                   <GameArt game={it.game} w={64} />
                   <span className="lst-txt">

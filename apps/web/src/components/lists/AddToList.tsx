@@ -1,5 +1,5 @@
 import { Check, Plus } from "lucide-react";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { pluralize, type GameList } from "@gt/core";
 import { useRunAction } from "../../lib/actions.ts";
 import { listApi } from "../../lib/lists.ts";
@@ -14,17 +14,22 @@ export function AddToListDialog({ game, onClose }: { game: { id: number; title: 
   const lists = useLists();
   const { run } = useRunAction();
   const [name, setName] = useState("");
-  // What a box shows while its change is on the way.
+  // What a box shows while its change is on the way. Changes are sent one after another, so quick ticks all count.
   const [want, setWant] = useState<Record<number, boolean>>({});
+  const latest = useRef<Record<number, number>>({});
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
 
-  const toggle = async (list: GameList, on: boolean) => {
-    if (want[list.id] !== undefined) return;
+  const toggle = (list: GameList, on: boolean) => {
     setWant((w) => ({ ...w, [list.id]: on }));
-    await run(
-      () => (on ? listApi.add(list.id, [game.id]) : listApi.take(list.id, game.id)),
-      on ? `Added ${game.title} to ${list.name}.` : `Removed ${game.title} from ${list.name}.`,
-    );
-    setWant(({ [list.id]: _, ...rest }) => rest);
+    const n = (latest.current[list.id] = (latest.current[list.id] ?? 0) + 1);
+    const send = () => {
+      const p = queue.current.catch(() => {}).then(() => (on ? listApi.add(list.id, [game.id]) : listApi.take(list.id, game.id)));
+      queue.current = p;
+      return p;
+    };
+    void run(send, on ? `Added ${game.title} to ${list.name}.` : `Removed ${game.title} from ${list.name}.`).then(() => {
+      if (latest.current[list.id] === n) setWant(({ [list.id]: _, ...rest }) => rest);
+    });
   };
   const create = async () => {
     const listName = name.trim();
@@ -61,7 +66,7 @@ export function AddToListDialog({ game, onClose }: { game: { id: number; title: 
             {lists.data.map((l) => (
               <li key={l.id}>
                 <label className="check">
-                  <input type="checkbox" checked={want[l.id] ?? l.gameIds.includes(game.id)} onChange={(e) => void toggle(l, e.target.checked)} />
+                  <input type="checkbox" checked={want[l.id] ?? l.gameIds.includes(game.id)} onChange={(e) => toggle(l, e.target.checked)} />
                   <span>{l.name}</span>
                 </label>
                 <span className="lst-sub">{pluralize(l.gameIds.length, "game")}</span>

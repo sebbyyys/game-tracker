@@ -78,7 +78,11 @@ export function useDragReorder<W extends HTMLElement>({ items, ids, onMove, root
         onMove(id, over, "drag");
       }
     };
-    const up = () => end(true);
+    // Where it was let go counts, even if no frame has been drawn since the last move.
+    const up = (ev: PointerEvent) => {
+      over = indexAt(ev.clientX, ev.clientY, over);
+      end(true);
+    };
     const cancel = () => end(false);
     const key = (ev: KeyboardEvent) => {
       if (ev.key === "Escape") end(false);
