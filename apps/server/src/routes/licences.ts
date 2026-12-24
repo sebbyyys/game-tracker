@@ -1,18 +1,26 @@
 import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
 import { bodyLimit } from "hono/body-limit";
-import { MAX_LICENCE_BYTES, MAX_LICENCE_ROWS } from "@gt/core";
+import { isIsoDate, MAX_LICENCE_BYTES, MAX_LICENCE_LIST_APPS, MAX_LICENCE_ROWS } from "@gt/core";
 import { sourceOf, type AppEnv } from "../http/context.ts";
 import { apiError } from "../http/errors.ts";
 import { errorResponses, IsoDate, json, NullableDurationInput } from "../http/schemas.ts";
-import { applyLicenceDates, previewLicenceDates } from "../import/steam-licences.ts";
+import { applyLicenceDates, previewLicenceApps, previewLicenceDates } from "../import/steam-licences.ts";
+import { ValidationError } from "../services/errors.ts";
 
 const TAG = "Import";
 const Skip = z.enum(["demo", "free-weekend"]);
 const Check = z.enum(["ok", "already", "wishlist", "after-added", "after-play"]);
 
+const AppBody = z.object({
+  appId: z.number().int().positive().max(2_147_483_647),
+  date: IsoDate.refine(isIsoDate, "That date doesn't exist."),
+  active: z.boolean().openapi({ description: "False when every licence with this app is inactive." }),
+});
+
 const PreviewBody = z
   .object({
-    text: z.string().min(1).max(MAX_LICENCE_BYTES).openapi({ description: "Text copied from store.steampowered.com/account/licenses. It is read once and not kept." }),
+    text: z.string().min(1).max(MAX_LICENCE_BYTES).optional().openapi({ description: "Text copied from store.steampowered.com/account/licenses, or from the Steam console after `licences_print`. It is read once and not kept." }),
+    apps: z.array(AppBody).min(1).max(MAX_LICENCE_LIST_APPS).optional().openapi({ description: "The console list, already read: apps with their purchase dates. Send this or `text`, not both." }),
     dateOrder: z.enum(["dmy", "mdy"]).optional().openapi({ description: "Only for numeric dates that could be read either way." }),
   })
   .openapi("SteamLicencePreviewBody");
@@ -26,8 +34,10 @@ const PreviewModel = z
       z.object({
         gameId: z.number().int(),
         date: z.string(),
-        name: z.string(),
-        how: z.enum(["exact", "edition", "weak"]),
+        name: z.string().nullable(),
+        appId: z.number().int().optional(),
+        inactive: z.literal(true).optional(),
+        how: z.enum(["exact", "edition", "app", "weak"]),
         others: z.number().int(),
         check: Check,
         selected: z.boolean(),
@@ -38,6 +48,8 @@ const PreviewModel = z
     games: z.array(
       z.object({ id: z.number().int(), title: z.string(), platform: z.string().nullable(), owned: z.boolean(), addedOn: z.string().nullable(), onWishlist: z.boolean(), wishlistDate: z.boolean(), firstPlayedOn: z.string().nullable() }),
     ),
+    notInList: z.number().int().openapi({ description: "Console list only: tracked games with a Steam app that the list doesn't have." }),
+    otherApps: z.number().int().openapi({ description: "Console list only: apps you don't track." }),
   })
   .openapi("SteamLicencePreview");
 
@@ -71,14 +83,16 @@ export function registerLicenceRoutes(app: OpenAPIHono<AppEnv>) {
       method: "post",
       path: "/api/import/steam-licences/preview",
       tags: [TAG],
-      summary: "Preview purchase dates from Steam's licences page",
-      description: "Matches the licences in the pasted text to tracked games and says which \"Got it on\" dates would change. Licences for games you don't track are only listed: such a game is added only if you choose it, through apply. Nothing is written, stored or logged.",
+      summary: "Preview purchase dates from Steam",
+      description: "Matches licences to tracked games and says which \"Got it on\" dates would change: by name for the licences page, by Steam app for the console list (`apps`, or its text). Licences for games you don't track are only listed by name, or counted: such a game is added only if you choose it, through apply. Nothing is written, stored or logged.",
       request: { body: { content: { "application/json": { schema: PreviewBody } }, required: true } },
       responses: { 200: json(PreviewModel), ...errorResponses },
     }),
     async (c) => {
       const b = c.req.valid("json");
-      return c.json(await previewLicenceDates(c.get("deps").db, b.text, b.dateOrder), 200);
+      const { db } = c.get("deps");
+      if ((b.text === undefined) === (b.apps === undefined)) throw new ValidationError("Send the text or the list of apps, one of the two.");
+      return c.json(b.apps ? await previewLicenceApps(db, b.apps) : await previewLicenceDates(db, b.text!, b.dateOrder), 200);
     },
   );
 

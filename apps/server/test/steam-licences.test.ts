@@ -343,3 +343,106 @@ describe("adding games from the list", () => {
     expect(await snapshot()).toEqual(before);
   });
 });
+
+describe("Steam's console licence list", () => {
+  let t: T;
+  const ids: Record<string, number> = {};
+  const add = async (title: string, extra: object = {}) => (ids[title] = (await body(await t.api("/api/games", { method: "POST", json: { title, platform: "PC", ...extra } }))).result.id);
+  const send = (json: object) => t.api("/api/import/steam-licences/preview", { method: "POST", json });
+  const app = (appId: number, date: string, active = true) => ({ appId, date, active });
+  const snapshot = async () => ({ games: await t.db.select().from(games).orderBy(asc(games.id)), log: await t.db.select().from(activity).orderBy(asc(activity.id)) });
+  const byTitle = (p: any) => Object.fromEntries(p.matches.map((m: any) => [p.games.find((g: any) => g.id === m.gameId).title, m]));
+  const APPS = [
+    app(9100010, "2024-01-01"),
+    app(9100020, "2024-02-02"),
+    app(9100030, "2024-03-03"),
+    app(9100040, "2024-04-04"),
+    app(9100050, "2024-05-05", false),
+    app(9100070, "2024-07-07"),
+    app(9100999, "2024-09-09"),
+  ];
+
+  beforeAll(async () => {
+    t = await testApp();
+    await add("Zz Alder", { steamAppId: 9100010, addedOn: "2026-01-01" });
+    // A console game: its Steam app is there for the artwork.
+    await add("Zz Birch", { steamAppId: 9100020, platform: "PS5" });
+    // One app, two copies: the PC one is the pick.
+    await add("Zz Cedar", { steamAppId: 9100030 });
+    await add("Zz Cedar Handheld", { steamAppId: 9100030, platform: "Switch" });
+    // One app, two that can't be told apart.
+    await add("Zz Elm", { steamAppId: 9100040 });
+    await add("Zz Elm Again", { steamAppId: 9100040 });
+    await add("Zz Fir", { steamAppId: 9100050 });
+    await add("Zz Gorse", { steamAppId: 9100060 });
+    await add("Zz Holly", { steamAppId: 9100070, platform: "Steam" });
+    await add("Zz Ivy");
+  });
+  afterAll(async () => t.close());
+
+  it("matches by Steam app, leaves doubtful ones unticked and writes nothing", async () => {
+    const before = await snapshot();
+    const p = await body(await send({ apps: APPS }));
+    expect(await snapshot()).toEqual(before);
+    expect(p).toMatchObject({ needsDateOrder: null, read: 7, ignoredLines: 0, unmatched: [], skipped: [], notInList: 1, otherApps: 1 });
+    const by = byTitle(p);
+    expect(Object.keys(by).sort()).toEqual(["Zz Alder", "Zz Birch", "Zz Cedar", "Zz Elm", "Zz Fir", "Zz Holly"]);
+    expect(by["Zz Alder"]).toEqual({ gameId: ids["Zz Alder"], date: "2024-01-01", name: null, appId: 9100010, how: "app", others: 0, check: "ok", selected: true });
+    expect(by["Zz Birch"]).toMatchObject({ how: "weak", selected: false });
+    expect(by["Zz Cedar"]).toMatchObject({ how: "app", selected: true });
+    expect(by["Zz Elm"]).toMatchObject({ how: "weak", selected: false });
+    expect(by["Zz Fir"]).toMatchObject({ how: "app", inactive: true, check: "ok", selected: false });
+    expect(by["Zz Holly"]).toMatchObject({ how: "app", selected: true });
+  });
+
+  it("takes the active licence when an app is sent twice", async () => {
+    const p = await body(await send({ apps: [app(9100010, "2020-01-01", false), app(9100010, "2022-02-02"), app(9100010, "2023-03-03")] }));
+    expect(p.matches).toMatchObject([{ date: "2022-02-02", selected: true }]);
+    expect(p.matches[0]).not.toHaveProperty("inactive");
+  });
+
+  it("reads the console's text too", async () => {
+    const text = [
+      "License packageID 9000001:",
+      ' - State   : Active (flags 0x200) - Purchased : Thu Oct  2 09:31:10 2025 in "GB", CD Key',
+      " - Apps\t: 9100010, 9100999,  (2 in total)",
+      " - Depots   : 9100012,  (1 in total)",
+    ].join("\n");
+    const p = await body(await send({ text }));
+    expect(p).toMatchObject({ read: 1, notInList: 8, otherApps: 1 });
+    expect(p.matches).toMatchObject([{ gameId: ids["Zz Alder"], date: "2025-10-02", appId: 9100010, how: "app" }]);
+    const none = await send({ text: "License packageID 9000001:\n - Apps\t: (0 in total)" });
+    expect(none.status).toBe(400);
+    expect((await body(none)).error.message).toContain("licences_print");
+  });
+
+  it("takes the text or the apps, never both or neither, and only real values", async () => {
+    for (const json of [
+      { text: "x", apps: APPS },
+      {},
+      { apps: [] },
+      { apps: [app(0, "2024-01-01")] },
+      { apps: [app(9100010, "2024-02-30")] },
+      { apps: [{ appId: 9100010, date: "2024-01-01" }] },
+      { apps: Array.from({ length: 20_001 }, (_, i) => app(i + 1, "2024-01-01")) },
+    ]) {
+      expect((await send(json)).status, JSON.stringify(json).slice(0, 80)).toBe(400);
+    }
+    // The largest list still fits under the size limit.
+    expect((await send({ apps: Array.from({ length: 20_000 }, (_, i) => app(2_000_000_000 + i, "2024-01-01", false)) })).status).toBe(200);
+  });
+
+  it("applies the ticked dates as one change with one Undo", async () => {
+    const before = await snapshot();
+    const p = await body(await send({ apps: APPS }));
+    const items = p.matches.filter((m: any) => m.selected).map((m: any) => ({ gameId: m.gameId, date: m.date }));
+    const r = await body(await t.api("/api/import/steam-licences/apply", { method: "POST", json: { items } }));
+    expect(r.result).toEqual({ updated: 3, unchanged: 0, added: [] });
+    const after = await snapshot();
+    expect(after.games.find((g) => g.id === ids["Zz Alder"])!.addedOn).toBe("2024-01-01");
+    expect(after.log).toHaveLength(before.log.length + 1);
+    expect(JSON.stringify(after.log)).not.toContain("9100010");
+    expect((await t.api(`/api/activity/${r.activityId}/undo`, { method: "POST" })).status).toBe(200);
+    expect((await snapshot()).games.map((g) => [g.id, g.addedOn])).toEqual(before.games.map((g) => [g.id, g.addedOn]));
+  });
+});
