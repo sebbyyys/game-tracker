@@ -19,6 +19,8 @@ type Pick = (typeof PICKS)[number];
 const title = (n: Name | Pick) => `Zz r53 ${n} ${STAMP}`;
 const id = {} as Record<Name | Pick, number>;
 let listId = 0;
+// Enough games of their own for the backlog table to keep only some rows in the page.
+const many: number[] = [];
 
 async function post(request: APIRequestContext, path: string, data: object) {
   const res = await request.post(path, { headers: H, data });
@@ -56,6 +58,7 @@ test.beforeAll(async ({ request }) => {
 test.afterAll(async ({ request }) => {
   for (const l of await lists(request)) if (l.name.includes(String(STAMP))) await request.delete(`api/lists/${l.id}`, { headers: H });
   for (const n of [...NAMES, ...PICKS]) if (id[n]) await request.delete(`api/games/${id[n]}`, { headers: H });
+  if (many.length) await request.post("api/games/bulk-delete", { headers: H, data: { ids: many } });
 });
 
 test.beforeEach(async ({ page }) => {
@@ -125,6 +128,39 @@ test("right-click: the selection from a selected row, one game from any other", 
   await row(page, "gorse").click({ button: "right", position: { x: 80, y: 12 } });
   await expect(menu.getByRole("menuitem", { name: "Add to list…" })).toBeVisible();
   await expect(menu.getByRole("menuitem", { name: /^Add \d+ games/ })).toHaveCount(0);
+});
+
+test("right-click in a long table acts on every selected game, not only the rows in the page", async ({ page, request }) => {
+  const stamp = `r53 many ${STAMP}`;
+  const name = `Zz r53 all ${STAMP}`;
+  for (let i = 1; i <= 60; i++) many.push((await post(request, "api/games", { title: `Zz ${stamp} ${String(i).padStart(2, "0")}`, platform: "PC" })).result.id as number);
+  await post(request, "api/lists", { name });
+  const onList = async () => (await lists(request)).find((l) => l.name === name)!.gameIds;
+
+  await page.goto("backlog");
+  await page.getByRole("searchbox", { name: "Search backlog titles" }).fill(stamp);
+  const rows = page.locator("tbody tr[data-game-id]");
+  await expect(rows.first()).toContainText(stamp);
+  await expect(rows.filter({ hasNotText: stamp })).toHaveCount(0);
+  await page.getByRole("checkbox", { name: "Select all shown rows" }).check();
+  await expect(page.getByRole("region", { name: "Edit selected rows" })).toContainText("60 selected");
+  expect(await rows.count()).toBeLessThan(60); // or this test proves nothing
+
+  const menu = page.getByRole("menu", { name: /^Actions for / });
+  await rows.first().click({ button: "right", position: { x: 80, y: 12 } });
+  await menu.getByRole("menuitem", { name: "Add 60 games to list…" }).click();
+  const dlg = page.getByRole("dialog", { name: "Add to list" });
+  await dlg.getByRole("checkbox", { name }).click();
+  await expect.poll(async () => [...(await onList())].sort()).toEqual([...many].sort());
+  await page.keyboard.press("Escape");
+  await expect(dlg).toBeHidden();
+
+  // Delete takes them all too; a deleted game is hidden from its lists.
+  await page.waitForTimeout(900);
+  await rows.first().click({ button: "right", position: { x: 80, y: 12 } });
+  await menu.getByRole("menuitem", { name: "Delete 60 games…" }).click();
+  await page.getByRole("dialog", { name: "Delete 60 games?" }).getByRole("button", { name: "Delete" }).click();
+  await expect.poll(async () => (await onList()).length).toBe(0);
 });
 
 test("views of a list: covers and details, sorting, filtering and moving", async ({ page, request }) => {

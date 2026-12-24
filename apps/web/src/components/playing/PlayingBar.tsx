@@ -4,6 +4,7 @@ import { pluralize } from "@gt/core";
 import { Dialog } from "../Dialog.tsx";
 import { Icon } from "../ui.tsx";
 import { actions, useRunAction } from "../../lib/actions.ts";
+import { useSelectedGames } from "../../lib/selectedGames.ts";
 import { CompletedIcon, DropIcon, PauseIcon } from "../icons/OwnIcon.tsx";
 import { AddToListButton } from "../lists/AddToList.tsx";
 
@@ -15,6 +16,7 @@ const localToday = () => new Date().toLocaleDateString("sv");
  */
 export function PlayingBar({ games, onClear, onDone }: { games: { id: number; title: string }[]; onClear: () => void; onDone: () => void }) {
   const ids = games.map((g) => g.id);
+  useSelectedGames(ids);
   const { run, busy } = useRunAction();
   const [finishing, setFinishing] = useState(false);
   const [day, setDay] = useState(localToday);

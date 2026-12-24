@@ -9,6 +9,7 @@ import { MenuOpt } from "../Menu.tsx";
 import { Icon } from "../ui.tsx";
 import { actions, useRunAction } from "../../lib/actions.ts";
 import { useSettings } from "../../lib/queries.ts";
+import { useSelectedGames } from "../../lib/selectedGames.ts";
 import type { ViewGame } from "../../lib/types.ts";
 
 /**
@@ -18,6 +19,7 @@ import type { ViewGame } from "../../lib/types.ts";
 export function BulkBar({ selected, onClear, onStart }: { selected: Row[]; onClear: () => void; onStart: (g: ViewGame) => void }) {
   const { run } = useRunAction();
   const ids = selected.map((r) => r.game.id);
+  useSelectedGames(ids);
   const n = `${ids.length} ${ids.length === 1 ? "game" : "games"}`;
   const bulk = (patch: Record<string, unknown>, what: string) => run(() => actions.bulkUpdate(ids, patch), `${what} for ${n}.`);
   const one = selected.length === 1 ? selected[0]!.game : null;

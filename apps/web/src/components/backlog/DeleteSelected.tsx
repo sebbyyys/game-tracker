@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Dialog } from "../Dialog.tsx";
 import { Icon } from "../ui.tsx";
 import { actions, useRunAction } from "../../lib/actions.ts";
+import { useSelectedGames } from "../../lib/selectedGames.ts";
 import { AddToListButton } from "../lists/AddToList.tsx";
 
 const SHOWN = 5;
@@ -67,6 +68,7 @@ export function DeleteSelected({ games, onDone, kind = "game" }: { games: { id: 
 
 /** A small selection bar for tables without bulk edits (Wishlist, Achievements): the count, Clear, Add to list (games) and Delete. */
 export function DeleteBar({ games, onClear, kind = "game", className = "" }: { games: { id: number; title: string }[]; onClear: () => void; kind?: "game" | "achievement"; className?: string }) {
+  useSelectedGames(kind === "game" ? games.map((g) => g.id) : null); // achievement ids are not game ids
   return (
     <div className={`bbar ${className}`.trim()} role="region" aria-label="Selected rows">
       <div className="bbar-head">

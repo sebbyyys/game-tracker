@@ -17,6 +17,7 @@ import {
 } from "../../lib/contextmenu.ts";
 import { getPinned, setPinned } from "../../lib/pin.ts";
 import { keys, queryOptions } from "../../lib/queries.ts";
+import { selectionWith } from "../../lib/selectedGames.ts";
 import { useTimer, useTimerActions } from "../../lib/time.ts";
 import type { Game, GameDetail, Playthrough } from "../../lib/types.ts";
 import { toast } from "../../lib/undo.ts";
@@ -135,7 +136,8 @@ export function ContextMenuHost() {
         // Tables and galleries mark a selected game "is-sel"; Now playing marks it "picked".
         const mark = ["is-sel", "picked"].find((c) => row.classList.contains(c));
         if (mark) {
-          const ids = [...new Set([...document.querySelectorAll<HTMLElement>(`${GAME_SEL}.${mark}`)].map((r) => Number(r.dataset.gameId)))];
+          // A long table has only some of its rows in the page, so the selection bar's list comes first.
+          const ids = selectionWith(id) ?? [...new Set([...document.querySelectorAll<HTMLElement>(`${GAME_SEL}.${mark}`)].map((r) => Number(r.dataset.gameId)))];
           if (ids.length > 1) {
             // Titles are looked up before the menu shows, so "Copy titles" can write to the clipboard straight from its tap.
             const index = await qc.fetchQuery(queryOptions.gameIndex()).catch(() => []);

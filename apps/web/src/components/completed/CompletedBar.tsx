@@ -7,6 +7,7 @@ import { AddToListButton } from "../lists/AddToList.tsx";
 import { MenuOpt } from "../Menu.tsx";
 import { Icon } from "../ui.tsx";
 import { actions, useRunAction } from "../../lib/actions.ts";
+import { useSelectedGames } from "../../lib/selectedGames.ts";
 import type { Completion, ViewGame } from "../../lib/types.ts";
 
 /**
@@ -18,6 +19,7 @@ export function CompletedBar({ rows, onClear }: { rows: { game: ViewGame; comple
   const byGame = new Map(rows.map((r) => [r.game.id, r]));
   const picked = [...byGame.values()];
   const gameIds = picked.map((r) => r.game.id);
+  useSelectedGames(gameIds);
   const completionIds = picked.flatMap((r) => (r.completion ? [r.completion.id] : []));
   const n = pluralize(gameIds.length, "game");
   const score = (v: number | null) =>
