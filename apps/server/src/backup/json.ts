@@ -30,7 +30,7 @@ import {
 import { fromJsonRow, record, resetIdSequences, toJsonRow, type ActivitySource, type JsonRow, type Mutation } from "../activity.ts";
 import type { Db, Tx } from "../db/client.ts";
 import * as schema from "../db/schema.ts";
-import { CUSTOM_NAME } from "../enrich/custom-art.ts";
+import { CUSTOM_NAME, LIST_COVER_NAME } from "../enrich/custom-art.ts";
 import { ArtFocusModel } from "../http/schemas.ts";
 import { ValidationError, describeZodIssue } from "../services/errors.ts";
 import { coerceSettings, getSettings } from "../services/settings.ts";
@@ -170,7 +170,7 @@ export async function exportBackup(db: Db | Tx): Promise<BackupFile> {
     gamePrices: priceRows.map((x) => toJsonRow(x.r)),
     pricePoints: pointRows.map((x) => toJsonRow(x.r)),
     steamWishlistItems: wishItemRows.map(toJsonRow),
-    lists: (await db.select().from(lists).orderBy(asc(lists.id))).map(toJsonRow),
+    lists: (await db.select().from(lists).orderBy(asc(lists.id))).map((r) => toJsonRow({ ...r, coverGameId: r.coverGameId != null && liveIds.has(r.coverGameId) ? r.coverGameId : null })),
     listItems: itemRows.map((x) => toJsonRow(x.r)),
     users: (await db.select().from(schema.users).orderBy(asc(schema.users.id))).map((u) => ({ username: u.username, displayName: u.displayName, isAdmin: u.isAdmin })),
     platforms: (await db.select().from(schema.platforms).orderBy(asc(schema.platforms.id))).map((p) => ({ name: p.name, key: p.nameKey, hasIcon: p.iconPath != null })),
@@ -310,7 +310,9 @@ const listRow = z.object({
   note: text,
   numbered: z.boolean(),
   position: z.number().int(),
-  view: z.enum(LIST_VIEWS).nullable().optional(), // absent in backups made before lists had views and covers
+  view: z.enum(LIST_VIEWS).nullable().optional(), // absent, like the two below, in backups made before lists had views and covers
+  coverGameId: id.nullable().optional(),
+  coverPath: z.string().regex(LIST_COVER_NAME).nullable().optional(),
   ...stamps,
 });
 const listItemRow = z.object({ id, listId: id, gameId: id, position: z.number().int(), note: text });

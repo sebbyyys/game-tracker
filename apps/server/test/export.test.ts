@@ -240,7 +240,7 @@ describe("export everything", () => {
     expect(sheet(files, "run-notes.csv")).toMatchObject([{ Game: "Zz Playing", Run: "Zz second go", Kind: "Note", Text: "Zz note, with a comma" }]);
 
     expect(sheet(files, "lists.csv")).toMatchObject([
-      { List: "Zz List", "List note": "why, though", Numbered: "Yes", Position: "1", Game: "Zz Playing" },
+      { List: "Zz List", "List note": "why, though", Numbered: "Yes", View: "List", Cover: "Automatic", Position: "1", Game: "Zz Playing" },
       { List: "Zz List", Position: "2", Game: AWKWARD },
       { List: "Zz Empty list", Position: "", "Game ID": "", Game: "" },
     ]);

@@ -1,5 +1,6 @@
 import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
 import { ART_KINDS, LIST_VIEWS, STATUSES } from "@gt/core";
+import { listCoverFile, writeListCover } from "../enrich/custom-art.ts";
 import { sourceOf, type AppEnv } from "../http/context.ts";
 import { ArtPrefsModel, IdParam, IsoDate, errorResponses, json, mutation } from "../http/schemas.ts";
 import {
@@ -13,10 +14,13 @@ import {
   removeListGames,
   reorderListGames,
   reorderLists,
+  setListCover,
   setListView,
   updateList,
   updateListEntry,
+  NotFoundError,
 } from "../services/index.ts";
+import { image, readPicture } from "./enrich.ts";
 
 const TAG = "Lists";
 
@@ -46,6 +50,8 @@ const summary = {
   updatedAt: z.string(),
   gameIds: z.array(z.number().int()).openapi({ description: "Every game on the list, in order. Deleted games are left out." }),
   covers: z.array(ListGameModel).openapi({ description: "The first four games." }),
+  coverGame: ListGameModel.nullable().openapi({ description: "The game whose art is the cover, while it is on the list; else null." }),
+  coverPicture: z.string().nullable().openapi({ description: "Your own cover picture (GET /api/lists/{id}/cover?v=<this>), or null. With neither, the cover is the first four games." }),
 };
 const ListModel = z.object(summary).openapi("GameList");
 const ListDetailModel = z.object({ ...summary, items: z.array(z.object({ game: ListGameModel, note: z.string().nullable() })) }).openapi("GameListDetail");
@@ -162,6 +168,62 @@ export function registerListRoutes(app: OpenAPIHono<AppEnv>) {
       responses: { 200: json(ListDetailModel), 400: errorResponses[400], 401: errorResponses[401], 404: errorResponses[404] },
     }),
     async (c) => c.json(await setListView(c.get("deps").db, c.req.valid("param").id, c.req.valid("json").view), 200),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/api/lists/{id}/cover",
+      tags: [TAG],
+      summary: "Your own cover picture of a list",
+      description: "Add ?v=<coverPicture> for a long cache. 404 when the list has none, or its file isn't on this server.",
+      request: { params: IdParam, query: z.object({ v: z.string().optional() }) },
+      responses: { 200: { description: "The image", content: { "image/jpeg": { schema: z.string().openapi({ format: "binary" }) } } }, 401: errorResponses[401], 404: errorResponses[404] },
+    }),
+    async (c) => {
+      const { id } = c.req.valid("param");
+      const { db, env } = c.get("deps");
+      const { coverPicture } = await getList(db, id);
+      const file = await listCoverFile(env.DATA_DIR, id, coverPicture);
+      if (!file) throw new NotFoundError("This list has no picture of yours.");
+      return image(c, file, c.req.valid("query").v === coverPicture);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "put",
+      path: "/api/lists/{id}/cover",
+      tags: [TAG],
+      summary: "Use a game's art as the cover, or the automatic one",
+      description: "`gameId` is a game on the list; null is the automatic cover (the first four games). Undoable.",
+      request: { params: IdParam, ...body(z.object({ gameId: z.number().int().positive().nullable() }).openapi("ListCoverChoice")) },
+      responses: ok,
+    }),
+    async (c) => {
+      const { gameId } = c.req.valid("json");
+      return c.json(await setListCover(c.get("deps").db, c.req.valid("param").id, gameId == null ? null : { gameId }, sourceOf(c.get("auth"))), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/api/lists/{id}/cover",
+      tags: [TAG],
+      summary: "Set your own picture as the cover",
+      description:
+        'Send JSON {"url": "https://..."}, the image as multipart/form-data (field "file") or a raw image/* body: the same limits and checks as your own game art (JPEG, PNG, WebP, AVIF or GIF up to 8 MB, checked by content). Undoable.',
+      request: { params: IdParam },
+      responses: ok,
+    }),
+    async (c) => {
+      const { id } = c.req.valid("param");
+      const { db, env } = c.get("deps");
+      await getList(db, id); // 404 before anything is written
+      const picture = await writeListCover(env.DATA_DIR, id, await readPicture(c));
+      return c.json(await setListCover(db, id, { picture }, sourceOf(c.get("auth"))), 200);
+    },
   );
 
   app.openapi(

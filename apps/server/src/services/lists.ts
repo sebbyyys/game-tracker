@@ -8,6 +8,7 @@ import { changedValues, record, restoreOp, rowKey, toJsonRow, type ActivitySourc
 import type { Db, Tx } from "../db/client.ts";
 import * as schema from "../db/schema.ts";
 import { artPrefsOf, type GameRow } from "../db/mappers.ts";
+import { LIST_COVER_NAME } from "../enrich/custom-art.ts";
 import { ConflictError, NotFoundError, ValidationError } from "./errors.ts";
 
 const { games, completions, lists, listItems } = schema;
@@ -68,6 +69,8 @@ async function visibleItems(db: Db | Tx, listId?: number): Promise<{ item: ItemR
 }
 
 function summaryOf(row: ListRow, entries: { game: GameRow }[], scores: Map<number, number>): GameList {
+  // A chosen game counts only while it is on the list and not deleted; otherwise the cover is automatic again.
+  const chosen = entries.find((e) => e.game.id === row.coverGameId)?.game;
   return {
     id: row.id,
     name: row.name,
@@ -78,6 +81,8 @@ function summaryOf(row: ListRow, entries: { game: GameRow }[], scores: Map<numbe
     updatedAt: row.updatedAt.toISOString(),
     gameIds: entries.map((e) => e.game.id),
     covers: entries.slice(0, 4).map((e) => toListGame(e.game, scores.get(e.game.id) ?? null)),
+    coverGame: chosen ? toListGame(chosen, scores.get(chosen.id) ?? null) : null,
+    coverPicture: row.coverPath && LIST_COVER_NAME.test(row.coverPath) ? row.coverPath : null,
   };
 }
 
@@ -90,7 +95,8 @@ export async function listLists(db: Db): Promise<GameList[]> {
     if (own) own.push(e);
     else byList.set(e.item.listId, [e]);
   }
-  const scores = await bestScores(db, [...byList.values()].flatMap((own) => own.slice(0, 4).map((e) => e.game.id)));
+  const coverIds = rows.flatMap((r) => (r.coverGameId == null ? [] : [r.coverGameId]));
+  const scores = await bestScores(db, [...coverIds, ...[...byList.values()].flatMap((own) => own.slice(0, 4).map((e) => e.game.id))]);
   return rows.map((r) => summaryOf(r, byList.get(r.id) ?? [], scores));
 }
 
@@ -187,6 +193,23 @@ export async function setListView(db: Db, id: number, view: ListViewMode | null)
     const row = await requireList(tx, id, true);
     await tx.update(lists).set({ view: view === "list" ? null : view, updatedAt: row.updatedAt }).where(eq(lists.id, id));
     return detailOf(tx, id);
+  });
+}
+
+/** The cover you chose: the art of a game on the list, a picture of yours (its file name), or null for the mosaic. */
+export async function setListCover(db: Db, id: number, cover: { gameId: number } | { picture: string } | null, source: ActivitySource): Promise<Mutation<GameListDetail>> {
+  return db.transaction(async (tx) => {
+    const gameId = cover && "gameId" in cover ? cover.gameId : null;
+    // Also says so when the game isn't on the list.
+    const row = gameId == null ? await requireList(tx, id, true) : (await requireItem(tx, id, gameId)).list;
+    const changes = changedValues(row, { coverGameId: gameId, coverPath: cover && "picture" in cover ? cover.picture : null });
+    const undo: UndoOp[] = [];
+    if (Object.keys(changes).length > 0) {
+      undo.push(restoreOp("lists", row, changes));
+      await tx.update(lists).set(changes).where(eq(lists.id, id));
+    }
+    const activityId = await record(tx, { action: "list.cover", summary: `Changed the cover of the list ${row.name}`, undo, source });
+    return { result: await detailOf(tx, id), activityId };
   });
 }
 

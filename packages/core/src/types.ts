@@ -205,6 +205,10 @@ export interface GameList {
   gameIds: number[];
   /** The first four of them, for the card. */
   covers: ListGame[];
+  /** The game whose art is the cover, while that game is on the list; else null. */
+  coverGame: ListGame | null;
+  /** Your own cover picture (a file name that changes with the picture), or null. With neither, the cover is the four-game mosaic. */
+  coverPicture: string | null;
 }
 
 export interface ListEntry {

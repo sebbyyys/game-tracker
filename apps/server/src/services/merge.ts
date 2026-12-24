@@ -299,6 +299,11 @@ export async function mergeGames(db: Db, keepId: number, dropId: number, source:
       await tx.delete(listItems).where(eq(listItems.id, d.id));
     }
     if (listsHit.length) await tx.update(lists).set({ updatedAt: new Date() }).where(inArray(lists.id, listsHit));
+    // A list with the dropped game's art as its cover keeps that game, under the one it is now.
+    for (const l of listsHit.length ? await tx.select().from(lists).where(and(inArray(lists.id, listsHit), eq(lists.coverGameId, dropId))) : []) {
+      ops.push(restoreOp("lists", l, { coverGameId: dropId }));
+      await tx.update(lists).set({ coverGameId: keepId }).where(eq(lists.id, l.id));
+    }
 
     // The kept game: fill what it lacks, union tags, take the further-along status.
     const fill: Partial<typeof games.$inferInsert> = {};

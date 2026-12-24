@@ -96,8 +96,31 @@ async function sortedRow(db: Db, dataDir: string, id: number) {
 
 const CustomCoverBody = z.object({ url: z.string().min(1).max(2048) }).openapi("CustomCoverRequest");
 
+/** The picture a request carries: a link to download, an uploaded file or the image itself. One set of limits and checks. */
+export async function readPicture(c: Context): Promise<{ bytes: Uint8Array; ext: CustomExt }> {
+  const ct = (c.req.header("content-type") ?? "").toLowerCase();
+  try {
+    if (ct.includes("application/json")) {
+      const parsed = CustomCoverBody.safeParse(await c.req.json().catch(() => null));
+      if (!parsed.success) throw new CustomArtError("Paste an image link, or choose a file.");
+      return await downloadCustomImage(parsed.data.url);
+    }
+    if (ct.includes("multipart/form-data")) {
+      const file = (await c.req.formData().catch(() => null))?.get("file");
+      if (!(file instanceof File)) throw new CustomArtError("Choose an image file to upload.");
+      if (file.size > 8 * 1024 * 1024) throw new CustomArtError("That image is larger than 8 MB. Use a smaller one.");
+      return checkBytes(new Uint8Array(await file.arrayBuffer()));
+    }
+    if (ct.startsWith("image/")) return checkBytes(new Uint8Array(await c.req.arrayBuffer()));
+    throw new CustomArtError("Send an image link as JSON, or an image file.");
+  } catch (e) {
+    if (e instanceof CustomArtError) throw new ValidationError(e.message);
+    throw e;
+  }
+}
+
 /** An image file as a response; `immutable` when the address names the current art version. */
-async function image(c: Context, f: { file: string; type: string }, immutable: boolean) {
+export async function image(c: Context, f: { file: string; type: string }, immutable: boolean) {
   return c.body(await readFile(f.file), 200, {
     "content-type": f.type,
     "cache-control": immutable ? "private, max-age=31536000, immutable" : "private, no-cache",
@@ -169,25 +192,7 @@ export function registerEnrichRoutes(app: OpenAPIHono<AppEnv>) {
       const { id } = c.req.valid("param");
       const { db, env } = c.get("deps");
       let row = await sortedRow(db, env.DATA_DIR, id);
-      const ct = (c.req.header("content-type") ?? "").toLowerCase();
-      let img: { bytes: Uint8Array; ext: CustomExt };
-      try {
-        if (ct.includes("application/json")) {
-          const parsed = CustomCoverBody.safeParse(await c.req.json().catch(() => null));
-          if (!parsed.success) throw new CustomArtError("Paste an image link, or choose a file.");
-          img = await downloadCustomImage(parsed.data.url);
-        } else if (ct.includes("multipart/form-data")) {
-          const file = (await c.req.formData().catch(() => null))?.get("file");
-          if (!(file instanceof File)) throw new CustomArtError("Choose an image file to upload.");
-          if (file.size > 8 * 1024 * 1024) throw new CustomArtError("That image is larger than 8 MB. Use a smaller one.");
-          img = checkBytes(new Uint8Array(await file.arrayBuffer()));
-        } else if (ct.startsWith("image/")) {
-          img = checkBytes(new Uint8Array(await c.req.arrayBuffer()));
-        } else throw new CustomArtError("Send an image link as JSON, or an image file.");
-      } catch (e) {
-        if (e instanceof CustomArtError) throw new ValidationError(e.message);
-        throw e;
-      }
+      const img = await readPicture(c);
       const size = imageSize(img.bytes);
       const slot: ArtSlot = c.req.valid("query").slot ?? (size ? slotForShape(shapeOf(size.width, size.height)) : "cover");
       const { legacy } = await ownArt(env.DATA_DIR, row);

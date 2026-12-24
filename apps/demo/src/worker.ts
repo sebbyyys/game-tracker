@@ -53,6 +53,8 @@ const NOT_AVAILABLE: [method: RegExp, path: RegExp][] = [
   [/^POST$/, /^\/api\/data\/reset$/],
   // The demo has no sign-in and no disk: the profile can change the names, but not the password or the picture.
   [/^(POST|DELETE)$/, /^\/api\/profile\/(avatar|password|sessions\/.*)$/],
+  // A list can use a game's art; a picture of your own needs a disk.
+  [/^POST$/, /^\/api\/lists\/\d+\/cover$/],
   // Uploaded platform icons need a disk; the built-in icons work as usual.
   [/^(PUT|DELETE)$/, /^\/api\/platforms\/icon$/],
   [/^GET$/, /^\/api\/docs/],
