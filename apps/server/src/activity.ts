@@ -374,6 +374,18 @@ export async function listActivity(db: Db, opts: ActivityFilter = {}, all = fals
   return rows.map((x) => toEntry(x.r, x.by));
 }
 
+/** One CSV cell: quoted when it has to be, and text that looks like a formula is defused. Numbers are never formulas. */
+export function csvCell(v: string | number | null | undefined): string {
+  let s = v == null ? "" : String(v);
+  if (typeof v === "string" && /^[=+\-@\t\r]/.test(s)) s = `'${s}`; // a spreadsheet must not run it as a formula
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+/** RFC 4180 CSV: a header row and CRLF line ends, every cell through csvCell. */
+export function toCsv(head: readonly string[], rows: readonly (string | number | null | undefined)[][]): string {
+  return [head, ...rows].map((r) => r.map(csvCell).join(",")).join("\r\n") + "\r\n";
+}
+
 /** RFC 4180 CSV of activity entries (header row; CRLF; formula-looking cells defused for spreadsheets). */
 export function activityCsv(items: ActivityEntry[], timeZone: string): string {
   const fmt = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
@@ -381,14 +393,8 @@ export function activityCsv(items: ActivityEntry[], timeZone: string): string {
     const p = Object.fromEntries(fmt.formatToParts(new Date(iso)).map((x) => [x.type, x.value]));
     return `${p.year}-${p.month}-${p.day} ${p.hour === "24" ? "00" : p.hour}:${p.minute}:${p.second}`;
   };
-  const cell = (v: string | number | null) => {
-    let s = v == null ? "" : String(v);
-    if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`; // a spreadsheet must not run it as a formula
-    return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-  };
   const head = ["id", "time", "time_utc", "action", "summary", "source", "undone"];
-  const lines = items.map((i) => [i.id, local(i.at), i.at, i.action, i.summary, i.source, i.undoneAt ? local(i.undoneAt) : ""].map(cell).join(","));
-  return [head.join(","), ...lines].join("\r\n") + "\r\n";
+  return toCsv(head, items.map((i) => [i.id, local(i.at), i.at, i.action, i.summary, i.source, i.undoneAt ? local(i.undoneAt) : ""]));
 }
 
 export async function getActivity(db: Db, id: number): Promise<ActivityEntry> {
