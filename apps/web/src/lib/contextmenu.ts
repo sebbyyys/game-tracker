@@ -66,6 +66,7 @@ export function buildGameMenu(g: GameInfo, o: { pinned: number | null; timer?: n
   if (g.status === "playing") {
     out.push(o.pinned === g.id ? item("unpin", "Unpin from top of Now playing", { icon: "pin" }) : item("pin", "Pin to top of Now playing", { icon: "pin" }));
   }
+  out.push(item("lists", "Add to list…", { icon: "lists" }));
   out.push(item("achievements", "Go for achievements…", { icon: "trophy" }));
   if (o.steam && g.steamAppId != null) out.push(item("steam-sync", "Sync from Steam", { icon: "sync" }));
   out.push(sep);

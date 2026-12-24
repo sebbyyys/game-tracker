@@ -1,6 +1,13 @@
 /* Lists: your own lists as cards, one list with its games, and the best-of ranking. Tokens only. */
 .lst-page { display: flex; flex-direction: column; gap: var(--gap); }
 .lst-form { display: flex; flex-direction: column; gap: var(--s-3); }
+.lst-ticks { list-style: none; margin: 0; padding: 0; max-height: min(320px, 40vh); overflow-y: auto; }
+.lst-ticks li { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); min-height: 36px; }
+.lst-ticks .check { flex: 1; min-width: 0; min-height: 36px; }
+.lst-ticks .check span { min-width: 0; overflow-wrap: anywhere; }
+.lst-ticks .lst-sub { flex: none; }
+.lst-new { display: flex; gap: var(--s-2); }
+.lst-new .inp { flex: 1; min-width: 0; }
 
 .lst-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--s-5) var(--gap); }
 .lst-card { display: flex; flex-direction: column; gap: 3px; min-width: 0; color: var(--text); text-decoration: none; border-radius: var(--r-ctl); }
@@ -54,6 +61,7 @@
   .lst-open { gap: var(--s-2); }
   .lst-open .gart.thumb { width: 48px !important; }
   .lst-back { height: var(--hit); }
+  .lst-ticks li, .lst-ticks .check { min-height: var(--hit); }
   .lst-pick .field { flex: 1; width: auto; min-width: 0; }
   .lst-one .gpick { max-width: none; }
   .lst-one .gpick-list li { min-height: var(--hit); }

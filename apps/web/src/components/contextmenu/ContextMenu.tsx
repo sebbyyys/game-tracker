@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { Dialog } from "../Dialog.tsx";
 import { Icon } from "../ui.tsx";
 import { LogTimeDialog } from "../actions/LogTimeDialog.tsx";
+import { AddToListDialog } from "../lists/AddToList.tsx";
 import { MarkCompleteDialog } from "../actions/MarkCompleteDialog.tsx";
 import { MergeDialog } from "../merge/MergeDialog.tsx";
 import { StartPlayingDialog } from "../actions/StartPlayingDialog.tsx";
@@ -20,13 +21,13 @@ import { useTimer, useTimerActions } from "../../lib/time.ts";
 import type { Game, GameDetail, Playthrough } from "../../lib/types.ts";
 import { toast } from "../../lib/undo.ts";
 import { useOpenGame } from "../../router.tsx";
-import { AchievementsIcon, AgainIcon, BacklogIcon, CompletedIcon, DropIcon, PauseIcon, PinIcon, PlayingIcon, StartIcon, TimeIcon, WishlistIcon } from "../icons/OwnIcon.tsx";
+import { AchievementsIcon, AgainIcon, BacklogIcon, CompletedIcon, DropIcon, ListsIcon, PauseIcon, PinIcon, PlayingIcon, StartIcon, TimeIcon, WishlistIcon } from "../icons/OwnIcon.tsx";
 import { useSteamReady, useSteamSyncGame } from "../../lib/steam-sync.ts";
 import "../../styles/contextmenu.css";
 
 const ICONS: Record<string, LucideIcon> = {
   open: PlayingIcon, edit: Pencil, playing: PlayingIcon, start: StartIcon, again: AgainIcon, completed: CompletedIcon, backlog: BacklogIcon, wishlist: WishlistIcon, move: FolderInput, pin: PinIcon, trophy: AchievementsIcon, clock: TimeIcon, timer: TimeIcon, pause: PauseIcon, drop: DropIcon,
-  external: ExternalLink, copy: Copy, merge: Merge, trash: Trash2, flag: Flag, star: Star, lock: Lock, check: Unlock, plus: Plus, add: BookmarkPlus, sync: RefreshCw, note: StickyNote,
+  external: ExternalLink, copy: Copy, merge: Merge, trash: Trash2, flag: Flag, star: Star, lock: Lock, check: Unlock, plus: Plus, lists: ListsIcon, add: BookmarkPlus, sync: RefreshCw, note: StickyNote,
 };
 
 type Source =
@@ -100,6 +101,7 @@ export function ContextMenuHost() {
   const [logging, setLogging] = useState<{ ptId: number; title: string } | null>(null);
   const [completing, setCompleting] = useState<{ game: Game; playthrough: Playthrough | null } | null>(null);
   const [merging, setMerging] = useState<number | null>(null);
+  const [listing, setListing] = useState<{ id: number; title: string } | null>(null);
   const [deleting, setDeleting] = useState<{ ids: number[]; title: string } | null>(null);
   const seq = useRef(0);
   const lastOpen = useRef(0);
@@ -288,6 +290,7 @@ export function ContextMenuHost() {
           case "steam-sync": return void syncFromSteam(g.id);
           case "copy": return void ((await copyText(g.title)) ? toast("Copied the title.") : toast("Couldn't copy. Select the title and copy it by hand.", { tone: "error" }));
           case "merge": return setMerging(g.id);
+          case "lists": return setListing({ id: g.id, title: g.title });
           case "delete": return setDeleting({ ids: [g.id], title: g.title });
         }
         if (id.startsWith("link:")) {
@@ -341,6 +344,7 @@ export function ContextMenuHost() {
       {menu ? <MenuView key={`${menu.x}:${menu.y}:${lastOpen.current}`} menu={menu} onClose={close} onPick={(id) => { const src = menu.src; close(false); void act(id, src); }} /> : null}
       {logging ? <LogTimeDialog playthroughId={logging.ptId} title={logging.title} onClose={() => setLogging(null)} /> : null}
       {merging != null ? <MergeDialog aId={merging} bId={null} onClose={() => setMerging(null)} /> : null}
+      {listing ? <AddToListDialog game={listing} onClose={() => setListing(null)} /> : null}
       {starting ? <StartPlayingDialog game={starting} onClose={() => setStarting(null)} /> : null}
       {completing ? <MarkCompleteDialog game={completing.game} playthrough={completing.playthrough} today={new Date().toLocaleDateString("sv")} onClose={() => setCompleting(null)} /> : null}
       <Dialog
