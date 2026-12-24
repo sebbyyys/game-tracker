@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Dialog } from "../Dialog.tsx";
 import { DurationField } from "../DurationField.tsx";
-import { GamePicker, PickedSummary, type Candidate } from "../gamepicker/index.ts";
+import { GamePicker, PickedSummary, pickerHint, type Candidate } from "../gamepicker/index.ts";
 import { api, type Mutation } from "../../lib/api.ts";
 import { useRunAction } from "../../lib/actions.ts";
 import { useDurationField } from "../../lib/duration-field.ts";
@@ -79,7 +79,7 @@ export function FindMatchesDialog({ item, onClose, onFilled }: { item: LookupIte
             <DurationField label="Main + extras" field={extra} />
             <DurationField label="Completionist (100%)" field={full} />
           </div>
-          <p className="gp-lens-hint">{picked.times ? "These are IGDB's time-to-beat figures. Change any of them if you know better." : "IGDB has no lengths for this game. Enter them if you know them, or leave them empty."}</p>
+          <p className="gp-lens-hint">{pickerHint()?.lengths ?? (picked.times ? "These are IGDB's time-to-beat figures. Change any of them if you know better." : "IGDB has no lengths for this game. Enter them if you know them, or leave them empty.")}</p>
         </div>
       ) : null}
     </Dialog>

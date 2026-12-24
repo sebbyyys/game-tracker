@@ -374,7 +374,8 @@ export class DetailsFiller {
     return g.series == null || g.releaseYear == null || g.releaseDate == null || blank(g.genre) || g.igdbId == null || (g.steamAppId == null && !g.notOnSteam) || g.hltbMainMin == null || g.hltbExtraMin == null || g.hltb100Min == null;
   }
 
-  private async fromIgdb(game: typeof games.$inferSelect, f: Found): Promise<void> {
+  /** `protected`: the public demo answers from its bundled list here instead (apps/demo/src/lookup.ts). */
+  protected async fromIgdb(game: typeof games.$inferSelect, f: Found): Promise<void> {
     const igdb = this.igdb;
     if (!igdb || this.igdbBroken || !this.needsIgdb(game)) return;
     try {
@@ -425,7 +426,7 @@ export class DetailsFiller {
     return (releaseYear == null && releaseDate == null) || (releaseDate != null && releaseDate > today) || (releaseYear != null && releaseYear > year);
   }
 
-  private async fromSteam(game: typeof games.$inferSelect, f: Found): Promise<void> {
+  protected async fromSteam(game: typeof games.$inferSelect, f: Found): Promise<void> {
     const appId = game.steamAppId ?? (game.notOnSteam ? null : (f.steamAppId ?? null));
     if (appId == null) return;
     const stillYear = game.releaseYear == null && f.releaseYear == null;

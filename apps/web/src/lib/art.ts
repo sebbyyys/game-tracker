@@ -23,6 +23,15 @@ let achIconUrlResolver: (a: AchIconRef) => string = (a) => `${BASE}/api/achievem
 /** The same for achievement icons: the demo draws its own. */
 export const setAchIconUrlResolver = (fn: (a: AchIconRef) => string) => void (achIconUrlResolver = fn);
 
+/** A Steam game's picture in search results, fetched by the server. Null: there is none of that kind. */
+export const steamPicUrl = (appId: number, kind: SteamPic) => steamPicUrlResolver(appId, kind);
+
+type SteamPic = "cover" | "header";
+let steamPicUrlResolver: (appId: number, kind: SteamPic) => string | null = (appId, kind) => `${BASE}/api/gameinfo/steam-${kind}/${appId}`;
+
+/** And for those: the demo has a bundled header per game it knows (an <img> skips its in-browser server). */
+export const setSteamPicUrlResolver = (fn: typeof steamPicUrlResolver) => void (steamPicUrlResolver = fn);
+
 /** The Game fields that decide which picture a spot shows. */
 export interface PickableArt {
   id: number;
