@@ -31,6 +31,8 @@ const RestoreCountsModel = z
     gamePrices: z.number().int(),
     pricePoints: z.number().int(),
     runNotes: z.number().int(),
+    lists: z.number().int(),
+    listItems: z.number().int(),
   })
   .openapi("RestoreCounts");
 
@@ -50,6 +52,8 @@ const BackupFileModel = z
     gamePrices: Rows.optional().openapi({ description: "Wishlist prices (absent in older backups)." }),
     pricePoints: Rows.optional().openapi({ description: "Price history (absent in older backups)." }),
     runNotes: Rows.optional().openapi({ description: "Run notes and Area history (absent in older backups)." }),
+    lists: Rows.optional().openapi({ description: "Your own lists (absent in older backups)." }),
+    listItems: Rows.optional().openapi({ description: "The games on them (absent in older backups)." }),
   })
   .openapi("BackupFile", { description: "Full export. Ids are kept; dates are yyyy-mm-dd, timestamps ISO strings." });
 
@@ -63,6 +67,8 @@ const ResetDeletedModel = z
     playthroughs: z.number().int(),
     playSessions: z.number().int(),
     runNotes: z.number().int(),
+    lists: z.number().int(),
+    listItems: z.number().int(),
     suggestions: z.number().int(),
     notifications: z.number().int(),
     gamePrices: z.number().int(),

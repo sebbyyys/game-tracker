@@ -4,7 +4,7 @@
  */
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { normalizeTags, similarTitleKey, tagKey, type ArtKind, type Game } from "@gt/core";
-import { record, restoreOp, toJsonRow, type ActivitySource, type Mutation, type UndoOp } from "../activity.ts";
+import { record, restoreOp, rowKey, toJsonRow, type ActivitySource, type Mutation, type UndoOp } from "../activity.ts";
 import type { Db } from "../db/client.ts";
 import * as schema from "../db/schema.ts";
 import { toGame } from "../db/mappers.ts";
@@ -15,7 +15,7 @@ import { ConflictError, ValidationError } from "./errors.ts";
 import { requireGameRow } from "./games.ts";
 import { getSettings } from "./settings.ts";
 
-const { games, playthroughs, playSessions, completions, achievements, lookupItems, gamePrices, pricePoints, timeLinks, timeChoices } = schema;
+const { games, playthroughs, playSessions, completions, achievements, lookupItems, gamePrices, pricePoints, timeLinks, timeChoices, lists, listItems } = schema;
 
 /** What a game has that a merge would move. */
 export interface MergeInfo {
@@ -279,6 +279,27 @@ export async function mergeGames(db: Db, keepId: number, dropId: number, source:
       moved.achievementsMerged++;
     }
 
+    // Lists: the entry moves to the kept game; a list holding both keeps the kept game's (with the other's note if it has none).
+    const entries = await tx.select().from(listItems).where(inArray(listItems.gameId, [keepId, dropId])).orderBy(asc(listItems.id));
+    const keptOn = new Map(entries.filter((e) => e.gameId === keepId).map((e) => [e.listId, e]));
+    const listsHit: number[] = [];
+    for (const d of entries.filter((e) => e.gameId === dropId)) {
+      listsHit.push(d.listId);
+      const k = keptOn.get(d.listId);
+      if (!k) {
+        ops.push(restoreOp("listItems", d, { gameId: dropId }));
+        await tx.update(listItems).set({ gameId: keepId }).where(eq(listItems.id, d.id));
+        continue;
+      }
+      if (!k.note && d.note) {
+        ops.push(restoreOp("listItems", k, { note: k.note }));
+        await tx.update(listItems).set({ note: d.note }).where(eq(listItems.id, k.id));
+      }
+      ops.push({ op: "insert", table: "listItems", row: toJsonRow(d) });
+      await tx.delete(listItems).where(eq(listItems.id, d.id));
+    }
+    if (listsHit.length) await tx.update(lists).set({ updatedAt: new Date() }).where(inArray(lists.id, listsHit));
+
     // The kept game: fill what it lacks, union tags, take the further-along status.
     const fill: Partial<typeof games.$inferInsert> = {};
     const put = (k: keyof GameRow, v: unknown) => ((fill as Record<string, unknown>)[k] = v);
@@ -334,6 +355,8 @@ export async function mergeGames(db: Db, keepId: number, dropId: number, source:
       summary: `Merged ${drop.title} into ${keep.title}${inBrackets(wishlistedSince(keep, fill))}`,
       undo: ops,
       source,
+      // A list deleted afterwards takes its entries: the merge can't be undone until that is.
+      parents: listsHit.map((id) => rowKey("lists", id)),
     });
     const [row] = await tx.select().from(games).where(eq(games.id, keepId));
     return { result: { game: toGame(row!), droppedTitle: drop.title, moved }, activityId };

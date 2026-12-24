@@ -1,6 +1,11 @@
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { listActivity, undo } from "../src/activity.ts";
+import { exportBackup, parseBackup, restoreBackup, sectionCounts, type BackupFile } from "../src/backup/json.ts";
+import { verifyBackupFile } from "../src/backup/verify.ts";
 import type { Db, DbHandle } from "../src/db/client.ts";
 import * as schema from "../src/db/schema.ts";
 import {
@@ -15,9 +20,12 @@ import {
   deleteList,
   getList,
   listLists,
+  mergeGames,
   removeListGame,
   reorderListGames,
   reorderLists,
+  resetAllData,
+  resetCounts,
   updateList,
   updateListEntry,
 } from "../src/services/index.ts";
@@ -179,6 +187,98 @@ describe("your own lists", () => {
     const [list] = await listLists(db);
     expect(list!.gameIds).toHaveLength(5);
     expect(list!.covers.map((g) => [g.title, g.score])).toEqual([["Zz A", 8], ["Zz B", null], ["Zz C", null], ["Zz D", null]]);
+  });
+});
+
+describe("lists and the rest of the app", () => {
+  it("keeps one entry when two merged games are both on a list, and moves the others", async () => {
+    const [keep, drop, other] = [await game("Zz Keep"), await game("Zz Drop"), await game("Zz Other")];
+    const both = (await createList(db, { name: "Zz Both", gameIds: [drop.id, other.id, keep.id] }, "ui")).result.id;
+    const only = (await createList(db, { name: "Zz Only", gameIds: [other.id, drop.id] }, "ui")).result.id;
+    await updateListEntry(db, both, drop.id, { note: "from the copy" }, "ui");
+
+    const merged = await mergeGames(db, keep.id, drop.id, "ui");
+    expect(await titles(both)).toEqual(["Zz Other", "Zz Keep"]);
+    expect((await getList(db, both)).items[1]!.note).toBe("from the copy");
+    expect(await titles(only)).toEqual(["Zz Other", "Zz Keep"]);
+    expect(await db.select().from(schema.listItems)).toHaveLength(4);
+
+    await undo(db, merged.activityId, "ui");
+    expect(await titles(both)).toEqual(["Zz Drop", "Zz Other", "Zz Keep"]);
+    expect((await getList(db, both)).items.map((i) => i.note)).toEqual(["from the copy", null, null]);
+    expect(await titles(only)).toEqual(["Zz Other", "Zz Drop"]);
+  });
+
+  it("won't undo a merge once one of its lists has been deleted", async () => {
+    const [keep, drop] = [await game("Zz Keep"), await game("Zz Drop")];
+    const id = (await createList(db, { name: "Zz L", gameIds: [keep.id, drop.id] }, "ui")).result.id;
+    const merged = await mergeGames(db, keep.id, drop.id, "ui");
+    const del = await deleteList(db, id, "ui");
+    await expect(undo(db, merged.activityId, "ui")).rejects.toThrow(ConflictError);
+    await undo(db, del.activityId, "ui");
+    await undo(db, merged.activityId, "ui");
+    expect(await titles(id)).toEqual(["Zz Keep", "Zz Drop"]);
+  });
+
+  async function twoLists() {
+    const [a, b, gone] = [await game("Zz A"), await game("Zz B"), await game("Zz Gone")];
+    const one = (await createList(db, { name: "Zz One", note: "n", numbered: true, gameIds: [b.id, gone.id, a.id] }, "ui")).result;
+    await createList(db, { name: "Zz Two" }, "ui");
+    await deleteGame(db, gone.id, "ui");
+    return { a, b, one };
+  }
+
+  it("travels with a backup, without the entries of deleted games", async () => {
+    const { a, b, one } = await twoLists();
+    const file = JSON.parse(JSON.stringify(await exportBackup(db))) as BackupFile;
+    expect([file.lists.length, file.listItems.length]).toEqual([2, 2]);
+    await deleteList(db, one.id, "ui");
+    const restored = await restoreBackup(db, file, "ui");
+    expect(restored.result).toMatchObject({ lists: 2, listItems: 2 });
+    expect((await listLists(db)).map((l) => [l.name, l.numbered, l.gameIds])).toEqual([
+      ["Zz One", true, [b.id, a.id]],
+      ["Zz Two", false, []],
+    ]);
+    // New rows get ids past the restored ones.
+    const next = (await createList(db, { name: "Zz Three", gameIds: [a.id] }, "ui")).result;
+    expect(next.gameIds).toEqual([a.id]);
+
+    const dir = await mkdtemp(join(tmpdir(), "gt-lists-"));
+    try {
+      const path = join(dir, "backup.json");
+      await writeFile(path, JSON.stringify(file));
+      expect((await verifyBackupFile(db, path, { expected: sectionCounts(file) })).status).toBe("passed");
+      const off = await verifyBackupFile(db, path, { expected: { ...sectionCounts(file), listItems: 9 } });
+      expect(off).toMatchObject({ status: "failed" });
+      expect(off.detail).toContain("list entries");
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("restores a backup made before lists existed, with none", async () => {
+    await twoLists();
+    const { lists: _l, listItems: _i, ...old } = JSON.parse(JSON.stringify(await exportBackup(db))) as BackupFile;
+    const restored = await restoreBackup(db, old, "ui");
+    expect(restored.result).toMatchObject({ games: 2, lists: 0, listItems: 0 });
+    expect(await listLists(db)).toEqual([]);
+  });
+
+  it("rejects a backup whose entries point nowhere or repeat", async () => {
+    await twoLists();
+    const file = JSON.parse(JSON.stringify(await exportBackup(db))) as BackupFile;
+    const first = file.listItems[0]!;
+    expect(() => parseBackup({ ...file, listItems: [{ ...first, listId: 999 }] })).toThrow("list 999");
+    expect(() => parseBackup({ ...file, listItems: [{ ...first, gameId: 999 }] })).toThrow("game 999");
+    expect(() => parseBackup({ ...file, listItems: [first, { ...first, id: 999 }] })).toThrow("twice");
+  });
+
+  it("is cleared by Start fresh", async () => {
+    await twoLists();
+    expect(await resetCounts(db)).toMatchObject({ lists: 2, listItems: 3 });
+    await resetAllData(db, "ui");
+    expect(await listLists(db)).toEqual([]);
+    expect(await db.select().from(schema.listItems)).toEqual([]);
   });
 });
 
