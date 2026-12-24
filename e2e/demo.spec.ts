@@ -348,9 +348,12 @@ test("after dismissing the notice, a Demo pill brings it back with Reset demo", 
 
 type Added = { id: number; title: string; developers: string[] | null; genres: string[] | null; releaseDate: string | null; hltbMainMin: number | null; artVersion: number };
 const gamesNamed = async (page: Page, title: string) => (await api<Added[]>(page, "/api/games")).body.filter((g) => g.title === title);
+/** The page is up well before the in-browser server has started (10 seconds or more on a slow computer); it answers once it has. */
+const started = (page: Page) => api(page, "/api/games");
 const addDialog = async (page: Page) => {
   await page.goto("backlog?add=1");
   await ready(page);
+  await started(page);
   return page.getByRole("dialog", { name: "Add game" });
 };
 /** The picture in `inside` for a listed game has loaded from the site's own files. */
@@ -439,6 +442,7 @@ test("on a phone the titles to try fit, and picking one adds a filled-in game", 
   await page.goto("backlog?add=1");
   const dlg = page.getByRole("dialog", { name: "Add game" });
   await expect(dlg).toBeVisible({ timeout: 60_000 });
+  await started(page);
   const tries = dlg.getByRole("group", { name: "Titles to try" });
   for (const b of await tries.getByRole("button").all()) await expect(b).toBeInViewport({ ratio: 1 });
   await tries.getByRole("button", { name: "A Short Hike" }).click();
