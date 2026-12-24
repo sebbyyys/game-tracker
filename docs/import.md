@@ -37,7 +37,7 @@ Near-duplicates (for example "God of War Ragnarok" vs "God of War: Ragnarök") a
 The key stays on the server: the browser never sees it, and it's only sent to `api.steampowered.com`.
 
 ### Purchase dates from Steam
-Sets **Got it on** for the games you track to the day you got them on Steam. No API key is needed. Settings → Steam → **Paste purchase dates** offers two sources:
+Sets **Got it on** for the games you track to the day you got them on Steam. No API key is needed. Settings → Steam → **Get purchase dates** offers two sources:
 
 - **From the Steam app** (the default) reads Steam's own list of your licences. It names games by Steam app number, so they match exactly.
 - **From the licences page** reads the names on the store's page. It is the one that can add games you don't track.

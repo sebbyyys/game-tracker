@@ -34,7 +34,7 @@ async function setUp(page: Page) {
 
 async function preview(page: Page, text: string) {
   await page.goto("settings#steam");
-  await page.locator("#steam").getByRole("button", { name: "Paste purchase dates" }).click();
+  await page.locator("#steam").getByRole("button", { name: "Get purchase dates" }).click();
   const dlg = page.getByRole("dialog", { name: "Purchase dates from Steam" });
   await dlg.getByRole("button", { name: "From the licences page" }).click();
   await dlg.getByLabel("The copied page").fill(text);

@@ -504,7 +504,7 @@ export function SteamPurchaseDates() {
   return (
     <div className="sd-row">
       <SRow title="Purchase dates from Steam" help={'Set "Got it on" for the games you track to the day you got them on Steam. A game you don\'t track is added only if you choose it.'}>
-        <button type="button" className="btn" onClick={() => { setRun((n) => n + 1); setOpen(true); }}>Paste purchase dates</button>
+        <button type="button" className="btn" onClick={() => { setRun((n) => n + 1); setOpen(true); }}>Get purchase dates</button>
       </SRow>
       <PurchaseDialog key={run} open={open} onClose={() => setOpen(false)} />
     </div>

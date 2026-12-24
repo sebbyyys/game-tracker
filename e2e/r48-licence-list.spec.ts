@@ -50,7 +50,7 @@ async function setUp(page: Page) {
 const file = (text: string) => ({ name: "console_log.txt", mimeType: "text/plain", buffer: Buffer.from(text) });
 async function openDialog(page: Page) {
   await page.goto("settings#steam");
-  await page.locator("#steam").getByRole("button", { name: "Paste purchase dates" }).click();
+  await page.locator("#steam").getByRole("button", { name: "Get purchase dates" }).click();
   const dlg = page.getByRole("dialog", { name: "Purchase dates from Steam" });
   await expect(dlg.getByRole("button", { name: "From the Steam app" })).toHaveAttribute("aria-pressed", "true");
   return dlg;
