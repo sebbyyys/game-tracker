@@ -83,7 +83,7 @@ function Item({ game, date, on, check, onToggle, licence, weak, inactive }: { ga
         <span className="sd-flags">
           {WARN[check] ? <span className={`sd-flag${already ? "" : " warn"}`}>{WARN[check]}</span> : null}
           {weak && !already ? <span className="sd-flag warn">Check the match</span> : null}
-          {inactive && !already ? <span className="sd-flag warn">No longer active on Steam</span> : null}
+          {inactive && !already ? <span className="sd-flag warn">Inactive licence</span> : null}
         </span>
       </span>
     </label>
@@ -367,6 +367,9 @@ function PurchaseDialog({ open, onClose }: { open: boolean; onClose: () => void 
           </p>
           {review.list?.cutOff ? <p className="sd-cut" role="alert">The start of the list is missing: Steam's window keeps only the last lines. Choose the log file to get them all.</p> : null}
           {error}
+          {matches.some((m) => m.inactive && m.check !== "already") ? (
+            <p className="sd-note sd-inactive">Steam lists this licence as inactive, for example after a refund or when a free weekend ended. The date may not be when you got the game, so it isn't ticked.</p>
+          ) : null}
           {matches.length ? (
             <ul className="sd-list" aria-label="Matched games">
               {matches.map((m) => (
