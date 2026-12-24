@@ -95,6 +95,8 @@ export interface PlaySession {
   minutes: number;
   note: string | null;
   source: PlaySource;
+  /** Minutes per local hour of that day; left out when the time of day isn't known. */
+  hours?: Record<string, number>;
 }
 
 export interface GameDetail {

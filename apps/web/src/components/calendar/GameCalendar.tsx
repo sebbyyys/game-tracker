@@ -1,4 +1,4 @@
-import { buildCalendar, SOURCE_LABEL, formatDuration, levelFor, playStats, type PlayCalendarRow, type PlayDayGame } from "@gt/core";
+import { buildCalendar, SOURCE_LABEL, formatDuration, levelFor, playedWhen, playStats, type PlayCalendarRow, type PlayDayGame } from "@gt/core";
 import { ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useRunAction } from "../../lib/actions.ts";
@@ -24,7 +24,7 @@ export function GameCalendar({ d }: { d: DrawerData }) {
       d.detail.playthroughs.flatMap((p) =>
         p.sessions.map((s) => ({
           id: s.id, playthroughId: p.id, gameId: d.game.id, title: d.game.title, platform: d.game.platform ?? null, status: d.game.status,
-          artVersion: d.game.artVersion, artKinds: d.game.artKinds, artPrefs: d.game.artPrefs, playedOn: s.playedOn, minutes: s.minutes, source: s.source, note: s.note,
+          artVersion: d.game.artVersion, artKinds: d.game.artKinds, artPrefs: d.game.artPrefs, playedOn: s.playedOn, minutes: s.minutes, source: s.source, note: s.note, hours: s.hours,
         })),
       ),
     [d.detail, d.game],
@@ -176,7 +176,7 @@ export function GameCalendar({ d }: { d: DrawerData }) {
                     <li key={e.id}>
                       <span className={`src-tag ${e.source}`}>{SOURCE_LABEL[e.source]}</span>
                       <span className="num">{shortDur(e.minutes)}</span>
-                      <span className="note" title={e.note ?? undefined}>{e.source === "manual" ? (e.note ?? "") : ""}</span>
+                      <span className="note" title={(e.source === "manual" ? e.note : playedWhen([e])) ?? undefined}>{e.source === "manual" ? (e.note ?? "") : playedWhen([e])}</span>
                       <span className="dw-sess-act">
                         {e.source === "manual" ? (
                           <button type="button" className="ibtn2" aria-label={`Edit the ${formatDuration(e.minutes)} session on ${dayLong(sel)}`} onClick={() => setDialog({ edit: { id: e.id, minutes: e.minutes, playedOn: sel, playthroughId: e.playthroughId } })}>

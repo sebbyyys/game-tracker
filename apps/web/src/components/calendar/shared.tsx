@@ -1,4 +1,4 @@
-import { formatDuration, seriesSlots, type PlayDay, type PlayDayGame } from "@gt/core";
+import { formatDuration, playedWhen, seriesSlots, type PlayDay, type PlayDayGame } from "@gt/core";
 import { useState } from "react";
 import { Plus } from "lucide-react";
 import { usePlaying } from "../../lib/queries.ts";
@@ -61,6 +61,7 @@ export function LogTimeButton({ date, extra = [], variant, label = "Log time" }:
 export function DayGameRow({ g, date }: { g: PlayDayGame; date: string }) {
   const drawer = useGameDrawer();
   const [logging, setLogging] = useState(false);
+  const when = playedWhen(g.entries);
   return (
     <li className="cal-game">
       <button type="button" className="cal-game-art" aria-label={`Open ${g.title}`} onClick={() => drawer.open(g.gameId)} tabIndex={-1}>
@@ -78,6 +79,7 @@ export function DayGameRow({ g, date }: { g: PlayDayGame; date: string }) {
           {g.steamMin > 0 ? <span className="src-tag steam">Steam {shortDur(g.steamMin)}</span> : null}
           {g.otherMin > 0 ? <span className="src-tag tracked">Tracked {shortDur(g.otherMin)}</span> : null}
           {g.manualMin > 0 ? <span className="src-tag manual">Logged {shortDur(g.manualMin)}</span> : null}
+          {when ? <span><span className="sr-only">Time of day: </span>{when}</span> : null}
         </div>
       </div>
       <div className="cal-game-time">

@@ -20,14 +20,18 @@ const STEPS = [30, 60, 120, 180, 240, 360, 480, 600, 900, 1200, 1800, 2400, 3600
  * Vertical bars of minutes played (one per day or week): thin marks with 4px rounded tops, recessive grid,
  * one axis in hours. Labelled on the maximum and the current bar. Fills its parent (give it a height).
  */
-export function DayBars({ bars, ariaLabel, className = "", hue = "done", animate }: { bars: TimeBar[]; ariaLabel: string; className?: string; hue?: "done" | "play"; animate?: boolean }) {
+export function DayBars({ bars, ariaLabel, className = "", hue = "done", animate, labelEvery }: { bars: TimeBar[]; ariaLabel: string; className?: string; hue?: "done" | "play"; animate?: boolean; /** Label every nth bar from the first, instead of as many as fit counting back from the last. */ labelEvery?: number }) {
   const [ref, { width, height }] = useSize<HTMLDivElement>();
   const { tip, bind } = useTooltip();
   const W = Math.max(240, width);
   const H = Math.max(160, height || 172);
-  const padL = 34, padB = 22, padT = 18;
+  const padB = 22, padT = 18;
   const max = Math.max(...bars.map((b) => b.minutes), 0);
+  // Hours of the day often tie: their chart writes the figure once, so two don't run into each other.
+  const peak = labelEvery ? bars.findIndex((b) => b.minutes === max) : -1;
   const top = STEPS.find((s) => s >= max) ?? Math.ceil(max / 600) * 600;
+  // Room for "1h 30m" on the axis; "3h" and "30m" need less.
+  const padL = fmt(top / 2).length > 4 ? 48 : 34;
   const bw = (W - padL) / bars.length;
   const barW = Math.min(16, bw * 0.5);
   const y = (v: number) => H - padB - (v / top) * (H - padB - padT);
@@ -47,18 +51,21 @@ export function DayBars({ bars, ariaLabel, className = "", hue = "done", animate
             const cx = padL + bw * i + bw / 2;
             const h = H - padB - y(b.minutes);
             const bx = cx - barW / 2;
-            const r = Math.min(4, h);
-            const showLabel = (bars.length - 1 - i) % every === 0;
+            const r = Math.min(4, h, barW / 2);
+            const showLabel = labelEvery ? i % labelEvery === 0 : (bars.length - 1 - i) % every === 0;
             return (
               <g key={i}>
                 <rect className="hit" x={padL + bw * i} y={padT} width={bw} height={H - padB - padT} tabIndex={0} role="img" aria-label={`${b.fullLabel}: ${fmt(b.minutes)}`} {...bind(b.tip)} />
                 {b.minutes > 0 ? (
                   <path className={`bar${b.current ? " cur" : ""}${animate ? " in" : ""}`} style={{ ["--i" as string]: i }} pointerEvents="none" d={`M${bx},${H - padB} v${-(h - r)} q0,${-r} ${r},${-r} h${barW - 2 * r} q${r},0 ${r},${r} v${h - r} z`} />
                 ) : null}
-                {b.minutes > 0 && (b.minutes === max || b.current) ? (
-                  <text className="vl" x={cx} y={y(b.minutes) - 6} textAnchor="middle">{fmt(b.minutes)}</text>
+                {b.minutes > 0 && (b.minutes === max ? peak < 0 || i === peak : b.current) ? (
+                  <text className="vl" x={Math.min(cx, W - fmt(b.minutes).length * 3.8)} y={y(b.minutes) - 6} textAnchor="middle">{fmt(b.minutes)}</text>
                 ) : null}
-                {showLabel ? <text className={`ax${b.current ? " cur" : ""}`} x={cx} y={H - 5} textAnchor="middle">{b.label}</text> : null}
+                {showLabel ? (
+                  // Evenly spaced labels start at the axis, clear of its "0".
+                  <text className={`ax${b.current ? " cur" : ""}`} x={labelEvery && i === 0 ? padL : cx} y={H - 5} textAnchor={labelEvery && i === 0 ? "start" : "middle"}>{b.label}</text>
+                ) : null}
               </g>
             );
           })}
