@@ -89,7 +89,8 @@ export const queryOptions = {
   /** Titles rarely change, and a mutation that renames or adds a game invalidates it, so it can stay fresh for minutes. */
   gameIndex: () => ({ queryKey: keys.gameIndex, queryFn: () => api<GameIndexItem[]>("/api/games/index"), staleTime: 5 * 60_000 }),
   lists: () => ({ queryKey: keys.lists, queryFn: () => api<GameList[]>("/api/lists") }),
-  list: (id: number) => ({ queryKey: keys.list(id), queryFn: () => api<GameListDetail>(`/api/lists/${id}`) }),
+  /** A list that is gone stays gone, so no retries for that. */
+  list: (id: number) => ({ queryKey: keys.list(id), queryFn: () => api<GameListDetail>(`/api/lists/${id}`), retry: (n: number, e: unknown) => ![401, 404].includes((e as { status?: number }).status ?? 0) && n < 2 }),
   /** `year` and `genre` are "" for all years and any genre. */
   bestOf: (year: string, genre: string) => ({ queryKey: keys.bestOf(year, genre), queryFn: () => api<BestOf>("/api/lists/best", { query: { year: year || undefined, genre: genre || undefined } }) }),
   settings: () => ({ queryKey: keys.settings, queryFn: () => api<SettingsWithEffective>("/api/settings") }),

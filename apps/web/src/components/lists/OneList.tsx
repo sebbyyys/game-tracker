@@ -24,11 +24,23 @@ const AllLists = () => (
 
 export function OneList({ id }: { id: number }) {
   const list = useQuery(queryOptions.list(id));
-  if (list.data) return <ListView key={id} list={list.data} />;
+  // Undoing the change that made a list leaves this page on a list that no longer exists, with the old copy still cached.
+  const gone = (list.error as { status?: number } | null)?.status === 404;
+  if (list.data && !gone) return <ListView key={id} list={list.data} />;
   return (
     <>
       <AllLists />
-      <Panel>{list.isError ? <ErrorState error={list.error} retry={() => void list.refetch()} /> : <Skeleton rows={6} height={44} />}</Panel>
+      <Panel>
+        {gone ? (
+          <EmptyState icon={ListsIcon} title="This list is gone">
+            It was deleted, or the link is old. Your other lists are under All lists.
+          </EmptyState>
+        ) : list.isError ? (
+          <ErrorState error={list.error} retry={() => void list.refetch()} />
+        ) : (
+          <Skeleton rows={6} height={44} />
+        )}
+      </Panel>
     </>
   );
 }

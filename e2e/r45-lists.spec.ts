@@ -194,6 +194,15 @@ test("best of: by year and genre, saved as a list, then deleted and brought back
   await toast(page, "Deleted the list").getByRole("button", { name: "Undo" }).click();
   await expect(card).toBeVisible();
   await expect(card).toContainText("2 games");
+
+  // Undoing the change that made a list, while looking at it, says so instead of showing the old copy.
+  await page.getByRole("button", { name: "New list" }).click();
+  const make = page.getByRole("dialog", { name: "New list" });
+  await make.getByLabel("Name").fill(`Zz e2e undone ${STAMP}`);
+  await make.getByRole("button", { name: "Make list" }).click();
+  await expect(page.getByRole("heading", { name: `Zz e2e undone ${STAMP}`, level: 1 })).toBeVisible();
+  await toast(page, "Made the list").getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByText("This list is gone")).toBeVisible();
 });
 
 test("Lists fits every look on desktop and phone", async ({ page }) => {
