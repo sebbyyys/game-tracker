@@ -54,7 +54,8 @@ function useListView(list: GameListDetail) {
     setPicked(v);
     queue.current = queue.current
       .then(() => listApi.view(list.id, v))
-      .then((saved) => qc.setQueryData(keys.list(list.id), saved))
+      // Only the view: the rest of this answer may be older than what a change since has brought.
+      .then((saved) => qc.setQueryData<GameListDetail>(keys.list(list.id), (old) => old && { ...old, view: saved.view }))
       .catch((e: Error) => void toast(e.message, { tone: "error" }));
   };
   return [view, setView, useDeferredValue(view)] as const;
