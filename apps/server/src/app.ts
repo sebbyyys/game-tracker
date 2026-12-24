@@ -29,6 +29,7 @@ import { registerStatsRoutes } from "./routes/stats.ts";
 import { registerTagRoutes } from "./routes/tags.ts";
 import { registerInsightRoutes } from "./routes/insights.ts";
 import { registerLicenceRoutes } from "./routes/licences.ts";
+import { registerListRoutes } from "./routes/lists.ts";
 import { registerProfileRoutes } from "./routes/profile.ts";
 import { registerPlatformRoutes } from "./routes/platforms.ts";
 import { registerPlayniteRoutes } from "./routes/playnite.ts";
@@ -108,6 +109,7 @@ export function createApp(given: AppDeps) {
   registerGamesRoutes(api);
   registerRelatedRoutes(api);
   registerTagRoutes(api);
+  registerListRoutes(api);
   registerStatsRoutes(api);
   registerInsightRoutes(api);
   registerCalendarRoutes(api);

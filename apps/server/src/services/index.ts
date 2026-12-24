@@ -9,5 +9,6 @@ export * from "./data.ts";
 export * from "./tags.ts";
 export * from "./merge.ts";
 export * from "./data-check.ts";
+export * from "./lists.ts";
 export { undo, listActivity, getActivity, type ActivityEntry, type Mutation, type UndoResult, type ActivitySource } from "../activity.ts";
 export type * from "../db/mappers.ts";

@@ -1,0 +1,273 @@
+import { eq } from "drizzle-orm";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { listActivity, undo } from "../src/activity.ts";
+import type { Db, DbHandle } from "../src/db/client.ts";
+import * as schema from "../src/db/schema.ts";
+import {
+  ConflictError,
+  NotFoundError,
+  ValidationError,
+  addListGames,
+  bestOf,
+  createGame,
+  createList,
+  deleteGame,
+  deleteList,
+  getList,
+  listLists,
+  removeListGame,
+  reorderListGames,
+  reorderLists,
+  updateList,
+  updateListEntry,
+} from "../src/services/index.ts";
+import { testApp } from "./app-helpers.ts";
+import { testDb } from "./helpers.ts";
+
+let h: DbHandle;
+let db: Db;
+
+beforeEach(async () => {
+  h = await testDb();
+  db = h.db;
+});
+afterEach(async () => {
+  await h.close();
+});
+
+/** `genres` is what the details lookup stores, so it goes straight into the table. */
+async function game(title: string, extra: { genre?: string; genres?: string[] } = {}) {
+  const g = (await createGame(db, { title, genre: extra.genre }, "ui")).result;
+  if (extra.genres) await db.update(schema.games).set({ genres: extra.genres }).where(eq(schema.games.id, g.id));
+  return g;
+}
+
+/** A finished run, straight into the table so dates and scores are exact. */
+const finished = (gameId: number, completedOn: string, score: number | null) =>
+  db.insert(schema.completions).values({ gameId, completedOn, score, playedMin: 60 });
+
+const titles = async (listId: number) => (await getList(db, listId)).items.map((i) => i.game.title);
+const last = async () => (await listActivity(db, { limit: 1 }))[0]!;
+
+describe("your own lists", () => {
+  it("makes a list with games, in order, and undoes it", async () => {
+    const a = await game("Zz One");
+    const b = await game("Zz Two");
+    const made = await createList(db, { name: "  Zz Favourites ", note: "", gameIds: [b.id, a.id, b.id] }, "ui");
+    expect(made.result).toMatchObject({ name: "Zz Favourites", note: null, numbered: false, gameIds: [b.id, a.id] });
+    expect((await last()).summary).toBe("Made the list Zz Favourites with 2 games");
+    await undo(db, made.activityId, "ui");
+    expect(await listLists(db)).toEqual([]);
+    expect(await db.select().from(schema.listItems)).toEqual([]);
+  });
+
+  it("changes the name, note and numbering, with undo", async () => {
+    const { result } = await createList(db, { name: "Zz A" }, "ui");
+    const changed = await updateList(db, result.id, { name: "Zz B", note: "why", numbered: true }, "ui");
+    expect(changed.result).toMatchObject({ name: "Zz B", note: "why", numbered: true });
+    await undo(db, changed.activityId, "ui");
+    expect(await getList(db, result.id)).toMatchObject({ name: "Zz A", note: null, numbered: false });
+    await expect(updateList(db, result.id, { name: " " }, "ui")).rejects.toThrow(ValidationError);
+    await expect(createList(db, { name: "x".repeat(121) }, "ui")).rejects.toThrow(ValidationError);
+  });
+
+  it("adds several games, skips the ones already there, and bumps the list", async () => {
+    const [a, b, c] = [await game("Zz A"), await game("Zz B"), await game("Zz C")];
+    const made = (await createList(db, { name: "Zz L", gameIds: [a.id] }, "ui")).result;
+    await new Promise((r) => setTimeout(r, 5));
+    const added = await addListGames(db, made.id, [a.id, b.id, c.id], "ui");
+    expect(added.result.gameIds).toEqual([a.id, b.id, c.id]);
+    expect(added.result.updatedAt > made.updatedAt).toBe(true);
+    expect((await last()).summary).toBe("Added 2 games to the list Zz L");
+    await expect(addListGames(db, made.id, [b.id], "ui")).rejects.toThrow("Zz B is already on Zz L.");
+    await undo(db, added.activityId, "ui");
+    expect(await titles(made.id)).toEqual(["Zz A"]);
+  });
+
+  it("lets two adds to the same list be undone in either order", async () => {
+    const [a, b] = [await game("Zz A"), await game("Zz B")];
+    const made = (await createList(db, { name: "Zz L" }, "ui")).result;
+    const first = await addListGames(db, made.id, [a.id], "ui");
+    await addListGames(db, made.id, [b.id], "ui");
+    await undo(db, first.activityId, "ui");
+    expect(await titles(made.id)).toEqual(["Zz B"]);
+  });
+
+  it("removes and reorders games, with undo", async () => {
+    const [a, b, c] = [await game("Zz A"), await game("Zz B"), await game("Zz C")];
+    const id = (await createList(db, { name: "Zz L", gameIds: [a.id, b.id, c.id] }, "ui")).result.id;
+
+    const moved = await reorderListGames(db, id, [c.id, a.id, b.id], "ui");
+    expect(moved.result.gameIds).toEqual([c.id, a.id, b.id]);
+    await undo(db, moved.activityId, "ui");
+    expect((await getList(db, id)).gameIds).toEqual([a.id, b.id, c.id]);
+
+    const gone = await removeListGame(db, id, b.id, "ui");
+    expect(gone.result.gameIds).toEqual([a.id, c.id]);
+    expect((await last()).summary).toBe("Removed Zz B from the list Zz L");
+    await undo(db, gone.activityId, "ui");
+    expect((await getList(db, id)).gameIds).toEqual([a.id, b.id, c.id]);
+
+    await expect(reorderListGames(db, id, [a.id, b.id], "ui")).rejects.toThrow(ConflictError);
+    await expect(reorderListGames(db, id, [a.id, a.id, b.id], "ui")).rejects.toThrow(ConflictError);
+    await expect(removeListGame(db, id, 9999, "ui")).rejects.toThrow(NotFoundError);
+    await expect(addListGames(db, id, [9999], "ui")).rejects.toThrow(NotFoundError);
+  });
+
+  it("keeps a note on an entry, with undo", async () => {
+    const a = await game("Zz A");
+    const id = (await createList(db, { name: "Zz L", gameIds: [a.id] }, "ui")).result.id;
+    const noted = await updateListEntry(db, id, a.id, { note: "  great ending " }, "ui");
+    expect(noted.result.items[0]!.note).toBe("great ending");
+    await undo(db, noted.activityId, "ui");
+    expect((await getList(db, id)).items[0]!.note).toBeNull();
+  });
+
+  it("deletes a list and brings it back with its games, leaving the games alone", async () => {
+    const [a, b] = [await game("Zz A"), await game("Zz B")];
+    const id = (await createList(db, { name: "Zz L", note: "n", numbered: true, gameIds: [b.id, a.id] }, "ui")).result.id;
+    const del = await deleteList(db, id, "ui");
+    expect(await listLists(db)).toEqual([]);
+    expect(await db.select().from(schema.games)).toHaveLength(2);
+    await expect(getList(db, id)).rejects.toThrow(NotFoundError);
+    await undo(db, del.activityId, "ui");
+    expect(await getList(db, id)).toMatchObject({ name: "Zz L", note: "n", numbered: true, gameIds: [b.id, a.id] });
+    // The sequence has moved past the restored ids.
+    expect((await createList(db, { name: "Zz M" }, "ui")).result.id).toBeGreaterThan(id);
+  });
+
+  it("reorders the lists themselves, with undo", async () => {
+    const a = (await createList(db, { name: "Zz A" }, "ui")).result;
+    const b = (await createList(db, { name: "Zz B" }, "ui")).result;
+    const moved = await reorderLists(db, [b.id, a.id], "ui");
+    expect(moved.result.map((l) => l.name)).toEqual(["Zz B", "Zz A"]);
+    await undo(db, moved.activityId, "ui");
+    expect((await listLists(db)).map((l) => l.name)).toEqual(["Zz A", "Zz B"]);
+    await expect(reorderLists(db, [a.id], "ui")).rejects.toThrow(ConflictError);
+  });
+
+  it("hides a deleted game and shows it again when the delete is undone, keeping its place", async () => {
+    const [a, b, c] = [await game("Zz A"), await game("Zz B"), await game("Zz C")];
+    const id = (await createList(db, { name: "Zz L", gameIds: [a.id, b.id, c.id] }, "ui")).result.id;
+    const del = await deleteGame(db, b.id, "ui");
+    expect(await titles(id)).toEqual(["Zz A", "Zz C"]);
+    expect((await listLists(db))[0]!.covers.map((g) => g.title)).toEqual(["Zz A", "Zz C"]);
+    // Reordering what is shown leaves the hidden entry in its slot.
+    const moved = await reorderListGames(db, id, [c.id, a.id], "ui");
+    await undo(db, moved.activityId, "ui");
+    await reorderListGames(db, id, [c.id, a.id], "ui");
+    await undo(db, del.activityId, "ui");
+    expect(await titles(id)).toEqual(["Zz C", "Zz B", "Zz A"]);
+  });
+
+  it("won't undo adding a game while the game is still on a list", async () => {
+    const made = await createGame(db, { title: "Zz New" }, "ui");
+    const list = (await createList(db, { name: "Zz L" }, "ui")).result;
+    const added = await addListGames(db, list.id, [made.result.id], "ui");
+    await expect(undo(db, made.activityId, "ui")).rejects.toThrow(ConflictError);
+    await undo(db, added.activityId, "ui");
+    await undo(db, made.activityId, "ui");
+    expect((await getList(db, list.id)).gameIds).toEqual([]);
+  });
+
+  it("shows four covers with each game's best score", async () => {
+    const ids: number[] = [];
+    for (const t of ["Zz A", "Zz B", "Zz C", "Zz D", "Zz E"]) ids.push((await game(t)).id);
+    await finished(ids[0]!, "2025-01-01", 6);
+    await finished(ids[0]!, "2026-01-01", 8);
+    await createList(db, { name: "Zz L", gameIds: ids }, "ui");
+    const [list] = await listLists(db);
+    expect(list!.gameIds).toHaveLength(5);
+    expect(list!.covers.map((g) => [g.title, g.score])).toEqual([["Zz A", 8], ["Zz B", null], ["Zz C", null], ["Zz D", null]]);
+  });
+});
+
+describe("best of", () => {
+  async function seed() {
+    const a = await game("Zz Alpha", { genre: "Action", genres: ["Action", "RPG"] });
+    const b = await game("Zz Beta", { genre: "Puzzle" });
+    const c = await game("Zz Gamma", { genres: ["rpg"] });
+    const d = await game("Zz Unscored", { genre: "RPG" });
+    const e = await game("Zz Gone", { genre: "RPG" });
+    await finished(a.id, "2025-03-01", 10);
+    await finished(a.id, "2026-02-01", 7);
+    await finished(a.id, "2026-06-01", 7);
+    await finished(b.id, "2026-05-01", 9);
+    await finished(c.id, "2026-07-01", 7);
+    await finished(d.id, "2026-07-01", null);
+    await finished(e.id, "2026-07-01", 10);
+    await deleteGame(db, e.id, "ui");
+  }
+  const rows = async (opts: Parameters<typeof bestOf>[1] = {}) => (await bestOf(db, opts)).items.map((i) => [i.game.title, i.score, i.completedOn]);
+
+  it("takes each game once with its best score, leaving out unscored and deleted ones", async () => {
+    await seed();
+    expect(await rows()).toEqual([
+      ["Zz Alpha", 10, "2025-03-01"],
+      ["Zz Beta", 9, "2026-05-01"],
+      ["Zz Gamma", 7, "2026-07-01"],
+    ]);
+  });
+
+  it("counts only that year's finishes, with ties to the newest finish", async () => {
+    await seed();
+    expect(await rows({ year: 2026 })).toEqual([
+      ["Zz Beta", 9, "2026-05-01"],
+      ["Zz Gamma", 7, "2026-07-01"],
+      ["Zz Alpha", 7, "2026-06-01"],
+    ]);
+    expect(await rows({ year: 2026, limit: 1 })).toEqual([["Zz Beta", 9, "2026-05-01"]]);
+    expect(await rows({ year: 2019 })).toEqual([]);
+  });
+
+  it("matches any stored genre, ignoring case, and offers the years and genres there are", async () => {
+    await seed();
+    expect(await rows({ genre: "rpg" })).toEqual([
+      ["Zz Alpha", 10, "2025-03-01"],
+      ["Zz Gamma", 7, "2026-07-01"],
+    ]);
+    const all = await bestOf(db, { genre: "rpg", year: 2025 });
+    expect(all).toMatchObject({ year: 2025, genre: "RPG", years: [2026, 2025], genres: ["Action", "Puzzle", "RPG"] });
+    // Nothing is stored.
+    expect(await listLists(db)).toEqual([]);
+  });
+});
+
+describe("lists API", () => {
+  it("works end to end over HTTP", async () => {
+    const t = await testApp();
+    try {
+      const read = async (r: Response | Promise<Response>) => (await (await r).json()) as any; // eslint-disable-line @typescript-eslint/no-explicit-any
+      const made = async (title: string) => (await read(t.api("/api/games", { method: "POST", json: { title } }))).result.id as number;
+      const [a, b] = [await made("Zz A"), await made("Zz B")];
+
+      let res = await t.api("/api/lists", { method: "POST", json: { name: "Zz L", gameIds: [a] } });
+      expect(res.status).toBe(200);
+      const { result, activityId } = await read(res);
+      expect(activityId).toBeGreaterThan(0);
+      const id = result.id as number;
+
+      expect((await t.api(`/api/lists/${id}/games`, { method: "POST", json: { gameIds: [b] } })).status).toBe(200);
+      expect((await t.api(`/api/lists/${id}/order`, { method: "PUT", json: { gameIds: [b, a] } })).status).toBe(200);
+      expect((await t.api(`/api/lists/${id}`, { method: "PATCH", json: { numbered: true } })).status).toBe(200);
+      expect((await t.api(`/api/lists/${id}/games/${a}`, { method: "PATCH", json: { note: "n" } })).status).toBe(200);
+      const one = await read(t.api(`/api/lists/${id}`));
+      expect(one).toMatchObject({ numbered: true, gameIds: [b, a], items: [{ game: { title: "Zz B", score: null } }, { note: "n" }] });
+      expect((await t.api(`/api/lists/${id}/games/${a}`, { method: "DELETE" })).status).toBe(200);
+      expect((await t.api("/api/lists/order", { method: "PUT", json: { ids: [id] } })).status).toBe(200);
+      expect((await read(t.api("/api/lists")))[0]).toMatchObject({ name: "Zz L", gameIds: [b] });
+      expect((await t.api("/api/lists/best?year=2026&genre=RPG&limit=5")).status).toBe(200);
+      expect((await t.api("/api/lists/best?limit=0")).status).toBe(400);
+      expect((await t.api("/api/lists", { method: "POST", json: { name: "" } })).status).toBe(400);
+      expect((await t.api("/api/lists/999")).status).toBe(404);
+      const del = await read(t.api(`/api/lists/${id}`, { method: "DELETE" }));
+      expect(del.result.name).toBe("Zz L");
+      expect((await t.api(`/api/activity/${del.activityId}/undo`, { method: "POST" })).status).toBe(200);
+      expect((await t.api("/api/activity?area=list")).status).toBe(200);
+      expect((await read(t.api("/api/activity?area=list"))).items.length).toBeGreaterThan(0);
+      expect((await t.app.request("/api/lists")).status).toBe(401);
+    } finally {
+      await t.close();
+    }
+  });
+});

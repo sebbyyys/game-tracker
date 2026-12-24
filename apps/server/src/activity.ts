@@ -29,6 +29,8 @@ export const UNDO_TABLES = {
   timeLinks: schema.timeLinks,
   timeChoices: schema.timeChoices,
   suggestions: schema.suggestions,
+  lists: schema.lists,
+  listItems: schema.listItems,
 } as const;
 export type UndoTable = keyof typeof UNDO_TABLES;
 
@@ -327,7 +329,7 @@ function toEntry(r: typeof schema.activity.$inferSelect, by: string | null = nul
 }
 
 /** Kinds of change, by the first part of the action name ("game.update" → "game"). */
-export const ACTIVITY_AREAS = ["game", "session", "playthrough", "completion", "achievement", "lookup", "settings", "profile", "import", "backup", "undo"] as const;
+export const ACTIVITY_AREAS = ["game", "session", "playthrough", "completion", "achievement", "list", "lookup", "settings", "profile", "import", "backup", "undo"] as const;
 export type ActivityArea = (typeof ACTIVITY_AREAS)[number];
 
 export interface ActivityFilter {

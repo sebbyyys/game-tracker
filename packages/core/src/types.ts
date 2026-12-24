@@ -169,6 +169,62 @@ export interface RunNote {
   text: string;
 }
 
+/** A game as a list shows it: enough for its cover, status and score. */
+export interface ListGame {
+  id: number;
+  title: string;
+  status: GameStatus;
+  releaseYear: number | null;
+  platform: string | null;
+  steamAppId: number | null;
+  artVersion: number;
+  artKinds: ArtKind[];
+  artPrefs?: ArtPrefs | null;
+  /** Your best completion score; null when you never scored it. */
+  score: number | null;
+}
+
+/** One of your own lists, as the overview shows it. Deleted games are left out. */
+export interface GameList {
+  id: number;
+  name: string;
+  note: string | null;
+  /** Show 1, 2, 3 beside the games. */
+  numbered: boolean;
+  createdAt: string;
+  updatedAt: string;
+  /** The games on the list, in list order. */
+  gameIds: number[];
+  /** The first four of them, for the card. */
+  covers: ListGame[];
+}
+
+export interface ListEntry {
+  game: ListGame;
+  note: string | null;
+}
+
+export interface GameListDetail extends GameList {
+  items: ListEntry[];
+}
+
+export interface BestGame {
+  game: ListGame;
+  /** The best score among the finishes that count (that year's, or all). */
+  score: number;
+  completedOn: ISODate;
+}
+
+/** Your best-scored games. Worked out when asked; nothing is stored. */
+export interface BestOf {
+  year: number | null;
+  genre: string | null;
+  items: BestGame[];
+  /** Years with a scored finish, newest first, and the genres of the scored games, for the pickers. */
+  years: number[];
+  genres: string[];
+}
+
 export interface Completion {
   id: number;
   gameId: number;
