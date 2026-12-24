@@ -21,7 +21,6 @@ Ideas parked for later. Sizes: S (under an hour), M (a few hours), L (a day or m
 - Calendar feed (ICS): wishlist launch days in your own calendar app, behind a private link (M)
 
 ## Look and feel
-- Warmer off-white light mode, and a higher-contrast option (M)
 - One set of rules for motion: what moves, how far and how fast (S)
 
 ## Phone

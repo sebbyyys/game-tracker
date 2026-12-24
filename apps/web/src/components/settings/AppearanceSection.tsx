@@ -2,7 +2,7 @@ import { useState } from "react";
 import { DEFAULT_ACCENT, PRESETS, parseHex, type AccentPrefs } from "../../lib/accent.ts";
 import { PALETTES, SHELLS, type LookPrefs, type Preset } from "../../lib/lookColours.ts";
 import { setOpenIn, useOpenIn, type OpenIn } from "../../lib/openGames.ts";
-import { setLookPrefs, setTheme, useLookPrefs, useStyle, useTheme, type Theme } from "../../lib/theme.ts";
+import { setContrast, setLookPrefs, setTheme, useContrast, useLookPrefs, useStyle, useTheme, type Contrast, type Theme } from "../../lib/theme.ts";
 import "../../styles/accent.css";
 import { setArtTintOn, useArtTintOn } from "../playing/useArtTint.ts";
 import { Section, SRow } from "./common.tsx";
@@ -12,6 +12,12 @@ import { SoundSettings } from "./SoundSettings.tsx";
 const THEMES: [Theme, string][] = [
   ["dark", "Dark"],
   ["light", "Light"],
+];
+
+const CONTRASTS: [Contrast, string][] = [
+  ["auto", "Automatic"],
+  ["standard", "Standard"],
+  ["high", "High"],
 ];
 
 const OPEN_IN: [OpenIn, string][] = [
@@ -192,6 +198,7 @@ function ArtTintRow() {
 export function AppearanceSection() {
   const style = useStyle();
   const theme = useTheme();
+  const contrast = useContrast();
   const openIn = useOpenIn(style);
   return (
     <Section id="appearance" title="Appearance">
@@ -204,6 +211,15 @@ export function AppearanceSection() {
         <div className="seg-ctl" role="group" aria-label="Theme">
           {THEMES.map(([v, label]) => (
             <button key={v} type="button" aria-pressed={theme === v} onClick={() => setTheme(v)}>
+              {label}
+            </button>
+          ))}
+        </div>
+      </SRow>
+      <SRow title="Contrast" help="High gives stronger text, borders round things and no washes of colour. Automatic follows your device's contrast setting.">
+        <div className="seg-ctl" role="group" aria-label="Contrast">
+          {CONTRASTS.map(([id, label]) => (
+            <button key={id} type="button" aria-pressed={contrast === id} onClick={() => setContrast(id)}>
               {label}
             </button>
           ))}

@@ -42,7 +42,7 @@ html[data-style="handheld"] {
 }
 html[data-style="handheld"][data-theme="light"] {
   --shell: #d7ded7; --shell-2: #cdd6ce; --plate: #e5eae3; --key: #f4f7f1; --key-hi: #ffffff; --key-side: #98a89d; --well: #c5cfc7; --groove: #b9c5bc; --lip: #f0f4ee; --ledge: #aab8ad; --ledge-side: #8fa095;
-  --ink: #10282c; --ink-2: #29444a; --ink-3: #3c5659; --bezel: #2a4045;
+  --ink: #10282c; --ink-2: #284349; --ink-3: #3c5659; --bezel: #2a4045;
   --mo: #217845;
   --coral: #ff7d5c; --coral-hi: #ff8f72; --coral-ink: #2b0b03; --coral-side: #b4492f; --coral-text: #96290f;
   --sky: #126a94; --sky-text: #0d5274; --leaf: #2b8a52; --leaf-text: #16592f; --leaf-bg: #7edc9e; --leaf-side: #3d9461; --mari: #e0a21a; --mari-text: #6b4300; --mari-bg: #ffc650;

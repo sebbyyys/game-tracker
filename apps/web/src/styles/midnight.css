@@ -3,7 +3,7 @@
  * It re-points the design tokens (design.css) and then refines component shapes. Never edit Classic rules; override them here.
  *
  * Contrast (WCAG 2 ratios, computed): text #ECECF1 on panel #0F0F13 17.0; text2 #B5B5C0 11.0; text3 #8E8E9B 5.8 (on inset2 #1B1B22 5.2);
- * accent #A898FF on panel 7.6; #8B7CF6 on panel 5.4; white-on-#6D5EF0 4.9. Light: text3 #5E5E6C on #FFFFFF 6.2, #6D5EF0 on #FFFFFF 4.7.
+ * accent #A898FF on panel 7.6; #8B7CF6 on panel 5.4; white-on-#6D5EF0 4.9. Light: text3 #5E5E6C on #FCFCFE 6.2, #6D5EF0 on #FCFCFE 4.6.
  */
 @font-face { font-family: "Geist"; src: url("../assets/fonts/geist-latin-wght-normal.woff2") format("woff2-variations"); font-weight: 100 900; font-style: normal; font-display: swap; }
 @font-face { font-family: "Geist Fallback"; src: local("Arial"), local("ArialMT"), local("Liberation Sans"), local("Helvetica"); font-weight: 100 900; size-adjust: 101%; ascent-override: 93%; descent-override: 25%; line-gap-override: 0%; }
@@ -44,30 +44,30 @@ html[data-style="midnight"][data-theme="dark"] {
   --dots-off: #2C2C36;
 }
 html[data-style="midnight"][data-theme="light"] {
-  --page: #F6F6FA; --panel: #FFFFFF; --inset: #F0F0F6; --inset2: #E6E6EE; --hover: #F8F8FC;
-  --line: #ECECF2; --line2: #E4E4EC; --line3: #D3D3DF;
+  --page: #F2F2F8; --panel: #FCFCFE; --inset: #EDEDF4; --inset2: #E6E6EE; --hover: #F6F6FB;
+  --line: #E9E9F1; --line2: #E1E1EA; --line3: #D0D0DD;
   --text: #15151C; --text2: #45454F; --text3: #5E5E6C;
   --btn: #15151C; --on-btn: #F4F4F7; --focus: #6D5EF0;
   --acc: #6D5EF0; --acc2: #6D5EF0; --acc3: #5A4BDC; --acc-fill: #6D5EF0; --on-acc: #FFFFFF;
   --h-neutral: #45454F; --t-neutral: rgb(0 0 0 / .05);
-  --h-backlog: #6D5EF0; --t-backlog: rgb(109 94 240 / .10);
-  --h-play: #1F6FD0;    --t-play: rgb(31 111 208 / .09);
-  --h-done: #0E8A4B;    --t-done: rgb(14 138 75 / .10);
+  --h-backlog: #604DDE; --t-backlog: rgb(109 94 240 / .10);
+  --h-play: #0F64C4;    --t-play: rgb(31 111 208 / .09);
+  --h-done: #05753E;    --t-done: rgb(14 138 75 / .10);
   --h-goal: #D99A0B;    --t-goal: rgb(217 154 11 / .12);
-  --h-lookup: #0A7F9E;  --t-lookup: rgb(10 127 158 / .09);
-  --h-warn: #B8480F;    --t-warn: rgb(184 72 15 / .09);
+  --h-lookup: #0B6F8A;  --t-lookup: rgb(10 127 158 / .09);
+  --h-warn: #B14101;    --t-warn: rgb(184 72 15 / .09);
   --h-wish: #4A6B14;    --t-wish: rgb(74 107 20 / .10);
   --warn: #B3280A; --err: #C0281F;
   --np: #F1EFFF; --np-border: rgb(109 94 240 / .28); --np-line: rgb(109 94 240 / .16); --np-muted: #4D4778;
   --np-track: #DDD9FA; --np-fill: #6D5EF0; --np-chip: rgb(109 94 240 / .42); --np-chip-hover: rgb(109 94 240 / .10);
   --star-off: #DCDCE6;
-  --track: #EEEEF4; --sel: #F0EDFE; --nav-bg: #FFFFFF;
-  --side: #FFFFFF; --pop: #FFFFFF; --hl: none; --ind-a: 0%; --glow: 0%;
+  --track: #EBEBF3; --sel: #F0EDFE; --nav-bg: #F9F9FD;
+  --side: #F9F9FD; --pop: #FDFDFF; --hl: none; --ind-a: 0%; --glow: 0%;
   --scrim: rgb(20 20 40 / .36); --art-ring: rgb(0 0 0 / .08);
   --shadow: 0 12px 32px rgb(20 20 50 / .10);
   --shadow-pop: 0 12px 32px rgb(20 20 50 / .14), 0 2px 6px rgb(20 20 50 / .06);
   --shadow-drawer: -16px 0 48px rgb(20 20 50 / .16);
-  --dots-off: #E2E2EC;
+  --dots-off: #E0E0EB;
 }
 
 /* ── Base ── */
@@ -107,7 +107,7 @@ html[data-style="midnight"] .nv .cnt { background: none; min-width: 0; padding: 
 html[data-style="midnight"] .nv[style*="h-play"] .cnt { color: var(--acc3); }
 html[data-style="midnight"] .nv-ind { background: var(--inset2); border: 1px solid var(--line3); box-shadow: none; }
 html[data-style="midnight"][data-theme="dark"] .nv-ind { background: #18181E; border-color: #2A2A33; }
-html[data-style="midnight"][data-theme="light"] .nv-ind { background: #F0F0F6; border-color: var(--line2); }
+html[data-style="midnight"][data-theme="light"] .nv-ind { background: var(--inset); border-color: var(--line2); }
 html[data-style="midnight"] .nv-ind::before { display: none; }
 html[data-style="midnight"] .side-search { background: var(--page); border-color: #26262E; border-radius: var(--r-ctl); color: var(--text3); height: 40px; }
 html[data-style="midnight"][data-theme="dark"] .side-search { background: #101014; }

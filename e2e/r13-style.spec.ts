@@ -42,10 +42,10 @@ test.describe("style switch", () => {
     await page.getByRole("group", { name: "Theme" }).getByRole("button", { name: "Light" }).click();
     await expect(html(page)).toHaveAttribute("data-theme", "light");
     await expect(html(page)).toHaveAttribute("data-style", "midnight");
-    await expect(meta).toHaveAttribute("content", "#F6F6FA");
+    await expect(meta).toHaveAttribute("content", "#F2F2F8");
     await page.getByRole("radiogroup", { name: "Style" }).getByRole("radio", { name: "Classic" }).check();
     await expect(html(page)).toHaveAttribute("data-theme", "light");
-    await expect(meta).toHaveAttribute("content", "#F7F7F7");
+    await expect(meta).toHaveAttribute("content", "#F4F2EE");
     await page.getByRole("group", { name: "Theme" }).getByRole("button", { name: "Dark" }).click();
     await expect(meta).toHaveAttribute("content", "#0B0B0B");
   });
