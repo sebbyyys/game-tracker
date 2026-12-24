@@ -5,7 +5,7 @@ import { useRef, useState } from "react";
 import { pluralize, type GameListDetail, type ListEntry } from "@gt/core";
 import { useRunAction } from "../../lib/actions.ts";
 import { listApi } from "../../lib/lists.ts";
-import { STATUS_HUE, STATUS_LABEL } from "../../lib/nav.ts";
+import { statusOf } from "../../lib/nav.ts";
 import { queryOptions } from "../../lib/queries.ts";
 import { useDragReorder } from "../../lib/useDragReorder.ts";
 import { useOpenGame } from "../../router.tsx";
@@ -144,7 +144,7 @@ function ListView({ list }: { list: GameListDetail }) {
                   <span className="lst-txt">
                     <span className="lst-title">{it.game.title}</span>
                     <span className="lst-sub">
-                      <Pill hue={STATUS_HUE[it.game.status]}>{STATUS_LABEL[it.game.status]}</Pill>
+                      <Pill hue={statusOf(it.game).hue}>{statusOf(it.game).label}</Pill>
                       {it.game.releaseYear ? <span>{it.game.releaseYear}</span> : null}
                     </span>
                     {it.note ? <span className="lst-why">{it.note}</span> : null}

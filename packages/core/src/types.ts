@@ -174,6 +174,8 @@ export interface ListGame {
   id: number;
   title: string;
   status: GameStatus;
+  /** False for a wishlist game, which is stored as backlog. */
+  owned: boolean;
   releaseYear: number | null;
   platform: string | null;
   steamAppId: number | null;

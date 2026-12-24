@@ -23,6 +23,7 @@ const ListGameModel = z
     id: z.number().int(),
     title: z.string(),
     status: z.enum(STATUSES),
+    owned: z.boolean().openapi({ description: "False for a wishlist game, which has the status backlog." }),
     releaseYear: z.number().int().nullable(),
     platform: z.string().nullable(),
     steamAppId: z.number().int().nullable(),

@@ -36,6 +36,7 @@ const toListGame = (r: GameRow, score: number | null): ListGame => ({
   id: r.id,
   title: r.title,
   status: r.status as GameStatus,
+  owned: r.owned,
   releaseYear: r.releaseYear,
   platform: r.platform,
   steamAppId: r.steamAppId,
