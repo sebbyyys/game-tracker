@@ -10,7 +10,7 @@
  * it, a backlog game is started or suggested.
  */
 import { and, eq, isNull, sql } from "drizzle-orm";
-import { formatDuration, SOURCE_LABEL, splitPlayByDay, todayIn, type DayMinutes, type PlaySource } from "@gt/core";
+import { formatDuration, mergeDays, SOURCE_LABEL, splitPlayByDay, todayIn, type DayMinutes, type PlaySource } from "@gt/core";
 import { record, type UndoOp } from "../activity.ts";
 import type { Db, Tx } from "../db/client.ts";
 import { games, timeLinks, timeSources } from "../db/schema.ts";
@@ -24,6 +24,15 @@ export type TimeKind = (typeof TIME_KINDS)[number];
 /** The longest a start/stop pair counts, in minutes. */
 export const MAX_SESSION_MIN = 16 * 60;
 const PENDING_CAP = 50;
+/**
+ * Sources whose total comes with the moment the play ended (Heroic's "last played", Prism's last launch plus its
+ * length). Lutris only notes the start, Playnite and others send no dependable time, so their totals get no time of day.
+ */
+const END_IS_KNOWN = ["heroic", "prism"];
+/** A total sent longer after that moment may hold several sittings (the computer was away from the server). */
+const FRESH_MS = 3 * 3600_000;
+/** The computer's clock and the server's need not agree. */
+const CLOCK_SLACK_MS = 5 * 60_000;
 const TIMER_SOURCE = "Session timer";
 
 type SourceRow = typeof timeSources.$inferSelect;
@@ -64,11 +73,6 @@ export interface ReportResult {
 
 const playSource = (kind: string): PlaySource => ((TIME_KINDS as readonly string[]).includes(kind) ? (kind as PlaySource) : "generic");
 
-export function mergeDays(a: DayMinutes[], b: DayMinutes[]): DayMinutes[] {
-  const by = new Map<string, number>();
-  for (const d of [...a, ...b]) by.set(d.date, (by.get(d.date) ?? 0) + d.minutes);
-  return [...by].map(([date, minutes]) => ({ date, minutes })).sort((x, y) => x.date.localeCompare(y.date));
-}
 const sum = (parts: DayMinutes[]) => parts.reduce((n, p) => n + p.minutes, 0);
 const pendingOf = (l: Pick<LinkRow, "pending">): DayMinutes[] => (Array.isArray(l.pending) ? (l.pending as DayMinutes[]) : []);
 
@@ -152,6 +156,8 @@ export async function reportTime(db: Db, ctx: TimeCtx, input: ReportInput): Prom
 
     const at = input.at && input.at.getTime() <= ctx.now.getTime() + 5 * 60_000 ? input.at : ctx.now;
     let minutes = 0;
+    // Whether the time of day is known too: only when [at - minutes, at] is really when the play happened.
+    let timed = false;
     const set: Partial<typeof timeLinks.$inferInsert> = { ...seen };
     let outcome: ReportResult["outcome"] = "empty";
     // A key with totals takes its time from those alone: start and stop (the old Prism commands, next to the launcher
@@ -163,7 +169,11 @@ export async function reportTime(db: Db, ctx: TimeCtx, input: ReportInput): Prom
       set.openSessionAt = at;
       outcome = "started-session";
     } else if (input.event === "stop") {
-      if (link.openSessionAt) minutes = sessionMinutes(link.openSessionAt, at);
+      if (link.openSessionAt) {
+        minutes = sessionMinutes(link.openSessionAt, at);
+        // Cut to the 16-hour cap, there is no telling which part was played.
+        timed = at.getTime() - link.openSessionAt.getTime() < (MAX_SESSION_MIN + 1) * 60_000;
+      }
       set.openSessionAt = null;
     } else if (input.totalMin !== undefined) {
       const total = input.totalMin;
@@ -171,6 +181,15 @@ export async function reportTime(db: Db, ctx: TimeCtx, input: ReportInput): Prom
       const before = link.lastTotalMin ?? (made.length ? (input.baselineMin ?? null) : null);
       if (before == null || total < before) outcome = "baseline";
       else minutes = total - before;
+      // One sitting that just ended: the previous total is known and the gain fits between that report and `at`.
+      timed =
+        END_IS_KNOWN.includes(source.kind) &&
+        input.at === at &&
+        ctx.now.getTime() - at.getTime() <= FRESH_MS &&
+        link.lastTotalMin !== null &&
+        link.lastSeenAt !== null &&
+        minutes <= MAX_SESSION_MIN &&
+        at.getTime() - minutes * 60_000 >= link.lastSeenAt.getTime() - CLOCK_SLACK_MS;
       set.lastTotalMin = total;
       set.openSessionAt = null; // a session still open when totals begin is part of a later total
     }
@@ -181,10 +200,13 @@ export async function reportTime(db: Db, ctx: TimeCtx, input: ReportInput): Prom
         outcome = "not-counted";
       } else {
         // A total's `at` can be when the game was launched, so only the time of this report bounds it.
+        const gain = minutes;
         minutes = sinceSwitch(minutes, input.event ? at : ctx.now, c.since);
+        // Cut at the switch, what is left of a total can't be placed. A start and stop still end where they did.
+        if (!input.event && minutes < gain) timed = false;
       }
     }
-    const parts = splitPlayByDay(at, minutes, ctx.timeZone);
+    const parts = splitPlayByDay(at, minutes, ctx.timeZone, timed);
     const delta = sum(parts);
 
     if (delta === 0) {
@@ -382,7 +404,7 @@ export async function stopTimer(db: Db, ctx: TimeCtx): Promise<{ minutes: number
     const minutes = sessionMinutes(link!.openSessionAt!, ctx.now);
     if (minutes === 0) return { minutes: 0, title: t.title, outcome: "short" as const, activityId: null };
     const undo: UndoOp[] = [];
-    const parts = splitPlayByDay(ctx.now, minutes, ctx.timeZone);
+    const parts = splitPlayByDay(ctx.now, minutes, ctx.timeZone, ctx.now.getTime() - link!.openSessionAt!.getTime() < (MAX_SESSION_MIN + 1) * 60_000);
     const { result } = await deliver(tx, { link: link!, source: source!, parts, ctx, explicit: true, undo });
     const activityId = await logActivity(tx, { action: "time.timer", summary: `Timer: ${t.title} ${timeText(minutes)}`, undo, ctx });
     return { minutes, title: t.title, outcome: result, activityId };

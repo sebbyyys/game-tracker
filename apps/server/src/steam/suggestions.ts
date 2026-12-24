@@ -6,7 +6,7 @@
  * a dismissed mark_complete is never suggested again for the same achievement (every-achievement: 30 days).
  */
 import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
-import { formatDuration, SOURCE_LABEL, type DayMinutes, type Game, type PlaySource, type Suggestion } from "@gt/core";
+import { formatDuration, mergeDays, SOURCE_LABEL, type DayMinutes, type Game, type PlaySource, type Suggestion } from "@gt/core";
 import type { Db, Tx } from "../db/client.ts";
 import { toGame, type GameRow } from "../db/mappers.ts";
 import { games, playthroughs, suggestions } from "../db/schema.ts";
@@ -113,12 +113,6 @@ export async function acceptSuggestion(
 
 // ---------------------------------------------------------------------------------------------------------------
 // Creating suggestions (called inside the sync transactions)
-
-function mergeDays(a: DayMinutes[], b: DayMinutes[]): DayMinutes[] {
-  const by = new Map<string, number>();
-  for (const d of [...a, ...b]) by.set(d.date, (by.get(d.date) ?? 0) + d.minutes);
-  return [...by].map(([date, minutes]) => ({ date, minutes })).sort((x, y) => x.date.localeCompare(y.date));
-}
 
 /**
  * Create or refresh the open "start playing" suggestion for a backlog game that gained `delta` minutes. The payload keeps

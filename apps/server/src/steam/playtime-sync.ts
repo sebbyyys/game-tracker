@@ -37,6 +37,10 @@ export { addSteamDays };
 
 export const MIN_DELTA_MIN = 10;
 
+/** The time of day of a gain is only known after a short gap: after a longer one it may be from several sittings. */
+const TIMED_GAP_MS = 3 * 3600_000;
+const TIMED_MAX_MIN = 16 * 60;
+
 /** When the minutes gained since the last read were played: Steam's last-played time if it is new, else now. */
 export const playEnd = (lastPlayedAt: Date | null | undefined, previousSync: Date | null, now: Date): Date =>
   lastPlayedAt && lastPlayedAt <= now && (!previousSync || lastPlayedAt > previousSync) ? lastPlayedAt : now;
@@ -126,7 +130,15 @@ export async function syncPlaytime(
       if (only && gain > 0 && (mode === "off" || !counts)) out.note = mode === "off" ? "off" : "other-source";
       if (o.playtimeMin <= g.steamPlaytimeMin || mode === "off" || !counts) continue;
       let delta = sinceSwitch(o.playtimeMin - g.steamPlaytimeMin, opts.now, c?.since ?? null);
-      let parts = splitPlayByDay(playEnd(o.lastPlayedAt, g.steamPlaytimeSyncedAt, opts.now), delta, opts.timeZone);
+      const end = playEnd(o.lastPlayedAt, g.steamPlaytimeSyncedAt, opts.now);
+      // Steam's own last-played time, new since a recent read, and the whole gain (none of it cut off at a switch).
+      const timed =
+        end === o.lastPlayedAt &&
+        g.steamPlaytimeSyncedAt !== null &&
+        opts.now.getTime() - g.steamPlaytimeSyncedAt.getTime() <= TIMED_GAP_MS &&
+        delta === o.playtimeMin - g.steamPlaytimeMin &&
+        delta <= TIMED_MAX_MIN;
+      let parts = splitPlayByDay(end, delta, opts.timeZone, timed);
       if (g.steamPlaytimeMin === 0) {
         // Steam's first time for this game: another source may have added the same play already.
         parts = await notYetCounted(tx, g.id, parts, "steam");

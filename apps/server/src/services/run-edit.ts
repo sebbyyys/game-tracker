@@ -4,7 +4,7 @@
  * timestamps included. The game itself (and its status) is not touched.
  */
 import { asc, eq, inArray } from "drizzle-orm";
-import { planMerge, planSplit, type Playthrough, type RunEditData, type SplitChoice } from "@gt/core";
+import { addHours, planMerge, planSplit, type Playthrough, type RunEditData, type SplitChoice } from "@gt/core";
 import { changedValues, record, restoreOp, toJsonRow, type ActivitySource, type Mutation, type UndoOp } from "../activity.ts";
 import type { Db, Tx } from "../db/client.ts";
 import * as schema from "../db/schema.ts";
@@ -102,8 +102,9 @@ export async function mergeWithPreviousRun(db: Db, playthroughId: number, today:
     for (const c of plan.combined) {
       const into = rows.sessions.get(c.keepId)!;
       const gone = rows.sessions.get(c.dropId)!;
-      undo.push(restoreOp("playSessions", into, { minutes: c.minutes, note: c.note }), { op: "insert", table: "playSessions", row: toJsonRow(gone) });
-      await tx.update(playSessions).set({ minutes: c.minutes, note: c.note }).where(eq(playSessions.id, into.id));
+      const changes = { minutes: c.minutes, note: c.note, hours: addHours(into.hours, gone.hours, c.minutes) };
+      undo.push(restoreOp("playSessions", into, changes), { op: "insert", table: "playSessions", row: toJsonRow(gone) });
+      await tx.update(playSessions).set(changes).where(eq(playSessions.id, into.id));
       await tx.delete(playSessions).where(eq(playSessions.id, gone.id));
     }
     await moveRows(tx, plan.sessionIds.map((id) => rows.sessions.get(id)!), plan.noteIds.map((id) => rows.notes.get(id)!), plan.keepId, undo);

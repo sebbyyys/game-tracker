@@ -257,11 +257,14 @@ export const playSessions = pgTable(
     note: text("note"),
     /** 'manual' = logged by you (one row per entry); anything else = a sync or tracker (one row per playthrough per day per source). */
     source: text("source").notNull().default("manual"),
+    /** Minutes per local hour of `played_on` ({"20": 45}), when the time of day is known. Adds up to `minutes` or less. */
+    hours: jsonb("hours").$type<Record<string, number>>(),
     createdAt: createdAt(),
   },
   (t) => [
     index("play_sessions_pt_idx").on(t.playthroughId, t.playedOn),
     check("play_sessions_source_chk", inList("source", ["manual", "steam", "prism", "playnite", "heroic", "lutris", "mcserver", "timer", "generic"])),
+    check("play_sessions_hours_chk", sql`hours IS NULL OR jsonb_typeof(hours) = 'object'`),
     uniqueIndex("play_sessions_steam_day_idx").on(t.playthroughId, t.playedOn).where(sql`source = 'steam'`),
     uniqueIndex("play_sessions_src_day_idx").on(t.playthroughId, t.playedOn, t.source).where(sql`source <> 'manual' and source <> 'steam'`),
   ],

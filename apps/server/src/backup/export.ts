@@ -4,7 +4,7 @@
  * are left out of both). Accounts are left out of the copy inside the ZIP: a restore never reads them. Sign-ins, keys,
  * tokens and notification addresses aren't part of a backup at all.
  */
-import { buildRuns, formatDuration, isWishlist, SOURCE_LABEL, todayIn, type Completion, type Game, type PlaySource, type Playthrough, type Run } from "@gt/core";
+import { buildRuns, formatDuration, hourRanges, hourTotal, isWishlist, SOURCE_LABEL, todayIn, type Completion, type Game, type HourMinutes, type PlaySource, type Playthrough, type Run } from "@gt/core";
 import type { PgTable } from "drizzle-orm/pg-core";
 import { toCsv } from "../activity.ts";
 import type { Db } from "../db/client.ts";
@@ -141,6 +141,7 @@ function csvFiles(backup: BackupFile, timeZone: string): ZipEntry[] {
     ...duration<Row<typeof schema.playSessions>>("Time played", (s) => s.minutes),
     ["Source", (s) => SOURCE_LABEL[s.source as PlaySource] ?? s.source],
     ["Note", (s) => s.note],
+    ["Time of day", (s) => timeOfDayText(s.hours as HourMinutes | null, s.minutes)],
   ];
 
   const completionColumns: Column<Row<typeof schema.completions>>[] = [
@@ -240,6 +241,13 @@ function csvFiles(backup: BackupFile, timeZone: string): ZipEntry[] {
   ];
 }
 
+/** "20:00 to 22:00"; says how much of the time it covers when not all of it has a known time. */
+function timeOfDayText(hours: HourMinutes | null | undefined, minutes: number): string {
+  const known = hourTotal(hours);
+  if (!known) return "";
+  return known < minutes ? `${hourRanges(hours!)} (${known} of ${minutes} min)` : hourRanges(hours!);
+}
+
 const readme = (today: string, backupName: string) =>
   [
     `Game Tracker export, ${today}`,
@@ -250,7 +258,7 @@ const readme = (today: string, backupName: string) =>
     "",
     "games.csv          Every game: backlog, now playing, completed and wishlist.",
     "runs.csv           Each run through a game, with its time, notes and review.",
-    "play-sessions.csv  Time played, day by day.",
+    "play-sessions.csv  Time played, day by day, with the time of day where it is known.",
     "completions.csv    Finished games, with scores and reviews.",
     "achievements.csv   Achievements, and whether you have them.",
     "wishlist.csv       Wishlist games and their prices.",

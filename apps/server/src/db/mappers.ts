@@ -64,6 +64,8 @@ export interface PlaySession {
   note: string | null;
   /** 'steam' = one row per playthrough per day written by the Steam sync; 'manual' = logged by you. */
   source: PlaySource;
+  /** Minutes per local hour of that day; left out when the time of day isn't known. */
+  hours?: Record<string, number>;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -155,6 +157,7 @@ export const toPlaySession = (r: PlaySessionRow): PlaySession => ({
   minutes: r.minutes,
   note: r.note,
   source: (PLAY_SOURCES as readonly string[]).includes(r.source) ? (r.source as PlaySource) : "manual",
+  ...(r.hours ? { hours: r.hours } : {}),
 });
 
 export const toRunNote = (r: RunNoteRow): RunNote => ({

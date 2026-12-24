@@ -1,5 +1,5 @@
 import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
-import { backlogAge, backlogRow, chartsSessionsFrom, completedRow, computeCharts, computeDashboard, computeExtraGoals, genreSpread, lookBack, playingHabits, rankPicks, rankWhatNext, recentPace, releaseAgeSplit, yearOf, type Game } from "@gt/core";
+import { backlogAge, backlogRow, chartsSessionsFrom, completedRow, computeCharts, computeDashboard, computeExtraGoals, genreSpread, lookBack, playingHabits, playTimeOfDay, rankPicks, rankWhatNext, recentPace, releaseAgeSplit, yearOf, type Game } from "@gt/core";
 import type { AppEnv } from "../http/context.ts";
 import { viewGame, BacklogViewModel, CompletedViewModel, DashboardModel, PlayingViewModel } from "../http/models.ts";
 import { errorResponses, IsoDate, json } from "../http/schemas.ts";
@@ -119,7 +119,15 @@ const InsightsModel = z
           .openapi({ description: "Monday to Sunday over the last 12 months, or since the first day played; empty when nothing was played" }),
         favourite: int.nullable().openapi({ description: "Index of the weekday with the highest average; null with under 4 weeks of history or a tie" }),
       })
-      .openapi({ description: "Playing habits, from the days played; the time of day isn't known" }),
+      .openapi({ description: "Playing habits, from the days played" }),
+    timeOfDay: z
+      .object({
+        minutes: int.openapi({ description: "Play with a known time in the last 12 months (hand-logged and imported time has none)" }),
+        days: int.openapi({ description: "Days that play falls on" }),
+        hours: z.array(int).openapi({ description: "Minutes in each hour of the day, 0 to 23; empty until there are 10 hours over 5 days" }),
+        mostly: z.object({ from: int, to: int }).nullable().openapi({ description: "Shortest stretch of hours holding at least half of it (it may cross midnight); null when longer than 8 hours" }),
+      })
+      .openapi({ description: "The time of day you play, in the server's time zone" }),
   })
   .openapi("DashboardInsights");
 
@@ -269,7 +277,7 @@ export function registerStatsRoutes(app: OpenAPIHono<AppEnv>) {
       const day = c.req.valid("query").today ?? today();
       const [data, sessions, created, settings] = await Promise.all([loadTrackerData(db), listSessions(db), backlogCreatedDays(db, env.TZ), getSettings(db)]);
       const aged = data.games.map((g) => ({ ...g, createdOn: created.get(g.id) ?? null }));
-      return c.json({ lookBack: lookBack(data, sessions, day), backlogAge: backlogAge({ games: aged, completions: data.completions }, day), genres: genreSpread(data), releaseAge: releaseAgeSplit(data, sessions, settings.statsYear ?? yearOf(day)), habits: playingHabits(sessions, day) }, 200);
+      return c.json({ lookBack: lookBack(data, sessions, day), backlogAge: backlogAge({ games: aged, completions: data.completions }, day), genres: genreSpread(data), releaseAge: releaseAgeSplit(data, sessions, settings.statsYear ?? yearOf(day)), habits: playingHabits(sessions, day), timeOfDay: playTimeOfDay(sessions, day) }, 200);
     },
   );
 }

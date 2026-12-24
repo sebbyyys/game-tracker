@@ -128,8 +128,10 @@ export const CountsModel = z
   })
   .openapi("Counts", { description: "The numbers shown beside the sidebar sections." });
 
+export const HoursModel = z.record(z.string(), Minutes).openapi({ description: "Minutes per local hour of the day played, keys 0 to 23. Left out when the time of day isn't known; can add up to less than the minutes." });
+
 export const PlaySessionModel = z
-  .object({ id: z.number().int(), playthroughId: z.number().int(), playedOn: IsoDate, minutes: Minutes, note: nStr, source: z.enum(PLAY_SOURCES).openapi({ description: "steam: one row per playthrough per day from Steam sync; manual: logged by you." }) })
+  .object({ id: z.number().int(), playthroughId: z.number().int(), playedOn: IsoDate, minutes: Minutes, note: nStr, source: z.enum(PLAY_SOURCES).openapi({ description: "steam: one row per playthrough per day from Steam sync; manual: logged by you." }), hours: HoursModel.optional() })
   .openapi("PlaySession");
 
 export const PlaythroughModel = z
@@ -262,7 +264,7 @@ export const SuggestionModel = z
       steamPlaytimeMin: Minutes.optional(),
       achievement: z.string().optional(),
       beforeMin: Minutes.optional(),
-      days: z.array(z.object({ date: z.string(), minutes: Minutes })).optional(),
+      days: z.array(z.object({ date: z.string(), minutes: Minutes, hours: z.record(z.string(), Minutes).optional() })).optional(),
       runMode: z.enum(["continue", "new"]).optional(),
       runLabel: z.string().optional(),
       hasRuns: z.boolean().optional(),

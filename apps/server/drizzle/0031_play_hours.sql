@@ -1,0 +1,2 @@
+ALTER TABLE "play_sessions" ADD COLUMN "hours" jsonb;--> statement-breakpoint
+ALTER TABLE "play_sessions" ADD CONSTRAINT "play_sessions_hours_chk" CHECK (hours IS NULL OR jsonb_typeof(hours) = 'object');

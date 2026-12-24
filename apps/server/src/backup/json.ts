@@ -22,6 +22,9 @@ import {
   type PlaySource,
   RUN_NOTE_KINDS,
   RUN_RESULTS,
+  addHours,
+  fitHours,
+  type HourMinutes,
 } from "@gt/core";
 import { fromJsonRow, record, resetIdSequences, toJsonRow, type ActivitySource, type JsonRow, type Mutation } from "../activity.ts";
 import type { Db, Tx } from "../db/client.ts";
@@ -286,6 +289,8 @@ const sessionRow = z.object({
   note: text,
   /** Missing in backups from before Steam days: inferred from the note when restoring. */
   source: z.enum(PLAY_SOURCES).optional(),
+  /** Time of day; checked against the minutes when restoring (normalizeSessions), and dropped if it doesn't fit. */
+  hours: z.unknown().optional(),
   createdAt: optTs,
 });
 
@@ -415,7 +420,15 @@ const timeLinkRow = z.object({
   ignored: z.boolean().default(false),
   lastTotalMin: z.number().int().nullable().optional(),
   openSessionAt: ts.nullable().optional(),
-  pending: z.array(z.object({ date: isoDate, minutes: z.number().int().min(1) })).max(50).default([]),
+  pending: z
+    .array(
+      z.object({ date: isoDate, minutes: z.number().int().min(1), hours: z.unknown().optional() }).transform(({ hours, ...part }) => {
+        const fits = fitHours(hours, part.minutes);
+        return fits ? { ...part, hours: fits } : part;
+      }),
+    )
+    .max(50)
+    .default([]),
   lastSeenAt: ts.nullable().optional(),
   linkedAt: ts.nullable().optional(),
   createdAt: optTs,
@@ -503,16 +516,18 @@ export function parseBackup(json: unknown): ParsedBackup {
  * Steam rows are one per playthrough per day. Older backups have no `source` (the Steam sync wrote note "From Steam") and
  * may hold several Steam rows for one day: those are added into the lowest id so the unique index holds. Totals stay.
  */
-function normalizeSessions(rows: ParsedBackup["playSessions"]): (ParsedBackup["playSessions"][number] & { source: PlaySource })[] {
-  const out: (ParsedBackup["playSessions"][number] & { source: PlaySource })[] = [];
+function normalizeSessions(rows: ParsedBackup["playSessions"]): (ParsedBackup["playSessions"][number] & { source: PlaySource; hours: HourMinutes | null })[] {
+  const out: (ParsedBackup["playSessions"][number] & { source: PlaySource; hours: HourMinutes | null })[] = [];
   const steamByDay = new Map<string, (typeof out)[number]>();
-  for (const r of [...rows].sort((a, b) => a.id - b.id)) {
+  for (const raw of [...rows].sort((a, b) => a.id - b.id)) {
+    const r = { ...raw, hours: fitHours(raw.hours, raw.minutes) };
     const source = r.source ?? (r.note === "From Steam" ? "steam" : "manual");
     if (source !== "manual") {
       const key = `${r.playthroughId}:${r.playedOn}:${source}`;
       const kept = steamByDay.get(key);
       if (kept) {
         kept.minutes += r.minutes;
+        kept.hours = addHours(kept.hours, r.hours, kept.minutes);
         continue;
       }
       const row = { ...r, source } as (typeof out)[number];

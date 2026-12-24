@@ -1,5 +1,6 @@
 import type { ArtPrefs } from "../art.ts";
 import { addDays, daysBetween, isIsoDate } from "../dates.ts";
+import type { HourMinutes } from "./play-days.ts";
 
 // The play calendar: play_sessions rows grouped by local day, then by game. Pure; dates are local yyyy-mm-dd strings.
 
@@ -29,6 +30,7 @@ export interface PlayCalendarRow {
   minutes: number;
   source: PlaySource;
   note: string | null;
+  hours?: HourMinutes | null;
 }
 
 export interface PlayDayEntry {
@@ -37,6 +39,8 @@ export interface PlayDayEntry {
   minutes: number;
   source: PlaySource;
   note: string | null;
+  /** Minutes per local hour, when the time of day is known. */
+  hours?: HourMinutes;
 }
 
 export interface PlayDayGame {
@@ -99,7 +103,7 @@ export function buildCalendar(rows: readonly PlayCalendarRow[], from: string, to
     if (r.source === "steam") g.steamMin += r.minutes;
     else if (r.source === "manual") g.manualMin += r.minutes;
     else g.otherMin += r.minutes;
-    g.entries.push({ id: r.id, playthroughId: r.playthroughId, minutes: r.minutes, source: r.source, note: r.note });
+    g.entries.push({ id: r.id, playthroughId: r.playthroughId, minutes: r.minutes, source: r.source, note: r.note, ...(r.hours ? { hours: r.hours } : {}) });
     if (r.id > g.lastId) {
       g.lastId = r.id;
       g.playthroughId = r.playthroughId;

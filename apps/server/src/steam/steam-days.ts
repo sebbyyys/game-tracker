@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm";
-import type { DayMinutes } from "@gt/core";
+import { addHours, type DayMinutes } from "@gt/core";
 import { restoreOp, type UndoOp } from "../activity.ts";
 import type { Tx } from "../db/client.ts";
 import { playSessions } from "../db/schema.ts";
@@ -16,12 +16,14 @@ export async function addSteamDays(tx: Tx, ptId: number, parts: DayMinutes[], un
       .where(and(eq(playSessions.playthroughId, ptId), eq(playSessions.playedOn, part.date), eq(playSessions.source, src.source)))
       .for("update");
     if (row) {
-      undo.push(restoreOp("playSessions", row, { minutes: row.minutes + part.minutes }));
-      await tx.update(playSessions).set({ minutes: row.minutes + part.minutes }).where(eq(playSessions.id, row.id));
+      const minutes = row.minutes + part.minutes;
+      const changes = part.hours ? { minutes, hours: addHours(row.hours, part.hours, minutes) } : { minutes };
+      undo.push(restoreOp("playSessions", row, changes));
+      await tx.update(playSessions).set(changes).where(eq(playSessions.id, row.id));
     } else {
       const [s] = await tx
         .insert(playSessions)
-        .values({ playthroughId: ptId, playedOn: part.date, minutes: part.minutes, note: `From ${src.label}`, source: src.source })
+        .values({ playthroughId: ptId, playedOn: part.date, minutes: part.minutes, hours: part.hours ?? null, note: `From ${src.label}`, source: src.source })
         .returning({ id: playSessions.id });
       undo.push({ op: "delete", table: "playSessions", id: s!.id });
     }
