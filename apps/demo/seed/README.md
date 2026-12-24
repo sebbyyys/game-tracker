@@ -40,17 +40,31 @@ keyed by exact game title (the seed schema ignores unknown keys). Every field is
 }
 ```
 
-Bump `DEMO_SEED_VERSION` in `apps/demo/src/seed.ts` whenever this file, `demoExtras` handling or the covers
-change; visitors with an older demo in their browser then get it wiped and re-seeded on their next visit. The same
+Bump `DEMO_SEED_VERSION` in `apps/demo/src/seed.ts` whenever this file, `demoExtras` handling or the seed games'
+covers change; visitors with an older demo in their browser then get it wiped and re-seeded on their next visit. The same
 happens to a demo seeded 7 or more days ago (`STALE_DAYS` in `worker.ts`), so its dates stay current; edits made in it
 are lost, and the notice bar says it started over.
 
+## `catalogue.json`: the games the demo can look up
+
+The demo asks no store anything, so adding a game there fills in its details from a short list: the games in
+`catalogue.json` (about 40, none of them in the seed) plus the seed's own (`src/lookup.ts`). `title`, `summary`
+(our own words, never a store's text) and the lengths are written by hand; the lengths are rounded, **approximate**
+typical minutes, left out where a game has no end or none is sure. Everything else is Steam's public store data,
+added by `node apps/demo/scripts/fetch-catalogue.mjs` (not part of CI; `--force` asks again); a fact Steam doesn't
+give is left out. `seedDates` holds the store's release day of the seed's games, which the seed doesn't carry.
+
+To add a game: write its title, summary and lengths, run `fetch-catalogue.mjs`, then `fetch-covers.mjs`. Keep the
+list in the order it is in and add at the end, for the reason below. No `DEMO_SEED_VERSION` bump is needed: the list
+is not seeded data.
+
 ## Covers
 
-`apps/demo/public/covers/` holds the games' Steam header and library hero images plus `manifest.json`
+`apps/demo/public/covers/` holds the games' Steam header and library hero images (header only for the catalogue's
+games, which come after the seed's in the manifest) plus `manifest.json`
 (title to Steam app id and folder). They are fetched once by hand with `node apps/demo/scripts/fetch-covers.mjs`
 (not part of CI) and committed, so the demo never contacts Steam. It only fetches what is missing and removes
-folders of games no longer in the seed; `--force` fetches everything again. Every game in the seed should have art,
+folders of games no longer listed; `--force` fetches everything again. Every listed game should have art,
 so add an app id to the script's `OVERRIDES` when a title isn't found, and check the pictures are the right game.
 The seed loader marks each covered game's art as found and stores its manifest position in `artVersion`;
 the demo's art-URL resolver (`apps/demo/src/covers.ts`) turns that into `covers/<folder>/<kind>.jpg`.

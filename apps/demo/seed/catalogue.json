@@ -1,0 +1,879 @@
+{
+  "note": "Games the public demo can look up (the seed's games are added at run time). Facts are Steam's public store data, filled by scripts/fetch-catalogue.mjs; summaries are our own words; lengths are rounded, APPROXIMATE typical minutes (main / main + extras / 100%) and not from HowLongToBeat or any store.",
+  "games": [
+    {
+      "title": "A Short Hike",
+      "summary": "A small, gentle climb up a mountain park, with a young bird, plenty of side chats and a glider that gets better as you explore.",
+      "hltbMainMin": 90,
+      "hltbExtraMin": 150,
+      "hltbCompletionistMin": 210,
+      "appId": 1055540,
+      "releaseYear": 2019,
+      "releaseDate": "2019-07-30",
+      "developers": [
+        "adamgryu"
+      ],
+      "genres": [
+        "Adventure",
+        "Indie"
+      ],
+      "criticScore": 82,
+      "deckStatus": "verified",
+      "protondbTier": "platinum"
+    },
+    {
+      "title": "Unpacking",
+      "summary": "A quiet puzzle about taking things out of boxes and finding them a place, which slowly tells the story of one person's moves.",
+      "hltbMainMin": 210,
+      "hltbExtraMin": 270,
+      "hltbCompletionistMin": 360,
+      "appId": 1135690,
+      "releaseYear": 2021,
+      "releaseDate": "2021-11-01",
+      "developers": [
+        "Witch Beam"
+      ],
+      "genres": [
+        "Casual",
+        "Indie",
+        "Simulation"
+      ],
+      "criticScore": 83,
+      "deckStatus": "verified",
+      "protondbTier": "platinum"
+    },
+    {
+      "title": "Spiritfarer",
+      "summary": "You run a boat that looks after spirits before they move on: farming, cooking, building and saying goodbye.",
+      "hltbMainMin": 1500,
+      "hltbExtraMin": 1920,
+      "hltbCompletionistMin": 2400,
+      "appId": 972660,
+      "releaseYear": 2020,
+      "releaseDate": "2020-08-18",
+      "developers": [
+        "Thunder Lotus"
+      ],
+      "genres": [
+        "Adventure",
+        "Indie",
+        "Simulation"
+      ],
+      "criticScore": 84,
+      "deckStatus": "verified",
+      "protondbTier": "platinum"
+    },
+    {
+      "title": "Dorfromantik",
+      "summary": "A relaxed tile-laying game where you piece together a countryside of villages, forests and rivers for points.",
+      "appId": 1455840,
+      "releaseYear": 2022,
+      "releaseDate": "2022-04-28",
+      "developers": [
+        "Toukana Interactive"
+      ],
+      "genres": [
+        "Casual",
+        "Indie",
+        "Simulation",
+        "Strategy"
+      ],
+      "deckStatus": "verified",
+      "protondbTier": "platinum"
+    },
+    {
+      "title": "Coffee Talk",
+      "summary": "A late-night coffee shop visual novel in a fantasy version of Seattle: brew drinks and listen to your regulars.",
+      "hltbMainMin": 300,
+      "hltbExtraMin": 360,
+      "hltbCompletionistMin": 480,
+      "appId": 914800,
+      "releaseYear": 2020,
+      "releaseDate": "2020-01-29",
+      "developers": [
+        "Toge Productions"
+      ],
+      "genres": [
+        "Adventure",
+        "Casual",
+        "Indie"
+      ],
+      "criticScore": 76,
+      "deckStatus": "verified",
+      "protondbTier": "platinum"
+    },
+    {
+      "title": "Slime Rancher",
+      "summary": "Collect, feed and house bouncy slimes on a far-off planet, then turn what they leave behind into a bigger ranch.",
+      "hltbMainMin": 900,
+      "hltbExtraMin": 1320,
+      "hltbCompletionistMin": 2100,
+      "appId": 433340,
+      "releaseYear": 2017,
+      "releaseDate": "2017-08-01",
+      "developers": [
+        "Monomi Park"
+      ],
+      "genres": [
+        "Action",
+        "Adventure",
+        "Indie",
+        "Simulation"
+      ],
+      "criticScore": 81,
+      "deckStatus": "playable",
+      "protondbTier": "platinum"
+    },
+    {
+      "title": "Undertale",
+      "summary": "A short, odd and funny RPG in which every fight can be won without hurting anyone.",
+      "hltbMainMin": 390,
+      "hltbExtraMin": 660,
+      "hltbCompletionistMin": 1320,
+      "appId": 391540,
+      "releaseYear": 2015,
+      "releaseDate": "2015-09-15",
+      "developers": [
+        "tobyfox"
+      ],
+      "genres": [
+        "Indie",
+        "RPG"
+      ],
+      "criticScore": 92,
+      "deckStatus": "playable",
+      "protondbTier": "platinum"
+    },
+    {
+      "title": "Vampire Survivors",
+      "summary": "You only steer while your weapons fire by themselves, holding out against ever larger swarms.",
+      "hltbMainMin": 900,
+      "hltbExtraMin": 1800,
+      "hltbCompletionistMin": 4200,
+      "appId": 1794680,
+      "releaseYear": 2022,
+      "releaseDate": "2022-10-20",
+      "developers": [
+        "poncle"
+      ],
+      "genres": [
+        "Action",
+        "Casual",
+        "Indie",
+        "RPG"
+      ],
+      "criticScore": 86,
+      "deckStatus": "verified",
+      "protondbTier": "platinum"
+    },
+    {
+      "title": "GRIS",
+      "summary": "A wordless, painterly platformer about grief, where colour returns to the world as you go.",
+      "hltbMainMin": 210,
+      "hltbExtraMin": 270,
+      "hltbCompletionistMin": 330,
+      "appId": 683320,
+      "releaseYear": 2018,
+      "releaseDate": "2018-12-13",
+      "developers": [
+        "Nomada Studio"
+      ],
+      "genres": [
+        "Adventure",
+        "Indie"
+      ],
+      "criticScore": 84,
+      "deckStatus": "verified",
+      "protondbTier": "gold"
+    },
+    {
+      "title": "Katana ZERO",
+      "summary": "A fast, one-hit-kill action platformer with a time-slowing swordsman and a twisting neo-noir story.",
+      "hltbMainMin": 300,
+      "hltbExtraMin": 360,
+      "hltbCompletionistMin": 540,
+      "appId": 460950,
+      "releaseYear": 2019,
+      "releaseDate": "2019-04-18",
+      "developers": [
+        "Askiisoft"
+      ],
+      "genres": [
+        "Action",
+        "Indie"
+      ],
+      "criticScore": 83,
+      "deckStatus": "verified",
+      "protondbTier": "platinum"
+    },
+    {
+      "title": "Sea of Stars",
+      "summary": "A turn-based RPG in the style of the 16-bit classics, about two children of the solstice.",
+      "hltbMainMin": 1800,
+      "hltbExtraMin": 2100,
+      "hltbCompletionistMin": 2700,
+      "appId": 1244090,
+      "releaseYear": 2023,
+      "releaseDate": "2023-08-28",
+      "developers": [
+        "Sabotage Studio"
+      ],
+      "genres": [
+        "Adventure",
+        "Indie",
+        "RPG"
+      ],
+      "criticScore": 87,
+      "deckStatus": "verified",
+      "protondbTier": "platinum"
+    },
+    {
+      "title": "Cult of the Lamb",
+      "summary": "Half action roguelite, half village builder: a lamb gathers followers and keeps them fed and faithful.",
+      "hltbMainMin": 780,
+      "hltbExtraMin": 1080,
+      "hltbCompletionistMin": 1500,
+      "appId": 1313140,
+      "releaseYear": 2022,
+      "releaseDate": "2022-08-11",
+      "developers": [
+        "Massive Monster"
+      ],
+      "genres": [
+        "Action",
+        "Adventure",
+        "Indie",
+        "Strategy"
+      ],
+      "criticScore": 82,
+      "deckStatus": "verified",
+      "protondbTier": "platinum"
+    },
+    {
+      "title": "Divinity: Original Sin 2",
+      "summary": "A deep, turn-based party RPG where elements combine on the battlefield and most problems have several answers. Playable in co-op.",
+      "hltbMainMin": 3600,
+      "hltbExtraMin": 6000,
+      "hltbCompletionistMin": 9000,
+      "appId": 435150,
+      "releaseYear": 2017,
+      "releaseDate": "2017-09-14",
+      "developers": [
+        "Larian Studios"
+      ],
+      "genres": [
+        "Adventure",
+        "RPG",
+        "Strategy"
+      ],
+      "criticScore": 93,
+      "deckStatus": "verified",
+      "protondbTier": "gold"
+    },
+    {
+      "title": "Mass Effect Legendary Edition",
+      "summary": "The remastered trilogy: lead a crew across the galaxy and carry your choices from one game to the next.",
+      "hltbMainMin": 3600,
+      "hltbExtraMin": 6000,
+      "hltbCompletionistMin": 8100,
+      "appId": 1328670,
+      "releaseYear": 2021,
+      "releaseDate": "2021-05-14",
+      "developers": [
+        "BioWare"
+      ],
+      "genres": [
+        "Action",
+        "RPG"
+      ],
+      "criticScore": 86,
+      "deckStatus": "playable",
+      "protondbTier": "gold"
+    },
+    {
+      "title": "The Elder Scrolls V: Skyrim Special Edition",
+      "summary": "A huge open-world fantasy RPG in a cold northern province, with dragons returning and endless detours.",
+      "hltbMainMin": 2040,
+      "hltbExtraMin": 6600,
+      "hltbCompletionistMin": 13800,
+      "appId": 489830,
+      "releaseYear": 2016,
+      "releaseDate": "2016-10-27",
+      "developers": [
+        "Bethesda Game Studios"
+      ],
+      "genres": [
+        "RPG"
+      ],
+      "criticScore": 74,
+      "deckStatus": "unsupported",
+      "protondbTier": "gold"
+    },
+    {
+      "title": "Fallout: New Vegas",
+      "summary": "A post-nuclear RPG in the Mojave desert, where a courier's choices decide which faction takes the region.",
+      "hltbMainMin": 1620,
+      "hltbExtraMin": 3720,
+      "hltbCompletionistMin": 7800,
+      "appId": 22380,
+      "releaseYear": 2010,
+      "releaseDate": "2010-10-21",
+      "developers": [
+        "Obsidian Entertainment"
+      ],
+      "genres": [
+        "Action",
+        "RPG"
+      ],
+      "criticScore": 84,
+      "deckStatus": "playable",
+      "protondbTier": "gold"
+    },
+    {
+      "title": "NieR:Automata",
+      "summary": "Stylish action with androids fighting machines on a ruined Earth, told across several playthroughs.",
+      "hltbMainMin": 1260,
+      "hltbExtraMin": 2100,
+      "hltbCompletionistMin": 3600,
+      "appId": 524220,
+      "releaseYear": 2017,
+      "releaseDate": "2017-03-17",
+      "developers": [
+        "Square Enix",
+        "PlatinumGames Inc."
+      ],
+      "genres": [
+        "Action",
+        "RPG"
+      ],
+      "criticScore": 84,
+      "deckStatus": "playable",
+      "protondbTier": "platinum"
+    },
+    {
+      "title": "Half-Life 2",
+      "summary": "A classic story shooter through an occupied city and its outskirts, with a gravity gun at its heart.",
+      "hltbMainMin": 780,
+      "hltbExtraMin": 900,
+      "hltbCompletionistMin": 1140,
+      "appId": 220,
+      "releaseYear": 2004,
+      "releaseDate": "2004-11-16",
+      "developers": [
+        "Valve"
+      ],
+      "genres": [
+        "Action"
+      ],
+      "criticScore": 96,
+      "deckStatus": "verified",
+      "protondbTier": "platinum"
+    },
+    {
+      "title": "BioShock Infinite",
+      "summary": "A story-driven shooter set in a floating city in 1912, on a rescue job that turns strange.",
+      "hltbMainMin": 720,
+      "hltbExtraMin": 960,
+      "hltbCompletionistMin": 1380,
+      "appId": 8870,
+      "releaseYear": 2013,
+      "releaseDate": "2013-03-26",
+      "developers": [
+        "Irrational Games",
+        "Virtual Programming (Linux)"
+      ],
+      "genres": [
+        "Action"
+      ],
+      "criticScore": 94,
+      "deckStatus": "verified",
+      "protondbTier": "gold"
+    },
+    {
+      "title": "DOOM (2016)",
+      "summary": "A relentless demon-slaying shooter on Mars that rewards staying on the move.",
+      "hltbMainMin": 720,
+      "hltbExtraMin": 960,
+      "hltbCompletionistMin": 1620,
+      "appId": 379720,
+      "releaseYear": 2016,
+      "releaseDate": "2016-05-12",
+      "developers": [
+        "id Software"
+      ],
+      "genres": [
+        "Action"
+      ],
+      "criticScore": 85,
+      "deckStatus": "verified",
+      "protondbTier": "platinum"
+    },
+    {
+      "title": "Into the Breach",
+      "summary": "Tiny turn-based battles against giant insects, where you see every enemy move before it happens.",
+      "hltbMainMin": 540,
+      "hltbExtraMin": 1200,
+      "hltbCompletionistMin": 2700,
+      "appId": 590380,
+      "releaseYear": 2018,
+      "releaseDate": "2018-02-27",
+      "developers": [
+        "Subset Games"
+      ],
+      "genres": [
+        "Indie",
+        "RPG",
+        "Simulation",
+        "Strategy"
+      ],
+      "criticScore": 90,
+      "deckStatus": "verified",
+      "protondbTier": "platinum"
+    },
+    {
+      "title": "Sid Meier's Civilization VI",
+      "summary": "Lead a civilisation from the first city to the space age, one more turn at a time.",
+      "appId": 289070,
+      "releaseYear": 2016,
+      "releaseDate": "2016-10-20",
+      "developers": [
+        "Firaxis Games",
+        "Aspyr (Mac)",
+        "Aspyr (Linux)"
+      ],
+      "genres": [
+        "Strategy"
+      ],
+      "criticScore": 88,
+      "deckStatus": "playable",
+      "protondbTier": "gold"
+    },
+    {
+      "title": "XCOM 2",
+      "summary": "Tense turn-based tactics: a small squad of soldiers leads the resistance against an alien occupation.",
+      "hltbMainMin": 1800,
+      "hltbExtraMin": 3000,
+      "hltbCompletionistMin": 5100,
+      "appId": 268500,
+      "releaseYear": 2016,
+      "releaseDate": "2016-02-04",
+      "developers": [
+        "Firaxis Games",
+        "Feral Interactive (Mac)",
+        "Feral Interactive (Linux)"
+      ],
+      "genres": [
+        "Strategy"
+      ],
+      "criticScore": 88,
+      "deckStatus": "playable",
+      "protondbTier": "gold"
+    },
+    {
+      "title": "Frostpunk",
+      "summary": "A grim city builder about keeping the last city warm, and deciding what you are willing to do for it.",
+      "hltbMainMin": 840,
+      "hltbExtraMin": 1320,
+      "hltbCompletionistMin": 2700,
+      "appId": 323190,
+      "releaseYear": 2018,
+      "releaseDate": "2018-04-24",
+      "developers": [
+        "11 bit studios"
+      ],
+      "genres": [
+        "Simulation",
+        "Strategy"
+      ],
+      "criticScore": 84,
+      "deckStatus": "playable",
+      "protondbTier": "gold"
+    },
+    {
+      "title": "RimWorld",
+      "summary": "A colony sim that writes its own stories as your settlers cope with raids, weather and each other.",
+      "appId": 294100,
+      "releaseYear": 2018,
+      "releaseDate": "2018-10-17",
+      "developers": [
+        "Ludeon Studios"
+      ],
+      "genres": [
+        "Indie",
+        "Simulation",
+        "Strategy"
+      ],
+      "criticScore": 87,
+      "deckStatus": "verified",
+      "protondbTier": "platinum"
+    },
+    {
+      "title": "Factorio",
+      "summary": "Mine, craft and automate until a single workshop has grown into a sprawling factory.",
+      "appId": 427520,
+      "releaseYear": 2020,
+      "releaseDate": "2020-08-14",
+      "developers": [
+        "Wube Software LTD."
+      ],
+      "genres": [
+        "Casual",
+        "Indie",
+        "Simulation",
+        "Strategy"
+      ],
+      "criticScore": 90,
+      "deckStatus": "verified",
+      "protondbTier": "platinum"
+    },
+    {
+      "title": "Left 4 Dead 2",
+      "summary": "Four survivors fight through zombie-filled campaigns, with a director that changes every run.",
+      "hltbMainMin": 480,
+      "hltbExtraMin": 900,
+      "appId": 550,
+      "releaseYear": 2009,
+      "releaseDate": "2009-11-19",
+      "developers": [
+        "Valve"
+      ],
+      "genres": [
+        "Action"
+      ],
+      "criticScore": 89,
+      "deckStatus": "verified",
+      "protondbTier": "gold"
+    },
+    {
+      "title": "Deep Rock Galactic",
+      "summary": "Co-op mining missions for up to four space dwarves in fully destructible caves full of bugs.",
+      "appId": 548430,
+      "releaseYear": 2020,
+      "releaseDate": "2020-05-13",
+      "developers": [
+        "Ghost Ship Games"
+      ],
+      "genres": [
+        "Action"
+      ],
+      "criticScore": 85,
+      "deckStatus": "playable",
+      "protondbTier": "platinum"
+    },
+    {
+      "title": "HELLDIVERS 2",
+      "summary": "A chaotic co-op shooter where squads drop onto hostile planets and friendly fire is always on.",
+      "appId": 553850,
+      "releaseYear": 2024,
+      "releaseDate": "2024-02-08",
+      "developers": [
+        "Arrowhead Game Studios"
+      ],
+      "genres": [
+        "Action"
+      ],
+      "ongoingHint": "Online co-op",
+      "deckStatus": "playable",
+      "protondbTier": "gold"
+    },
+    {
+      "title": "Overcooked! 2",
+      "summary": "Frantic co-op cooking in kitchens that move, split apart and catch fire.",
+      "hltbMainMin": 420,
+      "hltbExtraMin": 600,
+      "hltbCompletionistMin": 840,
+      "appId": 728880,
+      "releaseYear": 2018,
+      "releaseDate": "2018-08-07",
+      "developers": [
+        "Ghost Town Games Ltd.",
+        "Team17"
+      ],
+      "genres": [
+        "Action",
+        "Casual",
+        "Indie"
+      ],
+      "criticScore": 81,
+      "deckStatus": "verified",
+      "protondbTier": "platinum"
+    },
+    {
+      "title": "Valheim",
+      "summary": "Viking survival and building in a large procedural world, alone or with friends.",
+      "appId": 892970,
+      "releaseYear": 2026,
+      "releaseDate": "2026-09-09",
+      "developers": [
+        "Iron Gate AB"
+      ],
+      "genres": [
+        "Action",
+        "Adventure",
+        "Indie",
+        "RPG"
+      ],
+      "criticScore": 89,
+      "deckStatus": "verified",
+      "protondbTier": "platinum"
+    },
+    {
+      "title": "Terraria",
+      "summary": "A 2D sandbox of digging, building and boss fights with an enormous pile of items.",
+      "hltbMainMin": 3000,
+      "hltbExtraMin": 6000,
+      "hltbCompletionistMin": 11400,
+      "appId": 105600,
+      "releaseYear": 2011,
+      "releaseDate": "2011-05-16",
+      "developers": [
+        "Re-Logic"
+      ],
+      "genres": [
+        "Action",
+        "Adventure",
+        "Indie",
+        "RPG"
+      ],
+      "criticScore": 83,
+      "deckStatus": "verified",
+      "protondbTier": "platinum"
+    },
+    {
+      "title": "Lethal Company",
+      "summary": "Co-op scavenging on abandoned moons to meet a company quota, with things hunting in the dark.",
+      "appId": 1966720,
+      "releaseYear": 2023,
+      "releaseDate": "2023-10-23",
+      "developers": [
+        "Zeekerss"
+      ],
+      "genres": [
+        "Action",
+        "Adventure",
+        "Indie",
+        "Early Access"
+      ],
+      "earlyAccess": true,
+      "deckStatus": "playable",
+      "protondbTier": "platinum"
+    },
+    {
+      "title": "Warframe",
+      "summary": "A free online action game about fast space ninjas, with missions and gear that keep on coming.",
+      "appId": 230410,
+      "releaseYear": 2013,
+      "releaseDate": "2013-03-25",
+      "developers": [
+        "Digital Extremes"
+      ],
+      "genres": [
+        "Action",
+        "RPG",
+        "Free To Play"
+      ],
+      "criticScore": 69,
+      "ongoingHint": "Free to play, Online co-op",
+      "deckStatus": "verified",
+      "protondbTier": "gold"
+    },
+    {
+      "title": "Dota 2",
+      "summary": "A free five-against-five strategy battle game with a huge roster of heroes. Matches go on for as long as you keep queueing.",
+      "appId": 570,
+      "releaseYear": 2013,
+      "releaseDate": "2013-07-09",
+      "developers": [
+        "Valve"
+      ],
+      "genres": [
+        "Action",
+        "Strategy",
+        "Free To Play"
+      ],
+      "criticScore": 90,
+      "ongoingHint": "Free to play",
+      "deckStatus": "playable",
+      "protondbTier": "gold"
+    },
+    {
+      "title": "No Man's Sky",
+      "summary": "Explore, gather and build across an endless procedural universe, alone or with others.",
+      "hltbMainMin": 1800,
+      "hltbExtraMin": 4800,
+      "appId": 275850,
+      "releaseYear": 2016,
+      "releaseDate": "2016-08-12",
+      "developers": [
+        "Hello Games"
+      ],
+      "genres": [
+        "Action",
+        "Adventure"
+      ],
+      "criticScore": 61,
+      "deckStatus": "verified",
+      "protondbTier": "gold"
+    },
+    {
+      "title": "Ori and the Will of the Wisps",
+      "summary": "A beautiful, demanding platformer where a small forest spirit gains new ways to move and fight.",
+      "hltbMainMin": 660,
+      "hltbExtraMin": 840,
+      "hltbCompletionistMin": 1080,
+      "appId": 1057090,
+      "releaseYear": 2020,
+      "releaseDate": "2020-03-10",
+      "developers": [
+        "Moon Studios GmbH"
+      ],
+      "genres": [
+        "Action"
+      ],
+      "criticScore": 88,
+      "deckStatus": "playable",
+      "protondbTier": "gold"
+    },
+    {
+      "title": "Elden Ring: Shadow of the Erdtree",
+      "summary": "The large Elden Ring expansion: a new land of tough bosses, weapons and secrets. Needs the base game.",
+      "hltbMainMin": 1500,
+      "hltbExtraMin": 2400,
+      "hltbCompletionistMin": 3300,
+      "appId": 2778580,
+      "releaseYear": 2024,
+      "releaseDate": "2024-06-20",
+      "developers": [
+        "FromSoftware, Inc."
+      ],
+      "genres": [
+        "Action",
+        "RPG"
+      ],
+      "criticScore": 92,
+      "isDlc": true,
+      "deckStatus": "playable"
+    },
+    {
+      "title": "Cyberpunk 2077: Phantom Liberty",
+      "summary": "A spy-thriller expansion for Cyberpunk 2077 set in a walled-off district of Night City.",
+      "hltbMainMin": 900,
+      "hltbExtraMin": 1380,
+      "hltbCompletionistMin": 1800,
+      "appId": 2138330,
+      "releaseYear": 2023,
+      "releaseDate": "2023-09-25",
+      "developers": [
+        "CD PROJEKT RED"
+      ],
+      "genres": [
+        "RPG"
+      ],
+      "isDlc": true
+    },
+    {
+      "title": "The Witcher 3: Wild Hunt - Blood and Wine",
+      "summary": "The second Witcher 3 expansion: Geralt hunts a beast in a sunny duchy of vineyards and knights.",
+      "hltbMainMin": 900,
+      "hltbExtraMin": 1680,
+      "hltbCompletionistMin": 2400,
+      "appId": 378648,
+      "releaseYear": 2016,
+      "releaseDate": "2016-05-30",
+      "developers": [
+        "CD PROJEKT RED"
+      ],
+      "genres": [
+        "RPG"
+      ],
+      "criticScore": 92,
+      "isDlc": true
+    },
+    {
+      "title": "Light No Fire",
+      "summary": "An announced survival and exploration game from the makers of No Man's Sky, on one vast shared fantasy planet.",
+      "appId": 2719590,
+      "releaseNote": "To be announced",
+      "comingSoon": true,
+      "developers": [
+        "Hello Games"
+      ],
+      "genres": [
+        "Action",
+        "Adventure"
+      ]
+    },
+    {
+      "title": "Clockwork Revolution",
+      "summary": "An announced first-person RPG about time travel in a steampunk city.",
+      "appId": 2439280,
+      "releaseNote": "2027",
+      "comingSoon": true,
+      "developers": [
+        "inXile Entertainment"
+      ],
+      "genres": [
+        "Action",
+        "RPG"
+      ]
+    }
+  ],
+  "seedDates": {
+    "Hollow Knight: Silksong": "2025-09-04",
+    "Metaphor: ReFantazio": "2024-10-10",
+    "Baldur's Gate 3": "2023-08-03",
+    "Hades II": "2025-09-25",
+    "Celeste": "2018-01-25",
+    "Outer Wilds": null,
+    "Hollow Knight": "2017-02-24",
+    "Disco Elysium": "2019-10-15",
+    "Persona 5 Royal": null,
+    "Stray": "2022-07-19",
+    "Dead Cells": "2018-08-06",
+    "Halo Infinite": "2021-11-15",
+    "Forza Horizon 5": "2021-11-08",
+    "Resident Evil 4": "2023-03-23",
+    "Sekiro: Shadows Die Twice": "2019-03-21",
+    "Return of the Obra Dinn": "2018-10-18",
+    "Stardew Valley": "2016-02-26",
+    "Red Dead Redemption 2": "2019-12-05",
+    "Control": null,
+    "Animal Well": "2024-05-09",
+    "Dave the Diver": "2023-06-28",
+    "Inscryption": "2021-10-19",
+    "Dredge": "2023-03-30",
+    "Pentiment": "2022-11-14",
+    "Neon White": "2022-06-16",
+    "Cyberpunk 2077": "2020-12-09",
+    "Elden Ring": "2022-02-24",
+    "Hogwarts Legacy": "2023-02-10",
+    "Tunic": "2022-03-16",
+    "Cocoon": "2023-09-29",
+    "Starfield": "2023-09-05",
+    "Kingdom Come: Deliverance II": "2025-02-04",
+    "Clair Obscur: Expedition 33": "2025-04-24",
+    "Split Fiction": "2025-03-06",
+    "Monster Hunter Wilds": "2025-02-27",
+    "Resident Evil Village": "2021-05-06",
+    "Firewatch": "2016-02-09",
+    "Doom Eternal": "2020-03-19",
+    "What Remains of Edith Finch": "2017-04-24",
+    "Titanfall 2": null,
+    "Slay the Spire": "2019-01-23",
+    "Hades": "2020-09-17",
+    "Portal 2": "2011-04-18",
+    "God of War Ragnarök": null,
+    "Hi-Fi Rush": "2023-01-25",
+    "The Witcher 3: Wild Hunt": "2015-05-18",
+    "It Takes Two": "2021-03-25",
+    "Ghost of Tsushima": null,
+    "Subnautica": "2018-01-23",
+    "Cuphead": "2017-09-29",
+    "Marvel's Spider-Man Remastered": "2022-08-12",
+    "A Plague Tale: Requiem": "2022-10-17",
+    "Dishonored 2": "2016-11-11",
+    "Balatro": "2024-02-20",
+    "Inside": "2016-07-07",
+    "Psychonauts 2": "2021-08-24"
+  }
+}
