@@ -1,9 +1,9 @@
 import type { LucideIcon } from "lucide-react";
-import { AchievementsIcon, BacklogIcon, CalendarIcon, CompletedIcon, DashboardIcon, PlayingIcon, SettingsIcon, WishlistIcon } from "../components/icons/OwnIcon.tsx";
+import { AchievementsIcon, BacklogIcon, CalendarIcon, CompletedIcon, DashboardIcon, ListsIcon, PlayingIcon, SettingsIcon, WishlistIcon } from "../components/icons/OwnIcon.tsx";
 
 /** The sections, in the brief's order. Lookup is not listed: its page is still at /lookup but nothing links to it. `hue` names the lifecycle colour token (--h-*, --t-*). */
 export interface Section {
-  to: "/" | "/playing" | "/calendar" | "/backlog" | "/wishlist" | "/completed" | "/achievements" | "/lookup" | "/settings";
+  to: "/" | "/playing" | "/calendar" | "/backlog" | "/wishlist" | "/completed" | "/lists" | "/achievements" | "/lookup" | "/settings";
   label: string;
   short: string;
   icon: LucideIcon;
@@ -17,6 +17,7 @@ export const SECTIONS: Section[] = [
   { to: "/backlog", label: "Backlog", short: "Backlog", icon: BacklogIcon, hue: "backlog" },
   { to: "/wishlist", label: "Wishlist", short: "Wishlist", icon: WishlistIcon, hue: "wish" },
   { to: "/completed", label: "Completed", short: "Completed", icon: CompletedIcon, hue: "done" },
+  { to: "/lists", label: "Lists", short: "Lists", icon: ListsIcon, hue: "done" },
   { to: "/achievements", label: "Achievements", short: "Achievements", icon: AchievementsIcon, hue: "goal" },
   { to: "/settings", label: "Settings", short: "Settings", icon: SettingsIcon, hue: "neutral" },
 ];

@@ -21,6 +21,7 @@ import {
   PLAY_SOURCES,
   type PlaySource,
   RUN_NOTE_KINDS,
+  RUN_RESULTS,
 } from "@gt/core";
 import { fromJsonRow, record, resetIdSequences, toJsonRow, type ActivitySource, type JsonRow, type Mutation } from "../activity.ts";
 import type { Db, Tx } from "../db/client.ts";
@@ -60,6 +61,9 @@ export interface BackupFile {
   timeChoices: JsonRow[];
   /** Run notes and Area history (added in v1.7; older backups don't have them and restore with none). */
   runNotes: JsonRow[];
+  /** Your own lists and their entries (added in v1.8; older backups don't have them and restore with none). */
+  lists: JsonRow[];
+  listItems: JsonRow[];
 }
 
 export interface RestoreCounts {
@@ -72,10 +76,12 @@ export interface RestoreCounts {
   gamePrices: number;
   pricePoints: number;
   runNotes: number;
+  lists: number;
+  listItems: number;
 }
 
 /** The row-list sections of a backup file, for counting rows (tables a restore fills). */
-export const COUNTED_SECTIONS = ["games", "playthroughs", "playSessions", "completions", "achievements", "lookupItems", "gamePrices", "pricePoints", "steamWishlistItems", "timeSources", "timeLinks", "timeChoices", "runNotes"] as const;
+export const COUNTED_SECTIONS = ["games", "playthroughs", "playSessions", "completions", "achievements", "lookupItems", "gamePrices", "pricePoints", "steamWishlistItems", "timeSources", "timeLinks", "timeChoices", "runNotes", "lists", "listItems"] as const;
 export type SectionCounts = Record<(typeof COUNTED_SECTIONS)[number], number>;
 
 /** Rows per section of a backup (an export or a raw parsed file; a missing section counts 0). */
@@ -84,7 +90,7 @@ export function sectionCounts(b: unknown): SectionCounts {
   return Object.fromEntries(COUNTED_SECTIONS.map((k) => [k, Array.isArray(o[k]) ? (o[k] as unknown[]).length : 0])) as SectionCounts;
 }
 
-const { games, playthroughs, playSessions, completions, achievements, lookupItems, gamePrices, pricePoints, steamWishlistItems, runNotes } = schema;
+const { games, playthroughs, playSessions, completions, achievements, lookupItems, gamePrices, pricePoints, steamWishlistItems, runNotes, lists, listItems } = schema;
 
 // ---------------------------------------------------------------------------------------------------------------
 // Export
@@ -139,6 +145,12 @@ export async function exportBackup(db: Db | Tx): Promise<BackupFile> {
     .where(live)
     .orderBy(asc(pricePoints.id));
   const wishItemRows = await db.select().from(steamWishlistItems).orderBy(asc(steamWishlistItems.appId));
+  const itemRows = await db
+    .select({ r: listItems })
+    .from(listItems)
+    .innerJoin(games, eq(games.id, listItems.gameId))
+    .where(live)
+    .orderBy(asc(listItems.id));
   const liveIds = new Set(gameRows.map((g) => g.id));
   return {
     format: BACKUP_FORMAT,
@@ -154,6 +166,8 @@ export async function exportBackup(db: Db | Tx): Promise<BackupFile> {
     gamePrices: priceRows.map((x) => toJsonRow(x.r)),
     pricePoints: pointRows.map((x) => toJsonRow(x.r)),
     steamWishlistItems: wishItemRows.map(toJsonRow),
+    lists: (await db.select().from(lists).orderBy(asc(lists.id))).map(toJsonRow),
+    listItems: itemRows.map((x) => toJsonRow(x.r)),
     users: (await db.select().from(schema.users).orderBy(asc(schema.users.id))).map((u) => ({ username: u.username, displayName: u.displayName, isAdmin: u.isAdmin })),
     platforms: (await db.select().from(schema.platforms).orderBy(asc(schema.platforms.id))).map((p) => ({ name: p.name, key: p.nameKey, hasIcon: p.iconPath != null })),
     timeSources: (await db.select().from(schema.timeSources).orderBy(asc(schema.timeSources.id))).map(toJsonRow),
@@ -256,6 +270,11 @@ const playthroughRow = z.object({
   hltbMainMin: mins,
   hltbExtraMin: mins,
   hltb100Min: mins,
+  // Absent in backups made before runs had a name, an ending and a review.
+  name: text.optional(),
+  result: z.enum(RUN_RESULTS).nullable().optional(),
+  endedOn: isoDate.nullable().optional(),
+  review: text.optional(),
   ...stamps,
 });
 
@@ -278,6 +297,16 @@ const runNoteRow = z.object({
   text: z.string().min(1),
   ...stamps,
 });
+
+const listRow = z.object({
+  id,
+  name: z.string().trim().min(1).max(120),
+  note: text,
+  numbered: z.boolean(),
+  position: z.number().int(),
+  ...stamps,
+});
+const listItemRow = z.object({ id, listId: id, gameId: id, position: z.number().int(), note: text });
 
 const completionRow = z.object({
   id,
@@ -406,7 +435,7 @@ const userRow = z.object({ username: z.string(), displayName: z.string(), isAdmi
 // Platform icons are listed for reference. The picture files stay on the server's disk; a restore never changes them.
 const platformRow = z.object({ name: z.string(), key: z.string(), hasIcon: z.boolean() });
 
-const backupSchema = z.object({
+export const backupSchema = z.object({
   format: z.literal(BACKUP_FORMAT),
   version: z.literal(BACKUP_VERSION),
   exportedAt: ts,
@@ -426,6 +455,8 @@ const backupSchema = z.object({
   timeLinks: z.array(timeLinkRow).default([]),
   timeChoices: z.array(timeChoiceRow).default([]),
   runNotes: z.array(runNoteRow).default([]),
+  lists: z.array(listRow).default([]),
+  listItems: z.array(listItemRow).default([]),
 });
 export type ParsedBackup = z.output<typeof backupSchema>;
 
@@ -442,6 +473,8 @@ const SECTION_LABELS: Record<string, string> = {
   steamWishlistItems: "Steam wishlist items",
   timeChoices: "Time source picks",
   runNotes: "Run notes",
+  lists: "Lists",
+  listItems: "List entries",
 };
 
 /** Validate an uploaded backup; throws ValidationError with a plain message. */
@@ -541,6 +574,16 @@ function checkReferences(b: ParsedBackup) {
     apps.add(w.appId);
   }
   for (const l of b.lookupItems) if (l.gameId != null && !gameIds.has(l.gameId)) throw missing("lookup item", l.id, "game", l.gameId);
+  const listIds = ids(b.lists, "list");
+  ids(b.listItems, "list entry");
+  const listed = new Set<string>();
+  for (const i of b.listItems) {
+    if (!listIds.has(i.listId)) throw missing("list entry", i.id, "list", i.listId);
+    if (!gameIds.has(i.gameId)) throw missing("list entry", i.id, "game", i.gameId);
+    const key = `${i.listId}:${i.gameId}`;
+    if (listed.has(key)) throw new ValidationError(`The backup file is damaged: game ${i.gameId} is on list ${i.listId} twice.`);
+    listed.add(key);
+  }
   const sourceIds = new Set(b.timeSources.map((s) => s.id));
   for (const l of b.timeLinks) {
     if (!sourceIds.has(l.sourceId)) throw missing("time key", l.id, "time source", l.sourceId);
@@ -590,7 +633,7 @@ export async function restoreInto(
   const hasTime = Array.isArray((json as { timeSources?: unknown }).timeSources);
   if (hasTime) for (const t of [schema.timeLinks, schema.timeSources]) await tx.delete(t);
   // Children first; FK cascades would handle most of it, but be explicit.
-  for (const t of [steamWishlistItems, pricePoints, gamePrices, schema.playSessions, runNotes, completions, achievements, lookupItems, playthroughs, games, schema.settings, schema.activity]) {
+  for (const t of [steamWishlistItems, pricePoints, gamePrices, schema.playSessions, runNotes, completions, achievements, lookupItems, playthroughs, listItems, lists, games, schema.settings, schema.activity]) {
     await tx.delete(t);
   }
   try {
@@ -604,6 +647,8 @@ export async function restoreInto(
     await insertAll(tx, gamePrices, b.gamePrices);
     await insertAll(tx, pricePoints, b.pricePoints);
     await insertAll(tx, steamWishlistItems, b.steamWishlistItems);
+    await insertAll(tx, lists, b.lists);
+    await insertAll(tx, listItems, b.listItems);
     if (hasTime) {
       await insertAll(tx, schema.timeSources, b.timeSources);
       await insertAll(tx, schema.timeLinks, b.timeLinks);
@@ -614,7 +659,7 @@ export async function restoreInto(
     throw new ValidationError(`The backup couldn't be restored because some of its data isn't valid (${detail}).`);
   }
   await tx.insert(schema.settings).values({ id: 1, data: settings });
-  if (resetSequences) await resetIdSequences(tx, [games, playthroughs, playSessions, runNotes, completions, achievements, lookupItems, pricePoints, schema.activity, ...(hasTime ? [schema.timeSources, schema.timeLinks, schema.timeChoices] : [])]);
+  if (resetSequences) await resetIdSequences(tx, [games, playthroughs, playSessions, runNotes, completions, achievements, lookupItems, pricePoints, lists, listItems, schema.activity, ...(hasTime ? [schema.timeSources, schema.timeLinks, schema.timeChoices] : [])]);
   const activityId = await record(tx, {
     action: "backup.restore",
     summary: `Restored backup from ${b.exportedAt}`,
@@ -632,6 +677,8 @@ export async function restoreInto(
       gamePrices: b.gamePrices.length,
       pricePoints: b.pricePoints.length,
       runNotes: b.runNotes.length,
+      lists: b.lists.length,
+      listItems: b.listItems.length,
     },
     activityId,
   };

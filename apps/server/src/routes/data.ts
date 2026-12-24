@@ -5,6 +5,7 @@ import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
 import type { Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { planSeedImport, type ImportPlan } from "@gt/core/server";
+import { exportZip } from "../backup/export.ts";
 import { exportBackup, restoreBackup } from "../backup/json.ts";
 import { latestBackupFile, listBackupChecks, runBackupCheck } from "../backup/verify.ts";
 import { backupFileDate, BACKUP_FILE_RE, RESET_BACKUP_RE, resetBackupFileName, writeBackupAs } from "../backup/scheduler.ts";
@@ -31,6 +32,8 @@ const RestoreCountsModel = z
     gamePrices: z.number().int(),
     pricePoints: z.number().int(),
     runNotes: z.number().int(),
+    lists: z.number().int(),
+    listItems: z.number().int(),
   })
   .openapi("RestoreCounts");
 
@@ -50,6 +53,8 @@ const BackupFileModel = z
     gamePrices: Rows.optional().openapi({ description: "Wishlist prices (absent in older backups)." }),
     pricePoints: Rows.optional().openapi({ description: "Price history (absent in older backups)." }),
     runNotes: Rows.optional().openapi({ description: "Run notes and Area history (absent in older backups)." }),
+    lists: Rows.optional().openapi({ description: "Your own lists (absent in older backups)." }),
+    listItems: Rows.optional().openapi({ description: "The games on them (absent in older backups)." }),
   })
   .openapi("BackupFile", { description: "Full export. Ids are kept; dates are yyyy-mm-dd, timestamps ISO strings." });
 
@@ -63,6 +68,8 @@ const ResetDeletedModel = z
     playthroughs: z.number().int(),
     playSessions: z.number().int(),
     runNotes: z.number().int(),
+    lists: z.number().int(),
+    listItems: z.number().int(),
     suggestions: z.number().int(),
     notifications: z.number().int(),
     gamePrices: z.number().int(),
@@ -246,6 +253,28 @@ export function registerDataRoutes(app: OpenAPIHono<AppEnv>) {
       const { db, today } = c.get("deps");
       const data = await exportBackup(db);
       return c.json(data, 200, { "content-disposition": `attachment; filename="game-tracker-backup-${today()}.json"` });
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/api/export.zip",
+      tags: [TAG],
+      summary: "Export everything",
+      description:
+        "A ZIP with one CSV file per section (games, runs, play sessions, completions, achievements, wishlist, run notes, lists), " +
+        "the full JSON backup (restore it with POST /api/restore) and a README, served as a download named `game-tracker-export-YYYY-MM-DD.zip`. " +
+        "Accounts, sign-ins, API keys, tokens and notification addresses are never included.",
+      responses: { 200: { description: "ZIP file (sent as a download)", content: { "application/zip": { schema: fileSchema } } }, 401: errorResponses[401] },
+    }),
+    async (c) => {
+      const { db, env, today } = c.get("deps");
+      const day = today();
+      return new Response(await exportZip(db, { today: day, timeZone: env.TZ }), {
+        status: 200,
+        headers: { "content-type": "application/zip", "content-disposition": `attachment; filename="game-tracker-export-${day}.zip"` },
+      });
     },
   );
 

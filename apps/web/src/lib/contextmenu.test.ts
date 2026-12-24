@@ -8,7 +8,7 @@ const find = (m: MenuItem[], id: string) => m.find((i) => i.kind === "item" && i
 describe("game menu", () => {
   it("backlog: start playing, no pin, no links without data", () => {
     const m = buildGameMenu(g(), { pinned: null });
-    expect(ids(m)).toEqual(["open", "edit", "start", "timer:start", "move", "achievements", "copy", "merge", "delete"]);
+    expect(ids(m)).toEqual(["open", "edit", "start", "timer:start", "move", "lists", "achievements", "copy", "merge", "delete"]);
   });
   it("offers Sync from Steam for a Steam game, when the server can", () => {
     expect(ids(buildGameMenu(g({ steamAppId: 10 }), { pinned: null, steam: true }))).toContain("steam-sync");

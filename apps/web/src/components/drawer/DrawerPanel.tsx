@@ -15,6 +15,7 @@ import "../../styles/drawer-body.css";
 import { AddTime } from "../actions/AddTime.tsx";
 import { LogTimeDialog } from "../actions/LogTimeDialog.tsx";
 import { MarkCompleteDialog } from "../actions/MarkCompleteDialog.tsx";
+import { AddToListDialog } from "../lists/AddToList.tsx";
 import { StartAndLogDialog } from "../actions/StartAndLogDialog.tsx";
 import { StartPlayingDialog } from "../actions/StartPlayingDialog.tsx";
 import { clearEditIntent, useEditIntent, type EditorSection } from "../editor/store.ts";
@@ -29,7 +30,7 @@ import { PlatformLabel } from "../platforms/PlatformIcon.tsx";
 import { TimerButton } from "../time/TimerButton.tsx";
 import { ago } from "../achievements/sync.tsx";
 import { SyncGameButton } from "../steam/SyncSteam.tsx";
-import { AgainIcon, CompletedIcon, DropIcon, PauseIcon, StartIcon, TimeIcon } from "../icons/OwnIcon.tsx";
+import { AgainIcon, CompletedIcon, DropIcon, ListsIcon, PauseIcon, StartIcon, TimeIcon } from "../icons/OwnIcon.tsx";
 
 type TabProps = { d: DrawerData };
 type RunsProps = TabProps & { addNote: boolean; onNoteOpened: () => void };
@@ -301,7 +302,7 @@ function Meta({ d }: { d: DrawerData }) {
 function Actions({ d, onClose, onEdit }: { d: DrawerData; onClose: () => void; onEdit: (s: EditorSection) => void }) {
   const g = d.game;
   const { run } = useRunAction();
-  const [dlg, setDlg] = useState<"start" | "complete" | "log" | "startlog" | null>(null);
+  const [dlg, setDlg] = useState<"start" | "complete" | "log" | "startlog" | "lists" | null>(null);
   const phone = usePhone();
   const [more, setMore] = useState(false);
   const moreRef = useRef<HTMLButtonElement>(null);
@@ -356,6 +357,14 @@ function Actions({ d, onClose, onEdit }: { d: DrawerData; onClose: () => void; o
         >
           <Icon icon={Pencil} /> {g.status === "playing" ? "Edit play details" : "Edit game"}
         </MenuOpt>
+        <MenuOpt
+          onSelect={() => {
+            setMore(false);
+            setDlg("lists");
+          }}
+        >
+          <Icon icon={ListsIcon} /> Add to list
+        </MenuOpt>
         {timeable && !timerHere ? (
           <MenuOpt
             onSelect={() => {
@@ -406,6 +415,7 @@ function Actions({ d, onClose, onEdit }: { d: DrawerData; onClose: () => void; o
       {dlg === "start" ? <StartPlayingDialog game={g} onClose={() => setDlg(null)} /> : null}
       {dlg === "log" && play ? <LogTimeDialog playthroughId={play.id} title={g.title} onClose={() => setDlg(null)} /> : null}
       {dlg === "startlog" ? <StartAndLogDialog game={g} onClose={() => setDlg(null)} /> : null}
+      {dlg === "lists" ? <AddToListDialog game={g} onClose={() => setDlg(null)} /> : null}
       {dlg === "complete" ? <MarkCompleteDialog game={g} playthrough={play} playedMin={d.playing?.row.playedMin} today={d.today} onClose={() => setDlg(null)} /> : null}
     </div>
   );

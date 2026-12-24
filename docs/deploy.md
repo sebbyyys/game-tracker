@@ -158,6 +158,7 @@ Database migrations run automatically on start. Check `docker compose logs -f ap
 | What | How |
 |---|---|
 | **Download a backup now** | Settings → Backup and import → *Download backup*, or `GET /api/backup`. One JSON file holds every game, playthrough, session, completion, achievement, lookup item and the settings. |
+| **Export everything** | Settings → Backup and import → *Export everything*, or `GET /api/export.zip`. One ZIP named `game-tracker-export-YYYY-MM-DD.zip` with a CSV file for games, runs, play sessions, completions, achievements, wishlist (with prices), run notes and lists, the same JSON backup (restore it as usual) and a README. It never holds accounts, passwords, sign-ins, API keys, tokens or notification addresses. Deleted games are left out. |
 | **Daily automatic backups** | Written at `BACKUP_TIME` (03:30) in `TZ` to `data/backups/game-tracker-YYYY-MM-DD.json.gz`. The newest `BACKUP_KEEP` (14) are kept. Run one on demand with Settings → Backup and import → Daily backups → *Back up now* or `POST /api/backups/run`. |
 | **Restore** | Settings → Backup and import → *Restore from file*, then choose a `.json` or `.json.gz` backup. This **replaces everything** in the tracker. It's the one action that asks for confirmation, because undo can't reverse it. API: `POST /api/restore` (multipart `file`, or the JSON body). |
 

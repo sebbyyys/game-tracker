@@ -1,7 +1,7 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { DEFAULT_SETTINGS, planSeedImport, todayIn, type Settings } from "@gt/core/server";
 import type { Db } from "../../server/src/db/client.ts";
-import { achievements, activity, completions, gamePrices, games, meta, playSessions, playthroughs, pricePoints, runNotes, settings } from "../../server/src/db/schema.ts";
+import { achievements, activity, completions, gamePrices, games, listItems, lists, meta, playSessions, playthroughs, pricePoints, runNotes, settings } from "../../server/src/db/schema.ts";
 import { applyImportPlan } from "../../server/src/import/write.ts";
 import { COVER_ENTRIES } from "./covers-manifest.ts";
 
@@ -14,7 +14,7 @@ const SEEDED_KEY = "demo_seeded";
  * this value, the worker wipes that visitor's demo and seeds it again, so they get the new data without clicking
  * "Reset demo". Bump it whenever demo-seed.json, demoExtras handling or the covers change.
  */
-export const DEMO_SEED_VERSION = "2026-12-23.3";
+export const DEMO_SEED_VERSION = "2026-12-24.1";
 
 export interface DemoExtras {
   price?: {
@@ -223,6 +223,12 @@ async function seedAll(db: Db, tz: string): Promise<void> {
     const [row] = await db.select({ data: settings.data }).from(settings).where(eq(settings.id, 1));
     const data = row!.data as Settings;
     await db.update(settings).set({ data: { ...data, playing: { ...data.playing, pinnedGameId: pinned } } }).where(eq(settings.id, 1));
+  }
+
+  const favourites = ["Hades", "The Witcher 3: Wild Hunt", "Portal 2", "What Remains of Edith Finch", "It Takes Two"].flatMap((title) => idOf.get(title) ?? []);
+  if (favourites.length) {
+    const [list] = await db.insert(lists).values({ name: "All-time favourites", note: "The ones I would happily play again.", numbered: true, position: 0 }).returning();
+    await db.insert(listItems).values(favourites.map((gameId, position) => ({ listId: list!.id, gameId, position })));
   }
 
   // The activity log starts empty, so nobody can undo the whole import from it.

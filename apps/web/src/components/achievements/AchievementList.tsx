@@ -1,9 +1,10 @@
 import { Check, ChevronDown, ExternalLink, GripVertical, Lock, MoreHorizontal } from "lucide-react";
-import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { memo, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { formatPercent, isRare } from "@gt/core";
 import { GameArt, type ArtGame } from "../GameArt.tsx";
 import { Icon, IconButton } from "../ui.tsx";
 import { shortDate } from "../../lib/dates.ts";
+import { useDragReorder } from "../../lib/useDragReorder.ts";
 import type { Achievement } from "../../lib/types.ts";
 import { today } from "./AchievementDialog.tsx";
 import { AchIcon } from "./AchIcon.tsx";
@@ -108,93 +109,7 @@ function Collapse({ id, open, children }: { id: string; open: boolean; children:
 
 /** One block per game: art, progress, then its achievements. Locked ones are dimmed with a lock; rare ones (under 5%) get a gem and a gold tint. */
 export function AchievementList({ isOpen, onToggleGroup, groups, title, selected, onSelect, onOpenGame, onToggle, onEdit, onMenu, reorder }: { isOpen: (id: number) => boolean; onToggleGroup: (id: number) => void; selected: ReadonlySet<number>; onSelect: (id: number) => void; groups: AchGroup[]; title: (id: number) => string; onOpenGame: (id: number) => void; onToggle: (a: Achievement) => void; onEdit: (a: Achievement) => void; onMenu: (a: Achievement, anchor: HTMLElement) => void; reorder?: Reorder }) {
-  const wrap = useRef<HTMLDivElement>(null);
-  const focusAfter = useRef<number | null>(null);
-  const pointer = useRef({ x: 0, y: 0 });
-  const [drag, setDrag] = useState<{ id: number; over: number } | null>(null);
-
-  // A moved group is re-inserted by the browser, which drops focus: put it back on the grip that was used.
-  useLayoutEffect(() => {
-    const id = focusAfter.current;
-    if (id == null) return;
-    focusAfter.current = null;
-    wrap.current?.querySelector<HTMLElement>(`[data-grip="${id}"]`)?.focus();
-  }, [groups]);
-
-  const indexAt = useCallback((x: number, y: number, fallback: number) => {
-    const els = [...(wrap.current?.querySelectorAll<HTMLElement>(":scope > .ach-group") ?? [])];
-    let best = fallback;
-    let bestD = Infinity;
-    els.forEach((el, i) => {
-      const r = el.getBoundingClientRect();
-      if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) {
-        best = i;
-        bestD = -1;
-      } else if (bestD >= 0) {
-        const d = Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom));
-        if (d < bestD) (bestD = d, (best = i));
-      }
-    });
-    return best;
-  }, []);
-
-  const startDrag = (e: ReactPointerEvent<HTMLButtonElement>, id: number, from: number) => {
-    if (!reorder || (e.pointerType === "mouse" && e.button !== 0)) return;
-    e.preventDefault();
-    pointer.current = { x: e.clientX, y: e.clientY };
-    let over = from;
-    setDrag({ id, over });
-    let raf = 0;
-    const tick = () => {
-      const y = pointer.current.y;
-      const edge = 70;
-      if (y < edge) window.scrollBy(0, -Math.ceil((edge - y) / 5));
-      else if (y > window.innerHeight - edge) window.scrollBy(0, Math.ceil((y - (window.innerHeight - edge)) / 5));
-      const next = indexAt(pointer.current.x, pointer.current.y, over);
-      if (next !== over) {
-        over = next;
-        setDrag({ id, over });
-      }
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    const move = (ev: PointerEvent) => {
-      pointer.current = { x: ev.clientX, y: ev.clientY };
-    };
-    const end = (commit: boolean) => {
-      cancelAnimationFrame(raf);
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", up);
-      window.removeEventListener("pointercancel", cancel);
-      window.removeEventListener("keydown", key);
-      document.documentElement.classList.remove("ach-dragging");
-      setDrag(null);
-      if (commit && over !== from) {
-        focusAfter.current = id;
-        reorder.onMove(id, over, "drag");
-      }
-    };
-    const up = () => end(true);
-    const cancel = () => end(false);
-    const key = (ev: KeyboardEvent) => {
-      if (ev.key === "Escape") end(false);
-    };
-    document.documentElement.classList.add("ach-dragging");
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", up);
-    window.addEventListener("pointercancel", cancel);
-    window.addEventListener("keydown", key);
-  };
-
-  const gripKey = (e: ReactKeyboardEvent<HTMLButtonElement>, id: number, i: number) => {
-    if (!reorder) return;
-    const to = e.key === "ArrowUp" || e.key === "ArrowLeft" ? i - 1 : e.key === "ArrowDown" || e.key === "ArrowRight" ? i + 1 : e.key === "Home" ? 0 : e.key === "End" ? groups.length - 1 : null;
-    if (to == null) return;
-    e.preventDefault();
-    if (to < 0 || to >= groups.length || to === i) return;
-    focusAfter.current = id;
-    reorder.onMove(id, to, "key");
-  };
+  const { wrap, drag, startDrag, gripKey, dropClass } = useDragReorder<HTMLDivElement>({ items: ".ach-group", ids: groups.map((g) => g.gameId), onMove: reorder?.onMove, rootClass: "ach-dragging" });
 
   return (
     <div className={`ach-groups${drag ? " is-dragging" : ""}`} ref={wrap}>
@@ -203,10 +118,8 @@ export function AchievementList({ isOpen, onToggleGroup, groups, title, selected
         const done = g.unlocked === g.items.length && g.items.length > 0;
         const open = isOpen(g.gameId);
         const bodyId = `ach-body-${g.gameId}`;
-        const from = drag ? groups.findIndex((x) => x.gameId === drag.id) : -1;
-        const drop = drag && drag.over === gi && drag.id !== g.gameId ? (drag.over > from ? " drop-after" : " drop-before") : "";
         return (
-          <section key={g.gameId} className={`pn ach-group flush${open ? " is-open" : ""}${reorder ? " can-move" : ""}${drag?.id === g.gameId ? " dragging" : ""}${drop}`} aria-label={`${title(g.gameId)} achievements`}>
+          <section key={g.gameId} className={`pn ach-group flush${open ? " is-open" : ""}${reorder ? " can-move" : ""}${drag?.id === g.gameId ? " dragging" : ""}${dropClass(g.gameId)}`} aria-label={`${title(g.gameId)} achievements`}>
             <header
               data-game-id={g.gameId}
               className="ach-ghead"
@@ -221,8 +134,8 @@ export function AchievementList({ isOpen, onToggleGroup, groups, title, selected
                   aria-label={`Move ${title(g.gameId)}, position ${gi + 1} of ${groups.length}`}
                   aria-description="Drag, or press the up and down arrow keys to move it."
                   title="Drag to reorder, or use the arrow keys"
-                  onPointerDown={(e) => startDrag(e, g.gameId, gi)}
-                  onKeyDown={(e) => gripKey(e, g.gameId, gi)}>
+                  onPointerDown={(e) => startDrag(e, g.gameId)}
+                  onKeyDown={(e) => gripKey(e, g.gameId)}>
                   <Icon icon={GripVertical} />
                 </button>
               ) : null}

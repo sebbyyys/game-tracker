@@ -3,7 +3,7 @@ import { DUO, LINE, SOLID, TILES } from "./art.ts";
 import { tileFit, tilePaths } from "./fit.ts";
 
 const NAMES = [
-  "achievements", "activity", "again", "alert", "backlog", "calendar", "completed", "dashboard", "drop",
+  "achievements", "activity", "again", "alert", "backlog", "calendar", "completed", "dashboard", "drop", "lists",
   "pause", "pick", "pin", "playing", "rare", "settings", "start", "time", "wishlist",
 ];
 

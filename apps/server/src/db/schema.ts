@@ -288,6 +288,38 @@ export const runNotes = pgTable(
   ],
 );
 
+/** Lists you make yourself: a name, an optional note, and whether the entries are numbered. */
+export const lists = pgTable(
+  "lists",
+  {
+    id: integer("id").primaryKey().generatedByDefaultAsIdentity(),
+    name: text("name").notNull(),
+    note: text("note"),
+    numbered: boolean("numbered").notNull().default(false),
+    position: integer("position").notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  () => [check("lists_name_chk", sql`length(name) BETWEEN 1 AND 120`)],
+);
+
+/** One game on one list. A deleted game keeps its entry (hidden), so undoing the delete brings it back. */
+export const listItems = pgTable(
+  "list_items",
+  {
+    id: integer("id").primaryKey().generatedByDefaultAsIdentity(),
+    listId: integer("list_id")
+      .notNull()
+      .references(() => lists.id, { onDelete: "cascade" }),
+    gameId: integer("game_id")
+      .notNull()
+      .references(() => games.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+    note: text("note"),
+  },
+  (t) => [uniqueIndex("list_items_list_game_idx").on(t.listId, t.gameId), index("list_items_game_idx").on(t.gameId)],
+);
+
 /** Third-party play time: a launcher, library manager, server or the in-app timer that reports play time. */
 export const timeSources = pgTable(
   "time_sources",

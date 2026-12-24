@@ -163,6 +163,7 @@ html[data-style] .st-topic-head h2 { font-size: 1.625rem; }
   .st-srow { flex-direction: column; align-items: stretch; }
   .st-srow-c { flex-wrap: wrap; }
   .st-srow-c input[type=file] { max-width: 100%; width: 100%; }
+  #backup .st-srow-c .btn { min-height: var(--hit); }
   .st-cards { grid-template-columns: minmax(0, 1fr); }
   .st-cards > .st-block + .st-block { border-left: 0; margin-left: 0; padding-left: 0; border-top: 1px solid var(--line); margin-top: var(--s-4); padding-top: var(--s-4); }
   .st-plan { grid-template-columns: repeat(3, 1fr); }

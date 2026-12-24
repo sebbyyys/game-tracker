@@ -51,6 +51,8 @@ const SECTION_TABLES: Record<(typeof COUNTED_SECTIONS)[number], PgTable> = {
   timeLinks: schema.timeLinks,
   timeChoices: schema.timeChoices,
   runNotes: schema.runNotes,
+  lists: schema.lists,
+  listItems: schema.listItems,
 };
 const LABELS: Record<(typeof COUNTED_SECTIONS)[number], string> = {
   games: "games",
@@ -66,6 +68,8 @@ const LABELS: Record<(typeof COUNTED_SECTIONS)[number], string> = {
   timeLinks: "time keys",
   timeChoices: "time source picks",
   runNotes: "run notes",
+  lists: "lists",
+  listItems: "list entries",
 };
 
 const failed = (detail: string): CheckOutcome => ({ status: "failed", detail });

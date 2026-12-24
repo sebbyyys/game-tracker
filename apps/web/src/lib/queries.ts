@@ -1,6 +1,6 @@
 import { QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
-import type { BacklogAge, GenreSpread, LookBackRow, ReleaseAgeSplit } from "@gt/core";
+import type { BacklogAge, BestOf, GameList, GameListDetail, GenreSpread, LookBackRow, ReleaseAgeSplit } from "@gt/core";
 import { api, type Mutation } from "./api.ts";
 import type {
   AchievementSummaryRow,
@@ -56,6 +56,9 @@ export const keys = {
   activity: ["data", "activity"] as const,
   activityFiltered: (f: ActivityFilter) => ["data", "activity", "filtered", f] as const,
   tags: ["data", "tags"] as const,
+  lists: ["data", "lists"] as const,
+  list: (id: number) => ["data", "lists", id] as const,
+  bestOf: (year: string, genre: string) => ["data", "lists", "best", year, genre] as const,
   sessions: (f: { from?: string; to?: string; gameId?: number }) => ["data", "sessions", f] as const,
   pick: (o: PickQuery) => ["data", "pick", o] as const,
   wrappedYears: ["data", "wrapped"] as const,
@@ -85,6 +88,11 @@ export const queryOptions = {
   games: (q?: string) => ({ queryKey: keys.games(q), queryFn: () => api<Game[]>("/api/games", { query: { q } }) }),
   /** Titles rarely change, and a mutation that renames or adds a game invalidates it, so it can stay fresh for minutes. */
   gameIndex: () => ({ queryKey: keys.gameIndex, queryFn: () => api<GameIndexItem[]>("/api/games/index"), staleTime: 5 * 60_000 }),
+  lists: () => ({ queryKey: keys.lists, queryFn: () => api<GameList[]>("/api/lists") }),
+  /** A list that is gone stays gone, so no retries for that. */
+  list: (id: number) => ({ queryKey: keys.list(id), queryFn: () => api<GameListDetail>(`/api/lists/${id}`), retry: (n: number, e: unknown) => ![401, 404].includes((e as { status?: number }).status ?? 0) && n < 2 }),
+  /** `year` and `genre` are "" for all years and any genre. */
+  bestOf: (year: string, genre: string) => ({ queryKey: keys.bestOf(year, genre), queryFn: () => api<BestOf>("/api/lists/best", { query: { year: year || undefined, genre: genre || undefined } }) }),
   settings: () => ({ queryKey: keys.settings, queryFn: () => api<SettingsWithEffective>("/api/settings") }),
   setup: () => ({ queryKey: keys.setup, queryFn: () => api<SetupState>("/api/setup"), staleTime: 60_000 }),
   lookup: (status?: string) => ({ queryKey: keys.lookup(status), queryFn: () => api<LookupItem[]>("/api/lookup", { query: { status } }) }),
@@ -114,6 +122,7 @@ export const useGames = (q?: string) => useQuery(queryOptions.games(q));
  * For search lists and pickers. Pass `enabled: false` until it is needed (a closed palette).
  */
 export const useGameIndex = ({ enabled = true }: { enabled?: boolean } = {}) => useQuery({ ...queryOptions.gameIndex(), enabled });
+export const useLists = ({ enabled = true }: { enabled?: boolean } = {}) => useQuery({ ...queryOptions.lists(), enabled });
 /** Warm the game index (hover or focus on the search button) so the first Ctrl+K opens with data. */
 export const prefetchGameIndex = (qc: QueryClient = queryClient) => qc.prefetchQuery(queryOptions.gameIndex());
 /**

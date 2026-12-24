@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { CheckCircle2, Download, ListChecks, ShieldCheck, TriangleAlert, Upload } from "lucide-react";
+import { CheckCircle2, Download, FileArchive, ListChecks, ShieldCheck, TriangleAlert, Upload } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import { Dialog } from "../Dialog.tsx";
 import { Icon } from "../ui.tsx";
@@ -100,6 +100,12 @@ export function BackupSection() {
         <a className="btn" href={dl("/api/backup")} download>
           <Icon icon={Download} />
           Download backup
+        </a>
+      </SRow>
+      <SRow title="Export everything" help="A ZIP with a spreadsheet file (CSV) for each part of your tracker, and a full backup. Accounts, passwords and keys are never in it.">
+        <a className="btn" href={dl("/api/export.zip")} download>
+          <Icon icon={FileArchive} />
+          Export everything
         </a>
       </SRow>
       <SRow title="Restore from file" help="A .json file from Download backup, or a daily .json.gz. You confirm before anything is replaced.">
