@@ -91,6 +91,8 @@ The active playthrough ids come from `GET /api/views/playing`. In the app, **Log
 
 **Steam play time per day.** With a Steam key, the server reads your play time every hour. Steam only reports a running total and the last time you played, so the gain since the last read is placed on the days it was played: a 10-hour session that ends at 01:14 counts 8h 46m on the first day and 1h 14m on the next (split at local midnight in your `TZ`). Each game gets one Steam row per day, shown as "Steam" in Play history; Steam rows can't be edited, but time you log by hand sits beside them as a separate "Logged" row. The first run after midnight adds one note to the Activity log with the day's Steam time per game. Every hourly change can be undone from Activity. The wishlist is still read every three hours.
 
+**Time of day.** A session from a sync, tracker or the timer may carry `hours`: the minutes in each local hour of its day, such as `{"20": 45, "21": 30}`. It is left out when the time isn't known, and can add up to less than `minutes`, never more ([which sources give it](time-sources.md#time-of-day)). `GET /api/games/{id}`, `GET /api/sessions` and `GET /api/calendar` include it, the JSON backup keeps it, and `play-sessions.csv` has a "Time of day" column. `GET /api/stats/insights` sums it up as `timeOfDay`: `{minutes, days, hours, mostly}` over the last 12 months, where `hours` (24 numbers) stays empty until there are 10 hours of play with a known time over 5 days, and `mostly` `{from, to}` is the shortest stretch of at most 8 hours holding half of it.
+
 ### Run notes
 Each run in `GET /api/games/{id}` has a `journal`, oldest first: `{id, playthroughId, notedOn, kind, text}`. List endpoints don't include it.
 

@@ -9,9 +9,6 @@ Ideas parked for later. Sizes: S (under an hour), M (a few hours), L (a day or m
 - Wrapped per run: replays this year, longest run, most-shelved game (M)
 - Wrapped against your own past years (M)
 
-## Runs
-- Time of day you play (needs the time stored with each session) (S)
-
 ## Wishlist
 - Calendar feed (ICS): wishlist launch days in your own calendar app, behind a private link (M)
 
