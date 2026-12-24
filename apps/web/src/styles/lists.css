@@ -10,6 +10,13 @@
 .lst-new .inp { flex: 1; min-width: 0; }
 
 .lst-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--s-5) var(--gap); }
+/* The grip sits beside the name and outside the link, so the card itself still opens the list. */
+.lst-slot { position: relative; align-self: start; min-width: 0; }
+.lst-slot.dragging { opacity: .5; }
+.lst-slot.drop-before { box-shadow: -3px 0 0 0 var(--h-done); }
+.lst-slot.drop-after { box-shadow: 3px 0 0 0 var(--h-done); }
+.lst-cards .lst-grip { position: absolute; right: 0; bottom: 2px; }
+.lst-cards.movable .lst-name, .lst-cards.movable .lst-sub { padding-right: 32px; }
 .lst-card { display: flex; flex-direction: column; gap: 3px; min-width: 0; color: var(--text); text-decoration: none; border-radius: var(--r-ctl); }
 .lst-card:hover .lst-name { text-decoration: underline; text-underline-offset: 3px; }
 .lst-card:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
@@ -54,6 +61,12 @@
   .lst-best .ph .aside { display: none; } /* no room beside the button; it would break the title in two */
   .lst-grip { height: var(--hit); }
   .lst-grip::after { inset: 0 -8px; }
+  /* Two narrow columns: the grip goes beside the count, so the name keeps the whole width. */
+  .lst-cards.movable { row-gap: var(--s-2); } /* the taller count line already spaces the rows */
+  .lst-cards .lst-grip { width: var(--hit); bottom: 0; place-items: start center; }
+  .lst-cards .lst-grip::after { inset: 0; }
+  .lst-cards.movable .lst-name { padding-right: 0; }
+  .lst-cards.movable .lst-sub { min-height: var(--hit); align-content: flex-start; align-items: flex-start; padding-right: var(--hit); }
   /* The score goes under the title, so the title keeps its width. */
   .lst-item { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "grip open x" "grip score x"; column-gap: var(--s-2); }
   .lst-items.numbered .lst-item { grid-template-columns: auto 2ch minmax(0, 1fr) auto; grid-template-areas: "grip num open x" "grip num score x"; }

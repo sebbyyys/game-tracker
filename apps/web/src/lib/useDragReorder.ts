@@ -24,6 +24,9 @@ export function useDragReorder<W extends HTMLElement>({ items, ids, onMove, root
   const indexAt = useCallback(
     (x: number, y: number, fallback: number) => {
       const els = [...(wrap.current?.querySelectorAll<HTMLElement>(`:scope > ${items}`) ?? [])];
+      // The empty rest of a wrapped grid's last row means the end.
+      const last = els.at(-1)?.getBoundingClientRect();
+      if (last && x > last.right && y >= last.top) return els.length - 1;
       let best = fallback;
       let bestD = Infinity;
       els.forEach((el, i) => {

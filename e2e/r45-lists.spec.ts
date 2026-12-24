@@ -34,6 +34,17 @@ const rows = (page: Page, list = LIST) => page.getByRole("list", { name: list })
 const titles = (page: Page) => rows(page).locator(".lst-title").allInnerTexts();
 const grip = (page: Page, n: Name) => page.getByRole("button", { name: new RegExp(`^Move ${title(n)},`) });
 
+// The lists themselves, as cards on the overview.
+const cards = (page: Page) => page.getByRole("list", { name: "Your lists" }).getByRole("listitem");
+const cardNames = (page: Page) => cards(page).locator(".lst-name").allInnerTexts();
+const savedNames = async (request: APIRequestContext) => (await lists(request)).map((l) => l.name);
+const listGrip = (page: Page, list: string) => page.getByRole("button", { name: new RegExp(`^Move ${list},`) });
+const movedTo = (names: string[], name: string, to: number) => {
+  const next = names.filter((n) => n !== name);
+  next.splice(to, 0, name);
+  return next;
+};
+
 test.beforeAll(async ({ request }) => {
   for (const n of NAMES) id[n] = (await post(request, "api/games", { title: title(n), ...(n === "dune" ? {} : { genre: GENRE }) })).result.id as number;
   await post(request, `api/games/${id.amber}/complete`, { startedOn: null, completedOn: `${YEAR}-03-01`, score: 9 });
@@ -222,6 +233,116 @@ test("Lists fits every look on desktop and phone", async ({ page }) => {
   }
 });
 
+test("reorder the lists themselves: keyboard, Undo, reload and Add to list", async ({ page, request }) => {
+  for (const x of ["one", "two", "three"]) await post(request, "api/lists", { name: `Zz e2e grid ${x} ${STAMP}` });
+  const start = await savedNames(request);
+  const n = start.length;
+  expect(n).toBeGreaterThanOrEqual(6); // enough to wrap onto a second row
+  const last = start[n - 1]!;
+  await page.goto("lists");
+  await expect(cards(page)).toHaveCount(n);
+  expect(await cardNames(page)).toEqual(start);
+
+  // The same keys as for the games inside a list: the arrows move one place, Home and End go to the ends.
+  await listGrip(page, last).focus();
+  for (const [key, to] of [["ArrowLeft", n - 2], ["ArrowUp", n - 3], ["ArrowRight", n - 2], ["ArrowDown", n - 1], ["Home", 0], ["End", n - 1], ["Home", 0]] as const) {
+    await page.keyboard.press(key);
+    await expect.poll(() => savedNames(request), key).toEqual(movedTo(start, last, to));
+    await expect(listGrip(page, last)).toBeFocused();
+    await expect(page.locator(".lst-page [role=status]").filter({ hasText: "moved to" })).toHaveText(`${last} moved to position ${to + 1} of ${n}.`);
+  }
+  expect(await cardNames(page)).toEqual(movedTo(start, last, 0));
+
+  await toast(page, `Moved ${last} to number 1.`).last().getByRole("button", { name: "Undo" }).click();
+  await expect.poll(() => savedNames(request)).toEqual(start); // the move before it was End
+  await expect.poll(() => cardNames(page)).toEqual(start);
+
+  await listGrip(page, last).focus();
+  await page.keyboard.press("Home");
+  await expect.poll(() => savedNames(request)).toEqual(movedTo(start, last, 0));
+  await page.reload();
+  await expect(cards(page).first()).toContainText(last);
+  expect(await cardNames(page)).toEqual(movedTo(start, last, 0));
+
+  // "Add to list" offers them in the same order.
+  await page.goto("backlog");
+  await page.getByRole("searchbox", { name: "Search backlog titles" }).fill(title("dune"));
+  await page.locator(`tbody tr[data-game-id="${id.dune}"]`).click({ button: "right", position: { x: 40, y: 12 } });
+  await page.getByRole("menu", { name: /^Actions for / }).getByRole("menuitem", { name: "Add to list…" }).click();
+  await expect(page.getByRole("dialog", { name: "Add to list" }).locator(".lst-ticks .check span")).toHaveText(movedTo(start, last, 0));
+});
+
+test("drag a list across the grid with the mouse; a failed save puts it back; a click still opens it", async ({ page, request }) => {
+  await page.goto("lists");
+  const start = await savedNames(request);
+  await expect(cards(page)).toHaveCount(start.length);
+
+  /** Holds the grip of `name` over the middle of the card in place `to`, without letting go. */
+  const carry = async (name: string, to: number) => {
+    await listGrip(page, name).hover(); // waits until the page has stopped moving
+    const box = (await cards(page).nth(to).boundingBox())!;
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 12 });
+  };
+  const places = await cards(page).evaluateAll((els) => els.map((e) => ({ x: e.getBoundingClientRect().x, y: e.getBoundingClientRect().y })));
+  const far = places.findIndex((b) => b.y > places[0]!.y + 20 && b.x > places[0]!.x + 20); // second row, not the first column
+  expect(far).toBeGreaterThan(0);
+
+  await carry(start[0]!, far);
+  await expect(cards(page).nth(far)).toHaveClass(/drop-after/);
+  await page.mouse.up();
+  const there = movedTo(start, start[0]!, far);
+  await expect.poll(() => savedNames(request)).toEqual(there);
+  await expect.poll(() => cardNames(page)).toEqual(there);
+  await expect(page).toHaveURL(/\/lists$/);
+
+  await carry(start[0]!, 1);
+  await expect(cards(page).nth(1)).toHaveClass(/drop-before/);
+  await page.mouse.up();
+  await expect.poll(() => savedNames(request)).toEqual(movedTo(there, start[0]!, 1));
+  const before = movedTo(there, start[0]!, 1);
+  await expect.poll(() => cardNames(page)).toEqual(before);
+
+  // The empty rest of the last row means the end.
+  await listGrip(page, before[0]!).hover();
+  const end = (await cards(page).last().boundingBox())!;
+  const wide = (await page.locator(".lst-cards").boundingBox())!;
+  expect(wide.x + wide.width - (end.x + end.width), "there is room after the last card").toBeGreaterThan(40);
+  await page.mouse.down();
+  await page.mouse.move(wide.x + wide.width - 10, end.y + end.height / 2, { steps: 12 });
+  await page.mouse.up();
+  const ended = movedTo(before, before[0]!, before.length - 1);
+  await expect.poll(() => savedNames(request)).toEqual(ended);
+
+  // The new order shows at once, and goes back when saving fails.
+  let fail = () => {};
+  const held = new Promise<void>((resolve) => (fail = resolve));
+  await page.route("**/api/lists/order", async (route) => {
+    await held;
+    await route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: { message: "Could not save the order.", code: "internal" } }) });
+  });
+  await listGrip(page, ended[0]!).focus();
+  await page.keyboard.press("End");
+  await expect.poll(() => cardNames(page)).toEqual(movedTo(ended, ended[0]!, ended.length - 1));
+  fail();
+  await expect(page.locator(".toasts .toast.error")).toContainText("Could not save the order.");
+  await expect.poll(() => cardNames(page)).toEqual(ended);
+  expect(await savedNames(request)).toEqual(ended);
+
+  await page.getByRole("link", { name: new RegExp(`^${LIST}`) }).click();
+  await expect(page.getByRole("heading", { name: LIST, level: 1 })).toBeVisible();
+});
+
+test("with one list there is no grip", async ({ page }) => {
+  await page.route("**/api/lists", async (route) => {
+    const res = await route.fetch();
+    await route.fulfill({ response: res, json: ((await res.json()) as List[]).slice(0, 1) });
+  });
+  await page.goto("lists");
+  await expect(cards(page)).toHaveCount(1);
+  await expect(page.locator(".lst-cards .lst-grip")).toHaveCount(0);
+});
+
 test.describe("phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
@@ -235,5 +356,32 @@ test.describe("phone", () => {
     await expect(rows(page)).toHaveCount(4);
     for (const target of [grip(page, "amber"), rows(page).first().locator(".lst-open")]) expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     expect(await page.getByRole("combobox", { name: "Add a game" }).evaluate((e) => parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(16);
+  });
+
+  test("list cards: grips are big enough to tap, and a finger can drag one", async ({ page, request, browserName }) => {
+    await page.goto("lists");
+    const start = await savedNames(request);
+    const grips = page.locator(".lst-cards .lst-grip");
+    await expect(grips).toHaveCount(start.length);
+    for (const g of [grips.first(), grips.last()]) {
+      const box = (await g.boundingBox())!;
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    test.skip(browserName !== "chromium", "a finger drag is sent through the Chrome protocol");
+
+    await grips.first().hover(); // waits until the page has stopped fading in, or the finger would miss the grip
+    const from = (await grips.first().boundingBox())!;
+    const to = (await cards(page).nth(1).boundingBox())!;
+    const a = { x: from.x + from.width / 2, y: from.y + from.height / 2 };
+    const b = { x: to.x + to.width / 2, y: to.y + to.height / 2 };
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [a] });
+    for (let i = 1; i <= 10; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: a.x + ((b.x - a.x) * i) / 10, y: a.y + ((b.y - a.y) * i) / 10 }] });
+    await expect(cards(page).nth(1)).toHaveClass(/drop-after/);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await expect.poll(() => savedNames(request)).toEqual(movedTo(start, start[0]!, 1));
+    await expect(page).toHaveURL(/\/lists$/);
   });
 });
