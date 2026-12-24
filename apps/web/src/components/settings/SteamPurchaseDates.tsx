@@ -1,9 +1,10 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { ExternalLink } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { licenceDateCheck, MAX_LICENCE_BYTES, type DateOrder, type LicenceDateCheck } from "@gt/core";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { licenceAddSummary, licenceDateCheck, licenceTitleKey, MAX_LICENCE_BYTES, type DateOrder, type LicenceAddStatus, type LicenceDateCheck } from "@gt/core";
 import { Combobox } from "../Combobox.tsx";
 import { Dialog } from "../Dialog.tsx";
+import { Select } from "../Select.tsx";
 import { Icon } from "../ui.tsx";
 import { api } from "../../lib/api.ts";
 import { shortDate } from "../../lib/dates.ts";
@@ -11,6 +12,7 @@ import { toast } from "../../lib/undo.ts";
 import "../../styles/steam.css";
 import "../../styles/steam-dates.css";
 import { SRow } from "./common.tsx";
+import { ADD_OPTIONS, addBody, AddFields, addProblems, addTitle, NO_ADD, type AddDraft } from "./SteamAddFields.tsx";
 
 const LICENCES_URL = "https://store.steampowered.com/account/licenses/";
 
@@ -66,6 +68,54 @@ function Item({ game, date, on, check, onToggle, licence, weak }: { game: Game; 
   );
 }
 
+/** A game picked by hand for a licence that matched nothing, and whether its date is ticked. */
+function pickedFor(pick: Pick | undefined, date: string, labels: Map<string, Game>) {
+  const game = pick ? labels.get(pick.text) : undefined;
+  if (!pick || !game) return null;
+  const check = licenceDateCheck(date, game.addedOn, game.firstPlayedOn, game);
+  return { game, check, on: check !== "already" && (pick.on ?? check === "ok") };
+}
+
+interface RowProps {
+  index: number;
+  name: string;
+  date: string;
+  addOn: boolean;
+  pick: Pick | undefined;
+  draft: AddDraft | undefined;
+  options: string[];
+  labels: Map<string, Game>;
+  titleProblem: string | null;
+  /** The picked game is also ticked under "Matched". */
+  also: boolean;
+  today: string;
+  onPick: (name: string, patch: Partial<Pick>) => void;
+  onDraft: (name: string, patch: Partial<AddDraft>) => void;
+}
+
+/** One "Not matched" licence: pick a game you have, or add this one. Memoised, so typing in one row leaves the rest alone. */
+const Unmatched = memo(function Unmatched({ index, name, date, addOn, pick, draft = NO_ADD, options, labels, titleProblem, also, today, onPick, onDraft }: RowProps) {
+  const p = pickedFor(pick, date, labels);
+  return (
+    <li className="sd-un">
+      <div className="sd-un-head">
+        <span className="sd-title">{name}</span>
+        <span className="sd-from">{shortDate(date)}{addOn ? ", add-on" : ""}</span>
+      </div>
+      <div className="sd-un-pick">
+        <label className="sr-only" htmlFor={`sd-pick-${index}`}>Game for {name}</label>
+        <Combobox id={`sd-pick-${index}`} value={pick?.text ?? ""} onChange={(text) => onPick(name, { text, on: undefined })} options={options} placeholder="Pick a game by hand" />
+        <div className="sd-addto">
+          <label htmlFor={`sd-to-${index}`}>Add to<span className="sr-only">: {name}</span></label>
+          <Select id={`sd-to-${index}`} value={draft.status} options={ADD_OPTIONS} onChange={(status) => onDraft(name, { status: status as AddDraft["status"] })} />
+        </div>
+      </div>
+      {p ? <Item game={p.game} date={date} on={p.on} check={p.check} weak={false} licence={also ? "Also matched above; the earlier date is used." : ""} onToggle={(on) => onPick(name, { on })} /> : null}
+      {draft.status === "no" ? null : <AddFields id={`sd-add-${index}`} date={date} licence={name} draft={draft} titleProblem={titleProblem} today={today} onChange={(patch) => onDraft(name, patch)} />}
+    </li>
+  );
+});
+
 function PurchaseDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const qc = useQueryClient();
   const [text, setText] = useState("");
@@ -74,6 +124,7 @@ function PurchaseDialog({ open, onClose }: { open: boolean; onClose: () => void 
   const [err, setErr] = useState<string | null>(null);
   const [ticks, setTicks] = useState<ReadonlyMap<number, boolean>>(new Map());
   const [picks, setPicks] = useState<ReadonlyMap<string, Pick>>(new Map());
+  const [drafts, setDrafts] = useState<ReadonlyMap<string, AddDraft>>(new Map());
   const [showRest, setShowRest] = useState(false);
   const top = useRef<HTMLParagraphElement>(null);
   const review = preview && !preview.needsDateOrder ? preview : null;
@@ -113,13 +164,7 @@ function PurchaseDialog({ open, onClose }: { open: boolean; onClose: () => void 
   }, [review]);
 
   const isOn = (m: Match) => m.check !== "already" && (ticks.get(m.gameId) ?? m.selected);
-  const picked = (u: Preview["unmatched"][number]) => {
-    const p = picks.get(u.name);
-    const game = p ? labels.get(p.text) : undefined;
-    if (!p || !game) return null;
-    const check = licenceDateCheck(u.date, game.addedOn, game.firstPlayedOn, game);
-    return { game, check, on: check !== "already" && (p.on ?? check === "ok") };
-  };
+  const ticked = new Set(matches.filter(isOn).map((m) => m.gameId));
 
   // One date per game: the earliest of what is ticked.
   const chosen = new Map<number, string>();
@@ -129,9 +174,38 @@ function PurchaseDialog({ open, onClose }: { open: boolean; onClose: () => void 
   };
   for (const m of matches) if (isOn(m)) take(m.gameId, m.date);
   for (const u of review?.unmatched ?? []) {
-    const p = picked(u);
+    const p = pickedFor(picks.get(u.name), u.date, labels);
     if (p?.on) take(p.game.id, u.date);
   }
+
+  // The games to add, and what stops any of them.
+  const today = new Date().toLocaleDateString("sv");
+  const tracked = useMemo(() => new Set((review?.games ?? []).map((g) => licenceTitleKey(g.title))), [review]);
+  const adding = (review?.unmatched ?? []).flatMap((u) => {
+    const d = drafts.get(u.name);
+    if (!d || d.status === "no") return [];
+    return [{ name: u.name, date: u.date, draft: { ...d, status: d.status as LicenceAddStatus }, title: addTitle(u.name, d) }];
+  });
+  const twins = new Map<string, number>();
+  for (const a of adding) twins.set(licenceTitleKey(a.title), (twins.get(licenceTitleKey(a.title)) ?? 0) + 1);
+  const titleProblems = new Map<string, string>();
+  for (const a of adding) {
+    const key = licenceTitleKey(a.title);
+    if (!key) titleProblems.set(a.name, "Required.");
+    else if (tracked.has(key)) titleProblems.set(a.name, "You already track this title. Change it, or choose Don't add.");
+    else if (twins.get(key)! > 1) titleProblems.set(a.name, "Another row is adding this title. Change one of them.");
+  }
+  const stuck = adding.filter((a) => titleProblems.has(a.name) || Object.values(addProblems(a.draft, today)).some(Boolean)).length;
+
+  // A row either picks a game you have or adds one: choosing one clears the other.
+  const onPick = useCallback((name: string, patch: Partial<Pick>) => {
+    setPicks((x) => new Map(x).set(name, { ...(x.get(name) ?? { text: "" }), ...patch }));
+    if (patch.text) setDrafts((x) => (x.has(name) ? new Map(x).set(name, { ...x.get(name)!, status: "no" }) : x));
+  }, []);
+  const onDraft = useCallback((name: string, patch: Partial<AddDraft>) => {
+    setDrafts((x) => new Map(x).set(name, { ...(x.get(name) ?? NO_ADD), ...patch }));
+    if (patch.status && patch.status !== "no") setPicks((x) => (x.has(name) ? new Map([...x].filter(([k]) => k !== name)) : x));
+  }, []);
 
   const read = async (dateOrder?: DateOrder) => {
     setErr(null);
@@ -142,6 +216,7 @@ function PurchaseDialog({ open, onClose }: { open: boolean; onClose: () => void 
       setPreview(await api<Preview>("/api/import/steam-licences/preview", { method: "POST", json: { text, dateOrder } }));
       setTicks(new Map());
       setPicks(new Map());
+      setDrafts(new Map());
       setShowRest(false);
     } catch (e) {
       setErr((e as Error).message);
@@ -155,16 +230,24 @@ function PurchaseDialog({ open, onClose }: { open: boolean; onClose: () => void 
     setErr(null);
     try {
       const items = [...chosen].map(([gameId, date]) => ({ gameId, date }));
-      const m = await api<{ result: { updated: number }; activityId: number | null }>("/api/import/steam-licences/apply", { method: "POST", json: { items } });
+      const add = adding.map((a) => addBody(a.name, a.date, a.draft, today));
+      const m = await api<{ result: { updated: number }; activityId: number | null }>("/api/import/steam-licences/apply", { method: "POST", json: add.length ? { items, add } : { items } });
       await qc.invalidateQueries({ queryKey: ["data"] });
       onClose();
-      toast(m.activityId == null ? "Those dates were already set." : `Set "Got it on" for ${plural(m.result.updated, "game")}.`, { activityId: m.activityId ?? undefined });
+      const said = add.length ? `${licenceAddSummary(add, m.result.updated)}.` : m.activityId == null ? "Those dates were already set." : `Set "Got it on" for ${plural(m.result.updated, "game")}.`;
+      toast(said, { activityId: m.activityId ?? undefined });
     } catch (e) {
       setErr((e as Error).message);
+      // The message is at the top of what may be a long list.
+      top.current?.closest(".db")?.scrollTo({ top: 0 });
     } finally {
       setBusy(false);
     }
   };
+
+  const dates = chosen.size ? `Set ${plural(chosen.size, "date")}` : "";
+  const games = adding.length ? `${dates ? " and add" : "Add"} ${plural(adding.length, "game")}` : "";
+  const action = dates + games || "Set dates";
 
   const ask = preview?.needsDateOrder ? orderExamples(preview.needsDateOrder) : null;
   const error = err ? <p className="st-err" role="alert">{err}</p> : null;
@@ -182,8 +265,9 @@ function PurchaseDialog({ open, onClose }: { open: boolean; onClose: () => void 
         review ? (
           <>
             <button type="button" className="btn ghost left" disabled={busy} onClick={() => { setPreview(null); setErr(null); }}>Back</button>
-            <button type="button" className="btn primary" disabled={busy || chosen.size === 0} onClick={() => void apply()}>
-              {busy ? "Saving…" : chosen.size === 0 ? "Set dates" : `Set ${plural(chosen.size, "date")}`}
+            {stuck ? <span className="sd-stuck" role="status">{plural(stuck, "game")} to add {stuck === 1 ? "needs" : "need"} a fix</span> : null}
+            <button type="button" className="btn primary" disabled={busy || stuck > 0 || (chosen.size === 0 && adding.length === 0)} onClick={() => void apply()}>
+              {busy ? "Saving…" : action}
             </button>
           </>
         ) : (
@@ -198,7 +282,7 @@ function PurchaseDialog({ open, onClose }: { open: boolean; onClose: () => void 
         <div className="sd-review">
           <p className="sd-sum" ref={top} tabIndex={-1}>
             Read <b>{plural(review.read, "licence")}</b>: {plural(review.matches.length, "game")} matched, {review.unmatched.length} not matched, {review.skipped.length} skipped.
-            {review.ignoredLines ? ` ${plural(review.ignoredLines, "other line")} on the page ignored.` : ""} Only "Got it on" changes.
+            {review.ignoredLines ? ` ${plural(review.ignoredLines, "other line")} on the page ignored.` : ""} Only "Got it on" changes, and a game is added only if you choose it.
           </p>
           {error}
           {matches.length ? (
@@ -220,27 +304,31 @@ function PurchaseDialog({ open, onClose }: { open: boolean; onClose: () => void 
           ) : (
             <p className="muted">No licence matched a game in your tracker by name. You can pick games by hand below.</p>
           )}
-          {review.unmatched.length ? <p className="sd-note">Games you don't track are never added. Under "Not matched" you can pick a game you already have.</p> : null}
+          {review.unmatched.length ? <p className="sd-note">A game you don't track is added only if you choose it. Under "Not matched" you can add it, or pick a game you already have.</p> : null}
           {review.unmatched.length ? (
             <details className="sd-more" open={showRest || matches.length === 0} onToggle={(e) => setShowRest(e.currentTarget.open)}>
               <summary>Not matched ({review.unmatched.length})</summary>
               {showRest || matches.length === 0 ? (
                 <ul className="sd-list" aria-label="Not matched">
                   {review.unmatched.map((u, i) => {
-                    const p = picked(u);
-                    const also = p && matches.some((m) => m.gameId === p.game.id && isOn(m));
+                    const p = pickedFor(picks.get(u.name), u.date, labels);
                     return (
-                      <li key={u.name} className="sd-un">
-                        <div className="sd-un-head">
-                          <span className="sd-title">{u.name}</span>
-                          <span className="sd-from">{shortDate(u.date)}{u.reason === "add-on" ? ", add-on" : ""}</span>
-                        </div>
-                        <label className="sr-only" htmlFor={`sd-pick-${i}`}>Game for {u.name}</label>
-                        <Combobox id={`sd-pick-${i}`} value={picks.get(u.name)?.text ?? ""} onChange={(v) => setPicks((x) => new Map(x).set(u.name, { text: v }))} options={options} placeholder="Pick a game by hand" />
-                        {p ? (
-                          <Item game={p.game} date={u.date} on={p.on} check={p.check} weak={false} licence={also ? "Also matched above; the earlier date is used." : ""} onToggle={(on) => setPicks((x) => new Map(x).set(u.name, { text: x.get(u.name)!.text, on }))} />
-                        ) : null}
-                      </li>
+                      <Unmatched
+                        key={u.name}
+                        index={i}
+                        name={u.name}
+                        date={u.date}
+                        addOn={u.reason === "add-on"}
+                        pick={picks.get(u.name)}
+                        draft={drafts.get(u.name)}
+                        options={options}
+                        labels={labels}
+                        titleProblem={titleProblems.get(u.name) ?? null}
+                        also={!!p && ticked.has(p.game.id)}
+                        today={today}
+                        onPick={onPick}
+                        onDraft={onDraft}
+                      />
                     );
                   })}
                 </ul>
@@ -293,7 +381,7 @@ export function SteamPurchaseDates() {
   const [run, setRun] = useState(0);
   return (
     <div className="sd-row">
-      <SRow title="Purchase dates from Steam" help={'Set "Got it on" for the games you track to the day you got them on Steam, from your licences page. Games you don\'t track are never added.'}>
+      <SRow title="Purchase dates from Steam" help={'Set "Got it on" for the games you track to the day you got them on Steam, from your licences page. A game you don\'t track is added only if you choose it.'}>
         <button type="button" className="btn" onClick={() => { setRun((n) => n + 1); setOpen(true); }}>Paste purchase dates</button>
       </SRow>
       <PurchaseDialog key={run} open={open} onClose={() => setOpen(false)} />

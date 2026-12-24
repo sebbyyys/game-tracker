@@ -33,6 +33,15 @@
 .sd-un-head .sd-from { flex: none; }
 .sd-un .sd-item { padding-inline: 0; margin-top: var(--s-2); }
 .sd-un .sd-item.on { padding-inline: var(--s-2); border-radius: var(--r-sm); }
+/* Pick a game you have, or add this one. */
+.sd-un-pick { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-4); }
+.sd-un-pick > .cbx { flex: 1 1 240px; width: auto; min-width: 0; }
+.sd-addto { display: flex; align-items: center; gap: var(--s-2); }
+.sd-addto label { font-size: var(--fs-sm); color: var(--text2); white-space: nowrap; }
+.sd-addto .sel { width: 160px; }
+.sd-add { margin-top: var(--s-3); align-items: start; }
+.sd-got { margin: 0; font-size: var(--fs-sm); color: var(--text2); }
+.sd-stuck { align-self: center; margin-left: auto; font-size: var(--fs-sm); color: var(--err); }
 .sd-skipped { list-style: none; margin: 0; padding: 0; }
 .sd-skipped li { display: flex; justify-content: space-between; gap: var(--s-3); padding: var(--s-1) 0; }
 .sd-skipped li span:first-child { min-width: 0; overflow-wrap: anywhere; }
@@ -40,6 +49,11 @@
 @media (max-width: 767px) {
   .sd-item .sv-chk { width: 22px; height: 22px; margin-top: 1px; }
   .sd-order .btn { flex: 1 1 100%; height: var(--hit); }
+  /* Stacked: the pick box, then "Add to" across the row. */
+  .sd-un-pick > .cbx { flex-basis: 100%; }
+  .sd-addto { flex: 1 1 100%; }
+  .sd-addto .sel { flex: 1; width: auto; }
+  .sd-stuck { flex: 1 0 100%; margin: 0; }
   /* The link's 44px area sits over the next step and clear of the sheet's header. */
   .sd-paste .sv-steps { margin-top: var(--s-1); }
   .sd-paste .sv-steps .st-link { z-index: 1; }
