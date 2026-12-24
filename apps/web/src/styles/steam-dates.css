@@ -1,7 +1,16 @@
-/* Purchase dates from Steam: one Settings row and its dialog (paste, then a preview list). */
+/* Purchase dates from Steam: one Settings row and its dialog (a file or a paste, then a preview list). */
 /* The row is alone in its wrapper, so the "first row" rule must not strip its line. */
 .sd-row > .st-srow:first-of-type { border-top: 1px solid var(--line); padding-top: var(--s-4); }
+/* The Steam app or the licences page. */
+.sd-src { margin-bottom: var(--s-3); }
 .sd-paste .sv-steps { margin-top: 0; }
+.sd-paste .ts-code { margin-top: var(--s-2); max-width: 360px; }
+.sd-paths { list-style: none; margin: var(--s-2) 0; padding: 0; display: flex; flex-direction: column; gap: var(--s-1); }
+.sd-paths li { display: flex; align-items: baseline; gap: var(--s-2); }
+.sd-paths b { flex: 0 0 5em; font-weight: 600; }
+.sd-paths code { min-width: 0; overflow-wrap: anywhere; }
+.sd-paste .st-file { max-width: 100%; font-size: var(--fs-ui); }
+.sd-or { margin-top: var(--s-3); }
 .sd-paste .st-link svg { width: 14px; height: 14px; }
 .sd-paste .txa { font-size: var(--fs-sm); }
 .sd-note { color: var(--text3); font-size: var(--fs-sm); margin: var(--s-2) 0 0; text-wrap: pretty; }
@@ -12,6 +21,7 @@
 .sd-sum { margin: 0 0 var(--s-3); color: var(--text2); font-size: var(--fs-ui); text-wrap: pretty; }
 .sd-sum:focus { outline: none; }
 .sd-sum b { color: var(--text); }
+.sd-cut { margin: 0 0 var(--s-3); padding: var(--s-2) var(--s-3); border: 1px solid var(--warn); border-radius: var(--r-ctl); font-size: var(--fs-ui); text-wrap: pretty; }
 .sd-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: var(--r-ctl); overflow: hidden; }
 .sd-list > li + li { border-top: 1px solid var(--line); }
 .sd-item { display: flex; align-items: flex-start; gap: var(--s-3); padding: var(--s-2) var(--s-3); min-height: 44px; cursor: pointer; font-size: var(--fs-ui); }
@@ -52,6 +62,11 @@
 @media (max-width: 767px) {
   .sd-item .sv-chk { width: 22px; height: 22px; margin-top: 1px; }
   .sd-order .btn { flex: 1 1 100%; height: var(--hit); }
+  .sd-src { display: flex; }
+  .sd-src button { flex: 1; }
+  /* The system name above its path, which then has the whole width. */
+  .sd-paths li { flex-direction: column; gap: 0; }
+  .sd-paths b { flex: none; }
   /* Stacked: the pick box, then "Add to" across the row. */
   .sd-un-pick > .cbx { flex-basis: 100%; }
   .sd-addto { flex: 1 1 100%; }

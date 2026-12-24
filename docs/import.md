@@ -37,25 +37,44 @@ Near-duplicates (for example "God of War Ragnarok" vs "God of War: Ragnarök") a
 The key stays on the server: the browser never sees it, and it's only sent to `api.steampowered.com`.
 
 ### Purchase dates from Steam
-Sets **Got it on** for the games you track to the day you got them on Steam. No API key is needed.
+Sets **Got it on** for the games you track to the day you got them on Steam. No API key is needed. Settings → Steam → **Paste purchase dates** offers two sources:
 
-A licence for a game you don't track is listed under **Not matched**, and that game is added only if you choose it, one row at a time.
+- **From the Steam app** (the default) reads Steam's own list of your licences. It names games by Steam app number, so they match exactly.
+- **From the licences page** reads the names on the store's page. It is the one that can add games you don't track.
 
 **Got it on** is the day you got a game. For a wishlist game it is the day you wanted it (**Wishlisted on**), and marking the game as owned moves it to the day you got it: today, or the day you first played it if that was earlier. A game you had already started or finished keeps a date later than that.
 
+#### From the Steam app
+1. Open the Steam console (the dialog links to `steam://nav/console`) and type `licences_print`.
+2. Choose Steam's log file:
+   - Linux: `~/.local/share/Steam/logs/console_log.txt` (the folder is hidden: press Ctrl+H, or Ctrl+L and paste the path)
+   - Windows: `C:\Program Files (x86)\Steam\logs\console_log.txt`
+   - Mac: `~/Library/Application Support/Steam/logs/console_log.txt`
+
+   Or copy the console's text, paste it in the box, then **Preview**.
+
+- The file or text is read in your browser. Only app numbers, dates and whether each licence is active are sent to your server, and nothing of the list is saved. Files can be up to 50 MB.
+- Only games your tracker has a Steam app for can be matched.
+- An app with several licences gets the earliest active one. If all of them are inactive, it is left unticked and says **No longer active on Steam**.
+- A game on a console is left unticked (its Steam app may only be there for artwork), and so are two copies of one app that can't be told apart.
+- Steam's window keeps only the last lines, so a copy from it can miss the start. You are told when it does; the log file has them all.
+
+#### From the licences page
 1. In your browser, open <https://store.steampowered.com/account/licenses/> ("Licenses and product key activations") and sign in to Steam there.
 2. Select everything on the page and copy it.
-3. Settings → Steam → **Paste purchase dates**, paste, then **Preview**.
+3. In the dialog, choose **From the licences page**, paste, then **Preview**.
 
 The app never opens that page or asks for your Steam login, and the pasted text is read once, not saved.
 
 - Licences are matched to tracked games by name. Exact names and editions ("... - Ultimate Edition") come ticked; other likely matches are unticked for you to check. Bundles, add-ons and unknown names are listed under **Not matched**, where you can pick a game by hand or add it. Demos and free weekends are skipped.
 - A game with several licences gets the earliest one that is not an add-on.
+- A licence for a game you don't track is listed under **Not matched**, and that game is added only if you choose it, one row at a time. To add it, set its **Add to** to Backlog, Now playing or Completed (every row starts at **Don't add**). Check the title. Now playing asks when you started (today unless you change it); Completed asks when you finished, with an optional score and hours. The new game is owned, **Got it on** is the licence date, and it gets your default platform. A title you already track, or the same title on two rows, has to be changed first.
+- If the dates are numbers that can be read two ways (03/04/2025), you are asked whether the day or the month comes first.
+
+#### Both ways
 - A date is left unticked if it is later than the current one, or later than your first play, start or completion. An owned game that still has the date your Steam wishlist gave it is the exception: a later date is ticked.
 - A game on your wishlist is left unticked: its date is the day you wanted it, and marking it as owned replaces it.
-- To add a game from **Not matched**, set its **Add to** to Backlog, Now playing or Completed (every row starts at **Don't add**). Check the title. Now playing asks when you started (today unless you change it); Completed asks when you finished, with an optional score and hours. The new game is owned, **Got it on** is the licence date, and it gets your default platform. A title you already track, or the same title on two rows, has to be changed first.
-- On games you already track only "Got it on" changes. The dates and the added games are one change: one Undo takes all of it back, and if anything is wrong nothing is saved. Pasting the page again shows those dates as already set.
-- If the dates are numbers that can be read two ways (03/04/2025), you are asked whether the day or the month comes first.
+- On games you already track only "Got it on" changes. The dates and any added games are one change: one Undo takes all of it back, and if anything is wrong nothing is saved. Reading the same list again shows those dates as already set.
 
 ### A game library (Heroic, Lutris, Playnite or your own file)
 Settings → Backup and import → **Import a game library** → choose a CSV or JSON file → **Preview import**. The card has a small example CSV to download.

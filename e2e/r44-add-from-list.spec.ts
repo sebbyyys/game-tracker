@@ -36,6 +36,7 @@ async function preview(page: Page, text: string) {
   await page.goto("settings#steam");
   await page.locator("#steam").getByRole("button", { name: "Paste purchase dates" }).click();
   const dlg = page.getByRole("dialog", { name: "Purchase dates from Steam" });
+  await dlg.getByRole("button", { name: "From the licences page" }).click();
   await dlg.getByLabel("The copied page").fill(text);
   await dlg.getByRole("button", { name: "Preview" }).click();
   await expect(dlg).toContainText("added only if you choose it");
