@@ -88,6 +88,16 @@ const sessionMinutes = async (page: Page) => {
   return body.reduce((n, s) => n + s.minutes, 0);
 };
 
+test("Export everything downloads the ZIP in the demo too", async ({ page }) => {
+  await page.goto("settings#backup");
+  await ready(page);
+  const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#backup").getByRole("link", { name: "Export everything" }).click()]);
+  expect(download.suggestedFilename()).toMatch(/^game-tracker-export-\d{4}-\d\d-\d\d\.zip$/);
+  const zip = readFileSync(await download.path());
+  expect(zip.readUInt32LE(0)).toBe(0x04034b50);
+  for (const name of ["README.txt", "games.csv", "lists.csv", "game-tracker-backup-"]) expect(zip.includes(name)).toBe(true);
+});
+
 test("first load seeds the data and every page renders without errors or outside requests", async ({ page, context }) => {
   const seen = watch(page, context);
   await page.goto("");
