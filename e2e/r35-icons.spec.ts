@@ -44,7 +44,7 @@ for (const { id, draw } of LOOKS) {
     await look(page, id);
     await page.goto("./");
     const menu = page.locator(".nv > svg.own");
-    await expect(menu).toHaveCount(8);
+    await expect(menu).toHaveCount(9);
     for (const icon of await menu.all()) await expect(icon).toHaveClass(new RegExp(`\\bown-${draw}\\b`));
     await expect(menu.first()).toHaveCSS("width", draw === "tiles" ? "18px" : "20px");
 
@@ -85,7 +85,7 @@ test("in Handheld every block icon is a whole number of pixels per block, and sm
   const odd = () =>
     page.locator("svg.own-tiles").evaluateAll((all) => all.map((s) => getComputedStyle(s).width).filter((w) => w !== "auto" && parseFloat(w) % 9 !== 0));
   try {
-    for (const path of ["./", "playing", "backlog", "completed", "wishlist", "calendar", "achievements", "activity", "settings"]) {
+    for (const path of ["./", "playing", "backlog", "completed", "lists", "wishlist", "calendar", "achievements", "activity", "settings"]) {
       await page.goto(path);
       await expect(page.locator("h1").first()).toBeVisible();
       await page.waitForLoadState("networkidle");
