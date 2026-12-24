@@ -8,6 +8,7 @@ import {
   prefetchBacklog,
   prefetchCompleted,
   prefetchDashboard,
+  prefetchLists,
   prefetchLookup,
   prefetchPlaying,
   prefetchSettings,
@@ -87,6 +88,17 @@ const routeTree = rootRoute.addChildren([
       const n = Number(s.gameId);
       if (Number.isInteger(n) && n > 0) out.gameId = n;
       return out;
+    },
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/lists",
+    loader: () => prefetchLists(queryClient),
+    component: lazyRouteComponent(() => import("./pages/Lists.tsx"), "ListsPage"),
+    /** `list` = the list being shown; without it the overview. */
+    validateSearch: (s: Record<string, unknown>): { list?: number } => {
+      const n = Number(s.list);
+      return Number.isInteger(n) && n > 0 ? { list: n } : {};
     },
   }),
   createRoute({ getParentRoute: () => rootRoute, path: "/lookup", loader: () => prefetchLookup(queryClient), component: lazyRouteComponent(() => import("./pages/Lookup.tsx"), "LookupPage") }),

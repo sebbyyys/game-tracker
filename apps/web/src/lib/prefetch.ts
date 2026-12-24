@@ -27,6 +27,7 @@ export const prefetchPlaying = (qc: QueryClient) => go(qc, q.playing());
 export const prefetchBacklog = (qc: QueryClient) => go(qc, q.backlog(), q.settings());
 export const prefetchCompleted = (qc: QueryClient) => go(qc, q.completed(), q.settings());
 export const prefetchAchievements = (qc: QueryClient) => go(qc, q.achievements(), q.achievementSummary(), q.games());
+export const prefetchLists = (qc: QueryClient) => go(qc, q.lists(), q.bestOf("", ""));
 export const prefetchLookup = (qc: QueryClient) => go(qc, q.lookup());
 export const prefetchSettings = (qc: QueryClient) => go(qc, q.settings());
 export const prefetchWrapped = (qc: QueryClient) => go(qc, q.wrappedYears());

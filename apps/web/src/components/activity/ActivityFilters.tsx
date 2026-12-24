@@ -11,6 +11,7 @@ export const AREAS: { value: NonNullable<ActivityFilter["area"]>; label: string 
   { value: "playthrough", label: "Playthroughs" },
   { value: "completion", label: "Completions" },
   { value: "achievement", label: "Achievements" },
+  { value: "list", label: "Lists" },
   { value: "lookup", label: "Lookup" },
   { value: "settings", label: "Settings" },
   { value: "import", label: "Imports" },

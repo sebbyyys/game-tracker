@@ -2,7 +2,7 @@ import type { CSSProperties } from "react";
 import { Archive, Check, Pencil, Plus, Search, Settings2, Tag, Trash2, Undo2, Upload, type LucideIcon } from "lucide-react";
 import { Icon } from "../ui.tsx";
 import type { ActivityItem } from "../../lib/types.ts";
-import { AchievementsIcon, PlayingIcon, StartIcon, TimeIcon } from "../icons/OwnIcon.tsx";
+import { AchievementsIcon, ListsIcon, PlayingIcon, StartIcon, TimeIcon } from "../icons/OwnIcon.tsx";
 
 /** Each entry gets an icon tinted by what kind of change it was: green for finishing, blue for play, gold for achievements, cyan for lookup, orange for deletes. */
 function kind(action: string): { icon: LucideIcon; hue: string } {
@@ -13,6 +13,7 @@ function kind(action: string): { icon: LucideIcon; hue: string } {
   if (verb === "startPlaying" || area === "playthrough") return { icon: StartIcon, hue: "play" };
   if (area === "session") return { icon: TimeIcon, hue: "play" };
   if (area === "achievement") return { icon: AchievementsIcon, hue: "goal" };
+  if (area === "list") return { icon: ListsIcon, hue: "done" };
   if (area === "lookup") return { icon: Search, hue: "lookup" };
   if (area === "settings") return { icon: Settings2, hue: "neutral" };
   if (area === "import" || action.startsWith("import") || area === "restore") return { icon: Upload, hue: "backlog" };

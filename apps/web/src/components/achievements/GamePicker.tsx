@@ -3,7 +3,7 @@ import { useGameIndex } from "../../lib/queries.ts";
 import { GameArt } from "../GameArt.tsx";
 
 /** Searchable select over all games: type to filter, arrow keys and Enter to choose. */
-export function GamePicker({ value, onChange, label = "Game", autoFocus, exclude }: { value: number | null; onChange: (id: number | null) => void; label?: string; autoFocus?: boolean; exclude?: number }) {
+export function GamePicker({ value, onChange, label = "Game", autoFocus, exclude }: { value: number | null; onChange: (id: number | null) => void; label?: string; autoFocus?: boolean; exclude?: number | readonly number[] }) {
   const games = useGameIndex();
   const id = useId();
   const [q, setQ] = useState("");
@@ -12,7 +12,8 @@ export function GamePicker({ value, onChange, label = "Game", autoFocus, exclude
   const selected = games.data?.find((g) => g.id === value) ?? null;
   const matches = useMemo(() => {
     const n = q.trim().toLowerCase();
-    return (games.data ?? []).filter((g) => g.id !== exclude && (!n || g.title.toLowerCase().includes(n))).slice(0, 8);
+    const out = new Set(typeof exclude === "number" ? [exclude] : exclude);
+    return (games.data ?? []).filter((g) => !out.has(g.id) && (!n || g.title.toLowerCase().includes(n))).slice(0, 8);
   }, [games.data, q, exclude]);
 
   const choose = (gid: number) => {

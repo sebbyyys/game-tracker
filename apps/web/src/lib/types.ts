@@ -52,7 +52,7 @@ export interface TagCount {
 export interface ActivityFilter {
   q?: string;
   source?: "ui" | "api" | "cli";
-  area?: "game" | "session" | "playthrough" | "completion" | "achievement" | "lookup" | "settings" | "import" | "backup" | "undo";
+  area?: "game" | "session" | "playthrough" | "completion" | "achievement" | "list" | "lookup" | "settings" | "import" | "backup" | "undo";
   from?: string;
   to?: string;
 }

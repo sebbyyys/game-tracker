@@ -89,7 +89,7 @@ export function StartFresh() {
           <li>{c ? plural(c.achievements, "achievement", "achievements") : "Achievements"}</li>
           <li>{c ? plural(c.lookupItems, "lookup item", "lookup items") : "Lookup items"}</li>
         </ul>
-        <p className="muted">Play history, wishlist prices and the activity log go too. Settings stay. A backup is saved first, and this can't be undone from the activity log.</p>
+        <p className="muted">Play history, your lists, wishlist prices and the activity log go too. Settings stay. A backup is saved first, and this can't be undone from the activity log.</p>
         <label className="st-confirm">
           <span>Type DELETE to confirm</span>
           <input className="inp" value={text} onChange={(e) => setText(e.target.value)} autoComplete="off" spellCheck={false} data-autofocus aria-label="Type DELETE to confirm" />

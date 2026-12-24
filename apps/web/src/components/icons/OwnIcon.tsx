@@ -62,6 +62,7 @@ export const CalendarIcon = ownIcon("calendar");
 export const BacklogIcon = ownIcon("backlog");
 export const WishlistIcon = ownIcon("wishlist");
 export const CompletedIcon = ownIcon("completed");
+export const ListsIcon = ownIcon("lists");
 export const AchievementsIcon = ownIcon("achievements");
 export const SettingsIcon = ownIcon("settings");
 export const TimeIcon = ownIcon("time");

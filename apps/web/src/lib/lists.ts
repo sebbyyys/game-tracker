@@ -1,0 +1,20 @@
+import type { GameListDetail } from "@gt/core";
+import { api, type Mutation } from "./api.ts";
+
+type Changed = Promise<Mutation<GameListDetail>>;
+
+/** The list requests. Each one is a change you can undo. */
+export const listApi = {
+  create: (body: { name: string; note?: string | null; numbered?: boolean; gameIds?: number[] }): Changed => api("/api/lists", { method: "POST", json: body }),
+  update: (id: number, body: { name?: string; note?: string | null; numbered?: boolean }): Changed => api(`/api/lists/${id}`, { method: "PATCH", json: body }),
+  remove: (id: number): Changed => api(`/api/lists/${id}`, { method: "DELETE" }),
+  add: (id: number, gameIds: number[]): Changed => api(`/api/lists/${id}/games`, { method: "POST", json: { gameIds } }),
+  take: (id: number, gameId: number): Changed => api(`/api/lists/${id}/games/${gameId}`, { method: "DELETE" }),
+  order: (id: number, gameIds: number[]): Changed => api(`/api/lists/${id}/order`, { method: "PUT", json: { gameIds } }),
+};
+
+/** What a saved best-of list is called: "Best of 2026", "Best RPG games of 2026". */
+export function bestName(year: string, genre: string): string {
+  if (genre) return year ? `Best ${genre} games of ${year}` : `Best ${genre} games`;
+  return year ? `Best of ${year}` : "Best of all time";
+}
