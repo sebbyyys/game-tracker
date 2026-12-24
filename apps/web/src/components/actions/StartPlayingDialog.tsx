@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { buildRuns, continuableRun, defaultStartMode, formatDuration, lifetimeMin, type StartMode, type Target } from "@gt/core";
 import { actions, useRunAction } from "../../lib/actions.ts";
+import { futureDay } from "../../lib/dates.ts";
 import { useDurationField } from "../../lib/duration-field.ts";
 import { useGame, useSettings } from "../../lib/queries.ts";
 import { Combobox } from "../Combobox.tsx";
+import { DayField } from "../DayField.tsx";
 import { TargetPicker } from "../editor/controls.tsx";
 import { useEditGame } from "../editor/store.ts";
 import { Dialog } from "../Dialog.tsx";
@@ -40,6 +42,8 @@ export function StartPlayingDialog({ game, onClose, onDone }: { game: DialogGame
   const [started, setStarted] = useState(today);
   const { run, busy } = useRunAction();
   const platforms = settings.data?.platforms ?? [];
+  // Continuing a run keeps its own start date, so there is none to get wrong.
+  const late = mode === "new" && !!futureDay(started, today);
   if (!game) return null;
   return (
     <Dialog
@@ -48,7 +52,7 @@ export function StartPlayingDialog({ game, onClose, onDone }: { game: DialogGame
       title="Start playing"
       sub={<GameSub game={game} />}
       onSubmit={async () => {
-        if (clock.minutes === undefined) return;
+        if (clock.minutes === undefined || late) return;
         const r = await run(
           () =>
             actions.start(
@@ -81,7 +85,7 @@ export function StartPlayingDialog({ game, onClose, onDone }: { game: DialogGame
           <button type="button" className="btn" onClick={onClose}>
             Cancel
           </button>
-          <button className="btn primary" disabled={busy || clock.minutes === undefined}>
+          <button className="btn primary" disabled={busy || clock.minutes === undefined || late}>
             Start playing
           </button>
         </>
@@ -123,10 +127,7 @@ export function StartPlayingDialog({ game, onClose, onDone }: { game: DialogGame
         </div>
         {mode === "new" ? (
           <>
-            <div className="field">
-              <label htmlFor="sdate">Started on</label>
-              <input id="sdate" type="date" className="inp num" value={started} max={today} onChange={(e) => setStarted(e.target.value)} />
-            </div>
+            <DayField id="sdate" label="Started on" value={started} today={today} onChange={setStarted} />
             <DurationField
               label={replay ? "On the clock at start" : "Already played (optional)"}
               field={{ ...clock, setText: (t) => (setClockEdited(true), clock.setText(t)) }}

@@ -9,6 +9,9 @@ export function shortDate(iso: string | null | undefined, today?: string): strin
   return today && today.slice(0, 4) === String(y) ? base : `${base} ${y}`;
 }
 
+/** A started, finished or played date can't be after today: what to say about one that is, else null. */
+export const futureDay = (day: string | null | undefined, today: string): string | null => (day && day > today ? "Pick today or an earlier day." : null);
+
 export const ago = (days: number | null | undefined): string =>
   days == null ? "—" : days === 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`;
 

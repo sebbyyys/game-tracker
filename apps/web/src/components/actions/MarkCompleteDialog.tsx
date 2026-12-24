@@ -5,6 +5,7 @@ import { actions, useRunAction } from "../../lib/actions.ts";
 import { useDurationField } from "../../lib/duration-field.ts";
 import { describeFinishSync, finishHours, finishMinutes } from "../../lib/steam-sync.ts";
 import type { Playthrough } from "../../lib/types.ts";
+import { DayField } from "../DayField.tsx";
 import { Dialog } from "../Dialog.tsx";
 import { DurationField } from "../DurationField.tsx";
 import { RecommendPicker, ScorePicker } from "../editor/controls.tsx";
@@ -79,7 +80,7 @@ export function MarkCompleteDialog({
     if (!startTyped && newStart) setStarted(newStart);
   }, [result]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const valid = minutes !== undefined && !!date && !(!!startedOn && startedOn > date);
+  const valid = minutes !== undefined && !!date && date <= today && !(!!startedOn && startedOn > date);
   const finish = async () => {
     if (!game || !valid || sent.current) return;
     sent.current = true;
@@ -186,24 +187,18 @@ export function MarkCompleteDialog({
         </div>
       ) : null}
       <div className="form-grid" inert={done}>
-        <div className="field">
-          <label htmlFor="sdate">Started on</label>
-          <input
-            id="sdate"
-            type="date"
-            className="inp num"
-            value={started}
-            max={date || today}
-            onChange={(e) => {
-              setStartTyped(true);
-              setStarted(e.target.value);
-            }}
-          />
-        </div>
-        <div className="field">
-          <label htmlFor="cdate">Finished on</label>
-          <input id="cdate" type="date" className="inp num" value={date} max={today} onChange={(e) => setDate(e.target.value)} />
-        </div>
+        <DayField
+          id="sdate"
+          label="Started on"
+          value={started}
+          today={today}
+          max={date || today}
+          onChange={(day) => {
+            setStartTyped(true);
+            setStarted(day);
+          }}
+        />
+        <DayField id="cdate" label="Finished on" value={date} today={today} onChange={setDate} />
         <DurationField
           label="Hours played"
           field={{

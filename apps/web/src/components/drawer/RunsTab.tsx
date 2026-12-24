@@ -5,8 +5,10 @@ import { flushSync } from "react-dom";
 import { achievementsByRun, buildRuns, daysBetween, formatDuration, isFirstRun, mergeTarget, playingRow, pluralize, runStats, targetMinutes, type Game, type Playthrough, type Run, type RunAchievements, type RunNote, type RunStatus } from "@gt/core";
 import { actions, useRunAction } from "../../lib/actions.ts";
 import { api, type Mutation } from "../../lib/api.ts";
+import { futureDay } from "../../lib/dates.ts";
 import { keys, useSettings } from "../../lib/queries.ts";
 import type { Achievement, PlaySession } from "../../lib/types.ts";
+import { DayField } from "../DayField.tsx";
 import { GameArt } from "../GameArt.tsx";
 import { Menu, MenuOpt } from "../Menu.tsx";
 import { Icon } from "../ui.tsx";
@@ -158,6 +160,9 @@ function RunCard({ run, game, pt, today, achievements, earned, events, firstRun,
     addButton.current?.focus();
   };
 
+  // A day typed after today is not saved; one that is already stored does not stop the other fields.
+  const late = (started !== (run.startedOn ?? "") && !!futureDay(started, today)) || (ended !== (run.endedOn ?? "") && !!futureDay(ended, today));
+
   async function saveName() {
     setRenaming(false);
     const next = emptyToNull(name);
@@ -252,16 +257,8 @@ function RunCard({ run, game, pt, today, achievements, earned, events, firstRun,
       {!editing && run.review ? <p className="rn-review">{run.review}</p> : null}
       {editing ? (
         <div className="rn-form">
-          <div className="field">
-            <label htmlFor={`${run.key}-s`}>Started on</label>
-            <input id={`${run.key}-s`} type="date" className="inp num" value={started} onChange={(e) => setStarted(e.target.value)} />
-          </div>
-          {run.status !== "playing" ? (
-            <div className="field">
-              <label htmlFor={`${run.key}-e`}>{finished ? "Finished on" : "Ended on"}</label>
-              <input id={`${run.key}-e`} type="date" className="inp num" value={ended} onChange={(e) => setEnded(e.target.value)} />
-            </div>
-          ) : null}
+          <DayField id={`${run.key}-s`} label="Started on" value={started} today={today} stored={run.startedOn ?? ""} onChange={setStarted} />
+          {run.status !== "playing" ? <DayField id={`${run.key}-e`} label={finished ? "Finished on" : "Ended on"} value={ended} today={today} stored={run.endedOn ?? ""} onChange={setEnded} /> : null}
           {finished ? (
             <div className="field span2">
               <ScorePicker labelId={`${run.key}-sc`} value={score} onChange={setScore} />
@@ -277,7 +274,7 @@ function RunCard({ run, game, pt, today, achievements, earned, events, firstRun,
       <div className="rn-act">
         {editing ? (
           <>
-            <button type="button" className="btn primary sm" disabled={busy || (!!started && !!ended && started > ended)} onClick={() => void save()}>
+            <button type="button" className="btn primary sm" disabled={busy || late || (!!started && !!ended && started > ended)} onClick={() => void save()}>
               Save run
             </button>
             <button type="button" className="btn sm" onClick={() => setEditing(false)}>

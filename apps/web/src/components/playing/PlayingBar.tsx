@@ -1,6 +1,7 @@
 import { X } from "lucide-react";
 import { useState } from "react";
 import { pluralize } from "@gt/core";
+import { DayField } from "../DayField.tsx";
 import { Dialog } from "../Dialog.tsx";
 import { Icon } from "../ui.tsx";
 import { actions, useRunAction } from "../../lib/actions.ts";
@@ -73,10 +74,7 @@ export function PlayingBar({ ids, onClear, onDone }: { ids: number[]; onClear: (
           </>
         }
       >
-        <div className="field">
-          <label htmlFor="pb-day">Finished on</label>
-          <input id="pb-day" type="date" className="inp num" value={day} max={today} onChange={(e) => setDay(e.target.value)} />
-        </div>
+        <DayField id="pb-day" label="Finished on" value={day} today={today} onChange={setDay} />
       </Dialog>
     </div>
   );
