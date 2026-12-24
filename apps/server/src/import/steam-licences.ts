@@ -4,21 +4,29 @@
  * their `added_on`. A licence for a game you don't track is listed as not matched, and that game is added only if you
  * choose it. The dates and the new games are one change with one Undo. The pasted text is not stored, logged or put in
  * the activity log.
+ *
+ * The second source is Steam's console command `licences_print`: its app ids match tracked games by their Steam app. The
+ * web page reads that list itself and sends only app ids, dates and whether each licence is active.
  */
 import { and, asc, eq, inArray, isNull, min } from "drizzle-orm";
 import {
   cleanLicenceName,
   isAddOnLicence,
   isIsoDate,
+  isLicenceList,
   licenceAddSummary,
   licenceDateCheck,
   licenceTitleKey,
   MAX_LICENCE_BYTES,
+  MAX_LICENCE_LIST_APPS,
   MAX_LICENCE_ROWS,
+  oneLicencePerApp,
+  parseLicenceList,
   parseSteamLicences,
   stripLicenceEdition,
   type DateOrder,
   type LicenceAddStatus,
+  type LicenceApp,
   type LicenceDateCheck,
   type LicenceRow,
   type LicenceSkip,
@@ -31,7 +39,7 @@ import { ConflictError, NotFoundError, ValidationError } from "../services/error
 import { insertGame } from "../services/games.ts";
 import { markCompleteIn, startPlayingIn } from "../services/lifecycle.ts";
 
-export type LicenceMatchHow = "exact" | "edition" | "weak";
+export type LicenceMatchHow = "exact" | "edition" | "app" | "weak";
 
 export interface LicenceGame {
   id: number;
@@ -50,8 +58,12 @@ export interface LicenceGame {
 export interface LicenceMatch {
   gameId: number;
   date: string;
-  /** The licence the date comes from, as on the page. */
-  name: string;
+  /** The licence the date comes from, as on the page. Steam's console list has no names. */
+  name: string | null;
+  /** The Steam app matched, from the console list only. */
+  appId?: number;
+  /** Only an inactive licence has this app. */
+  inactive?: true;
   how: LicenceMatchHow;
   /** Further licences matched to the same game. */
   others: number;
@@ -63,7 +75,7 @@ export interface LicenceMatch {
 export interface LicencePreview {
   /** A date such as 03/04/2025: ask day-first or month-first and send the text again. Nothing else is filled then. */
   needsDateOrder: string | null;
-  /** Licences read from the page. */
+  /** Licences read from the page or the console list; apps, when only those were sent. */
   read: number;
   ignoredLines: number;
   matches: LicenceMatch[];
@@ -71,6 +83,10 @@ export interface LicencePreview {
   skipped: { name: string; date: string; why: LicenceSkip }[];
   /** Every tracked game, for picking by hand. */
   games: LicenceGame[];
+  /** Console list only (else 0): tracked games with a Steam app that the list doesn't have. */
+  notInList: number;
+  /** Console list only (else 0): apps in the list that you don't track. */
+  otherApps: number;
 }
 
 export interface LicenceDateItem {
@@ -112,6 +128,8 @@ interface Entry {
 }
 
 const PC_PLATFORM = /^(pc|windows|linux|mac|macos|steam ?deck|steamos)\b/i;
+/** A game on another platform may have a Steam app only for its artwork. */
+const onSteam = (platform: string | null) => !platform || PC_PLATFORM.test(platform) || /^steam$/i.test(platform);
 const numbersOf = (key: string) => key.split(" ").filter((w) => /^\d+$/.test(w)).join(" ");
 const isRemake = (key: string) => key.split(" ").includes("remake");
 
@@ -119,6 +137,11 @@ const isRemake = (key: string) => key.split(" ").includes("remake");
 function compatible(key: string, year: number | null, e: Entry): boolean {
   if (numbersOf(key) !== numbersOf(e.key) || isRemake(key) !== isRemake(e.key)) return false;
   return year == null || e.year == null || Math.abs(year - e.year) <= 1;
+}
+
+function entryOf(game: Tracked): Entry {
+  const { name, year } = splitYearSuffix(game.title);
+  return { game, name, key: normalizeTitle(name), year: year ?? game.releaseYear };
 }
 
 /** Several tracked copies of one title: the Steam one, else the PC one, is the obvious pick. */
@@ -139,12 +162,10 @@ export class LicenceIndex {
 
   constructor(list: Tracked[]) {
     for (const game of list) {
-      const { name, year } = splitYearSuffix(game.title);
-      const key = normalizeTitle(name);
-      if (!key) continue;
-      const e: Entry = { game, name, key, year: year ?? game.releaseYear };
-      push(this.byKey, key, e);
-      push(this.byFirst, key.split(" ")[0]!, e);
+      const e = entryOf(game);
+      if (!e.key) continue;
+      push(this.byKey, e.key, e);
+      push(this.byFirst, e.key.split(" ")[0]!, e);
     }
   }
 
@@ -212,15 +233,8 @@ export async function firstPlayed(db: DbOrTx, gameIds?: number[]): Promise<Map<n
   return out;
 }
 
-/** Read the pasted page and say what would change. Writes nothing. */
-export async function previewLicenceDates(db: Db, text: string, order?: DateOrder): Promise<LicencePreview> {
-  if (new TextEncoder().encode(text).length > MAX_LICENCE_BYTES) throw new ValidationError("That's more than 1 MB. Copy only the licences page.");
-  const parsed = parseSteamLicences(text, order);
-  const empty = { read: 0, ignoredLines: parsed.ignoredLines, matches: [], unmatched: [], skipped: [], games: [] };
-  if (parsed.ambiguousDate) return { ...empty, needsDateOrder: parsed.ambiguousDate };
-  if (parsed.tooMany) throw new ValidationError(`That's more than ${MAX_LICENCE_ROWS} licences at once. Paste the list in two parts.`);
-  if (parsed.rows.length === 0) throw new ValidationError("No licences found in that text. Copy the whole licences page, including the Date and Item columns.");
-
+/** Every tracked game, as matching needs it and as the preview lists it. */
+async function trackedGames(db: Db) {
   const tracked = await db
     .select({ id: games.id, title: games.title, platform: games.platform, owned: games.owned, status: games.status, addedOn: games.addedOn, releaseYear: games.releaseYear, steamAppId: games.steamAppId })
     .from(games)
@@ -228,6 +242,35 @@ export async function previewLicenceDates(db: Db, text: string, order?: DateOrde
     .orderBy(asc(games.title), asc(games.id));
   const played = await firstPlayed(db);
   const wished = new Map((await db.select({ appId: steamWishlistItems.appId, addedOn: steamWishlistItems.addedOn }).from(steamWishlistItems)).map((r) => [r.appId, r.addedOn]));
+  const list: LicenceGame[] = tracked.map((g) => ({
+    id: g.id,
+    title: g.title,
+    platform: g.platform,
+    owned: g.owned,
+    addedOn: g.addedOn,
+    onWishlist: g.status === "backlog" && !g.owned,
+    wishlistDate: g.owned && g.addedOn !== null && g.steamAppId !== null && wished.get(g.steamAppId) === g.addedOn,
+    firstPlayedOn: played.get(g.id) ?? null,
+  }));
+  return { tracked, list };
+}
+
+/** Read the pasted page and say what would change. Writes nothing. */
+export async function previewLicenceDates(db: Db, text: string, order?: DateOrder): Promise<LicencePreview> {
+  if (new TextEncoder().encode(text).length > MAX_LICENCE_BYTES) throw new ValidationError("That's more than 1 MB. Copy only the licences page.");
+  if (isLicenceList(text)) {
+    const found = parseLicenceList(text);
+    if (found.apps.length === 0) throw new ValidationError("No licences found in that text. Type licences_print in the Steam console and copy all of it.");
+    if (found.apps.length > MAX_LICENCE_LIST_APPS) throw new ValidationError(`That's more than ${MAX_LICENCE_LIST_APPS} apps at once.`);
+    return previewLicenceApps(db, found.apps, found.licences);
+  }
+  const parsed = parseSteamLicences(text, order);
+  const empty = { read: 0, ignoredLines: parsed.ignoredLines, matches: [], unmatched: [], skipped: [], games: [], notInList: 0, otherApps: 0 };
+  if (parsed.ambiguousDate) return { ...empty, needsDateOrder: parsed.ambiguousDate };
+  if (parsed.tooMany) throw new ValidationError(`That's more than ${MAX_LICENCE_ROWS} licences at once. Paste the list in two parts.`);
+  if (parsed.rows.length === 0) throw new ValidationError("No licences found in that text. Copy the whole licences page, including the Date and Item columns.");
+
+  const { tracked, list: out } = await trackedGames(db);
   const index = new LicenceIndex(tracked);
 
   const byGame = new Map<number, { row: LicenceRow; how: LicenceMatchHow }[]>();
@@ -249,16 +292,6 @@ export async function previewLicenceDates(db: Db, text: string, order?: DateOrde
     push(byGame, hit.gameId, { row, how: hit.how });
   }
 
-  const out: LicenceGame[] = tracked.map((g) => ({
-    id: g.id,
-    title: g.title,
-    platform: g.platform,
-    owned: g.owned,
-    addedOn: g.addedOn,
-    onWishlist: g.status === "backlog" && !g.owned,
-    wishlistDate: g.owned && g.addedOn !== null && g.steamAppId !== null && wished.get(g.steamAppId) === g.addedOn,
-    firstPlayedOn: played.get(g.id) ?? null,
-  }));
   const matches: LicenceMatch[] = [];
   for (const g of out) {
     const all = byGame.get(g.id);
@@ -269,7 +302,39 @@ export async function previewLicenceDates(db: Db, text: string, order?: DateOrde
     const check = licenceDateCheck(pick.row.date, g.addedOn, g.firstPlayedOn, g);
     matches.push({ gameId: g.id, date: pick.row.date, name: pick.row.name, how: pick.how, others: all.length - 1, check, selected: check === "ok" && pick.how !== "weak" });
   }
-  return { needsDateOrder: null, read: parsed.rows.length, ignoredLines: parsed.ignoredLines, matches, unmatched: [...unmatched.values()], skipped, games: out };
+  return { needsDateOrder: null, read: parsed.rows.length, ignoredLines: parsed.ignoredLines, matches, unmatched: [...unmatched.values()], skipped, games: out, notInList: 0, otherApps: 0 };
+}
+
+/** The same for Steam's console list, where a game is found by its Steam app. Writes nothing. */
+export async function previewLicenceApps(db: Db, apps: LicenceApp[], read = apps.length): Promise<LicencePreview> {
+  const { tracked, list } = await trackedGames(db);
+  // Taken out as the list reaches them, so what is left is not in the list.
+  const byApp = new Map<number, Entry[]>();
+  for (const game of tracked) if (game.steamAppId != null) push(byApp, game.steamAppId, entryOf(game));
+  const found = new Map<number, { app: LicenceApp; how: "app" | "weak" }>();
+  let otherApps = 0;
+  for (const app of oneLicencePerApp(apps)) {
+    const same = byApp.get(app.appId);
+    if (!same) {
+      otherApps++;
+      continue;
+    }
+    byApp.delete(app.appId);
+    const one = narrow(same);
+    const { game } = one ?? same[0]!;
+    found.set(game.id, { app, how: one && onSteam(game.platform) ? "app" : "weak" });
+  }
+
+  const matches: LicenceMatch[] = [];
+  for (const g of list) {
+    const hit = found.get(g.id);
+    if (!hit) continue;
+    const { appId, date, active } = hit.app;
+    const check = licenceDateCheck(date, g.addedOn, g.firstPlayedOn, g);
+    matches.push({ gameId: g.id, date, name: null, appId, how: hit.how, others: 0, check, selected: check === "ok" && hit.how === "app" && active, ...(active ? {} : { inactive: true }) });
+  }
+  const notInList = [...byApp.values()].reduce((n, same) => n + same.length, 0);
+  return { needsDateOrder: null, read, ignoredLines: 0, matches, unmatched: [], skipped: [], games: list, notInList, otherApps };
 }
 
 // ---------------------------------------------------------------------------------------------------------------

@@ -41,8 +41,9 @@ async function setUp(page: Page) {
 
 async function openDialog(page: Page) {
   await page.goto("settings#steam");
-  await page.locator("#steam").getByRole("button", { name: "Paste purchase dates" }).click();
+  await page.locator("#steam").getByRole("button", { name: "Get purchase dates" }).click();
   const dlg = page.getByRole("dialog", { name: "Purchase dates from Steam" });
+  await dlg.getByRole("button", { name: "From the licences page" }).click();
   await expect(dlg.getByRole("link", { name: "your Steam licences page" })).toHaveAttribute("target", "_blank");
   return dlg;
 }
@@ -118,7 +119,8 @@ test("numeric dates are asked about, and the pasted text is gone after closing",
   await expect(dlg.getByRole("list", { name: "Matched games" })).toContainText("3 Apr 2024");
   await page.keyboard.press("Escape");
   await expect(dlg).toBeHidden();
-  await page.locator("#steam").getByRole("button", { name: "Paste purchase dates" }).click();
+  await page.locator("#steam").getByRole("button", { name: "Get purchase dates" }).click();
+  await dlg.getByRole("button", { name: "From the licences page" }).click();
   await expect(dlg.getByLabel("The copied page")).toHaveValue("");
   expect(await addedOn(page, ids.orchard)).toBe("2025-05-05");
 });
