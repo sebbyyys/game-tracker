@@ -67,13 +67,24 @@ describe("Steam's console licence list", () => {
       expect(parseLicenceList(text)).toMatchObject({ licences: 2, cutOff: false });
       expect(sorted(text.replace(/\n/g, "\r\n"))).toEqual(TWO_READ);
     });
+
+    it(`keeps the copy you bought beside an ended subscription's licence with the same package, ${shape}`, () => {
+      const ended: Made = { id: 9000005, apps: [9100050], on: "Mon Mar  2 10:00:00 2020", state: "Inactive", billing: "Master Subscription" };
+      const own: Made = { id: 9000005, apps: [9100050], on: "Wed Jun  4 18:20:05 2025", billing: "Credit Card" };
+      for (const list of [[ended, own], [own, ended], [own, ended, own, ended]]) {
+        const read = parseLicenceList(list.map(make).join("\n"));
+        expect(read).toEqual({ apps: [app(9100050, "2025-06-04")], licences: 2, cutOff: false });
+      }
+      // Refunded since the first time it was printed: the later print counts.
+      expect(sorted([own, { ...own, state: "Inactive" as const }].map(make).join("\n"))).toEqual([app(9100050, "2025-06-04", false)]);
+    });
   }
 
   it("takes the last printing of a licence", () => {
     const first = logged({ id: 9000001, apps: [9100010, 9100011] });
-    const later = logged({ id: 9000001, apps: [9100010], on: "Fri Jan  3 10:00:00 2025" });
+    const later = logged({ id: 9000001, apps: [9100010] });
     const r = parseLicenceList(`${first}\n${later}`);
-    expect(r).toEqual({ apps: [app(9100010, "2025-01-03")], licences: 1, cutOff: false });
+    expect(r).toEqual({ apps: [app(9100010, "2025-10-02")], licences: 1, cutOff: false });
   });
 
   it("skips Steam's own package 0 and a licence whose date can't be read", () => {
