@@ -34,7 +34,6 @@ Ideas parked for later. Sizes: S (under an hour), M (a few hours), L (a day or m
 - Outbound webhook with a signature: tell another service when a game is started or finished (M)
 
 ## Settings and data
-- One-click full export (CSV/JSON per section) (M)
 - Export runs and reviews as a Backloggd-style CSV (S)
 
 ## Needs new data

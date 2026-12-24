@@ -144,8 +144,8 @@ async function seed(t: App) {
     { gameId: playing.id, name: "Zz Second", type: "DLC" },
     { gameId: gone.id, name: "Zz Deleted achievement" },
   ]);
-  await addRunNote(db, playRun.id, { text: "Zz note, with a comma", notedOn: "2026-11-02" }, "ui");
-  await addRunNote(db, goneRun.id, { text: "Zz Deleted note", notedOn: "2026-11-04" }, "ui");
+  await addRunNote(db, playRun.id, { text: "Zz note, with a comma", notedOn: "2026-11-02", today: "2026-12-12" }, "ui");
+  await addRunNote(db, goneRun.id, { text: "Zz Deleted note", notedOn: "2026-11-04", today: "2026-12-12" }, "ui");
   await createList(db, { name: "Zz List", note: "why, though", numbered: true, gameIds: [playing.id, gone.id, done.id] }, "ui");
   await createList(db, { name: "Zz Empty list" }, "ui");
   await createLookup(db, { name: "Zz Lookup entry" }, "ui");

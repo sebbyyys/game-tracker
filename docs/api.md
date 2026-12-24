@@ -29,7 +29,7 @@ Back to the [README](../README.md).
 | Wishlist | `GET /api/wishlist`, `GET /api/wishlist/search` (`q`, IGDB), `POST /api/wishlist` (`igdbId`, or `title` with `year`/`platform`), `GET /api/wishlist/status` (`{search, prices}`: which sources are set up, no outside calls), `PATCH /api/games/{id}/price` (`overrideMinor`, `overrideNote`), `POST /api/games/{id}/price/refresh`, `POST /api/wishlist/prices/refresh`, `GET /api/prices/stores`, `GET /api/igdb/cover/{imageId}`, `GET /api/pick/pool` |
 | Steam import | `GET /api/import/steam`, `POST /api/import/steam/preview`, `GET /api/import/steam/preview/{id}`, `POST /api/import/steam/apply` |
 | Steam sync | `POST /api/steam/sync` (play time and wishlist), `GET /api/steam/sync/status`, `POST /api/games/{id}/steam-sync` (one game, see [below](#sync-from-steam-now)), `POST /api/achievements/sync`, `POST /api/games/{id}/achievements/sync` |
-| Data | `GET /api/backup`, `POST /api/restore`, `POST /api/import/seed`, `POST /api/import/sheet`, `GET /api/backups`, `POST /api/backups/run`, `GET /api/backups/{name}` |
+| Data | `GET /api/backup`, `GET /api/export.zip` (CSV files and a backup), `POST /api/restore`, `POST /api/import/seed`, `POST /api/import/sheet`, `GET /api/backups`, `POST /api/backups/run`, `GET /api/backups/{name}` |
 | Check my data | `GET /api/data/check` (read only), `POST /api/data/check/fine` (`key`, `fine`: hide a finding or show it again) |
 | Search | `GET /api/search/extras` (`q`, `limit`): achievements and named runs whose name contains `q`, names that start with it first. Up to 8 of each, or `limit` up to 200; `achievementsTotal` and `runsTotal` count every match |
 | Health | `GET /healthz` (no auth) |
@@ -98,7 +98,7 @@ Each run in `GET /api/games/{id}` has a `journal`, oldest first: `{id, playthrou
 - `kind: "area"` is the history of the run's **Area** box, written by the server when `currentArea` changes through `PATCH /api/playthroughs/{id}`: a correction made the same day rewrites the entry. A value the history doesn't hold yet (typed before there was a history, or filled in by an import) is stored as its own entry before it is replaced, and clearing the box keeps the history. Where it isn't certain that an entry can be rewritten, one is added, so there can be a duplicate. Imports, merges, undo and restore add nothing.
 - `PATCH` and `DELETE /api/run-notes/{id}` work on both kinds and never change `currentArea`.
 
-Notes follow their run when games are merged, are part of the JSON backup (`runNotes`), and are not in the CSV exports.
+Notes follow their run when games are merged, are part of the JSON backup (`runNotes`), and are in `run-notes.csv` of **Export everything** (`GET /api/export.zip`).
 
 ### Lists
 Your own lists of games, on the **Lists** page. Add a game from the list's search box, from **Add to list** in the right-click menu or a game's details, or through the API. **Best of** on the same page is worked out from your completion scores each time and stored nowhere: each game once with its best score among the completions of that year (or ever), ties to the newest finish, unscored games left out; a genre matches any of a game's genres. **Save as a list** copies it into a numbered list.
