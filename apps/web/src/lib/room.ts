@@ -4,6 +4,7 @@
  * public/boot.js paints from before the app loads; lib/theme.ts puts the variables on <html>.
  */
 import { hexToOklch, oklchToHex, type ThemeName } from "./accent.ts";
+import { highBoth } from "./highContrast.ts";
 
 export interface RoomHue {
   h: number;
@@ -44,6 +45,8 @@ export const ROOM_VAR_NAMES = Object.keys(roomVars(CALM_HUE, "dark"));
 export const ROOM_KEY = "gt-room";
 export interface RoomCache extends RoomHue {
   v: Record<ThemeName, Record<string, string>>;
+  /** The same for high contrast, for public/boot.js. */
+  vh?: Record<ThemeName, Record<string, string>>;
 }
 export const buildRoom = (hue: RoomHue): RoomCache => ({ ...hue, v: { dark: roomVars(hue, "dark"), light: roomVars(hue, "light") } });
 export function readRoom(): RoomCache | null {
@@ -56,7 +59,8 @@ export function readRoom(): RoomCache | null {
 }
 export function writeRoom(hue: RoomHue) {
   try {
-    localStorage.setItem(ROOM_KEY, JSON.stringify(buildRoom(hue)));
+    const room = buildRoom(hue);
+    localStorage.setItem(ROOM_KEY, JSON.stringify({ ...room, vh: highBoth("lamplight", room.v) }));
   } catch {
     /* storage full or blocked: the next load starts on the default room */
   }

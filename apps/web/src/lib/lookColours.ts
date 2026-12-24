@@ -18,6 +18,8 @@ export interface LookPrefs extends AccentPrefs {
 /** What is stored: the picks plus the finished variables per theme, so boot.js can paint them. */
 export interface LookStored extends LookPrefs {
   v?: Record<ThemeName, Record<string, string>>;
+  /** The same for high contrast (lib/highContrast.ts), for public/boot.js. */
+  vh?: Record<ThemeName, Record<string, string>>;
 }
 
 export const colourKey = (look: Style) => (look === "midnight" ? "gt-accent" : `gt-accent.${look}`);

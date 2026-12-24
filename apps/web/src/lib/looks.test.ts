@@ -6,7 +6,7 @@ import { ROOM_KEY, buildRoom, CALM_HUE, roomVars } from "./room.ts";
 
 
 /** Runs public/boot.js against a fake page. */
-function run(stored: Record<string, string> = {}, search = "") {
+function run(stored: Record<string, string> = {}, search = "", deviceMore = false) {
   const vars: Record<string, string> = {};
   const data: Record<string, string> = {};
   const root = { dataset: data, style: { setProperty: (k: string, v: string) => (vars[k] = v) }, classList: { add: () => {} } };
@@ -15,10 +15,10 @@ function run(stored: Record<string, string> = {}, search = "") {
     document: { documentElement: root, querySelector: () => ({ setAttribute: (_: string, v: string) => (chrome = v) }) },
     localStorage: { getItem: (k: string) => stored[k] ?? null },
     location: { search },
-    matchMedia: () => ({ matches: false }),
+    matchMedia: (q: string) => ({ matches: deviceMore && q === "(prefers-contrast: more)" }),
   };
   new Function(...Object.keys(page), boot)(...Object.values(page));
-  return { style: data.style, glow: data.glow, chrome, vars };
+  return { style: data.style, glow: data.glow, contrast: data.contrast, chrome, vars };
 }
 
 describe("boot.js agrees with looks.ts", () => {
@@ -62,6 +62,19 @@ describe("boot.js agrees with looks.ts", () => {
     expect(own.glow).toBe("off");
     expect(own.vars["--room"]).toBe(follow.vars["--room"]);
     expect(run({ ...room, "gt-accent.lamplight": JSON.stringify({ mode: "own" }) }).vars["--room"]).toBeUndefined();
+  });
+  it("sets high contrast from the stored choice, or from the device when Automatic", () => {
+    expect(run().contrast).toBeUndefined();
+    expect(run({}, "", true).contrast).toBe("more");
+    expect(run({ "gt-contrast": "high" }).contrast).toBe("more");
+    expect(run({ "gt-contrast": "standard" }, "", true).contrast).toBeUndefined();
+  });
+  it("paints your high-contrast colours when it is on, and leaves the stylesheet's when none are stored", () => {
+    const own = JSON.stringify({ v: { dark: { "--x": "usual" }, light: {} }, vh: { dark: { "--x": "high" }, light: {} } });
+    const stored = { "gt-style": "midnight", "gt-accent": own };
+    expect(run(stored).vars["--x"]).toBe("usual");
+    expect(run({ ...stored, "gt-contrast": "high" }).vars["--x"]).toBe("high");
+    expect(run({ ...stored, "gt-accent": JSON.stringify({ v: { dark: { "--x": "usual" }, light: {} } }), "gt-contrast": "high" }).vars).toEqual({});
   });
   it("lists the calm room as Lamplight's browser colour", () => {
     const l = LOOKS.find((x) => x.id === "lamplight")!;

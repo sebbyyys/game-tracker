@@ -22,6 +22,7 @@ export const SETTINGS_INDEX: SettingEntry[] = [
   { title: "Appearance", section: "appearance", words: "theme colour look skin" },
   { title: "Style", section: "appearance", help: "How the app looks. Each style keeps its own colours, and your games and settings stay the same.", words: "theme skin design classic midnight lamplight handheld" },
   { title: "Theme", section: "appearance", help: "Dark or light. It stays the same whichever style you pick.", words: "dark mode light mode night colour" },
+  { title: "Contrast", section: "appearance", help: "High gives stronger text, borders round things and no washes of colour. Automatic follows your device's contrast setting.", words: "high contrast accessibility readable low vision borders" },
   { title: "Tint Now playing with each game's art", section: "appearance", help: "A soft wash of each picture's colour behind its game, in Classic and Midnight. This is for this device only.", words: "tint wash colour art cover now playing classic midnight", or: ["Style"] },
   { title: "Open games", section: "appearance", help: "Where a game's details appear. Each style remembers its own choice. On phones they always open from the bottom.", words: "drawer panel window side middle" },
   { title: "Sounds", section: "appearance", help: "Short sounds when you finish a game, log time and the like. This is for this device only, and each style has its own sounds.", words: "sound audio volume mute noise" },

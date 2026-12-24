@@ -1,0 +1,150 @@
+/*
+ * High contrast (Settings > Looks > Contrast, or the device's own setting): html[data-contrast="more"]. Imported after the
+ * looks, so it wins on order. Tokens first: inks at 7:1 or better on every surface, lines at 3:1, no tinted washes.
+ * Surfaces and layout stay as they are. Your own colours are pushed to the same numbers by lib/highContrast.ts.
+ * lib/contrastRatios.test.ts checks the ratios.
+ */
+
+/* ── Classic and Midnight ── */
+html[data-contrast="more"][data-style="classic"][data-theme="light"],
+html[data-contrast="more"][data-style="midnight"][data-theme="light"] {
+  --text: #0B0907; --text2: #24201C; --text3: #36312C; --h-neutral: #24201C; --np-muted: #24201C;
+  --line: #7C756D; --line2: #6B645D; --line3: #554F49;
+  --btn: #0B0907; --on-btn: #FFFFFF; --focus: #000000;
+  --h-backlog: #4B1D9E; --h-play: #08408C; --h-done: #0E4A2A; --h-goal: #5A3F0B; --goal-ink: #5A3F0B;
+  --h-lookup: #0A4A60; --h-warn: #7A2410; --h-wish: #2C4A0A; --warn: #7A1404; --err: #8A0C0C;
+  --pri-high: #9B0E0E; --pri-med: #8A4B00; --pri-low: #55504A;
+  --mo: #12603A; --mo-cur: #06361F; --score: #8A5A00; --star: #8A4B00; --star-off: #8A837B;
+  --seg: #7A4E00; --on-seg: #FFFFFF; --seg-cur: #6B2F00; --on-seg-cur: #FFFFFF;
+  --np-fill: #08408C; --np-track: #D5D0C9; --track: #D5D0C9;
+}
+html[data-contrast="more"][data-style="classic"][data-theme="dark"],
+html[data-contrast="more"][data-style="midnight"][data-theme="dark"] {
+  --text: #FFFFFF; --text2: #EDEDED; --text3: #D4D4D4; --h-neutral: #EDEDED; --np-muted: #EDEDED;
+  --line: #8A8A8A; --line2: #A0A0A0; --line3: #B8B8B8;
+  --btn: #FFFFFF; --on-btn: #000000; --focus: #FFFFFF;
+  --h-backlog: #D0C2FF; --h-play: #A9D6FF; --h-done: #7DF0B5; --h-goal: #FFD27A; --goal-ink: #FFD27A;
+  --h-lookup: #8CE7FA; --h-warn: #FFC4A3; --h-wish: #CDF27A; --warn: #FFC4A3; --err: #FFC0BC;
+  --pri-high: #FF8A80; --pri-med: #FFC14D; --pri-low: #B0B0B0;
+  --mo: #5BE39E; --mo-cur: #B9F8D6; --score: #FFB74D; --star: #FFD27A; --star-off: #6E6E6E;
+  --seg: #FFB74D; --on-seg: #000000; --seg-cur: #FFE0A3; --on-seg-cur: #000000;
+  --np-fill: #A9D6FF; --np-track: #3F3F3F; --track: #3A3A3A;
+}
+html[data-contrast="more"][data-style="classic"],
+html[data-contrast="more"][data-style="midnight"] {
+  --np: var(--panel); --np-border: var(--line2); --np-line: var(--line2); --np-chip: var(--line2); --np-chip-hover: transparent;
+  --t-neutral: transparent; --t-backlog: transparent; --t-play: transparent; --t-done: transparent; --t-goal: transparent;
+  --t-lookup: transparent; --t-warn: transparent; --t-wish: transparent;
+  --sel: var(--inset); --art-ring: var(--line2); --hl: none; --ind-a: 0%; --glow: 0%;
+}
+/* Midnight keeps its violet and cool greys. */
+html[data-contrast="more"][data-style="midnight"][data-theme="light"] {
+  --text: #08080C; --text2: #1F1F28; --text3: #32323E; --h-neutral: #1F1F28; --np-muted: #1F1F28;
+  --line: #74747F; --line2: #64646F; --line3: #4F4F5B;
+  --acc: #3D2BB8; --acc2: #3D2BB8; --acc3: #31229B; --acc-fill: #3D2BB8; --on-acc: #FFFFFF;
+  --h-backlog: #3D2BB8; --np-fill: #3D2BB8; --np-track: #D2CFEA; --track: #D2D2DE; --dots-off: #B9B3D6;
+}
+html[data-contrast="more"][data-style="midnight"][data-theme="dark"] {
+  --acc: #CCC0FF; --acc2: #CCC0FF; --acc3: #DDD5FF; --acc-fill: #CCC0FF; --on-acc: #000000;
+  --h-backlog: #CCC0FF; --np-fill: #CCC0FF; --np-track: #34343F; --dots-off: #55555F;
+}
+
+/* ── Lamplight: the room's own inks and lamp, so the game's hue stays. ── */
+html[data-contrast="more"][data-style="lamplight"][data-theme="light"] {
+  --room-ink: #0A0400; --room-ink2: #2A1C0E; --room-ink3: #3C2B1C; --room-line: #7A6A5A; --room-track: #D3C4B6;
+  --lamp: #4E2F05; --solid: #4E2F05; --onsolid: #FFFFFF;
+  --h-done: #004A2C; --h-goal: #5A3900; --h-lookup: #054557; --h-warn: #633300; --h-wish: #2E4508; --err: #8A0C0C;
+}
+html[data-contrast="more"][data-style="lamplight"][data-theme="dark"] {
+  --room-ink: #FFFFFF; --room-ink2: #F4E9DD; --room-ink3: #E6D5C3; --room-line: #9C8874; --room-track: #5A4838;
+  --lamp: #FFD9B0; --solid: #FFD9B0; --onsolid: #000000;
+  --h-done: #9BF0C4; --h-goal: #FFD58A; --h-lookup: #A9E4F2; --h-warn: #FFCB8F; --h-wish: #D6EE8C; --err: #FFC4BE;
+}
+html[data-contrast="more"][data-style="lamplight"] {
+  --line: var(--room-line); --line2: var(--room-line); --line3: var(--room-line);
+  --np: var(--sleeve); --np-border: var(--room-line); --np-line: var(--room-line); --np-chip: var(--room-line); --np-chip-hover: transparent;
+  --t-neutral: transparent; --t-backlog: transparent; --t-play: transparent; --t-done: transparent; --t-goal: transparent;
+  --t-lookup: transparent; --t-warn: transparent; --t-wish: transparent;
+  --sel: var(--inset); --art-ring: var(--room-line); --focus: var(--room-ink); --pri-low: var(--room-ink3);
+}
+
+/* ── Handheld: inks, grooves and ledges. Keys and screens stay. ── */
+html[data-contrast="more"][data-style="handheld"][data-theme="light"] {
+  --ink: #000000; --ink-2: #0C2125; --ink-3: #19302F; --groove: #56675D; --ledge: #45554B;
+  --coral-text: #6B1A07; --sky-text: #073A54; --leaf-text: #0C3D20; --mari-text: #442B00; --mo: #12522E;
+  --focus: #000000; --err: #6E0F06; --pri-high: #7A0808; --pri-med: #7A3C00; --pri-low: #3F4A47;
+}
+html[data-contrast="more"][data-style="handheld"][data-theme="dark"] {
+  --ink: #FFFFFF; --ink-2: #EAF2EE; --ink-3: #D3E4E0; --groove: #89ACA9; --ledge: #9DBCB9;
+  --coral-text: #FFC2B2; --sky-text: #B9E4FB; --leaf-text: #B3F0C8; --mari-text: #FFDE96; --mo: #8AE3A8;
+  --focus: #FFE3A8; --err: #FFC8BD; --pri-high: #FF9A92; --pri-med: #FFC14D; --pri-low: #B9C4C2;
+}
+html[data-contrast="more"][data-style="handheld"] {
+  --line: var(--groove); --line2: var(--groove); --line3: var(--ledge);
+  --np-border: var(--groove); --np-line: var(--groove); --np-chip: var(--ledge); --np-chip-hover: transparent; --np-fill: var(--sky-text);
+  --t-neutral: transparent; --t-backlog: transparent; --t-play: transparent; --t-done: transparent; --t-goal: transparent;
+  --t-lookup: transparent; --t-warn: transparent; --t-wish: transparent;
+  --sel: var(--inset); --art-ring: var(--ledge); --star-off: var(--ledge);
+}
+
+/* ── Where tokens do not reach ── */
+
+/* A 3px ring. Only the width: rules that move the ring elsewhere (outline: none) still do. */
+html[data-contrast="more"][data-style] :focus-visible { outline-width: 3px; }
+html[data-contrast="more"][data-style] :is(.inp, .sel, .txa, select, input, textarea):focus { outline-width: 3px; }
+html[data-contrast="more"][data-style] .lp-card:has(input:focus-visible) { outline-width: 3px; }
+html[data-contrast="more"][data-style] .tb:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
+
+/* Borders you can see on panels, menus and keys. */
+html[data-contrast="more"][data-style] :is(.pn, .dh-card, .menu, .cm-sub, .mdlg, .pal) { border-color: var(--line2); }
+html[data-contrast="more"][data-style] :is(.btn, .chip, .side-search, kbd) { border-color: var(--line2); }
+html[data-contrast="more"][data-style] :is(.seg-ctl, .row3) { outline: 1px solid var(--line2); }
+html[data-contrast="more"][data-style] .btn.danger { border-color: var(--err); }
+html[data-contrast="more"][data-style="lamplight"] .home.ll > .page-head .btn { border-color: var(--line2); }
+
+/* Chosen, open and current things get an edge, so it is not colour alone. */
+html[data-contrast="more"][data-style] :is([aria-pressed="true"], [aria-selected="true"]:not(tr), [aria-checked="true"]:not(input), [aria-current="page"]:not(.nv, .tb, .brand)) { box-shadow: inset 0 0 0 2px currentColor; }
+html[data-contrast="more"][data-style] .nv-ind { border: 2px solid var(--text); }
+html[data-contrast="more"][data-style] .tb[aria-current="page"] svg.i { box-shadow: inset 0 0 0 2px currentColor; }
+html[data-contrast="more"][data-style] [aria-invalid="true"] { outline: 2px dashed var(--err); outline-offset: 1px; }
+
+/* Off things stay readable; a dashed edge says they are off. (:root outweighs the longer disabled rules.) */
+html:root[data-contrast="more"][data-style] :is(:disabled, [aria-disabled="true"]) { opacity: 1; color: var(--text3); border-style: dashed; }
+html:root[data-contrast="more"][data-style] .btn:is(:disabled, [aria-disabled="true"]) { background: var(--inset); border-color: var(--line2); box-shadow: none; }
+html[data-contrast="more"][data-style] :is(.cbx-opt.dis, .cal-cell.out, .ach-row.locked .ach-name, .ach-row.locked .ach-rar, .ach-tile.locked .ach-tile-name, .menu .tt-fixed, .score-btn.unset .stars) { opacity: 1; }
+html[data-contrast="more"][data-style] .stars svg.off { fill: none; stroke: var(--text3); stroke-width: 1.6; }
+
+/* No washes or glows behind text. */
+html[data-contrast="more"][data-style="lamplight"] body::before { background: none; }
+html:root[data-contrast="more"][data-style] [data-tint][data-tint] { background-image: none; box-shadow: none; }
+html[data-contrast="more"][data-style] .hero:not(.gart) { background: var(--np); border-color: var(--line2); box-shadow: none; }
+/* Calendar days: paler steps, so the hours written on them stay at 7:1. Full days keep their own light or dark ink. */
+html[data-contrast="more"][data-style][data-theme="light"] :is(.cal-page, .gc) { --cal-l1: color-mix(in srgb, var(--cal-hue) 12%, var(--panel)); --cal-l2: color-mix(in srgb, var(--cal-hue) 24%, var(--panel)); --cal-l3: color-mix(in srgb, var(--cal-hue) 38%, var(--panel)); }
+html[data-contrast="more"][data-style][data-theme="dark"] :is(.cal-page, .gc) { --cal-l1: color-mix(in srgb, var(--cal-hue) 8%, var(--panel)); --cal-l2: color-mix(in srgb, var(--cal-hue) 16%, var(--panel)); --cal-l3: color-mix(in srgb, var(--cal-hue) 24%, var(--panel)); }
+
+/* Words over pictures get a solid backing. */
+html[data-contrast="more"][data-style] .dh-bg { display: none; }
+html[data-contrast="more"][data-style] .dh-hero::before, html[data-contrast="more"][data-style] .dh-hero::after { background: none; }
+html[data-contrast="more"][data-style] .dw-hero.has-art .dw-hd::before { display: block; inset: 0; background: var(--panel); }
+html[data-contrast="more"][data-style="handheld"] .dw-mid .dw-hero.has-art .dw-hd::before { background: var(--shell); }
+html[data-contrast="more"][data-style] .ach-ghead::before { background: linear-gradient(90deg, var(--panel) 0 62%, transparent 92%); }
+html[data-contrast="more"][data-style] .cw-info { background: #000; }
+html[data-contrast="more"][data-style] .cw-mark, html[data-contrast="more"][data-style] .gl-over .wl-deal { background: #000; }
+html[data-contrast="more"][data-style="midnight"] .mh-card { box-shadow: 0 0 0 2px var(--line2); }
+html[data-contrast="more"][data-style="midnight"] .mh-card::before { background: linear-gradient(90deg, var(--mh-base) 0 70%, transparent 90%); }
+html[data-contrast="more"][data-style="midnight"] .mh-card .btn:not(.primary) { border-color: #fff; }
+html[data-contrast="more"][data-style="midnight"] .mh-bar { background-image: radial-gradient(circle, rgb(255 255 255 / .6) 1.15px, transparent 1.6px); }
+html:root[data-contrast="more"][data-style="lamplight"] .ll-hero .ll-scrim { background: linear-gradient(90deg, var(--room) 0 calc(var(--o) + 640px), transparent calc(var(--o) + 880px)); }
+html[data-contrast="more"][data-style="lamplight"] .ll-synced { background: var(--room); }
+html[data-contrast="more"][data-style="handheld"] .hh-now:not(.hh-empty)::after { background: linear-gradient(to top, var(--shade) 0 66%, transparent 92%), linear-gradient(to right, var(--shade) 0 72%, transparent 90%); }
+
+@media (max-width: 720px) {
+  html[data-contrast="more"][data-style] .ach-ghead::before { background: var(--panel); }
+}
+@media (max-width: 760px) {
+  html:root[data-contrast="more"][data-style="lamplight"] .ll-hero .ll-scrim { background: linear-gradient(180deg, transparent 0 40px, var(--room) 108px); }
+  html[data-contrast="more"][data-style="lamplight"] .home.ll > .page-head .btn { background: var(--room); }
+}
+@container main (max-width: 640px) {
+  html[data-contrast="more"][data-style="midnight"] .mh-card::before { background: linear-gradient(180deg, transparent 0 100px, var(--mh-base) 160px); }
+}

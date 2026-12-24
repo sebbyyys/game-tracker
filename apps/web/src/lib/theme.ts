@@ -1,8 +1,9 @@
 import { useSyncExternalStore } from "react";
 import { parseHex } from "./accent.ts";
+import { highBoth, highVars } from "./highContrast.ts";
 import { LOOK_VAR_NAMES, buildLook, colourKey, normalizeLook, type LookPrefs, type LookStored } from "./lookColours.ts";
-import { DEFAULT_STYLE, isStyle, lookOf, type Style } from "./looks.ts";
-import { readRoom, writeRoom, type RoomHue } from "./room.ts";
+import { DEFAULT_STYLE, LOOKS, isStyle, lookOf, type Style } from "./looks.ts";
+import { ROOM_KEY, readRoom, writeRoom, type RoomHue } from "./room.ts";
 
 export type Theme = "dark" | "light";
 export { DEFAULT_STYLE, type Style };
@@ -53,6 +54,53 @@ export function useTheme(): Theme {
   }, read);
 }
 
+/**
+ * High contrast: your choice, else (Automatic) the device's own setting, as `data-contrast="more"` on <html>.
+ * public/boot.js does the same before the app loads.
+ */
+export type Contrast = "auto" | "standard" | "high";
+const CONTRAST_KEY = "gt-contrast";
+const deviceMore = typeof matchMedia === "function" ? matchMedia("(prefers-contrast: more)") : null;
+function storedContrast(): Contrast {
+  try {
+    const c = localStorage.getItem(CONTRAST_KEY);
+    return c === "standard" || c === "high" ? c : "auto";
+  } catch {
+    return "auto";
+  }
+}
+let contrast = storedContrast();
+function applyContrast() {
+  const root = document.documentElement;
+  if (contrast === "high" || (contrast === "auto" && deviceMore?.matches)) root.dataset.contrast = "more";
+  else delete root.dataset.contrast;
+  paint();
+}
+
+export function setContrast(c: Contrast) {
+  contrast = c;
+  try {
+    if (c === "auto") localStorage.removeItem(CONTRAST_KEY);
+    else localStorage.setItem(CONTRAST_KEY, c);
+  } catch {}
+  applyContrast();
+  listeners.forEach((l) => l());
+}
+
+export function useContrast(): Contrast {
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+    () => contrast,
+  );
+}
+deviceMore?.addEventListener("change", () => {
+  applyContrast();
+  listeners.forEach((l) => l());
+});
+
 /** Sidebar collapsed to the icon rail (persisted). */
 const railListeners = new Set<() => void>();
 const readRail = () => document.documentElement.classList.contains("rail");
@@ -101,7 +149,7 @@ export function readLookPrefs(look: Style): LookPrefs {
   const raw = readRaw(look);
   const hit = snaps.get(look);
   if (hit && hit.raw === raw) return hit.prefs;
-  const { v: _v, ...p } = parseStored(raw) ?? {};
+  const { v: _v, vh: _vh, ...p } = parseStored(raw) ?? {};
   const prefs = normalizeLook(look, p);
   snaps.set(look, { raw, prefs });
   return prefs;
@@ -117,14 +165,19 @@ export function paint() {
     const prefs = readLookPrefs(look);
     if (look === "lamplight") root.dataset.glow = prefs.glow ?? "full";
     const follows = look === "lamplight" && prefs.mode !== "own";
-    const vars = (follows ? readRoom()?.v[read()] : buildLook(look, prefs)?.v?.[read()]) ?? {};
+    const own = (follows ? readRoom()?.v[read()] : buildLook(look, prefs)?.v?.[read()]) ?? {};
+    const vars = root.dataset.contrast === "more" ? highVars(look, own, read()) : own;
     for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v);
   }
   paintMeta();
 }
 
+/** What is kept for a look: its variables, and the same pushed to high contrast. */
+const withHigh = (look: Style, s: LookStored): LookStored => (s.v ? { ...s, vh: highBoth(look, s.v) } : s);
+
 export function setLookPrefs(look: Style, p: LookPrefs) {
-  const stored = buildLook(look, p);
+  const built = buildLook(look, p);
+  const stored = built && withHigh(look, built);
   try {
     if (stored) localStorage.setItem(colourKey(look), JSON.stringify(stored));
     else localStorage.removeItem(colourKey(look));
@@ -143,13 +196,24 @@ export function setRoom(hue: RoomHue) {
   paint();
 }
 
+/** Colours stored before there was high contrast get their high variables, so boot.js has them next time. */
+function backfillHigh() {
+  for (const { id } of LOOKS) {
+    const s = id === "classic" ? null : parseStored(readRaw(id));
+    if (s?.v && !s.vh) localStorage.setItem(colourKey(id), JSON.stringify(withHigh(id, s)));
+  }
+  const room = readRoom();
+  if (room && !room.vh) localStorage.setItem(ROOM_KEY, JSON.stringify({ ...room, vh: highBoth("lamplight", room.v) }));
+}
+
 /** On load: `?accent=hex` sets Midnight's accent (like ?style), and variables missing from storage are rebuilt. */
 function initColours() {
   try {
+    backfillHigh();
     const q = new URLSearchParams(location.search).get("accent");
     const hex = q ? parseHex(q) : null;
+    applyContrast();
     if (hex) setLookPrefs("midnight", { ...readLookPrefs("midnight"), accent: hex });
-    else paint();
   } catch {}
 }
 initColours();

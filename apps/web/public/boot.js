@@ -14,6 +14,10 @@
     var s = known(qs) ? qs : localStorage.getItem("gt-style");
     if (!known(s)) s = DEFAULT_STYLE;
     d.dataset.style = s;
+    // High contrast: the stored choice, else (Automatic) the device's own setting. Keep in step with src/lib/theme.ts.
+    var c = localStorage.getItem("gt-contrast");
+    var high = c === "high" || (c !== "standard" && matchMedia("(prefers-contrast: more)").matches);
+    if (high) d.dataset.contrast = "more";
     var m = document.querySelector('meta[name="theme-color"]');
     var chrome = LOOKS[s][t === "light" ? 1 : 0];
     if (m) m.setAttribute("content", chrome);
@@ -25,7 +29,8 @@
         // Following the game: paint the last game's room.
         if (!a || a.mode !== "own") a = JSON.parse(localStorage.getItem("gt-room") || "null");
       }
-      var vs = a && a.v && a.v[t];
+      var vs = a && (high ? a.vh : a.v);
+      vs = vs && vs[t];
       if (vs) {
         for (var k in vs) d.style.setProperty(k, vs[k]);
         if (m) m.setAttribute("content", vs["--room"] || vs["--shell"] || chrome);
