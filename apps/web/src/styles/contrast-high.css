@@ -117,6 +117,7 @@ html[data-contrast="more"][data-style] .stars svg.off { fill: none; stroke: var(
 /* No washes or glows behind text. */
 html[data-contrast="more"][data-style="lamplight"] body::before { background: none; }
 html:root[data-contrast="more"][data-style] [data-tint][data-tint] { background-image: none; box-shadow: none; }
+html[data-contrast="more"][data-style="handheld"] .hh-spine.none { background: #2c4044; }
 html[data-contrast="more"][data-style] .hero:not(.gart) { background: var(--np); border-color: var(--line2); box-shadow: none; }
 /* Calendar days: paler steps, so the hours written on them stay at 7:1. Full days keep their own light or dark ink. */
 html[data-contrast="more"][data-style][data-theme="light"] :is(.cal-page, .gc) { --cal-l1: color-mix(in srgb, var(--cal-hue) 12%, var(--panel)); --cal-l2: color-mix(in srgb, var(--cal-hue) 24%, var(--panel)); --cal-l3: color-mix(in srgb, var(--cal-hue) 38%, var(--panel)); }
