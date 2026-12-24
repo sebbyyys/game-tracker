@@ -4,7 +4,7 @@
  * are left out of both). Accounts are left out of the copy inside the ZIP: a restore never reads them. Sign-ins, keys,
  * tokens and notification addresses aren't part of a backup at all.
  */
-import { buildRuns, formatDuration, SOURCE_LABEL, todayIn, type Completion, type PlaySource, type Playthrough, type Run } from "@gt/core";
+import { buildRuns, formatDuration, isWishlist, SOURCE_LABEL, todayIn, type Completion, type Game, type PlaySource, type Playthrough, type Run } from "@gt/core";
 import type { PgTable } from "drizzle-orm/pg-core";
 import { toCsv } from "../activity.ts";
 import type { Db } from "../db/client.ts";
@@ -173,8 +173,8 @@ function csvFiles(backup: BackupFile, timeZone: string): ZipEntry[] {
     ["Notes", (a) => a.notes],
   ];
 
-  // The same games as the Wishlist page: in the backlog and not owned.
-  const wishlist = games.filter((g) => g.status === "backlog" && !g.owned);
+  // The same games as the Wishlist page.
+  const wishlist = games.filter((g) => isWishlist(g as unknown as Game));
   const price = new Map(prices.map((p) => [p.gameId, p]));
   const wishColumns: Column<Row<typeof schema.games>>[] = [
     ["Game ID", (g) => g.id],
