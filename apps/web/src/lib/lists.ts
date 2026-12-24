@@ -1,4 +1,4 @@
-import type { GameListDetail } from "@gt/core";
+import type { GameList, GameListDetail } from "@gt/core";
 import { api, type Mutation } from "./api.ts";
 
 type Changed = Promise<Mutation<GameListDetail>>;
@@ -11,6 +11,8 @@ export const listApi = {
   add: (id: number, gameIds: number[]): Changed => api(`/api/lists/${id}/games`, { method: "POST", json: { gameIds } }),
   take: (id: number, gameId: number): Changed => api(`/api/lists/${id}/games/${gameId}`, { method: "DELETE" }),
   order: (id: number, gameIds: number[]): Changed => api(`/api/lists/${id}/order`, { method: "PUT", json: { gameIds } }),
+  /** The order of the lists themselves; `ids` is every list. */
+  orderAll: (ids: number[]): Promise<Mutation<GameList[]>> => api("/api/lists/order", { method: "PUT", json: { ids } }),
 };
 
 /** What a saved best-of list is called: "Best of 2026", "Best RPG games of 2026". */
