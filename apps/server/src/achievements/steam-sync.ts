@@ -302,11 +302,14 @@ export class AchievementSync {
     this.running = true;
     try {
       const cutoff = new Date(this.now().getTime() - (this.opts.minAgeMs ?? SYNC_INTERVAL_MS));
+      const others = only.played || only.pendingOnly ? [] : await this.othersDue(!!only.asked);
       const due = only.played
         ? await this.oldestFirst(inArray(games.id, only.played))
         : only.pendingOnly
           ? await this.oldestFirst(pendingWhere(), PENDING_BATCH)
-          : [...(await this.oldestFirst(trackedWhere())), ...(await this.othersDue(!!only.asked))];
+          : [...(await this.oldestFirst(trackedWhere())), ...others];
+      // On the button, `others` are the ones played since their last read: read them however recent that read was.
+      const askedFor = new Set(only.asked ? others.map((g) => g.id) : []);
       // Games whose Steam-matched achievements have no icon yet get re-read (at most hourly) so older rows backfill.
       const iconCutoff = new Date(this.now().getTime() - ICON_RETRY_MS);
       const lacking = new Set(
@@ -319,7 +322,7 @@ export class AchievementSync {
       );
       const steamId = await this.steamIdOf();
       for (const g of due) {
-        const now = !!only.played || (only.asked && g.status === "playing");
+        const now = !!only.played || askedFor.has(g.id) || (only.asked && g.status === "playing");
         if (!now && g.at && g.at > (lacking.has(g.id) ? iconCutoff : cutoff)) continue;
         try {
           const list = await this.api.fullList(steamId, g.appId!, this.cfg.timeZone);

@@ -138,10 +138,10 @@ describe("the 6-hourly run and other automatic games", () => {
     const t = await setup();
     await t.game(1, { read: DAY, playedAt: t.ago(HOUR) });
     await t.game(2, { read: 60 * DAY });
-    await t.game(3, { read: HOUR, playedAt: t.ago(MIN) }); // read under 6 hours ago
+    await t.game(3, { read: HOUR, playedAt: t.ago(MIN) }); // played since, so how recent the read was doesn't matter
     const res = await t.api("/api/achievements/sync", { method: "POST" });
-    expect(await res.json()).toMatchObject({ games: 1, stoppedBecause: null });
-    expect(t.asked()).toEqual([1]);
+    expect(await res.json()).toMatchObject({ games: 2, stoppedBecause: null });
+    expect(t.asked()).toEqual([1, 3]);
     // The count in the sync line is still the tracked games only.
     expect(await t.sync.status()).toMatchObject({ tracked: 0 });
   });
