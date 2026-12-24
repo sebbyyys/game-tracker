@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 /**
  * One-off, run by hand (not in CI): downloads Steam cover images for the demo's games so the demo can ship them
- * as static files. Reads apps/demo/seed/demo-seed.json, writes apps/demo/public/covers/<slug>/<kind>.jpg and
- * apps/demo/public/covers/manifest.json ({ title: { appId, slug, kinds } }). Games already in the manifest with their
- * files on disk are kept as they are (pass --force to download everything again); games no longer in the seed are removed.
+ * as static files. Reads apps/demo/seed/demo-seed.json and catalogue.json, writes apps/demo/public/covers/<slug>/<kind>.jpg
+ * and apps/demo/public/covers/manifest.json ({ title: { appId, slug, kinds } }). Games already in the manifest with their
+ * files on disk are kept as they are (pass --force to download everything again); games no longer in either file are removed.
+ * The seed's games come first in the manifest (a demo game's artVersion is its position there, so theirs must not move);
+ * the catalogue's games, which only need a header, follow.
  *
  *   node apps/demo/scripts/fetch-covers.mjs [--force]
  *
@@ -18,6 +20,7 @@ import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const SEED = resolve(here, "../seed/demo-seed.json");
+const CATALOGUE = resolve(here, "../seed/catalogue.json");
 const OUT = resolve(here, "../public/covers");
 const UA = "GameTracker/1.0 (self-hosted game tracker)";
 const DELAY_MS = 400;
@@ -99,16 +102,22 @@ const MANIFEST = resolve(OUT, "manifest.json");
 const before = !force && existsSync(MANIFEST) ? JSON.parse(readFileSync(MANIFEST, "utf8")) : {};
 mkdirSync(OUT, { recursive: true });
 
+const listed = JSON.parse(readFileSync(CATALOGUE, "utf8")).games.filter((g) => g.appId);
+const wanted = [
+  ...titles.map((title) => ({ title, fixed: title in OVERRIDES ? OVERRIDES[title] : undefined, pictures: ["header", "hero"] })),
+  ...listed.map((g) => ({ title: g.title, fixed: g.appId, pictures: ["header"] })),
+];
+
 const manifest = {};
-for (const title of titles) {
+for (const { title, fixed, pictures } of wanted) {
   const old = before[title];
-  if (old && (!(title in OVERRIDES) || OVERRIDES[title] === old.appId) && old.kinds.every((k) => existsSync(resolve(OUT, old.slug, `${k}.jpg`)))) {
+  if (old && (fixed === undefined || fixed === old.appId) && old.kinds.every((k) => existsSync(resolve(OUT, old.slug, `${k}.jpg`)))) {
     manifest[title] = old;
     continue;
   }
   let appId;
   let matched;
-  if (title in OVERRIDES) appId = OVERRIDES[title];
+  if (fixed !== undefined) appId = fixed;
   else {
     const hit = await findApp(title);
     appId = hit?.id ?? null;
@@ -123,7 +132,7 @@ for (const title of titles) {
   console.log(`${title}  ->  ${appId}  ${matched ?? `(override: ${item?.name ?? "unknown to the store"})`}`);
   const slug = slugOf(title);
   const kinds = [];
-  for (const kind of ["header", "hero"]) {
+  for (const kind of pictures) {
     let bytes = await image(appId, kind, item);
     if (!bytes) continue;
     if (kind === "hero") bytes = shrink(bytes, 960);
@@ -138,6 +147,6 @@ const slugs = new Set(Object.values(manifest).map((e) => e.slug));
 for (const d of readdirSync(OUT, { withFileTypes: true })) if (d.isDirectory() && !slugs.has(d.name)) rmSync(resolve(OUT, d.name), { recursive: true });
 writeFileSync(MANIFEST, `${JSON.stringify(manifest, null, 2)}\n`);
 const total = Object.values(manifest).flatMap((e) => e.kinds.map((k) => statSync(resolve(OUT, e.slug, `${k}.jpg`)).size)).reduce((a, b) => a + b, 0);
-const missing = titles.filter((t) => !manifest[t]);
-console.log(`\n${Object.keys(manifest).length}/${titles.length} games with covers, ${(total / 1e6).toFixed(2)} MB`);
+const missing = wanted.map((w) => w.title).filter((t) => !manifest[t]);
+console.log(`\n${Object.keys(manifest).length}/${wanted.length} games with covers, ${(total / 1e6).toFixed(2)} MB`);
 if (missing.length) console.log(`Without covers: ${missing.join(", ")}`);

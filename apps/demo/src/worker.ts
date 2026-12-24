@@ -8,10 +8,11 @@ import type { Db } from "../../server/src/db/client.ts";
 import * as schema from "../../server/src/db/schema.ts";
 import { ensureUsers } from "../../server/src/auth/users.ts";
 import { loadEnv } from "../../server/src/env.ts";
+import { knownGames, mountLookups, type SeedFile } from "./lookup.ts";
 import { runMigrations } from "./migrate.ts";
 import { demoNews } from "./news.ts";
 import { NOT_IN_DEMO, type FromWorker, type Restart, type ToWorker } from "./protocol.ts";
-import { DEMO_SEED_VERSION, seedDemoIfEmpty } from "./seed.ts";
+import { DEMO_SEED_VERSION, seedAsOf, seedDemoIfEmpty } from "./seed.ts";
 
 /**
  * The real Game Tracker server, in a worker: Hono routes over PGlite (Postgres compiled to WebAssembly), stored in
@@ -40,12 +41,14 @@ const NOT_AVAILABLE: [method: RegExp, path: RegExp][] = [
   [/^POST$/, /^\/api\/games\/\d+\/price\/refresh$/],
   [/^GET$/, /^\/api\/wishlist\/search$/],
   [/^GET$/, /^\/api\/igdb\/cover\//],
-  [/^(GET|POST)$/, /^\/api\/gameinfo\//],
+  // Search and Steam links are answered from the bundled list (lookup.ts).
+  [/^(GET|POST)$/, /^\/api\/gameinfo\/(?!search$|from-link$)/],
   [/^(POST|PUT|PATCH|DELETE)$/, /^\/api\/enrich(\/|$)/],
-  [/^(POST|PUT|PATCH|DELETE)$/, /^\/api\/games\/\d+\/(enrich|art\/.+)$/],
+  [/^(POST|PUT|PATCH|DELETE)$/, /^\/api\/games\/\d+\/art\/.+$/],
   [/^POST$/, /^\/api\/notifications\/test$/],
   [/^GET$/, /^\/api\/import\/template(\.xlsx|\/)/],
-  [/^.*$/, /^\/api\/(backup|backups|restore)(\/|$)/],
+  // Downloading a backup works (GET /api/backup); copies kept on a disk, their checks and restoring do not.
+  [/^.*$/, /^\/api\/(backup\/|(backups|restore)(\/|$))/],
   [/^POST$/, /^\/api\/import\/sheet$/],
   [/^POST$/, /^\/api\/data\/reset$/],
   // The demo has no sign-in and no disk: the profile can change the names, but not the password or the picture.
@@ -160,6 +163,9 @@ async function start() {
     else await setDemoMeta(client, "seed_day", day);
     return c.json({ ok: true });
   });
+  // Game search, and details for a listed game however it was added.
+  const day = (await client.query<{ value: string }>(`select value from demo_meta where key = 'seed_day'`)).rows[0]?.value ?? todayIn(tz);
+  mountLookups(app, db, knownGames((await seedAsOf(day)) as SeedFile));
   // Made-up Steam news for a couple of games; this answers before the server's own route (which is off here).
   app.get("/api/games/:id/news", async (c) => c.json({ items: await demoNews(db, Number(c.req.param("id")), todayIn(tz)) }));
   app.route("/", api as unknown as Hono);

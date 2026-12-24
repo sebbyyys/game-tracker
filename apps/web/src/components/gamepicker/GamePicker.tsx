@@ -2,6 +2,7 @@ import { RefreshCw, Search, SearchX, ServerOff } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { EmptyState, Icon, Skel } from "../ui.tsx";
 import { CandidateOption } from "./CandidateCard.tsx";
+import { pickerHint } from "./hint.ts";
 import { MIN_QUERY, useGameSearch } from "./queries.ts";
 import type { Candidate } from "./types.ts";
 import "../../styles/gamepicker.css";
@@ -32,6 +33,8 @@ export function GamePicker({
   const [act, setAct] = useState(0);
   const s = useGameSearch(q);
   const listRef = useRef<HTMLUListElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const hint = pickerHint();
   const results = useMemo(() => (s.ready ? (s.query.data?.results ?? []) : []), [s.ready, s.query.data]);
   const source = s.query.data?.source;
   const active = results.length === 0 ? -1 : Math.min(act, results.length - 1);
@@ -73,7 +76,29 @@ export function GamePicker({
 
   let body;
   if (s.short) {
-    body = <p className="gp-hint">Type at least {MIN_QUERY} letters. Results show the cover, details and how long the game takes.</p>;
+    body = (
+      <>
+        <p className="gp-hint">Type at least {MIN_QUERY} letters. Results show the cover, details and how long the game takes.</p>
+        {hint && !q.trim() ? (
+          <div className="gp-tries" role="group" aria-label="Titles to try">
+            <span aria-hidden="true">Try</span>
+            {hint.tries.map((t) => (
+              <button
+                key={t}
+                type="button"
+                className="btn sm"
+                onClick={() => {
+                  setQ(t);
+                  inputRef.current?.focus(); // the button goes away: the arrow keys and Enter work from the box
+                }}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+        ) : null}
+      </>
+    );
   } else if (s.loading) {
     body = (
       <div className="gp-list" aria-busy="true" aria-label="Searching">
@@ -142,6 +167,7 @@ export function GamePicker({
       <div className="gp-search">
         <Icon icon={Search} size={15} />
         <input
+          ref={inputRef}
           className="inp"
           type="search"
           role="combobox"
@@ -160,7 +186,7 @@ export function GamePicker({
           onKeyDown={(e) => (results.length ? key(e) : enterGuard(e))}
         />
       </div>
-      <p className="gp-note gp-how" id={`${uid}-how`}>Search by name, or paste a link from Steam, IGDB, GOG, Epic, Loaded or Wikipedia.</p>
+      <p className="gp-note gp-how" id={`${uid}-how`}>{hint?.how ?? "Search by name, or paste a link from Steam, IGDB, GOG, Epic, Loaded or Wikipedia."}</p>
       <div className="gp-out" aria-live="polite">
         {body}
       </div>

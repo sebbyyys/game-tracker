@@ -1,5 +1,5 @@
 import { useCallback, useState, type CSSProperties } from "react";
-import { initials, titleHue } from "../../lib/art.ts";
+import { initials, steamPicUrl, titleHue } from "../../lib/art.ts";
 import { BASE } from "../../lib/api.ts";
 import { hueVars } from "../../lib/nav.ts";
 
@@ -12,9 +12,9 @@ type Pic = { src: string; kind: "cover" | "header" };
 export function coverSources(c: { coverImageId: string | null; steamAppId: number | null; wikiPageId?: number | null }): Pic[] {
   const out: Pic[] = [];
   if (c.coverImageId) out.push({ src: `${BASE}/api/igdb/cover/${encodeURIComponent(c.coverImageId)}`, kind: "cover" });
-  if (c.steamAppId) {
-    out.push({ src: `${BASE}/api/gameinfo/steam-cover/${c.steamAppId}`, kind: "cover" });
-    out.push({ src: `${BASE}/api/gameinfo/steam-header/${c.steamAppId}`, kind: "header" });
+  for (const kind of c.steamAppId ? (["cover", "header"] as const) : []) {
+    const src = steamPicUrl(c.steamAppId!, kind);
+    if (src) out.push({ src, kind });
   }
   if (c.wikiPageId) out.push({ src: `${BASE}/api/gameinfo/wiki-cover/${c.wikiPageId}`, kind: "cover" });
   return out;

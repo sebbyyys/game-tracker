@@ -470,5 +470,299 @@
       "header",
       "hero"
     ]
+  },
+  "A Short Hike": {
+    "appId": 1055540,
+    "slug": "a-short-hike",
+    "kinds": [
+      "header"
+    ]
+  },
+  "Unpacking": {
+    "appId": 1135690,
+    "slug": "unpacking",
+    "kinds": [
+      "header"
+    ]
+  },
+  "Spiritfarer": {
+    "appId": 972660,
+    "slug": "spiritfarer",
+    "kinds": [
+      "header"
+    ]
+  },
+  "Dorfromantik": {
+    "appId": 1455840,
+    "slug": "dorfromantik",
+    "kinds": [
+      "header"
+    ]
+  },
+  "Coffee Talk": {
+    "appId": 914800,
+    "slug": "coffee-talk",
+    "kinds": [
+      "header"
+    ]
+  },
+  "Slime Rancher": {
+    "appId": 433340,
+    "slug": "slime-rancher",
+    "kinds": [
+      "header"
+    ]
+  },
+  "Undertale": {
+    "appId": 391540,
+    "slug": "undertale",
+    "kinds": [
+      "header"
+    ]
+  },
+  "Vampire Survivors": {
+    "appId": 1794680,
+    "slug": "vampire-survivors",
+    "kinds": [
+      "header"
+    ]
+  },
+  "GRIS": {
+    "appId": 683320,
+    "slug": "gris",
+    "kinds": [
+      "header"
+    ]
+  },
+  "Katana ZERO": {
+    "appId": 460950,
+    "slug": "katana-zero",
+    "kinds": [
+      "header"
+    ]
+  },
+  "Sea of Stars": {
+    "appId": 1244090,
+    "slug": "sea-of-stars",
+    "kinds": [
+      "header"
+    ]
+  },
+  "Cult of the Lamb": {
+    "appId": 1313140,
+    "slug": "cult-of-the-lamb",
+    "kinds": [
+      "header"
+    ]
+  },
+  "Divinity: Original Sin 2": {
+    "appId": 435150,
+    "slug": "divinity-original-sin-2",
+    "kinds": [
+      "header"
+    ]
+  },
+  "Mass Effect Legendary Edition": {
+    "appId": 1328670,
+    "slug": "mass-effect-legendary-edition",
+    "kinds": [
+      "header"
+    ]
+  },
+  "The Elder Scrolls V: Skyrim Special Edition": {
+    "appId": 489830,
+    "slug": "the-elder-scrolls-v-skyrim-special-edition",
+    "kinds": [
+      "header"
+    ]
+  },
+  "Fallout: New Vegas": {
+    "appId": 22380,
+    "slug": "fallout-new-vegas",
+    "kinds": [
+      "header"
+    ]
+  },
+  "NieR:Automata": {
+    "appId": 524220,
+    "slug": "nier-automata",
+    "kinds": [
+      "header"
+    ]
+  },
+  "Half-Life 2": {
+    "appId": 220,
+    "slug": "half-life-2",
+    "kinds": [
+      "header"
+    ]
+  },
+  "BioShock Infinite": {
+    "appId": 8870,
+    "slug": "bioshock-infinite",
+    "kinds": [
+      "header"
+    ]
+  },
+  "DOOM (2016)": {
+    "appId": 379720,
+    "slug": "doom-2016",
+    "kinds": [
+      "header"
+    ]
+  },
+  "Into the Breach": {
+    "appId": 590380,
+    "slug": "into-the-breach",
+    "kinds": [
+      "header"
+    ]
+  },
+  "Sid Meier's Civilization VI": {
+    "appId": 289070,
+    "slug": "sid-meier-s-civilization-vi",
+    "kinds": [
+      "header"
+    ]
+  },
+  "XCOM 2": {
+    "appId": 268500,
+    "slug": "xcom-2",
+    "kinds": [
+      "header"
+    ]
+  },
+  "Frostpunk": {
+    "appId": 323190,
+    "slug": "frostpunk",
+    "kinds": [
+      "header"
+    ]
+  },
+  "RimWorld": {
+    "appId": 294100,
+    "slug": "rimworld",
+    "kinds": [
+      "header"
+    ]
+  },
+  "Factorio": {
+    "appId": 427520,
+    "slug": "factorio",
+    "kinds": [
+      "header"
+    ]
+  },
+  "Left 4 Dead 2": {
+    "appId": 550,
+    "slug": "left-4-dead-2",
+    "kinds": [
+      "header"
+    ]
+  },
+  "Deep Rock Galactic": {
+    "appId": 548430,
+    "slug": "deep-rock-galactic",
+    "kinds": [
+      "header"
+    ]
+  },
+  "HELLDIVERS 2": {
+    "appId": 553850,
+    "slug": "helldivers-2",
+    "kinds": [
+      "header"
+    ]
+  },
+  "Overcooked! 2": {
+    "appId": 728880,
+    "slug": "overcooked-2",
+    "kinds": [
+      "header"
+    ]
+  },
+  "Valheim": {
+    "appId": 892970,
+    "slug": "valheim",
+    "kinds": [
+      "header"
+    ]
+  },
+  "Terraria": {
+    "appId": 105600,
+    "slug": "terraria",
+    "kinds": [
+      "header"
+    ]
+  },
+  "Lethal Company": {
+    "appId": 1966720,
+    "slug": "lethal-company",
+    "kinds": [
+      "header"
+    ]
+  },
+  "Warframe": {
+    "appId": 230410,
+    "slug": "warframe",
+    "kinds": [
+      "header"
+    ]
+  },
+  "Dota 2": {
+    "appId": 570,
+    "slug": "dota-2",
+    "kinds": [
+      "header"
+    ]
+  },
+  "No Man's Sky": {
+    "appId": 275850,
+    "slug": "no-man-s-sky",
+    "kinds": [
+      "header"
+    ]
+  },
+  "Ori and the Will of the Wisps": {
+    "appId": 1057090,
+    "slug": "ori-and-the-will-of-the-wisps",
+    "kinds": [
+      "header"
+    ]
+  },
+  "Elden Ring: Shadow of the Erdtree": {
+    "appId": 2778580,
+    "slug": "elden-ring-shadow-of-the-erdtree",
+    "kinds": [
+      "header"
+    ]
+  },
+  "Cyberpunk 2077: Phantom Liberty": {
+    "appId": 2138330,
+    "slug": "cyberpunk-2077-phantom-liberty",
+    "kinds": [
+      "header"
+    ]
+  },
+  "The Witcher 3: Wild Hunt - Blood and Wine": {
+    "appId": 378648,
+    "slug": "the-witcher-3-wild-hunt-blood-and-wine",
+    "kinds": [
+      "header"
+    ]
+  },
+  "Light No Fire": {
+    "appId": 2719590,
+    "slug": "light-no-fire",
+    "kinds": [
+      "header"
+    ]
+  },
+  "Clockwork Revolution": {
+    "appId": 2439280,
+    "slug": "clockwork-revolution",
+    "kinds": [
+      "header"
+    ]
   }
 }

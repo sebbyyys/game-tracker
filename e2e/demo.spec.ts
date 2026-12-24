@@ -343,3 +343,124 @@ test("after dismissing the notice, a Demo pill brings it back with Reset demo", 
   await expect(page.getByRole("button", { name: "Reset demo" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Show demo notice" })).toHaveCount(0);
 });
+
+// --- adding a game: the demo knows a short bundled list (apps/demo/src/lookup.ts) ------------------------------
+
+type Added = { id: number; title: string; developers: string[] | null; genres: string[] | null; releaseDate: string | null; hltbMainMin: number | null; artVersion: number };
+const gamesNamed = async (page: Page, title: string) => (await api<Added[]>(page, "/api/games")).body.filter((g) => g.title === title);
+const addDialog = async (page: Page) => {
+  await page.goto("backlog?add=1");
+  await ready(page);
+  return page.getByRole("dialog", { name: "Add game" });
+};
+/** The picture in `inside` for a listed game has loaded from the site's own files. */
+const headerShown = (inside: ReturnType<Page["locator"]>, slug: string) =>
+  expect.poll(() => inside.locator(`img[src$="covers/${slug}/header.jpg"]`).first().evaluate((i) => (i as HTMLImageElement).naturalWidth).catch(() => 0), { message: slug }).toBeGreaterThan(0);
+
+test("adding a listed game fills in its cover, developer, genres and length; undo takes it away", async ({ page, context }) => {
+  const seen = watch(page, context);
+  const dlg = await addDialog(page);
+  await expect(dlg.getByText(/This demo knows \d+ well-known games; the real app looks up any game\./)).toBeVisible();
+  await expect(dlg.getByRole("group", { name: "Titles to try" }).getByRole("button")).toHaveCount(3);
+
+  // All by keyboard: type, Enter on the first result, Enter on Add.
+  const box = dlg.getByRole("combobox", { name: "Search for a game" });
+  await expect(box).toBeFocused();
+  await box.fill("half life");
+  const first = dlg.getByRole("option").first();
+  await expect(first).toContainText("Half-Life 2");
+  await expect(first).toContainText("Main story");
+  await headerShown(first, "half-life-2");
+  await box.press("Enter");
+  await expect(dlg.getByLabel("Title")).toHaveValue("Half-Life 2");
+  await expect(dlg.getByLabel("Genre")).not.toHaveValue("");
+  await expect(dlg.getByLabel("HLTB main story")).toHaveValue("13h 00m");
+  await dlg.getByRole("button", { name: "Add game" }).press("Enter");
+
+  const toast = page.locator(".toast", { hasText: "Half-Life 2 added" });
+  await expect(toast).toBeVisible();
+  const [game] = await gamesNamed(page, "Half-Life 2");
+  expect(game).toMatchObject({ developers: ["Valve"], hltbMainMin: 780, releaseDate: "2004-11-16" });
+  expect(game!.genres!.length).toBeGreaterThan(0);
+  await toast.getByRole("button", { name: "Undo" }).click();
+  await expect.poll(async () => (await gamesNamed(page, "Half-Life 2")).length).toBe(0);
+
+  // Again, this time looking at the game itself.
+  const again = await addDialog(page);
+  await again.getByRole("combobox").fill("half-life");
+  await again.getByRole("option").first().click();
+  await again.getByRole("button", { name: "Add game" }).click();
+  await expect(page.locator(".toast", { hasText: "Half-Life 2 added" }).last()).toBeVisible();
+  const [added] = await gamesNamed(page, "Half-Life 2");
+  await page.goto(`backlog?game=${added!.id}`);
+  await ready(page);
+  const drawer = page.getByRole("dialog").first();
+  await headerShown(page.locator("body"), "half-life-2");
+  await expect(drawer.getByText("Genre: Action", { exact: true })).toBeVisible();
+  await expect(drawer.getByText("Release date")).toBeVisible();
+  await expect(drawer.getByRole("heading", { name: "More from Valve" })).toBeVisible(); // the developer, shared with Portal 2
+  await expect(drawer.getByText("13h 00m").first()).toBeVisible();
+
+  expect(seen.errors).toEqual([]);
+  expect(seen.external).toEqual([]);
+});
+
+test("a pasted Steam link finds a listed game, and says when it can't", async ({ page, context }) => {
+  const seen = watch(page, context);
+  const dlg = await addDialog(page);
+  const box = dlg.getByRole("combobox");
+  await box.fill("https://store.steampowered.com/app/391540/Undertale/");
+  await expect(dlg.getByRole("option")).toHaveCount(1);
+  await expect(dlg.getByRole("option")).toContainText("Undertale");
+  await box.fill("https://store.steampowered.com/app/999999999/");
+  await expect(dlg.getByText(/The demo only reads Steam links to the \d+ games it knows/)).toBeVisible();
+  expect(seen.errors).toEqual([]);
+  expect(seen.external).toEqual([]);
+});
+
+test("a game the demo doesn't know is added by hand, as typed", async ({ page, context }) => {
+  const seen = watch(page, context);
+  const dlg = await addDialog(page);
+  await dlg.getByRole("combobox").fill("Zyzzy Quest");
+  await expect(dlg.getByText('No matches for "Zyzzy Quest"')).toBeVisible();
+  await expect(dlg.getByText(/This demo knows \d+ well-known games/)).toBeVisible();
+  await dlg.locator(".gp-out").getByRole("button", { name: "Enter details by hand" }).click();
+  await dlg.getByLabel("Title").fill("Zyzzy Quest");
+  await dlg.getByRole("button", { name: "Add game" }).click();
+  await expect(page.locator(".toast", { hasText: "Zyzzy Quest added" })).toBeVisible();
+  expect(await gamesNamed(page, "Zyzzy Quest")).toMatchObject([{ developers: null, releaseDate: null, artVersion: 0 }]);
+  expect(seen.errors).toEqual([]);
+  expect(seen.external).toEqual([]);
+});
+
+test("on a phone the titles to try fit, and picking one adds a filled-in game", async ({ page, context }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  const seen = watch(page, context);
+  await page.goto("backlog?add=1");
+  const dlg = page.getByRole("dialog", { name: "Add game" });
+  await expect(dlg).toBeVisible({ timeout: 60_000 });
+  const tries = dlg.getByRole("group", { name: "Titles to try" });
+  for (const b of await tries.getByRole("button").all()) await expect(b).toBeInViewport({ ratio: 1 });
+  await tries.getByRole("button", { name: "A Short Hike" }).click();
+  await headerShown(dlg.getByRole("option").first(), "a-short-hike");
+  await dlg.getByRole("option").first().click();
+  await dlg.getByRole("button", { name: "Add game" }).click();
+  await expect(page.locator(".toast", { hasText: "A Short Hike added" })).toBeVisible();
+  expect(await gamesNamed(page, "A Short Hike")).toMatchObject([{ developers: expect.any(Array), hltbMainMin: 90 }]);
+  expect(seen.errors).toEqual([]);
+  expect(seen.external).toEqual([]);
+});
+
+test("Download backup saves a file; a download that needs a server says so", async ({ page, context }) => {
+  const seen = watch(page, context);
+  await page.goto("settings#backup");
+  await ready(page);
+  const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#backup").getByRole("link", { name: "Download backup" }).click()]);
+  expect(download.suggestedFilename()).toMatch(/^game-tracker-backup-\d{4}-\d\d-\d\d\.json$/);
+  const backup = JSON.parse(readFileSync(await download.path(), "utf8")) as { games: unknown[] };
+  expect(backup.games.length).toBeGreaterThan(40);
+  await page.goto("settings#import");
+  await page.getByRole("link", { name: "Download Excel template" }).click();
+  await expect(page.getByText("Not available in the demo.")).toBeVisible();
+  expect(seen.external).toEqual([]);
+});
