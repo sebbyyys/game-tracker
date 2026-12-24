@@ -1,4 +1,4 @@
-import type { FromWorker, Restart, ToWorker } from "./protocol.ts";
+import { NOT_IN_DEMO, type FromWorker, type Restart, type ToWorker } from "./protocol.ts";
 
 /**
  * Sends the page's own `/api/*` calls to the in-browser server (worker.ts) instead of the network. Everything else
@@ -84,7 +84,12 @@ document.addEventListener(
     if (!path) return;
     e.preventDefault();
     void call(new Request(new URL(a.href, location.href)), path).then(async (res) => {
-      if (!res.ok) return;
+      if (!res.ok) {
+        // Say so, rather than leave a link that does nothing. (Loaded late: this file runs before the app.)
+        const body = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
+        const { toast } = await import("../../web/src/lib/undo.ts");
+        return void toast(body?.error?.message ?? NOT_IN_DEMO, { tone: "error" });
+      }
       const name = /filename="?([^";]+)"?/.exec(res.headers.get("content-disposition") ?? "")?.[1] ?? "download";
       const link = Object.assign(document.createElement("a"), { href: URL.createObjectURL(await res.blob()), download: name });
       link.click();

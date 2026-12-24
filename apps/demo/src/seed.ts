@@ -78,6 +78,11 @@ function shiftDates<T>(value: T, days: number, key = ""): T {
   return value;
 }
 
+/** The seed as it reads when loaded on `day`: its dates moved along, so the demo always looks current. */
+export async function seedAsOf(day: string) {
+  return shiftDates(await loadSeed(), dayNumber(day) - dayNumber(SEED_DAY));
+}
+
 async function activePlaythrough(db: Db, gameId: number): Promise<number | null> {
   const [pt] = await db.select({ id: playthroughs.id }).from(playthroughs).where(and(eq(playthroughs.gameId, gameId), eq(playthroughs.active, true)));
   return pt?.id ?? null;
@@ -131,9 +136,7 @@ async function seedAll(db: Db, tz: string): Promise<void> {
   // (Not the server's examples.ts: that file carries the owner's own example rows, which must never reach the demo.)
   await db.insert(settings).values({ id: 1, data: DEFAULT_SETTINGS }).onConflictDoNothing({ target: settings.id });
 
-  const today = todayIn(tz);
-  const days = dayNumber(today) - dayNumber(SEED_DAY);
-  const file = shiftDates(await loadSeed(), days);
+  const file = await seedAsOf(todayIn(tz));
   const extras = (file.demoExtras ?? {}) as Record<string, DemoExtras>;
 
   await applyImportPlan(db, planSeedImport(file), { mode: "replace", includeSettings: true, source: "demo", label: "demo data" });
