@@ -224,7 +224,7 @@ test("empty cards, the import-day note and its link", async ({ page }) => {
   await expect(card).toContainText("1 game only has the day you imported it.");
   backlogAge = { ...backlogAge, total: 6, unknownImport: 3, unknownNoDate: 1 };
   await page.reload();
-  await expect(card).toContainText("3 games only have the day you imported them, and 1 has no added date.");
+  await expect(card).toContainText("3 games only have the day you imported them, and 1 has no \"Got it on\" date.");
 
   await card.getByRole("link", { name: "Get the real dates from Steam" }).click();
   await expect(page).toHaveURL(/\/settings.*#steam$/);

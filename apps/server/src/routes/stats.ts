@@ -35,7 +35,7 @@ const ChartsModel = z
     scoreSpread: z.object({ rows: z.array(z.object({ score: int, count: int })), rated: int }),
     backlogOverTime: z.object({
       points: z.array(z.object({ month: z.string(), on: IsoDate, size: int })),
-      estimate: z.boolean().openapi({ description: "True when some games have no added date" }),
+      estimate: z.boolean().openapi({ description: 'True when some games have no "Got it on" date' }),
       missingAddedOn: int,
     }),
     platformsPlayed: z.object({ rows: z.array(z.object({ platform: z.string(), games: int })), noPlatformCount: int, total: int }),

@@ -328,7 +328,7 @@ const GAME_FIELDS: FieldSpec = {
   hltbMainMin: ["HLTB main", v.optMinutes],
   hltbExtraMin: ["HLTB main + extra", v.optMinutes],
   hltb100Min: ["HLTB 100%", v.optMinutes],
-  addedOn: ["Added on", v.optDate],
+  addedOn: ["Got it on", v.optDate],
   notes: ["Notes", v.optText],
   backloggdUrl: ["Backloggd link", v.optUrl()],
   hltbUrl: ["HLTB link", v.optUrl()],

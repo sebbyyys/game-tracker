@@ -47,7 +47,10 @@ describe("game edits", () => {
       "Changed the HLTB main story of Hades from 20h 00m to 25h 00m",
       "Undone. The HLTB main story of Hades is 20h 00m again.",
     ]);
-    expect((await both(updateGame(db, g.id, { addedOn: "2025-11-20" }, "ui", today)))[0]).toBe("Changed the added date of Hades from 3 Jan 2026 to 20 Nov 2025");
+    expect(await both(updateGame(db, g.id, { addedOn: "2025-11-20" }, "ui", today))).toEqual([
+      'Changed the "Got it on" date of Hades from 3 Jan 2026 to 20 Nov 2025',
+      'Undone. The "Got it on" date of Hades is 3 Jan 2026 again.',
+    ]);
     expect(await both(updateGame(db, g.id, { title: "Hades II" }, "ui", today))).toEqual(["Renamed Hades to Hades II", "Undone. The title is Hades again."]);
   });
 

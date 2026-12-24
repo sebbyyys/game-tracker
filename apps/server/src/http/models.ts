@@ -96,7 +96,7 @@ export const GameModel = z
 /** What the UI tables read. Views are UI-only; the full Game (notes, links, genre...) comes from /api/games and /api/games/{id}. */
 export const VIEW_GAME_OMIT = { genre: true, genres: true, developers: true, series: true, criticScore: true, criticSource: true, notes: true, backloggdUrl: true, hltbUrl: true, hltbExtraMin: true, origin: true, addedOn: true } as const;
 export const ViewGameModel = GameModel.omit(VIEW_GAME_OMIT).openapi("ViewGame", {
-  description: "A game as the table views carry it: the Game fields minus genre, genres, developers, series, critic score, notes, links, HLTB main + extra, origin and added date.",
+  description: "A game as the table views carry it: the Game fields minus genre, genres, developers, series, critic score, notes, links, HLTB main + extra, origin and \"Got it on\" date.",
 });
 /** Drop the fields a table view never shows (the web app asks /api/games/{id} for the rest). */
 export function viewGame<G extends object>(g: G) {

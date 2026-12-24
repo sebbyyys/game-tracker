@@ -49,7 +49,7 @@ const FIELDS: Record<EditedTable, Record<string, Field>> = {
     platform: { word: "platform", show: text },
     type: { word: "type", show: text },
     genre: { word: "genre", show: text },
-    addedOn: { word: "added date", show: day },
+    addedOn: { word: '"Got it on" date', show: day },
     owned: { word: "ownership", yesNo: marked("owned") },
     playedBefore: { word: "played before", yesNo: marked("played before") },
     ongoing: { word: "ongoing", yesNo: { did: ["Marked {t} as ongoing", "Marked {t} as not ongoing"], is: ["{t} is ongoing", "{t} is not ongoing"] } },
