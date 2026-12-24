@@ -124,7 +124,8 @@ html[data-contrast="more"][data-style][data-theme="light"] :is(.cal-page, .gc) {
 html[data-contrast="more"][data-style][data-theme="dark"] :is(.cal-page, .gc) { --cal-l1: color-mix(in srgb, var(--cal-hue) 8%, var(--panel)); --cal-l2: color-mix(in srgb, var(--cal-hue) 16%, var(--panel)); --cal-l3: color-mix(in srgb, var(--cal-hue) 24%, var(--panel)); }
 
 /* Words over pictures get a solid backing. */
-html[data-contrast="more"][data-style] .dh-bg { display: none; }
+html[data-contrast="more"][data-style] :is(.dh-bg, .dw-bg, .rn-bg) { display: none; }
+html[data-contrast="more"][data-style] .ach-gpct { background: var(--panel); }
 html[data-contrast="more"][data-style] .dh-hero::before, html[data-contrast="more"][data-style] .dh-hero::after { background: none; }
 html[data-contrast="more"][data-style] .dw-hero.has-art .dw-hd::before { display: block; inset: 0; background: var(--panel); }
 html[data-contrast="more"][data-style="handheld"] .dw-mid .dw-hero.has-art .dw-hd::before { background: var(--shell); }
@@ -137,13 +138,17 @@ html[data-contrast="more"][data-style="midnight"] .mh-card .btn:not(.primary) { 
 html[data-contrast="more"][data-style="midnight"] .mh-bar { background-image: radial-gradient(circle, rgb(255 255 255 / .6) 1.15px, transparent 1.6px); }
 html:root[data-contrast="more"][data-style="lamplight"] .ll-hero .ll-scrim { background: linear-gradient(90deg, var(--room) 0 calc(var(--o) + 640px), transparent calc(var(--o) + 880px)); }
 html[data-contrast="more"][data-style="lamplight"] .ll-synced { background: var(--room); }
+/* The row under the hero's words runs past the solid part of the fade: it gets its own sheet, without moving anything. */
+html[data-contrast="more"][data-style="lamplight"] .ll-lo { background: var(--room); box-shadow: 0 0 0 12px var(--room); }
+html[data-contrast="more"][data-style="lamplight"] .hero-art .gart.hero::before { background: linear-gradient(to bottom, transparent 40%, var(--np) 74%); }
+html[data-contrast="more"][data-style] .ws-scrim { background: rgb(6 6 10 / .9); }
 html[data-contrast="more"][data-style="handheld"] .hh-now:not(.hh-empty)::after { background: linear-gradient(to top, var(--shade) 0 66%, transparent 92%), linear-gradient(to right, var(--shade) 0 72%, transparent 90%); }
 
 @media (max-width: 720px) {
   html[data-contrast="more"][data-style] .ach-ghead::before { background: var(--panel); }
 }
 @media (max-width: 760px) {
-  html:root[data-contrast="more"][data-style="lamplight"] .ll-hero .ll-scrim { background: linear-gradient(180deg, transparent 0 40px, var(--room) 108px); }
+  html:root[data-contrast="more"][data-style="lamplight"] .ll-hero .ll-scrim { background: linear-gradient(180deg, transparent 0 24px, var(--room) 84px); }
   html[data-contrast="more"][data-style="lamplight"] .home.ll > .page-head .btn { background: var(--room); }
 }
 @container main (max-width: 640px) {
