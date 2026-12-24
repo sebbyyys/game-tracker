@@ -37,7 +37,7 @@ export function HBarList({ rows, headers, variant, labelHeader = "", animate, hi
       )}
       {rows.map((r, n) => (
         <div key={r.key} className="row" {...bind(r.tip)}>
-          <span className={`lbl${/^\d+$/.test(r.label) ? " num" : ""}`} tabIndex={0}>{r.label}{r.tag ? <span className="sm-tag">{r.tag}</span> : null}</span>
+          <span className={`lbl${/^\d+$/.test(r.label) ? " num" : ""}`} tabIndex={0}>{r.label}{r.tag ? <> <span className="sm-tag">{r.tag}</span></> : null}</span>
           <span className={`trk${r.layers ? " layered" : ""}`}>
             {[r, ...(r.layers ?? [])].map((b, i) => (b.value ? <i key={i} className={animate ? "in" : undefined} style={{ width: `${(b.value / max) * 100}%`, ["--c" as string]: b.color, ["--i" as string]: n }} /> : null))}
           </span>

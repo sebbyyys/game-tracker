@@ -638,13 +638,13 @@ function HabitsBody({ habits: h }: { habits: Habits }) {
               tag: d.top ? "Most" : undefined,
               value: d.minutes,
               color: h.favourite === null || d.top ? "var(--h-play)" : "color-mix(in srgb, var(--h-play) 58%, transparent)",
-              cells: [d.minutes ? habitTime(d.minutes) : "—"],
+              cells: [habitTime(d.minutes)],
               tip: <><b>{d.name}: {habitTime(d.minutes)} on average</b><br />Played on {d.played} of {d.days}</>,
             }))}
           />
         </div>
       }
-      table={<Table head={["Weekday", "Average", "Days played"]} rows={days.map((d) => [d.top ? `${d.name} (most)` : d.name, d.minutes ? habitTime(d.minutes) : "—", `${d.played} of ${d.days}`])} />}
+      table={<Table head={["Weekday", "Average", "Days played"]} rows={days.map((d) => [d.top ? `${d.name} (most)` : d.name, habitTime(d.minutes), `${d.played} of ${d.days}`])} />}
     />
   );
 }

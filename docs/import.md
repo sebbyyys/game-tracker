@@ -36,6 +36,23 @@ Near-duplicates (for example "God of War Ragnarok" vs "God of War: Ragnarök") a
 
 The key stays on the server: the browser never sees it, and it's only sent to `api.steampowered.com`.
 
+#### Achievements that stay current
+With the two keys set and `ENRICH` on (the default), achievements sync by themselves. Each game has a switch in its Achievements tab:
+
+| Switch | When its achievements are read |
+| --- | --- |
+| **Automatic**, playing or completed | Every 6 hours, and within about 10 minutes of playing |
+| **Automatic**, any other status (backlog, wishlist and so on) | Within about 10 minutes of playing, and otherwise about once a month |
+| **Always** | Every 6 hours, and within about 10 minutes of playing |
+| **Never** | Not at all |
+
+A game that has never been read gets its full list within a minute or so of being added or linked. Unlocks found on that first read count as old history, so they make no sound.
+
+- **The 10-minute check** asks Steam for your library once, then reads only the games Steam says were played since their last read, or whose total play time went up since the previous check. It never changes play time, which syncs hourly on its own. If Steam is busy it waits 15 minutes; a game that can't be read is left for 6 hours.
+- **Every 6 hours** the run reads the playing and completed games (and those on **Always**), then other automatic games played since their last read, then up to 20 whose last read is over 30 days old, oldest first.
+- **Steam calls:** the check is 144 a day with nothing played. Reading one game takes 3 calls.
+
+
 ### Purchase dates from Steam
 Sets **Got it on** for the games you track to the day you got them on Steam. No API key is needed. Settings → Steam → **Get purchase dates** offers two sources:
 

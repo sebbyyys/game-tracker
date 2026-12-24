@@ -16,7 +16,7 @@ Back to the [README](../README.md).
 | Run notes | `POST /api/playthroughs/{id}/notes` (`text`, `notedOn`), `PATCH/DELETE /api/run-notes/{id}`; read them as `journal` on each run of `GET /api/games/{id}`, see [below](#run-notes) |
 | Completions | `GET /api/completions`, `PATCH/DELETE /api/completions/{id}` |
 | Tables | `GET /api/views/backlog`, `/api/views/playing`, `/api/views/completed` (rows with every computed column) |
-| Stats | `GET /api/stats` (every dashboard number), `GET /api/stats/insights` (the Looking back, Backlog age, Genres and New or older games cards, optional `today`), `GET /api/counts` (`{backlog, playing, completed, lookupPending, wishlist}`: games per status, pending lookup items and wishlist games, the sidebar numbers) |
+| Stats | `GET /api/stats` (every dashboard number), `GET /api/stats/insights` (the Looking back, Backlog age, Genres, New or older games and Playing habits cards, optional `today`), `GET /api/counts` (`{backlog, playing, completed, lookupPending, wishlist}`: games per status, pending lookup items and wishlist games, the sidebar numbers) |
 | Achievements | `GET/POST /api/achievements`, `PATCH/DELETE /api/achievements/{id}`, `GET /api/achievements/summary` |
 | Lookup | `GET /api/lookup?status=Pending`, `POST /api/lookup`, `POST /api/lookup/{id}/fill`, `POST /api/lookup/{id}/promote`, `PATCH/DELETE /api/lookup/{id}` |
 | Art and links | `GET /api/games/{id}/art/{hero\|header\|logo}`, `GET/POST/DELETE /api/games/{id}/art/custom` (your own cover and banner), `GET /api/games/{id}/art/report`, `POST /api/games/{id}/enrich`, `GET /api/enrich`, `POST /api/enrich/missing`, `GET /api/games?missing=hltbUrl\|backloggdUrl\|art` |
@@ -118,10 +118,10 @@ Your own lists of games, on the **Lists** page. Add a game from the list's searc
 Every change is one entry in the activity log and can be undone. A deleted game is hidden from its lists and comes back if you undo; merging two games keeps one entry per list. Lists are part of the JSON backup (`lists`, `listItems`), and older backups without them still restore.
 
 ### Sync from Steam now
-The automatic syncs need no help, but you don't have to wait for them.
+The automatic syncs need no help, but you don't have to wait for them. How often achievements are read is under [import.md](import.md#achievements-that-stay-current).
 
 - **One game:** **Sync Steam** in the game's details (also in its right-click menu and in Ctrl+K) reads that game's play time and achievements and fills any details that are still empty. Art and links are left as they are. One toast says what changed, and its Undo takes it back. No other game is touched.
-- **Everything:** **Sync Steam** at the top of the Dashboard and Now playing reads play time, the wishlist and every tracked game's achievements.
+- **Everything:** **Sync Steam** at the top of the Dashboard and Now playing reads play time, the wishlist and every tracked game's achievements, plus those of other games played since they were last read.
 - **Finishing a game:** opening **Mark complete** for a Steam game syncs it first, so the hours and achievements are current. Hours you haven't typed are filled with the fresh number; if you have, yours stay and Steam's are offered beside them. You can finish without waiting: time Steam reports afterwards goes on the run you just finished.
 
 `POST /api/games/{id}/steam-sync` answers with what happened to each part (`playtime`, `achievements`, `details`), the active run's time afterwards and `activityIds`, newest first; undo them in that order to take it all back. A part that fails says why and doesn't stop the others. It waits for a Steam sync that is already running, so time is never counted twice. 404 for an unknown game, 409 for one without a Steam app, 503 when Steam isn't set up or `ENRICH` is off.

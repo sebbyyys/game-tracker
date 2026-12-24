@@ -149,7 +149,7 @@ export class AchievementSync {
 
   /** Error text that is safe to log: never contains the API key. */
   private safe(e: unknown): string {
-    return (e as Error).message.split(this.cfg.apiKey).join("***");
+    return String((e as Error)?.message ?? e).split(this.cfg.apiKey).join("***");
   }
 
   private async steamIdOf(): Promise<string> {

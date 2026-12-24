@@ -8,13 +8,9 @@ Ideas parked for later. Sizes: S (under an hour), M (a few hours), L (a day or m
 ## Insights
 - Wrapped per run: replays this year, longest run, most-shelved game (M)
 - Wrapped against your own past years (M)
-- Usual range: the last 90 days against what is normal for you, as a band on the monthly charts (M)
-
-## Achievements
-- Sync the full achievement list for every tracked game with a Steam app id, backlog included. Right now only playing and completed games get theirs automatically, plus any game you switch on by hand in its Achievements tab (M)
 
 ## Runs
-- Activity patterns: favourite weekdays, and time of day for timed sessions (S)
+- Time of day you play (needs the time stored with each session) (S)
 
 ## Wishlist
 - Calendar feed (ICS): wishlist launch days in your own calendar app, behind a private link (M)
