@@ -1,13 +1,14 @@
-import { ArrowLeftRight, ChartLine, Pencil, Share2, StickyNote } from "lucide-react";
+import { ArrowLeftRight, ChartLine, Merge, MoreHorizontal, Pencil, Scissors, Share2, StickyNote } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { achievementsByRun, buildRuns, daysBetween, formatDuration, isFirstRun, playingRow, pluralize, runStats, targetMinutes, type Game, type Playthrough, type Run, type RunAchievements, type RunNote, type RunStatus } from "@gt/core";
+import { achievementsByRun, buildRuns, daysBetween, formatDuration, isFirstRun, mergeTarget, playingRow, pluralize, runStats, targetMinutes, type Game, type Playthrough, type Run, type RunAchievements, type RunNote, type RunStatus } from "@gt/core";
 import { actions, useRunAction } from "../../lib/actions.ts";
 import { api, type Mutation } from "../../lib/api.ts";
 import { keys, useSettings } from "../../lib/queries.ts";
 import type { Achievement, PlaySession } from "../../lib/types.ts";
 import { GameArt } from "../GameArt.tsx";
+import { Menu, MenuOpt } from "../Menu.tsx";
 import { Icon } from "../ui.tsx";
 import { EmptyState } from "../ui.tsx";
 import { ScorePicker } from "../editor/controls.tsx";
@@ -18,6 +19,7 @@ import { RunEarned } from "./RunEarned.tsx";
 import { RunCompare } from "./RunCompare.tsx";
 import { RunNotes } from "./RunNotes.tsx";
 import { RunPace } from "./PaceChart.tsx";
+import { MergeRunDialog, SplitRunDialog } from "./RunEditDialogs.tsx";
 import { RunTimeline } from "./RunTimeline.tsx";
 import { emptyToNull, niceDate, RUN_STATUS_LABEL, type DrawerData } from "./shared.tsx";
 
@@ -43,10 +45,19 @@ export function RunsTab({ d, addNote = false, onNoteOpened }: { d: DrawerData; a
   const shownPace = paceKey === null || runs.some((r) => r.key === paceKey) ? paceKey : usual;
   const earned = useMemo(() => achievementsByRun(runs, d.detail.achievements, d.today), [runs, d.detail.achievements, d.today]);
   const [comparing, setComparing] = useState(false);
+  // The split or merge dialog, and the "More" button it was opened from.
+  const [change, setChange] = useState<{ kind: "split" | "merge"; run: Run; opener: HTMLElement | null } | null>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const closeChange = () => {
+    const opener = change?.opener;
+    flushSync(() => setChange(null));
+    // A merged run's card is gone with its button: keep the keyboard on the list.
+    (opener?.isConnected ? opener : list.current)?.focus();
+  };
   const current = runs.find((r) => r.status === "playing" && r.playthroughId !== null)?.key;
   if (!runs.length) return <EmptyState title="No runs yet">When you start playing {d.game.title}, each run is listed here with its hours, how it ended and your review.</EmptyState>;
   return (
-    <div className="rn-list">
+    <div className="rn-list" ref={list} tabIndex={-1}>
       {runs.length > 1 ? (
         <div className="rn-top">
           <button type="button" className="btn sm" aria-expanded={comparing} onClick={() => setComparing(!comparing)}>
@@ -72,9 +83,13 @@ export function RunsTab({ d, addNote = false, onNoteOpened }: { d: DrawerData; a
             onPace={pt && tracked.length > 1 ? () => setPaceKey(shownPace === r.key ? null : r.key) : undefined}
             openNote={addNote && r.key === current}
             onNoteOpened={onNoteOpened}
+            canMerge={mergeTarget(runs, d.detail.completions, r.playthroughId ?? -1).ok}
+            onChange={(kind, opener) => setChange({ kind, run: r, opener })}
           />
         );
       })}
+      {change?.kind === "split" ? <SplitRunDialog d={d} run={change.run} onClose={closeChange} /> : null}
+      {change?.kind === "merge" ? <MergeRunDialog d={d} run={change.run} onClose={closeChange} /> : null}
       {earned.outside > 0 || earned.undated > 0 ? <p className="dw-note rn-outside">{leftOver(earned)}</p> : null}
     </div>
   );
@@ -102,7 +117,7 @@ export function RunRing({ frac, label }: { frac: number; label: string }) {
   );
 }
 
-function RunCard({ run, game, pt, today, achievements, earned, events, firstRun, pace, onPace, openNote, onNoteOpened }: { run: Run; game: Game; pt: (Playthrough & { sessions: PlaySession[]; journal: RunNote[] }) | null; today: string; achievements: Achievement[]; earned: RunAchievements<Achievement>; events?: RunEvent[]; firstRun: boolean; pace: boolean; onPace?: () => void; openNote: boolean; onNoteOpened?: () => void }) {
+function RunCard({ run, game, pt, today, achievements, earned, events, firstRun, pace, onPace, openNote, onNoteOpened, canMerge, onChange }: { run: Run; game: Game; pt: (Playthrough & { sessions: PlaySession[]; journal: RunNote[] }) | null; today: string; achievements: Achievement[]; earned: RunAchievements<Achievement>; events?: RunEvent[]; firstRun: boolean; pace: boolean; onPace?: () => void; openNote: boolean; onNoteOpened?: () => void; canMerge: boolean; onChange: (kind: "split" | "merge", opener: HTMLElement | null) => void }) {
   const title = game.title;
   const open = run.status === "playing";
   const stats = useMemo(() => (pt ? runStats(pt.sessions, { today, open }) : null), [pt, today, open]);
@@ -131,6 +146,13 @@ function RunCard({ run, game, pt, today, achievements, earned, events, firstRun,
     setAdding(true);
     onNoteOpened?.();
   }, [openNote, onNoteOpened]);
+  const [more, setMore] = useState(false);
+  const moreRef = useRef<HTMLButtonElement>(null);
+  const closeMore = useCallback(() => setMore(false), []);
+  const pick = (kind: "split" | "merge") => {
+    setMore(false);
+    onChange(kind, moreRef.current);
+  };
   const closeNote = () => {
     flushSync(() => setAdding(false));
     addButton.current?.focus();
@@ -281,6 +303,23 @@ function RunCard({ run, game, pt, today, achievements, earned, events, firstRun,
               <button type="button" className="btn sm" aria-expanded={pace} onClick={onPace}>
                 <Icon icon={ChartLine} /> {pace ? "Hide pace" : "Show pace"}
               </button>
+            ) : null}
+            {pt ? (
+              <>
+                <button ref={moreRef} type="button" className="btn sm" aria-haspopup="menu" aria-expanded={more} aria-label={`More actions for ${run.label}`} onClick={() => setMore((m) => !m)}>
+                  <Icon icon={MoreHorizontal} /> More
+                </button>
+                <Menu anchor={moreRef.current} open={more} onClose={closeMore} label={`More actions for ${run.label}`}>
+                  <MenuOpt onSelect={() => pick("split")}>
+                    <Icon icon={Scissors} small /> Split run
+                  </MenuOpt>
+                  {canMerge ? (
+                    <MenuOpt onSelect={() => pick("merge")}>
+                      <Icon icon={Merge} small /> Merge with previous run
+                    </MenuOpt>
+                  ) : null}
+                </Menu>
+              </>
             ) : null}
           </>
         )}

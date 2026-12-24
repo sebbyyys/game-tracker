@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
-import { formatDuration, type Recommend, type RunNote, type RunResult, type Target } from "@gt/core";
+import { formatDuration, type Recommend, type RunNote, type RunResult, type SplitChoice, type Target } from "@gt/core";
 import { api, type Mutation } from "./api.ts";
 import { canPatchOptimistically, invalidateData, optimisticAddSession, optimisticUpdateGame, SKIP, type Optimistic, type Skip } from "./optimistic.ts";
 import { keys } from "./queries.ts";
@@ -118,6 +118,9 @@ export const actions = {
     tag(api<Mutation<{ count: number }>>("/api/completions/bulk", { method: "POST", json: { ids, patch: { score } } }), { skip: SKIP.completion }),
   updatePlaythrough: (id: number, patch: Record<string, unknown>) =>
     tag(api<Mutation<Playthrough>>(`/api/playthroughs/${id}`, { method: "PATCH", json: patch }), { skip: SKIP.playthrough }),
+  splitRun: (playthroughId: number, choice: SplitChoice) =>
+    api<Mutation<{ earlier: Playthrough; later: Playthrough }>>(`/api/playthroughs/${playthroughId}/split`, { method: "POST", json: choice }),
+  mergeRun: (playthroughId: number) => api<Mutation<Playthrough>>(`/api/playthroughs/${playthroughId}/merge-previous`, { method: "POST" }),
   updateCompletion: (id: number, patch: Record<string, unknown>) =>
     tag(api<Mutation<Completion>>(`/api/completions/${id}`, { method: "PATCH", json: patch }), { skip: SKIP.completion }),
   /** Dated notes on a run; `updateNote` and `deleteNote` also work on the Area history entries. */

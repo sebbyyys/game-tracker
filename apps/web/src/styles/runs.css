@@ -142,3 +142,15 @@
   .rn-h .ibtn2 { width: 36px; height: 36px; }
   html[data-style="midnight"] :is(.rn, .rn-top) .btn.sm, html[data-style="midnight"] .btn.sm.dw-more { --btn-h: 36px; }
 }
+
+/* Split and merge dialogs: the runs as they will be. */
+.rn-list:focus { outline: none; }
+.re-preview { display: flex; flex-direction: column; gap: var(--s-2); margin-top: var(--s-3); }
+.re-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s-2); }
+.re-run { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: var(--s-2) var(--s-3); border: 1px solid var(--line2); border-radius: var(--r-ctl); }
+.re-top { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-2); }
+.re-top b { min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+.re-time { margin-left: auto; font-weight: 600; }
+.re-meta, .re-note { color: var(--text2); font-size: var(--fs-sm); }
+.re-note { margin: 0; }
+.re-note.bad { color: var(--err); }

@@ -12,7 +12,7 @@ Back to the [README](../README.md).
 |---|---|
 | Games | `GET/POST /api/games`, `GET/PATCH/DELETE /api/games/{id}`, `POST /api/games/bulk`, `GET /api/games/{id}/related` (see [below](#related-games-and-critic-scores)), `GET /api/games/index` (slim list of every game for search and pickers: `id`, `title`, `status`, `hltbMainMin`, `steamAppId`, `artStatus`, `artVersion`, `artKinds`, `artPrefs`) |
 | Lifecycle | `POST /api/games/{id}/start` (`target`, `platform`, `startedOn`, `clockStart`), `POST /api/games/{id}/complete`, `POST /api/games/{id}/backlog` |
-| Play time | `POST /api/playthroughs/{id}/sessions` (`duration`, `playedOn`, `note`), `PATCH/DELETE /api/playthroughs/{id}`, `PATCH/DELETE /api/sessions/{id}` (hand-logged time only) |
+| Play time | `POST /api/playthroughs/{id}/sessions` (`duration`, `playedOn`, `note`), `PATCH/DELETE /api/playthroughs/{id}`, `PATCH/DELETE /api/sessions/{id}` (hand-logged time only), `POST /api/playthroughs/{id}/split` and `/merge-previous` (see [below](#split-or-merge-runs)) |
 | Run notes | `POST /api/playthroughs/{id}/notes` (`text`, `notedOn`), `PATCH/DELETE /api/run-notes/{id}`; read them as `journal` on each run of `GET /api/games/{id}`, see [below](#run-notes) |
 | Completions | `GET /api/completions`, `PATCH/DELETE /api/completions/{id}` |
 | Tables | `GET /api/views/backlog`, `/api/views/playing`, `/api/views/completed` (rows with every computed column) |
@@ -99,6 +99,14 @@ Each run in `GET /api/games/{id}` has a `journal`, oldest first: `{id, playthrou
 - `PATCH` and `DELETE /api/run-notes/{id}` work on both kinds and never change `currentArea`.
 
 Notes follow their run when games are merged, are part of the JSON backup (`runNotes`), and are in `run-notes.csv` of **Export everything** (`GET /api/export.zip`).
+
+### Split or merge runs
+In a game's **Runs** tab, **More** on a run has **Split run** and **Merge with previous run**. Both show the result before you save, each is one Undo that puts every row back, and the time over the runs stays the same.
+
+- `POST /api/playthroughs/{id}/split` with `{date, name?, earlier: {ended, completedOn?}}`: the second run starts on `date`. Sessions, notes and completions from that day move to it, and it takes over how the run stands (playing, on hold, target, area, ending, review, notes, lengths). The first run keeps the name and any time no session accounts for. `ended` is `stopped`, `shelved`, `dropped` or `completed` (`completedOn` defaults to the first run's last session); it is ignored when a completion from before `date` stays with the first run.
+- `POST /api/playthroughs/{id}/merge-previous`: `id` is the later run. Refused when the earlier one is finished. The lower id stays, reviews and notes are joined, sync rows of one source on the same day are added up, and the other run is removed.
+- Hours the app filled in on a completion follow its run. Hours you typed stay as they are, so only then can the total change; the dialog says so.
+- The shelve and resume marks on a run's timeline come from the activity log and don't move with a split or merge.
 
 ### Lists
 Your own lists of games, on the **Lists** page. Add a game from the list's search box, from **Add to list** in the right-click menu or a game's details, or through the API. **Best of** on the same page is worked out from your completion scores each time and stored nowhere: each game once with its best score among the completions of that year (or ever), ties to the newest finish, unscored games left out; a genre matches any of a game's genres. **Save as a list** copies it into a numbered list.
