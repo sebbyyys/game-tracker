@@ -92,6 +92,12 @@ const FIELDS: Record<EditedTable, Record<string, Field>> = {
 
 type Values = Record<string, unknown>;
 
+/** A wishlist game's date is the day it was wanted, and the screens call it that. */
+const fieldOf = (table: EditedTable, key: string, row: object): Field => {
+  const { status, owned } = row as Values;
+  return table === "games" && key === "addedOn" && status === "backlog" && owned === false ? { ...FIELDS.games.addedOn!, word: '"Wishlisted on" date' } : FIELDS[table][key]!;
+};
+
 const filled = (v: unknown) => !(v === null || v === undefined || v === "" || (Array.isArray(v) && v.length === 0));
 /** The changed columns that the screens know about. */
 const known = (table: EditedTable, values: object) => Object.keys(FIELDS[table]).filter((k) => k in values);
@@ -124,12 +130,13 @@ export function editSummary(table: EditedTable, title: string, before: object, c
 
 function describeEdit(table: EditedTable, title: string, before: object, changes: object, asBefore: string): string {
   const keys = known(table, changes);
-  const words = [...new Set(keys.map((k) => FIELDS[table][k]!.word))];
+  const after = { ...before, ...changes };
+  const words = [...new Set(keys.map((k) => fieldOf(table, k, after).word))];
   if (words.length === 0 || words.length > 3) return asBefore;
   if (keys.length > 1) return `Changed the ${and(words)} of ${title}`;
 
   const key = keys[0]!;
-  const f = FIELDS[table][key]!;
+  const f = fieldOf(table, key, after);
   const from = (before as Values)[key];
   const to = (changes as Values)[key];
   if (f.yesNo) return fill(f.yesNo.did[to ? 0 : 1], title);
@@ -164,14 +171,14 @@ export function bulkEditSummary(values: object, added: string[], removed: string
   return `Changed the ${and(words)} of ${whom}`;
 }
 
-/** What Undo says when exactly one field came back (`restored` holds the values put back); null otherwise. */
-export function restoredText(table: EditedTable, title: string, restored: object): string | null {
+/** What Undo says when exactly one field came back (`restored` holds the values put back to `row`); null otherwise. */
+export function restoredText(table: EditedTable, title: string, row: object, restored: object): string | null {
   // "Not owned" coming back is one thing: the old date coming with it isn't a second one.
   const notOwned = (restored as Values).owned === false;
   const keys = known(table, restored).filter((k) => !(notOwned && k === "addedOn"));
   if (keys.length !== 1) return null;
   const key = keys[0]!;
-  const f = FIELDS[table][key]!;
+  const f = fieldOf(table, key, { ...row, ...restored });
   const v = (restored as Values)[key];
   const t = clip(title);
   if (f.yesNo) return `Undone. ${fill(f.yesNo.is[v ? 0 : 1], t)} again.`;
