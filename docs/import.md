@@ -41,7 +41,7 @@ Sets **Got it on** for the games you track to the day you got them on Steam. No 
 
 It never adds games: a licence for a game you don't track is only listed under **Not matched**.
 
-**Got it on** is the day you got a game. For a wishlist game it is the day you wanted it (**Wishlisted on**), and marking the game as owned moves it to that day.
+**Got it on** is the day you got a game. For a wishlist game it is the day you wanted it (**Wishlisted on**), and marking the game as owned moves it to the day you got it: today, or the day you first played it if that was earlier. A game you had already started or finished keeps a date later than that.
 
 1. In your browser, open <https://store.steampowered.com/account/licenses/> ("Licenses and product key activations") and sign in to Steam there.
 2. Select everything on the page and copy it.

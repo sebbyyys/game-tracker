@@ -10,7 +10,7 @@
  *    a suggestion ("ask"); nothing when "off";
  *  - completed: cache only.
  * A game whose time comes from another source (time/counting.ts) only has the cache refreshed.
- * A tracked game that isn't marked owned but shows up in the Steam library becomes owned (a wishlist game: got today).
+ * A tracked game that isn't marked owned but shows up in the Steam library becomes owned, dated by `gotFromWishlist`.
  * Everything a run changes (apart from the cache) is one undoable activity, "steam.playtime". The first run after local
  * midnight also writes one plain note ("steam.daily", no undo) listing yesterday's Steam time per game.
  *
@@ -23,6 +23,7 @@ import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
 import { addDays, formatDuration, isFirstRun, runTime, splitPlayByDay, todayIn, type DayMinutes, type Settings } from "@gt/core";
 import { record, restoreOp, type UndoOp } from "../activity.ts";
 import { inBrackets, wishlistedSince } from "../services/edit-words.ts";
+import { firstPlayed } from "../import/steam-licences.ts";
 import { gotFromWishlist } from "../services/games.ts";
 import type { Db, Tx } from "../db/client.ts";
 import { activity, completions, games, playSessions, playthroughs } from "../db/schema.ts";
@@ -78,6 +79,7 @@ export async function syncPlaytime(
     const readNow = new Map(rows.flatMap((g) => (byApp.has(g.steamAppId!) ? [[g.id, byApp.get(g.steamAppId!)!.playtimeMin] as const] : [])));
     const counting = await countingFor(tx, rows.map((g) => g.id), steamOn, readNow);
     const firstTime: number[] = [];
+    const played = await firstPlayed(tx, rows.filter((g) => !g.owned && byApp.has(g.steamAppId!)).map((g) => g.id));
 
     for (const g of rows) {
       const o = byApp.get(g.steamAppId!);
@@ -88,7 +90,7 @@ export async function syncPlaytime(
       // Owned detection: it's in your Steam library now.
       if (!g.owned) {
         const changes: Partial<typeof games.$inferSelect> = { owned: true };
-        gotFromWishlist(g, changes, today);
+        gotFromWishlist(g, changes, today, played.get(g.id));
         const since = wishlistedSince(g, changes);
         if (since) wished.push(`${g.title}, ${since}`);
         undo.push(restoreOp("games", g, changes));

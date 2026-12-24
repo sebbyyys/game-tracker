@@ -93,7 +93,7 @@ const GamePatchBody = z
     type: z.enum(GAME_TYPES),
     platform: nText,
     genre: nText,
-    owned: z.boolean().openapi({ description: "false with status backlog: a wishlist game. Making one owned sets addedOn to today, unless addedOn is sent too." }),
+    owned: z.boolean().openapi({ description: "false with status backlog: a wishlist game. Making a game owned sets addedOn to today, or to the day it was first played if that is earlier (a started or finished game keeps a later date), unless addedOn is sent too." }),
     playedBefore: z.boolean(),
     priority: z.enum(PRIORITIES).nullable(),
     addedOn: IsoDate.nullable().openapi({ description: "The day you got the game; for a wishlist game, the day you wanted it." }),

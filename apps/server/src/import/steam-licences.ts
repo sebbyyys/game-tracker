@@ -21,7 +21,7 @@ import {
 } from "@gt/core";
 import { isSubtitleOf, normalizeTitle, rankTitle, splitYearSuffix } from "../enrich/match.ts";
 import { record, restoreOp, type ActivitySource, type UndoOp } from "../activity.ts";
-import type { Db } from "../db/client.ts";
+import type { Db, DbOrTx } from "../db/client.ts";
 import { completions, games, playSessions, playthroughs, steamWishlistItems } from "../db/schema.ts";
 import { NotFoundError, ValidationError } from "../services/errors.ts";
 
@@ -169,22 +169,26 @@ function push<K, V>(map: Map<K, V[]>, key: K, value: V) {
 // ---------------------------------------------------------------------------------------------------------------
 // Preview
 
-/** The earliest day each game was played, started or completed. */
-async function firstPlayed(db: Db): Promise<Map<number, string>> {
+/** The earliest day each game was played, started or completed: every game's, or only those of `gameIds`. */
+export async function firstPlayed(db: DbOrTx, gameIds?: number[]): Promise<Map<number, string>> {
   const out = new Map<number, string>();
+  if (gameIds?.length === 0) return out;
+  const ofRuns = gameIds && inArray(playthroughs.gameId, gameIds);
+  const ofCompletions = gameIds && inArray(completions.gameId, gameIds);
   const take = (rows: { gameId: number; on: string | null }[]) => {
     for (const r of rows) if (r.on && (!out.has(r.gameId) || r.on < out.get(r.gameId)!)) out.set(r.gameId, r.on);
   };
-  take(await db.select({ gameId: playthroughs.gameId, on: min(playthroughs.startedOn) }).from(playthroughs).groupBy(playthroughs.gameId));
+  take(await db.select({ gameId: playthroughs.gameId, on: min(playthroughs.startedOn) }).from(playthroughs).where(ofRuns).groupBy(playthroughs.gameId));
   take(
     await db
       .select({ gameId: playthroughs.gameId, on: min(playSessions.playedOn) })
       .from(playSessions)
       .innerJoin(playthroughs, eq(playthroughs.id, playSessions.playthroughId))
+      .where(ofRuns)
       .groupBy(playthroughs.gameId),
   );
-  take(await db.select({ gameId: completions.gameId, on: min(completions.startedOn) }).from(completions).groupBy(completions.gameId));
-  take(await db.select({ gameId: completions.gameId, on: min(completions.completedOn) }).from(completions).groupBy(completions.gameId));
+  take(await db.select({ gameId: completions.gameId, on: min(completions.startedOn) }).from(completions).where(ofCompletions).groupBy(completions.gameId));
+  take(await db.select({ gameId: completions.gameId, on: min(completions.completedOn) }).from(completions).where(ofCompletions).groupBy(completions.gameId));
   return out;
 }
 
