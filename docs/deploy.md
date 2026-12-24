@@ -211,7 +211,7 @@ A copy of Postgres's own data folder (such as `./pgdata`) taken while Postgres i
 |---|---|
 | Accounts, passwords, two-step sign-in and the single sign-on link | The first account is made again from `.env`. Set your name, picture and password and turn two-step sign-in on in Settings > Account > Profile. Single sign-on links again the next time you use it. Add other accounts with `docker compose exec app node cli.js create-user <username>`. |
 | Uploaded pictures: your profile picture and platform icons | Upload them again (Settings > Account > Profile and Settings > Library > Platform icons). Copying the files back isn't enough. |
-| Game art | Looked up again in the background, if `ENRICH` is `on` (the default). Covers and banners you set yourself return only if you saved `data/art/` (the backup remembers which is which and how each is framed). |
+| Game art | Looked up again in the background, if `ENRICH` is `on` (the default). Covers and banners you set yourself, and your own list covers, return only if you saved `data/art/` (the backup remembers which is which and how each is framed). |
 | The activity log, so undo for earlier changes, and past notifications | Nothing to do; they start fresh. |
 
 **Rehearse it** with a second copy that has its own folder, database and port:

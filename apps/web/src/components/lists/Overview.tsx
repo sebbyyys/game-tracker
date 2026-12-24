@@ -8,31 +8,17 @@ import { OVERVIEW_VIEWS, type OverviewViewMode } from "../../lib/listViews.ts";
 import { useLists } from "../../lib/queries.ts";
 import { useDragReorder } from "../../lib/useDragReorder.ts";
 import { ListsIcon } from "../icons/OwnIcon.tsx";
-import { Button, EmptyState, ErrorState, GameArt, Icon, PageHead, Panel, Skeleton } from "../ui.tsx";
+import { Button, EmptyState, ErrorState, Icon, PageHead, Panel, Skeleton } from "../ui.tsx";
 import { useViewPref } from "../views/useViewPrefs.ts";
 import { ViewSwitcher, type ViewChoice } from "../views/ViewSwitcher.tsx";
 import { BestOf } from "./BestOf.tsx";
+import { ListCover } from "./ListCover.tsx";
 import { ListDialog } from "./ListDialog.tsx";
 
 const VIEWS: readonly ViewChoice<OverviewViewMode>[] = [
   { id: "cards", label: "Cards", icon: LayoutGrid },
   { id: "rows", label: "Rows", icon: Rows3 },
 ];
-
-/** Up to four covers in a fixed two-by-two, so every card is the same height. */
-function Mosaic({ list }: { list: GameList }) {
-  return (
-    <span className="lst-mosaic" aria-hidden="true">
-      {list.covers.length === 0 ? (
-        <span className="lst-none">
-          <Icon icon={ListsIcon} size={28} />
-        </span>
-      ) : (
-        [0, 1, 2, 3].map((n) => (list.covers[n] ? <GameArt key={n} game={list.covers[n]!} variant="card" /> : <span key={n} className="lst-gap" />))
-      )}
-    </span>
-  );
-}
 
 /** Your lists as cards or rows. With two or more, each has a grip to put it somewhere else. */
 function ListCards({ lists, rows, refetch }: { lists: GameList[]; rows: boolean; refetch: () => void }) {
@@ -73,7 +59,7 @@ function ListCards({ lists, rows, refetch }: { lists: GameList[]; rows: boolean;
         {shown.map((l, i) => (
           <li key={l.id} className={`lst-slot${drag?.id === l.id ? " dragging" : ""}${dropClass(l.id)}`}>
             <Link to="/lists" search={{ list: l.id }} className="lst-card">
-              <Mosaic list={l} />
+              <ListCover list={l} />
               <span className="lst-name">{l.name}</span>
               <span className="lst-sub">{pluralize(l.gameIds.length, "game")}</span>
               {rows && l.note ? <span className="lst-rownote">{l.note}</span> : null}

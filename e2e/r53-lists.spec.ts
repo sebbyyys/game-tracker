@@ -1,4 +1,4 @@
-/** Round 53: several games added to lists at once, and the views of a list. Makes its own games and lists and removes them. */
+/** Round 53: several games added to lists at once, the views of a list and its cover. Makes its own games and lists and removes them. */
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { pickOption } from "./select-helpers.ts";
 
@@ -33,6 +33,8 @@ const toast = (page: Page, text: string) => page.locator(".toasts .toast").filte
 const items = (page: Page) => page.getByRole("list", { name: LIST }).getByRole("listitem");
 const titles = (page: Page) => items(page).locator(".lst-title, .cw-cap").allInnerTexts();
 const names = (...n: Name[]) => n.map(title);
+// A one-pixel PNG.
+const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhWpVxwAAAABJRU5ErkJggg==", "base64");
 const view = (page: Page, v: string) => page.getByRole("group", { name: "View" }).getByRole("button", { name: `${v} view` });
 const grip = (page: Page, n: Name) => page.getByRole("button", { name: new RegExp(`^Move ${title(n)},`) });
 const row = (page: Page, n: Pick) => page.locator(`tbody tr[data-game-id="${id[n]}"]`);
@@ -178,7 +180,12 @@ test("views of a list: covers and details, sorting, filtering and moving", async
   await expect(page).not.toHaveURL(/game=/);
   await view(page, "Covers").click();
   await page.reload();
-  await expect(view(page, "Covers")).toHaveAttribute("aria-pressed", "true"); // remembered
+  await expect(view(page, "Covers")).toHaveAttribute("aria-pressed", "true"); // saved with the list
+  const other = (await lists(request)).find((l) => l.name === PART)!.id;
+  await page.goto(`lists?list=${other}`);
+  await expect(view(page, "List")).toHaveAttribute("aria-pressed", "true"); // another list keeps its own
+  await page.goto(`lists?list=${listId}`);
+  await expect(view(page, "Covers")).toHaveAttribute("aria-pressed", "true");
   await items(page).filter({ hasText: title("cedar") }).hover();
   await page.getByRole("button", { name: `Remove ${title("cedar")} from this list` }).click();
   await expect(items(page)).toHaveCount(3);
@@ -199,6 +206,60 @@ test("dragging a cover changes your order", async ({ page, request }) => {
   await page.mouse.move(to.x + to.width * 0.75, to.y + to.height / 2, { steps: 8 });
   await page.mouse.up();
   await expect.poll(async () => (await orderOf(request, LIST)).join()).toBe("basil,cedar,amber,dune");
+});
+
+test("the cover: a game's art, your own picture or automatic", async ({ page }) => {
+  await page.goto(`lists?list=${listId}`);
+  const banner = page.getByRole("img", { name: /^Cover: / });
+  await expect(banner).toHaveAccessibleName("Cover: the first games on the list");
+  await page.getByRole("button", { name: "Change cover" }).click();
+  const dlg = page.getByRole("dialog", { name: "Change cover" });
+  const save = dlg.getByRole("button", { name: "Save cover" });
+  await expect(dlg.getByRole("radio", { name: /^Automatic/ })).toBeChecked();
+  await dlg.getByRole("radio", { name: "A game's art" }).check();
+  await expect(save).toBeDisabled();
+  await dlg.getByRole("radio", { name: title("cedar") }).check();
+  await save.click();
+  await expect(dlg).toBeHidden();
+  await expect(banner).toHaveAccessibleName(`Cover: art from ${title("cedar")}`);
+
+  // Edit list offers it too. A file that isn't a picture is refused in the dialog.
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  const edit = page.getByRole("dialog", { name: "Edit list" });
+  await edit.getByRole("button", { name: "Change cover" }).click();
+  await expect(dlg.getByRole("radio", { name: title("cedar") })).toBeChecked();
+  await dlg.getByRole("radio", { name: "Your own picture" }).check();
+  const file = dlg.getByLabel("Or choose a file");
+  await file.setInputFiles({ name: "me.png", mimeType: "image/png", buffer: Buffer.from("not a picture") });
+  await save.click();
+  await expect(dlg.getByRole("alert")).toContainText("isn't a JPEG");
+  await file.setInputFiles({ name: "me.png", mimeType: "image/png", buffer: PIXEL });
+  await save.click();
+  await expect(dlg).toBeHidden();
+  await edit.getByRole("button", { name: "Cancel" }).click();
+  await expect(banner).toHaveAccessibleName("Cover: your own picture");
+  await expect.poll(() => banner.locator("img").evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
+
+  // The overview shows the same picture, and Undo goes back to the game's art.
+  await page.getByRole("link", { name: "All lists" }).click();
+  const card = page.getByRole("list", { name: "Your lists" }).getByRole("listitem").filter({ hasText: LIST });
+  await expect(card.locator("img.lst-whole")).toBeVisible();
+  await toast(page, "Changed the cover.").last().getByRole("button", { name: "Undo" }).click();
+  await expect(card.locator("img.lst-whole")).toHaveCount(0);
+  await expect(card.locator(".lst-whole .gart")).toHaveCount(1);
+
+  // Off the list, the chosen game is no longer the cover.
+  await card.getByRole("link").click();
+  await expect(banner).toHaveAccessibleName(`Cover: art from ${title("cedar")}`);
+  await page.getByRole("button", { name: `Remove ${title("cedar")} from this list` }).click();
+  await expect(banner).toHaveAccessibleName("Cover: the first games on the list");
+  await toast(page, `Removed ${title("cedar")} from the list.`).getByRole("button", { name: "Undo" }).click();
+  await expect(banner).toHaveAccessibleName(`Cover: art from ${title("cedar")}`);
+
+  await page.getByRole("button", { name: "Change cover" }).click();
+  await dlg.getByRole("radio", { name: /^Automatic/ }).check();
+  await save.click();
+  await expect(banner).toHaveAccessibleName("Cover: the first games on the list");
 });
 
 test("the lists themselves can be rows", async ({ page }) => {

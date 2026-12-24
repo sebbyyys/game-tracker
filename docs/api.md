@@ -119,9 +119,17 @@ Your own lists of games, on the **Lists** page. Add a game from the list's searc
 - `POST /api/lists/{id}/games` (`{gameIds}`), `PUT /api/lists/{id}/order` (`{gameIds}`, every game shown, in the new order), `PATCH` and `DELETE /api/lists/{id}/games/{gameId}` (`{note}`).
 - `GET /api/lists/best?year=&genre=&limit=` (10 by default).
 
-A list can be shown as **List**, **Covers** or **Details**, sorted by your order, title, score or release year, and filtered by status; games can be moved only in your order with every status shown. The lists themselves can be cards or rows. The views are remembered by the browser, not stored in the database.
+A list can be shown as **List**, **Covers** or **Details**, sorted by your order, title, score or release year, and filtered by status; games can be moved only in your order with every status shown. Each list opens in its own view, saved with it (`view`: `list`, `covers`, `details` or `null` for list). `PUT /api/lists/{id}/view` (`{view}`) sets it; it is a preference, so it isn't logged or undone. The lists themselves can be cards or rows, which the browser remembers.
 
-Every change is one entry in the activity log and can be undone. A deleted game is hidden from its lists and comes back if you undo; merging two games keeps one entry per list. Lists are part of the JSON backup (`lists`, `listItems`), and older backups without them still restore.
+A list's **cover** is the first four games unless you choose otherwise with **Change cover**: the art of one of its games, or your own picture.
+
+- `PUT /api/lists/{id}/cover` (`{gameId}`): a game on the list, or `null` for the automatic cover.
+- `POST /api/lists/{id}/cover` sets your own picture: JSON `{"url": "https://…"}` (the server downloads it) or the image as multipart field `file` or a raw `image/*` body, with the same limits and checks as your own game art (JPEG, PNG, WebP, AVIF or GIF up to 8 MB). `GET` returns it to signed-in users.
+- Lists answer with `coverGame` (the chosen game, while it is on the list) and `coverPicture` (the picture's file name, for `?v=`); with neither the cover is automatic. A chosen game that is deleted or taken off the list gives way to the automatic cover until it is back.
+
+Pictures live in `data/art/lists/<listId>/`. A replaced one stays there, so that Undo can bring it back. The demo can't take a picture of your own.
+
+Every change is one entry in the activity log and can be undone. A deleted game is hidden from its lists and comes back if you undo; merging two games keeps one entry per list. Lists are part of the JSON backup (`lists`, `listItems`), with each list's view and cover choice; the picture files are not in it, so copy `data/art/` to keep them. Older backups without lists, views or covers still restore. `lists.csv` in the ZIP export has a **View** and a **Cover** column.
 
 ### Sync from Steam now
 The automatic syncs need no help, but you don't have to wait for them. How often achievements are read is under [import.md](import.md#achievements-that-stay-current).

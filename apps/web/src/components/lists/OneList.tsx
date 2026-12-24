@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, LayoutGrid, LayoutList, Pencil, Rows3, Trash2, X } from "lucide-react";
+import { ArrowLeft, ImagePlus, LayoutGrid, LayoutList, Pencil, Rows3, Trash2, X } from "lucide-react";
 import { useDeferredValue, useRef, useState } from "react";
 import { pluralize, type GameListDetail, type ListEntry, type ListViewMode } from "@gt/core";
 import { useRunAction } from "../../lib/actions.ts";
@@ -18,6 +18,7 @@ import { Button, EmptyState, ErrorState, Icon, PageHead, Panel, Skeleton } from 
 import { SortControl, type SortOption } from "../views/SortControl.tsx";
 import type { SortState } from "../views/types.ts";
 import { ViewSwitcher, type ViewChoice } from "../views/ViewSwitcher.tsx";
+import { coverText, ListCover, ListCoverDialog } from "./ListCover.tsx";
 import { ListDialog } from "./ListDialog.tsx";
 import { ListCovers, ListDetails, ListRows } from "./ListViews.tsx";
 
@@ -95,6 +96,7 @@ function ListView({ list }: { list: GameListDetail }) {
   const { run } = useRunAction();
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [covering, setCovering] = useState(false);
   const [announce, setAnnounce] = useState("");
   // The order shown while a move is on its way; moves are sent one after another so the last one wins.
   const [pending, setPending] = useState<number[] | null>(null);
@@ -157,6 +159,9 @@ function ListView({ list }: { list: GameListDetail }) {
           <input type="checkbox" role="switch" checked={numbered} onChange={(e) => setNumbered(e.target.checked)} />
           Numbered
         </label>
+        <Button icon={ImagePlus} onClick={() => setCovering(true)}>
+          Change cover
+        </Button>
         <Button icon={Pencil} onClick={() => setEditing(true)}>
           Edit
         </Button>
@@ -164,7 +169,16 @@ function ListView({ list }: { list: GameListDetail }) {
           Delete list
         </Button>
       </PageHead>
-      {list.note ? <p className="lst-note">{list.note}</p> : null}
+      {list.items.length > 0 || list.coverPicture || list.note ? (
+        <div className="lst-top">
+          {list.items.length > 0 || list.coverPicture ? (
+            <div className="lst-banner" role="img" aria-label={coverText(list)}>
+              <ListCover list={list} />
+            </div>
+          ) : null}
+          {list.note ? <p className="lst-note">{list.note}</p> : null}
+        </div>
+      ) : null}
       <Panel className="lst-one">
         <GamePicker label="Add a game" value={null} exclude={list.gameIds} onChange={(gameId) => gameId && void run(() => listApi.add(list.id, [gameId]), `Added to ${list.name}.`)} />
         {list.items.length === 0 ? (
@@ -198,7 +212,8 @@ function ListView({ list }: { list: GameListDetail }) {
           {announce}
         </div>
       </Panel>
-      <ListDialog open={editing} title="Edit list" submit="Save" initial={list} onClose={() => setEditing(false)} onSubmit={rename} />
+      <ListDialog open={editing} title="Edit list" submit="Save" initial={list} onClose={() => setEditing(false)} onSubmit={rename} onCover={() => setCovering(true)} />
+      <ListCoverDialog list={list} open={covering} onClose={() => setCovering(false)} />
       <Dialog
         open={deleting}
         onClose={() => setDeleting(false)}
