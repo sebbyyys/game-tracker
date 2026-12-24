@@ -10,60 +10,60 @@ contrast() function, not estimated). Text >= 4.5:1, large text and marks >= 3:1.
 
 DARK (default)                                    LIGHT
 Surfaces                                          Surfaces
-  page    #0B0B0B                                   page    #F7F7F7
-  panel   #171717  (gray-900)                       panel   #FFFFFF
-  inset   #242424  (gray-800, hover/track)          inset   #F0F0F0
-  inset2  #363636  (gray-700, pressed)              inset2  #E5E5E5
-  hover   #202020  (white 4% on panel)              hover   #F7F7F7
+  page    #0B0B0B                                   page    #F4F2EE
+  panel   #171717  (gray-900)                       panel   #FEFCFA
+  inset   #242424  (gray-800, hover/track)          inset   #EFECE7
+  inset2  #363636  (gray-700, pressed)              inset2  #E6E2DD
+  hover   #202020  (white 4% on panel)              hover   #F8F6F2
   np      #0F1D33  (deep blue Now playing panel)    np      #EEF4FF
   sel row #272136  (violet-500 14% on panel)        sel row #F3EFFE (violet-500 10%)
-  borders white 10/15/20% (decorative only)         borders black 10/15/20%
+  borders white 10/15/20% (decorative only)         borders warm black 11/16/22%
 
 Text pairs                                ratio   Text pairs                             ratio
-  text  #FFFFFF on page / panel     19.68 / 17.93   text  #171717 on page / panel   16.73 / 17.93
-  text  on inset / inset2           15.52 / 12.08   text  on inset / inset2         15.73 / 14.23
-  text  on np / sel row             16.88 / 15.47   text  on np / sel row           16.24 / 15.87
-  text2 #CFCFCF on page / panel     12.63 / 11.51   text2 #424242 on page / panel    9.38 / 10.05
-  text2 on inset / inset2            9.96 /  7.76   text2 on inset / inset2          8.82 /  7.98
-  text2 on np / sel row             10.84 /  9.93   text2 on np / sel row            9.10 /  8.90
-  text3 #9E9E9E on page / panel      7.35 /  6.69   text3 #5C5C5C on page / panel    6.24 /  6.69
-  text3 on inset / inset2            5.79 /  4.51   text3 on inset / inset2          5.87 /  5.31
-  text3 on np / sel / hover   6.30 / 5.78 / 6.08    text3 on np / sel / hover  6.06 / 5.92 / 6.24
-  text3 on active nav #1C162C        6.53           text3 on active nav #ECE7F7      5.52
+  text  #FFFFFF on page / panel     19.68 / 17.93   text  #1D1A17 on page / panel   15.49 / 16.92
+  text  on inset / inset2           15.52 / 12.08   text  on inset / inset2         14.70 / 13.43
+  text  on np / sel row             16.88 / 15.47   text  on np / sel row           15.69 / 15.33
+  text2 #CFCFCF on page / panel     12.63 / 11.51   text2 #47433E on page / panel    8.78 /  9.59
+  text2 on inset / inset2            9.96 /  7.76   text2 on inset / inset2          8.33 /  7.61
+  text2 on np / sel row             10.84 /  9.93   text2 on np / sel row            8.89 /  8.68
+  text3 #9E9E9E on page / panel      7.35 /  6.69   text3 #5F5A54 on page / panel    6.10 /  6.67
+  text3 on inset / inset2            5.79 /  4.51   text3 on inset / inset2          5.79 /  5.29
+  text3 on np / sel / hover   6.30 / 5.78 / 6.08    text3 on np / sel / hover  6.18 / 6.04 / 6.32
+  text3 on active nav #1C162C        6.53           text3 on active nav #E3DAE7      5.02
   np-muted #A9B9CF on np             8.46           np-muted #3D4E66 on np           7.67
-  warn #FF9C66 (orange-300) panel/np 8.71 / 8.20    warn #BC1B06 (orange-700) pnl/np 6.37 / 5.77
-  error #F88C86 (red-300) on panel   7.76           error #C91313 (red-700) panel    5.86
-  goal ink #FDB022 (yellow-400)      9.74           goal ink #B54708 (yellow-700)    5.43
-  button #171717 on #FFFFFF         17.93           button #FFFFFF on #171717       17.93
-  tooltip #171717 on #FFFFFF        17.93           tooltip #FFFFFF on #171717      17.93
+  warn #FF9C66 (orange-300) panel/np 8.71 / 8.20    warn #BC1B06 (orange-700) pnl/np 6.22 / 5.77
+  error #F88C86 (red-300) on panel   7.76           error #C91313 (red-700) panel    5.72
+  goal ink #FDB022 (yellow-400)      9.74           goal ink #825C13 (ochre)         5.88
+  button #171717 on #FFFFFF         17.93           button #FFFCF8 on #1D1A17       16.94
+  tooltip #171717 on #FFFFFF        17.93           tooltip #FFFCF8 on #1D1A17      16.94
   label in goal seg #171717/#F79009  7.64           #171717 on seg #DC6803           5.14
   label in cur seg  #171717/#FEC84B 11.59           #FFFFFF on cur seg #B54708       5.43
 
 Marks and icons vs panel (>= 3:1)        ratio   Marks and icons vs panel              ratio
-  backlog violet-400 #A48AFB         6.49           violet-600 #7839EE               5.80
-  playing blue-400 #53B1FD           7.75           blue-600 #1570EF                 4.57
-  completed green-400 #32D583        9.37           green-700 #078C52                4.30
-  goal/achiev. yellow-400 #FDB022    9.74           yellow-600 #DC6803               3.49
-  lookup cyan-400 #22CCEE            9.34           cyan-600 #088AB2                 3.97
+  backlog violet-400 #A48AFB         6.49           violet #7534EA                   5.97
+  playing blue-400 #53B1FD           7.75           blue #0C5ECD                     5.87
+  completed green-400 #32D583        9.37           green #177244                    5.82
+  goal/achiev. yellow-400 #FDB022    9.74           yellow-600 #DC6803               3.41
+  lookup cyan-400 #22CCEE            9.34           cyan #116C8B                     5.79
   progress #53B1FD on np track #273447 5.44         #1570EF on np track #D0E2FD      3.48
-  months bars green-600 #10A861      5.80           green-600 #10A861                3.09
-  current month green-300 #6CE9A6   11.82           green-800 #05603A                7.66
-  score bars yellow-500 #F79009      7.64           yellow-600 #DC6803               3.49
+  months bars green-600 #10A861      5.80           green-600 #10A861                3.02
+  current month green-300 #6CE9A6   11.82           green-800 #05603A                7.49
+  score bars yellow-500 #F79009      7.64           yellow-600 #DC6803               3.41
   goal segs #F79009 / cur #FEC84B 7.64 / 11.59      #DC6803 / cur #B54708     3.49 / 5.43
-  priority high red-400 #ED4E4E      4.95           red-700 #C91313                  5.86
-  priority medium #FDB022            9.74           #DC6803                          3.49
-  priority low grey #7A7A7A          4.18           grey #8F8F8F                     3.23
+  priority high red-400 #ED4E4E      4.95           red-700 #C91313                  5.72
+  priority medium #FDB022            9.74           #DC6803                          3.41
+  priority low grey #7A7A7A          4.18           grey #8F8F8F                     3.16
   length  #06AED4 #875BF7 #D5327F #D444F1           #088AB2 #7839EE #BA256B #D444F1
           6.84    4.16    3.92    5.03              3.97    5.80    5.89    3.56
   era ramp #6927DA #875BF7 #A48AFB #C3B5FD          #A48AFB #875BF7 #6927DA #3E1C96
           2.48 (ordinal light end, >= 2:1 rule)     2.76 (ordinal light end) ... 11.59
-  focus ring #FFFFFF                17.93           focus ring #171717              17.93
+  focus ring #FFFFFF                17.93           focus ring #1D1A17              16.92
 
 VALIDATOR (dataviz/scripts/validate_palette.js), pasted results
   Length, dark  "#06AED4,#875BF7,#D5327F,#D444F1" --mode dark --surface #171717
     PASS band 0.48-0.70, PASS chroma, PASS CVD worst adjacent #875BF7/#06AED4 dE 15.4 (deutan),
     PASS normal-vision worst #D444F1/#D5327F dE 17.1, PASS contrast >= 3:1.  ALL CHECKS PASS
-  Length, light "#088AB2,#7839EE,#BA256B,#D444F1" --mode light --surface #FFFFFF
+  Length, light "#088AB2,#7839EE,#BA256B,#D444F1" --mode light --surface #FFFFFF (the panel is now #FEFCFA)
     PASS band 0.43-0.78, PASS chroma, PASS CVD worst adjacent #7839EE/#088AB2 dE 13.8 (deutan),
     PASS normal-vision worst #D444F1/#BA256B dE 20.6, PASS contrast >= 3:1.  ALL CHECKS PASS
   (--pairs all fails in both modes, violet/fuchsia under protan: in the table every length
@@ -164,17 +164,17 @@ html.rail { --sw: 64px; }
 }
 [data-theme="light"] {
   color-scheme: light;
-  --page: #F7F7F7; --panel: #FFFFFF; --inset: #F0F0F0; --inset2: #E5E5E5; --hover: #F7F7F7;
-  --line: rgb(0 0 0 / .10); --line2: rgb(0 0 0 / .15); --line3: rgb(0 0 0 / .20);
-  --text: #171717; --text2: #424242; --text3: #5C5C5C;
-  --btn: #171717; --on-btn: #FFFFFF; --focus: #171717;
-  --h-neutral: #424242; --t-neutral: rgb(0 0 0 / .06);
-  --h-backlog: #7839EE; --t-backlog: rgb(135 91 247 / .10);
-  --h-play: #1570EF;    --t-play: rgb(46 144 250 / .10);
-  --h-done: #078C52;    --t-done: rgb(18 183 106 / .10);
+  --page: #F4F2EE; --panel: #FEFCFA; --inset: #EFECE7; --inset2: #E6E2DD; --hover: #F8F6F2;
+  --line: rgb(48 36 20 / .11); --line2: rgb(48 36 20 / .16); --line3: rgb(48 36 20 / .22);
+  --text: #1D1A17; --text2: #47433E; --text3: #5F5A54;
+  --btn: #1D1A17; --on-btn: #FFFCF8; --focus: #1D1A17;
+  --h-neutral: #47433E; --t-neutral: rgb(48 36 20 / .06);
+  --h-backlog: #7534EA; --t-backlog: rgb(135 91 247 / .10);
+  --h-play: #0C5ECD;    --t-play: rgb(46 144 250 / .10);
+  --h-done: #177244;    --t-done: rgb(18 183 106 / .10);
   --h-goal: #E7A50A;    --t-goal: rgb(247 144 9 / .12);
-  --h-lookup: #088AB2;  --t-lookup: rgb(6 174 212 / .10);
-  --h-warn: #C4320A;    --t-warn: rgb(255 105 0 / .10);
+  --h-lookup: #116C8B;  --t-lookup: rgb(6 174 212 / .10);
+  --h-warn: #B43516;    --t-warn: rgb(255 105 0 / .10);
   --h-wish: #3F6212;    --t-wish: rgb(101 163 13 / .12);
   --warn: #BC1B06; --err: #C91313;
   --np: #EEF4FF; --np-border: rgb(21 112 239 / .28); --np-line: rgb(21 112 239 / .16); --np-muted: #3D4E66;
@@ -182,14 +182,14 @@ html.rail { --sw: 64px; }
   --len-1: #088AB2; --len-2: #7839EE; --len-3: #BA256B; --len-4: #D444F1;
   --pri-high: #C91313; --pri-med: #DC6803; --pri-low: #8F8F8F;
   --era-1: #A48AFB; --era-2: #875BF7; --era-3: #6927DA; --era-4: #3E1C96;
-  --mo: #10A861; --mo-cur: #05603A; --score: #E7A50A; --star: #DC6803; --star-off: #DADADA;
-  --seg: #E7A50A; --seg-cur: #B54708; --on-seg: #171717; --on-seg-cur: #FFFFFF; --goal-ink: #8A5F00;
-  --track: #F0F0F0; --sel: #F3EFFE; --nav-bg: #F1F1F1;
-  --side: #F1F1F1; --pop: #FFFFFF; --hl: inset 0 1px 0 rgb(255 255 255 / .8); --ind-a: 10%;
-  --scrim: rgb(10 10 10 / .38); --sheen: rgb(255 255 255 / .7); --art-ring: rgb(0 0 0 / .10);
-  --shadow: 0 12px 32px rgb(0 0 0 / .14);
-  --shadow-pop: 0 12px 32px rgb(0 0 0 / .16), 0 2px 6px rgb(0 0 0 / .08);
-  --shadow-drawer: -16px 0 48px rgb(0 0 0 / .18), -2px 0 8px rgb(0 0 0 / .08);
+  --mo: #10A861; --mo-cur: #05603A; --score: #E7A50A; --star: #DC6803; --star-off: #DCD8D3;
+  --seg: #E7A50A; --seg-cur: #B54708; --on-seg: #171717; --on-seg-cur: #FFFFFF; --goal-ink: #825C13;
+  --track: #EDEAE5; --sel: #F3EFFE; --nav-bg: #EFECE7;
+  --side: #EFECE7; --pop: #FFFDFB; --hl: inset 0 1px 0 rgb(255 255 255 / .8); --ind-a: 10%;
+  --scrim: rgb(28 20 10 / .38); --sheen: rgb(255 255 255 / .7); --art-ring: rgb(48 36 20 / .11);
+  --shadow: 0 12px 32px rgb(60 44 20 / .13);
+  --shadow-pop: 0 12px 32px rgb(60 44 20 / .15), 0 2px 6px rgb(60 44 20 / .08);
+  --shadow-drawer: -16px 0 48px rgb(60 44 20 / .17), -2px 0 8px rgb(60 44 20 / .08);
 }
 
 * { box-sizing: border-box; }

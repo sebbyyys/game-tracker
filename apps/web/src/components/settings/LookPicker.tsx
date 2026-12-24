@@ -14,14 +14,14 @@ function preview(look: Style, theme: Theme, prefs: LookPrefs): Preview {
   if (look === "classic")
     return dark
       ? { page: "#0B0B0B", side: "#0B0B0B", panel: "#171717", text: "#FFFFFF", muted: "#9E9E9E", key: "#FFFFFF", bar: "#53B1FD", edge: "#2E2E2E" }
-      : { page: "#F7F7F7", side: "#F7F7F7", panel: "#FFFFFF", text: "#171717", muted: "#5C5C5C", key: "#171717", bar: "#1570EF", edge: "#D9D9D9" };
+      : { page: "#F4F2EE", side: "#EFECE7", panel: "#FEFCFA", text: "#1D1A17", muted: "#5F5A54", key: "#1D1A17", bar: "#0C5ECD", edge: "#D9D5CE" };
   if (look === "midnight") {
     const v = lookVars(look, prefs, theme);
-    const page = v["--page"] ?? (dark ? "#050507" : "#F6F6FA");
+    const page = v["--page"] ?? (dark ? "#050507" : "#F2F2F8");
     return {
       page,
-      side: v["--side"] ?? (dark ? "#0B0B0E" : "#FFFFFF"),
-      panel: v["--panel"] ?? (dark ? "#0F0F13" : "#FFFFFF"),
+      side: v["--side"] ?? (dark ? "#0B0B0E" : "#F9F9FD"),
+      panel: v["--panel"] ?? (dark ? "#0F0F13" : "#FCFCFE"),
       text: dark ? "#ECECF1" : "#15151C",
       muted: dark ? "#8E8E9B" : "#5E5E6C",
       key: v["--acc-fill"] ?? "#6D5EF0",

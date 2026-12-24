@@ -3,7 +3,7 @@
     var d = document.documentElement;
     var DEFAULT_STYLE = "classic"; // keep in step with DEFAULT_STYLE in src/lib/looks.ts
     // Every look and its browser-chrome colour [dark, light]. Keep in step with LOOKS in src/lib/looks.ts (lib/looks.test.ts checks).
-    var LOOKS = { classic: ["#0B0B0B", "#F7F7F7"], midnight: ["#0B0B0E", "#F6F6FA"], lamplight: ["#150A02", "#F6EFE8"], handheld: ["#11292D", "#D7DED7"] };
+    var LOOKS = { classic: ["#0B0B0B", "#F4F2EE"], midnight: ["#0B0B0E", "#F2F2F8"], lamplight: ["#150A02", "#F6EFE8"], handheld: ["#11292D", "#D7DED7"] };
     var known = function (k) { return Object.prototype.hasOwnProperty.call(LOOKS, k); };
     var sp = new URLSearchParams(location.search);
     var q = sp.get("theme");

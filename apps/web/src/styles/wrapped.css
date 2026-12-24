@@ -54,13 +54,13 @@
 .wr-top { display: grid; gap: var(--gap); }
 .wr-fav { position: relative; display: flex; align-items: flex-end; min-height: clamp(300px, 36vw, 420px); border: 1px solid var(--line); border-radius: var(--r-panel); background: var(--panel); overflow: hidden; isolation: isolate; box-shadow: var(--hl); }
 .wr-fav-in { position: relative; z-index: 3; display: grid; gap: var(--s-2); padding: clamp(var(--s-5), 4vw, var(--s-7)); max-width: 880px; }
-.wr-fav-k { color: var(--h-goal); font-size: var(--fs-ui); font-weight: 600; }
+.wr-fav-k { color: var(--goal-ink); font-size: var(--fs-ui); font-weight: 600; }
 .wr-fav h2 { font: 650 clamp(40px, 6.4vw, 84px)/.92 var(--display); font-stretch: 72%; letter-spacing: -.015em; text-wrap: balance; word-spacing: var(--display-ws); }
 .wr-fav h2 button { all: unset; cursor: pointer; border-radius: var(--r-sm); }
 .wr-fav h2 button:hover { text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 3px; }
 .wr-fav h2 button:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; }
 .wr-fav p { color: var(--text2); font-size: var(--fs-body); }
-.wr-fav-sc { display: inline-flex; align-items: baseline; gap: var(--s-2); font: 650 clamp(56px, 8vw, 96px)/.85 var(--display); font-stretch: 72%; color: var(--h-goal); word-spacing: var(--display-ws); }
+.wr-fav-sc { display: inline-flex; align-items: baseline; gap: var(--s-2); font: 650 clamp(56px, 8vw, 96px)/.85 var(--display); font-stretch: 72%; color: var(--goal-ink); word-spacing: var(--display-ws); }
 .wr-fav-sc small { font: 400 var(--fs-ui) var(--ui); color: var(--text2); }
 .wr-rank { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gap); }
 .wr-rank button { all: unset; box-sizing: border-box; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s-1) var(--s-3); align-items: center; width: 100%; cursor: pointer; border-radius: var(--r-ctl); }
@@ -70,7 +70,7 @@
 .wr-rank-n { font: 650 40px/1 var(--display); font-stretch: 72%; color: var(--text3); word-spacing: var(--display-ws); }
 .wr-rank-t { font-weight: 600; font-size: var(--fs-body); line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .wr-rank-s { grid-column: 2; display: flex; gap: var(--s-3); color: var(--text2); font-size: var(--fs-sm); }
-.wr-rank-s b { color: var(--h-goal); font-weight: 650; }
+.wr-rank-s b { color: var(--goal-ink); font-weight: 650; }
 
 .wr-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); }
 .wr-two:has(> :only-child) { grid-template-columns: minmax(0, 1fr); }
@@ -102,7 +102,7 @@
 .wr-list button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .wr-li-t { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
 .wr-list .t { color: var(--text); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wr-list .t em { font-style: normal; color: var(--h-goal); font-weight: 600; font-size: var(--fs-xs); margin-left: var(--s-2); }
+.wr-list .t em { font-style: normal; color: var(--goal-ink); font-weight: 600; font-size: var(--fs-xs); margin-left: var(--s-2); }
 .wr-list .m { display: flex; gap: var(--s-4); color: var(--text3); font-size: var(--fs-xs); white-space: nowrap; }
 .wr-list .sc { color: var(--text); font-weight: 600; text-align: right; white-space: nowrap; }
 

@@ -35,7 +35,7 @@
 .ach-rbar i { display: block; height: 100%; background: var(--text3); border-radius: 2px; }
 .ach-pct { display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; min-width: 46px; }
 .ach-row.rare .ach-rbar i { background: var(--h-goal); }
-.ach-row.rare .ach-pct { color: var(--h-goal); font-weight: 600; background: var(--t-goal); border-radius: var(--r-sm); padding: 1px 6px; }
+.ach-row.rare .ach-pct { color: var(--goal-ink); font-weight: 600; background: var(--t-goal); border-radius: var(--r-sm); padding: 1px 6px; }
 .ach-ico { width: 36px; height: 36px; flex: none; border-radius: var(--r-sm); background: var(--inset); object-fit: cover; display: block; }
 .ach-row.has-ico { grid-template-columns: 20px 28px 36px minmax(0, 1fr) auto 112px 30px; }
 .ach-row.sel { background: var(--t-goal); }

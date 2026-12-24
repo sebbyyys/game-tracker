@@ -26,8 +26,8 @@ export interface Look {
 export type OpenIn = "middle" | "side";
 
 export const LOOKS: readonly Look[] = [
-  { id: "classic", label: "Classic", description: "The original: compact, neutral and dense.", themeColor: { dark: "#0B0B0B", light: "#F7F7F7" }, colours: "none", icons: "line", quickAdd: true, switcher: false, opensIn: "side" },
-  { id: "midnight", label: "Midnight", description: "Calm and rounded, with your game's art up front and an accent you pick.", themeColor: { dark: "#0B0B0E", light: "#F6F6FA" }, colours: "accent", icons: "duo", quickAdd: true, switcher: true, opensIn: "side" },
+  { id: "classic", label: "Classic", description: "The original: compact, neutral and dense.", themeColor: { dark: "#0B0B0B", light: "#F4F2EE" }, colours: "none", icons: "line", quickAdd: true, switcher: false, opensIn: "side" },
+  { id: "midnight", label: "Midnight", description: "Calm and rounded, with your game's art up front and an accent you pick.", themeColor: { dark: "#0B0B0E", light: "#F2F2F8" }, colours: "accent", icons: "duo", quickAdd: true, switcher: true, opensIn: "side" },
   { id: "lamplight", label: "Lamplight", description: "A dim room lit by the colour of your game.", themeColor: { dark: "#150A02", light: "#F6EFE8" }, colours: "lamp", icons: "solid", quickAdd: false, switcher: true, opensIn: "middle" },
   { id: "handheld", label: "Handheld", description: "Plastic shell, raised keys and dark screens.", themeColor: { dark: "#11292D", light: "#D7DED7" }, colours: "shell", icons: "tiles", quickAdd: false, switcher: true, opensIn: "middle" },
 ];

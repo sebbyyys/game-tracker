@@ -10,11 +10,11 @@ const over = (top: string, alpha: number, bottom: string) =>
 const LOOKS: Record<TintStyle, Record<ThemeName, { surfaces: string[]; text: string[] }>> = {
   classic: {
     dark: { surfaces: ["#0F1D33", "#171717"], text: ["#FFFFFF", "#CFCFCF", "#9E9E9E", "#A9B9CF", "#FF9C66"] },
-    light: { surfaces: ["#EEF4FF", "#FFFFFF"], text: ["#171717", "#424242", "#5C5C5C", "#3D4E66", "#BC1B06"] },
+    light: { surfaces: ["#EEF4FF", "#FEFCFA"], text: ["#1D1A17", "#47433E", "#5F5A54", "#3D4E66", "#BC1B06"] },
   },
   midnight: {
     dark: { surfaces: ["#15122A", "#0F0F13"], text: ["#ECECF1", "#B5B5C0", "#8E8E9B", "#B3AAD9", "#F4A272"] },
-    light: { surfaces: ["#F1EFFF", "#FFFFFF"], text: ["#15151C", "#45454F", "#5E5E6C", "#4D4778", "#B3280A"] },
+    light: { surfaces: ["#F1EFFF", "#FCFCFE"], text: ["#15151C", "#45454F", "#5E5E6C", "#4D4778", "#B3280A"] },
   },
 };
 

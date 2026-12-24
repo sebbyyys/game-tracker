@@ -96,7 +96,7 @@ export function shellVars(hex: string, theme: ThemeName): Record<string, string>
       "--ledge": at(0.769, c * 1.4),
       "--ledge-side": at(0.689, c * 1.6),
       "--ink": at(0.259, 0.031 * k),
-      "--ink-2": at(0.368, 0.034 * k),
+      "--ink-2": at(0.364, 0.034 * k),
       "--ink-3": at(0.433, 0.032 * k),
       "--bezel": at(0.355, 0.029 * k),
     };
