@@ -39,7 +39,7 @@ The key stays on the server: the browser never sees it, and it's only sent to `a
 ### Purchase dates from Steam
 Sets **Got it on** for the games you track to the day you got them on Steam. No API key is needed.
 
-It never adds games: a licence for a game you don't track is only listed under **Not matched**.
+A licence for a game you don't track is listed under **Not matched**, and that game is added only if you choose it, one row at a time.
 
 **Got it on** is the day you got a game. For a wishlist game it is the day you wanted it (**Wishlisted on**), and marking the game as owned moves it to the day you got it: today, or the day you first played it if that was earlier. A game you had already started or finished keeps a date later than that.
 
@@ -49,11 +49,12 @@ It never adds games: a licence for a game you don't track is only listed under *
 
 The app never opens that page or asks for your Steam login, and the pasted text is read once, not saved.
 
-- Licences are matched to tracked games by name. Exact names and editions ("... - Ultimate Edition") come ticked; other likely matches are unticked for you to check. Bundles, add-ons and unknown names are listed under **Not matched**, where you can pick a game by hand. Demos and free weekends are skipped.
+- Licences are matched to tracked games by name. Exact names and editions ("... - Ultimate Edition") come ticked; other likely matches are unticked for you to check. Bundles, add-ons and unknown names are listed under **Not matched**, where you can pick a game by hand or add it. Demos and free weekends are skipped.
 - A game with several licences gets the earliest one that is not an add-on.
 - A date is left unticked if it is later than the current one, or later than your first play, start or completion. An owned game that still has the date your Steam wishlist gave it is the exception: a later date is ticked.
 - A game on your wishlist is left unticked: its date is the day you wanted it, and marking it as owned replaces it.
-- Only "Got it on" changes, and the whole step is one undoable change. Pasting the page again shows those games as already set.
+- To add a game from **Not matched**, set its **Add to** to Backlog, Now playing or Completed (every row starts at **Don't add**). Check the title. Now playing asks when you started (today unless you change it); Completed asks when you finished, with an optional score and hours. The new game is owned, **Got it on** is the licence date, and it gets your default platform. A title you already track, or the same title on two rows, has to be changed first.
+- On games you already track only "Got it on" changes. The dates and the added games are one change: one Undo takes all of it back, and if anything is wrong nothing is saved. Pasting the page again shows those dates as already set.
 - If the dates are numbers that can be read two ways (03/04/2025), you are asked whether the day or the month comes first.
 
 ### A game library (Heroic, Lutris, Playnite or your own file)
