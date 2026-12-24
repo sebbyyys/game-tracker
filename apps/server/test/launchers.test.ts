@@ -33,9 +33,11 @@ async function setup() {
 describe("Heroic and Lutris kinds", () => {
   it("creates a source of each kind and tags the time with it", async () => {
     const t = await setup();
+    // A fixed last-played time: against the real clock, the 30 minutes split over two days just after midnight.
+    const at = "2026-12-12T12:00:00Z";
     for (const [source, kind, title] of [["Heroic", "heroic", "Celeste"], ["Lutris", "lutris", "Inside"]] as const) {
       const g = await t.add({ title, status: "playing" });
-      const send = (totalMin: number) => t.api("/api/time/report", { method: "POST", json: { source, kind, key: title, name: title, totalMin } });
+      const send = (totalMin: number) => t.api("/api/time/report", { method: "POST", json: { source, kind, key: title, name: title, totalMin, at } });
       expect((await send(10)).status).toBe(200);
       await t.linkTo(g.id, title);
       expect(await body(await send(40))).toMatchObject({ addedMin: 30, outcome: "session" });
