@@ -357,7 +357,8 @@ h3 { font: 600 var(--fs-h3)/1.25 var(--ui); }
 .foot-note { color: var(--text3); font-size: 12px; margin-top: 10px; }
 .foot-note.warnish { display: flex; align-items: center; gap: 6px; }
 
-.sm { display: grid; grid-template-columns: 62px minmax(0, 1fr) 28px 76px 36px; align-items: center; column-gap: 7px; font-size: 13px; }
+/* `div`: the bar lists only, not `.btn.sm` or a small Select. `:where` keeps the specificity of `.sm`. */
+.sm:where(div) { display: grid; grid-template-columns: 62px minmax(0, 1fr) 28px 76px 36px; align-items: center; column-gap: 7px; font-size: 13px; }
 .sm.scores { grid-template-columns: 22px minmax(0, 1fr) 30px 40px; }
 .sm > .hd { color: var(--text3); font-size: 12px; height: 22px; display: flex; align-items: center; }
 .sm > .hd.n { justify-content: flex-end; }
@@ -524,7 +525,7 @@ table.sheet { border-collapse: separate; border-spacing: 0; width: 100%; min-wid
   .hide-sm { display: none; }
   .ct .hide-sm + * { padding-left: 0; }
   .ct td:has(+ .hide-sm:last-child), .ct th:has(+ .hide-sm:last-child) { padding-right: 0; }
-  .sm { grid-template-columns: 58px minmax(0, 1fr) 28px 80px 36px; column-gap: 6px; }
+  .sm:where(div) { grid-template-columns: 58px minmax(0, 1fr) 28px 80px 36px; column-gap: 6px; }
 
   /* 44px touch targets: the visual size stays small, a ::after grows the hit area. */
   .btn { --btn-h: 40px; }
