@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, habitSentence, habitTime, playingHabits, usualWords, type Habits, type SessionPoint } from "../src/index.ts";
+import { addDays, habitSentence, habitTime, playingHabits, playTimeOfDay, timeOfDaySentence, timeOfDayThin, usualWords, type Habits, type SessionPoint } from "../src/index.ts";
 
 /** A Wednesday; its week starts on 2026-12-14. */
 const TODAY = "2026-12-16";
@@ -138,5 +138,51 @@ describe("habit words", () => {
   it("puts the sentence together", () => {
     const h: Habits = { weeks: 52, usual: { from: 240, to: 540 }, lately: { perWeek: 380, against: "within" }, weekdaysFrom: "2025-12-17", weekdays: [], favourite: 5 };
     expect(habitSentence(h)).toBe("A usual week is 4h to 9h. Lately you average 6h 20m, which is about usual. You play most on Saturdays.");
+  });
+});
+
+describe("playTimeOfDay", () => {
+  /** `n` days before today, with these minutes per hour. */
+  const at = (n: number, hours: Record<string, number>) => ({ playedOn: addDays(TODAY, -n), minutes: Object.values(hours).reduce((a, b) => a + b, 0), hours });
+  /** Two hours on each of five days: exactly enough. */
+  const five = (hours: Record<string, number>) => [1, 2, 3, 4, 5].map((n) => at(n, hours));
+
+  it("waits for 10 hours over 5 days, and says how far it is", () => {
+    const none = playTimeOfDay([{ playedOn: TODAY, minutes: 600 }], TODAY);
+    expect(none).toEqual({ minutes: 0, days: 0, hours: [], mostly: null });
+    expect(timeOfDayThin(none)).toBe("Time of day fills in as Steam, a launcher or the timer records your play. None so far.");
+    const little = playTimeOfDay([at(0, { "20": 60, "21": 60 }), at(1, { "20": 15 })], TODAY);
+    expect(timeOfDayThin(little)).toBe("Time of day fills in as Steam, a launcher or the timer records your play. 2h 15m so far.");
+    const fewDays = playTimeOfDay([1, 2, 3, 4].map((n) => at(n, { "20": 60, "21": 60, "22": 60 })), TODAY);
+    expect(fewDays.hours).toEqual([]);
+    expect(timeOfDayThin(fewDays)).toBe("Time of day fills in as Steam, a launcher or the timer records your play. 12h, on 4 days so far.");
+    expect(playTimeOfDay(five({ "20": 60, "21": 59 }), TODAY).hours).toEqual([]);
+    expect(playTimeOfDay(five({ "20": 60, "21": 60 }), TODAY).hours).toHaveLength(24);
+  });
+
+  it("adds up each hour over the last 12 months only", () => {
+    const t = playTimeOfDay([...five({ "20": 60, "21": 60 }), at(364, { "9": 30 }), at(365, { "9": 30 }), at(-1, { "9": 30 }), { playedOn: TODAY, minutes: 500 }], TODAY);
+    expect(t).toMatchObject({ minutes: 630, days: 6 });
+    expect([t.hours[9], t.hours[20], t.hours[21], t.hours[22]]).toEqual([30, 300, 300, 0]);
+  });
+
+  it("names the shortest stretch holding half, also across midnight", () => {
+    const night = playTimeOfDay(five({ "23": 60, "0": 60, "1": 10, "13": 20 }), TODAY);
+    expect(night.mostly).toEqual({ from: 23, to: 1 });
+    expect(timeOfDaySentence(night)).toBe("You mostly play between 23:00 and 01:00.");
+    const over = playTimeOfDay(five({ "22": 40, "23": 40, "0": 40, "12": 50 }), TODAY);
+    expect(over.mostly).toEqual({ from: 22, to: 1 });
+    expect(timeOfDaySentence(over)).toBe("You mostly play between 22:00 and 01:00.");
+  });
+
+  it("says nothing when half of the play needs more than 8 hours", () => {
+    const even = Object.fromEntries(Array.from({ length: 24 }, (_, h) => [String(h), 30]));
+    const t = playTimeOfDay(five(even), TODAY);
+    expect(t.hours).toHaveLength(24);
+    expect(t.mostly).toBeNull();
+    expect(timeOfDaySentence(t)).toBeNull();
+    // Exactly 8 hours is still said.
+    const eight = Object.fromEntries(Array.from({ length: 16 }, (_, h) => [String(h), 30]));
+    expect(playTimeOfDay(five(eight), TODAY).mostly).toEqual({ from: 0, to: 8 });
   });
 });

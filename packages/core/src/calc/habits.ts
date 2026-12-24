@@ -1,10 +1,11 @@
 /**
- * Playing habits, from the days you played (the app keeps no time of day): what a usual week is, how the last 90 days
- * compare with it, and which weekdays you play on. Neutral on purpose: more or less play is neither good nor bad.
+ * Playing habits: what a usual week is, how the last 90 days compare with it, which weekdays you play on, and the hours
+ * of the day, for the play whose time is known. Neutral on purpose: more, less, early or late is neither good nor bad.
  */
 import { addDays, daysBetween } from "../dates.ts";
 import { mondayOf, type SessionPoint } from "./charts.ts";
 import { monthsBefore } from "./insights.ts";
+import { hourClock, hourTotal, type HourMinutes } from "./play-days.ts";
 
 /** Complete weeks looked at, and how many are needed before one can be called usual. */
 export const USUAL_WEEKS = 52;
@@ -130,4 +131,58 @@ export function habitSentence({ weeks, usual, lately, favourite }: Habits): stri
   }
   if (favourite !== null) parts.push(`You play most on ${WEEKDAYS[favourite]}s.`);
   return parts.join(" ");
+}
+
+/** Time of day shows from this much play with a known time, on at least this many days. */
+export const TIMED_MIN_MINUTES = 10 * 60;
+export const TIMED_MIN_DAYS = 5;
+/** "You mostly play between ..." is only said when the stretch holding half of the time is at most this long. */
+export const MOSTLY_MAX_HOURS = 8;
+
+export interface TimeOfDay {
+  /** Minutes with a known time in the last 12 months, and the days they fall on. */
+  minutes: number;
+  days: number;
+  /** Minutes in each hour, 0 to 23; empty until there is enough to show. */
+  hours: number[];
+  /** The shortest stretch of the day holding at least half of it, `from` o'clock to `to` (it may cross midnight). */
+  mostly: { from: number; to: number } | null;
+}
+
+function mostlyWindow(hours: number[], total: number): TimeOfDay["mostly"] {
+  for (let length = 1; length <= MOSTLY_MAX_HOURS; length++) {
+    let from = 0;
+    let most = 0;
+    for (let start = 0; start < 24; start++) {
+      let held = 0;
+      for (let i = 0; i < length; i++) held += hours[(start + i) % 24]!;
+      if (held > most) [from, most] = [start, held];
+    }
+    if (most * 2 >= total) return { from, to: (from + length) % 24 };
+  }
+  return null;
+}
+
+export function playTimeOfDay(sessions: readonly (SessionPoint & { hours?: HourMinutes | null })[], today: string): TimeOfDay {
+  const from = addDays(monthsBefore(today, 12), 1);
+  const hours = new Array<number>(24).fill(0);
+  const days = new Set<string>();
+  for (const s of sessions) {
+    if (s.playedOn < from || s.playedOn > today || !hourTotal(s.hours)) continue;
+    days.add(s.playedOn);
+    for (const [hour, m] of Object.entries(s.hours!)) hours[Number(hour)]! += m;
+  }
+  const minutes = hours.reduce((a, b) => a + b, 0);
+  if (minutes < TIMED_MIN_MINUTES || days.size < TIMED_MIN_DAYS) return { minutes, days: days.size, hours: [], mostly: null };
+  return { minutes, days: days.size, hours, mostly: mostlyWindow(hours, minutes) };
+}
+
+/** "You mostly play between 20:00 and 23:00.", or nothing when the play is spread too widely to say. */
+export const timeOfDaySentence = ({ mostly }: TimeOfDay): string | null => (mostly ? `You mostly play between ${hourClock(mostly.from)} and ${hourClock(mostly.to)}.` : null);
+
+/** The one line shown while there is too little to draw. */
+export function timeOfDayThin({ minutes, days }: TimeOfDay): string {
+  // Enough hours but on too few days: say the days, or the number alone would look like plenty.
+  const few = minutes >= TIMED_MIN_MINUTES ? `, on ${days} ${days === 1 ? "day" : "days"}` : "";
+  return `Time of day fills in as Steam, a launcher or the timer records your play. ${minutes ? habitTime(minutes) : "None"}${few} so far.`;
 }

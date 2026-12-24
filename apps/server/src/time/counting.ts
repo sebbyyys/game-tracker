@@ -119,7 +119,8 @@ export async function notYetCounted(tx: Tx, gameId: number, parts: DayMinutes[],
   const [open] = await tx.select({ payload: suggestions.payload }).from(suggestions).where(and(eq(suggestions.gameId, gameId), eq(suggestions.kind, "start_playing"), isNull(suggestions.resolvedAt)));
   const waiting = open?.payload as Suggestion["payload"] | undefined;
   if (waiting && (waiting.source ?? "steam") !== own) for (const d of waiting.days ?? []) had.set(d.date, (had.get(d.date) ?? 0) + d.minutes);
-  return parts.map((p) => ({ date: p.date, minutes: p.minutes - (had.get(p.date) ?? 0) })).filter((p) => p.minutes > 0);
+  // Which of a day's minutes were counted already isn't known, so a part that shrinks loses its time of day.
+  return parts.map((p) => (had.get(p.date) ? { date: p.date, minutes: p.minutes - had.get(p.date)! } : p)).filter((p) => p.minutes > 0);
 }
 
 /**

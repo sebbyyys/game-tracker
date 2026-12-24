@@ -132,7 +132,7 @@ describe("time sources: a key with totals ignores start and stop", () => {
     await t.report("2026-12-12T11:00:00Z", { key: "Hades", totalMin: 30, baselineMin: 0 });
     await t.report("2026-12-12T12:00:00Z", { key: "Hades", event: "start" });
     await t.report("2026-12-12T12:30:00Z", { key: "Hades", event: "stop" });
-    expect((await t.link()).pending).toEqual([{ date: "2026-12-12", minutes: 30 }]);
+    expect((await t.link()).pending).toEqual([{ date: "2026-12-12", minutes: 30, hours: { "10": 30 } }]);
     await t.report("2026-12-12T13:00:00Z", { key: "Commands only", event: "start" });
     expect((await t.report("2026-12-12T13:30:00Z", { key: "Commands only", event: "stop" })).outcome).toBe("kept");
   });

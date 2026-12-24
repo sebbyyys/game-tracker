@@ -276,6 +276,11 @@ html[data-style="midnight"] .home { --gap: 18px; }
 .chart-card .genre-table td:first-child { white-space: normal; overflow-wrap: break-word; }
 /* Playing habits: weekday, bar, average. */
 .chart-card .habit-bars .sm:not(.scores) { grid-template-columns: max-content minmax(32px, 1fr) max-content; }
+/* Playing habits: the hours of the day, under the weekdays. */
+.chart-card .tod { margin-top: var(--s-4); padding-top: var(--s-3); border-top: 1px solid var(--line); }
+.chart-card .tod h3 { margin: 0 0 var(--s-1); font-size: var(--fs-ui); font-weight: 600; }
+.chart-card .tod-say { margin: 0 0 var(--s-2); color: var(--text2); font-size: var(--fs-sm); }
+.chart-card .tod-chart { height: 170px; }
 /* The band's key belongs to the chart, not the table. */
 .chart-card .chart-table ~ .foot-note .band-sw { display: none; }
 /* New or older games: label, bar, time, share. */

@@ -4,6 +4,7 @@ import { PLAY_SOURCES, buildCalendar, checkCalendarRange, CALENDAR_MAX_DAYS, typ
 import { and, asc, eq, gte, isNull, lte } from "drizzle-orm";
 import { games, playSessions, playthroughs } from "../db/schema.ts";
 import type { AppEnv } from "../http/context.ts";
+import { HoursModel } from "../http/models.ts";
 import { ArtPrefsModel, errorResponses, IsoDate, json } from "../http/schemas.ts";
 import { ValidationError } from "../services/errors.ts";
 import { artPrefsOf } from "../db/mappers.ts";
@@ -16,6 +17,7 @@ const EntryModel = z.object({
   minutes: z.number().int(),
   source: z.enum(PLAY_SOURCES),
   note: z.string().nullable(),
+  hours: HoursModel.optional(),
 });
 const GameModel = z.object({
   gameId: z.number().int(),
@@ -76,6 +78,7 @@ export function registerCalendarRoutes(app: OpenAPIHono<AppEnv>) {
           minutes: playSessions.minutes,
           source: playSessions.source,
           note: playSessions.note,
+          hours: playSessions.hours,
         })
         .from(playSessions)
         .innerJoin(playthroughs, eq(playthroughs.id, playSessions.playthroughId))

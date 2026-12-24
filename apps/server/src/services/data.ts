@@ -56,6 +56,8 @@ export interface SessionListItem {
   minutes: number;
   note: string | null;
   source: PlaySource;
+  /** Minutes per local hour of that day; left out when the time of day isn't known. */
+  hours?: Record<string, number>;
   playthroughId: number;
   gameId: number;
   title: string;
@@ -80,6 +82,7 @@ export async function listSessions(db: Db | Tx, f: { from?: string; to?: string;
       minutes: playSessions.minutes,
       note: playSessions.note,
       source: playSessions.source,
+      hours: playSessions.hours,
       playthroughId: playSessions.playthroughId,
       gameId: games.id,
       title: games.title,
@@ -89,7 +92,7 @@ export async function listSessions(db: Db | Tx, f: { from?: string; to?: string;
     .innerJoin(games, eq(games.id, playthroughs.gameId))
     .where(and(...conds))
     .orderBy(desc(playSessions.playedOn), desc(playSessions.id));
-  return rows as SessionListItem[];
+  return rows.map(({ hours, ...r }) => (hours ? { ...r, hours } : r)) as SessionListItem[];
 }
 
 export interface ResetCounts {

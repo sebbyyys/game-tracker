@@ -2,6 +2,7 @@
 import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
 import { PLAY_SOURCES, casePool, computeWrapped, parseDuration, pickForTonight, wrappedYears, yearOf } from "@gt/core";
 import type { AppEnv } from "../http/context.ts";
+import { HoursModel } from "../http/models.ts";
 import { errorResponses, IsoDate, json } from "../http/schemas.ts";
 import { getSettings, listSessions, loadTrackerData } from "../services/index.ts";
 
@@ -17,6 +18,7 @@ const SessionModel = z
     playthroughId: z.number().int(),
     gameId: z.number().int(),
     title: z.string(),
+    hours: HoursModel.optional(),
   })
   .openapi("PlaySession");
 

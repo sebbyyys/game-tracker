@@ -36,6 +36,15 @@ describe("buildCalendar", () => {
   });
 });
 
+describe("buildCalendar and the time of day", () => {
+  it("passes the hours on with their entry, and leaves entries without any as they were", () => {
+    const r = buildCalendar([row({ minutes: 60, source: "steam", hours: { "20": 60 } }), row({ minutes: 20, hours: null })], "2026-12-01", "2026-12-31");
+    const [steam, typed] = r.days[0]!.games[0]!.entries;
+    expect(steam!.hours).toEqual({ "20": 60 });
+    expect(typed).not.toHaveProperty("hours");
+  });
+});
+
 describe("checkCalendarRange", () => {
   it("accepts a normal range and the cap, rejects the rest", () => {
     expect(checkCalendarRange("2026-12-01", "2026-12-31")).toBeNull();

@@ -326,8 +326,11 @@ export async function updateSession(
     if (s.source !== "manual") throw new ConflictError(`${s.source === "steam" ? "Steam" : "Tracked"} time can't be edited. Log your own time on top of it instead.`);
     const { pt, game } = await requirePlaythrough(tx, s.playthroughId);
     const next = { minutes: minutes ?? s.minutes, playedOn: playedOn ?? s.playedOn, note: note === undefined ? s.note : note };
-    const undo: UndoOp[] = [{ op: "update", table: "playSessions", id: s.id, values: { minutes: s.minutes, playedOn: s.playedOn, note: s.note } }];
-    await tx.update(playSessions).set(next).where(eq(playSessions.id, s.id));
+    // A time of day belongs to the day and length it was recorded with (typed time has none, but a restored file might).
+    const moved = next.minutes !== s.minutes || next.playedOn !== s.playedOn;
+    const changes = moved && s.hours ? { ...next, hours: null } : next;
+    const undo: UndoOp[] = [{ op: "update", table: "playSessions", id: s.id, values: { minutes: s.minutes, playedOn: s.playedOn, note: s.note, ...("hours" in changes ? { hours: s.hours } : {}) } }];
+    await tx.update(playSessions).set(changes).where(eq(playSessions.id, s.id));
     const [latest] = await tx.select({ playedOn: playSessions.playedOn }).from(playSessions).where(eq(playSessions.playthroughId, pt.id)).orderBy(desc(playSessions.playedOn)).limit(1);
     let lastPlayedOn = pt.lastPlayedOn === s.playedOn && latest ? latest.playedOn : pt.lastPlayedOn;
     if (!lastPlayedOn || lastPlayedOn < next.playedOn) lastPlayedOn = next.playedOn;

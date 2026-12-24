@@ -1,6 +1,6 @@
 import { QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
-import type { BacklogAge, BestOf, GameList, GameListDetail, GenreSpread, Habits, LookBackRow, ReleaseAgeSplit } from "@gt/core";
+import type { BacklogAge, BestOf, GameList, GameListDetail, GenreSpread, Habits, LookBackRow, ReleaseAgeSplit, TimeOfDay } from "@gt/core";
 import { api, type Mutation } from "./api.ts";
 import type {
   AchievementSummaryRow,
@@ -75,6 +75,7 @@ export interface Insights {
   genres: GenreSpread;
   releaseAge: ReleaseAgeSplit;
   habits: Habits;
+  timeOfDay?: TimeOfDay;
 }
 
 /** Query option builders, shared by the hooks and by prefetching (route loaders, hover), so both use the same key and fetcher. */

@@ -1,9 +1,9 @@
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useMemo, useState, type ComponentType, type ReactNode } from "react";
-import { daysBetween, formatDuration, formatPercent, genreSentence, habitSentence, habitTime, releaseAgeSentence, timelineWindow, usualWords, WEEKDAYS, type BacklogAge, type DashboardCharts, type GenreSpread, type Habits, type LookBackRow, type ReleaseAgeSplit } from "@gt/core";
+import { daysBetween, formatDuration, formatPercent, genreSentence, habitSentence, habitTime, hourClock, releaseAgeSentence, timelineWindow, timeOfDaySentence, timeOfDayThin, usualWords, WEEKDAYS, type BacklogAge, type DashboardCharts, type GenreSpread, type Habits, type LookBackRow, type ReleaseAgeSplit, type TimeOfDay } from "@gt/core";
 import { api } from "../../lib/api.ts";
-import { GroupedBars, HBarList, Heatmap, Timeline, timelineSummary, TIMELINE_STATES, type BarGroup, type HeatDay } from "../charts/index.ts";
+import { DayBars, GroupedBars, HBarList, Heatmap, Timeline, timelineSummary, TIMELINE_STATES, type BarGroup, type HeatDay } from "../charts/index.ts";
 import { Select } from "../Select.tsx";
 import { useGameIndex, useInsights } from "../../lib/queries.ts";
 import { useOpenGame } from "../../router.tsx";
@@ -41,6 +41,7 @@ function ChartCard({
   controls,
   plain,
   after,
+  below,
 }: {
   title: string;
   /** Extra controls in the card header, left of the Chart/Table switch. */
@@ -57,6 +58,8 @@ function ChartCard({
   plain?: boolean;
   /** Under the chart or table, in both views. */
   after?: ReactNode;
+  /** A second part under the note, which follows the Chart/Table switch too. */
+  below?: (view: "chart" | "table") => ReactNode;
 }) {
   const [view, setView] = useState<"chart" | "table">("chart");
   return (
@@ -80,6 +83,7 @@ function ChartCard({
       {empty ? <p className="chart-empty">{empty}</p> : view === "chart" ? <div className="chart-body">{chart}</div> : <div className="chart-table">{table}</div>}
       {empty ? null : after}
       {note && !empty ? <p className="foot-note">{note}</p> : null}
+      {empty ? null : below?.(view)}
     </Panel>
   );
 }
@@ -613,12 +617,12 @@ function ReleaseAgeBody({ split }: { split: ReleaseAgeSplit }) {
 function HabitsPanel() {
   return (
     <WithData q={useInsights()} title="Playing habits" hue="play">
-      {(d) => <HabitsBody habits={d.habits} />}
+      {(d) => <HabitsBody habits={d.habits} time={d.timeOfDay} />}
     </WithData>
   );
 }
 
-function HabitsBody({ habits: h }: { habits: Habits }) {
+function HabitsBody({ habits: h, time }: { habits: Habits; time?: TimeOfDay }) {
   const sentence = habitSentence(h);
   const days = h.weekdays.map((d, i) => ({ ...d, name: WEEKDAYS[i]!, top: i === h.favourite }));
   return (
@@ -645,7 +649,38 @@ function HabitsBody({ habits: h }: { habits: Habits }) {
         </div>
       }
       table={<Table head={["Weekday", "Average", "Days played"]} rows={days.map((d) => [d.top ? `${d.name} (most)` : d.name, habitTime(d.minutes), `${d.played} of ${d.days}`])} />}
+      below={time ? (view) => <TimeOfDayPart time={time} view={view} /> : undefined}
     />
+  );
+}
+
+/** The hours of the day, from the play whose time is known. */
+function TimeOfDayPart({ time: t, view }: { time: TimeOfDay; view: "chart" | "table" }) {
+  const sentence = timeOfDaySentence(t);
+  const span = (hour: number) => `${hourClock(hour)} to ${hourClock(hour + 1)}`;
+  return (
+    <div className="tod">
+      <h3>Time of day</h3>
+      {t.hours.length === 0 ? (
+        <p className="tod-say">{timeOfDayThin(t)}</p>
+      ) : (
+        <>
+          {sentence ? <p className="tod-say">{sentence}</p> : null}
+          {view === "chart" ? (
+            <DayBars
+              className="tod-chart"
+              hue="play"
+              labelEvery={6}
+              ariaLabel={`Time played in each hour of the day. ${sentence ?? ""}`.trim()}
+              bars={t.hours.map((minutes, hour) => ({ label: hourClock(hour), fullLabel: span(hour), minutes, tip: <><b>{span(hour)}</b><br />{habitTime(minutes)}</> }))}
+            />
+          ) : (
+            <Table head={["Hour", "Time played"]} rows={t.hours.map((minutes, hour) => [span(hour), habitTime(minutes)])} />
+          )}
+          <p className="foot-note">From {habitTime(t.minutes)} of play with a known time, over the last 12 months. Time you log by hand isn't in it.</p>
+        </>
+      )}
+    </div>
   );
 }
 

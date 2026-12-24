@@ -22,6 +22,22 @@ A source sends reports to `POST /api/time/report` with `Authorization: Bearer <A
 - A key you haven't linked is kept (nothing is lost, up to 50 day entries) and appears under "Keys waiting for a game". Pick the game and select Link, and the kept time is added (undoable). "Ignore key" drops its reports.
 - A completed game is treated like a closed run: you get the Continue or New run prompt (never started on its own, whatever the setting). Continue reopens the run and keeps the completion. The same goes for Steam's play time. A disabled source is ignored. Removing a source removes its keys, not the time already added.
 
+## Time of day
+
+Besides the day, the app keeps the hours of the day something was played (server time zone), where it really knows them. The minutes per day are the same either way; where it isn't certain, no hour is stored. It shows on the Playing habits card and on a day in the calendar.
+
+| Where the time comes from | Time of day |
+| --- | --- |
+| Session timer | Yes, start to stop. |
+| `start` and `stop` events | Yes, unless the 16-hour limit cut the session. |
+| Steam | When the read before was at most 3 hours earlier and Steam's last-played time is new since then. Not after the server was off for longer. |
+| Heroic and Prism totals | When the total comes with `at`, within 3 hours of it, and the gain fits between the report before and `at`. So a computer that was shut down or away for longer gives no time of day. |
+| Lutris totals | No: Lutris only notes when a game was started. |
+| Playnite, Minecraft server and other totals | No: there is no dependable time of the play. |
+| Time you log by hand, imports, and everything from before this was added | No. |
+
+Two sittings between two reports (the app's server couldn't be reached, say) can be placed together, just before the later one ended. Time cut by switching "Time comes from", or partly left out because another source had counted it, has no hours.
+
 ## One source per game
 
 A game can be reached by more than one source, such as Steam and Lutris, or Prism and a Minecraft server. Only one of them adds time to it, so nothing is counted twice. Several keys of the same source (two Prism instances, say) all count. Time you type in and the session timer are your own entries and are always kept.
