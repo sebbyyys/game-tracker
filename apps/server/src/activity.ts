@@ -5,7 +5,7 @@
  * a {@link StoredUndo}: the inverse operations (in the order the action performed its changes; undo applies them in
  * reverse) plus the (table,id) pairs the action touched, used to refuse an undo that would clobber later changes.
  */
-import { and, asc, desc, eq, getTableColumns, getTableName, gt, isNull, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, getTableColumns, getTableName, gt, inArray, isNull, lt, sql } from "drizzle-orm";
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import type { Db, Tx } from "./db/client.ts";
 import * as schema from "./db/schema.ts";
@@ -252,6 +252,7 @@ async function undoneText(tx: Tx, summary: string, ops: UndoOp[]): Promise<strin
  * - depends on a row this one created (e.g. an achievement added to a game this one created), or
  * - deleted a row this one depends on (e.g. the playthrough a deleted completion pointed to), or
  * - replaced data wholesale (backup restore, import).
+ * The automatic details lookup is the exception: a fill on a game this one created goes with that game, and is marked undone too.
  */
 export async function undo(db: Db, activityId: number, source: ActivitySource): Promise<Mutation<UndoResult>> {
   return db.transaction(async (tx) => {
@@ -269,12 +270,17 @@ export async function undo(db: Db, activityId: number, source: ActivitySource): 
       .from(schema.activity)
       .where(and(gt(schema.activity.id, a.id), isNull(schema.activity.undoneAt)))
       .orderBy(asc(schema.activity.id));
+    const goneToo: number[] = [];
     for (const b of later) {
       if (isBarrier(b.action)) {
         throw new ConflictError(`Can't undo "${a.summary}" because the data was replaced afterwards ("${b.summary}").`);
       }
       const s = parseStored(b.undo);
       if (!s) continue;
+      if (b.action === "details.fill" && s.touched.every((k) => created.has(k))) {
+        goneToo.push(b.id);
+        continue;
+      }
       if (
         s.touched.some((k) => mine.has(k)) ||
         s.parents.some((k) => created.has(k)) ||
@@ -297,7 +303,7 @@ export async function undo(db: Db, activityId: number, source: ActivitySource): 
         if (g) await tx.update(schema.games).set({ detailsSkip: mergeSkip(g.skip, names) }).where(eq(schema.games.id, op.id));
       }
     }
-    await tx.update(schema.activity).set({ undoneAt: new Date() }).where(eq(schema.activity.id, a.id));
+    await tx.update(schema.activity).set({ undoneAt: new Date() }).where(inArray(schema.activity.id, [a.id, ...goneToo]));
     const id = await record(tx, { action: "undo", summary: `Undid: ${a.summary}`, undo: null, source });
     const message = await undoneText(tx, a.summary, stored.ops);
     return { result: { undoneActivityId: a.id, action: a.action, summary: a.summary, message }, activityId: id };
