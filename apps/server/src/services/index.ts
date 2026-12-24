@@ -2,6 +2,7 @@ export * from "./errors.ts";
 export * from "./games.ts";
 export * from "./lifecycle.ts";
 export * from "./run-notes.ts";
+export * from "./run-edit.ts";
 export * from "./achievements.ts";
 export * from "./lookup.ts";
 export * from "./settings.ts";

@@ -1,5 +1,5 @@
 import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
-import { GAME_TYPES, ORIGINS, PRIORITIES, RECOMMEND, RUN_RESULTS, STATUSES, TARGETS, tagKey } from "@gt/core";
+import { GAME_TYPES, ORIGINS, PRIORITIES, RECOMMEND, RUN_RESULTS, SPLIT_ENDS, STATUSES, TARGETS, tagKey } from "@gt/core";
 import { sourceOf, type AppEnv } from "../http/context.ts";
 import { CompatBusyError, compatFor } from "../enrich/compat.ts";
 import { DetailsBusyError, detailsFor } from "../enrich/details.ts";
@@ -33,6 +33,8 @@ import {
   findDuplicates,
   getMergeInfo,
   mergeGames,
+  mergeWithPreviousRun,
+  splitRun,
   updateSession,
   getCounts,
   getGame,
@@ -161,6 +163,18 @@ const StartBody = z
 const EndRunBody = z
   .object({ result: z.enum(RUN_RESULTS), endedOn: IsoDate.optional().openapi({ description: "Default today" }) })
   .openapi("EndRun");
+
+const SplitRunBody = z
+  .object({
+    date: IsoDate.openapi({ description: "The second run starts on this day. It needs a session on or after it, and time before it." }),
+    name: nText.optional().openapi({ description: "Name of the second run. The first keeps the run's name." }),
+    earlier: z
+      .object({
+        ended: z.enum(SPLIT_ENDS).openapi({ description: "How the first run ended; stopped means no result. Ignored when a completion from before the date stays with it." }),
+        completedOn: IsoDate.optional().openapi({ description: "With ended: completed. Default: the day of its last session." }),
+      }),
+  })
+  .openapi("SplitRun");
 
 const CompletionFields = {
   startedOn: IsoDate.nullable().openapi({ description: "When you started it; must not be after completedOn. Marking complete defaults to the playthrough's start." }),
@@ -692,6 +706,40 @@ export function registerGamesRoutes(app: OpenAPIHono<AppEnv>) {
       responses: { 200: json(mutation(PlaythroughModel)), ...errs },
     }),
     async (c) => c.json(await deletePlaythrough(c.get("deps").db, c.req.valid("param").id, sourceOf(c.get("auth"))), 200),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/api/playthroughs/{id}/split",
+      tags: ["Now playing"],
+      summary: "Split a run in two",
+      description:
+        "Sessions, notes and completions from `date` on move to a new run, which takes over how the run stands now (playing, target, area, ending, review, notes, lengths). The total time stays the same; time with no session stays with the first run. One undoable change.",
+      request: { params: IdParam, ...body(SplitRunBody) },
+      responses: { 200: json(mutation(z.object({ earlier: PlaythroughModel, later: PlaythroughModel }).openapi("SplitRunResult"))), ...errs },
+    }),
+    async (c) => {
+      const { db, today } = c.get("deps");
+      return c.json(await splitRun(db, c.req.valid("param").id, { ...c.req.valid("json"), today: today() }, sourceOf(c.get("auth"))), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/api/playthroughs/{id}/merge-previous",
+      tags: ["Now playing"],
+      summary: "Merge a run with the one before it",
+      description:
+        "`id` is the later of the two. They become one run (the lower id stays) with all sessions, notes, reviews and completions, and the same total time. Refused when the earlier run is finished. One undoable change.",
+      request: { params: IdParam },
+      responses: { 200: json(mutation(PlaythroughModel)), ...errs },
+    }),
+    async (c) => {
+      const { db, today } = c.get("deps");
+      return c.json(await mergeWithPreviousRun(db, c.req.valid("param").id, today(), sourceOf(c.get("auth"))), 200);
+    },
   );
 
   app.openapi(
