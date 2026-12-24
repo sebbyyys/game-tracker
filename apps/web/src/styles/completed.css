@@ -86,7 +86,7 @@
   .cw-cap { display: block; margin-top: var(--s-1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--text2); }
   .cw-art:has(.cw-none) + .cw-cap { display: none; }
 }
-@media (prefers-reduced-motion: reduce) { .gl-wall .gl-card .cw-art, .gl-wall .gl-open:focus-visible .cw-art { translate: none; } }
+@media (prefers-reduced-motion: reduce) { .gl-wall .gl-card .cw-art, .gl-wall .gl-card:hover .cw-art, .gl-wall .gl-open:focus-visible .cw-art { translate: none; } }
 
 @media (max-width: 760px) {
   .cp-table .gl-groups { padding-inline: var(--gutter); }

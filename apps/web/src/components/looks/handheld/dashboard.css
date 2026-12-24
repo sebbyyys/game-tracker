@@ -17,7 +17,7 @@ html[data-style="handheld"] .hh-deck-side .lo-game { max-width: 100%; text-align
 
 /* ── Cartridge slots ── */
 html[data-style="handheld"] .hh-slots { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
-html[data-style="handheld"] .hh-slot { font: inherit; text-align: left; cursor: pointer; transition: translate .12s, background-color .2s, box-shadow .12s; }
+html[data-style="handheld"] .hh-slot { font: inherit; text-align: left; cursor: pointer; transition: translate var(--dur-fast), background-color var(--dur-base), box-shadow var(--dur-fast); }
 html[data-style="handheld"] .hh-slot:hover { translate: 0 -2px; }
 html[data-style="handheld"] .hh-slot[aria-pressed="true"] { translate: 0 3px; background: color-mix(in srgb, var(--tint) 46%, var(--key)); box-shadow: 0 0 0 2px var(--ink); }
 html[data-style="handheld"] .hh-slot-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 5px 3px 0; font-size: .8125rem; line-height: 1.3; }
@@ -59,7 +59,7 @@ html[data-style="handheld"] .hh-zone { position: absolute; top: 0; bottom: 0; }
 html[data-style="handheld"] .hh-zone.lo { border-radius: 6px 0 0 6px; background: color-mix(in srgb, var(--err) 26%, var(--well)); }
 html[data-style="handheld"] .hh-zone.on { border-inline: 2px solid var(--shell); background: color-mix(in srgb, var(--mari) 42%, var(--well)); }
 html[data-style="handheld"] .hh-zone.hi { border-radius: 0 6px 6px 0; background: color-mix(in srgb, var(--leaf) 30%, var(--well)); }
-html[data-style="handheld"] .hh-fill { position: absolute; top: 7px; bottom: 7px; left: 0; border-radius: 0 3px 3px 0; background: var(--ink); transition: width .5s cubic-bezier(.2, .85, .2, 1); }
+html[data-style="handheld"] .hh-fill { position: absolute; top: 7px; bottom: 7px; left: 0; border-radius: 0 3px 3px 0; background: var(--ink); transition: width var(--dur-expressive) cubic-bezier(.2, .85, .2, 1); }
 html[data-style="handheld"] .hh-mark { position: absolute; top: -4px; bottom: -4px; width: 3px; margin-left: -1.5px; border-radius: 2px; background: var(--ink); }
 html[data-style="handheld"] .hh-mark small { position: absolute; top: 100%; left: 50%; margin-top: 1px; font-size: .75rem; line-height: 1.2; color: var(--ink-3); translate: -50% 0; }
 html[data-style="handheld"] .hh-say { margin: 0; font-size: .875rem; color: var(--ink-2); }
@@ -98,7 +98,7 @@ html[data-style="handheld"] .hh-wk-foot b { font: 700 .75rem/1.6 var(--display);
 
 /* ── Rows: Up next, Just finished, Coming soon ── */
 html[data-style="handheld"] .hh-rows { margin: 0; padding: 0; list-style: none; }
-html[data-style="handheld"] .hh-rows li { display: flex; align-items: center; gap: 12px; min-height: 66px; padding: 7px 4px; border-bottom: 1px solid var(--groove); box-shadow: 0 1px 0 var(--lip); transition: background-color .12s; }
+html[data-style="handheld"] .hh-rows li { display: flex; align-items: center; gap: 12px; min-height: 66px; padding: 7px 4px; border-bottom: 1px solid var(--groove); box-shadow: 0 1px 0 var(--lip); transition: background-color var(--dur-fast); }
 html[data-style="handheld"] .hh-rows li[data-lit] { border-radius: 10px; background: color-mix(in srgb, var(--coral) 24%, transparent); }
 html[data-style="handheld"] .hh-row-text { flex: 1; min-width: 0; }
 html[data-style="handheld"] .hh-row-text button { display: block; max-width: 100%; min-height: 24px; overflow: hidden; padding: 0; border: 0; background: none; font: 500 .9375rem/1.5 var(--ui); color: var(--ink); text-align: left; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }

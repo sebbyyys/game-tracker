@@ -159,8 +159,8 @@
 .hero-slide { display: grid; grid-template-columns: minmax(220px, 340px) minmax(0, 1fr) minmax(300px, 400px); gap: var(--s-6); align-items: center; min-width: 0; }
 .hero-slide.from-next { animation: hero-in-next var(--dur-expressive, 320ms) var(--ease-out-soft, ease-out); }
 .hero-slide.from-prev { animation: hero-in-prev var(--dur-expressive, 320ms) var(--ease-out-soft, ease-out); }
-@keyframes hero-in-next { from { opacity: 0; transform: translateX(48px); } }
-@keyframes hero-in-prev { from { opacity: 0; transform: translateX(-48px); } }
+@keyframes hero-in-next { from { opacity: 0; transform: translateX(var(--dist-lg)); } }
+@keyframes hero-in-prev { from { opacity: 0; transform: translateX(calc(var(--dist-lg) * -1)); } }
 @media (prefers-reduced-motion: reduce) { .hero-slide.from-next, .hero-slide.from-prev { animation: none; } }
 .hero-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); }
 .hero-nav { display: flex; align-items: center; gap: var(--s-1); }

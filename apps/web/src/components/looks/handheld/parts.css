@@ -1,7 +1,7 @@
 /* Pieces the Handheld views share: the dark screen, rolling digits, the small cartridge and the score sticker. */
 
 /* ── Screens: dark in both themes ── */
-html[data-style="handheld"] .hh-screen { position: relative; isolation: isolate; overflow: hidden; border: 5px solid var(--bezel); border-radius: 18px; background: color-mix(in srgb, var(--tint, #6a7b7d) 24%, var(--screen)); color: var(--screen-ink); transition: background-color .3s; }
+html[data-style="handheld"] .hh-screen { position: relative; isolation: isolate; overflow: hidden; border: 5px solid var(--bezel); border-radius: 18px; background: color-mix(in srgb, var(--tint, #6a7b7d) 24%, var(--screen)); color: var(--screen-ink); transition: background-color var(--dur-slow); }
 html[data-style="handheld"] .hh-screen :focus-visible { outline-color: #ffd27a; }
 html[data-style="handheld"] .hh-now { display: flex; flex-direction: column; justify-content: flex-end; min-height: 318px; }
 html[data-style="handheld"] .hh-screen-art { position: absolute; top: 0; right: 0; z-index: -2; width: 76%; height: 100%; object-fit: cover; -webkit-mask-image: linear-gradient(90deg, transparent, #000 48%); mask-image: linear-gradient(90deg, transparent, #000 48%); }
@@ -24,7 +24,7 @@ html[data-style="handheld"] .hh-readouts div { display: flex; flex-direction: co
 html[data-style="handheld"] .hh-readouts dt { font-size: .8125rem; color: var(--screen-ink-2); }
 html[data-style="handheld"] .hh-readouts dd { margin: 2px 0 0; font: 700 1.875rem/1 var(--display); font-stretch: 118%; font-variant-numeric: tabular-nums; }
 html[data-style="handheld"] .hh-meter { position: relative; height: 18px; overflow: hidden; border-radius: 4px; background: rgb(255 255 255 / .16); }
-html[data-style="handheld"] .hh-meter span { position: absolute; inset: 0 auto 0 0; background: color-mix(in srgb, var(--tint) 58%, #fff); transition: width .5s cubic-bezier(.2, .85, .2, 1); }
+html[data-style="handheld"] .hh-meter span { position: absolute; inset: 0 auto 0 0; background: color-mix(in srgb, var(--tint) 58%, #fff); transition: width var(--dur-expressive) cubic-bezier(.2, .85, .2, 1); }
 html[data-style="handheld"] .hh-meter::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 2px), color-mix(in srgb, var(--tint) 20%, var(--screen)) calc(10% - 2px) 10%); }
 html[data-style="handheld"] .hh-pace { margin: 9px 0 0; font-size: .875rem; color: var(--screen-ink-2); }
 html[data-style="handheld"] .hh-log { margin-top: 12px; text-shadow: none; }
@@ -36,7 +36,7 @@ html[data-style="handheld"] .hh-roll-vis { display: inline-flex; align-items: fl
 html[data-style="handheld"] .hh-ch { line-height: 1; }
 html[data-style="handheld"] .hh-sp { width: .26em; }
 html[data-style="handheld"] .hh-dg { height: 1em; overflow: hidden; }
-html[data-style="handheld"] .hh-strip { display: flex; flex-direction: column; transition: transform .55s cubic-bezier(.2, .85, .2, 1); }
+html[data-style="handheld"] .hh-strip { display: flex; flex-direction: column; transition: transform var(--dur-expressive) cubic-bezier(.2, .85, .2, 1); }
 html[data-style="handheld"] .hh-strip > span { height: 1em; line-height: 1; text-align: center; }
 
 /* ── Cartridges ── */

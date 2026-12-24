@@ -112,7 +112,7 @@ VALIDATOR (dataviz/scripts/validate_palette.js), pasted results
   --ease-linear: linear;
   --spring-snappy: cubic-bezier(0.34, 1.4, 0.5, 1);
   --spring-bouncy: cubic-bezier(0.34, 1.7, 0.5, 1);
-  --dist-xs: 4px; --dist-sm: 8px; --dist-md: 16px; --dist-drawer: 100%;
+  --dist-xs: 4px; --dist-sm: 8px; --dist-md: 16px; --dist-lg: 24px; --dist-drawer: 100%;
   --scale-enter: 0.96; --scale-press: 0.97;
   --stagger: 25ms; --blur-mask: 2px;
 }
@@ -126,7 +126,7 @@ VALIDATOR (dataviz/scripts/validate_palette.js), pasted results
   :root {
     --dur-fast: 1ms; --dur-base: 80ms; --dur-slow: 120ms; --dur-expressive: 120ms;
     --dur-exit: 80ms; --dur-exit-fast: 60ms;
-    --dist-xs: 0px; --dist-sm: 0px; --dist-md: 0px; --dist-drawer: 0%; --scale-enter: 1; --scale-press: 1; --stagger: 0ms; --blur-mask: 0px;
+    --dist-xs: 0px; --dist-sm: 0px; --dist-md: 0px; --dist-lg: 0px; --dist-drawer: 0%; --scale-enter: 1; --scale-press: 1; --stagger: 0ms; --blur-mask: 0px;
   }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 0.01ms !important; }
 }
@@ -291,7 +291,7 @@ h3 { font: 600 var(--fs-h3)/1.25 var(--ui); }
 .btn svg.i { width: 14px; height: 14px; }
 
 .track { flex: 1; height: 8px; background: var(--np-track); border-radius: 4px; overflow: hidden; }
-.track i { display: block; height: 100%; width: 0; background: var(--np-fill); border-radius: 0 4px 4px 0; transition: width .45s cubic-bezier(.2, .7, .2, 1); }
+.track i { display: block; height: 100%; width: 0; background: var(--np-fill); border-radius: 0 4px 4px 0; transition: width var(--dur-expressive) cubic-bezier(.2, .7, .2, 1); }
 .chips { grid-area: chips; display: flex; gap: 6px; align-items: center; justify-content: flex-end; }
 .chip-set { display: flex; gap: 6px; }
 .chip { height: 32px; min-width: 50px; padding: 0 11px; border: 1px solid var(--np-chip); border-radius: var(--r-ctl); background: transparent; color: var(--text); font-weight: 600; font-size: 13px; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
@@ -555,4 +555,6 @@ table.sheet { border-collapse: separate; border-spacing: 0; width: 100%; min-wid
 /* Reduced motion: transitions and distances collapse through the tokens above; also stop every keyframe loop. */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
+  /* These travel or grow, and the shortened tokens would still show it: they jump instead. */
+  .grow-x, .grow-y, .pbar-fill, .pbar-head, .track i, .nv-ind, .side-col, .toast-slot, .pl-chev { transition: none !important; }
 }
