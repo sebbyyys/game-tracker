@@ -21,6 +21,7 @@ import {
   PLAY_SOURCES,
   type PlaySource,
   RUN_NOTE_KINDS,
+  RUN_RESULTS,
 } from "@gt/core";
 import { fromJsonRow, record, resetIdSequences, toJsonRow, type ActivitySource, type JsonRow, type Mutation } from "../activity.ts";
 import type { Db, Tx } from "../db/client.ts";
@@ -269,6 +270,11 @@ const playthroughRow = z.object({
   hltbMainMin: mins,
   hltbExtraMin: mins,
   hltb100Min: mins,
+  // Absent in backups made before runs had a name, an ending and a review.
+  name: text.optional(),
+  result: z.enum(RUN_RESULTS).nullable().optional(),
+  endedOn: isoDate.nullable().optional(),
+  review: text.optional(),
   ...stamps,
 });
 
@@ -429,7 +435,7 @@ const userRow = z.object({ username: z.string(), displayName: z.string(), isAdmi
 // Platform icons are listed for reference. The picture files stay on the server's disk; a restore never changes them.
 const platformRow = z.object({ name: z.string(), key: z.string(), hasIcon: z.boolean() });
 
-const backupSchema = z.object({
+export const backupSchema = z.object({
   format: z.literal(BACKUP_FORMAT),
   version: z.literal(BACKUP_VERSION),
   exportedAt: ts,
