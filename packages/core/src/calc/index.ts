@@ -5,6 +5,7 @@ export * from "./runs.ts";
 export * from "./run-stats.ts";
 export * from "./run-achievements.ts";
 export * from "./run-compare.ts";
+export * from "./run-edit.ts";
 export * from "./pace.ts";
 export * from "./completed.ts";
 export * from "./achievements.ts";

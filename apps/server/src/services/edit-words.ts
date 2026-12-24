@@ -26,7 +26,7 @@ export const clip = (text: string, max = 40) => (text.length > max ? `${text.sli
 const text = (v: unknown) => clip(String(v));
 const minutes = (v: unknown) => formatDuration(v as number);
 /** "3 Jan 2026", always with the year: the log is read long after. */
-const day = (v: unknown) => {
+export const day = (v: unknown) => {
   const [y, m, d] = String(v).split("-").map(Number);
   return `${d} ${MONTHS[m! - 1]} ${y}`;
 };
