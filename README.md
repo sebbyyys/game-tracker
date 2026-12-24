@@ -13,7 +13,7 @@ A self-hosted, single-user tracker for your backlog, the games you're playing, w
 - **Sync Steam** buttons for one game (its details, right-click or Ctrl+K) or for everything (Dashboard and Now playing). "Mark complete" syncs the game first, so its hours and achievements are current.
 - Achievements with Steam sync (every few hours, and within about 10 minutes of playing), per-game sync choice and an import list.
 - Wishlist with prices from IsThereAnyDeal, Steam and GG.deals, price history and launch-day alerts.
-- **Lists** you make yourself (numbered or not, with a note, drag or arrow keys to reorder; add from the right-click menu or a game's details; the lists themselves reorder the same way, by the grip on each card), and **Best of** by year and genre from your own scores, which you can save as a list.
+- **Lists** you make yourself (numbered or not, with a note, drag or arrow keys to reorder; add one game or a selection from the right-click menu, the selection bar or a game's details; view as a list, covers or details, sorted and filtered; the lists themselves reorder the same way and show as cards or rows), and **Best of** by year and genre from your own scores, which you can save as a list.
 - Add game by searching IGDB, with cover art and HowLongToBeat-style lengths.
 - **Related games** in a game's details (same series or developer, and where each one stands), and the critics' score (Metacritic or IGDB) beside your own.
 - Platform icons, tags, and **Pick for tonight** (three suggestions for the time you have).
