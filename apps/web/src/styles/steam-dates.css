@@ -7,6 +7,8 @@
 .sd-note { color: var(--text3); font-size: var(--fs-sm); margin: var(--s-2) 0 0; text-wrap: pretty; }
 .sd-order { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-top: var(--s-3); padding: var(--s-3); border: 1px solid var(--line2); border-radius: var(--r-ctl); }
 .sd-order p { flex: 1 0 100%; margin: 0; font-size: var(--fs-ui); }
+/* Holds the hidden labels inside the scrolling list, or they make the whole dialog scroll. */
+.sd-review { position: relative; }
 .sd-sum { margin: 0 0 var(--s-3); color: var(--text2); font-size: var(--fs-ui); text-wrap: pretty; }
 .sd-sum:focus { outline: none; }
 .sd-sum b { color: var(--text); }
@@ -40,6 +42,7 @@
 .sd-addto label { font-size: var(--fs-sm); color: var(--text2); white-space: nowrap; }
 .sd-addto .sel { width: 160px; }
 .sd-add { margin-top: var(--s-3); align-items: start; }
+.sd-add .hint:empty { min-height: 0; }
 .sd-got { margin: 0; font-size: var(--fs-sm); color: var(--text2); }
 .sd-stuck { align-self: center; margin-left: auto; font-size: var(--fs-sm); color: var(--err); }
 .sd-skipped { list-style: none; margin: 0; padding: 0; }

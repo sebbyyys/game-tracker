@@ -231,7 +231,7 @@ describe("the wishlist, and games you don't track", () => {
     expect(by["Zz Edited"]).toMatchObject({ check: "after-added", selected: false });
   });
 
-  it("never adds a game: a licence for one you don't track is only listed as not matched", async () => {
+  it("adds no game when none is chosen: a licence for one you don't track is only listed as not matched", async () => {
     const before = await count();
     const p = await body(await t.api("/api/import/steam-licences/preview", { method: "POST", json: { text: PAGE } }));
     expect(p.unmatched).toEqual([{ name: "Zz Nobody Tracks", date: "2026-03-01", reason: "none" }]);
