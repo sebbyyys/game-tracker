@@ -10,6 +10,7 @@ import { paceText, quietNote, useShowProgress, type PlayingItem } from "../playi
 import { IconButton, Icon } from "../ui.tsx";
 import { LogTimeDialog } from "../actions/LogTimeDialog.tsx";
 import { TargetPicker } from "./controls.tsx";
+import "../../styles/play-fields.css";
 
 const FAILED = "That didn't save. Check the message above and try again.";
 
@@ -50,16 +51,18 @@ function Sessions({ item, today }: { item: PlayingItem; today: string }) {
             <li key={s.id}>
               <span className="d">{shortDate(s.playedOn, today)}</span>
               <span className="m">{formatDuration(s.minutes)}</span>
-              <span className="n" title={s.note ?? undefined}>
+              <span className="note" title={s.note ?? undefined}>
                 <span className={`src-tag ${s.source}`}>{SOURCE_LABEL[s.source]}</span>
                 {s.source === "manual" && s.note ? ` ${s.note}` : ""}
               </span>
-              {s.source === "manual" ? <IconButton icon={Pencil} label={`Edit ${formatDuration(s.minutes)} session from ${shortDate(s.playedOn, today)}`} onClick={() => setEditing({ id: s.id, minutes: s.minutes, playedOn: s.playedOn })} /> : null}
-              <IconButton
-                icon={Trash2}
-                label={`Delete ${formatDuration(s.minutes)} session from ${shortDate(s.playedOn, today)}`}
-                onClick={() => void run(() => api<Mutation<unknown>>(`/api/sessions/${s.id}`, { method: "DELETE" }), `Removed ${formatDuration(s.minutes)} from ${item.row.title}.`)}
-              />
+              <span className="dw-sess-act">
+                {s.source === "manual" ? <IconButton icon={Pencil} label={`Edit ${formatDuration(s.minutes)} session from ${shortDate(s.playedOn, today)}`} onClick={() => setEditing({ id: s.id, minutes: s.minutes, playedOn: s.playedOn })} /> : null}
+                <IconButton
+                  icon={Trash2}
+                  label={`Delete ${formatDuration(s.minutes)} session from ${shortDate(s.playedOn, today)}`}
+                  onClick={() => void run(() => api<Mutation<unknown>>(`/api/sessions/${s.id}`, { method: "DELETE" }), `Removed ${formatDuration(s.minutes)} from ${item.row.title}.`)}
+                />
+              </span>
             </li>
           ))}
         </ul>

@@ -95,7 +95,7 @@ html[data-style="handheld"] .pn { border-radius: var(--r-panel); border-color: t
 html[data-style="handheld"] .ph h2 { font-size: 1.0625rem; }
 
 /* ── Keys ── */
-html[data-style="handheld"] .btn { --btn-h: 36px; padding: 0 14px; border-color: transparent; border-radius: var(--r-ctl); background: var(--key); box-shadow: 0 3px 0 var(--key-side), inset 0 1px 0 rgb(255 255 255 / .12); font-weight: 500; transition: translate .07s, box-shadow .07s, background-color .12s; }
+html[data-style="handheld"] .btn { --btn-h: 36px; padding: 0 14px; border-color: transparent; border-radius: var(--r-ctl); background: var(--key); box-shadow: 0 3px 0 var(--key-side), inset 0 1px 0 rgb(255 255 255 / .12); font-weight: 500; transition: translate var(--dur-fast), box-shadow var(--dur-fast), background-color var(--dur-fast); }
 html[data-style="handheld"] .btn:hover { background: var(--key-hi); border-color: transparent; }
 html[data-style="handheld"] .btn:active:not(:disabled), html[data-style="handheld"] .btn[aria-pressed="true"] { scale: 1; translate: 0 2px; box-shadow: 0 1px 0 var(--key-side), inset 0 1px 3px rgb(0 0 0 / .18); }
 html[data-style="handheld"] .btn:disabled { opacity: .5; box-shadow: 0 2px 0 var(--key-side); }

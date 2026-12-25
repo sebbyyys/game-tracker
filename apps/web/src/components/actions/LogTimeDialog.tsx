@@ -3,6 +3,7 @@ import { useState } from "react";
 import { actions, addedText, useRunAction } from "../../lib/actions.ts";
 import { api, type Mutation } from "../../lib/api.ts";
 import { useDurationField } from "../../lib/duration-field.ts";
+import { DayField } from "../DayField.tsx";
 import { Dialog } from "../Dialog.tsx";
 import { DurationField } from "../DurationField.tsx";
 import "../../styles/log-time.css";
@@ -42,10 +43,7 @@ export function LogTimeDialog({ playthroughId, title, onClose, edit, day: startD
       }
     >
       <div className="form-grid">
-        <div className="field">
-          <label htmlFor="lt-day">Day played</label>
-          <input id="lt-day" type="date" className="inp num" value={day} max={today} onChange={(e) => setDay(e.target.value)} />
-        </div>
+        <DayField id="lt-day" label="Day played" value={day} today={today} onChange={setDay} />
         <DurationField label="How long" field={time} placeholder="e.g. 1h 30m" autoFocus />
       </div>
     </Dialog>

@@ -173,7 +173,7 @@ html[data-style="lamplight"] .ll-unlocks button { display: inline; min-height: 2
 
 /* ── Picks: big sleeves, each lit by its own cover ── */
 html[data-style="lamplight"] .ll-picks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
-html[data-style="lamplight"] .ll-pick { display: flex; flex-direction: column; min-width: 0; padding: 0; border: 1px solid var(--room-line); border-radius: 18px; overflow: hidden; background: var(--sleeve); color: var(--room-ink); font: inherit; text-align: left; cursor: pointer; transition: translate .2s ease; }
+html[data-style="lamplight"] .ll-pick { display: flex; flex-direction: column; min-width: 0; padding: 0; border: 1px solid var(--room-line); border-radius: 18px; overflow: hidden; background: var(--sleeve); color: var(--room-ink); font: inherit; text-align: left; cursor: pointer; transition: translate var(--dur-base) ease; }
 html[data-style="lamplight"] .ll-pick:hover { translate: 0 -3px; }
 html[data-style="lamplight"] .ll-pick .gart { width: 100%; height: auto; aspect-ratio: 460 / 215; border-radius: 0; }
 html[data-style="lamplight"] .ll-pick .gart img { width: 100%; height: 100%; object-fit: cover; }

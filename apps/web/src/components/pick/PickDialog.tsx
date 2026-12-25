@@ -95,14 +95,14 @@ export function PickDialog({ onClose, onOpenGame }: { onClose: () => void; onOpe
             {view === "ideas" ? (
             <button
               type="button"
-              className="btn"
+              className="btn pk-again"
               onClick={() => {
                 setSeed((s) => s + 1);
                 setSpins((n) => n + 1);
               }}
               disabled={!list || list.length === 0}
             >
-              <Icon icon={PickIcon} small style={{ rotate: `${spins * 180}deg`, transition: "rotate var(--dur-slow) var(--ease-out)" }} />
+              <Icon icon={PickIcon} small style={{ rotate: `${spins * 180}deg` }} />
               Show others
             </button>
             ) : null}

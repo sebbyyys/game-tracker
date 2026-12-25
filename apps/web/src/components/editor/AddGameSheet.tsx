@@ -3,6 +3,7 @@ import { X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { normalizeTags, type Recommend, type Target } from "@gt/core";
 import { actions } from "../../lib/actions.ts";
+import { futureDay } from "../../lib/dates.ts";
 import { defaultGotDate } from "../../lib/gotDate.ts";
 import { invalidateData } from "../../lib/optimistic.ts";
 import { undoActivity, useSettings } from "../../lib/queries.ts";
@@ -126,7 +127,8 @@ function Body({ request, onClose, titleId }: { request: AddRequest; onClose: () 
     tagsErr = (e as Error).message;
   }
   const compBad = status === "completed" && (!comp.completedOn || comp.completedOn > today || (!!comp.startedOn && comp.startedOn > comp.completedOn));
-  const canSave = step === "form" && vals.title.trim() !== "" && !tagsErr && !compBad && !(addedOn && addedOn > today) && !busy;
+  const startBad = status === "playing" ? futureDay(startedOn, today) : null;
+  const canSave = step === "form" && vals.title.trim() !== "" && !tagsErr && !compBad && !startBad && !(addedOn && addedOn > today) && !busy;
 
   const submit = async () => {
     if (!canSave) return;
@@ -283,8 +285,10 @@ function Body({ request, onClose, titleId }: { request: AddRequest; onClose: () 
                     </div>
                     <div className="field">
                       <label htmlFor="ag-started">Started on</label>
-                      <input id="ag-started" type="date" className="inp num" value={startedOn} max={today} onChange={(e) => setStartedOn(e.target.value)} />
-                      <span className="hint" />
+                      <input id="ag-started" type="date" className="inp num" value={startedOn} max={today} aria-invalid={startBad ? true : undefined} onChange={(e) => setStartedOn(e.target.value)} />
+                      <span className="hint bad" role="alert">
+                        {startBad}
+                      </span>
                     </div>
                     <DurationCommit label="Already played (optional)" minutes={clockMin} allowEmpty placeholder="0h 00m" onSave={async (m) => (setClockMin(m), null)} />
                     <div className="span2">

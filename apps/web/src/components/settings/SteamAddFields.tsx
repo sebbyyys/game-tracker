@@ -33,8 +33,9 @@ export const addTitle = (licence: string, d: AddDraft) => d.title ?? stripLicenc
 export function addProblems(d: AddDraft, today: string) {
   const late = (day: string | undefined) => (day && day > today ? "Pick today or an earlier day." : null);
   const hours = d.status === "completed" ? parseOptionalDuration(d.hours) : null;
+  const afterFinish = d.status === "completed" && !!d.startedOn && !!d.completedOn && d.startedOn > d.completedOn;
   return {
-    started: d.status === "playing" ? late(d.startedOn) : null,
+    started: d.status === "playing" || d.status === "completed" ? (late(d.startedOn) ?? (afterFinish ? "Start on or before the day you finished." : null)) : null,
     finished: d.status !== "completed" ? null : d.completedOn ? late(d.completedOn) : "Required.",
     hours: hours && !hours.ok ? hours.error : null,
   };
@@ -48,7 +49,7 @@ export function addBody(licence: string, date: string, d: AddDraft & { status: L
     date,
     status: d.status,
     ...(d.status === "playing" ? { startedOn: d.startedOn || today } : null),
-    ...(d.status === "completed" ? { completedOn: d.completedOn, score: d.score, playedMin: hours.ok ? hours.minutes : null } : null),
+    ...(d.status === "completed" ? { ...(d.startedOn ? { startedOn: d.startedOn } : null), completedOn: d.completedOn, score: d.score, playedMin: hours.ok ? hours.minutes : null } : null),
   };
 }
 
@@ -63,6 +64,7 @@ export function AddFields({ id, date, licence, draft, titleProblem, today, onCha
       ) : null}
       {draft.status === "completed" ? (
         <>
+          <TextField id={`${id}-started`} label="Started on (optional)" type="date" max={today} live value={draft.startedOn ?? ""} validate={() => bad.started} onSave={(startedOn) => onChange({ startedOn })} />
           <TextField id={`${id}-finished`} label="Finished on" type="date" max={today} live value={draft.completedOn} validate={() => bad.finished} onSave={(completedOn) => onChange({ completedOn })} />
           <TextField id={`${id}-hours`} label="Hours played (optional)" live value={draft.hours} validate={() => bad.hours} onSave={(hours) => onChange({ hours })} />
           <div className="field span2">

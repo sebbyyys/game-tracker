@@ -104,7 +104,8 @@ for (const [name, use] of [
       await expect(row(names.alder)).toContainText(`Steam licence, app ${app(1)}`);
       await expect(row(names.alder)).toContainText("12 Dec 2023");
       await expect(row(names.birch).getByRole("checkbox")).not.toBeChecked();
-      await expect(row(names.birch)).toContainText("No longer active on Steam");
+      await expect(row(names.birch)).toContainText("Inactive licence");
+      await expect(page.getByText("Steam lists this licence as inactive", { exact: false })).toHaveCount(1);
       await expect(row(names.cedar).getByRole("checkbox")).toBeChecked();
       await expect(row(names.elm)).toHaveCount(0);
       expect(await sideways(page)).toEqual([0, 0]);

@@ -39,9 +39,8 @@ const NOT_AVAILABLE: [method: RegExp, path: RegExp][] = [
   [/^POST$/, /^\/api\/games\/\d+\/steam-sync$/],
   [/^POST$/, /^\/api\/wishlist\/prices\/refresh$/],
   [/^POST$/, /^\/api\/games\/\d+\/price\/refresh$/],
-  [/^GET$/, /^\/api\/wishlist\/search$/],
   [/^GET$/, /^\/api\/igdb\/cover\//],
-  // Search and Steam links are answered from the bundled list (lookup.ts).
+  // Search (the Add window's and the wishlist's) and Steam links are answered from the bundled list (lookup.ts).
   [/^(GET|POST)$/, /^\/api\/gameinfo\/(?!search$|from-link$)/],
   [/^(POST|PUT|PATCH|DELETE)$/, /^\/api\/enrich(\/|$)/],
   [/^(POST|PUT|PATCH|DELETE)$/, /^\/api\/games\/\d+\/art\/.+$/],

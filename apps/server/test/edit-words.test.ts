@@ -54,6 +54,18 @@ describe("game edits", () => {
     expect(await both(updateGame(db, g.id, { title: "Hades II" }, "ui", today))).toEqual(["Renamed Hades to Hades II", "Undone. The title is Hades again."]);
   });
 
+  it("calls a wishlist game's date what its form calls it", async () => {
+    const g = await game("Hades", { owned: false, addedOn: "2026-01-03" });
+    expect(await both(updateGame(db, g.id, { addedOn: "2025-11-20" }, "ui", today))).toEqual([
+      'Changed the "Wishlisted on" date of Hades from 3 Jan 2026 to 20 Nov 2025',
+      'Undone. The "Wishlisted on" date of Hades is 3 Jan 2026 again.',
+    ]);
+    expect(await both(updateGame(db, g.id, { addedOn: null }, "ui", today))).toEqual([
+      'Cleared the "Wishlisted on" date of Hades (it was 3 Jan 2026)',
+      'Undone. The "Wishlisted on" date of Hades is 3 Jan 2026 again.',
+    ]);
+  });
+
   it("says yes/no fields as sentences", async () => {
     const g = await game("Hades", { owned: false });
     expect(await both(updateGame(db, g.id, { owned: true }, "ui", today))).toEqual(["Marked Hades as owned", "Undone. Hades is marked as not owned again."]);

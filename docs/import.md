@@ -72,7 +72,7 @@ Sets **Got it on** for the games you track to the day you got them on Steam. No 
 
 - The file or text is read in your browser. Only app numbers, dates and whether each licence is active are sent to your server, and nothing of the list is saved. Files can be up to 50 MB.
 - Only games your tracker has a Steam app for can be matched.
-- An app with several licences gets the earliest active one. A licence from a subscription that ended (EA Play, for example) doesn't hide the copy you bought later. If all of them are inactive, it is left unticked and says **No longer active on Steam**.
+- An app with several licences gets the earliest active one. A licence from a subscription that ended (EA Play, for example) doesn't hide the copy you bought later. If all of them are inactive, the game is left unticked and says **Inactive licence**. Steam lists a licence that way after a refund, or when a free weekend or a subscription ended, so its date may not be when you got the game.
 - A game on a console is left unticked (its Steam app may only be there for artwork), and so are two copies of one app that can't be told apart.
 - Steam's window keeps only the last lines, so a copy from it can miss the start. You are told when it does; the log file has them all.
 

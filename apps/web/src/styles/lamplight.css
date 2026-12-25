@@ -82,7 +82,7 @@ html[data-style="lamplight"][data-glow="off"] body::before { content: none; }
 
 /* ── The progress line of the dashboard's hero (components/looks/lamplight) ── */
 html[data-style="lamplight"] .ll-meter { height: 6px; border-radius: 6px; background: var(--room-track); overflow: hidden; }
-html[data-style="lamplight"] .ll-meter i { display: block; height: 100%; border-radius: 6px; background: var(--lamp); transition: width .4s ease; }
+html[data-style="lamplight"] .ll-meter i { display: block; height: 100%; border-radius: 6px; background: var(--lamp); transition: width var(--dur-expressive) ease; }
 html[data-style="lamplight"] .ll-meter-text { display: flex; justify-content: space-between; gap: 12px; margin: 8px 0 0; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; color: var(--text2); }
 @media (prefers-reduced-motion: reduce) {
   html[data-style="lamplight"] .ll-meter i { transition: none; }
