@@ -5,6 +5,7 @@ import { actions, useRunAction } from "../../lib/actions.ts";
 import { useDurationField } from "../../lib/duration-field.ts";
 import { useGame } from "../../lib/queries.ts";
 import { describeFinishSync, finishHours, finishMinutes } from "../../lib/steam-sync.ts";
+import { storyProblem } from "../../lib/story.ts";
 import type { Playthrough } from "../../lib/types.ts";
 import { DayField } from "../DayField.tsx";
 import { Dialog } from "../Dialog.tsx";
@@ -47,7 +48,8 @@ export function MarkCompleteDialog({
   const [{ game, playthrough, playedMin }] = useState({ game: gameNow, playthrough: runNow, playedMin: playedNow });
   const [started, setStarted] = useState(playthrough?.startedOn ?? "");
   const [date, setDate] = useState(today);
-  const played = useDurationField(playedMin ?? (playthrough ? Math.max(0, playthrough.playedMin - playthrough.clockStartMin) : null));
+  // A story time can be ahead of the logged hours (the story window reads Steam's total): the hours start no lower.
+  const played = useDurationField(playedMin ?? (playthrough ? Math.max(0, playthrough.playedMin - playthrough.clockStartMin, playthrough.storyMin ?? 0) : null));
   const [score, setScore] = useState<number | null>(null);
   const [hundred, setHundred] = useState(playthrough?.target === "100%");
   const [recommend, setRecommend] = useState<Recommend | null>(null);
@@ -101,8 +103,9 @@ export function MarkCompleteDialog({
     if (!startTyped && before.startedOn) setStarted(before.startedOn);
   }, [detail.data]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const storyBad = storyProblem({ storyOn: null, storyMin: story.minutes ?? null, startedOn: null, completedOn: date, playedMin: minutes ?? null });
   // Not before the game is read: finishing a carried-on run sooner would clear its earlier score and review.
-  const valid = !(game && detail.isPending) && minutes !== undefined && story.minutes !== undefined && !!date && date <= today && !(!!startedOn && startedOn > date);
+  const valid = !(game && detail.isPending) && minutes !== undefined && story.minutes !== undefined && !storyBad && !!date && date <= today && !(!!startedOn && startedOn > date);
   const finish = async () => {
     if (!game || !valid || sent.current) return;
     sent.current = true;
@@ -239,6 +242,7 @@ export function MarkCompleteDialog({
           placeholder="Optional"
           field={{
             ...story,
+            ...(storyBad ? { error: storyBad, echo: storyBad } : {}),
             setText: (t) => {
               setStoryTyped(true);
               story.setText(t);

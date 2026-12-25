@@ -72,9 +72,9 @@ export function RowFacts({ f, row, lastPlayed }: { f: Facts; row: PlayingItem["r
 
 /**
  * Main, Main+Extra and 100% side by side; the one you're aiming for is highlighted. With a story time (`you`), yours is
- * written under the main length and your total so far under 100%.
+ * written under the main length, and your total so far under 100% when that is the target (`full`), else under Extra.
  */
-export function Lengths({ f, target, you }: { f: Facts; target: string; you?: { story: number; total: number } | null }) {
+export function Lengths({ f, target, you }: { f: Facts; target: string; you?: { story: number; total: number; full: boolean } | null }) {
   const cells: [string, string, number | null][] = [
     ["Main", "Main", f.main],
     ["Main+Extra", "Extra", f.extra],
@@ -87,7 +87,7 @@ export function Lengths({ f, target, you }: { f: Facts; target: string; you?: { 
         <li key={key} className={key === target ? "on" : undefined} aria-current={key === target ? "true" : undefined}>
           <span>{label}</span>
           <b>{min == null ? "—" : formatDuration(min)}</b>
-          {you && key !== "Main+Extra" ? <span>You: {formatDuration(key === "Main" ? you.story : you.total)}</span> : null}
+          {you && (key === "Main" || key === (you.full ? "100%" : "Main+Extra")) ? <span>You: {formatDuration(key === "Main" ? you.story : you.total)}</span> : null}
         </li>
       ))}
     </ul>
@@ -137,7 +137,7 @@ export function FactList({ item, f, today, wide = false }: { item: PlayingItem; 
           ))}
         </dl>
       ) : null}
-      <Lengths f={f} target={item.game.ongoing ? "" : r.target} you={item.playthrough.storyMin != null ? { story: item.playthrough.storyMin, total: r.playedMin } : null} />
+      <Lengths f={f} target={item.game.ongoing ? "" : r.target} you={item.playthrough.storyMin != null ? { story: item.playthrough.storyMin, total: r.playedMin, full: r.target === "100%" } : null} />
       {f.notes && !wide ? <p className="np-note" title={f.notes}>{f.notes}</p> : null}
     </div>
   );

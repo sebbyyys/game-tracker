@@ -594,8 +594,9 @@ export async function markCompleteIn(tx: Tx, gameId: number, input: MarkComplete
   const from = pt ? continuedFrom(pt, await tx.select().from(completions).where(eq(completions.playthroughId, pt.id)).for("update")) : undefined;
   const startedOn = input.startedOn === undefined ? (from ? from.startedOn : (pt?.startedOn ?? null)) : (values.startedOn ?? null);
   checkOrder(startedOn, values.completedOn!);
-  // This run's time: the clock minus what was on it when the run started.
-  const playedMin = input.playedMin === undefined ? (pt ? Math.max(0, pt.playedMin - pt.clockStartMin) : null) : (values.playedMin ?? null);
+  // This run's time: the clock minus what was on it when the run started. A story time kept from the run can be ahead of
+  // it (the story window reads Steam's total), and then raises it rather than stopping the game from being completed.
+  const playedMin = input.playedMin !== undefined ? (values.playedMin ?? null) : pt ? Math.max(0, pt.playedMin - pt.clockStartMin, input.storyMin === null ? 0 : (pt.storyMin ?? 0)) : null;
   const storyOn = input.storyOn === undefined ? (pt?.storyOn ?? null) : (values.storyOn ?? null);
   const storyMin = input.storyMin === undefined ? (pt?.storyMin ?? null) : (values.storyMin ?? null);
   checkStory({ storyOn, storyMin, startedOn, completedOn: values.completedOn!, totalMin: playedMin || null }, input.today);

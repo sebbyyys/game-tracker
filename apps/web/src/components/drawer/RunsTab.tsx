@@ -221,7 +221,7 @@ function RunCard({ run, game, pt, today, achievements, earned, events, firstRun,
         <span className="rn-badge" data-s={run.status}>
           {RUN_STATUS_LABEL[run.status]}
         </span>
-        <span className="rn-time num">{run.runMin == null ? "—" : open ? formatDuration(run.runMin) : storyAndTotal(run.storyMin, run.runMin)}</span>
+        <span className="rn-time num">{run.runMin == null ? "—" : open ? formatDuration(run.runMin) : storyAndTotal(run.storyMin, run.runMin, run.status === "mastered")}</span>
         {run.storyMin != null && (open || run.runMin == null) ? <span className="rn-meta">{storyText(run.storyMin)}</span> : null}
       </div>
       <p className="rn-meta">

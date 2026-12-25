@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { asc } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { undo } from "../src/activity.ts";
 import { exportBackup, restoreBackup } from "../src/backup/json.ts";
 import type { Db } from "../src/db/client.ts";
@@ -111,6 +111,22 @@ describe("story on a run", () => {
     await play(db, pb.id, "2026-02-01", 600);
     await patch(db, pb.id, { storyOn: "2026-02-01", storyMin: 600 });
     expect((await complete(db, b.id, { storyOn: null, storyMin: null })).result.completion).toMatchObject({ storyOn: null, storyMin: null });
+  });
+
+  it("doesn't block completing when it is ahead of the logged time, as one read from Steam's total is", async () => {
+    const db = await setup();
+    const a = await game(db, "Lantern Vale");
+    const pa = await start(db, a.id);
+    await play(db, pa.id, "2026-02-01", 600);
+    await db.update(schema.games).set({ steamPlaytimeMin: 3000 }).where(eq(schema.games.id, a.id));
+    await patch(db, pa.id, { storyOn: "2026-02-01", storyMin: 2000 });
+    const b = await game(db, "Moss Harbour");
+    await start(db, b.id);
+    // Both given by hand: still refused.
+    await expect(complete(db, a.id, { playedMin: 600, storyMin: 2000 })).rejects.toThrow("can't be more than the 10h 00m");
+    await bulkRunAction(db, [a.id, b.id], "complete", { today }, "ui");
+    const [done] = await comps(db);
+    expect(done).toMatchObject({ gameId: a.id, storyMin: 2000, playedMin: 2000 });
   });
 
   it("edits and validates it on a completion", async () => {

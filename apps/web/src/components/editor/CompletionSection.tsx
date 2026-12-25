@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import type { Recommend } from "@gt/core";
 import { formatDuration, storyMinAt } from "@gt/core";
 import { futureDay } from "../../lib/dates.ts";
+import { storyProblem } from "../../lib/story.ts";
 import { Stars } from "../ui.tsx";
 import { DurationCommit, TextCommit } from "../playing/fields.tsx";
 import { RecommendPicker, ScorePicker } from "./controls.tsx";
@@ -17,14 +18,6 @@ export interface CompletionValues {
   notes: string | null;
   storyOn: string | null;
   storyMin: number | null;
-}
-
-/** What is wrong between the story fields and the rest, or null. */
-export function storyProblem(v: CompletionValues): string | null {
-  if (v.storyOn && v.completedOn && v.storyOn > v.completedOn) return "Finish the story on or before the day you finished.";
-  if (v.storyOn && v.startedOn && v.storyOn < v.startedOn) return "Finish the story on or after the day you started.";
-  if (v.storyMin != null && v.playedMin != null && v.playedMin > 0 && v.storyMin > v.playedMin) return "Story hours can't be more than the hours played.";
-  return null;
 }
 
 export type CompletionSave = (patch: Partial<CompletionValues>, message: string) => unknown | Promise<unknown>;

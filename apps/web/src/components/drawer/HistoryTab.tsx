@@ -85,7 +85,7 @@ function Playthrough({ p, run: asRun, title, number }: { p: Playthrough & { sess
         {p.active ? <span className="badge-active">Active</span> : null}
         <span className="dw-note">{p.target}</span>
         <span className="num ml-auto">
-          {p.active || asRun?.storyMin == null ? formatDuration(p.playedMin) : storyAndTotal(asRun.storyMin, asRun.runMin ?? p.playedMin)}
+          {p.active || asRun?.storyMin == null ? formatDuration(p.playedMin) : storyAndTotal(asRun.storyMin, asRun.runMin ?? p.playedMin, asRun.status === "mastered")}
         </span>
         {p.active && asRun?.storyMin != null ? <span className="dw-note">{storyText(asRun.storyMin)}</span> : null}
       </div>

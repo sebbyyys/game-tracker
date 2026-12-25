@@ -212,7 +212,7 @@ export function OverviewTab({ d, mid, onTab, onAddNote }: { d: DrawerData; mid: 
                   </>
                 )}
               </Key>
-              <Key label="Played" sub={storyMin == null ? undefined : played == null ? storyText(storyMin) : storyAndTotal(storyMin, played)}>
+              <Key label="Played" sub={storyMin == null ? undefined : played == null ? storyText(storyMin) : storyAndTotal(storyMin, played, d.latest?.hundredPercent === true)}>
                 {fmt(played)}
               </Key>
               <Key label="Completed" sub={completed?.row ? pluralize(completed.row.daysAgo, "day ago", "days ago") : undefined}>
@@ -236,7 +236,7 @@ export function OverviewTab({ d, mid, onTab, onAddNote }: { d: DrawerData; mid: 
           <h3 id="dw-hltb" className="dw-h3">
             How long to beat
           </h3>
-          <HltbBars game={d.game} played={progress ? played : null} plain={!progress && (status === "playing" || status === "completed")} hue={STATUS_HUE[status]} you={storyMin != null && played != null ? { story: storyMin, total: played } : null} />
+          <HltbBars game={d.game} played={progress ? played : null} plain={!progress && (status === "playing" || status === "completed")} hue={STATUS_HUE[status]} you={storyMin != null && played != null ? { story: storyMin, total: played, full: status === "completed" ? d.latest?.hundredPercent === true : d.playing?.playthrough.target === "100%" } : null} />
         </section>
         {mid ? <RecentPlay d={d} onAll={() => onTab("history")} /> : null}
       </div>
@@ -342,16 +342,17 @@ function ExtLink({ href, stored, children }: { href: string; stored: boolean; ch
 
 /**
  * `plain` writes the times without tracks: beside your own play time a half-full one reads as how far you are.
- * With a story time (`you`), yours is written by the main length and your total by the 100% length.
+ * With a story time (`you`), yours is written by the main length, and your total by the 100% length when it is one that
+ * reaches 100% (`full`), else by Main + extra.
  */
-function HltbBars({ game, played, plain, hue, you }: { game: DrawerData["game"]; played: number | null; plain: boolean; hue: string; you: { story: number; total: number } | null }) {
+function HltbBars({ game, played, plain, hue, you }: { game: DrawerData["game"]; played: number | null; plain: boolean; hue: string; you: { story: number; total: number; full: boolean } | null }) {
   const bars: [string, number | null][] = [
     ["Main", game.hltbMainMin],
     ["Main + extra", game.hltbExtraMin],
     ["100%", game.hltb100Min],
   ];
   const max = Math.max(1, ...bars.map(([, v]) => v ?? 0), played ?? 0);
-  const yours = (label: string) => (!you || label === "Main + extra" ? undefined : `You: ${formatDuration(label === "Main" ? you.story : you.total)}`);
+  const yours = (label: string) => (!you || (label !== "Main" && label !== (you.full ? "100%" : "Main + extra")) ? undefined : `You: ${formatDuration(label === "Main" ? you.story : you.total)}`);
   if (bars.every(([, v]) => v == null)) return <p className="dw-note">No times yet. Add them on the Details tab.</p>;
   if (plain)
     return (
