@@ -11,7 +11,7 @@ Back to the [README](../README.md).
 | Area | Endpoints |
 |---|---|
 | Games | `GET/POST /api/games`, `GET/PATCH/DELETE /api/games/{id}`, `POST /api/games/bulk`, `GET /api/games/{id}/related` (see [below](#related-games-and-critic-scores)), `GET /api/games/index` (slim list of every game for search and pickers: `id`, `title`, `status`, `hltbMainMin`, `steamAppId`, `artStatus`, `artVersion`, `artKinds`, `artPrefs`) |
-| Lifecycle | `POST /api/games/{id}/start` (`target`, `platform`, `startedOn`, `clockStart`), `POST /api/games/{id}/complete`, `POST /api/games/{id}/backlog` |
+| Lifecycle | `POST /api/games/{id}/start` (`target`, `platform`, `startedOn`, `clockStart`), `POST /api/games/{id}/complete`, `POST /api/games/{id}/continue-100` (see [below](#story-time-and-100)), `POST /api/games/{id}/backlog` |
 | Play time | `POST /api/playthroughs/{id}/sessions` (`duration`, `playedOn`, `note`), `PATCH/DELETE /api/playthroughs/{id}`, `PATCH/DELETE /api/sessions/{id}` (hand-logged time only), `POST /api/playthroughs/{id}/split` and `/merge-previous` (see [below](#split-or-merge-runs)) |
 | Run notes | `POST /api/playthroughs/{id}/notes` (`text`, `notedOn`), `PATCH/DELETE /api/run-notes/{id}`; read them as `journal` on each run of `GET /api/games/{id}`, see [below](#run-notes) |
 | Completions | `GET /api/completions`, `PATCH/DELETE /api/completions/{id}` |
@@ -92,6 +92,14 @@ The active playthrough ids come from `GET /api/views/playing`. In the app, **Log
 **Steam play time per day.** With a Steam key, the server reads your play time every hour. Steam only reports a running total and the last time you played, so the gain since the last read is placed on the days it was played: a 10-hour session that ends at 01:14 counts 8h 46m on the first day and 1h 14m on the next (split at local midnight in your `TZ`). Each game gets one Steam row per day, shown as "Steam" in Play history; Steam rows can't be edited, but time you log by hand sits beside them as a separate "Logged" row. The first run after midnight adds one note to the Activity log with the day's Steam time per game. Every hourly change can be undone from Activity. The wishlist is still read every three hours.
 
 **Time of day.** A session from a sync, tracker or the timer may carry `hours`: the minutes in each local hour of its day, such as `{"20": 45, "21": 30}`. It is left out when the time isn't known, and can add up to less than `minutes`, never more ([which sources give it](time-sources.md#time-of-day)). `GET /api/games/{id}`, `GET /api/sessions` and `GET /api/calendar` include it, the JSON backup keeps it, and `play-sessions.csv` has a "Time of day" column. `GET /api/stats/insights` sums it up as `timeOfDay`: `{minutes, days, hours, mostly}` over the last 12 months, where `hours` (24 numbers) stays empty until there are 10 hours of play with a known time over 5 days, and `mostly` `{from, to}` is the shortest stretch of at most 8 hours holding half of it.
+
+### Story time and 100%
+A run and a completion can carry the day the story was finished (`storyOn`) and the run's own time by then (`storyMin`, the same scale as a completion's `playedMin`: the clock less what was on it when the run started). Either may be set without the other, and both are `null` otherwise. The game is still counted once, on the day everything was finished.
+
+- `PATCH /api/playthroughs/{id}`, `PATCH /api/completions/{id}` and `POST /api/games/{id}/complete` take `storyOn` and `story` (a duration such as `"32h"`) or `storyMin`. `null` clears. On `complete`, a field left out comes from the run.
+- The story day can't be in the future, before the run's start or after the completion date, and the story time can't be more than the time played.
+- `POST /api/games/{id}/continue-100` is for a completed game whose latest completion isn't 100%. It reopens that run with the target "100%" and notes the story on it. The completion stays as it is while you play; `complete` then changes it instead of adding one, so the game moves to the new day and keeps its score, review, recommendation and start date unless you send others. One Undo puts the old completion back. Dropping or shelving the run leaves it untouched.
+- `runs.csv` and `completions.csv` of **Export everything** have "Story finished on" and "Story hours" columns, and the JSON backup keeps both fields.
 
 ### Run notes
 Each run in `GET /api/games/{id}` has a `journal`, oldest first: `{id, playthroughId, notedOn, kind, text}`. List endpoints don't include it.
