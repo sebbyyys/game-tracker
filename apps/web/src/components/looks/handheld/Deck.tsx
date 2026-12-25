@@ -106,6 +106,7 @@ function Screen({ item, today, logHere }: { item: PlayingItem; today: string; lo
         <p className="hh-sub">{where ? `${where}. ` : ""}{last}</p>
         <dl className="hh-readouts">
           <div><dt>Played</dt><dd><Roll value={formatDuration(r.playedMin)} /></dd></div>
+          {pt.storyMin != null ? <div><dt>Story</dt><dd><Roll value={formatDuration(pt.storyMin)} /></dd></div> : null}
           {showProgress && pct !== null && r.hoursLeftMin != null ? <div><dt>Left</dt><dd><Roll value={formatDuration(r.hoursLeftMin)} /></dd></div> : null}
           {pct !== null ? <div><dt>{OF_WORDS[r.target ?? "Main"]}</dt><dd><Roll value={`${pct}%`} /></dd></div> : null}
           {length ? <div><dt>{LENGTH_WORDS[length.of]}</dt><dd><Roll value={formatDuration(length.min)} /></dd></div> : null}

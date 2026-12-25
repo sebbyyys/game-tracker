@@ -7,6 +7,7 @@ import { backloggdUrl, hltbUrl } from "../backlog/shared.tsx";
 import { BigDuration, Icon } from "../ui.tsx";
 import { Bar, Pct, TimeLeft, type PlayingItem } from "./parts.tsx";
 import { PlatformLabel } from "../platforms/PlatformIcon.tsx";
+import { storyText } from "../../lib/story.ts";
 import { SyncedMark } from "../steam/SyncSteam.tsx";
 
 /** Everything extra Now playing shows about a game. The table view carries some of it; genre, the middle length, notes and achievements come from the game's own record (one cached request per game). */
@@ -69,8 +70,11 @@ export function RowFacts({ f, row, lastPlayed }: { f: Facts; row: PlayingItem["r
   );
 }
 
-/** Main, Main+Extra and 100% side by side; the one you're aiming for is highlighted. */
-export function Lengths({ f, target }: { f: Facts; target: string }) {
+/**
+ * Main, Main+Extra and 100% side by side; the one you're aiming for is highlighted. With a story time (`you`), yours is
+ * written under the main length and your total so far under 100%.
+ */
+export function Lengths({ f, target, you }: { f: Facts; target: string; you?: { story: number; total: number } | null }) {
   const cells: [string, string, number | null][] = [
     ["Main", "Main", f.main],
     ["Main+Extra", "Extra", f.extra],
@@ -83,6 +87,7 @@ export function Lengths({ f, target }: { f: Facts; target: string }) {
         <li key={key} className={key === target ? "on" : undefined} aria-current={key === target ? "true" : undefined}>
           <span>{label}</span>
           <b>{min == null ? "—" : formatDuration(min)}</b>
+          {you && key !== "Main+Extra" ? <span>You: {formatDuration(key === "Main" ? you.story : you.total)}</span> : null}
         </li>
       ))}
     </ul>
@@ -132,7 +137,7 @@ export function FactList({ item, f, today, wide = false }: { item: PlayingItem; 
           ))}
         </dl>
       ) : null}
-      <Lengths f={f} target={item.game.ongoing ? "" : r.target} />
+      <Lengths f={f} target={item.game.ongoing ? "" : r.target} you={item.playthrough.storyMin != null ? { story: item.playthrough.storyMin, total: r.playedMin } : null} />
       {f.notes && !wide ? <p className="np-note" title={f.notes}>{f.notes}</p> : null}
     </div>
   );
@@ -159,6 +164,7 @@ export function HeroStats({ item, f, today, showProgress }: { item: PlayingItem;
         <dd>
           <b><BigDuration minutes={r.playedMin} /></b>
           <span className="sub">{r.playedSource === "steam" ? <SyncedMark game={item.game} buttonOnly /> : null}{gameTimeSource(item, f)}</span>
+          {item.playthrough.storyMin != null ? <span className="sub">{storyText(item.playthrough.storyMin)}</span> : null}
         </dd>
       </div>
       {hasProgress ? (

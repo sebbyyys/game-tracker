@@ -7,6 +7,7 @@
 .pl-tag { display: inline-block; margin-left: var(--s-2); padding: 0 var(--s-2); border: 1px solid var(--line3); border-radius: var(--r-sm); font: 500 var(--fs-2xs)/18px var(--ui); color: var(--text2); vertical-align: middle; white-space: nowrap; }
 .pl-warn { display: inline-flex; align-items: center; gap: var(--s-1); margin-left: var(--s-3); color: var(--warn); }
 .pl-warn svg.i { width: 13px; height: 13px; }
+.story-mark { margin-left: var(--s-3); color: var(--np-muted); }
 .pl-switch { min-height: 32px; }
 .held .gart { opacity: .55; }
 .held .pl-title, .held .pp-title, .held .pc-title { color: var(--text2); }
@@ -184,7 +185,7 @@
   .pl-chev { grid-column: 3; grid-row: 1; }
   .pl-title { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
   .pl-line { white-space: normal; flex-wrap: wrap; }
-  .pl-warn { margin-left: 0; flex-basis: 100%; }
+  .pl-warn, .story-mark { margin-left: 0; flex-basis: 100%; }
       .pl-edit { padding: var(--s-4); }
   .pc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-3); }
   .pc-front { padding: var(--s-2); }

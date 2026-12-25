@@ -1,8 +1,9 @@
 import { RefreshCw, TriangleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { formatDuration, type Recommend } from "@gt/core";
+import { continuedFrom, formatDuration, type Recommend } from "@gt/core";
 import { actions, useRunAction } from "../../lib/actions.ts";
 import { useDurationField } from "../../lib/duration-field.ts";
+import { useGame } from "../../lib/queries.ts";
 import { describeFinishSync, finishHours, finishMinutes } from "../../lib/steam-sync.ts";
 import type { Playthrough } from "../../lib/types.ts";
 import { DayField } from "../DayField.tsx";
@@ -51,6 +52,8 @@ export function MarkCompleteDialog({
   const [hundred, setHundred] = useState(playthrough?.target === "100%");
   const [recommend, setRecommend] = useState<Recommend | null>(null);
   const [notes, setNotes] = useState("");
+  const story = useDurationField(playthrough?.storyMin ?? null);
+  const [storyTyped, setStoryTyped] = useState(false);
   const { run, busy } = useRunAction();
   const editGame = useEditGame();
   const [done, setDone] = useState(false);
@@ -80,7 +83,26 @@ export function MarkCompleteDialog({
     if (!startTyped && newStart) setStarted(newStart);
   }, [result]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const valid = minutes !== undefined && !!date && date <= today && !(!!startedOn && startedOn > date);
+  // The game's runs, for a window opened without one and for a run carried on from a finished game.
+  const detail = useGame(game?.id ?? null);
+  const [filled, setFilled] = useState(false);
+  useEffect(() => {
+    if (filled || !detail.data) return;
+    setFilled(true);
+    const current = playthrough ?? detail.data.playthroughs.find((p) => p.active);
+    if (!current) return;
+    if (!playthrough && !storyTyped) story.reset(current.storyMin ?? null);
+    const before = continuedFrom(current, detail.data.completions);
+    if (!before) return;
+    setScore((s) => s ?? before.score);
+    setRecommend((r) => r ?? before.recommend);
+    setNotes((n) => n || (before.notes ?? ""));
+    setHundred(true);
+    if (!startTyped && before.startedOn) setStarted(before.startedOn);
+  }, [detail.data]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Not before the game is read: finishing a carried-on run sooner would clear its earlier score and review.
+  const valid = !(game && detail.isPending) && minutes !== undefined && story.minutes !== undefined && !!date && date <= today && !(!!startedOn && startedOn > date);
   const finish = async () => {
     if (!game || !valid || sent.current) return;
     sent.current = true;
@@ -90,6 +112,8 @@ export function MarkCompleteDialog({
           startedOn: startedOn || null,
           completedOn: date,
           played: minutes ?? undefined,
+          // Left out when never filled in, so the run's own stays; emptied by hand, it is cleared.
+          story: storyTyped || story.minutes !== null ? story.minutes : undefined,
           score,
           hundredPercent: hundred,
           recommend,
@@ -124,7 +148,6 @@ export function MarkCompleteDialog({
   }, [waiting]);
 
   if (!game) return null;
-  const line = steam.busy ? { message: "Getting the latest from Steam…", bad: false } : steam.result ? describeFinishSync(steam.result, fresh) : steam.error ? { message: `Couldn't sync with Steam. ${steam.error}`, bad: true } : null;
   return (
     <Dialog
       open
@@ -173,19 +196,7 @@ export function MarkCompleteDialog({
       }
     >
       <div className="mc-body" data-done={done || undefined}>
-      {steam.on && line ? (
-        <div className={`mc-sync${line.bad ? " bad" : ""}${steam.busy ? " is-syncing" : ""}`} inert={done}>
-          <p role="status">
-            <Icon icon={line.bad ? TriangleAlert : RefreshCw} />
-            <span>{line.message}</span>
-          </p>
-          {line.bad && !steam.busy ? (
-            <button type="button" className="btn sm" onClick={steam.retry}>
-              Try again
-            </button>
-          ) : null}
-        </div>
-      ) : null}
+      <FinishSyncLine steam={steam} hours={fresh} inert={done} />
       <div className="form-grid" inert={done}>
         <DayField
           id="sdate"
@@ -223,6 +234,17 @@ export function MarkCompleteDialog({
             </button>
           </div>
         ) : null}
+        <DurationField
+          label="Story hours"
+          placeholder="Optional"
+          field={{
+            ...story,
+            setText: (t) => {
+              setStoryTyped(true);
+              story.setText(t);
+            },
+          }}
+        />
         <div className="field span2">
           <ScorePicker labelId="score-l" value={score} onChange={setScore} />
         </div>
@@ -252,5 +274,24 @@ export function MarkCompleteDialog({
       ) : null}
       </div>
     </Dialog>
+  );
+}
+
+/** The line about the Steam sync a finishing window starts with, and "Try again" when it couldn't be read. */
+export function FinishSyncLine({ steam, hours, inert }: { steam: ReturnType<typeof useFinishSync>; hours: number | null; inert?: boolean }) {
+  const line = steam.busy ? { message: "Getting the latest from Steam…", bad: false } : steam.result ? describeFinishSync(steam.result, hours) : steam.error ? { message: `Couldn't sync with Steam. ${steam.error}`, bad: true } : null;
+  if (!steam.on || !line) return null;
+  return (
+    <div className={`mc-sync${line.bad ? " bad" : ""}${steam.busy ? " is-syncing" : ""}`} inert={inert}>
+      <p role="status">
+        <Icon icon={line.bad ? TriangleAlert : RefreshCw} />
+        <span>{line.message}</span>
+      </p>
+      {line.bad && !steam.busy ? (
+        <button type="button" className="btn sm" onClick={steam.retry}>
+          Try again
+        </button>
+      ) : null}
+    </div>
   );
 }

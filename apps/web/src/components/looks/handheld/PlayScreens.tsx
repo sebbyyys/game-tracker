@@ -7,6 +7,7 @@ import { usePinned } from "../../../lib/pin.ts";
 import { sessionsFrom } from "../../../lib/prefetch.ts";
 import { useSessions, useSettings } from "../../../lib/queries.ts";
 import { useEnrichSources } from "../../../lib/sources.ts";
+import { storyText } from "../../../lib/story.ts";
 import { useGameDrawer } from "../../../router.tsx";
 import { LogTimeDialog } from "../../actions/LogTimeDialog.tsx";
 import { steamSynced } from "../../dashboard/leftOff.ts";
@@ -94,6 +95,7 @@ function PlayScreen({ item, wide, pinned, sessions, today, showProgress, select 
           <p className="hh-play-big">
             <b><Roll value={formatDuration(left ?? r.playedMin)} /></b>
             <span>{left != null ? "left" : "played"}</span>
+            {pt.storyMin != null ? <span>{storyText(pt.storyMin)}</span> : null}
             {target != null ? <span className="of">{formatDuration(r.playedMin)} of {formatDuration(target)}</span> : null}
           </p>
           {pct !== null ? (
