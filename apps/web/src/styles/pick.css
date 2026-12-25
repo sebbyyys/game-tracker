@@ -50,4 +50,5 @@
 
 /* Phone: one row that opens the filters, so the suggestion shows first. */
 .pk-toggle svg.i { transition: rotate var(--dur-fast) var(--ease-out); }
+@media (prefers-reduced-motion: no-preference) { .pk-again svg.i { transition: rotate var(--dur-slow) var(--ease-out); } }
 .pk-toggle[aria-expanded="true"] svg.i { rotate: 180deg; }

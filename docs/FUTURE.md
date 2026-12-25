@@ -2,18 +2,12 @@
 
 Ideas parked for later. Sizes: S (under an hour), M (a few hours), L (a day or more).
 
-## Everyday use
-- Setup checklist for a new install: import games, link Steam, set a goal (S)
-
 ## Insights
 - Wrapped per run: replays this year, longest run, most-shelved game (M)
 - Wrapped against your own past years (M)
 
 ## Wishlist
 - Calendar feed (ICS): wishlist launch days in your own calendar app, behind a private link (M)
-
-## Look and feel
-- One set of rules for motion: what moves, how far and how fast (S)
 
 ## Phone
 - Timer focus mode: one big clock with stop and note (M)

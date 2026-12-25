@@ -32,8 +32,8 @@ export function Toaster() {
     prev.current = live;
     if (gone.length === 0) return;
     setLeaving((l) => [...l, ...gone]);
-    const t = setTimeout(() => setLeaving((l) => l.filter((x) => !gone.includes(x))), 260);
-    return () => clearTimeout(t);
+    // Not cancelled when the next toast comes or goes within that time, or these would never be taken off the page.
+    setTimeout(() => setLeaving((l) => l.filter((x) => !gone.includes(x))), 260);
   }, [live]);
 
   useEffect(() => {

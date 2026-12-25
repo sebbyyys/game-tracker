@@ -112,7 +112,7 @@ describe("split a run at a day", () => {
   it("refuses in plain words", () => {
     const d = playing();
     expect(reason(planSplit(d, 4, at("")))).toBe("Pick the day the second run starts.");
-    expect(reason(planSplit(d, 4, at("2027-01-01")))).toBe("The second run can't start in the future.");
+    expect(reason(planSplit(d, 4, at("2027-01-01")))).toBe("Pick today or an earlier day.");
     expect(reason(planSplit(d, 4, at("2025-04-01")))).toBe("There is no session on or after that day for the second run.");
     const noTime = data({ playthroughs: [pt({ id: 4, active: true, playedMin: 60 })], sessions: [session(4, "2025-01-02", 60)] });
     expect(reason(planSplit(noTime, 4, at("2025-01-02")))).toBe("There is no time before that day, so there is nothing to split off.");

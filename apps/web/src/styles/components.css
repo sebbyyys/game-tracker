@@ -81,11 +81,11 @@ dialog.pal[open]::backdrop { transition-duration: var(--dur-fast); }
   .pal-list button { min-height: 48px; }
 }
 
-/* Game drawer shell: slides in from the right (bottom sheet on phone). Mounted conditionally, so it enters with @starting-style. */
+/* Game drawer shell: fades in from a little to the right (on a phone, a bottom sheet that slides up). Mounted conditionally, so it enters with @starting-style. */
 .drawer-back { position: fixed; inset: 0; z-index: 40; background: var(--scrim); opacity: 1; transition: opacity var(--dur-base) var(--ease-linear); }
 @starting-style { .drawer-back { opacity: 0; } }
 .drawer { position: fixed; top: 0; right: 0; bottom: 0; z-index: 41; width: min(560px, 100vw); background: var(--panel); border-left: 1px solid var(--line); box-shadow: var(--shadow-drawer); display: flex; flex-direction: column; translate: 0 0; opacity: 1; transition: translate var(--dur-slow) var(--ease-emph-out), opacity var(--dur-base) var(--ease-linear); }
-@starting-style { .drawer { translate: var(--dist-drawer) 0; opacity: 0; } }
+@starting-style { .drawer { translate: var(--dist-lg) 0; opacity: 0; } }
 .drawer .dw-h { padding: 18px var(--s-5) var(--s-3); border-bottom: 1px solid var(--line); display: flex; gap: var(--s-3); align-items: flex-start; }
 .drawer .dw-b { flex: 1; overflow: auto; padding: var(--s-4) var(--s-5) var(--s-6); }
 @media (max-width: 760px) {

@@ -163,7 +163,7 @@ export function planSplit(d: RunEditData, playthroughId: number, choice: SplitCh
   if (!own.length) return no("This run has no sessions, so there is no day to split it at.");
   const date = choice.date;
   if (!isIsoDate(date)) return no("Pick the day the second run starts.");
-  if (date > d.today) return no("The second run can't start in the future.");
+  if (date > d.today) return no("Pick today or an earlier day.");
   const moving = own.filter((s) => s.playedOn >= date);
   if (!moving.length) return no("There is no session on or after that day for the second run.");
   const c = clock(pt, d);

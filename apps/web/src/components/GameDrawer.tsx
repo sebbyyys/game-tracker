@@ -74,6 +74,11 @@ export function DrawerShell({ onClose, mid = false, game, detents = false, child
         e.preventDefault();
         onClose();
       }
+      // The focused control can go while the window is still loading. Focus is then on the page, where the trap below can't see it.
+      if (e.key === "Tab" && document.activeElement === document.body && !document.querySelector("dialog[open]")) {
+        e.preventDefault();
+        ref.current?.focus({ preventScroll: true });
+      }
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);

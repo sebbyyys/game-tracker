@@ -9,7 +9,7 @@
 .dw-grab { display: none; }
 
 /* Exit: React unmounts the drawer at once, so GameDrawer leaves an inert clone that plays this, then removes itself. */
-@keyframes dw-out-x { to { translate: var(--dist-drawer) 0; opacity: 0; } }
+@keyframes dw-out-x { to { translate: var(--dist-lg) 0; opacity: 0; } }
 @keyframes dw-out-y { to { translate: 0 var(--dist-drawer); opacity: 0; } }
 @keyframes dw-back-out { to { opacity: 0; } }
 .dw-ghost { pointer-events: none; }
@@ -20,9 +20,9 @@
 /* The window in the middle ("Open games"; never on phones, where the class is not set). Each look keeps its own
    drawer background; the frame is the same for all. */
 .dw-mid .drawer.dw { inset: 0; margin: auto; width: min(1040px, calc(100vw - 48px)); height: min(90dvh, 940px); border: 1px solid var(--line2); border-radius: calc(var(--r-panel) + 6px); box-shadow: var(--shadow); transition: opacity var(--dur-base) var(--ease-out), scale var(--dur-base) var(--ease-out); }
-@starting-style { .dw-mid .drawer.dw { translate: 0 0; scale: .97; opacity: 0; } }
+@starting-style { .dw-mid .drawer.dw { translate: 0 0; scale: var(--scale-enter); opacity: 0; } }
 .dw-mid .drawer-back { backdrop-filter: blur(8px); }
-@keyframes dw-out-mid { to { scale: .97; opacity: 0; } }
+@keyframes dw-out-mid { to { scale: var(--scale-enter); opacity: 0; } }
 .dw-ghost.dw-mid .drawer { animation-name: dw-out-mid; }
 
 /* The clicked cover grows into the window's art and back (lib/coverMorph.ts sets these classes and names the pictures).
@@ -33,9 +33,9 @@ html.dw-morph .dw-root:not(.dw-ghost) .dw-close { view-transition-name: dw-close
 html.dw-morph .dw-root:not(.dw-ghost) .dw-swap { view-transition-name: dw-swap; }
 html.dw-morph .dw-ghost .dw-hero .gart { visibility: hidden; }
 @starting-style { html.dw-morph .dw-mid .drawer.dw { scale: 1; } }
-html.dw-morph::view-transition-old(dw-head), html.dw-morph::view-transition-old(dw-close), html.dw-morph::view-transition-old(dw-swap) { animation-duration: .1s; }
-html.dw-morph::view-transition-group(dw-cover) { animation-duration: .38s; animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
-html.dw-morph::view-transition-old(dw-cover), html.dw-morph::view-transition-new(dw-cover) { height: 100%; width: 100%; object-fit: cover; animation-duration: .38s; }
+html.dw-morph::view-transition-old(dw-head), html.dw-morph::view-transition-old(dw-close), html.dw-morph::view-transition-old(dw-swap) { animation-duration: var(--dur-exit-fast); }
+html.dw-morph::view-transition-group(dw-cover) { animation-duration: var(--dur-slow); animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
+html.dw-morph::view-transition-old(dw-cover), html.dw-morph::view-transition-new(dw-cover) { height: 100%; width: 100%; object-fit: cover; animation-duration: var(--dur-slow); }
 
 @media (max-width: 760px) {
   .drawer.dw { --dw-grab: 24px; height: calc(100dvh - var(--s-5) - env(safe-area-inset-top)); border-left: 0; border-top: 1px solid var(--line2); border-radius: 16px 16px 0 0; }

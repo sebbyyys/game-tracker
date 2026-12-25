@@ -138,6 +138,11 @@ html[data-style="midnight"] .btn.ghost:hover { background: var(--inset); }
 html[data-style="midnight"] .btn.danger { background: transparent; }
 html[data-style="midnight"] .btn.sm { --btn-h: 30px; }
 html[data-style="midnight"] .btn.lg { --btn-h: 40px; }
+/* Phones: as tall as Classic's. The 44px tap area comes from phone.css, as in every look. */
+@media (max-width: 760px) {
+  html[data-style="midnight"] .btn { --btn-h: 40px; }
+  html[data-style="midnight"] .btn.sm { --btn-h: 36px; }
+}
 html[data-style="midnight"] .chip { border-radius: var(--r-ctl); border-color: var(--line3); }
 html[data-style="midnight"] .chip.primary { background: var(--btn); color: var(--on-btn); border-color: var(--btn); }
 html[data-style="midnight"] .seg-ctl { padding: 3px; gap: 2px; border: 1px solid var(--line2); border-radius: var(--r-ctl); background: var(--panel); overflow: visible; }

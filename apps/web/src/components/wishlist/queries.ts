@@ -65,7 +65,8 @@ export interface WishlistItem {
 
 /** GET /api/wishlist/search */
 export interface SearchResult {
-  igdbId: number;
+  /** Null only in the public demo, whose bundled games have none. */
+  igdbId: number | null;
   title: string;
   year: number | null;
   platforms: string[];
