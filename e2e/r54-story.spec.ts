@@ -106,6 +106,8 @@ test("story finished, then complete: both times are kept and shown", async ({ pa
   await expect(page.locator(`tr[data-game-id="${g.id}"]`)).toContainText("Story 10h 00m");
   await page.goto(`completed?game=${g.id}`);
   const win = page.getByRole("dialog", { name: g.title });
+  await expect(win.getByText("Story 10h 00m", { exact: true }).first()).toBeVisible();
+  await win.getByRole("tab", { name: "Runs" }).click();
   await expect(win.getByText("Story 10h 00m · Total 15h 00m").first()).toBeVisible();
 
   // The completion's own fields: a later story day offers the time played by then.
@@ -137,7 +139,10 @@ test("continue for 100%, then finish: the game is counted once, and Undo brings 
   const after = await full(page, g.id);
   expect(after.completions).toHaveLength(1);
   expect(after.completions[0]).toMatchObject({ completedOn: iso(0), playedMin: 1800, storyOn: iso(3), storyMin: 1200, score: 8, hundredPercent: true });
+  await expect(win.getByText("Story 20h 00m", { exact: true }).first()).toBeVisible();
+  await win.getByRole("tab", { name: "Runs" }).click();
   await expect(win.getByText("Story 20h 00m · Everything 30h 00m").first()).toBeVisible();
+  await win.getByRole("tab", { name: "Overview" }).click();
 
   await marked.getByRole("button", { name: "Undo" }).click();
   await expect(toast(page, /Undone[.:]/)).toBeVisible();

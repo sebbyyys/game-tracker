@@ -4,7 +4,7 @@ import { buildRuns, earlierScoredRuns, formatDuration, formatPercent, formatRati
 import { STATUS_HUE } from "../../lib/nav.ts";
 import { useSettings } from "../../lib/queries.ts";
 import { pickTip } from "../../lib/pickTip.ts";
-import { storyAndTotal, storyText } from "../../lib/story.ts";
+import { storyText } from "../../lib/story.ts";
 import { useTargetActions } from "../achievements/targetActions.ts";
 import { TargetRow } from "../achievements/TargetRow.tsx";
 import { drawerSections, targetCounts } from "../achievements/targets.ts";
@@ -212,7 +212,7 @@ export function OverviewTab({ d, mid, onTab, onAddNote }: { d: DrawerData; mid: 
                   </>
                 )}
               </Key>
-              <Key label="Played" sub={storyMin == null ? undefined : played == null ? storyText(storyMin) : storyAndTotal(storyMin, played, d.latest?.hundredPercent === true)}>
+              <Key label="Played" sub={storyText(storyMin) ?? undefined}>
                 {fmt(played)}
               </Key>
               <Key label="Completed" sub={completed?.row ? pluralize(completed.row.daysAgo, "day ago", "days ago") : undefined}>
