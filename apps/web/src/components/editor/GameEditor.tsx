@@ -44,7 +44,8 @@ export function GameEditor({ d, section, nonce, onOpenAchievements }: { d: Drawe
   }, [section, nonce]);
 
   const jump = (s: EditorSection) => {
-    document.getElementById(`ed-sec-${s}`)?.scrollIntoView({ block: "start", behavior: "smooth" });
+    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    document.getElementById(`ed-sec-${s}`)?.scrollIntoView({ block: "start", behavior: calm ? "auto" : "smooth" });
     document.getElementById(`ed-sec-${s}`)?.querySelector<HTMLElement>("h3")?.focus({ preventScroll: true });
   };
 

@@ -157,6 +157,20 @@ describe("the demo's lookups over the real server", () => {
     expect(row).toMatchObject({ owned: false, type: "DLC", steamAppId: 2778580, artStatus: "found" });
   });
 
+  it("answers the wishlist page's search from the same list, and a picked result is added by its title", async () => {
+    const t = await demo();
+    const search = async (q: string) => t.call(`/api/wishlist/search?q=${encodeURIComponent(q)}`);
+    const first = await search("vampire");
+    expect(first.status).toBe(200);
+    expect(first.body.results[0]).toEqual({ igdbId: null, title: "Vampire Survivors", year: 2022, platforms: [], genres: expect.any(Array), coverImageId: null, alreadyInTracker: null });
+    const { title, year } = first.body.results[0];
+    const made = await t.call("/api/wishlist", "POST", { title, year });
+    expect(made.status).toBe(201);
+    const [row] = await t.db.select().from(games);
+    expect(row).toMatchObject({ title: "Vampire Survivors", owned: false, steamAppId: 1794680, artStatus: "found" });
+    expect((await search("vampire")).body.results[0].alreadyInTracker).toMatchObject({ gameId: made.body.result.id, owned: false });
+  });
+
   it("leaves a game it doesn't know as it was typed", async () => {
     const t = await demo();
     const { id } = await t.add({ title: "My Own Game" });

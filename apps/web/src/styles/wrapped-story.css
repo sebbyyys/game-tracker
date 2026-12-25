@@ -110,7 +110,7 @@
 
 /* Top games: a fanned 3D stack, tilting with the pointer */
 .ws-top { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: clamp(1.5rem, 4vw, 5rem); align-items: center; }
-.ws-fan { position: relative; aspect-ratio: 16 / 11; max-height: 52vh; width: 100%; transform-style: preserve-3d; transform: perspective(1500px) rotateX(0) rotateY(0); transition: transform .25s var(--ease-out); }
+.ws-fan { position: relative; aspect-ratio: 16 / 11; max-height: 52vh; width: 100%; transform-style: preserve-3d; transform: perspective(1500px) rotateX(0) rotateY(0); transition: transform var(--dur-base) var(--ease-out); }
 .ws[data-ptr] .ws-fan { transform: perspective(1500px) rotateX(calc((var(--py) - .5) * -16deg)) rotateY(calc((var(--px) - .5) * 16deg)); }
 .ws-fan-c { position: absolute; width: calc(80% - var(--o) * 4%); left: calc(var(--o) * 8.5%); top: calc(26% - var(--o) * 7%); transform: translateZ(calc(var(--o) * -110px)) rotateY(-14deg) rotateZ(calc(var(--o) * 1.8deg)); filter: brightness(calc(1 - var(--o) * .13)); animation: ws-fan-in 1s var(--ease-out) backwards; animation-delay: calc(380ms + (var(--n) - var(--o)) * 90ms); }
 .ws-fan-c .gart { border-radius: 12px; box-shadow: 0 30px 50px -18px rgb(0 0 0 / .75), 0 0 0 1px rgb(255 255 255 / .14); }

@@ -238,14 +238,14 @@ async function undoneText(tx: Tx, summary: string, ops: UndoOp[]): Promise<strin
   const op = main[0];
   if (main.length === 1 && op?.op === "update" && (op.table === "games" || op.table === "completions" || op.table === "playthroughs")) {
     const g = schema.games;
-    const from = tx.select({ title: g.title }).from(g);
+    const from = tx.select({ title: g.title, status: g.status, owned: g.owned }).from(g);
     const [row] =
       op.table === "games"
         ? await from.where(eq(g.id, op.id))
         : op.table === "completions"
           ? await from.innerJoin(schema.completions, eq(schema.completions.gameId, g.id)).where(eq(schema.completions.id, op.id))
           : await from.innerJoin(schema.playthroughs, eq(schema.playthroughs.gameId, g.id)).where(eq(schema.playthroughs.id, op.id));
-    const text = row && restoredText(op.table, row.title, op.values);
+    const text = row && restoredText(op.table, row.title, row, op.values);
     if (text) return text;
   }
   return `Undone: ${clip(summary, 90)}`;

@@ -233,6 +233,12 @@ export function mountLookups(app: Hono, db: Db, list: Known[]): void {
   // "igdb" is the server's name for results that come with their details; the picker adds no note to these.
   app.get("/api/gameinfo/search", async (c) => c.json({ source: "igdb", results: await withTracked(searchKnown(list, c.req.query("q") ?? "")) }));
 
+  // The wishlist page's search, shaped like the server's. No IGDB id here: the page adds a picked result by its title.
+  app.get("/api/wishlist/search", async (c) => {
+    const results = (await withTracked(searchKnown(list, c.req.query("q") ?? ""))).map(({ igdbId, title, year, genres, coverImageId, alreadyInTracker }) => ({ igdbId, title, year, platforms: [], genres, coverImageId, alreadyInTracker }));
+    return c.json({ results });
+  });
+
   app.get("/api/gameinfo/from-link", async (c) => {
     let link: ParsedLink;
     try {

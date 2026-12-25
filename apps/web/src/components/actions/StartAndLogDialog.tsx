@@ -3,6 +3,7 @@ import { useState } from "react";
 import { actions, useRunAction, withCue } from "../../lib/actions.ts";
 import { useDurationField } from "../../lib/duration-field.ts";
 import { undoActivity, useGame } from "../../lib/queries.ts";
+import { DayField } from "../DayField.tsx";
 import { Dialog } from "../Dialog.tsx";
 import { DurationField } from "../DurationField.tsx";
 import { GameSub, type DialogGame } from "./shared.tsx";
@@ -57,10 +58,7 @@ export function StartAndLogDialog({ game, onClose }: { game: DialogGame; onClose
       }
     >
       <div className="form-grid">
-        <div className="field">
-          <label htmlFor="sl-day">Day played</label>
-          <input id="sl-day" type="date" className="inp num" value={day} max={today} onChange={(e) => setDay(e.target.value)} />
-        </div>
+        <DayField id="sl-day" label="Day played" value={day} today={today} onChange={setDay} />
         <DurationField label="How long" field={time} placeholder="e.g. 1h 30m" autoFocus />
         <p className="hint span2">This also moves the game to Now playing.</p>
       </div>

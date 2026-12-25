@@ -22,6 +22,7 @@
 .sd-sum:focus { outline: none; }
 .sd-sum b { color: var(--text); }
 .sd-cut { margin: 0 0 var(--s-3); padding: var(--s-2) var(--s-3); border: 1px solid var(--warn); border-radius: var(--r-ctl); font-size: var(--fs-ui); text-wrap: pretty; }
+.sd-inactive { color: var(--text2); margin: 0 0 var(--s-2); }
 .sd-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: var(--r-ctl); overflow: hidden; }
 .sd-list > li + li { border-top: 1px solid var(--line); }
 .sd-item { display: flex; align-items: flex-start; gap: var(--s-3); padding: var(--s-2) var(--s-3); min-height: 44px; cursor: pointer; font-size: var(--fs-ui); }
@@ -71,7 +72,8 @@
   .sd-un-pick > .cbx { flex-basis: 100%; }
   .sd-addto { flex: 1 1 100%; }
   .sd-addto .sel { flex: 1; width: auto; }
-  .sd-stuck { flex: 1 0 100%; margin: 0; }
+  .df:has(> .sd-stuck) { flex-wrap: wrap; }
+  .sd-stuck { order: -1; flex: 1 0 100%; margin: 0; }
   /* The link's 44px area sits over the next step and clear of the sheet's header. */
   .sd-paste .sv-steps { margin-top: var(--s-1); }
   .sd-paste .sv-steps .st-link { z-index: 1; }

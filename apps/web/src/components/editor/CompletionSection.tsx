@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
 import type { Recommend } from "@gt/core";
 import { formatDuration } from "@gt/core";
+import { futureDay } from "../../lib/dates.ts";
 import { Stars } from "../ui.tsx";
 import { DurationCommit, TextCommit } from "../playing/fields.tsx";
 import { RecommendPicker, ScorePicker } from "./controls.tsx";
@@ -51,6 +52,7 @@ export function CompletionFields({
           aria-invalid={startErr ? true : undefined}
           onChange={(e) => {
             const x = e.target.value;
+            if (futureDay(x, today)) return setStartErr(futureDay(x, today));
             if (x && x > v.completedOn) return setStartErr("Start on or before the day you finished.");
             setStartErr(null);
             void save({ startedOn: x || null }, `Start date of ${title} updated.`);

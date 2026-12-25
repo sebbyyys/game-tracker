@@ -6,6 +6,7 @@ import { invalidateData } from "../../lib/optimistic.ts";
 import { toast } from "../../lib/undo.ts";
 import { initials } from "../../lib/art.ts";
 import { useOpenGame } from "../../router.tsx";
+import { pickerHint } from "../gamepicker/hint.ts";
 import { Icon } from "../ui.tsx";
 import { DuplicateGameError, searchOptions, wishlistAdd, wishlistKey, type SearchResult, type WishlistAddBody } from "./queries.ts";
 
@@ -46,7 +47,7 @@ export function AddSearch({ inputRef, autoFocus = false }: { inputRef: RefObject
   const results = useMemo(() => (searching && term === dq ? (query.data ?? []) : []), [query.data, searching, term, dq]);
 
   const options = useMemo<Option[]>(() => {
-    const out: Option[] = results.map((r) => ({ kind: "result", key: `r${r.igdbId}`, result: r }));
+    const out: Option[] = results.map((r, i) => ({ kind: "result", key: `r${r.igdbId ?? `n${i}`}`, result: r }));
     if (term) out.push({ kind: "title", key: "title" });
     return out;
   }, [results, term]);
@@ -86,7 +87,7 @@ export function AddSearch({ inputRef, autoFocus = false }: { inputRef: RefObject
       finish();
       return;
     }
-    void add({ igdbId: r.igdbId }, r.title);
+    void add(r.igdbId != null ? { igdbId: r.igdbId } : { title: r.title, year: r.year }, r.title);
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -106,6 +107,8 @@ export function AddSearch({ inputRef, autoFocus = false }: { inputRef: RefObject
   };
 
   const listId = `${id}-list`;
+  const demo = pickerHint() != null; // the public demo searches its own short list
+  const where = demo ? "the demo's games" : "IGDB";
   const showList = open && term.length > 0;
   return (
     <div
@@ -141,11 +144,11 @@ export function AddSearch({ inputRef, autoFocus = false }: { inputRef: RefObject
         <div className="wl-pop">
           {term.length < MIN ? (
             <p className="wl-note" role="status">
-              Keep typing to search IGDB, or add it as typed.
+              Keep typing to search {where}, or add it as typed.
             </p>
           ) : !settled || query.isFetching ? (
             <p className="wl-note" role="status">
-              Searching IGDB…
+              Searching {where}…
             </p>
           ) : unavailable ? (
             <p className="wl-note" role="status">
@@ -163,7 +166,7 @@ export function AddSearch({ inputRef, autoFocus = false }: { inputRef: RefObject
             </p>
           ) : results.length === 0 ? (
             <p className="wl-note" role="status">
-              IGDB has nothing for “{term}”.
+              {demo ? "This demo doesn’t know" : "IGDB has nothing for"} “{term}”.
             </p>
           ) : null}
           <ul id={listId} role="listbox" aria-label="Search results">
