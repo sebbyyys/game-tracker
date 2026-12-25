@@ -8,6 +8,7 @@ import { shortDate } from "../../lib/dates.ts";
 import { keys } from "../../lib/queries.ts";
 import type { CompletedView, GameDetail } from "../../lib/types.ts";
 import { useArtImages } from "../artImages.tsx";
+import type { ArtGame } from "../GameArt.tsx";
 import { Icon } from "../ui.tsx";
 import { isSteamHeader } from "./wall.ts";
 
@@ -18,7 +19,7 @@ type Item = CompletedView["rows"][number];
  * chose that); a game without one gets its title on the plain fallback tile. Without pictures of your own, Steam's tall
  * cover replaces its cached header once it has loaded, when lookups are on.
  */
-function CoverArt({ game, portraits }: { game: Item["game"]; portraits: boolean }) {
+export function CoverArt({ game, portraits }: { game: ArtGame; portraits: boolean }) {
   const [steam, setSteam] = useState(false);
   const own = !!(game.artPrefs?.cover || game.artPrefs?.banner);
   const upgrade: ArtCandidate[] = steam && !own && game.steamAppId != null ? [{ src: steamTallUrl(game.steamAppId), slot: "cover", soft: true }] : [];

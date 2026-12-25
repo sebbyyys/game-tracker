@@ -27,3 +27,7 @@ export const hueVars = (hue: Section["hue"]) => ({ "--h": `var(--h-${hue})`, "--
 
 export const STATUS_HUE = { backlog: "backlog", playing: "play", completed: "done" } as const;
 export const STATUS_LABEL = { backlog: "Backlog", playing: "Now playing", completed: "Completed" } as const;
+
+/** Where a game stands, for a label. A wishlist game is stored as a backlog game that isn't owned. */
+export const statusOf = (g: { status: keyof typeof STATUS_LABEL; owned: boolean }): { hue: Section["hue"]; label: string } =>
+  g.status === "backlog" && !g.owned ? { hue: "wish", label: "Wishlist" } : { hue: STATUS_HUE[g.status], label: STATUS_LABEL[g.status] };

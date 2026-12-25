@@ -23,10 +23,33 @@
 .lst-mosaic { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 2px; aspect-ratio: 460 / 215; margin-bottom: var(--s-2); overflow: hidden; border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--line); }
 .lst-mosaic .gart.card { width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; }
 .lst-gap { background: var(--inset); }
+/* A chosen cover takes the whole box the mosaic would. */
+.lst-whole { grid-column: 1 / -1; grid-row: 1 / -1; min-width: 0; min-height: 0; width: 100%; height: 100%; object-fit: cover; }
 .lst-none { grid-column: 1 / -1; grid-row: 1 / -1; display: grid; place-items: center; background: var(--inset); color: var(--text3); }
 .lst-name { font-weight: 600; font-size: var(--fs-body); overflow-wrap: anywhere; }
 
-.lst-items, .lst-ranks { list-style: none; margin: var(--s-3) 0 0; padding: 0; }
+/* The same lists as rows: a small mosaic, then the name, the count and the note. */
+.lst-rows { list-style: none; margin: 0; padding: 0; }
+.lst-rows .lst-slot { display: flex; align-items: center; gap: var(--s-2); padding: var(--s-2) 0; border-top: 1px solid var(--line); }
+.lst-rows .lst-slot:first-child { border-top: 0; }
+.lst-rows .lst-slot.drop-before { box-shadow: 0 -2px 0 0 var(--h-done); }
+.lst-rows .lst-slot.drop-after { box-shadow: 0 2px 0 0 var(--h-done); }
+.lst-rows .lst-card { flex: 1; display: grid; grid-template-columns: 112px minmax(0, 1fr); grid-template-rows: 1fr auto auto 1fr; column-gap: var(--s-3); }
+.lst-rows .lst-mosaic { grid-column: 1; grid-row: 1 / -1; align-self: center; margin: 0; }
+.lst-rows .lst-name { grid-column: 2; grid-row: 2; }
+.lst-rows .lst-card .lst-sub { grid-column: 2; grid-row: 3; }
+.lst-rows .lst-rownote { grid-column: 2; grid-row: 4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text2); font-size: var(--fs-sm); }
+.lst-rows .lst-grip { order: -1; }
+
+/* Above one list's games: how many are finished, the status filter, the sort and the view. */
+.lst-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); margin-top: var(--s-3); }
+.lst-fin { display: flex; flex-direction: column; gap: 4px; width: 160px; margin-right: auto; color: var(--text2); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.lst-meter { height: 4px; overflow: hidden; border-radius: var(--r-pill); background: var(--inset); box-shadow: 0 0 0 1px var(--line); }
+.lst-meter i { display: block; height: 100%; background: var(--h-done); transition: width var(--dur-base) var(--ease-out); }
+.lst-bar .lst-status { width: auto; min-width: 140px; height: 32px; }
+.lst-hint { margin: var(--s-3) 0 0; color: var(--text2); font-size: var(--fs-sm); }
+
+.lst-items, .lst-ranks, .lst-details { list-style: none; margin: var(--s-3) 0 0; padding: 0; }
 .lst-item, .lst-ranks li { display: grid; align-items: center; column-gap: var(--s-3); padding: var(--s-2) 0; border-top: 1px solid var(--line); }
 .lst-item { grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-areas: "grip open score x"; }
 .lst-items.numbered .lst-item { grid-template-columns: auto 2ch minmax(0, 1fr) auto auto; grid-template-areas: "grip num open score x"; }
@@ -53,8 +76,50 @@
 .lst-one .gpick { max-width: 420px; }
 .lst-pick { display: flex; flex-wrap: wrap; gap: var(--s-3); }
 .lst-pick .field { width: 200px; }
+/* Details: a tall cover, the facts beside it and the whole note, read like an article. */
+.lst-details .lst-item { grid-template-columns: auto 112px minmax(0, 1fr) auto; grid-template-rows: auto 1fr; grid-template-areas: "grip cover head x" "grip cover note x"; align-items: start; column-gap: var(--s-4); row-gap: var(--s-2); padding: var(--s-4) 0; }
+.lst-details.numbered .lst-item { grid-template-columns: auto 2ch 112px minmax(0, 1fr) auto; grid-template-areas: "grip num cover head x" "grip num cover note x"; }
+.lst-dcover { grid-area: cover; display: block; width: 100%; padding: 0; border: 0; border-radius: var(--r-sm); background: none; color: inherit; cursor: pointer; }
+.lst-dcover .cw-art { display: block; }
+.lst-dhead { grid-area: head; min-width: 0; }
+.lst-dtitle { margin: 0; font-size: var(--fs-body); font-stretch: normal; letter-spacing: 0; }
+.lst-dtitle .lst-open { min-height: 0; }
+.lst-dtitle .lst-title { font-size: var(--fs-body); }
+.lst-dhead .lst-sub { margin-top: 2px; gap: var(--s-1) var(--s-3); }
+.lst-details .lst-why { grid-area: note; max-width: 68ch; margin: 0; color: var(--text); font-size: var(--fs-ui); line-height: 1.6; white-space: pre-line; }
+
+/* Covers: the gallery's cover cards, with the grip top left and remove top right. */
+.lst-covers .gl-page { padding: var(--s-3) 0 0; }
+.lst-covers .gl-wall .gl-row { border-bottom: 0; } /* no shelf under a list */
+.lst-covers .gl-card .gl-act { display: flex; justify-content: space-between; top: var(--s-1); left: var(--s-1); right: var(--s-1); pointer-events: none; }
+.lst-covers .gl-act .ibtn2 { pointer-events: auto; }
+.lst-covers .gl-act .lst-x { margin-left: auto; }
+.lst-cgrip { cursor: grab; touch-action: none; }
+.lst-covers .gl-card:focus-within .cw-info { opacity: 1; }
+.lst-covers .gl-card.dragging { opacity: .5; }
+.lst-covers .gl-card.drop-before { box-shadow: -4px 0 0 0 var(--h-done); }
+.lst-covers .gl-card.drop-after { box-shadow: 4px 0 0 0 var(--h-done); }
+.lst-covers .lst-cnum { bottom: var(--s-1); left: var(--s-1); right: auto; min-width: 20px; justify-content: center; font-variant-numeric: tabular-nums; }
+.lst-cnote { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; overflow-wrap: anywhere; margin-top: var(--s-1); }
+
 .lst-back { align-self: flex-start; margin: 0 0 var(--s-2); text-decoration: none; }
-.lst-note { max-width: 72ch; margin: calc(var(--s-3) * -1) 0 var(--s-4); color: var(--text2); font-size: var(--fs-ui); white-space: pre-line; overflow-wrap: anywhere; }
+/* The top of one list: its cover, with the note beside it. */
+.lst-top { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--s-3) var(--s-4); margin: calc(var(--s-3) * -1) 0 var(--s-4); }
+.lst-banner { width: 300px; max-width: 100%; }
+.lst-banner .lst-mosaic { margin: 0; }
+.lst-note { flex: 1 1 260px; max-width: 72ch; margin: 0; color: var(--text2); font-size: var(--fs-ui); white-space: pre-line; overflow-wrap: anywhere; }
+
+/* Change cover: the three kinds, then the games' art or your own picture. */
+.lst-kinds, .lst-arts { min-width: 0; margin: 0 0 var(--s-3); padding: 0; border: 0; }
+.lst-kinds { display: flex; flex-direction: column; gap: var(--s-1); }
+.lst-kinds .check { min-height: 32px; }
+.lst-arts { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: var(--s-3); max-height: min(320px, 40vh); overflow-y: auto; padding: 3px; }
+.lst-arts label { display: flex; flex-direction: column; gap: var(--s-1); min-width: 0; border-radius: var(--r-ctl); cursor: pointer; }
+.lst-arts label:has(input:checked) { outline: 2px solid var(--h-done); outline-offset: 1px; }
+.lst-arts .gart.card { width: 100%; }
+.lst-arts .check { min-width: 0; font-size: var(--fs-sm); }
+.lst-arts .check span { min-width: 0; overflow-wrap: anywhere; }
+.lst-preview { display: block; width: 100%; max-height: 200px; object-fit: contain; border-radius: var(--r-ctl); background: var(--inset); }
 
 @media (max-width: 760px) {
   .lst-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -75,8 +140,20 @@
   .lst-open { gap: var(--s-2); }
   .lst-open .gart.thumb { width: 48px !important; }
   .lst-back { height: var(--hit); }
+  .lst-top { margin-top: 0; } /* the header buttons wrap right down to here */
+  .lst-banner { width: 100%; }
+  .lst-arts { max-height: none; } /* the sheet scrolls; a second scroller inside it is a trap for a thumb */
+  .lst-kinds .check { min-height: var(--hit); }
   .lst-ticks li, .lst-ticks .check { min-height: var(--hit); }
   .lst-pick .field { flex: 1; width: auto; min-width: 0; }
   .lst-one .gpick { max-width: none; }
   .lst-one .gpick-list li { min-height: var(--hit); }
+  .lst-fin { width: 100%; }
+  .lst-bar .lst-status { flex: 1; height: var(--hit); }
+  .lst-rows .lst-card { grid-template-columns: 88px minmax(0, 1fr); column-gap: var(--s-2); }
+  .lst-rows .lst-grip { width: 28px; }
+  /* The cover keeps its size; the note goes under it at full width, and the controls stack on the left. */
+  .lst-details .lst-item, .lst-details.numbered .lst-item { grid-template-columns: auto 80px minmax(0, 1fr); grid-template-rows: auto auto auto auto; grid-template-areas: "num cover head" "grip cover head" "x cover head" "note note note"; column-gap: var(--s-3); }
+  .lst-details .lst-num { justify-self: center; }
+  .lst-dhead .lst-score { padding-left: 0; }
 }

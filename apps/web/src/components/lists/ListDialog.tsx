@@ -1,10 +1,10 @@
-import { Check, X } from "lucide-react";
+import { Check, ImagePlus, X } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { Dialog } from "../Dialog.tsx";
-import { Icon } from "../ui.tsx";
+import { Button, Icon } from "../ui.tsx";
 
 /** Name and note of a list, for a new one and for editing. */
-export function ListDialog({ open, title, submit, initial, onSubmit, onClose }: { open: boolean; title: string; submit: string; initial?: { name: string; note: string | null }; onSubmit: (values: { name: string; note: string | null }) => void; onClose: () => void }) {
+export function ListDialog({ open, title, submit, initial, onSubmit, onClose, onCover }: { open: boolean; title: string; submit: string; initial?: { name: string; note: string | null }; onSubmit: (values: { name: string; note: string | null }) => void; onClose: () => void; onCover?: () => void }) {
   const id = useId();
   const [name, setName] = useState("");
   const [note, setNote] = useState("");
@@ -47,6 +47,13 @@ export function ListDialog({ open, title, submit, initial, onSubmit, onClose }: 
           <label htmlFor={`${id}-o`}>Note (optional)</label>
           <textarea id={`${id}-o`} className="txa" rows={3} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
         </div>
+        {onCover ? (
+          <div>
+            <Button icon={ImagePlus} onClick={onCover}>
+              Change cover
+            </Button>
+          </div>
+        ) : null}
       </div>
     </Dialog>
   );

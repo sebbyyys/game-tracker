@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState, type MouseEvent } from "react";
 import { api } from "../../lib/api.ts";
-import { STATUS_LABEL } from "../../lib/nav.ts";
+import { statusOf } from "../../lib/nav.ts";
 import type { Game } from "../../lib/types.ts";
 import { useOpenGame } from "../../router.tsx";
 import { GameArt, type ArtGame } from "../GameArt.tsx";
@@ -18,7 +18,6 @@ interface Group {
 const FEW = 6;
 const MANY = 500;
 
-const statusWord = (g: RelatedGame) => (g.status === "backlog" && !g.owned ? "Wishlist" : STATUS_LABEL[g.status]);
 
 /** Other games of yours from the same series or developer. Nothing at all while loading, or when there are none. */
 export function RelatedGames({ gameId }: { gameId: number }) {
@@ -53,7 +52,7 @@ export function RelatedGames({ gameId }: { gameId: number }) {
                 <GameArt game={g} w={64} />
                 <span>
                   <span className="kin-t">{g.title}</span>
-                  <span className="kin-s">{statusWord(g)}</span>
+                  <span className="kin-s">{statusOf(g).label}</span>
                 </span>
               </button>
             </li>

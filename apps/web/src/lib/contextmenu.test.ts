@@ -70,6 +70,10 @@ describe("other menus", () => {
     const m = buildBulkMenu(3);
     expect(m[0]).toEqual({ kind: "header", label: "3 games" });
     expect(ids(m)).toContain("bulk:delete");
+    expect(find(m, "bulk:lists")).toMatchObject({ label: "Add 3 games to list…" });
+  });
+  it("games picked on Now playing can go on a list or be copied, nothing else", () => {
+    expect(ids(buildBulkMenu(2, { playing: true }))).toEqual(["bulk:lists", "bulk:copy"]);
   });
   it("achievement menu: manual toggles only for hand-added ones", () => {
     expect(ids(buildAchievementMenu({ id: 1, name: "A", target: false, unlocked: false, manual: false }))).toEqual(["ach:target", "ach:copy"]);

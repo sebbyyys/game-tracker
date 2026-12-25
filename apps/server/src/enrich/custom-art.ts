@@ -225,3 +225,33 @@ export async function removeCustomFile(dataDir: string, gameId: number, name: st
 export async function removeCustomArt(dataDir: string, gameId: number): Promise<void> {
   await rm(customDir(dataDir, gameId), { recursive: true, force: true });
 }
+
+// --- a list's own cover ----------------------------------------------------------------------------------------
+// DATA_DIR/art/lists/<listId>/. A new file name every time, and the picture before stays, so undo can bring it back.
+
+export const LIST_COVER_NAME = /^cover-[0-9a-f-]{36}\.(jpg|png|webp|avif|gif)$/;
+const listCoverDir = (dataDir: string, listId: number) => path.join(dataDir, "art", "lists", String(listId));
+
+export async function writeListCover(dataDir: string, listId: number, img: { bytes: Uint8Array; ext: CustomExt }): Promise<string> {
+  const dir = listCoverDir(dataDir, listId);
+  await mkdir(dir, { recursive: true });
+  const name = `cover-${crypto.randomUUID()}.${img.ext}`;
+  const final = path.join(dir, name);
+  const tmp = `${final}.${process.pid}.tmp`;
+  await writeFile(tmp, img.bytes);
+  await rename(tmp, final);
+  return name;
+}
+
+/** A list's picture by its file name, or null when there is none (a backup doesn't carry pictures). */
+export async function listCoverFile(dataDir: string, listId: number, name: string | null): Promise<{ file: string; type: string } | null> {
+  const ext = name ? LIST_COVER_NAME.exec(name)?.[1] : undefined;
+  if (!name || !ext) return null;
+  const file = path.join(listCoverDir(dataDir, listId), name);
+  try {
+    await access(file);
+  } catch {
+    return null;
+  }
+  return { file, type: TYPES[ext as CustomExt] };
+}

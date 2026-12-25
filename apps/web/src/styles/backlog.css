@@ -68,7 +68,7 @@
 /* ── Bulk-edit bar: floats at the bottom of the table and slides up when rows are selected ── */
 .bbar {
   position: absolute; left: 0; right: 0; bottom: 52px; z-index: 20; margin-inline: auto; width: fit-content; max-width: calc(100% - var(--s-4));
-  display: flex; align-items: center; gap: var(--s-2); padding: var(--s-2);
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--s-2); padding: var(--s-2);
   background: var(--pop); border: 1px solid var(--line3); border-radius: var(--r-panel); box-shadow: var(--shadow-pop);
   opacity: 1; translate: 0 0; transition: opacity var(--dur-base) var(--ease-out), translate var(--dur-base) var(--ease-out);
 }
@@ -78,6 +78,8 @@
 .bbar .count { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 var(--s-3); border-radius: var(--r-ctl); background: var(--t-backlog); border: 1px solid color-mix(in srgb, var(--h-backlog) 40%, transparent); font-weight: 600; white-space: nowrap; }
 .bbar .count i { width: 8px; height: 8px; border-radius: 2px; background: var(--h-backlog); }
 .bbar .btn { white-space: nowrap; }
+/* Room under the rows, so none is stuck behind the bar (it takes two lines on a narrower window). */
+@media (min-width: 761px) { .tpanel:has(~ .bbar) .tw { padding-bottom: 112px; } }
 
 @media (max-width: 760px) {
   .bl-bar { margin-bottom: var(--s-3); }

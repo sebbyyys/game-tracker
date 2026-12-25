@@ -331,6 +331,21 @@ test("things that need a server say so instead of failing", async ({ page, conte
   await nav(page, /^Wishlist/);
   await page.getByRole("button", { name: /Check prices/ }).click();
   await expect(page.getByText("Not available in the demo.").first()).toBeVisible();
+
+  // A list can take a game's art as its cover; a picture of your own needs a server.
+  await nav(page, /^Lists/);
+  await page.getByRole("link", { name: /All-time favourites/ }).click();
+  await page.getByRole("button", { name: "Change cover" }).click();
+  const dlg = page.getByRole("dialog", { name: "Change cover" });
+  await dlg.getByRole("radio", { name: "A game's art" }).check();
+  await dlg.locator(".lst-arts input").first().check();
+  await dlg.getByRole("button", { name: "Save cover" }).click();
+  await expect(page.getByRole("img", { name: /^Cover: art from / })).toBeVisible();
+  await page.getByRole("button", { name: "Change cover" }).click();
+  await dlg.getByRole("radio", { name: "Your own picture" }).check();
+  await dlg.getByLabel("Or choose a file").setInputFiles({ name: "me.png", mimeType: "image/png", buffer: Buffer.from("x") });
+  await dlg.getByRole("button", { name: "Save cover" }).click();
+  await expect(dlg.getByRole("alert")).toHaveText("Not available in the demo.");
   expect(seen.external).toEqual([]);
 });
 

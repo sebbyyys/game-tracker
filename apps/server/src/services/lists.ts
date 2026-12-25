@@ -3,11 +3,12 @@
  * Every change is one undoable activity. A deleted game keeps its entries, hidden, so undoing the delete brings them back.
  */
 import { and, asc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
-import type { BestOf, GameList, GameListDetail, GameStatus, ListEntry, ListGame, ArtKind } from "@gt/core";
+import { LIST_VIEWS, type BestOf, type GameList, type GameListDetail, type GameStatus, type ListEntry, type ListGame, type ListViewMode, type ArtKind } from "@gt/core";
 import { changedValues, record, restoreOp, rowKey, toJsonRow, type ActivitySource, type Mutation, type UndoOp } from "../activity.ts";
 import type { Db, Tx } from "../db/client.ts";
 import * as schema from "../db/schema.ts";
 import { artPrefsOf, type GameRow } from "../db/mappers.ts";
+import { LIST_COVER_NAME } from "../enrich/custom-art.ts";
 import { ConflictError, NotFoundError, ValidationError } from "./errors.ts";
 
 const { games, completions, lists, listItems } = schema;
@@ -36,6 +37,7 @@ const toListGame = (r: GameRow, score: number | null): ListGame => ({
   id: r.id,
   title: r.title,
   status: r.status as GameStatus,
+  owned: r.owned,
   releaseYear: r.releaseYear,
   platform: r.platform,
   steamAppId: r.steamAppId,
@@ -67,15 +69,20 @@ async function visibleItems(db: Db | Tx, listId?: number): Promise<{ item: ItemR
 }
 
 function summaryOf(row: ListRow, entries: { game: GameRow }[], scores: Map<number, number>): GameList {
+  // A chosen game counts only while it is on the list and not deleted; otherwise the cover is automatic again.
+  const chosen = entries.find((e) => e.game.id === row.coverGameId)?.game;
   return {
     id: row.id,
     name: row.name,
     note: row.note,
     numbered: row.numbered,
+    view: LIST_VIEWS.find((v) => v === row.view) ?? null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
     gameIds: entries.map((e) => e.game.id),
     covers: entries.slice(0, 4).map((e) => toListGame(e.game, scores.get(e.game.id) ?? null)),
+    coverGame: chosen ? toListGame(chosen, scores.get(chosen.id) ?? null) : null,
+    coverPicture: row.coverPath && LIST_COVER_NAME.test(row.coverPath) ? row.coverPath : null,
   };
 }
 
@@ -88,7 +95,8 @@ export async function listLists(db: Db): Promise<GameList[]> {
     if (own) own.push(e);
     else byList.set(e.item.listId, [e]);
   }
-  const scores = await bestScores(db, [...byList.values()].flatMap((own) => own.slice(0, 4).map((e) => e.game.id)));
+  const coverIds = rows.flatMap((r) => (r.coverGameId == null ? [] : [r.coverGameId]));
+  const scores = await bestScores(db, [...coverIds, ...[...byList.values()].flatMap((own) => own.slice(0, 4).map((e) => e.game.id))]);
   return rows.map((r) => summaryOf(r, byList.get(r.id) ?? [], scores));
 }
 
@@ -179,6 +187,32 @@ export async function updateList(
   });
 }
 
+/** A preference, like the view of any page: saved with the list, but not a change to log or undo. */
+export async function setListView(db: Db, id: number, view: ListViewMode | null): Promise<GameListDetail> {
+  return db.transaction(async (tx) => {
+    const row = await requireList(tx, id, true);
+    await tx.update(lists).set({ view: view === "list" ? null : view, updatedAt: row.updatedAt }).where(eq(lists.id, id));
+    return detailOf(tx, id);
+  });
+}
+
+/** The cover you chose: the art of a game on the list, a picture of yours (its file name), or null for the mosaic. */
+export async function setListCover(db: Db, id: number, cover: { gameId: number } | { picture: string } | null, source: ActivitySource): Promise<Mutation<GameListDetail>> {
+  return db.transaction(async (tx) => {
+    const gameId = cover && "gameId" in cover ? cover.gameId : null;
+    // Also says so when the game isn't on the list.
+    const row = gameId == null ? await requireList(tx, id, true) : (await requireItem(tx, id, gameId)).list;
+    const changes = changedValues(row, { coverGameId: gameId, coverPath: cover && "picture" in cover ? cover.picture : null });
+    const undo: UndoOp[] = [];
+    if (Object.keys(changes).length > 0) {
+      undo.push(restoreOp("lists", row, changes));
+      await tx.update(lists).set(changes).where(eq(lists.id, id));
+    }
+    const activityId = await record(tx, { action: "list.cover", summary: `Changed the cover of the list ${row.name}`, undo, source });
+    return { result: await detailOf(tx, id), activityId };
+  });
+}
+
 /** The games stay in the tracker; only the list and its entries go. Returns the list as it was. */
 export async function deleteList(db: Db, id: number, source: ActivitySource): Promise<Mutation<GameListDetail>> {
   return db.transaction(async (tx) => {
@@ -265,6 +299,31 @@ export async function removeListGame(db: Db, listId: number, gameId: number, sou
       action: "list.remove",
       summary: `Removed ${title} from the list ${list.name}`,
       undo: [{ op: "insert", table: "listItems", row: toJsonRow(item) }],
+      source,
+      parents: [rowKey("lists", listId)],
+    });
+    return { result: await detailOf(tx, listId), activityId };
+  });
+}
+
+/** Take one or several games off a list, as one undoable change. Games that aren't on it are skipped. */
+export async function removeListGames(db: Db, listId: number, gameIds: number[], source: ActivitySource): Promise<Mutation<GameListDetail>> {
+  return db.transaction(async (tx) => {
+    const list = await requireList(tx, listId, true);
+    const chosen = await requireGames(tx, gameIds);
+    const have = await tx.select().from(listItems).where(eq(listItems.listId, listId));
+    const byGame = new Map(have.map((h) => [h.gameId, h]));
+    const on = chosen.filter((g) => byGame.has(g.id));
+    if (!on.length) {
+      throw new NotFoundError(chosen.length === 1 ? `${chosen[0]!.title} isn't on ${list.name}.` : `Those games aren't on ${list.name}.`);
+    }
+    const items = on.map((g) => byGame.get(g.id)!);
+    await tx.delete(listItems).where(inArray(listItems.id, items.map((i) => i.id)));
+    await touch(tx, listId);
+    const activityId = await record(tx, {
+      action: "list.remove",
+      summary: `Removed ${what(on)} from the list ${list.name}`,
+      undo: items.map((i) => ({ op: "insert", table: "listItems", row: toJsonRow(i) })),
       source,
       parents: [rowKey("lists", listId)],
     });

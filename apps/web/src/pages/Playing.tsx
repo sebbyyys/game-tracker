@@ -90,7 +90,7 @@ export function PlayingPage() {
 
   const props = { active, held, today, openId, setOpen, showProgress, enter: first, select: sel.select };
   const chosen = sorted.filter((i) => sel.ids.has(i.row.gameId));
-  const picked = chosen.map((i) => i.row.gameId);
+  const picked = chosen.map((i) => ({ id: i.row.gameId, title: i.row.title }));
   const some = !!rows && rows.length > 0;
   const toggleSelect = () => {
     if (!sel.select.on) setOpen(null);
@@ -222,7 +222,7 @@ export function PlayingPage() {
               <PlayScreens {...props} />
             </Suspense>
           ) : layout === "panes" ? <PanesLayout {...props} /> : layout === "cards" ? <CardsLayout {...props} /> : <ListLayout {...props} />}
-          {picked.length ? <PlayingBar ids={picked} steamIds={chosen.filter((i) => i.game.steamAppId != null).map((i) => i.row.gameId)} onClear={sel.clear} onDone={sel.clear} /> : null}
+          {picked.length ? <PlayingBar games={picked} steamIds={chosen.filter((i) => i.game.steamAppId != null).map((i) => i.row.gameId)} onClear={sel.clear} onDone={sel.clear} /> : null}
         </>
       )}
     </>

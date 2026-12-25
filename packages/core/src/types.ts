@@ -174,6 +174,8 @@ export interface ListGame {
   id: number;
   title: string;
   status: GameStatus;
+  /** False for a wishlist game, which is stored as backlog. */
+  owned: boolean;
   releaseYear: number | null;
   platform: string | null;
   steamAppId: number | null;
@@ -184,6 +186,10 @@ export interface ListGame {
   score: number | null;
 }
 
+/** How one list can be shown. */
+export const LIST_VIEWS = ["list", "covers", "details"] as const;
+export type ListViewMode = (typeof LIST_VIEWS)[number];
+
 /** One of your own lists, as the overview shows it. Deleted games are left out. */
 export interface GameList {
   id: number;
@@ -191,12 +197,18 @@ export interface GameList {
   note: string | null;
   /** Show 1, 2, 3 beside the games. */
   numbered: boolean;
+  /** The view it opens in; null is the plain list. */
+  view: ListViewMode | null;
   createdAt: string;
   updatedAt: string;
   /** The games on the list, in list order. */
   gameIds: number[];
   /** The first four of them, for the card. */
   covers: ListGame[];
+  /** The game whose art is the cover, while that game is on the list; else null. */
+  coverGame: ListGame | null;
+  /** Your own cover picture (a file name that changes with the picture), or null. With neither, the cover is the four-game mosaic. */
+  coverPicture: string | null;
 }
 
 export interface ListEntry {

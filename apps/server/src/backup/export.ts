@@ -39,6 +39,7 @@ const STATUS = { backlog: "Backlog", playing: "Now playing", completed: "Complet
 const RUN_STATUS: Record<Run["status"], string> = { playing: "Playing", completed: "Completed", mastered: "Mastered", dropped: "Dropped", shelved: "Shelved", stopped: "Stopped" };
 const CRITIC = { metacritic: "Metacritic", igdb: "IGDB" } as Record<string, string>;
 const NOTE_KIND = { note: "Note", area: "Area" } as Record<string, string>;
+const VIEW = { list: "List", covers: "Covers", details: "Details" } as Record<string, string>;
 
 const byPosition = <T extends { position: number; id: number }>(a: T, b: T) => a.position - b.position || a.id - b.id;
 
@@ -218,11 +219,15 @@ function csvFiles(backup: BackupFile, timeZone: string): ZipEntry[] {
     const items = itemsByList.get(l.id) ?? [];
     return items.length ? items.map((item, i) => ({ l, item, place: i + 1 })) : [{ l }];
   });
+  const coverOf = (l: Row<typeof schema.lists>) =>
+    l.coverPath ? "Your own picture" : (itemsByList.get(l.id) ?? []).some((i) => i.gameId === l.coverGameId) ? title(l.coverGameId!) : "Automatic";
   const listColumns: Column<ListLine>[] = [
     ["List ID", (r) => r.l.id],
     ["List", (r) => r.l.name],
     ["List note", (r) => r.l.note],
     ["Numbered", (r) => yesNo(r.l.numbered)],
+    ["View", (r) => VIEW[r.l.view ?? "list"]],
+    ["Cover", (r) => coverOf(r.l)],
     ["Position", (r) => r.place],
     ["Game ID", (r) => r.item?.gameId],
     ["Game", (r) => (r.item ? title(r.item.gameId) : "")],
