@@ -153,6 +153,10 @@ export interface Playthrough {
   result: RunResult | null;
   endedOn: ISODate | null;
   review: string | null;
+  /** When the story was finished. Either story field may be filled without the other; both are null or absent otherwise. */
+  storyOn?: ISODate | null;
+  /** This run's own time when the story was finished (on the scale of a completion's `playedMin`, not the game's clock). */
+  storyMin?: number | null;
 }
 
 export type RunResult = (typeof RUN_RESULTS)[number];
@@ -251,6 +255,9 @@ export interface Completion {
   notes: string | null;
   /** Optional override; falls back to the game's HLTB main. */
   hltbMainMin: number | null;
+  /** When the story was finished, and the run's time at that point; see {@link Playthrough.storyMin}. */
+  storyOn?: ISODate | null;
+  storyMin?: number | null;
 }
 
 export interface Achievement {

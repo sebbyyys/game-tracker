@@ -23,6 +23,8 @@ export interface Run {
   clockStartMin: number;
   score: number | null;
   review: string | null;
+  storyOn: string | null;
+  storyMin: number | null;
 }
 
 /** True when the playthrough is the game's first run: no other playthrough started before it and no other completion. */
@@ -48,6 +50,16 @@ export function runTime(pt: Pick<Playthrough, "playedMin" | "clockStartMin">, st
 export function lifetimeMin(game: Pick<Game, "steamPlaytimeMin">, playthroughs: readonly Pick<Playthrough, "playedMin">[], completions: readonly Pick<Completion, "playthroughId" | "playedMin">[]): number {
   const unlinked = completions.filter((c) => c.playthroughId === null).reduce((s, c) => s + (c.playedMin ?? 0), 0);
   return Math.max(game.steamPlaytimeMin ?? 0, unlinked, ...playthroughs.map((p) => p.playedMin));
+}
+
+/**
+ * The run's own time as it stood at the end of `date`: its time now, less what was played after that day. Null when it
+ * can't be told: no time on the run, or no sessions to say what came after a day before the last one played.
+ */
+export function storyMinAt(date: string, runMin: number | null, sessions: readonly { playedOn: string; minutes: number }[], lastPlayedOn: string | null = null): number | null {
+  if (runMin === null) return null;
+  if (!sessions.length) return lastPlayedOn !== null && date < lastPlayedOn ? null : runMin;
+  return Math.max(0, sessions.reduce((left, s) => (s.playedOn > date ? left - s.minutes : left), runMin));
 }
 
 const DAY_ORDER = "0000-00-00";
@@ -79,6 +91,8 @@ export function buildRuns(game: Pick<Game, "steamPlaytimeMin" | "status">, playt
       clockStartMin: pt.clockStartMin,
       score: finished ? done.score : null,
       review: finished ? (done.notes ?? pt.review) : pt.review,
+      storyOn: (finished ? done : pt).storyOn ?? null,
+      storyMin: (finished ? done : pt).storyMin ?? null,
     });
   }
   const linked = new Set(playthroughs.map((p) => p.id));
@@ -97,6 +111,8 @@ export function buildRuns(game: Pick<Game, "steamPlaytimeMin" | "status">, playt
       clockStartMin: 0,
       score: c.score,
       review: c.notes,
+      storyOn: c.storyOn ?? null,
+      storyMin: c.storyMin ?? null,
     });
   }
   const sortKey = (r: Omit<Run, "number" | "label">) => r.startedOn ?? r.endedOn ?? DAY_ORDER;

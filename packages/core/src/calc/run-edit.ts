@@ -46,6 +46,8 @@ export interface CompletionChange {
   startedOn: string | null;
   playedMin: number | null;
   notes: string | null;
+  storyOn: string | null;
+  storyMin: number | null;
 }
 
 export interface RunPreview {
@@ -108,8 +110,17 @@ const sum = (rows: readonly { minutes: number }[]) => rows.reduce((n, r) => n + 
 const totalOf = (runs: readonly Run[]) => runs.reduce((n, r) => n + (r.runMin ?? 0), 0);
 const joinText = (a: string | null, b: string | null) => [a, b].filter((t) => t?.trim()).join("\n\n") || null;
 const runValues = ({ id: _id, gameId: _gameId, ...rest }: Playthrough): RunValues => rest;
-const change = (c: Completion, patch: Partial<CompletionChange> = {}): CompletionChange => ({ id: c.id, startedOn: c.startedOn, playedMin: c.playedMin, notes: c.notes, ...patch });
-const differs = (c: Completion, to: CompletionChange) => c.startedOn !== to.startedOn || c.playedMin !== to.playedMin || c.notes !== to.notes;
+type Story = { storyOn: string | null; storyMin: number | null };
+const storyOf = (x: { storyOn?: string | null; storyMin?: number | null }): Story => ({ storyOn: x.storyOn ?? null, storyMin: x.storyMin ?? null });
+const hasStory = (s: Story) => s.storyOn !== null || s.storyMin !== null;
+const NO_STORY: Story = { storyOn: null, storyMin: null };
+/** The story time on a run's own clock after `by` minutes go in front of it (negative: are taken off). */
+const shifted = (s: Story, by: number): Story => ({ storyOn: s.storyOn, storyMin: s.storyMin === null ? null : Math.max(0, s.storyMin + by) });
+const change = (c: Completion, patch: Partial<CompletionChange> = {}): CompletionChange => ({ id: c.id, startedOn: c.startedOn, playedMin: c.playedMin, notes: c.notes, ...storyOf(c), ...patch });
+const differs = (c: Completion, to: CompletionChange) => {
+  const was = change(c);
+  return (Object.keys(was) as (keyof CompletionChange)[]).some((k) => was[k] !== to[k]);
+};
 
 /** A playthrough's clock as the app shows it: Steam's total counts only while the run is open or its hours follow it. */
 function clock(pt: Playthrough, d: RunEditData) {
@@ -177,6 +188,16 @@ export function planSplit(d: RunEditData, playthroughId: number, choice: SplitCh
     newCompletion = { gameId: pt.gameId, startedOn, completedOn: on, playedMin: firstMin, score: null, hundredPercent: null, recommend: null, notes: null, hltbMainMin: null };
   }
 
+  // The story goes to the part its day falls in. Without a day, to the part with the completion, else the second.
+  let story = storyOf(pt);
+  const behind = c.own.find((x) => x.completedOn >= date && x.storyOn && x.storyOn < date);
+  if (!story.storyOn && behind) story = storyOf(behind);
+  const doneStays = !c.own.some((x) => x.completedOn >= date) && (stayDone.length > 0 || newCompletion !== null);
+  const storyStays = story.storyOn ? story.storyOn < date : doneStays;
+  const firstStory = storyStays ? story : NO_STORY;
+  const secondStory = storyStays ? NO_STORY : shifted(story, -firstMin);
+  if (newCompletion) newCompletion = { ...newCompletion, ...firstStory };
+
   const earlier: RunValues = {
     ...runValues(pt),
     active: false,
@@ -192,6 +213,7 @@ export function planSplit(d: RunEditData, playthroughId: number, choice: SplitCh
     endedOn: lastDay,
     lastPlayedOn: lastDay,
     playedMin: c.end - movedMin,
+    ...firstStory,
   };
   // A run Steam's total can lift keeps the game's clock running into the second part. Any other counts from 0 in both:
   // a clock on the second part would let Steam's total add time to it that was never logged.
@@ -202,11 +224,18 @@ export function planSplit(d: RunEditData, playthroughId: number, choice: SplitCh
     lastPlayedOn: moving.map((s) => s.playedOn).sort()[moving.length - 1]!,
     clockStartMin: c.liftable ? c.end - movedMin : 0,
     playedMin: c.liftable ? c.end : movedMin,
+    ...secondStory,
   };
 
   const moved = c.own
     .filter((x) => x.completedOn >= date)
-    .map((x) => change(x, { startedOn: x.startedOn !== null && x.startedOn === pt.startedOn ? date : x.startedOn, playedMin: c.filled(x) ? movedMin : x.playedMin }));
+    .map((x) =>
+      change(x, {
+        startedOn: x.startedOn !== null && x.startedOn === pt.startedOn ? date : x.startedOn,
+        playedMin: c.filled(x) ? movedMin : x.playedMin,
+        ...(x.storyOn && x.storyOn < date ? NO_STORY : shifted(storyOf(x), -firstMin)),
+      }),
+    );
   // Empty hours read as the run's live time, which Steam's total could lift past the first part: write them down.
   const wouldLift = c.liftable && (d.game.steamPlaytimeMin ?? 0) > earlier.playedMin;
   const kept = stayDone.flatMap((x) => {
@@ -269,6 +298,9 @@ export function planMerge(d: RunEditData, playthroughId: number): MergePlan | Re
   const days = (values: (string | null)[]) => values.filter((v): v is string => v !== null).sort();
   const startedOn = days([a.startedOn, b.startedOn])[0] ?? null;
   const played = days([a.lastPlayedOn, b.lastPlayedOn]);
+  const earlierTime = Math.max(0, ca.end - a.clockStartMin);
+  // The earlier run's story wins; otherwise the later one's, with the earlier run's time in front of it.
+  const storyAfter = (x: Playthrough | Completion) => (hasStory(storyOf(a)) ? storyOf(a) : shifted(storyOf(x), earlierTime));
   const values: RunValues = {
     ...runValues(now),
     name: a.name?.trim() ? a.name : b.name,
@@ -281,6 +313,7 @@ export function planMerge(d: RunEditData, playthroughId: number): MergePlan | Re
     hltb100Min: b.hltb100Min ?? a.hltb100Min,
     clockStartMin: a.clockStartMin,
     playedMin: a.clockStartMin + time,
+    ...storyAfter(b),
   };
 
   const completions = cb.own.map((x, i) =>
@@ -289,6 +322,7 @@ export function planMerge(d: RunEditData, playthroughId: number): MergePlan | Re
       playedMin: cb.filled(x) ? time : x.playedMin,
       // A completion's review is shown in place of the run's, so the earlier run's review goes in front of it.
       notes: i === 0 && x.notes && a.review ? joinText(a.review, x.notes) : x.notes,
+      ...storyAfter(x),
     }),
   );
 
