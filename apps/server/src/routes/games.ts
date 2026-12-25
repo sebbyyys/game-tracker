@@ -22,6 +22,7 @@ import {
   addSession,
   bulkDeleteGames,
   bulkRunAction,
+  continueFor100,
   bulkUpdateCompletions,
   bulkUpdateGames,
   createGame,
@@ -187,12 +188,15 @@ const CompletionFields = {
   notes: nText,
   hltbMain: NullableDurationInput.openapi({ description: "HLTB main override for this completion" }),
   hltbMainMin: NullableDurationInput.openapi({ description: "Alias of `hltbMain`." }),
+  storyOn: IsoDate.nullable().openapi({ description: "The day the story was finished; not in the future, before the start or after completedOn. Marking complete defaults to the run's." }),
+  story: NullableDurationInput.openapi({ description: "The run's own time when the story was finished; not more than the time played. Marking complete defaults to the run's." }),
+  storyMin: NullableDurationInput.openapi({ description: "Alias of `story`." }),
 };
 const CompleteBody = z.object(CompletionFields).partial().openapi("MarkComplete");
 const CompletionPatchBody = z.object(CompletionFields).partial().openapi("CompletionPatch");
 const completionValues = (b: z.infer<typeof CompletionPatchBody>) => {
-  const { played, playedMin, hltbMain, hltbMainMin, ...rest } = b;
-  return { ...rest, playedMin: either(played, playedMin), hltbMainMin: either(hltbMain, hltbMainMin) };
+  const { played, playedMin, hltbMain, hltbMainMin, story, storyMin, ...rest } = b;
+  return { ...rest, playedMin: either(played, playedMin), hltbMainMin: either(hltbMain, hltbMainMin), storyMin: either(story, storyMin) };
 };
 
 const PlaythroughPatchBody = z
@@ -211,6 +215,9 @@ const PlaythroughPatchBody = z
     review: nText,
     endedOn: IsoDate.nullable(),
     result: z.enum(RUN_RESULTS).nullable(),
+    storyOn: IsoDate.nullable().openapi({ description: "The day the story was finished; null removes it." }),
+    story: NullableDurationInput.openapi({ description: "The run's own time when the story was finished (minutes or \"32h\"); null removes it." }),
+    storyMin: NullableDurationInput.openapi({ description: "Alias of `story`." }),
   })
   .partial()
   .extend(HltbFields)
@@ -642,6 +649,20 @@ export function registerGamesRoutes(app: OpenAPIHono<AppEnv>) {
   app.openapi(
     createRoute({
       method: "post",
+      path: "/api/games/{id}/continue-100",
+      tags: ["Games"],
+      summary: "Continue a completed game for 100%",
+      description:
+        "completed → playing: reopens the latest completion's run with target 100% and notes the story on it. The completion is left as it is until you mark the game complete again, which then changes it instead of adding one. 409 when the game isn't completed or the latest completion is already 100%.",
+      request: { params: IdParam },
+      responses: { 200: json(mutation(StartResultModel)), ...errs },
+    }),
+    async (c) => c.json(await continueFor100(c.get("deps").db, c.req.valid("param").id, sourceOf(c.get("auth"))), 200),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
       path: "/api/games/{id}/end-run",
       tags: ["Games"],
       summary: "Drop or shelve the current run",
@@ -682,9 +703,10 @@ export function registerGamesRoutes(app: OpenAPIHono<AppEnv>) {
       responses: { 200: json(mutation(PlaythroughModel)), ...errs },
     }),
     async (c) => {
-      const { clockStart, clockStartMin, played, playedMin, hltbMain: _a, hltbExtra: _b, hltb100: _c, ...rest } =
+      const { clockStart, clockStartMin, played, playedMin, story, storyMin, hltbMain: _a, hltbExtra: _b, hltb100: _c, ...rest } =
         c.req.valid("json");
       const patch = {
+        storyMin: either(story, storyMin),
         ...rest,
         ...hltb(c.req.valid("json")),
         clockStartMin: either(clockStart, clockStartMin),
@@ -871,7 +893,8 @@ export function registerGamesRoutes(app: OpenAPIHono<AppEnv>) {
     }),
     async (c) => {
       const patch = completionValues(c.req.valid("json"));
-      return c.json(await updateCompletion(c.get("deps").db, c.req.valid("param").id, patch, sourceOf(c.get("auth"))), 200);
+      const { db, today } = c.get("deps");
+      return c.json(await updateCompletion(db, c.req.valid("param").id, patch, today(), sourceOf(c.get("auth"))), 200);
     },
   );
 

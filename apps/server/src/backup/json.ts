@@ -279,6 +279,8 @@ const playthroughRow = z.object({
   result: z.enum(RUN_RESULTS).nullable().optional(),
   endedOn: isoDate.nullable().optional(),
   review: text.optional(),
+  storyOn: isoDate.nullable().optional(),
+  storyMin: mins.optional(),
   ...stamps,
 });
 
@@ -329,6 +331,8 @@ const completionRow = z.object({
   recommend: z.enum(RECOMMEND).nullable(),
   notes: text,
   hltbMainMin: mins,
+  storyOn: isoDate.nullable().optional(),
+  storyMin: mins.optional(),
   ...stamps,
 });
 

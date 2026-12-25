@@ -5,10 +5,13 @@ import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import {
   buildRuns,
   continuableRun,
+  continuedFrom,
   defaultStartMode,
   formatDuration,
+  isFirstRun,
   lifetimeMin,
   RUN_RESULTS,
+  runTime,
   TARGETS,
   type Completion,
   type DayMinutes,
@@ -395,6 +398,52 @@ async function noteAreaChange(tx: Tx, before: PlaythroughRow, area: string | nul
   }
 }
 
+interface StoryCheck {
+  storyOn: string | null;
+  storyMin: number | null;
+  startedOn: string | null;
+  completedOn: string | null;
+  /** Null when the total isn't known. */
+  totalMin: number | null;
+}
+
+/**
+ * What a story day and story hours must fit. With `changed` (the fields an edit touches), a rule is only checked when one
+ * of its sides is among them, so odd older data never blocks an unrelated edit.
+ */
+function checkStory(s: StoryCheck, today: string, changed?: readonly string[]) {
+  const touched = (...keys: string[]) => !changed || keys.some((k) => changed.includes(k));
+  const { storyOn, storyMin, startedOn, completedOn, totalMin } = s;
+  if (storyOn) {
+    if (touched("storyOn") && storyOn > today) throw new ValidationError("The story can't be finished in the future.");
+    if (startedOn && touched("storyOn", "startedOn") && storyOn < startedOn) throw new ValidationError("The story can't be finished before the start date.");
+    if (completedOn && touched("storyOn", "completedOn") && storyOn > completedOn) throw new ValidationError("The story can't be finished after the completion date.");
+  }
+  if (storyMin !== null && totalMin !== null && touched("storyMin", "playedMin", "clockStartMin") && storyMin > totalMin) {
+    throw new ValidationError(`Story hours can't be more than the ${formatDuration(totalMin)} played.`);
+  }
+}
+
+/** The story rules for an edited run. A change to its story is written to the completion that shows it too. */
+async function checkRunStory(tx: Tx, game: GameRow, before: PlaythroughRow, after: PlaythroughRow, changed: string[], today: string, undo: UndoOp[]) {
+  const pts = (await tx.select().from(playthroughs).where(eq(playthroughs.gameId, game.id))).map(toPlaythrough);
+  const rows = await tx.select().from(completions).where(eq(completions.gameId, game.id)).orderBy(desc(completions.completedOn), desc(completions.id)).for("update");
+  // A finished run shows its completion's story; a run being played only shares it when it carries on from one.
+  const done = before.active ? continuedFrom(before, rows) : rows.find((c) => c.playthroughId === before.id);
+  if (before.active && done && after.storyOn === null) {
+    throw new ValidationError("This run carries on from a finished game, so its story day can be changed but not removed.");
+  }
+  const total = runTime(toPlaythrough(after), game.steamPlaytimeMin, isFirstRun(toPlaythrough(after), pts, rows.map(toCompletion))).runMin;
+  checkStory({ storyOn: after.storyOn, storyMin: after.storyMin, startedOn: after.startedOn, completedOn: done?.completedOn ?? null, totalMin: total || null }, today, changed);
+  const story = { ...(changed.includes("storyOn") ? { storyOn: after.storyOn } : {}), ...(changed.includes("storyMin") ? { storyMin: after.storyMin } : {}) };
+  if (!done) return;
+  const changes = changedValues(done, story);
+  if (!Object.keys(changes).length) return;
+  checkStory({ ...done, ...changes, totalMin: done.playedMin || null }, today, Object.keys(changes));
+  undo.push(restoreOp("completions", done, { ...changes, updatedAt: null }));
+  await tx.update(completions).set(changes).where(eq(completions.id, done.id));
+}
+
 export async function updatePlaythrough(
   db: Db,
   id: number,
@@ -411,6 +460,10 @@ export async function updatePlaythrough(
       throw new ValidationError("Time played can't be less than the clock at the start.");
     }
     if (values.currentArea !== undefined) await noteAreaChange(tx, pt, updated.currentArea, today, undo);
+    const changed = Object.keys(changedValues(pt, values));
+    if (changed.some((k) => ["storyOn", "storyMin", "startedOn", "playedMin", "clockStartMin"].includes(k))) {
+      await checkRunStory(tx, game, pt, updated, changed, today, undo);
+    }
     const activityId = await record(tx, {
       action: "playthrough.update",
       summary: editSummary("playthroughs", game.title, pt, changedValues(pt, values), `Edited the playthrough of ${game.title}`),
@@ -468,6 +521,9 @@ export interface MarkCompleteInput {
   recommend?: Recommend | null;
   notes?: string | null;
   hltbMainMin?: number | null;
+  /** Both default to the run's. */
+  storyOn?: string | null;
+  storyMin?: number | null;
   today: string;
 }
 
@@ -523,6 +579,8 @@ function completionValues(input: MarkCompleteInput) {
     recommend: input.recommend,
     notes: input.notes,
     hltbMainMin: input.hltbMainMin,
+    storyOn: input.storyOn,
+    storyMin: input.storyMin,
   });
 }
 
@@ -532,22 +590,28 @@ export async function markCompleteIn(tx: Tx, gameId: number, input: MarkComplete
   const row = await requireGameRow(tx, gameId, true);
   if (row.status === "completed") throw new ConflictError("This game is already completed.");
   let pt = await activePlaythrough(tx, gameId);
-  const startedOn = input.startedOn === undefined ? (pt?.startedOn ?? null) : (values.startedOn ?? null);
+  // A run carried on from a completion changes that one; what isn't given stays as it was on it.
+  const from = pt ? continuedFrom(pt, await tx.select().from(completions).where(eq(completions.playthroughId, pt.id)).for("update")) : undefined;
+  const startedOn = input.startedOn === undefined ? (from ? from.startedOn : (pt?.startedOn ?? null)) : (values.startedOn ?? null);
   checkOrder(startedOn, values.completedOn!);
+  // This run's time: the clock minus what was on it when the run started.
+  const playedMin = input.playedMin === undefined ? (pt ? Math.max(0, pt.playedMin - pt.clockStartMin) : null) : (values.playedMin ?? null);
+  const storyOn = input.storyOn === undefined ? (pt?.storyOn ?? null) : (values.storyOn ?? null);
+  const storyMin = input.storyMin === undefined ? (pt?.storyMin ?? null) : (values.storyMin ?? null);
+  checkStory({ storyOn, storyMin, startedOn, completedOn: values.completedOn!, totalMin: playedMin || null }, input.today);
   if (pt) pt = await setPlaythrough(tx, pt, { active: false }, undo);
-  const [c] = await tx
-    .insert(completions)
-    .values({
-      ...values,
-      startedOn,
-      completedOn: values.completedOn!,
-      gameId,
-      playthroughId: pt?.id ?? null,
-      // This run's time: the clock minus what was on it when the run started.
-      playedMin: input.playedMin === undefined ? (pt ? Math.max(0, pt.playedMin - pt.clockStartMin) : null) : (values.playedMin ?? null),
-    })
-    .returning();
-  undo.push({ op: "delete", table: "completions", id: c!.id });
+  const set = { ...values, startedOn, completedOn: values.completedOn!, playedMin, storyOn, storyMin };
+  let c = from;
+  if (from) {
+    const changes = changedValues(from, set);
+    if (Object.keys(changes).length) {
+      undo.push(restoreOp("completions", from, { ...changes, updatedAt: null }));
+      [c] = await tx.update(completions).set(changes).where(eq(completions.id, from.id)).returning();
+    }
+  } else {
+    [c] = await tx.insert(completions).values({ ...set, gameId, playthroughId: pt?.id ?? null }).returning();
+    undo.push({ op: "delete", table: "completions", id: c!.id });
+  }
   const game = await setGame(tx, row, { status: "completed" }, undo);
   return { game: toGame(game), completion: toCompletion(c!), playthrough: pt ? toPlaythrough(pt) : null };
 }
@@ -615,6 +679,47 @@ export async function bulkRunAction(db: Db, ids: number[], action: BulkRunAction
   });
 }
 
+/**
+ * A completed game goes back to Now playing to be finished to 100%: the latest completion's run is reopened with the
+ * story noted on it. The completion stays as it is until the run is finished, so the year it counts in doesn't move yet.
+ */
+export async function continueFor100(db: Db, gameId: number, source: ActivitySource): Promise<Mutation<LifecycleResult>> {
+  return db.transaction(async (tx) => {
+    const undo: UndoOp[] = [];
+    const row = await requireGameRow(tx, gameId, true);
+    if (row.status !== "completed") throw new ConflictError("Only a completed game can be continued for 100%.");
+    const runRows = await tx.select().from(playthroughs).where(eq(playthroughs.gameId, gameId)).for("update");
+    const compRows = await tx.select().from(completions).where(eq(completions.gameId, gameId)).orderBy(desc(completions.completedOn), desc(completions.id)).for("update");
+    const [c] = compRows;
+    if (!c) throw new ConflictError("This game has no completion to carry on from.");
+    if (c.hundredPercent) throw new ConflictError("This game is already at 100%.");
+    const game = await setGame(tx, row, { status: "playing", playedBefore: true }, undo);
+    const stray = runRows.find((r) => r.active && r.id !== c.playthroughId);
+    if (stray) await setPlaythrough(tx, stray, { active: false }, undo);
+
+    const old = runRows.find((r) => r.id === c.playthroughId);
+    const logged = old ? runTime(toPlaythrough(old), row.steamPlaytimeMin, isFirstRun(toPlaythrough(old), runRows.map(toPlaythrough), compRows.map(toCompletion))).runMin : 0;
+    const noted = c.storyOn !== null || c.storyMin !== null;
+    const story = { storyOn: c.storyOn ?? c.completedOn, storyMin: noted ? c.storyMin : (c.playedMin ?? (logged || null)) };
+    let pt: PlaythroughRow;
+    if (old) {
+      // Hours typed on the completion can be more than the run logged: the run carries on from them.
+      const playedMin = Math.max(old.playedMin, old.clockStartMin + (c.playedMin ?? 0));
+      pt = await setPlaythrough(tx, old, { active: true, result: null, endedOn: null, onHold: false, target: "100%", playedMin, ...story }, undo);
+    } else {
+      const [added] = await tx
+        .insert(playthroughs)
+        .values({ gameId, active: true, target: "100%", startedOn: c.startedOn, clockStartMin: 0, playedMin: c.playedMin ?? 0, ...story })
+        .returning();
+      pt = added!;
+      undo.push({ op: "delete", table: "playthroughs", id: pt.id }, restoreOp("completions", c, { playthroughId: pt.id, updatedAt: null }));
+      await tx.update(completions).set({ playthroughId: pt.id }).where(eq(completions.id, c.id));
+    }
+    const activityId = await record(tx, { action: "game.startPlaying", summary: `Continued ${game.title} for 100%`, undo, source });
+    return { result: { game: toGame(game), playthrough: toPlaythrough(pt) }, activityId };
+  });
+}
+
 /** playing → backlog (the playthrough is closed and kept as history), or completed → backlog on request. */
 export async function moveToBacklog(db: Db, gameId: number, source: ActivitySource): Promise<Mutation<LifecycleResult>> {
   return db.transaction(async (tx) => {
@@ -652,6 +757,7 @@ export async function updateCompletion(
   db: Db,
   id: number,
   patch: CompletionPatch,
+  today: string,
   source: ActivitySource,
 ): Promise<Mutation<Completion>> {
   const values = completionPatchValues(patch);
@@ -659,8 +765,17 @@ export async function updateCompletion(
     const { c, game } = await requireCompletion(tx, id);
     checkOrder(values.startedOn === undefined ? c.startedOn : values.startedOn, values.completedOn ?? c.completedOn);
     const changes = changedValues(c, values);
+    const after = { ...c, ...changes };
+    checkStory({ ...after, totalMin: after.playedMin || null }, today, Object.keys(changes));
     const undo: UndoOp[] = [];
     let updated = c;
+    // A run carrying on from this completion is found by its story day, so the two move together.
+    if (c.playthroughId !== null && ["storyOn", "storyMin", "completedOn"].some((k) => k in changes)) {
+      const [pt] = await tx.select().from(playthroughs).where(and(eq(playthroughs.id, c.playthroughId), eq(playthroughs.active, true))).for("update");
+      if (pt && continuedFrom(pt, [c])) {
+        await setPlaythrough(tx, pt, { storyOn: after.storyOn ?? after.completedOn, ...("storyMin" in changes ? { storyMin: after.storyMin } : {}) }, undo);
+      }
+    }
     if (Object.keys(changes).length > 0) {
       undo.push(restoreOp("completions", c, changes));
       [updated] = (await tx.update(completions).set(changes).where(eq(completions.id, id)).returning()) as [

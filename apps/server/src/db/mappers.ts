@@ -148,6 +148,8 @@ export const toPlaythrough = (r: PlaythroughRow): Playthrough => ({
   result: r.result as RunResult | null,
   endedOn: r.endedOn,
   review: r.review,
+  storyOn: r.storyOn,
+  storyMin: r.storyMin,
 });
 
 export const toPlaySession = (r: PlaySessionRow): PlaySession => ({
@@ -180,6 +182,8 @@ export const toCompletion = (r: CompletionRow): Completion => ({
   recommend: r.recommend as Recommend | null,
   notes: r.notes,
   hltbMainMin: r.hltbMainMin,
+  storyOn: r.storyOn,
+  storyMin: r.storyMin,
 });
 
 export const toAchievement = (r: AchievementRow): Achievement => ({
@@ -366,6 +370,8 @@ const PLAYTHROUGH_FIELDS: FieldSpec = {
   result: ["Result", v.optOneOf(RUN_RESULTS)],
   endedOn: ["Ended on", v.optDate],
   review: ["Review", v.optText],
+  storyOn: ["Story finished on", v.optDate],
+  storyMin: ["Story hours", v.optMinutes],
 };
 
 const COMPLETION_FIELDS: FieldSpec = {
@@ -377,6 +383,8 @@ const COMPLETION_FIELDS: FieldSpec = {
   recommend: ["Recommend", v.optOneOf(RECOMMEND)],
   notes: ["Notes", v.optText],
   hltbMainMin: ["HLTB main", v.optMinutes],
+  storyOn: ["Story finished on", v.optDate],
+  storyMin: ["Story hours", v.optMinutes],
 };
 
 const ACHIEVEMENT_FIELDS: FieldSpec = {
@@ -434,6 +442,8 @@ export type PlaythroughPatch = Partial<
     | "result"
     | "endedOn"
     | "review"
+    | "storyOn"
+    | "storyMin"
   >
 >;
 export type CompletionPatch = Partial<Omit<Completion, "id" | "gameId" | "playthroughId">>;

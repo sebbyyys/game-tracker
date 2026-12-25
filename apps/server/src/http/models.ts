@@ -154,6 +154,8 @@ export const PlaythroughModel = z
     result: z.enum(RUN_RESULTS).nullable(),
     endedOn: nDate,
     review: nStr,
+    storyOn: nDate.optional(),
+    storyMin: nMin.optional(),
   })
   .openapi("Playthrough");
 
@@ -180,6 +182,8 @@ export const CompletionModel = z
     recommend: z.enum(RECOMMEND).nullable(),
     notes: nStr,
     hltbMainMin: nMin,
+    storyOn: nDate.optional(),
+    storyMin: nMin.optional(),
   })
   .openapi("Completion");
 

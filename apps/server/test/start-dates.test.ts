@@ -66,12 +66,12 @@ describe("markComplete start dates", () => {
     const { result: g } = await createGame(db, { title: "A" }, "ui");
     const { result } = await markComplete(db, g.id, { completedOn: "2026-12-10", today }, "ui");
     const id = result.completion.id;
-    await expect(updateCompletion(db, id, { startedOn: "2026-12-11" }, "ui")).rejects.toThrow(ValidationError);
-    await expect(updateCompletion(db, id, { completedOn: "2026-12-01", startedOn: "2026-12-02" }, "ui")).rejects.toThrow(ValidationError);
-    const set = await updateCompletion(db, id, { startedOn: "2026-12-03" }, "ui");
+    await expect(updateCompletion(db, id, { startedOn: "2026-12-11" }, today, "ui")).rejects.toThrow(ValidationError);
+    await expect(updateCompletion(db, id, { completedOn: "2026-12-01", startedOn: "2026-12-02" }, today, "ui")).rejects.toThrow(ValidationError);
+    const set = await updateCompletion(db, id, { startedOn: "2026-12-03" }, today, "ui");
     expect(set.result.startedOn).toBe("2026-12-03");
     await undo(db, set.activityId, "ui");
-    const cleared = await updateCompletion(db, id, { startedOn: null }, "ui");
+    const cleared = await updateCompletion(db, id, { startedOn: null }, today, "ui");
     expect(cleared.result.startedOn).toBeNull();
   });
 });

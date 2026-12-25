@@ -40,6 +40,10 @@ const lengths: Record<string, Field> = {
   hltbExtraMin: { word: "HLTB main + extra", show: minutes },
   hltb100Min: { word: "HLTB 100%", show: minutes },
 };
+const story: Record<string, Field> = {
+  storyOn: { word: "story finish date", show: day },
+  storyMin: { word: "story hours", plural: true, show: minutes },
+};
 
 const FIELDS: Record<EditedTable, Record<string, Field>> = {
   games: {
@@ -72,6 +76,7 @@ const FIELDS: Record<EditedTable, Record<string, Field>> = {
     recommend: { word: "recommendation", show: text },
     notes: { word: "review notes", plural: true },
     hltbMainMin: lengths.hltbMainMin!,
+    ...story,
   },
   playthroughs: {
     name: { word: "run name", show: text },
@@ -87,6 +92,7 @@ const FIELDS: Record<EditedTable, Record<string, Field>> = {
     currentArea: { word: "area" },
     notes: { word: "playthrough notes", plural: true },
     review: { word: "review" },
+    ...story,
   },
 };
 

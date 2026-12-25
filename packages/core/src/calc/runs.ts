@@ -53,6 +53,20 @@ export function lifetimeMin(game: Pick<Game, "steamPlaytimeMin">, playthroughs: 
 }
 
 /**
+ * The completion a run was reopened from, if it was: one whose day, or story day, is the run's story day. Finishing
+ * such a run changes that completion instead of adding one, so the game is counted once.
+ */
+export function continuedFrom<C extends { id: number; playthroughId: number | null; completedOn: string; storyOn?: string | null }>(
+  pt: { id: number; storyOn?: string | null },
+  completions: readonly C[],
+): C | undefined {
+  if (!pt.storyOn) return undefined;
+  return completions
+    .filter((c) => c.playthroughId === pt.id && (c.completedOn === pt.storyOn || c.storyOn === pt.storyOn))
+    .sort((a, b) => b.completedOn.localeCompare(a.completedOn) || b.id - a.id)[0];
+}
+
+/**
  * The run's own time as it stood at the end of `date`: its time now, less what was played after that day. Null when it
  * can't be told: no time on the run, or no sessions to say what came after a day before the last one played.
  */
