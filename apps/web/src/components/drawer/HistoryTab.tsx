@@ -1,12 +1,13 @@
 import { Pencil, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { formatDuration, SOURCE_LABEL } from "@gt/core";
+import { buildRuns, formatDuration, SOURCE_LABEL, type Run } from "@gt/core";
 import { api, type Mutation } from "../../lib/api.ts";
 import { useRunAction } from "../../lib/actions.ts";
 import type { PlaySession, Playthrough } from "../../lib/types.ts";
 import { LogTimeDialog } from "../actions/LogTimeDialog.tsx";
 import { EmptyState, Icon } from "../ui.tsx";
 import "../../styles/log-time.css";
+import { storyAndTotal, storyText } from "../../lib/story.ts";
 import { niceDate, type DrawerData } from "./shared.tsx";
 import { TimelineView } from "./TimelineView.tsx";
 
@@ -60,17 +61,18 @@ export function HistoryTab({ d, playTime = false, onPlayTimeOpened }: { d: Drawe
 
 function PlayTime({ d }: { d: DrawerData }) {
   const list = [...d.detail.playthroughs].sort((a, b) => Number(b.active) - Number(a.active) || (b.startedOn ?? "").localeCompare(a.startedOn ?? "") || b.id - a.id);
+  const runs = buildRuns(d.game, d.detail.playthroughs, d.detail.completions);
   if (!list.length) return <EmptyState title="No playthroughs yet">When you start playing {d.game.title}, each playthrough and its sessions are listed here.</EmptyState>;
   return (
     <div className="dw-sec">
       {list.map((p, i) => (
-        <Playthrough key={p.id} p={p} title={d.game.title} number={list.length - i} />
+        <Playthrough key={p.id} p={p} run={runs.find((r) => r.playthroughId === p.id)} title={d.game.title} number={list.length - i} />
       ))}
     </div>
   );
 }
 
-function Playthrough({ p, title, number }: { p: Playthrough & { sessions: PlaySession[] }; title: string; number: number }) {
+function Playthrough({ p, run: asRun, title, number }: { p: Playthrough & { sessions: PlaySession[] }; run: Run | undefined; title: string; number: number }) {
   const { run, busy } = useRunAction();
   const [all, setAll] = useState(false);
   const [dialog, setDialog] = useState<null | "add" | PlaySession>(null);
@@ -82,7 +84,10 @@ function Playthrough({ p, title, number }: { p: Playthrough & { sessions: PlaySe
         <h3>Playthrough {number}</h3>
         {p.active ? <span className="badge-active">Active</span> : null}
         <span className="dw-note">{p.target}</span>
-        <span className="num ml-auto">{formatDuration(p.playedMin)}</span>
+        <span className="num ml-auto">
+          {p.active || asRun?.storyMin == null ? formatDuration(p.playedMin) : storyAndTotal(asRun.storyMin, asRun.runMin ?? p.playedMin)}
+        </span>
+        {p.active && asRun?.storyMin != null ? <span className="dw-note">{storyText(asRun.storyMin)}</span> : null}
       </div>
       <p className="dw-note">
         Started {niceDate(p.startedOn)}

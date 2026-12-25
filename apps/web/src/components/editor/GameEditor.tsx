@@ -30,6 +30,7 @@ export function GameEditor({ d, section, nonce, onOpenAchievements }: { d: Drawe
   const save: GameSave = (patch, message) => run(() => actions.updateGame(g.id, patch), message);
   const playItem = g.status === "playing" && d.playing ? { game: g as ViewGame, playthrough: d.playing.playthrough as Playthrough, row: d.playing.row } : null;
   const c = d.latest;
+  const cRun = d.detail.playthroughs.find((p) => p.id === c?.playthroughId);
   const sections: EditorSection[] = ["game", ...(g.status === "playing" ? (["play"] as const) : []), ...(c ? (["completion"] as const) : []), ...(!g.owned ? (["prices"] as const) : []), "achievements"];
 
   useEffect(() => {
@@ -83,7 +84,8 @@ export function GameEditor({ d, section, nonce, onOpenAchievements }: { d: Drawe
             title={g.title}
             today={d.today}
             rating={d.completed?.row ? { label: d.completed.row.ratingLabel, stars: d.completed.row.stars } : null}
-            values={{ startedOn: c.startedOn, completedOn: c.completedOn, playedMin: c.playedMin, score: c.score, hundredPercent: !!c.hundredPercent, recommend: c.recommend, notes: c.notes }}
+            values={{ startedOn: c.startedOn, completedOn: c.completedOn, playedMin: c.playedMin, score: c.score, hundredPercent: !!c.hundredPercent, recommend: c.recommend, notes: c.notes, storyOn: c.storyOn ?? null, storyMin: c.storyMin ?? null }}
+            run={cRun?.sessions.length ? { runMin: c.playedMin ?? Math.max(0, cRun.playedMin - cRun.clockStartMin), sessions: cRun.sessions } : undefined}
             save={(patch, message) => run(() => actions.updateCompletion(c.id, patch), message)}
           />
         </Section>

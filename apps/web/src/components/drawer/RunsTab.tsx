@@ -23,6 +23,7 @@ import { RunNotes } from "./RunNotes.tsx";
 import { RunPace } from "./PaceChart.tsx";
 import { MergeRunDialog, SplitRunDialog } from "./RunEditDialogs.tsx";
 import { RunTimeline } from "./RunTimeline.tsx";
+import { storyAndTotal, storyText } from "../../lib/story.ts";
 import { emptyToNull, niceDate, RUN_STATUS_LABEL, type DrawerData } from "./shared.tsx";
 
 /** A shelve or resume from the change log (GET /api/games/:id/run-events). */
@@ -220,7 +221,8 @@ function RunCard({ run, game, pt, today, achievements, earned, events, firstRun,
         <span className="rn-badge" data-s={run.status}>
           {RUN_STATUS_LABEL[run.status]}
         </span>
-        <span className="rn-time num">{run.runMin == null ? "—" : formatDuration(run.runMin)}</span>
+        <span className="rn-time num">{run.runMin == null ? "—" : open ? formatDuration(run.runMin) : storyAndTotal(run.storyMin, run.runMin)}</span>
+        {run.storyMin != null && (open || run.runMin == null) ? <span className="rn-meta">{storyText(run.storyMin)}</span> : null}
       </div>
       <p className="rn-meta">
         {run.startedOn ? `Started ${niceDate(run.startedOn)}` : "Start date unknown"}

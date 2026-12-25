@@ -39,6 +39,14 @@ describe("game menu", () => {
     expect(ids(buildGameMenu(g({ status: "backlog" }), { pinned: null }))).not.toContain("drop");
     expect(ids(buildGameMenu(g({ status: "completed" }), { pinned: null }))).not.toContain("shelve");
   });
+  it("story finished for games on the go; Continue for 100% for finished games not yet there", () => {
+    expect((find(buildGameMenu(g({ status: "playing" }), { pinned: null }), "story") as { label: string }).label).toBe("Story finished…");
+    expect((find(buildGameMenu(g({ status: "playing" }), { pinned: null, story: "Edit story time…" }), "story") as { label: string }).label).toBe("Edit story time…");
+    expect(ids(buildGameMenu(g({ status: "completed" }), { pinned: null, continue100: true }))).toContain("continue100");
+    expect(ids(buildGameMenu(g({ status: "completed" }), { pinned: null, continue100: false }))).not.toContain("continue100");
+    expect(ids(buildGameMenu(g({ status: "completed" }), { pinned: null }))).not.toContain("story");
+    expect(ids(buildGameMenu(g({ status: "playing" }), { pinned: null, continue100: true }))).not.toContain("continue100");
+  });
   it("completed: play again", () => {
     const m = buildGameMenu(g({ status: "completed" }), { pinned: null });
     expect((find(m, "start") as { label: string }).label).toBe("Play again");
