@@ -81,7 +81,7 @@ export const SETTINGS_INDEX: SettingEntry[] = [
   { title: "Time comes from", section: "time", help: "Choose which source counts when a game has more than one.", words: "counted twice priority" },
 
   // Lookups and prices
-  { title: "Integrations", section: "sources", help: "Your browser only talks to this app. The server asks these services, by game title only, and only when they are set up.", words: "services api keys IGDB SteamGridDB IsThereAnyDeal GG.deals Wikipedia ntfy Discord webhook env enrich" },
+  { title: "Integrations", section: "sources", help: "Your browser only talks to this app. The server only uses services that are set up, and looks games up by title only.", words: "services api keys IGDB SteamGridDB IsThereAnyDeal GG.deals Wikipedia ntfy Discord webhook env enrich" },
   { title: "Fill in missing details automatically", section: "sources", help: "Adds missing release dates, genres and lengths from IGDB and Steam. It never changes what you've entered." },
   { title: "Services", section: "sources", help: "What each service adds, and the key it needs on your server.", words: "IGDB SteamGridDB IsThereAnyDeal GG.deals Wikipedia ntfy Discord webhook Steam api keys env" },
   { title: "Art and links", section: "art", help: "The server looks up each new game by title: art from Steam, and its page on Backloggd. Your browser only talks to this app.", words: "covers pictures images" },

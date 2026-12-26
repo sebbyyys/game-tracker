@@ -22,7 +22,7 @@ const SERVICES: Service[] = [
   { id: "ggdeals", name: "GG.deals", adds: "Prices from key shops.", env: ["GGDEALS_API_KEY"] },
   { id: "wikipedia", name: "Wikipedia", adds: "Box art when nothing else has a picture.", env: null },
   { id: "ntfy", name: "ntfy", adds: "Sends price drops and release days to your phone.", env: ["NTFY_URL", "NTFY_TOKEN (only if your topic needs one)"] },
-  { id: "discord", name: "Discord", adds: "Sends price drops and release days to a Discord channel.", env: ["DISCORD_WEBHOOK_URL"] },
+  { id: "discord", name: "Discord", adds: "Sends price drops and release days to a Discord channel, and posts starts and finishes if you turn that on.", env: ["DISCORD_WEBHOOK_URL"] },
   { id: "webhook", name: "Webhook", adds: "Tells another service of yours when a game is started or finished.", env: ["WEBHOOK_URL", "WEBHOOK_SECRET (only to sign what is sent)"] },
 ];
 
@@ -51,7 +51,7 @@ export function SourcesSection() {
     patch: () => ({ details: { autoFill } }),
   });
   const s = q.data;
-  const help = "Your browser only talks to this app. The server asks these services, by game title only, and only when they are set up.";
+  const help = "Your browser only talks to this app. The server only uses services that are set up, and looks games up by title only.";
   const on = (id: ServiceId): boolean | undefined => {
     if (id === "ntfy" || id === "discord" || id === "webhook") return channels.isPending ? undefined : !!channels.data?.[id];
     return s ? s.enrich && s[id] : undefined;
@@ -68,7 +68,7 @@ export function SourcesSection() {
         <>
           {!s.enrich ? (
             <p role="status">
-              Lookups are turned off with <code>ENRICH=off</code>, so no service is contacted. Set <code>ENRICH=on</code> in the server's .env and restart it to use them.
+              Lookups are turned off with <code>ENRICH=off</code>, so nothing is looked up. Set <code>ENRICH=on</code> in the server's .env and restart it to use them.
             </p>
           ) : null}
           <SRow title="Fill in missing details automatically" help="Adds missing release dates, genres and lengths from IGDB and Steam. It never changes what you've entered.">
