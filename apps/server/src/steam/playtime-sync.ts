@@ -77,6 +77,8 @@ export function playParts(o: { lastPlayedAt?: Date | null; previousRead: Date | 
     o.now.getTime() - o.previousRead.getTime() <= TIMED_GAP_MS &&
     o.delta === o.fullGain &&
     o.delta <= TIMED_MAX_MIN;
+  // Noted as given out, so a session that arrives later doesn't use this stretch again.
+  if (timed && o.kept) o.kept.taken.push({ appId: o.kept.appId, start: end.getTime() - o.delta * 60_000, end: end.getTime() });
   return splitPlayByDay(end, o.delta, o.timeZone, timed);
 }
 

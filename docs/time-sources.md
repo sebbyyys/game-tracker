@@ -104,7 +104,7 @@ Steam writes down when each game starts and closes, in `logs/gameprocess_log.txt
 - **Steam's totals stay the only source of Steam minutes.** The log says when you played, never how much: it never adds, removes or creates time.
 - After a game closes, Game Tracker asks Steam again in about 30 seconds, and again after about 3 and 10 minutes if Steam hasn't counted it yet. The new minutes go on the days and hours the log shows. With live mode that usually takes a minute or two instead of up to an hour.
 - Minutes the log doesn't cover (played on another device, or counted by Steam long after the game closed) are placed as they are without the log.
-- One limit: play on another device soon after a session on this PC can be shown at that session's hours.
+- One limit: play on another device soon after a session on this PC can be shown at that session's hours, if part of the session hasn't been matched with any of Steam's time.
 - Left out: a session under a minute or over 16 hours, and one that has no end (Steam or the PC stopped with the game still open).
 - It needs Play time from Steam on. If it is off, Steam sync isn't set up, or Game Tracker is older than the script, the script says so once and carries on with the launchers.
 - Game Tracker keeps these play times for up to 14 days, only to place new Steam time. Backups and the ZIP export leave them out; a restore or **Start fresh** forgets them, and none are kept while Play time from Steam is off.

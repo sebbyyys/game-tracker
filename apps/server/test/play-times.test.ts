@@ -33,7 +33,7 @@ afterEach(async () => {
 });
 
 describe("playParts with sessions", () => {
-  const kept = (sessions: Span[], given: Span[] = []): KeptPlay => ({ sessions, given, taken: [] });
+  const kept = (sessions: Span[], given: Span[] = []): KeptPlay => ({ appId: APP, sessions, given, taken: [] });
   const gain = (o: { delta: number; kept?: KeptPlay; previousRead?: string | null; now?: string; lastPlayedAt?: string }) =>
     playParts({
       delta: o.delta,
@@ -75,7 +75,8 @@ describe("playParts with sessions", () => {
     const k = kept([span("2026-12-10T17:00:00", "2026-12-10T19:00:00")]);
     const o = { delta: 120, previousRead: "2026-12-10T19:46:00", now: "2026-12-10T21:00:00", lastPlayedAt: "2026-12-10T20:00:00" };
     expect(gain({ ...o, kept: k })).toEqual(gain(o));
-    expect(k.taken).toEqual([]);
+    // Only the stretch Steam's own last-played time gave is noted, none of the session.
+    expect(k.taken).toEqual([span("2026-12-10T18:00:00", "2026-12-10T20:00:00")]);
   });
 
   it("leaves what another device played without hours", () => {
@@ -95,7 +96,13 @@ describe("playParts with sessions", () => {
     const used = kept([session], [session]);
     const o = { delta: 90, previousRead: "2026-12-10T21:00:00", lastPlayedAt: "2026-12-10T22:00:00" };
     expect(gain({ ...o, kept: used })).toEqual([{ date: "2026-12-10", minutes: 90, hours: { "20": 30, "21": 60 } }]);
-    expect(used.taken).toEqual([]);
+    expect(used.taken).toEqual([span("2026-12-10T20:30:00", "2026-12-10T22:00:00")]);
+  });
+
+  it("notes nothing for a gain it can't give a time of day", () => {
+    const k = kept([]);
+    expect(gain({ delta: 90, previousRead: "2026-12-10T21:00:00", kept: k })).toEqual([{ date: "2026-12-10", minutes: 90 }]);
+    expect(k.taken).toEqual([]);
   });
 
   it("splits a session over midnight", () => {
@@ -148,10 +155,12 @@ async function setup(extra: { status?: "playing" | "backlog" } = {}) {
     const res = await t.api("/api/steam/play-times", { method: "POST", json: { sessions, ...(fill === undefined ? {} : { fill }) } });
     return { status: res.status, body: await body(res) };
   };
+  /** A gaming PC has sent times before, days ago. */
+  const sentBefore = () => report([sent("2026-12-08T10:00:00", "2026-12-08T11:00:00")]);
   const days = async () =>
     (await t.db.select().from(playSessions).orderBy(asc(playSessions.playedOn), asc(playSessions.id))).map((r) => ({ date: r.playedOn, minutes: r.minutes, hours: r.hours }));
   const stored = async () => (await t.db.select().from(meta).where(eq(meta.key, PLAY_TIMES_KEY)))[0]?.value as { sessions: { appId: number; start: string; end: string }[]; given: unknown[] } | undefined;
-  return { ...t, f, clock, soon, game, read, report, days, stored };
+  return { ...t, f, clock, soon, game, read, report, sentBefore, days, stored };
 }
 
 describe("a sync with sessions from the gaming PC", () => {
@@ -174,6 +183,50 @@ describe("a sync with sessions from the gaming PC", () => {
     await t.read("2026-12-10T13:00:30", 680, "2026-12-10T13:00:00");
     // 180 in all, as Steam has it. The last 70 are 11:50 to 13:00; what was counted before the log came has no hours.
     expect(await t.days()).toEqual([{ date: "2026-12-10", minutes: 180, hours: { "11": 10, "12": 60 } }]);
+  });
+
+  it("leaves alone the hours given while the game ran, so none holds more than 60 minutes", async () => {
+    const t = await setup();
+    await t.sentBefore();
+    // Steam runs behind: 50 of the first hour, then 60, and 70 once it is closed.
+    await t.read("2026-12-10T11:00:00", 550, "2026-12-10T11:00:00");
+    await t.read("2026-12-10T12:00:00", 610, "2026-12-10T12:00:00");
+    t.clock.now = new Date("2026-12-10T13:00:00Z");
+    await t.report([sent("2026-12-10T10:00:00", "2026-12-10T13:00:00")]);
+    await t.read("2026-12-10T13:00:30", 680, "2026-12-10T13:00:00");
+    expect(await t.days()).toEqual([{ date: "2026-12-10", minutes: 180, hours: { "10": 60, "11": 60, "12": 60 } }]);
+  });
+
+  it("notes nothing, and keeps no value, on a server no gaming PC has sent to", async () => {
+    const t = await setup();
+    await t.read("2026-12-10T09:00:00", 550, "2026-12-10T09:00:00");
+    expect(await t.days()).toEqual([{ date: "2026-12-10", minutes: 50, hours: { "8": 50 } }]);
+    expect(await t.stored()).toBeUndefined();
+  });
+
+  it("notes nothing for a held gain", async () => {
+    const t = await setup({ status: "backlog" });
+    await t.setMode("auto");
+    await t.sentBefore();
+    await t.read("2026-12-10T09:00:00", 506, "2026-12-10T09:00:00");
+    expect(await t.days()).toEqual([]);
+    expect((await t.stored())!.given).toEqual([]);
+  });
+
+  it("does the same for a game that isn't tracked", async () => {
+    const t = await setup();
+    await t.sentBefore();
+    const seen = async (iso: string, min: number) => {
+      t.f.owned[OTHER] = { name: "Tin Comet", min, lastAt: `${iso}Z` };
+      await t.read(iso, 500);
+    };
+    await seen("2026-12-10T09:00:00", 100);
+    await seen("2026-12-10T11:30:00", 160);
+    t.clock.now = new Date("2026-12-10T12:00:00Z");
+    await t.report([sent("2026-12-10T10:00:00", "2026-12-10T12:00:00", OTHER)]);
+    await seen("2026-12-10T12:00:30", 220);
+    expect((await t.api(`/api/steam/untracked/${OTHER}/add`, { method: "POST" })).status).toBe(200);
+    expect(await t.days()).toEqual([{ date: "2026-12-10", minutes: 120, hours: { "10": 60, "11": 60 } }]);
   });
 
   it("puts two syncs around one long session on their own minutes, hours never twice", async () => {

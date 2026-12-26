@@ -4,9 +4,10 @@
  * The log never adds, removes or makes minutes: Steam's totals stay the only source of them. A session only says when
  * newly reported minutes were played (`playParts`), or fills in the time of day of days already logged (`fillHours`).
  *
- * All that is kept is one `meta` value: the sessions of the last two weeks, and the stretches of them already given to a
- * gain, so no stretch is given out twice. Like the untracked games' value it isn't in backups, and turning Play time from
- * Steam off, a restore or "Start fresh" forgets it.
+ * All that is kept is one `meta` value: the sessions of the last two weeks, and the stretches already given to a gain, so
+ * no stretch is given out twice. Gains timed by Steam's own last-played time are noted there too, as their session may
+ * arrive later; only once a gaming PC has sent something, so there is no value on a server without one. Like the untracked
+ * games' value it isn't in backups, and turning Play time from Steam off, a restore or "Start fresh" forgets it.
  */
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
@@ -31,6 +32,7 @@ export interface Span {
 
 /** One app's sessions for one gain: what was given out before, and what this gain takes. */
 export interface KeptPlay {
+  appId: number;
   sessions: Span[];
   given: Span[];
   taken: Span[];
@@ -44,10 +46,13 @@ type State = { sessions: Span[]; given: Span[] };
 const toSpan = (s: z.infer<typeof Stored>): Span => ({ appId: s.appId, start: Date.parse(s.start), end: Date.parse(s.end) });
 const toStored = (s: Span) => ({ appId: s.appId, start: new Date(s.start).toISOString(), end: new Date(s.end).toISOString() });
 
-async function readState(tx: Tx): Promise<State> {
+/** `stored` is false with no value, or one that doesn't read. */
+async function readState(tx: Tx): Promise<State & { stored: boolean }> {
   const [row] = await tx.select({ value: meta.value }).from(meta).where(eq(meta.key, PLAY_TIMES_KEY)).for("update");
   const parsed = State.safeParse(row?.value);
-  return parsed.success ? { sessions: parsed.data.sessions.map(toSpan), given: parsed.data.given.map(toSpan) } : { sessions: [], given: [] };
+  return parsed.success
+    ? { stored: true, sessions: parsed.data.sessions.map(toSpan), given: parsed.data.given.map(toSpan) }
+    : { stored: false, sessions: [], given: [] };
 }
 
 const writeState = (tx: Tx, state: State) => {
@@ -88,14 +93,17 @@ export async function keepPlayTimes(db: Db, sessions: Span[], now: Date): Promis
   return fresh;
 }
 
-/** The kept sessions for one sync, locked until its transaction ends. `save` writes what the gains used. */
+/**
+ * The kept sessions for one sync, locked until its transaction ends. `save` writes what the gains used. `of` is undefined
+ * when no gaming PC has sent anything, and nothing is noted then.
+ */
 export async function readPlayBook(tx: Tx) {
   const state = await readState(tx);
   let used = false;
   return {
     of(appId: number): KeptPlay | undefined {
-      const sessions = state.sessions.filter((s) => s.appId === appId);
-      return sessions.length ? { sessions, given: state.given.filter((s) => s.appId === appId), taken: [] } : undefined;
+      if (!state.stored) return undefined;
+      return { appId, sessions: state.sessions.filter((s) => s.appId === appId), given: state.given.filter((s) => s.appId === appId), taken: [] };
     },
     give(kept: KeptPlay | undefined) {
       if (!kept?.taken.length) return;
