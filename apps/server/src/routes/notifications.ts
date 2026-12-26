@@ -22,8 +22,9 @@ const NotificationModel = z
   .openapi("Notification");
 
 const ChannelsModel = z
-  .object({ ntfy: z.boolean(), discord: z.boolean() })
+  .object({ ntfy: z.boolean(), discord: z.boolean(), webhook: z.boolean() })
   .openapi("NotificationChannels", { description: "Which push channels are set up on the server. The addresses are never returned." });
+const Channel = z.enum(["ntfy", "discord", "webhook"]);
 
 const none = z.null();
 
@@ -50,7 +51,7 @@ export function registerNotificationRoutes(app: OpenAPIHono<AppEnv>) {
       path: "/api/notifications/channels",
       tags: [TAG],
       summary: "Which push channels are set up",
-      description: "ntfy (NTFY_URL) and Discord (DISCORD_WEBHOOK_URL) are set in the server's environment. Only yes or no is returned.",
+      description: "ntfy (NTFY_URL), Discord (DISCORD_WEBHOOK_URL) and your own webhook (WEBHOOK_URL) are set in the server's environment. Only yes or no is returned.",
       responses: { 200: json(ChannelsModel), 401: errorResponses[401] },
     }),
     async (c) => c.json(c.get("deps").notifier!.channels(), 200),
@@ -62,9 +63,9 @@ export function registerNotificationRoutes(app: OpenAPIHono<AppEnv>) {
       path: "/api/notifications/test",
       tags: [TAG],
       summary: "Send a test notification",
-      description: "Stores a test notification and sends it to each channel that is set up. `sent` lists the channels that took it, `failed` the ones that didn't.",
+      description: "Stores a test notification and sends it to each channel that is set up (the webhook gets an event called \"test\"). `sent` lists the channels that took it, `failed` the ones that didn't.",
       responses: {
-        200: json(z.object({ result: z.object({ id: z.number().int(), sent: z.array(z.enum(["ntfy", "discord"])), failed: z.array(z.enum(["ntfy", "discord"])) }), activityId: none })),
+        200: json(z.object({ result: z.object({ id: z.number().int(), sent: z.array(Channel), failed: z.array(Channel) }), activityId: none })),
         401: errorResponses[401],
       },
     }),
@@ -82,7 +83,7 @@ export function registerNotificationRoutes(app: OpenAPIHono<AppEnv>) {
       summary: "Send a digest now",
       description: "Builds the weekly digest for this week so far, stores it in the inbox and sends it to each channel that is set up.",
       responses: {
-        200: json(z.object({ result: z.object({ id: z.number().int(), sent: z.array(z.enum(["ntfy", "discord"])), failed: z.array(z.enum(["ntfy", "discord"])) }), activityId: none })),
+        200: json(z.object({ result: z.object({ id: z.number().int(), sent: z.array(Channel), failed: z.array(Channel) }), activityId: none })),
         401: errorResponses[401],
       },
     }),

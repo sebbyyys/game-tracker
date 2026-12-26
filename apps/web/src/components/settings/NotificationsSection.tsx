@@ -20,9 +20,10 @@ export function NotificationsSection({ s }: { s: Settings }) {
   const c = channels.data;
   const anyChannel = !!(c?.ntfy || c?.discord);
   const n = s.notify ?? { digestDay: 1, digestHour: 9 };
-  const saved2 = { stale: n.stale ?? anyChannel, digest: n.digest ?? anyChannel, day: n.digestDay, hour: n.digestHour };
+  const saved2 = { stale: n.stale ?? anyChannel, digest: n.digest ?? anyChannel, progress: n.progress ?? false, day: n.digestDay, hour: n.digestHour };
   const [stale, setStale] = useState(saved2.stale);
   const [digest, setDigest] = useState(saved2.digest);
+  const [progress, setProgress] = useState(saved2.progress);
   const [day, setDay] = useState(saved2.day);
   const [hour, setHour] = useState(saved2.hour);
   const key = JSON.stringify(saved2);
@@ -31,10 +32,11 @@ export function NotificationsSection({ s }: { s: Settings }) {
     setPrevKey(key);
     setStale(saved2.stale);
     setDigest(saved2.digest);
+    setProgress(saved2.progress);
     setDay(saved2.day);
     setHour(saved2.hour);
   }
-  const notifyDirty = stale !== saved2.stale || digest !== saved2.digest || day !== saved2.day || hour !== saved2.hour;
+  const notifyDirty = stale !== saved2.stale || digest !== saved2.digest || progress !== saved2.progress || day !== saved2.day || hour !== saved2.hour;
   useSettingsSlice("notifications", {
     label: "Notifications",
     dirty: keyshops !== saved || notifyDirty,
@@ -42,12 +44,13 @@ export function NotificationsSection({ s }: { s: Settings }) {
       setKeyshops(saved);
       setStale(saved2.stale);
       setDigest(saved2.digest);
+      setProgress(saved2.progress);
       setDay(saved2.day);
       setHour(saved2.hour);
     },
     patch: () => ({
       prices: { alertKeyshops: keyshops } as Settings["prices"],
-      notify: { stale, digest, digestDay: day, digestHour: hour },
+      notify: { stale, digest, progress, digestDay: day, digestHour: hour },
     }),
   });
 
@@ -70,7 +73,8 @@ export function NotificationsSection({ s }: { s: Settings }) {
     setBusy(true);
     try {
       const { result: r } = await api<{ result: { sent: string[]; failed: string[] } }>("/api/notifications/test", { method: "POST" });
-      const nice = (l: string[]) => l.map((n) => (n === "discord" ? "Discord" : n)).join(" and ");
+      const names: Record<string, string> = { discord: "Discord", webhook: "your webhook" };
+      const nice = (l: string[]) => l.map((n) => names[n] ?? n).join(" and ");
       toast(
         `Test sent to the bell${r.sent.length ? ` and ${nice(r.sent)}` : ""}.${r.failed.length ? ` Couldn't reach ${nice(r.failed)}: check the address in Integrations.` : r.sent.length === 0 ? " No phone or Discord channel is set up." : ""}`,
         r.failed.length ? { tone: "error" } : {},
@@ -89,11 +93,19 @@ export function NotificationsSection({ s }: { s: Settings }) {
       <SRow title="Phone and Discord" help={<>Set these up under <SectionLink to="sources">Integrations</SectionLink>.</>}>
         <span className={c?.ntfy ? "wl-on" : "muted"}>ntfy: {status(c?.ntfy)}</span>
         <span className={c?.discord ? "wl-on" : "muted"}>Discord: {status(c?.discord)}</span>
+        <span className={c?.webhook ? "wl-on" : "muted"}>Webhook: {status(c?.webhook)}</span>
       </SRow>
       <SRow title="Send a test" help="Sends a test notification to the bell and to each channel that is on.">
         <button type="button" className="btn" disabled={busy} onClick={() => void sendTest()}>
           {busy ? "Sending…" : "Send a test"}
         </button>
+      </SRow>
+      <SRow title="Discord posts" help="A message in your Discord channel when you start, finish, drop or shelve a game, or finish its story. It waits two minutes, so an Undo stops it. Only things from the last 7 days.">
+        <label className="check">
+          <input type="checkbox" role="switch" checked={progress} disabled={!c?.discord} onChange={(e) => setProgress(e.target.checked)} />
+          Post starts and finishes to Discord
+        </label>
+        {c && !c.discord ? <span className="muted">Discord isn't set up.</span> : null}
       </SRow>
       <SRow title="Count key shops for price alerts" help="When on, a key shop price at or below your target can set off an alert too. Key shops sell activation keys, so check the seller.">
         <label className="check">

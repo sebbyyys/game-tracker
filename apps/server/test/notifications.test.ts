@@ -153,10 +153,10 @@ describe("notifications API", () => {
     expect(await (await t.api("/api/notifications")).json()).toEqual({ items: [], unread: 0 });
     const res = await t.api("/api/notifications/channels");
     const text = await res.text();
-    expect(JSON.parse(text)).toEqual({ ntfy: true, discord: false });
+    expect(JSON.parse(text)).toEqual({ ntfy: true, discord: false, webhook: false });
     expect(text).not.toContain("secret");
     const none = await setup();
-    expect(await (await none.api("/api/notifications/channels")).json()).toEqual({ ntfy: false, discord: false });
+    expect(await (await none.api("/api/notifications/channels")).json()).toEqual({ ntfy: false, discord: false, webhook: false });
   });
 
   it("test sends to the configured channels and lands in the inbox without secrets", async () => {

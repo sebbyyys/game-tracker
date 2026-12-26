@@ -44,6 +44,9 @@ const envSchema = z
     NTFY_URL: z.string().trim().optional(),
     NTFY_TOKEN: z.string().trim().optional(),
     DISCORD_WEBHOOK_URL: z.string().trim().optional(),
+    /** Your own service, told when a game is started or finished; the secret signs what it gets. */
+    WEBHOOK_URL: z.string().trim().optional(),
+    WEBHOOK_SECRET: z.string().trim().optional(),
     /** Public address of this app (e.g. https://games.example.com), used to make links in notifications absolute. */
     APP_URL: z.string().trim().optional(),
     /** A Minecraft server's stats folder (world/stats), mounted read-only; its players' play time is read hourly. Empty means off. */

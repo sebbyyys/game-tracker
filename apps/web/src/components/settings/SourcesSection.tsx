@@ -5,7 +5,7 @@ import { useEnrichSources, type EnrichSources } from "../../lib/sources.ts";
 import { Section, SRow, useSettingsSlice } from "./common.tsx";
 import { Fold } from "./Fold.tsx";
 
-type ServiceId = keyof EnrichSources | "ntfy" | "discord";
+type ServiceId = keyof EnrichSources | "ntfy" | "discord" | "webhook";
 
 interface Service {
   id: ServiceId;
@@ -23,6 +23,7 @@ const SERVICES: Service[] = [
   { id: "wikipedia", name: "Wikipedia", adds: "Box art when nothing else has a picture.", env: null },
   { id: "ntfy", name: "ntfy", adds: "Sends price drops and release days to your phone.", env: ["NTFY_URL", "NTFY_TOKEN (only if your topic needs one)"] },
   { id: "discord", name: "Discord", adds: "Sends price drops and release days to a Discord channel.", env: ["DISCORD_WEBHOOK_URL"] },
+  { id: "webhook", name: "Webhook", adds: "Tells another service of yours when a game is started or finished.", env: ["WEBHOOK_URL", "WEBHOOK_SECRET (only to sign what is sent)"] },
 ];
 
 const servicesStatus = (on: number, all: number) => `${on} on, ${all - on} not set up`;
@@ -52,7 +53,7 @@ export function SourcesSection() {
   const s = q.data;
   const help = "Your browser only talks to this app. The server asks these services, by game title only, and only when they are set up.";
   const on = (id: ServiceId): boolean | undefined => {
-    if (id === "ntfy" || id === "discord") return channels.isPending ? undefined : !!channels.data?.[id];
+    if (id === "ntfy" || id === "discord" || id === "webhook") return channels.isPending ? undefined : !!channels.data?.[id];
     return s ? s.enrich && s[id] : undefined;
   };
   return (

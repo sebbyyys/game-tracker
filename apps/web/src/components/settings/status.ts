@@ -32,7 +32,7 @@ export function useTopicStatus(s: Settings | undefined): Partial<Record<TopicId,
   if (steam) out.steam = [steam.configured ? "Steam on" : "Steam not set up", ...(time?.sources ?? []).filter((x) => x.enabled).map((x) => `${x.name} on`)].join(", ");
   if (sources && !channels.isPending) {
     const { enrich, ...services } = sources;
-    const on = [...Object.values(services), channels.data?.ntfy, channels.data?.discord].filter(Boolean).length;
+    const on = [...Object.values(services), channels.data?.ntfy, channels.data?.discord, channels.data?.webhook].filter(Boolean).length;
     out.lookups = enrich ? `${plural(on, "service")} on` : "Lookups are off";
   }
   if (s && !channels.isPending) {

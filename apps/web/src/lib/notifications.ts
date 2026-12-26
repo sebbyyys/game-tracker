@@ -21,6 +21,7 @@ export interface NotificationList {
 export interface Channels {
   ntfy: boolean;
   discord: boolean;
+  webhook: boolean;
 }
 
 export interface UpcomingRelease {

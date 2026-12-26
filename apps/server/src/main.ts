@@ -25,6 +25,7 @@ import { startPriceScheduler } from "./backup/price-scheduler.ts";
 import { createWishlist, keysFromEnv } from "./wishlist/index.ts";
 import { Notifier, notifierConfigFromEnv } from "./notify/notifier.ts";
 import { startNudgeScheduler } from "./notify/nudges.ts";
+import { startAnnouncer } from "./notify/announcer.ts";
 import { startReleaseScheduler } from "./notify/releases.ts";
 import { serverSyncsSteam } from "./time/counting.ts";
 import { startMinecraftScheduler } from "./time/minecraft.ts";
@@ -102,11 +103,12 @@ async function main() {
   const notifier = new Notifier({ db: handle.db, ...notifyConfig, log });
   notifierForChecks = notifier;
   const channels = notifier.channels();
-  log(`Notifications: inbox on, ntfy ${channels.ntfy ? "on" : "off"}, Discord ${channels.discord ? "on" : "off"}.`);
+  log(`Notifications: inbox on, ntfy ${channels.ntfy ? "on" : "off"}, Discord ${channels.discord ? "on" : "off"}, webhook ${channels.webhook ? "on" : "off"}.`);
   const mcScheduler = env.MC_STATS_DIR ? startMinecraftScheduler({ db: handle.db, dir: env.MC_STATS_DIR, timeZone: env.TZ, steamConfigured: serverSyncsSteam(env), log }) : null;
   if (mcScheduler) log(`Minecraft play time is read hourly from ${env.MC_STATS_DIR}.`);
   const releaseScheduler = startReleaseScheduler({ db: handle.db, notifier, timeZone: env.TZ, log });
   const nudgeScheduler = startNudgeScheduler({ db: handle.db, notifier, timeZone: env.TZ, log });
+  const announcer = startAnnouncer({ db: handle.db, notifier, timeZone: env.TZ, log });
 
   let steamSync: SteamSync | undefined;
   const wishlist = createWishlist({ db: handle.db, notifier, dataDir: env.DATA_DIR, enabled: env.ENRICH, log, ...keysFromEnv(env) });
@@ -163,6 +165,7 @@ async function main() {
     priceScheduler?.stop();
     releaseScheduler.stop();
     nudgeScheduler.stop();
+    announcer.stop();
     mcScheduler?.stop();
     achievementSync?.stop();
     steamSync?.stop();
