@@ -20,8 +20,3 @@ Ideas parked for later. Sizes: S (under an hour), M (a few hours), L (a day or m
 
 ## Settings and data
 - Export runs and reviews as a Backloggd-style CSV (S)
-
-## Needs new data
-These add something to each game that isn't recorded today.
-- Who you played with (M)
-- What a game cost, and cost per hour (M)

@@ -16,13 +16,14 @@ Back to the [README](../README.md).
 | Run notes | `POST /api/playthroughs/{id}/notes` (`text`, `notedOn`), `PATCH/DELETE /api/run-notes/{id}`; read them as `journal` on each run of `GET /api/games/{id}`, see [below](#run-notes) |
 | Completions | `GET /api/completions`, `PATCH/DELETE /api/completions/{id}` |
 | Tables | `GET /api/views/backlog`, `/api/views/playing`, `/api/views/completed` (rows with every computed column) |
-| Stats | `GET /api/stats` (every dashboard number), `GET /api/stats/insights` (the Looking back, Backlog age, Genres, New or older games and Playing habits cards, optional `today`), `GET /api/counts` (`{backlog, playing, completed, lookupPending, wishlist}`: games per status, pending lookup items and wishlist games, the sidebar numbers) |
+| Stats | `GET /api/stats` (every dashboard number), `GET /api/stats/insights` (the Looking back, Backlog age, Genres, New or older games and Playing habits cards, plus `spending` and `people`, optional `today`), `GET /api/counts` (`{backlog, playing, completed, lookupPending, wishlist}`: games per status, pending lookup items and wishlist games, the sidebar numbers) |
 | Achievements | `GET/POST /api/achievements`, `PATCH/DELETE /api/achievements/{id}`, `GET /api/achievements/summary` |
 | Lookup | `GET /api/lookup?status=Pending`, `POST /api/lookup`, `POST /api/lookup/{id}/fill`, `POST /api/lookup/{id}/promote`, `PATCH/DELETE /api/lookup/{id}` |
 | Art and links | `GET /api/games/{id}/art/{hero\|header\|logo}`, `GET/POST/DELETE /api/games/{id}/art/custom` (your own cover and banner), `GET /api/games/{id}/art/report`, `POST /api/games/{id}/enrich`, `GET /api/enrich`, `POST /api/enrich/missing`, `GET /api/games?missing=hltbUrl\|backloggdUrl\|art` |
 | Settings | `GET/PUT /api/settings` (PUT is a partial update) |
 | Activity | `GET /api/activity` (`q`, `area`, `source`, `from`, `to`), `GET /api/activity/export.csv` (same filters), `POST /api/activity/{id}/undo` |
 | Tags | `GET /api/tags`, `POST /api/tags/rename` (`from`, `to`; merges into an existing tag), `POST /api/tags/remove`, `GET /api/games?tag=…`; set with `tags` on a game or `addTags`/`removeTags` in bulk |
+| Price and people | `GET /api/people`, `POST /api/people/rename` (`from`, `to`; merges into an existing name), `POST /api/people/remove` (`name`), `GET /api/currencies`; see [below](#price-paid-and-played-with) |
 | Insights | `GET /api/sessions` (`from`, `to`, `gameId`), `GET /api/pick` (`minutes`, `mode=any\|continue\|new`, `tag`, `seed`), `GET /api/wrapped`, `GET /api/wrapped/{year}` |
 | Releases | `GET /api/releases/upcoming` (tracked games not out yet, with the server's `today`); `?recentDays=30` also returns `recent`: games that came out in that many days before today and aren't completed. `GET /api/calendar/releases.ics`, `GET /api/calendar/feed/{key}.ics`, `GET/POST/DELETE /api/calendar/link` (see [below](#calendar-feed)) |
 | Commands | `POST /api/command` (`text`, `dryRun`): spoken-style commands, see [below](#commands-for-hermes) |
@@ -100,6 +101,16 @@ A run and a completion can carry the day the story was finished (`storyOn`) and 
 - The story day can't be in the future, before the run's start or after the completion date, and the story time can't be more than the time played. When `complete` or a bulk complete works the hours out from the run, a story time the run already holds raises them to it instead of being refused (it can come from Steam's total, which is ahead of the logged hours).
 - `POST /api/games/{id}/continue-100` is for a completed game whose latest completion isn't 100%. It reopens that run with the target "100%" and notes the story on it. The completion stays as it is while you play; `complete` then changes it instead of adding one, so the game moves to the new day and keeps its score, review, recommendation and start date unless you send others. One Undo puts the old completion back. Dropping or shelving the run leaves it untouched.
 - `runs.csv` and `completions.csv` of **Export everything** have "Story finished on" and "Story hours" columns, and the JSON backup keeps both fields.
+
+### Price paid and played with
+A game can carry what you paid for it, and a run who you played with. Both are private: they are not on share cards, Wrapped pictures, the calendar feed or notifications.
+
+- `POST /api/games` and `PATCH /api/games/{id}` take `paidMinor` (hundredths, so `1999` is 19.99) and `paidCurrency` (three letters). `0` means free or a gift, and `null` clears both. An amount without a currency keeps the game's own, else the default: the currency of the game priced last, else the one of your price region, else `GBP`. `GET /api/currencies` answers `{preferred, used}`.
+- `POST /api/games/{id}/complete`, `PATCH /api/playthroughs/{id}` and `PATCH /api/completions/{id}` take `playedWith`, a list of names that replaces the one there (up to 20 of 40 characters; doubles in any case are dropped).
+- Names are kept on the playthrough. A completion's own `playedWith` is only used when it has no playthrough (games imported from a sheet, or added as finished), so read the playthrough's when there is one.
+- `GET /api/people` lists every name with its number of games and runs. Rename and remove are each one Activity entry with Undo.
+- `GET /api/stats/insights` gives `spending` (per currency, never converted or added up: total, average, by the year of "Got it on", games with no date or price, and the five lowest costs per hour) and `people` (games, runs, minutes and the last day played). A cost per hour needs a price above 0 and at least an hour played.
+- `games.csv` of **Export everything** has "Paid" and "Currency", `runs.csv` and `completions.csv` have "Played with", and the JSON backup keeps all of them. A backup from before has none and restores as it was.
 
 ### Run notes
 Each run in `GET /api/games/{id}` has a `journal`, oldest first: `{id, playthroughId, notedOn, kind, text}`. List endpoints don't include it.
