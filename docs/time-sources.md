@@ -23,6 +23,16 @@ A source sends reports to `POST /api/time/report` with `Authorization: Bearer <A
 - **Start playing** pressed before you answer the prompt takes the waiting time along: the dialog shows it as a ticked box, and those days go on the run ([details](api.md#time-played-before-you-pressed-start)).
 - A completed game is treated like a closed run: you get the Continue or New run prompt (never started on its own, whatever the setting). Continue reopens the run and keeps the completion. The same goes for Steam's play time. A disabled source is ignored. Removing a source removes its keys, not the time already added.
 
+## "You played X. Add it to Now playing?"
+
+While the app is open, a small card in the corner tells you about play time on a game that isn't in Now playing: "You played 3h 00m of X on Steam since Thursday. Add it to Now playing?" with the time per day. It is also listed under "From Steam" on the Dashboard and Now playing and on the game's own page, and Now playing gets a dot in the menu. It shows up after **Sync Steam**, and by itself within a few minutes of the hourly sync. There are no notifications for it, and nothing is added without a press.
+
+- **Add it** starts the game with that time on the days it was played (a game with earlier runs asks Continue or Start a new run). One Undo takes it back.
+- **Not now** drops the offer; the game isn't offered again for 30 days. **Close** only hides the card on that device until 30 more minutes were played.
+- **Games that aren't in your tracker** (Steam only) get the same card: "It isn't in your tracker yet." **Add it** creates the game, owned and in Now playing. **Never for this game** is for demos, tools and other software: it joins the ignored Steam wishlist items, so it is never suggested or added again (you can still add it by hand). A deleted game, or one with the same title as a tracked game that isn't linked to Steam, is not offered.
+- Only play the app has seen counts. For a game that isn't tracked, the first sync that sees it only notes Steam's total; a later gain of 10 minutes or more is offered. After the server was away, the time is spread over days as in any Steam sync.
+- The totals behind this are one small entry in the app's database. Backups and the ZIP export leave it out, and a restore or **Start fresh** forgets it, so the next sync starts counting again from what Steam says then. With **Play time from Steam** off there is no card at all, and nothing is counted for later.
+
 ## Time of day
 
 Besides the day, the app keeps the hours of the day something was played (server time zone), where it really knows them. The minutes per day are the same either way; where it isn't certain, no hour is stored. It shows on the Playing habits card and on a day in the calendar.
