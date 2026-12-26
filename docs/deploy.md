@@ -119,6 +119,8 @@ Details: [time-sources.md](time-sources.md).
 ### Reverse proxy (subdomain)
 Point a subdomain (e.g. `games.home.lan`) at `http://game-tracker:8080` (the container name on the `proxy` network; see `deploy/HANDOVER.md`) and set `TRUST_PROXY=true`, so the app trusts `X-Forwarded-Proto/For`. The session cookie is then marked Secure over HTTPS, and rate limits see the real client IP. No other proxy settings are needed: no websockets, and uploads (restores and imports) are up to 25 MB. If your proxy limits body size, allow that.
 
+If the proxy has a sign-in of its own, let `/api/calendar/feed/` through (after `BASE_PATH`, if you set one), so a calendar app can fetch your [release dates](import.md#release-dates-in-your-calendar-app). The key in the address protects it.
+
 Caddy:
 
 ```caddyfile

@@ -3,7 +3,7 @@
 Back to the [README](../README.md).
 
 - **Docs:** interactive reference at **`/api/docs`**, and the spec at `/api/openapi.json` (OpenAPI 3.1). Both are served locally.
-- **Auth:** set `API_TOKEN` in `.env` (generate one with `openssl rand -hex 32`) and send `Authorization: Bearer <token>`. The browser uses its session cookie instead. Every other `/api/*` endpoint, including `/api/counts` and `/api/games/index`, needs the cookie or the token.
+- **Auth:** set `API_TOKEN` in `.env` (generate one with `openssl rand -hex 32`) and send `Authorization: Bearer <token>`. The browser uses its session cookie instead. Every other `/api/*` endpoint, including `/api/counts` and `/api/games/index`, needs the cookie or the token. The one exception that returns your games is the [calendar feed](#calendar-feed), which carries its own key in the address.
 - **Units:** durations are returned in minutes (`…Min` fields). Requests accept minutes or strings such as `"23h 50m"`. Dates are `YYYY-MM-DD`. "Today" is computed in `TZ`.
 - **Errors:** `{ "error": { "code", "message", "details"? } }`. 400 is a validation error: `message` is a readable sentence and `details` names each bad input. The other codes are 401, 404 and 409.
 - **Undo:** every write returns `{ "result": …, "activityId": … }`. `POST /api/activity/{activityId}/undo` reverses it and answers with a `message` saying what is back ("Undone. The priority of Hades is High again."). The activity log names the value when one field changed ("Changed the priority of Hades from High to Low"); free text such as notes is never quoted.
@@ -24,7 +24,7 @@ Back to the [README](../README.md).
 | Activity | `GET /api/activity` (`q`, `area`, `source`, `from`, `to`), `GET /api/activity/export.csv` (same filters), `POST /api/activity/{id}/undo` |
 | Tags | `GET /api/tags`, `POST /api/tags/rename` (`from`, `to`; merges into an existing tag), `POST /api/tags/remove`, `GET /api/games?tag=…`; set with `tags` on a game or `addTags`/`removeTags` in bulk |
 | Insights | `GET /api/sessions` (`from`, `to`, `gameId`), `GET /api/pick` (`minutes`, `mode=any\|continue\|new`, `tag`, `seed`), `GET /api/wrapped`, `GET /api/wrapped/{year}` |
-| Releases | `GET /api/releases/upcoming` (tracked games not out yet, with the server's `today`); `?recentDays=30` also returns `recent`: games that came out in that many days before today and aren't completed |
+| Releases | `GET /api/releases/upcoming` (tracked games not out yet, with the server's `today`); `?recentDays=30` also returns `recent`: games that came out in that many days before today and aren't completed. `GET /api/calendar/releases.ics`, `GET /api/calendar/feed/{key}.ics`, `GET/POST/DELETE /api/calendar/link` (see [below](#calendar-feed)) |
 | Commands | `POST /api/command` (`text`, `dryRun`): spoken-style commands, see [below](#commands-for-hermes) |
 | Wishlist | `GET /api/wishlist`, `GET /api/wishlist/search` (`q`, IGDB), `POST /api/wishlist` (`igdbId`, or `title` with `year`/`platform`), `GET /api/wishlist/status` (`{search, prices}`: which sources are set up, no outside calls), `PATCH /api/games/{id}/price` (`overrideMinor`, `overrideNote`), `POST /api/games/{id}/price/refresh`, `POST /api/wishlist/prices/refresh`, `GET /api/prices/stores`, `GET /api/igdb/cover/{imageId}`, `GET /api/pick/pool` |
 | Steam import | `GET /api/import/steam`, `POST /api/import/steam/preview`, `GET /api/import/steam/preview/{id}`, `POST /api/import/steam/apply` |
@@ -152,6 +152,15 @@ The automatic syncs need no help, but you don't have to wait for them. How often
 **Play history** in a game's details opens on a **Timeline**: what happened to the game, newest first, under month headings (added, released, started, time played each day, achievements, notes and areas, shelved and resumed, completed or dropped, and changes of the lowest shop price; key shops are left out). It reads what is already stored and can't be edited there. **Play time**, the other half of the switch, lists each playthrough and its sessions; the app remembers which you picked. Things with no date are counted in a line at the end, not given one.
 
 `GET /api/games/{id}/news` returns up to 5 posts from the game's Steam announcements, `{items: [{id, title, url, date, excerpt}]}`, newest first. No key is needed. The text is cut down to plain text, links are https on Steam's own hosts (otherwise the game's news page), and `date` is the day in your `TZ`. The answer is kept in memory for an hour (a failure for five minutes) and nothing is stored. A game with no Steam app gets an empty list; 404 for an unknown game, 502 when Steam can't be read, 503 when `ENRICH` is off. **Overview** shows the three newest under **Latest news**, or nothing at all when there is nothing to show.
+
+### Calendar feed
+Release dates for a calendar app; how to add them is in [import.md](import.md#release-dates-in-your-calendar-app). The file has one all-day event per tracked game (not deleted or completed) with an exact release date from 60 days ago onwards, and `?only=wishlist` keeps the games you don't own.
+
+- `GET /api/calendar/feed/{key}.ics` needs no cookie or token: the key is the secret. `GET` and `HEAD` only. It sends an `ETag` and answers 304 to `If-None-Match`. A wrong or replaced key answers 404, and after 10 wrong ones from one address in 15 minutes, 429; the right key always works.
+- `GET /api/calendar/releases.ics` is the same file as a one-off download (cookie or token).
+- `GET /api/calendar/link` answers `{key, appUrl}` (`key` is null when there is no link), `POST` makes a new key, which ends the old one, and `DELETE` turns the link off. These need the browser's sign-in: the API token gets 403.
+
+The key is not in backups, exports, the activity log or the server's log. Restoring a backup leaves your link as it was.
 
 ### Commands for Hermes
 `POST /api/command` takes one sentence and answers with a short one to say aloud. The parsing is fixed (no AI).

@@ -24,7 +24,7 @@ Back to the [README](../README.md).
 | `GGDEALS_API_KEY` | | Optional. GG.deals prices, including key shops such as CDKeys and Kinguin. Free: sign in at gg.deals and create a key at gg.deals/api/ |
 | `NTFY_URL` / `NTFY_TOKEN` | | Optional. Send price-drop and launch-day notifications to an ntfy topic (e.g. `https://ntfy.sh/your-topic`; `http://` is fine for ntfy on your LAN). The token is only for topics that need a login |
 | `DISCORD_WEBHOOK_URL` | | Optional. Send the same notifications to a Discord channel (https webhook URL) |
-| `APP_URL` | | Optional. The public address of this app, so links in notifications open it, e.g. `https://games.example.com` |
+| `APP_URL` | | Optional. The public address of this app, so links in notifications open it and the [calendar link](import.md#release-dates-in-your-calendar-app) starts with it, e.g. `https://games.example.com` |
 | `MC_STATS_DIR` | | Optional. A Minecraft server's `world/stats` folder, mounted read-only; players' play time is read hourly. See [time-sources.md](time-sources.md) |
 | `STEAM_API_KEY` / `STEAM_ID` | | Turn on Settings → Steam and launchers (library and achievement import). See [import.md](import.md) |
 | `OIDC_ISSUER` / `OIDC_CLIENT_ID` | | Optional. Turn on single sign-on (Pocket ID, Authelia, Authentik, Keycloak). The issuer is the provider's address, the one whose `/.well-known/openid-configuration` works. Both are needed. See [deploy.md](deploy.md#single-sign-on-pocket-id-authelia-authentik-keycloak) |
