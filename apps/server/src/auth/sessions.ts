@@ -3,8 +3,8 @@ import { and, eq, gt, lt, ne } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
 import { authSessions } from "../db/schema.ts";
 
-/** Sessions are stored by the SHA-256 of their token, so a database leak doesn't hand out live cookies. */
-const digest = (token: string) => createHash("sha256").update(token).digest("base64url");
+/** Sessions (and read-only API tokens) are stored by the SHA-256 of their token, so a database leak doesn't hand out live ones. */
+export const digest = (token: string) => createHash("sha256").update(token).digest("base64url");
 
 export async function createSession(db: Db, days: number, userAgent: string | null, userId: number): Promise<{ token: string; expiresAt: Date }> {
   const token = randomBytes(32).toString("base64url");

@@ -667,6 +667,26 @@ export const authSessions = pgTable("auth_sessions", {
   userId: integer("user_id").references(() => users.id, { onDelete: "cascade" }),
 });
 
+/**
+ * Read-only API tokens (auth/tokens.ts). Like a session, only the SHA-256 of the token is kept; `hint` is its last four
+ * characters, to tell tokens apart. Not in backups or exports, and a restore or Start fresh leaves them, as it does accounts.
+ */
+export const apiTokens = pgTable(
+  "api_tokens",
+  {
+    id: integer("id").primaryKey().generatedByDefaultAsIdentity(),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    tokenHash: text("token_hash").notNull(),
+    hint: text("hint").notNull(),
+    createdAt: createdAt(),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+  },
+  (t) => [uniqueIndex("api_tokens_token_hash_idx").on(t.tokenHash)],
+);
+
 /** Key/value app metadata, e.g. `examples_seeded`. */
 export const meta = pgTable("meta", {
   key: text("key").primaryKey(),

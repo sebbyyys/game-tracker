@@ -8,6 +8,7 @@ import { undoActivity, useActivity, useAuthStatus } from "../../lib/queries.ts";
 import { toast } from "../../lib/undo.ts";
 import type { ActivityItem } from "../../lib/types.ts";
 import { Section } from "./common.tsx";
+import { ReadTokens } from "./ReadTokens.tsx";
 
 const SOURCE: Record<string, string> = { ui: "You", api: "API", cli: "Import" };
 const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -77,6 +78,7 @@ export function AboutSection() {
           Set <code>API_TOKEN</code> in the server's .env, then send <code>Authorization: Bearer &lt;token&gt;</code> with each request.
         </dd>
       </dl>
+      <ReadTokens />
     </Section>
   );
 }

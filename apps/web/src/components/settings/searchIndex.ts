@@ -136,6 +136,7 @@ export const SETTINGS_INDEX: SettingEntry[] = [
   { title: "Sign-in", section: "api", help: "Whether this app asks for a password.", words: "login authentication" },
   { title: "API docs", section: "api", help: "Open the API reference, for your own scripts.", words: "swagger reference" },
   { title: "Hermes", section: "api", help: "Set API_TOKEN in the server's .env, then send it with each request.", words: "api token bearer automation" },
+  { title: "Read-only tokens", section: "api", help: "For a dashboard or script that shows your games. A token can read your games, notes, prices, stats and who you played with, but can't change anything.", words: "api token key dashboard homepage home assistant script" },
 ];
 
 /** "colour" and "color" are one word to the search. */
