@@ -1,16 +1,21 @@
 #!/usr/bin/env python3
-"""Send Prism Launcher, Heroic and Lutris play time from this PC to Game Tracker.
+"""Send Prism Launcher, Heroic and Lutris play time from this PC to Game Tracker, and when Steam games were played.
 
     python3 gt-launchers.py setup          ask for the app's address and API token
                         setup --prism DIR  also look for Prism Launcher in DIR (a portable or moved install)
     python3 gt-launchers.py sync --dry-run show what would be sent; sends nothing
     python3 gt-launchers.py                send what changed (the same as "sync")
     python3 gt-launchers.py install-timer  sync every 10 minutes (systemd user timer, no root)
-    python3 gt-launchers.py remove-timer   undo install-timer
+    python3 gt-launchers.py install-live   instead of the timer: sync within a minute or two of closing a game
+    python3 gt-launchers.py remove-timer   undo install-timer or install-live (remove-live is the same)
+    python3 gt-launchers.py watch          what install-live runs
+    python3 gt-launchers.py fill-hours     add the time of day to Steam days already logged (--dry-run to look first)
     python3 gt-launchers.py export my.csv  your Heroic and Lutris games, for Settings, Backup and import
 
 The launchers' files are only ever read. Hours you played before the first sync are not added.
 Steam games listed in Lutris are left out: Game Tracker reads those from Steam itself.
+From Steam's log only the app id and when each game started and closed are sent. Steam stays the only source of its
+play time: the log says when it was played, never how much.
 Python 3.9 or newer, standard library only.
 """
 
@@ -26,6 +31,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import sqlite3
 import subprocess
 import sys
@@ -37,6 +43,14 @@ import urllib.request
 from pathlib import Path
 
 UNIT = "game-tracker-launchers"
+LIVE_UNIT = UNIT + "-live"
+STEAM_LOG = "logs/gameprocess_log.txt"
+SEND_DAYS = 7  # how far back a sync sends Steam's play times
+MAX_SESSIONS = 1000  # the server's limit per call
+MAX_APP_ID = 2**31 - 1  # above it are shortcuts to programs that aren't from Steam
+REOPEN_GAP = dt.timedelta(minutes=1)
+POLL, SETTLE, FULL_EVERY = 15, 3, 600  # seconds between looks, to let a file settle, and between full passes
+BUSY = -1  # another sync holds the lock
 SOURCES = {"Heroic": "heroic", "Lutris": "lutris", "Prism": "prism"}
 # Heroic's library files and the store each one holds.
 HEROIC_LIBRARIES = (
@@ -51,6 +65,11 @@ MAX_TOTAL = 60_000_000
 PER_MINUTE = 55  # the server allows 60
 SLACK = 300  # seconds of leeway between this PC's clock and what Prism wrote
 OLD_SERVER = "Prism Launcher's time wasn't sent: your Game Tracker is older than this script. Update Game Tracker and it is sent then."
+STEAM_ANSWERS = {
+    "old": "Steam's play times weren't taken: your Game Tracker is older than this script. Update it and they are sent then.",
+    "off": "Steam's play times weren't taken: Play time from Steam is switched off in Game Tracker.",
+    "not-configured": "Steam's play times weren't taken: Steam sync isn't set up on the Game Tracker server.",
+}
 
 
 class Stop(Exception):
@@ -59,6 +78,10 @@ class Stop(Exception):
     def __init__(self, message: str, code: int = 1):
         super().__init__(message)
         self.code = code
+
+
+class Missing(Stop):
+    """The server has no such address: often an older Game Tracker."""
 
 
 class Refused(Exception):
@@ -88,6 +111,12 @@ def heroic_dirs() -> list:
 
 def lutris_dbs() -> list:
     return [xdg("XDG_DATA_HOME", ".local/share") / "lutris/pga.db", Path.home() / ".var/app/net.lutris.Lutris/data/lutris/pga.db"]
+
+
+def steam_dirs() -> list:
+    """Steam's folders, each once: two of the usual names are often the same folder."""
+    dirs = [xdg("XDG_DATA_HOME", ".local/share") / "Steam", Path.home() / ".steam/steam", Path.home() / ".var/app/com.valvesoftware.Steam/.local/share/Steam"]
+    return list(dict.fromkeys(d.resolve() for d in dirs if os.path.isdir(d)))  # isdir: no permission is just no
 
 
 def prism_dirs(extra: str) -> list:
@@ -484,14 +513,143 @@ def record_warning(prism: dict) -> str:
 
 
 def stale_timer_note() -> str:
-    """The timer runs its own copy of this script, so a fresh download doesn't reach it by itself."""
+    """The timer and live mode run their own copy of this script, so a fresh download doesn't reach them by itself."""
     copy, this = installed_script(), Path(__file__).resolve()
     try:
         if copy.is_file() and copy.resolve() != this and copy.read_bytes() != this.read_bytes():
-            return "The timer runs a different copy of this script. To update it: python3 gt-launchers.py install-timer"
+            who, command = ("Live mode", "install-live") if (unit_dir() / f"{LIVE_UNIT}.service").exists() else ("The timer", "install-timer")
+            return f"{who} runs a different copy of this script. To update it: python3 gt-launchers.py {command}"
     except OSError:
         pass
     return ""
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Steam's log. Lines carry local time without a zone. A game is several processes: a session runs from the first
+# "adding PID" while the app isn't open to "Remove N from running list". Only app ids, process ids and times are taken
+# from a line, never the command line on it.
+
+STEAM_LINE = re.compile(r"\[(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)\] (.*)")
+ADDED = re.compile(r"AppID (\d+) adding PID (\d+) as a tracked process")
+ENDED = re.compile(r"AppID (\d+) no longer tracking PID (\d+)")
+CLOSED = re.compile(r"Remove (\d+) from running list\s*$")
+
+
+def local_time(text: str, after: dt.datetime | None) -> dt.datetime | None:
+    """A line's local time in UTC. In the hour that comes twice when clocks go back, the line before tells which."""
+    try:
+        naive = dt.datetime.strptime(text, "%Y-%m-%d %H:%M:%S")
+        first, second = (naive.replace(fold=f).astimezone(dt.timezone.utc) for f in (0, 1))
+    except (ValueError, OverflowError, OSError):
+        return None
+    return second if after and first < after <= second else first
+
+
+class SteamLog:
+    """One Steam folder's log, read on from where it was left."""
+
+    def __init__(self, folder: Path):
+        self.path = folder / STEAM_LOG
+        self.previous = self.path.with_name("gameprocess_log.previous.txt")
+        self.inode = None
+        self.offset = 0
+        self.rest = b""  # a line still being written
+        self.open: dict = {}  # app id -> its start, its running processes, and when the last one ended
+        self.last = None
+        self.sessions: list = []  # closed ones, as (app id, start, end)
+
+    def read(self, problems: list) -> list:
+        try:
+            now = os.stat(self.path)
+            if now.st_ino != self.inode:
+                # A new file. The one read so far is the "previous" one now: finish that first.
+                if self.previous.is_file() and self.inode in (None, self.previous.stat().st_ino):
+                    self.take(self.previous)
+                self.inode, self.offset, self.rest = now.st_ino, 0, b""
+            elif now.st_size < self.offset:  # cut short: read it again
+                self.offset, self.rest = 0, b""
+            if now.st_size > self.offset:
+                self.take(self.path)
+        except FileNotFoundError:
+            pass
+        except OSError as e:
+            problems.append(f"Can't read Steam's log at {self.path}: {e.strerror or e}")
+        return self.sessions
+
+    def take(self, path: Path) -> None:
+        with open(path, "rb") as f:
+            f.seek(self.offset)
+            data = f.read()
+        self.offset += len(data)
+        lines = (self.rest + data).split(b"\n")
+        self.rest = lines.pop()
+        for line in lines:
+            self.line(line.decode("utf-8", "replace").rstrip())
+
+    def line(self, text: str) -> None:
+        found = STEAM_LINE.match(text)
+        message = found[2] if found else text
+        if message.startswith("Client version"):
+            self.open.clear()  # Steam started again: what was open never says when it ended
+            return
+        added, ended, closed = ADDED.match(message), ENDED.match(message), CLOSED.match(message)
+        when = local_time(found[1], self.last) if found and (added or ended or closed) else None
+        if when is None:
+            return
+        self.last = when
+        if added:
+            app = int(added[1])
+            run = self.open.get(app)
+            # All its processes ended a while ago and it never left the list: it was opened again, that end is unknown.
+            if run is None or (run["empty"] and when - run["empty"] > REOPEN_GAP):
+                run = self.open[app] = {"start": when, "pids": set(), "empty": None}
+            run["pids"].add(added[2])
+            run["empty"] = None
+        elif ended:
+            run = self.open.get(int(ended[1]))
+            if run:
+                run["pids"].discard(ended[2])
+                run["empty"] = None if run["pids"] else when
+        else:
+            run = self.open.pop(int(closed[1]), None)
+            if run:
+                self.sessions.append((int(closed[1]), run["start"], when))
+
+
+def read_steam_log(problems: list, logs: dict | None = None) -> list:
+    """Closed Steam sessions on this PC as (app id, start, end) in UTC. `logs` keeps each file's place between reads."""
+    logs = {} if logs is None else logs
+    found: list = []
+    for folder in steam_dirs():
+        found += logs.setdefault(folder, SteamLog(folder)).read(problems)
+    latest = dt.datetime.now(dt.timezone.utc) + dt.timedelta(seconds=SLACK)
+    # Left out: under a minute, over 16 hours, ending before it began or in the future.
+    real = {(app, start, end) for app, start, end in found if 0 < app <= MAX_APP_ID and 60 <= (end - start).total_seconds() <= 16 * 3600 and end <= latest}
+    return sorted(real, key=lambda s: (s[1], s[0]))
+
+
+def session_key(session: tuple) -> str:
+    app, start, end = session
+    return f"{app} {iso(start)} {iso(end)}"
+
+
+def steam_memory(state: dict) -> dict:
+    """What the state file notes about Steam's play times: the ones sent, and the last answer that was printed."""
+    memory = state.get("steam")
+    if not isinstance(memory, dict):
+        memory = state["steam"] = {}
+    if not isinstance(memory.get("sent"), list):
+        memory["sent"] = []
+    return memory
+
+
+def unsent_sessions(sessions: list, state: dict, now: dt.datetime) -> list:
+    """The last week's sessions not sent yet. Older notes are dropped from the state."""
+    since = now - dt.timedelta(days=SEND_DAYS)
+    memory = steam_memory(state)
+    memory["sent"] = [k for k in memory["sent"] if (parse_time(str(k).split()[-1]) or since) > since]
+    sent = set(memory["sent"])
+    return [s for s in sessions if s[2] > since and session_key(s) not in sent]
 
 
 def read_launchers() -> tuple:
@@ -600,7 +758,7 @@ def request(config: dict, path: str, body: dict | None = None) -> dict:
             if e.code == 429:
                 raise Stop("The server is still asking to wait. The rest is sent next time.")
             if e.code == 404:
-                raise Stop(f"Nothing at {url}. Check the address, and that Game Tracker is up to date.", 2)
+                raise Missing(f"Nothing at {url}. Check the address, and that Game Tracker is up to date.", 2)
             raise Stop(f"The server had a problem ({e.code}). Trying again next time.")
         except (urllib.error.URLError, http.client.HTTPException, OSError) as e:
             raise Stop(f"Can't reach {config['url']}: {getattr(e, 'reason', e)}")
@@ -679,12 +837,43 @@ OUTCOMES = {
 }
 
 
-def report_problems(problems: list) -> None:
+def say(line: str, told: set | None, file=None) -> None:
+    """Live mode syncs again and again, so it says each thing once (`told`)."""
+    if told is not None:
+        if line in told:
+            return
+        told.add(line)
+    print(line, file=file or sys.stdout)
+
+
+def report_problems(problems: list, told: set | None = None) -> None:
     for p in problems:
-        print(p, file=sys.stderr)
+        say(p, told, sys.stderr)
 
 
-def cmd_sync(dry_run: bool) -> int:
+def send_sessions(config: dict, sessions: list, fill: bool = False) -> tuple:
+    """Sends Steam's play times. Returns the server's answer ("ok", "off", "old"...) and how many days got their hours."""
+    filled = 0
+    for i in range(0, len(sessions), MAX_SESSIONS):
+        body = {"sessions": [{"appId": app, "start": iso(start), "end": iso(end)} for app, start, end in sessions[i : i + MAX_SESSIONS]]}
+        if fill:
+            body["fill"] = True
+        try:
+            reply = request(config, "/api/steam/play-times", body)
+        except Missing:
+            return "old", filled
+        answer = reply.get("state")
+        if answer != "ok" and answer not in STEAM_ANSWERS:
+            raise Stop(f"{config['url']} answered, but not like Game Tracker. Check the address.", 2)
+        if answer != "ok":
+            return answer, filled
+        filled += int(number(reply.get("filled")))
+    return "ok", filled
+
+
+def cmd_sync(dry_run: bool, logs: dict | None = None, told: set | None = None) -> int:
+    """One pass. Live mode passes `logs` (Steam's logs, read on) and `told` (what it has said already)."""
+    live = told is not None
     config = load_config(required=not dry_run)
     lock = None
     if not dry_run:
@@ -693,17 +882,24 @@ def cmd_sync(dry_run: bool) -> int:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError:
+            lock.close()
+            if live:
+                return BUSY
             print("Another sync is running.")
             return 0
     games, problems, skipped = read_launchers()
     prism = read_prism(config["prism"], problems)
-    report_problems(problems)
-    if not games and not prism["instances"] and not problems:
+    report_problems(problems, told)
+    steam_problems: list = []  # the log is extra detail: not reading it doesn't fail the sync
+    sessions = read_steam_log(steam_problems, logs)
+    report_problems(steam_problems, told)
+    if not games and not prism["instances"] and not problems and not live:
         print("No Prism, Heroic or Lutris games found yet.")
     now = dt.datetime.now(dt.timezone.utc)
     stored = load_state(config["url"])
     first_prism = bool(prism["folders"]) and not (stored or {}).get("prism")
     todo, state = plan(games, stored, config["url"], now, prism)
+    due = unsent_sessions(sessions, state, now)
     found = found_lines(games, prism, skipped)
     note = stale_timer_note()
 
@@ -713,6 +909,8 @@ def cmd_sync(dry_run: bool) -> int:
             print(f"{g['source']:6}  {duration(g['total']):>8}  {g['name']}" + ("  (first time: all counted)" if body.get("baselineMin") == 0 else ""))
         total = len(games) + len({i["key"] for i in prism["instances"]})
         print(f"Would send {len(todo)} of {total} games. Nothing was sent.")
+        if sessions:
+            print(f"Would send {len(due)} Steam play times (when games were played, last {SEND_DAYS} days).")
         if skipped:
             print(f"Left out {len(skipped)} Steam games in Lutris.")
         if stored is None:
@@ -725,7 +923,7 @@ def cmd_sync(dry_run: bool) -> int:
 
     # The timer's log gets only what needs doing something about.
     for line in filter(None, (record_warning(prism), note)):
-        print(line)
+        say(line, told)
     failed = 0
     takes_prism = None
     sends: list = []
@@ -736,7 +934,7 @@ def cmd_sync(dry_run: bool) -> int:
                 if takes_prism is None:  # an older server would count the old start and stop commands on top of the totals
                     takes_prism = request(config, "/api/time/sources").get("totalsOverEvents") is True
                     if not takes_prism:
-                        print(OLD_SERVER, file=sys.stderr)
+                        say(OLD_SERVER, told, sys.stderr)
                 if not takes_prism:
                     failed += 1
                     continue
@@ -756,16 +954,122 @@ def cmd_sync(dry_run: bool) -> int:
             state["games"][ident]["sent"] = body["totalMin"]
             save_state(state)
             print(f"{g['source']}: {g['name']}, {duration(g['total'])}: {OUTCOMES.get(reply['outcome'], reply['outcome'])}")
+        # Last, so that nothing wrong with Steam's times holds up the launchers'.
+        if due:
+            memory = steam_memory(state)
+            try:
+                answer = send_sessions(config, due)[0]
+            except Refused as e:
+                failed += 1
+                answer = f"The server turned down Steam's play times: {e}"
+            if answer == "ok":
+                memory["sent"] += [session_key(s) for s in due]
+                print(f"Steam: sent {len(due)} play {'time' if len(due) == 1 else 'times'}.")
+            elif memory.get("told") != answer:  # once, not on every pass
+                print(STEAM_ANSWERS.get(answer, answer), file=sys.stderr)
+            memory["told"] = "" if answer == "ok" else answer
+            save_state(state)
     finally:
         if lock:
             lock.close()
-    if not todo:
+    if not todo and not due and not live:
         print("Nothing new to send.")
     return 1 if failed or problems else 0
 
 
+def cmd_fill_hours(dry_run: bool) -> int:
+    config = load_config(required=not dry_run)
+    problems: list = []
+    sessions = read_steam_log(problems)
+    report_problems(problems)
+    if not sessions:
+        print("No Steam play times found in Steam's log.")
+        return 1 if problems else 0
+    if dry_run:
+        print(f"Would send {len(sessions)} Steam play times to fill in the time of day. Nothing was sent.")
+        return 0
+    answer, filled = send_sessions(config, sessions, fill=True)
+    if answer != "ok":
+        print(STEAM_ANSWERS[answer], file=sys.stderr)
+        return 1
+    print(f"Filled in the time of day for {filled} {'day' if filled == 1 else 'days'}.")
+    return 0
+
+
 # ---------------------------------------------------------------------------------------------------------------
-# Setup, export, timer
+# Live mode
+
+
+def watched_files() -> list:
+    """The files that change when a game starts or closes."""
+    files = [folder / STEAM_LOG for folder in steam_dirs()]
+    for folder in heroic_dirs():
+        files += [folder / "store/timestamp.json"] + [folder / name for name, _ in HEROIC_LIBRARIES]
+    for db in lutris_dbs():
+        files += [db, db.with_name(db.name + "-wal")]
+    try:
+        prism = read_prism(load_config(required=False)["prism"], [])
+    except (Stop, OSError):
+        return files
+    return files + prism["folders"] + [Path(i["id"]) / "instance.cfg" for i in prism["instances"]]
+
+
+def look(files: list) -> list:
+    """Each file's size and time of change, without opening any."""
+    out: list = []
+    for path in files:
+        try:
+            info = os.stat(path)
+            out.append((str(path), info.st_size, info.st_mtime_ns))
+        except OSError:
+            out.append((str(path),))
+    return out
+
+
+def watch(run, clock=time.monotonic, sleep=time.sleep) -> None:
+    """Calls `run` when a launcher's or Steam's file changes, and every 10 minutes. Only a signal ends it."""
+    files: list = []
+    seen: list | None = None
+    due = clock()
+    wait_for_full = False  # a wrong address or token: a changed file doesn't help
+    failing = ""
+    while True:
+        now = look(files)
+        full = clock() >= due
+        if full or (not wait_for_full and now != seen):
+            if full:
+                due = clock() + FULL_EVERY
+            else:
+                for _ in range(10):  # a game that is closing writes more than once
+                    sleep(SETTLE)
+                    now, before = look(files), now
+                    if now == before:
+                        break
+            files = watched_files()
+            seen = look(files)  # before the pass, so a change during it is seen afterwards
+            try:
+                if run() == BUSY:
+                    seen = None
+                failing, wait_for_full = "", False
+            except Exception as e:  # whatever one pass runs into, the next one tries again
+                wait_for_full = isinstance(e, Stop) and e.code == 2
+                if str(e) != failing:
+                    failing = str(e)
+                    print(failing, file=sys.stderr)
+        sleep(POLL)
+
+
+def cmd_watch() -> int:
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    logs: dict = {}
+    told: set = set()
+    print(f"Watching for games closing, and syncing every {FULL_EVERY // 60} minutes anyway.")
+    watch(lambda: cmd_sync(False, logs, told))
+    return 0
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Setup, export, timer and live mode
 
 
 def cmd_setup(prism: str | None = None) -> int:
@@ -846,16 +1150,35 @@ def systemctl(*args: str) -> bool:
     return done.returncode == 0
 
 
-def cmd_install_timer() -> int:
+def install_script() -> Path:
+    """The copy of this script that the timer or live mode runs."""
     if not config_file().is_file():
-        raise Stop("Run setup first: the timer reads the address and token from the saved settings.", 2)
+        raise Stop("Run setup first: it reads the address and token from the saved settings.", 2)
     script = installed_script()
     script.parent.mkdir(parents=True, exist_ok=True)
     if Path(__file__).resolve() != script.resolve():
         shutil.copyfile(Path(__file__).resolve(), script)
+    unit_dir().mkdir(parents=True, exist_ok=True)
+    return script
+
+
+def remove_units(*names: str) -> list:
+    """Switches these off and deletes their files. Returns what was deleted."""
+    there = [unit_dir() / name for name in names if (unit_dir() / name).exists()]
+    for path in there:
+        # A timer's own service is only run by it.
+        if path.name != f"{UNIT}.service":
+            systemctl("disable", "--now", path.name)
+        path.unlink()
+        print(f"Removed {path}")
+    return there
+
+
+def cmd_install_timer() -> int:
+    script = install_script()
+    remove_units(f"{LIVE_UNIT}.service")  # only one of the two runs
     service = unit_dir() / f"{UNIT}.service"
     timer = unit_dir() / f"{UNIT}.timer"
-    unit_dir().mkdir(parents=True, exist_ok=True)
     service.write_text(f"[Unit]\nDescription=Send Prism, Heroic and Lutris play time to Game Tracker\n\n[Service]\nType=oneshot\nExecStart={systemd_quote(sys.executable)} {systemd_quote(str(script))} sync\n", encoding="utf-8")
     timer.write_text("[Unit]\nDescription=Game Tracker play time, every 10 minutes\n\n[Timer]\nOnStartupSec=2min\nOnUnitActiveSec=10min\n\n[Install]\nWantedBy=timers.target\n", encoding="utf-8")
     print(f"Wrote {script}\nWrote {service}\nWrote {timer}")
@@ -866,18 +1189,36 @@ def cmd_install_timer() -> int:
     return 0
 
 
+def cmd_install_live() -> int:
+    script = install_script()
+    remove_units(f"{UNIT}.timer", f"{UNIT}.service")  # only one of the two runs
+    name = f"{LIVE_UNIT}.service"
+    service = unit_dir() / name
+    service.write_text(
+        "[Unit]\nDescription=Send play time to Game Tracker as games close\n\n"
+        f"[Service]\nExecStart={systemd_quote(sys.executable)} -u {systemd_quote(str(script))} watch\nRestart=on-failure\nRestartSec=30\nNice=10\n\n"
+        "[Install]\nWantedBy=default.target\n",
+        encoding="utf-8",
+    )
+    print(f"Wrote {script}\nWrote {service}")
+    # restart, so that one already running takes the new copy
+    if not (systemctl("daemon-reload") and systemctl("enable", name) and systemctl("restart", name)):
+        print(f"The files are there, but live mode isn't running. Try: systemctl --user enable --now {name}", file=sys.stderr)
+        return 1
+    print(f"Live mode is on. See what it did: journalctl --user -u {LIVE_UNIT}\nTo undo: python3 {script} remove-live")
+    return 0
+
+
 def cmd_remove_timer() -> int:
-    paths = [unit_dir() / f"{UNIT}.timer", unit_dir() / f"{UNIT}.service", installed_script()]
-    if paths[0].exists():
-        systemctl("disable", "--now", f"{UNIT}.timer")
-    removed = [p for p in paths if p.exists()]
-    for p in removed:
-        p.unlink()
-        print(f"Removed {p}")
+    removed = remove_units(f"{UNIT}.timer", f"{UNIT}.service", f"{LIVE_UNIT}.service")
+    if installed_script().exists():
+        installed_script().unlink()
+        print(f"Removed {installed_script()}")
+        removed.append(installed_script())
     if removed:
         systemctl("daemon-reload")
     else:
-        print("There was no timer to remove.")
+        print("There was no timer or live mode to remove.")
     print(f"Kept your settings ({config_file()}) and what was already sent ({state_file()}).")
     return 0
 
@@ -892,7 +1233,11 @@ def main(argv: list | None = None) -> int:
     sub.add_parser("sync", help="send what changed (the default)").add_argument("--dry-run", action="store_true", help="show what would be sent; send nothing")
     sub.add_parser("export", help="write your games to a CSV file for Settings, Backup and import").add_argument("file")
     sub.add_parser("install-timer", help="sync every 10 minutes with a systemd user timer")
-    sub.add_parser("remove-timer", help="undo install-timer")
+    sub.add_parser("remove-timer", help="undo install-timer or install-live")
+    sub.add_parser("install-live", help="sync as games close, with a systemd user service")
+    sub.add_parser("remove-live", help="the same as remove-timer")
+    sub.add_parser("watch", help="keep syncing as games close (what install-live runs)")
+    sub.add_parser("fill-hours", help="add the time of day to Steam days already logged").add_argument("--dry-run", action="store_true", help="show what would be sent; send nothing")
     args = parser.parse_args(argv)
     try:
         if args.command == "setup":
@@ -903,6 +1248,12 @@ def main(argv: list | None = None) -> int:
             return cmd_export(args.file)
         if args.command == "install-timer":
             return cmd_install_timer()
+        if args.command == "install-live":
+            return cmd_install_live()
+        if args.command == "watch":
+            return cmd_watch()
+        if args.command == "fill-hours":
+            return cmd_fill_hours(args.dry_run)
         return cmd_remove_timer()
     except Stop as e:
         print(e, file=sys.stderr)
