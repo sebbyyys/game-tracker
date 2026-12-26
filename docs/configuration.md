@@ -51,7 +51,7 @@ The events are `game.started` (`run.resumed` is true for a run you went back to,
 
 ```json
 {
-  "id": "4211:p87",
+  "id": "4211:p87:1773519065000",
   "event": "game.completed",
   "at": "2026-03-14T20:11:05.000Z",
   "game": { "id": 42, "title": "Hades", "platform": "PC", "steamAppId": 1145360 },

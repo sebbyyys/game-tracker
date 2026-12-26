@@ -117,7 +117,8 @@ async function happened(db: Db, c: Candidate, change: { id: number; at: Date }, 
     key,
     forAll: pt?.target === "100%",
     payload: {
-      id: `${change.id}:${key}`,
+      // The time too: a restore starts the log's ids again, and a receiver drops an id it has seen.
+      id: `${change.id}:${key}:${change.at.getTime()}`,
       event: c.event,
       at: change.at.toISOString(),
       game: { id: game.id, title: game.title, platform: game.platform, steamAppId: game.steamAppId },

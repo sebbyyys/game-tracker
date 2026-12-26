@@ -102,7 +102,7 @@ describe("what gets told", () => {
 
     const [hook] = t.calls.filter((c) => c.url === HOOK);
     expect(hook!.body).toEqual({
-      id: expect.stringMatching(new RegExp(`^\\d+:p${run.id}$`)),
+      id: expect.stringMatching(new RegExp(`^\\d+:p${run.id}:\\d+$`)),
       event: "game.started",
       at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
       game: { id, title: "Hades", platform: "PC", steamAppId: null },
