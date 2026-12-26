@@ -56,6 +56,8 @@ const NOT_AVAILABLE: [method: RegExp, path: RegExp][] = [
   [/^POST$/, /^\/api\/lists\/\d+\/cover$/],
   // A calendar app can't reach a browser, so there's no link to subscribe to; the one-off file downloads as usual.
   [/^.*$/, /^\/api\/calendar\/(link$|feed\/)/],
+  // Nor could a dashboard, so there are no read-only tokens.
+  [/^.*$/, /^\/api\/tokens(\/|$)/],
   // Uploaded platform icons need a disk; the built-in icons work as usual.
   [/^(PUT|DELETE)$/, /^\/api\/platforms\/icon$/],
   [/^GET$/, /^\/api\/docs/],

@@ -42,8 +42,9 @@ export function Dialog({
       const field = first?.matches("[data-autofocus], input, textarea, select") ? first : null;
       (field ?? d).focus({ preventScroll: true });
     }
-    if (!open && d.open) {
-      d.close();
+    if (!open) {
+      // Esc has already closed it by now; its content still has to go.
+      if (d.open) d.close();
       const t = setTimeout(() => setMounted(false), 200);
       return () => clearTimeout(t);
     }
