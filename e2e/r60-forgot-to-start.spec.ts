@@ -1,0 +1,196 @@
+/**
+ * Round 60: "You played X. Add it to Now playing?" — the small card for play time on a game that isn't in Now playing,
+ * on a computer and a phone. Makes its own games and time sources and removes them.
+ */
+import { expect, test, type Page } from "@playwright/test";
+
+const H = { "x-gt-client": "e2e" };
+const DESK = { width: 1440, height: 900 };
+const PHONE = { width: 390, height: 844 };
+
+const made: number[] = [];
+const sources: string[] = [];
+test.afterEach(async ({ page }) => {
+  for (const id of made.splice(0)) await page.request.delete(`api/games/${id}`, { headers: H });
+  for (const name of sources.splice(0)) {
+    const all = ((await (await page.request.get("api/time/sources")).json()) as { sources: { id: number; name: string }[] }).sources;
+    for (const s of all.filter((x) => x.name === name)) await page.request.delete(`api/time/sources/${s.id}`, { headers: H });
+  }
+});
+
+async function addGame(page: Page, name: string) {
+  const title = `Zz e2e r60 ${name} ${Date.now()}`;
+  const res = await page.request.post("api/games", { headers: H, data: { title, owned: true } });
+  expect(res.ok()).toBeTruthy();
+  const id = ((await res.json()) as { result: { id: number } }).result.id;
+  made.push(id);
+  return { id, title };
+}
+
+/** Noon, `n` days ago. */
+const ago = (n: number) => `${new Date(Date.now() - n * 86_400_000).toLocaleDateString("sv")}T12:00:00.000Z`;
+
+/** A tracker sees 2h and then 1h of play on the game. `more(total)` reports a later total. */
+async function seedWaiting(page: Page, game: { id: number }) {
+  const source = `E2E r60 ${Date.now()}`;
+  sources.push(source);
+  const report = async (totalMin: number, at: string) => {
+    const res = await page.request.post("api/time/report", { headers: H, data: { source, kind: "prism", key: "k", totalMin, at } });
+    expect(res.ok()).toBeTruthy();
+  };
+  await report(100, ago(3));
+  const links = ((await (await page.request.get("api/time/sources")).json()) as { links: { id: number; sourceName: string }[] }).links;
+  const link = links.find((l) => l.sourceName === source)!;
+  expect((await page.request.patch(`api/time/links/${link.id}`, { headers: H, data: { gameId: game.id } })).ok()).toBeTruthy();
+  await report(220, ago(2));
+  await report(280, ago(1));
+  return { more: (totalMin: number) => report(totalMin, new Date().toISOString()) };
+}
+
+const status = async (page: Page, id: number) => ((await (await page.request.get(`api/games/${id}`)).json()) as { game: { status: string } }).game.status;
+const card = (page: Page) => page.locator(".ph-card");
+/** The dot on Now playing, in whichever navigation is showing. */
+const dot = (page: Page) => page.getByRole("link", { name: /Play time to add/ }).filter({ visible: true });
+
+test.describe("computer", () => {
+  test.use({ viewport: DESK });
+
+  test("the card says what was played, and Close hides it until more is", async ({ page }) => {
+    const game = await addGame(page, "close");
+    const time = await seedWaiting(page, game);
+    await page.goto("backlog");
+    await expect(card(page)).toContainText(new RegExp(`You played 3h 00m of ${game.title} on Prism since \\w+\\. Add it to Now playing\\?`));
+    await expect(card(page)).toContainText(/2h 00m on .+, 1h 00m on .+/);
+    await expect(page.getByRole("status").filter({ has: card(page) })).toHaveCount(1);
+    await expect(dot(page)).toHaveCount(1);
+    // It doesn't take focus, and Tab reaches it.
+    await expect(card(page).locator(":focus")).toHaveCount(0);
+
+    await card(page).getByRole("button", { name: "Close" }).click();
+    await expect(card(page)).toHaveCount(0);
+    await page.reload();
+    await expect(dot(page)).toHaveCount(1);
+    await expect(card(page)).toHaveCount(0);
+
+    await time.more(300); // 20 more minutes: still closed
+    await page.reload();
+    await expect(dot(page)).toHaveCount(1);
+    await expect(card(page)).toHaveCount(0);
+    await time.more(315); // 35 more: it is back
+    await page.reload();
+    await expect(card(page)).toContainText("You played 3h 35m of");
+  });
+
+  test("Add it starts the game with the time, and Undo takes it back", async ({ page }) => {
+    const game = await addGame(page, "add");
+    await seedWaiting(page, game);
+    await page.goto("backlog");
+    await card(page).getByRole("button", { name: "Add it" }).click();
+    const toast = page.locator(".toast", { hasText: `Started ${game.title}` });
+    await expect(toast).toBeVisible();
+    await expect(card(page)).toHaveCount(0);
+    await expect(dot(page)).toHaveCount(0);
+    expect(await status(page, game.id)).toBe("playing");
+    await toast.getByRole("button", { name: "Undo" }).click();
+    await expect(page.locator(".toast", { hasText: /Undone[.:]/ })).toBeVisible();
+    await expect.poll(() => status(page, game.id)).toBe("backlog");
+    await expect(card(page)).toContainText(game.title);
+  });
+
+  test("it is on Now playing and the game's page instead of the card, and Not now ends it", async ({ page }) => {
+    const game = await addGame(page, "pages");
+    await seedWaiting(page, game);
+    await page.goto("");
+    const onDashboard = page.getByRole("region", { name: "From Steam" });
+    await expect(onDashboard).toContainText(game.title);
+    await expect(card(page)).toHaveCount(0);
+
+    await page.goto("playing");
+    await expect(page.getByRole("region", { name: "From Steam" })).toContainText(game.title);
+    await expect(card(page)).toHaveCount(0);
+
+    await page.goto("backlog");
+    await expect(card(page)).toBeVisible();
+    await page.goto(`backlog?game=${game.id}`);
+    const drawer = page.getByRole("dialog");
+    await expect(drawer.locator(".ph-inline")).toContainText(/You played 3h 00m on Prism since \w+\. Add it to Now playing\?/);
+    await expect(card(page)).toHaveCount(0);
+    await drawer.locator(".ph-inline").getByRole("button", { name: "Not now" }).click();
+    await expect(drawer.locator(".ph-inline")).toHaveCount(0);
+    await page.goto("backlog");
+    await expect(dot(page)).toHaveCount(0);
+    await expect(card(page)).toHaveCount(0);
+  });
+
+  test("a finished game offers to continue it or start a new run", async ({ page }) => {
+    const game = await addGame(page, "runs");
+    expect((await page.request.post(`api/games/${game.id}/start`, { headers: H, data: { target: "Main" } })).ok()).toBeTruthy();
+    expect((await page.request.post(`api/games/${game.id}/complete`, { headers: H, data: { playedMin: 100 } })).ok()).toBeTruthy();
+    await seedWaiting(page, game);
+    await page.goto("backlog");
+    await expect(card(page).getByRole("button", { name: /^Continue / })).toBeVisible();
+    await card(page).getByRole("button", { name: "Start a new run" }).click();
+    await expect(page.locator(".toast", { hasText: `Started ${game.title}` })).toBeVisible();
+    expect(await status(page, game.id)).toBe("playing");
+  });
+
+  test("Steam play time switched off means no hint", async ({ page }) => {
+    const game = await addGame(page, "off");
+    await seedWaiting(page, game);
+    const steam = ((await (await page.request.get("api/settings")).json()) as { steam: { playtimeSync: string; wishlistSync: string } }).steam;
+    const set = (playtimeSync: string) => page.request.put("api/settings", { headers: H, data: { steam: { ...steam, playtimeSync } } });
+    expect((await set("off")).ok()).toBeTruthy();
+    try {
+      await page.goto("backlog");
+      await expect(page.getByRole("searchbox", { name: "Search backlog titles" })).toBeVisible();
+      await expect(dot(page)).toHaveCount(0);
+      await expect(card(page)).toHaveCount(0);
+    } finally {
+      expect((await set(steam.playtimeSync)).ok()).toBeTruthy();
+    }
+  });
+});
+
+test.describe("phone", () => {
+  test.use({ viewport: PHONE, hasTouch: true });
+
+  test("the card sits above the tab bar with targets big enough for a thumb", async ({ page }) => {
+    const game = await addGame(page, "phone");
+    await seedWaiting(page, game);
+    await page.goto("backlog");
+    await expect(card(page)).toContainText(game.title);
+    await expect(dot(page)).toHaveCount(1);
+    const box = (await card(page).boundingBox())!;
+    const tabs = (await page.locator(".tabbar").boundingBox())!;
+    expect(box.y + box.height).toBeLessThanOrEqual(tabs.y);
+    for (const b of await card(page).getByRole("button").all()) {
+      const size = (await b.boundingBox())!;
+      expect(size.height, (await b.textContent()) || "Close").toBeGreaterThanOrEqual(44);
+    }
+    // A dialog or the game window takes the card off the screen.
+    await page.goto(`backlog?game=${game.id}`);
+    await expect(page.getByRole("dialog").locator(".ph-inline")).toBeVisible();
+    await expect(card(page)).toHaveCount(0);
+  });
+
+  test("a toast's Undo stays in reach above the card", async ({ page }) => {
+    const first = await addGame(page, "toast first");
+    const second = await addGame(page, "toast second");
+    await seedWaiting(page, first);
+    await seedWaiting(page, second);
+    await page.goto("backlog");
+    await expect(card(page)).toContainText("and 1 more");
+    await card(page).getByRole("button", { name: "Add it" }).click();
+    const toast = page.locator(".toast").filter({ visible: true });
+    await expect(toast).toContainText(`Started ${second.title}`);
+    await expect(card(page)).toContainText(first.title);
+    await expect
+      .poll(async () => {
+        const [c, t] = [await card(page).boundingBox(), await toast.boundingBox()];
+        return !!c && !!t && c.y + c.height <= t.y;
+      })
+      .toBe(true);
+    await toast.getByRole("button", { name: "Undo" }).click();
+    await expect.poll(() => status(page, second.id)).toBe("backlog");
+  });
+});

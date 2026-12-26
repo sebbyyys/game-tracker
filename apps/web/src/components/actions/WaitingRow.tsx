@@ -3,7 +3,7 @@ import { useId } from "react";
 import { shortDate } from "../../lib/dates.ts";
 
 /** "2h 00m on 11 Dec, 1h 00m on 12 Dec", or "over 5 days, 11 to 18 Dec" for more than three. */
-function daysText(days: WaitingTime["days"], today: string): string {
+export function daysText(days: WaitingTime["days"], today: string): string {
   if (days.length <= 3) return days.map((d) => `${formatDuration(d.minutes)} on ${shortDate(d.date, today)}`).join(", ");
   const first = days[0]!.date;
   const last = days[days.length - 1]!.date;

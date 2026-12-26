@@ -1,0 +1,23 @@
+/* "You played X. Add it to Now playing?": a card in the bottom corner (above the tab bar on phones), and the same on a game's page. */
+.ph-card { position: fixed; right: var(--s-5); bottom: calc(var(--s-5) + env(safe-area-inset-bottom) + var(--ph-lift, 0px)); z-index: 38; display: flex; align-items: flex-start; gap: var(--s-3); width: min(380px, calc(100vw - 2 * var(--s-5))); max-height: calc(100dvh - 2 * var(--s-5) - var(--ph-lift, 0px)); overflow: auto; padding: var(--s-4); background: var(--pop); color: var(--text); border: 1px solid var(--line3); border-radius: var(--r-panel); box-shadow: var(--shadow-pop), var(--hl); }
+.ph-card[hidden] { display: none; }
+.ph-card > .gart { flex: none; }
+.ph-body { flex: 1; min-width: 0; display: grid; gap: var(--s-2); }
+.ph-text { margin: 0; font-size: var(--fs-ui); overflow-wrap: anywhere; text-wrap: pretty; }
+.ph-days { margin: 0; color: var(--text2); font-size: var(--fs-sm); }
+.ph-actions { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.ph-more { justify-self: start; font-size: var(--fs-sm); }
+.ph-close { flex: none; margin: calc(-1 * var(--s-2)) calc(-1 * var(--s-2)) 0 0; }
+.nv-dot { flex: none; width: 8px; height: 8px; border-radius: 999px; background: var(--h-play); }
+.tb .nv-dot { position: absolute; top: 8px; left: calc(50% + 9px); }
+html.rail .nv .nv-dot { position: absolute; top: 7px; right: 9px; }
+.ph-list { margin-bottom: var(--s-4); }
+.ph-inline { display: grid; gap: var(--s-2); margin: var(--s-1) var(--s-5) var(--s-3); padding: var(--s-3) var(--s-4); background: var(--inset); border: 1px solid var(--line2); border-radius: var(--r-panel); }
+
+@media (max-width: 760px) {
+  .ph-card { left: var(--s-2); right: var(--s-2); width: auto; bottom: calc(var(--tab-h) + env(safe-area-inset-bottom) + var(--s-2) + var(--ph-lift, 0px)); max-height: calc(100dvh - var(--tab-h) - var(--mtop-h) - var(--s-5) - var(--ph-lift, 0px)); padding: var(--s-3); }
+  .ph-inline { margin-inline: var(--s-4); }
+  .ph-actions .btn { min-height: var(--hit); }
+  .ph-close { min-width: var(--hit); min-height: var(--hit); }
+  .ph-more { display: inline-flex; align-items: center; min-height: var(--hit); }
+}

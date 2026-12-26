@@ -11,7 +11,7 @@ export interface Suggestion {
   status: string;
   kind: SuggestionKind;
   reason: string;
-  payload: { playedMin?: number; steamPlaytimeMin?: number; achievement?: string; beforeMin?: number; days?: { date: string; minutes: number }[]; runMode?: "continue" | "new"; runLabel?: string; hasRuns?: boolean };
+  payload: { playedMin?: number; steamPlaytimeMin?: number; achievement?: string; beforeMin?: number; days?: { date: string; minutes: number }[]; runMode?: "continue" | "new"; runLabel?: string; hasRuns?: boolean; source?: string; label?: string };
   createdAt: string;
 }
 
@@ -26,11 +26,15 @@ export const suggestionKeys = {
   sync: ["data", "steam-sync"] as const,
 };
 
+/** An open app picks up what the hourly sync found (it also refetches when you come back to it). */
+export const HINTS_EVERY_MS = 5 * 60_000;
+
 /** Open suggestions. A 404 (older server) quietly means "none". */
 export const useSuggestions = () =>
   useQuery({
     queryKey: suggestionKeys.list,
     retry: false,
+    refetchInterval: HINTS_EVERY_MS,
     queryFn: async () => {
       try {
         return (await api<{ items: Suggestion[] }>("/api/suggestions")).items;

@@ -26,6 +26,7 @@ import { GameArt } from "../GameArt.tsx";
 import { Menu, MenuOpt } from "../Menu.tsx";
 import { Icon, Pill, Skeleton } from "../ui.tsx";
 import { useArtAccent } from "./accent.ts";
+import { GamePlayHint } from "../PlayHint.tsx";
 import { OverviewTab } from "./OverviewTab.tsx";
 import type { DrawerData } from "./shared.tsx";
 import { CloseBtn, DrawerSkeleton } from "./Skeleton.tsx";
@@ -197,6 +198,7 @@ export default function DrawerPanel({ gameId, onClose, titleId, mid }: { gameId:
           <LayoutSwitch mid={mid} />
           <SyncGameButton game={g} syncedAt={g.achievementsSyncedAt} />
         </div>
+        <GamePlayHint gameId={g.id} />
         {phone ? null : actionRow}
         <div className="dw-roof" aria-hidden="true" />
         <div className="dw-tabs" role="tablist" aria-label="Game details" onKeyDown={onTabKey}>
