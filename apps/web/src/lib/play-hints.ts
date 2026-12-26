@@ -55,8 +55,8 @@ export function sinceText(first: string, today: string): string {
 }
 
 /**
- * "You played 3h 00m of Celeste on Steam since Thursday. Add it to Now playing?", or for a game that isn't in the tracker
- * "You played 1h 20m of Celeste on Steam. It isn't in your tracker yet." `named` false leaves the game out.
+ * "You played 3h 00m of Quiet Orchard on Steam since Thursday. Add it to Now playing?", or for a game that isn't in the tracker
+ * "You played 1h 20m of Quiet Orchard on Steam. It isn't in your tracker yet." `named` false leaves the game out.
  */
 export function hintText(h: PlayHint, today: string, named = true): string {
   const played = `You played ${formatDuration(h.minutes)}${named ? ` of ${h.title}` : ""} on ${h.source}`;
