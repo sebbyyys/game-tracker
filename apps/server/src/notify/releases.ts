@@ -4,7 +4,7 @@
  * (see services/games.ts and enrich/details.ts). Only exact dates notify; a bare release year never does.
  */
 import { and, asc, desc, eq, gte, isNull, lt, ne, or, sql } from "drizzle-orm";
-import { addDays } from "@gt/core";
+import { addDays, type ReleaseEvent } from "@gt/core";
 import type { Db } from "../db/client.ts";
 import { games } from "../db/schema.ts";
 import { localClock } from "../backup/scheduler.ts";
@@ -51,6 +51,22 @@ export async function listRecent(db: Db, today: string, days: number): Promise<U
     .where(and(tracked(), gte(games.releaseDate, addDays(today, -days)), lt(games.releaseDate, today)))
     .orderBy(desc(games.releaseDate), asc(games.titleKey), asc(games.id));
   return rows.map(toUpcoming);
+}
+
+/** How long a game that came out stays in the calendar feed. */
+export const CALENDAR_PAST_DAYS = 60;
+
+/**
+ * What the calendar feed and file carry: tracked games with an exact date from CALENDAR_PAST_DAYS before today on, and nothing
+ * about them beyond what an event says. `wishlistOnly` keeps the backlog games you don't own.
+ */
+export async function listCalendarReleases(db: Db, today: string, { wishlistOnly = false } = {}): Promise<ReleaseEvent[]> {
+  const rows = await db
+    .select({ gameId: games.id, title: games.title, releaseDate: games.releaseDate, owned: games.owned, status: games.status, updatedAt: games.updatedAt })
+    .from(games)
+    .where(and(tracked(), gte(games.releaseDate, addDays(today, -CALENDAR_PAST_DAYS)), wishlistOnly ? and(eq(games.status, "backlog"), eq(games.owned, false)) : undefined))
+    .orderBy(asc(games.releaseDate), asc(games.titleKey), asc(games.id));
+  return rows.map((r) => ({ ...r, releaseDate: r.releaseDate! }));
 }
 
 /** Notify games releasing today. Returns how many notifications were sent. */

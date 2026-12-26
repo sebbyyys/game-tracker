@@ -15,6 +15,9 @@ export const apiError = (code: string, message: string, details?: unknown): ApiE
   error: details === undefined ? { code, message } : { code, message, details },
 });
 
+/** A request path as it may be logged or echoed back: the calendar feed's address holds a secret. */
+export const safePath = (path: string) => path.replace(/(calendar\/feed\/).*/is, "$1…");
+
 export function onError(err: Error, c: Context) {
   if (isServiceError(err)) return c.json(apiError(err.code, err.message, err.details), err.status);
   if (err instanceof SeedParseError) return c.json(apiError("validation", err.message), 400);
@@ -30,7 +33,7 @@ export function onError(err: Error, c: Context) {
   if (err instanceof SyntaxError && /JSON/i.test(err.message)) {
     return c.json(apiError("validation", "The request body isn't valid JSON."), 400);
   }
-  console.error("[error]", c.req.method, c.req.path, err);
+  console.error("[error]", c.req.method, safePath(c.req.path), err);
   return c.json(apiError("internal", "Something went wrong on the server. Check the container logs for details."), 500);
 }
 

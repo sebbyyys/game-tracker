@@ -14,8 +14,13 @@ export const CLIENT_HEADER = "x-gt-client";
 /** API paths reachable without signing in. */
 const PUBLIC_API = new Set(["/api/auth/login", "/api/auth/login/code", "/api/auth/status", "/api/auth/oidc/login", "/api/auth/oidc/callback", "/api/openapi.json"]);
 const isPublic = (path: string) => PUBLIC_API.has(path) || path === "/api/docs" || path.startsWith("/api/docs/");
+/**
+ * The calendar feed: a calendar app can't sign in, so the key in the address is checked by the route instead. Only reading,
+ * and only a path of exactly this shape; anything else under /api/calendar still needs sign-in.
+ */
+const FEED_PATH = /^\/api\/calendar\/feed\/[A-Za-z0-9_-]{43}\.ics$/;
 
-function hasValidToken(c: Context<AppEnv>, apiToken: string | undefined): boolean {
+export function hasValidToken(c: Context<AppEnv>, apiToken: string | undefined): boolean {
   const header = c.req.header("authorization");
   if (!header?.toLowerCase().startsWith("bearer ") || !apiToken) return false;
   return safeEqual(header.slice(7).trim(), apiToken);
@@ -23,6 +28,7 @@ function hasValidToken(c: Context<AppEnv>, apiToken: string | undefined): boolea
 
 /**
  * Guards /api/*:
+ *  - GET and HEAD of the calendar feed: open in every mode, as nobody (no account, cookies and tokens ignored).
  *  - AUTH_MODE=none: no sign-in, but writes still need the x-gt-client header or a valid bearer API_TOKEN (CSRF guard).
  *  - otherwise: a valid `Authorization: Bearer <API_TOKEN>` (Hermes) or a session cookie from /api/auth/login.
  *    Cookie-authenticated writes must carry the x-gt-client header.
@@ -30,6 +36,10 @@ function hasValidToken(c: Context<AppEnv>, apiToken: string | undefined): boolea
 export const requireAuth: MiddlewareHandler<AppEnv> = async (c, next) => {
   const { env, db } = c.get("deps");
   const path = c.req.path.slice(env.BASE_PATH.length) || "/";
+  if ((c.req.method === "GET" || c.req.method === "HEAD") && FEED_PATH.test(path)) {
+    c.set("auth", { via: "none" });
+    return next();
+  }
   if (env.AUTH_MODE === "none") {
     // No sign-in, but a website the user visits must not be able to write: a cross-site form post can't set x-gt-client.
     if (!["GET", "HEAD", "OPTIONS"].includes(c.req.method) && !c.req.header(CLIENT_HEADER) && !hasValidToken(c, env.API_TOKEN)) {
