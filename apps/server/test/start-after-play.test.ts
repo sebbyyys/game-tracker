@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { and, asc, eq } from "drizzle-orm";
 import type { AchievementSync } from "../src/achievements/steam-sync.ts";
 import { syncSteamGame } from "../src/steam/game-sync.ts";
-import { activity, completions, playSessions, playthroughs, suggestions, timeChoices, timeLinks } from "../src/db/schema.ts";
+import { activity, completions, games, playSessions, playthroughs, suggestions, timeChoices, timeLinks } from "../src/db/schema.ts";
 import { undo } from "../src/activity.ts";
 import { addSession, endRun, markComplete, startPlaying } from "../src/services/index.ts";
 import { startPlayingIn, type StartPlayingInput } from "../src/services/lifecycle.ts";
@@ -47,6 +47,13 @@ async function setup() {
   /** A start as it was before the waiting time went along: the suggestion stays open. */
   const oldStart = (input: Partial<StartPlayingInput> = {}) =>
     t.db.transaction((tx) => startPlayingIn(tx, g.id, { target: "Main", today, startedOn: today, ...input }, []));
+  /** `min` more minutes read by a sync that didn't take the waiting time yet: today's Steam row and the new total. */
+  const oldSync = async (min: number) => {
+    const pt = await active();
+    await t.db.insert(playSessions).values({ playthroughId: pt.id, playedOn: today, minutes: min, note: "From Steam", source: "steam" });
+    await t.db.update(playthroughs).set({ playedMin: pt.playedMin + min }).where(eq(playthroughs.id, pt.id));
+    await t.db.update(games).set({ steamPlaytimeMin: 280 + min }).where(eq(games.id, g.id));
+  };
   const summary = async (id: number) => (await t.db.select().from(activity).where(eq(activity.id, id)))[0]!.summary;
   const detail = async () => body(await t.api(`/api/games/${g.id}`));
   /** An earlier, finished run of 100 minutes. */
@@ -54,7 +61,7 @@ async function setup() {
     await startPlaying(t.db, g.id, { target: "Main", clockStartMin: 0, startedOn: "2026-10-01", today: "2026-10-01" }, "ui");
     await markComplete(t.db, g.id, { completedOn: "2026-10-20", playedMin: 100, today: "2026-10-20" }, "ui");
   };
-  return { ...t, g, f, clock, seen, played, rows, runs, active, offers, start, oldStart, summary, detail, finishedRun };
+  return { ...t, g, f, clock, seen, played, rows, runs, active, offers, start, oldStart, oldSync, summary, detail, finishedRun };
 }
 
 const DAYS = [["2026-12-11", 120], ["2026-12-12", 60]];
@@ -275,7 +282,7 @@ describe("a Steam sync repairs a game started without its waiting time", () => {
     expect(await t.rows()).toEqual(DAYS);
   });
 
-  it("leaves a day that already has time on the run, whoever logged it", async () => {
+  it("leaves a day you logged yourself", async () => {
     const t = await setup();
     await t.played();
     await t.oldStart();
@@ -284,6 +291,35 @@ describe("a Steam sync repairs a game started without its waiting time", () => {
     expect(await t.rows()).toEqual([["2026-12-11", 120], [today, 45]]);
     expect(await t.active()).toMatchObject({ playedMin: 165 });
     expect(await t.offers()).toMatchObject([{ resolution: "accepted" }]);
+  });
+
+  it("adds to a day that already has newer Steam time, and skips a day you logged, once", async () => {
+    const t = await setup();
+    await t.played();
+    await t.oldStart();
+    await addSession(t.db, (await t.active()).id, { minutes: 45, playedOn: "2026-12-11", today }, "ui");
+    await t.oldSync(20);
+    await t.seen("2026-12-12T16:00:00Z", 300);
+    expect(await t.rows()).toEqual([["2026-12-11", 45], [today, 80]]);
+    expect(await t.active()).toMatchObject({ playedMin: 125 });
+    await t.seen("2026-12-12T17:00:00Z", 300);
+    expect(await t.rows()).toEqual([["2026-12-11", 45], [today, 80]]);
+    expect(await t.active()).toMatchObject({ playedMin: 125 });
+  });
+
+  it("does the same on a replay, taking only what was added out of its clock", async () => {
+    const t = await setup();
+    await t.finishedRun();
+    await t.played();
+    await t.oldStart({ mode: "new" });
+    await addSession(t.db, (await t.active()).id, { minutes: 45, playedOn: "2026-12-11", today }, "ui");
+    await t.oldSync(20);
+    await t.seen("2026-12-12T16:00:00Z", 300);
+    expect(await t.rows()).toEqual([["2026-12-11", 45], [today, 80]]);
+    // 45 logged, 20 newer and 60 waiting.
+    expect(await t.active()).toMatchObject({ clockStartMin: 220, playedMin: 345 });
+    await t.seen("2026-12-12T17:00:00Z", 300);
+    expect(await t.active()).toMatchObject({ clockStartMin: 220, playedMin: 345 });
   });
 
   it("takes the minutes out of a replay's clock when the clock already held them", async () => {
