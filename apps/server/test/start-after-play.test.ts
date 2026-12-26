@@ -67,6 +67,16 @@ async function setup() {
 const DAYS = [["2026-12-11", 120], ["2026-12-12", 60]];
 
 describe("starting by hand takes the waiting time", () => {
+  it("says since the first day played, not the day the offer was made, also as the offer grows", async () => {
+    const t = await setup();
+    t.clock.now = new Date("2026-12-12T09:00:00Z");
+    t.f.owned[20] = { name: "Celeste", min: 160, lastAt: "2026-12-10T20:00:00Z" };
+    await t.sync.run();
+    expect((await t.offers())[0]!.reason).toBe("You played 1h 00m on Steam since 10 Dec.");
+    await t.seen("2026-12-12T15:00:00Z", 220);
+    expect((await t.offers())[0]!.reason).toBe("You played 2h 00m on Steam since 10 Dec.");
+  });
+
   it("puts the waiting Steam time on the run, on the days it was played", async () => {
     const t = await setup();
     await t.played();
@@ -170,7 +180,7 @@ describe("starting by hand takes the waiting time", () => {
     const offers = await t.offers();
     expect(offers).toHaveLength(1);
     expect(offers[0]).toMatchObject({ resolvedAt: null, payload: { playedMin: 210, beforeMin: 100, steamPlaytimeMin: 310, days: [{ date: "2026-12-11", minutes: 120 }, { date: today, minutes: 90 }] } });
-    expect(offers[0]!.reason).toMatch(/^You played 3h 30m on Steam since /);
+    expect(offers[0]!.reason).toBe("You played 3h 30m on Steam since 11 Dec.");
   });
 
   it("the timer takes the waiting time too, once", async () => {

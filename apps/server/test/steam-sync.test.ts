@@ -123,6 +123,7 @@ describe("Steam play time sync", () => {
     list = (await body(await t.api("/api/suggestions"))).items;
     expect(list).toHaveLength(1);
     expect(list[0].payload.playedMin).toBe(150);
+    expect(list[0].reason).toBe("You played 2h 30m on Steam since 12 Dec.");
     expect(await t.db.select().from(suggestions)).toHaveLength(1);
   });
 
