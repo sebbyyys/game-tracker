@@ -703,6 +703,7 @@ function SpendingBody({ spending }: { spending: Spending }) {
     c?.undated ? `${plural(c.undated, "priced game has", "priced games have")} no "Got it on" date, so ${c.undated === 1 ? "it is" : "they are"} in no year.` : "",
     spending.unpriced ? `${plural(spending.unpriced, "owned game has", "owned games have")} no price yet.` : "",
   ].filter(Boolean);
+  const noYears = <p className="spend-none">No priced game has a "Got it on" date, so there is nothing to show by year.</p>;
   return (
     <ChartCard
       title="What you spent"
@@ -729,10 +730,10 @@ function SpendingBody({ spending }: { spending: Spending }) {
             />
           </div>
         ) : (
-          <p className="spend-none">No priced game has a "Got it on" date, so there is nothing to show by year.</p>
+          noYears
         )
       }
-      table={c ? <Table head={["Year", "Spent", "Games"]} rows={c.years.map((y) => [y.year, money(y.totalMinor), y.games])} /> : null}
+      table={c && c.years.length ? <Table head={["Year", "Spent", "Games"]} rows={c.years.map((y) => [y.year, money(y.totalMinor), y.games])} /> : noYears}
       after={
         c ? (
           <div className="spend-cheap">
