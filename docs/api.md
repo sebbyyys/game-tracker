@@ -226,7 +226,7 @@ Every change is one entry in the activity log and can be undone. A deleted game 
 ### Export and restore
 - `GET /api/export.zip`: CSV files, a `README.txt`, `game-tracker-backup-YYYY-MM-DD.json` and your own pictures: covers and banners in `pictures/games/<gameId>/`, list covers in `pictures/lists/<listId>/`, platform icons in `pictures/platforms/<platformId>.png` with `index.json` naming each. A file that is missing on disk is left out. It answers 400 when the ZIP would be over 4 GB or 65,534 files.
 - `POST /api/restore`: the JSON body, or multipart `file` with a `.json`, `.json.gz` or export ZIP (told apart by the contents, not the name). This one request takes up to 300 MB (413 beyond that); every other stays at 25 MB.
-- A ZIP is read and checked whole before anything changes: any damage is a 400 and nothing is changed. Pictures are written after the data, only those the backup's own games, lists and platforms name, and `result.pictures` counts them as `{restored, skipped}` (both 0 for a `.json`). A platform gets its icon only if it has none.
+- Everything a restore needs from the ZIP is read and checked before anything changes: if the backup or one of its pictures is damaged, the answer is a 400 and nothing is changed. Pictures are written after the data, only those the backup's own games, lists and platforms name, and `result.pictures` counts them as `{restored, skipped}` (both 0 for a `.json`). A platform gets its icon only if it has none.
 - A ZIP may be stored or deflated, also inside one top folder. It can't have a password or be ZIP64, a picture is at most 8 MB (an icon 200 KB), the `.json` at most 256 MB and everything unpacked at most 512 MB.
 
 ### Sync from Steam now
