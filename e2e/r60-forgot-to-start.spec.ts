@@ -80,6 +80,24 @@ async function untracked(page: Page) {
   return pressed;
 }
 
+/** A quiet button that starts a line on the card has its words flush with the buttons above it, not indented. */
+async function flushQuiet(page: Page) {
+  const indents = await card(page)
+    .locator(".ph-actions")
+    .evaluate((row) => {
+      const left = row.getBoundingClientRect().left;
+      const all = [...row.querySelectorAll("button")];
+      const first = all.filter((b) => b.classList.contains("ghost") && !all.some((o) => o !== b && o.offsetTop === b.offsetTop && o.offsetLeft < b.offsetLeft));
+      return first.map((b) => {
+        const words = document.createRange();
+        words.selectNodeContents(b);
+        return Math.abs(words.getBoundingClientRect().left - left);
+      });
+    });
+  expect(indents.length).toBeGreaterThan(0);
+  for (const dx of indents) expect(dx).toBeLessThanOrEqual(1.5);
+}
+
 test.describe("computer", () => {
   test.use({ viewport: DESK });
 
@@ -168,6 +186,7 @@ test.describe("computer", () => {
     await expect(card(page)).toContainText("You played 1h 20m of Zz Copper Lantern on Steam. It isn't in your tracker yet.");
     await expect(card(page)).toContainText("and 1 more");
     await expect(dot(page)).toHaveCount(1);
+    await flushQuiet(page);
     await card(page).getByRole("button", { name: "Add it" }).click();
     await expect(page.locator(".toast", { hasText: "Started Zz Copper Lantern" })).toBeVisible();
     await expect(card(page)).toContainText("Zz Map Editor");
@@ -237,6 +256,7 @@ test.describe("phone", () => {
     await untracked(page);
     await page.goto("backlog");
     await expect(card(page)).toContainText("It isn't in your tracker yet.");
+    await flushQuiet(page);
     for (const name of ["Add it", "Not now", "Never for this game", "Close"]) {
       expect((await card(page).getByRole("button", { name }).boundingBox())!.height, name).toBeGreaterThanOrEqual(44);
     }

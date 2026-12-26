@@ -6,6 +6,12 @@
 .ph-text { margin: 0; font-size: var(--fs-ui); overflow-wrap: anywhere; text-wrap: pretty; }
 .ph-days { margin: 0; color: var(--text2); font-size: var(--fs-sm); }
 .ph-actions { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.ph-quiet { display: contents; }
+/* On the card: a row of their own, their words flush with the buttons above whatever padding the look gives buttons. */
+.ph-card .ph-quiet { display: flex; flex-basis: 100%; flex-wrap: wrap; gap: var(--s-2); margin-left: calc(-1 * var(--s-2) - 1px); }
+.ph-card .ph-quiet > .btn { padding-inline: var(--s-2); }
+/* High contrast draws their borders, so there the boxes line up. */
+html[data-contrast="more"] .ph-card .ph-quiet { margin-left: 0; }
 .ph-more { justify-self: start; font-size: var(--fs-sm); }
 .ph-close { flex: none; margin: calc(-1 * var(--s-2)) calc(-1 * var(--s-2)) 0 0; }
 .nv-dot { flex: none; width: 8px; height: 8px; border-radius: 999px; background: var(--h-play); }

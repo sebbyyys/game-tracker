@@ -42,6 +42,18 @@ export function HintActions({ hint, className = "ph-actions" }: { hint: PlayHint
       toast(`${hint.title} won't be offered again`, { activityId: m.activityId });
     });
   const continues = s?.payload.runMode === "continue" && s.payload.runLabel;
+  const quiet = (
+    <>
+      <button type="button" className="btn ghost" disabled={busy} onClick={() => void notNow()}>
+        Not now
+      </button>
+      {hint.appId !== undefined ? (
+        <button type="button" className="btn ghost" disabled={busy} onClick={() => void never(hint.appId)}>
+          Never for this game
+        </button>
+      ) : null}
+    </>
+  );
   return (
     <div className={className}>
       {s?.payload.hasRuns ? (
@@ -60,14 +72,8 @@ export function HintActions({ hint, className = "ph-actions" }: { hint: PlayHint
           Add it
         </button>
       )}
-      <button type="button" className="btn ghost" disabled={busy} onClick={() => void notNow()}>
-        Not now
-      </button>
-      {hint.appId !== undefined ? (
-        <button type="button" className="btn ghost" disabled={busy} onClick={() => void never(hint.appId)}>
-          Never for this game
-        </button>
-      ) : null}
+      {/* More than two won't fit one row of the card: the quiet ones get their own. */}
+      {hint.appId !== undefined || s?.payload.hasRuns ? <div className="ph-quiet">{quiet}</div> : quiet}
     </div>
   );
 }
