@@ -1053,8 +1053,9 @@ def watch(run, clock=time.monotonic, sleep=time.sleep) -> None:
                 failing, wait_for_full = "", False
             except Exception as e:  # whatever one pass runs into, the next one tries again
                 wait_for_full = isinstance(e, Stop) and e.code == 2
-                if str(e) != failing:
-                    failing = str(e)
+                message = str(e) or type(e).__name__
+                if message != failing:
+                    failing = message
                     print(failing, file=sys.stderr)
         sleep(POLL)
 
