@@ -2,13 +2,15 @@ import { ArrowLeftRight, ChartLine, Merge, MoreHorizontal, Pencil, Scissors, Sha
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { achievementsByRun, buildRuns, daysBetween, formatDuration, isFirstRun, mergeTarget, playingRow, pluralize, runStats, targetMinutes, withText, type Game, type Playthrough, type Run, type RunAchievements, type RunNote, type RunStatus } from "@gt/core";
+import { achievementsByRun, buildRuns, daysBetween, formatDuration, isFirstRun, mergeTarget, playingRow, pluralize, runStats, storyMinAt, targetMinutes, withText, type Game, type Playthrough, type Run, type RunAchievements, type RunNote, type RunStatus } from "@gt/core";
 import { actions, useRunAction } from "../../lib/actions.ts";
 import { api, type Mutation } from "../../lib/api.ts";
 import { futureDay } from "../../lib/dates.ts";
+import { useDurationField } from "../../lib/duration-field.ts";
 import { keys, useSettings } from "../../lib/queries.ts";
 import type { Achievement, PlaySession } from "../../lib/types.ts";
 import { DayField } from "../DayField.tsx";
+import { DurationField } from "../DurationField.tsx";
 import { GameArt } from "../GameArt.tsx";
 import { Menu, MenuOpt } from "../Menu.tsx";
 import { NamesField } from "../people/NamesField.tsx";
@@ -24,7 +26,7 @@ import { RunNotes } from "./RunNotes.tsx";
 import { RunPace } from "./PaceChart.tsx";
 import { MergeRunDialog, SplitRunDialog } from "./RunEditDialogs.tsx";
 import { RunTimeline } from "./RunTimeline.tsx";
-import { storyAndTotal, storyText } from "../../lib/story.ts";
+import { storyAndTotal, storyProblem, storyText } from "../../lib/story.ts";
 import { emptyToNull, niceDate, RUN_STATUS_LABEL, type DrawerData } from "./shared.tsx";
 
 /** A shelve or resume from the change log (GET /api/games/:id/run-events). */
@@ -143,6 +145,8 @@ function RunCard({ run, game, pt, today, achievements, earned, events, firstRun,
   const [score, setScore] = useState<number | null>(run.score);
   const [review, setReview] = useState(run.review ?? "");
   const [names, setNames] = useState(run.playedWith);
+  const [storyOn, setStoryOn] = useState(run.storyOn ?? "");
+  const story = useDurationField(run.storyMin);
   const finished = run.completionId !== null && (run.status === "completed" || run.status === "mastered");
   const [adding, setAdding] = useState(false);
   const addButton = useRef<HTMLButtonElement>(null);
@@ -163,8 +167,34 @@ function RunCard({ run, game, pt, today, achievements, earned, events, firstRun,
     addButton.current?.focus();
   };
 
+  // The form starts from what is saved each time it opens: after a save or an Undo the run has other values.
+  const edit = () => {
+    setStarted(run.startedOn ?? "");
+    setEnded(run.endedOn ?? "");
+    setScore(run.score);
+    setReview(run.review ?? "");
+    setNames(run.playedWith);
+    setStoryOn(run.storyOn ?? "");
+    story.reset(run.storyMin);
+    setEditing(true);
+  };
+
   // A day typed after today is not saved; one that is already stored does not stop the other fields.
-  const late = (started !== (run.startedOn ?? "") && !!futureDay(started, today)) || (ended !== (run.endedOn ?? "") && !!futureDay(ended, today));
+  const startMoved = started !== (run.startedOn ?? "");
+  const endMoved = ended !== (run.endedOn ?? "");
+  const storyMoved = storyOn !== (run.storyOn ?? "");
+  const hoursMoved = story.minutes !== run.storyMin;
+  const late = (startMoved && !!futureDay(started, today)) || (endMoved && !!futureDay(ended, today)) || (storyMoved && !!futureDay(storyOn, today));
+  // As on the server, a rule between two fields only counts once one of them was changed.
+  const dayBad = storyProblem({
+    storyOn: storyOn || null,
+    storyMin: null,
+    startedOn: storyMoved || startMoved ? started || null : null,
+    completedOn: finished && (storyMoved || endMoved) ? ended : "",
+    playedMin: null,
+  });
+  const hoursBad = hoursMoved ? storyProblem({ storyOn: null, storyMin: story.minutes ?? null, startedOn: null, completedOn: "", playedMin: run.runMin }) : null;
+  const worked = pt?.sessions.length && storyOn ? storyMinAt(storyOn, run.runMin, pt.sessions) : null;
 
   async function saveName() {
     setRenaming(false);
@@ -176,10 +206,12 @@ function RunCard({ run, game, pt, today, achievements, earned, events, firstRun,
   async function save() {
     const rev = emptyToNull(review);
     const who = JSON.stringify(names) === JSON.stringify(run.playedWith) ? null : { playedWith: names };
+    // Story time is only sent when it was changed, like the names.
+    const told = { ...(storyMoved ? { storyOn: storyOn || null } : {}), ...(hoursMoved ? { storyMin: story.minutes } : {}) };
     const call: (() => Promise<Mutation<unknown>>) | null = finished
-      ? () => actions.updateCompletion(run.completionId!, { startedOn: started || null, completedOn: ended || undefined, score, notes: rev, ...who })
+      ? () => actions.updateCompletion(run.completionId!, { startedOn: started || null, completedOn: ended || undefined, score, notes: rev, ...who, ...told })
       : run.playthroughId !== null
-        ? () => actions.updatePlaythrough(run.playthroughId!, { startedOn: started || null, review: rev, ...(run.status === "playing" ? {} : { endedOn: ended || null }), ...who })
+        ? () => actions.updatePlaythrough(run.playthroughId!, { startedOn: started || null, review: rev, ...(run.status === "playing" ? {} : { endedOn: ended || null }), ...who, ...told })
         : null;
     if (!call) return setEditing(false);
     if ((await act(call, `${run.label} of ${title} updated.`)) !== undefined) setEditing(false);
@@ -215,7 +247,7 @@ function RunCard({ run, game, pt, today, achievements, earned, events, firstRun,
           <span className="rn-name">
             <h3>{run.label}</h3>
             {run.playthroughId !== null ? (
-              <button type="button" className="ibtn2" aria-label={`Rename ${run.label}`} onClick={() => setRenaming(true)}>
+              <button type="button" className="ibtn2" aria-label={`Rename ${run.label}`} onClick={() => (setName(run.name ?? ""), setRenaming(true))}>
                 <Icon icon={Pencil} />
               </button>
             ) : null}
@@ -265,6 +297,15 @@ function RunCard({ run, game, pt, today, achievements, earned, events, firstRun,
         <div className="rn-form">
           <DayField id={`${run.key}-s`} label="Started on" value={started} today={today} stored={run.startedOn ?? ""} onChange={setStarted} />
           {run.status !== "playing" ? <DayField id={`${run.key}-e`} label={finished ? "Finished on" : "Ended on"} value={ended} today={today} stored={run.endedOn ?? ""} onChange={setEnded} /> : null}
+          <DayField id={`${run.key}-st`} label="Story finished on" value={storyOn} today={today} stored={run.storyOn ?? ""} max={(finished && ended) || today} problem={dayBad} onChange={setStoryOn} />
+          <div>
+            <DurationField label="Story hours" field={hoursBad ? { ...story, error: hoursBad, echo: hoursBad } : story} placeholder="e.g. 30h" />
+            {worked && worked !== story.minutes ? (
+              <button type="button" className="btn sm" onClick={() => story.reset(worked)}>
+                Use {formatDuration(worked)}
+              </button>
+            ) : null}
+          </div>
           {finished ? (
             <div className="field span2">
               <ScorePicker labelId={`${run.key}-sc`} value={score} onChange={setScore} />
@@ -281,7 +322,7 @@ function RunCard({ run, game, pt, today, achievements, earned, events, firstRun,
       <div className="rn-act">
         {editing ? (
           <>
-            <button type="button" className="btn primary sm" disabled={busy || late || (!!started && !!ended && started > ended)} onClick={() => void save()}>
+            <button type="button" className="btn primary sm" disabled={busy || late || (!!started && !!ended && started > ended) || !!dayBad || !!hoursBad || story.minutes === undefined} onClick={() => void save()}>
               Save run
             </button>
             <button type="button" className="btn sm" onClick={() => setEditing(false)}>
@@ -295,14 +336,7 @@ function RunCard({ run, game, pt, today, achievements, earned, events, firstRun,
                 <Icon icon={StickyNote} /> Add note
               </button>
             ) : null}
-            <button
-              type="button"
-              className="btn sm"
-              onClick={() => {
-                setNames(run.playedWith);
-                setEditing(true);
-              }}
-            >
+            <button type="button" className="btn sm" onClick={edit}>
               <Icon icon={Pencil} /> Edit run
             </button>
             {finished ? (
