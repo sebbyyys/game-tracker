@@ -21,9 +21,11 @@
  *
  * A game marked complete while a run was on its way (`completionsBefore`, the newest completion when the run was asked
  * for) was played before the finish: the time goes on the run just finished instead of asking to start again.
+ *
+ * Sessions read from Steam's log on a gaming PC (play-times.ts), when there are any, say when a gain was played.
  */
 import { and, desc, eq, gt, isNull, ne, sql } from "drizzle-orm";
-import { addDays, daysBetween, formatDuration, isFirstRun, lifetimeMin, runTime, splitPlayByDay, todayIn, type DayMinutes, type Settings, type Suggestion } from "@gt/core";
+import { addDays, daysBetween, formatDuration, isFirstRun, lifetimeMin, mergeDays, runTime, splitPlayByDay, todayIn, type DayMinutes, type Settings, type Suggestion } from "@gt/core";
 import { record, restoreOp, type UndoOp } from "../activity.ts";
 import { inBrackets, wishlistedSince } from "../services/edit-words.ts";
 import { firstPlayed } from "../import/steam-licences.ts";
@@ -36,6 +38,7 @@ import { getSettings } from "../services/settings.ts";
 import { openWaiting, resolveWaiting, type Waiting } from "../services/waiting.ts";
 import { applyGain } from "../time/apply.ts";
 import { countingFor, noteSteamTakeover, notYetCounted, sinceSwitch } from "../time/counting.ts";
+import { forgetPlayTimes, readPlayBook, sessionDays, type KeptPlay } from "./play-times.ts";
 import { addSteamDays } from "./steam-days.ts";
 
 export { addSteamDays };
@@ -45,14 +48,25 @@ export const MIN_DELTA_MIN = 10;
 /** The time of day of a gain is only known after a short gap: after a longer one it may be from several sittings. */
 const TIMED_GAP_MS = 3 * 3600_000;
 const TIMED_MAX_MIN = 16 * 60;
+/** Steam's total can run behind the play, so this much before the last read may still be waiting for its minutes. */
+const SESSION_SLACK_MS = 45 * 60_000;
+/** A rest this small beside the sessions is rounding, not other play. */
+const ROUNDING_MIN = 5;
 
 /** When the minutes gained since the last read were played: Steam's last-played time if it is new, else now. */
 export const playEnd = (lastPlayedAt: Date | null | undefined, previousSync: Date | null, now: Date): Date =>
   lastPlayedAt && lastPlayedAt <= now && (!previousSync || lastPlayedAt > previousSync) ? lastPlayedAt : now;
 
 /** The days (and hours, when they are known) the minutes gained since the last read were played on. */
-export function playParts(o: { lastPlayedAt?: Date | null; previousRead: Date | null; now: Date; delta: number; fullGain: number; timeZone: string }): DayMinutes[] {
+export function playParts(o: { lastPlayedAt?: Date | null; previousRead: Date | null; now: Date; delta: number; fullGain: number; timeZone: string; kept?: KeptPlay }): DayMinutes[] {
   const end = playEnd(o.lastPlayedAt, o.previousRead, o.now);
+  const logged = o.kept && o.previousRead && sessionDays(o.kept, { from: o.previousRead.getTime() - SESSION_SLACK_MS, to: o.now.getTime(), minutes: o.delta, timeZone: o.timeZone });
+  if (logged) {
+    const rest = o.delta - logged.minutes;
+    // What the sessions don't cover (another device, no log) goes as it would without them, its time of day unknown.
+    const other = rest > 0 && rest <= ROUNDING_MIN ? [{ date: logged.newestDay, minutes: rest }] : splitPlayByDay(end, rest, o.timeZone);
+    return mergeDays(logged.days, other);
+  }
   // Steam's own last-played time, new since a recent read, and the whole gain (none of it cut off at a switch).
   const timed =
     end === o.lastPlayedAt &&
@@ -96,6 +110,9 @@ export async function syncPlaytime(
       .where(and(isNull(games.deletedAt), sql`${games.steamAppId} is not null`, only ? eq(games.id, only.gameId) : undefined))
       .orderBy(games.id)
       .for("update");
+    // Off: what a gaming PC sent goes too.
+    if (mode === "off") await forgetPlayTimes(tx);
+    const play = await readPlayBook(tx);
     const undo: UndoOp[] = [];
     const notes: string[] = [];
     const wished: string[] = [];
@@ -149,7 +166,10 @@ export async function syncPlaytime(
       if (only && gain > 0 && (mode === "off" || !counts)) out.note = mode === "off" ? "off" : "other-source";
       if (o.playtimeMin <= g.steamPlaytimeMin || mode === "off" || !counts) continue;
       let delta = sinceSwitch(o.playtimeMin - g.steamPlaytimeMin, opts.now, c?.since ?? null);
-      let parts = playParts({ lastPlayedAt: o.lastPlayedAt, previousRead: g.steamPlaytimeSyncedAt, now: opts.now, delta, fullGain: o.playtimeMin - g.steamPlaytimeMin, timeZone: opts.timeZone });
+      const kept = play.of(g.steamAppId!);
+      let parts = playParts({ lastPlayedAt: o.lastPlayedAt, previousRead: g.steamPlaytimeSyncedAt, now: opts.now, delta, fullGain: o.playtimeMin - g.steamPlaytimeMin, timeZone: opts.timeZone, kept });
+      // A held gain comes round again, so its stretch of the sessions stays free for then.
+      if (!hold) play.give(kept);
       if (g.steamPlaytimeMin === 0) {
         // Steam's first time for this game: another source may have added the same play already.
         parts = await notYetCounted(tx, g.id, parts, "steam");
@@ -178,6 +198,7 @@ export async function syncPlaytime(
       if (r === "session" || r === "started") out.addedMin += delta;
     }
 
+    await play.save(opts.now);
     await noteSteamTakeover(tx, firstTime, { steamOn, actor: opts.source ?? "system" });
 
     if (out.sessions) notes.push(`${out.sessions} ${out.sessions === 1 ? "session" : "sessions"} added`);

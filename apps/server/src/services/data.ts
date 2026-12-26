@@ -6,6 +6,7 @@ import { todayIn, type PlaySource, type TrackerData } from "@gt/core";
 import type { Db, Tx } from "../db/client.ts";
 import * as schema from "../db/schema.ts";
 import { toAchievement, toCompletion, toGame, toPlaythrough } from "../db/mappers.ts";
+import { forgetPlayTimes } from "../steam/play-times.ts";
 import { forgetUntracked } from "../steam/untracked.ts";
 
 const { games, playthroughs, completions, achievements } = schema;
@@ -151,6 +152,7 @@ export async function resetAllData(db: Db, source: ActivitySource): Promise<Rese
       await tx.delete(t);
     }
     await forgetUntracked(tx);
+    await forgetPlayTimes(tx);
     await record(tx, { action: "data.reset", summary: "Started fresh: deleted all games and lookup items", undo: null, source });
     return counts;
   });
