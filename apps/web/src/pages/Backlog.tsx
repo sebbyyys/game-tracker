@@ -604,7 +604,7 @@ export function BacklogPage() {
           status={(ctx) => <Status ctx={ctx} total={total} />}
         />
       </div>
-      <RowMenus pop={pop} open={popOpen} onClose={closePop} onStart={startGame} onEdit={openGame} onLog={phone ? setLogging : undefined} onFinish={phone ? setFinishing : undefined} />
+      <RowMenus pop={pop} open={popOpen} onClose={closePop} onStart={startGame} onEdit={openGame} onLog={setLogging} onFinish={phone ? setFinishing : undefined} />
       {logging ? <StartAndLogDialog game={logging} onClose={() => setLogging(null)} /> : null}
       {finishing ? <MarkCompleteDialog game={finishing} today={backlog.data?.today ?? new Date().toLocaleDateString("sv")} onClose={() => setFinishing(null)} /> : null}
       {starting ? <StartPlayingDialog game={starting} onClose={() => setStarting(null)} /> : null}

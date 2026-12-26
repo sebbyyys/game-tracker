@@ -6,6 +6,7 @@ import { DetailsBusyError, detailsFor } from "../enrich/details.ts";
 import { lookingUp } from "../enrich/looking.ts";
 import {
   CompleteResultModel,
+  PastRunResultModel,
   CompletionModel,
   CountsModel,
   GameDetailModel,
@@ -44,6 +45,7 @@ import {
   loadTrackerData,
   endRun,
   markComplete,
+  addPastRun,
   moveToBacklog,
   startPlaying,
   updateCompletion,
@@ -202,6 +204,20 @@ const CompletionFields = {
 };
 const CompleteBody = z.object(CompletionFields).partial().openapi("MarkComplete");
 const CompletionPatchBody = z.object(CompletionFields).partial().openapi("CompletionPatch");
+const PastRunBody = z
+  .object({
+    ended: z.enum(["completed", ...RUN_RESULTS]),
+    startedOn: IsoDate.nullable().optional(),
+    endedOn: IsoDate.openapi({ description: "The day it ended or was finished; not in the future." }),
+    played: NullableDurationInput.optional().openapi({ description: "Hours of this run." }),
+    playedMin: NullableDurationInput.optional().openapi({ description: "Alias of `played`." }),
+    score: z.number().int().min(1).max(10).nullable().optional().openapi({ description: "Finished runs only." }),
+    hundredPercent: z.boolean().nullable().optional().openapi({ description: "Finished runs only." }),
+    name: nText.optional().openapi({ description: "Optional run name." }),
+    inSteamTotal: z.boolean().optional().openapi({ description: "Steam's total already holds this run: take its hours off the run that total lifts. Default false." }),
+  })
+  .openapi("AddPastRun");
+
 const completionValues = (b: z.infer<typeof CompletionPatchBody>) => {
   const { played, playedMin, hltbMain, hltbMainMin, story, storyMin, ...rest } = b;
   return { ...rest, playedMin: either(played, playedMin), hltbMainMin: either(hltbMain, hltbMainMin), storyMin: either(story, storyMin) };
@@ -666,6 +682,24 @@ export function registerGamesRoutes(app: OpenAPIHono<AppEnv>) {
       const { db, today } = c.get("deps");
       const input = { ...completionValues(c.req.valid("json") ?? {}), today: today() };
       return c.json(await markComplete(db, c.req.valid("param").id, input, sourceOf(c.get("auth"))), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/api/games/{id}/runs",
+      tags: ["Games"],
+      summary: "Add a past run",
+      description: "A run from before: a closed playthrough, with its completion when `ended` is completed. The game's status and the run being played are not changed. One change, with Undo.",
+      request: { params: IdParam, ...body(PastRunBody) },
+      responses: { 200: json(mutation(PastRunResultModel)), ...errs },
+    }),
+    async (c) => {
+      const { db, today } = c.get("deps");
+      const { played, playedMin, ...b } = c.req.valid("json");
+      const input = { ...b, playedMin: either(played, playedMin), today: today() };
+      return c.json(await addPastRun(db, c.req.valid("param").id, input, sourceOf(c.get("auth"))), 200);
     },
   );
 

@@ -1,8 +1,8 @@
-import { ArrowLeftRight, ChartLine, Merge, MoreHorizontal, Pencil, Scissors, Share2, StickyNote } from "lucide-react";
+import { ArrowLeftRight, ChartLine, Merge, MoreHorizontal, Pencil, Plus, Scissors, Share2, StickyNote } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { achievementsByRun, buildRuns, daysBetween, formatDuration, isFirstRun, mergeTarget, playingRow, pluralize, runStats, storyMinAt, targetMinutes, withText, type Game, type Playthrough, type Run, type RunAchievements, type RunNote, type RunStatus } from "@gt/core";
+import { achievementsByRun, buildRuns, daysBetween, formatDuration, isFirstRun, mergeTarget, playingRow, pluralize, runFrom, runStats, storyMinAt, targetMinutes, withText, type Game, type Playthrough, type Run, type RunAchievements, type RunNote, type RunStatus } from "@gt/core";
 import { actions, useRunAction } from "../../lib/actions.ts";
 import { api, type Mutation } from "../../lib/api.ts";
 import { futureDay } from "../../lib/dates.ts";
@@ -20,6 +20,7 @@ import { ScorePicker } from "../editor/controls.tsx";
 import "../../styles/runs.css";
 import { useShowProgress } from "../playing/parts.tsx";
 import { openShare } from "../share/store.ts";
+import { AddPastRunDialog } from "./AddPastRunDialog.tsx";
 import { RunEarned } from "./RunEarned.tsx";
 import { RunCompare } from "./RunCompare.tsx";
 import { RunNotes } from "./RunNotes.tsx";
@@ -49,7 +50,11 @@ export function RunsTab({ d, addNote = false, onNoteOpened }: { d: DrawerData; a
   const tracked = runs.filter((r) => r.playthroughId !== null);
   const usual = (runs.find((r) => r.status === "playing") ?? tracked[tracked.length - 1])?.key;
   const shownPace = paceKey === null || runs.some((r) => r.key === paceKey) ? paceKey : usual;
-  const earned = useMemo(() => achievementsByRun(runs, d.detail.achievements, d.today), [runs, d.detail.achievements, d.today]);
+  // Unlocks on days played before the start (a Steam repair leaves the start alone) are still the run's.
+  const earned = useMemo(() => {
+    const spans = runs.map((r) => ({ ...r, startedOn: runFrom(r.startedOn, d.detail.playthroughs.find((p) => p.id === r.playthroughId)?.sessions ?? []) }));
+    return achievementsByRun(spans, d.detail.achievements, d.today);
+  }, [runs, d.detail.playthroughs, d.detail.achievements, d.today]);
   const [comparing, setComparing] = useState(false);
   // The split or merge dialog, and the "More" button it was opened from.
   const [change, setChange] = useState<{ kind: "split" | "merge"; run: Run; opener: HTMLElement | null } | null>(null);
@@ -61,16 +66,31 @@ export function RunsTab({ d, addNote = false, onNoteOpened }: { d: DrawerData; a
     (opener?.isConnected ? opener : list.current)?.focus();
   };
   const current = runs.find((r) => r.status === "playing" && r.playthroughId !== null)?.key;
-  if (!runs.length) return <EmptyState title="No runs yet">When you start playing {d.game.title}, each run is listed here with its hours, how it ended and your review.</EmptyState>;
+  const [adding, setAdding] = useState(false);
+  const addPast = (
+    <button type="button" className="btn sm" onClick={() => setAdding(true)}>
+      <Icon icon={Plus} /> Add a past run
+    </button>
+  );
+  const addDialog = adding ? <AddPastRunDialog d={d} onClose={() => setAdding(false)} /> : null;
+  if (!runs.length)
+    return (
+      <>
+        <EmptyState title="No runs yet" action={addPast}>When you start playing {d.game.title}, each run is listed here with its hours, how it ended and your review.</EmptyState>
+        {addDialog}
+      </>
+    );
   return (
     <div className="rn-list" ref={list} tabIndex={-1}>
-      {runs.length > 1 ? (
-        <div className="rn-top">
+      <div className="rn-top">
+        {runs.length > 1 ? (
           <button type="button" className="btn sm" aria-expanded={comparing} onClick={() => setComparing(!comparing)}>
             <Icon icon={ArrowLeftRight} /> {comparing ? "Hide comparison" : "Compare runs"}
           </button>
-        </div>
-      ) : null}
+        ) : null}
+        {addPast}
+      </div>
+      {addDialog}
       {comparing && runs.length > 1 ? <RunCompare d={d} runs={runs} earned={earned.byRun} /> : null}
       {runs.map((r) => {
         const pt = d.detail.playthroughs.find((p) => p.id === r.playthroughId) ?? null;
@@ -135,7 +155,8 @@ function RunCard({ run, game, pt, today, achievements, earned, events, firstRun,
   // With progress off a run is never held against its length: no ring and no pace-to-finish chart.
   const frac = progress && target && target > 0 && run.runMin != null ? run.runMin / target : null;
   const spanEnd = run.endedOn ?? today;
-  const days = run.startedOn ? Math.max(1, daysBetween(run.startedOn, spanEnd) + 1) : null;
+  const spanFrom = runFrom(run.startedOn, pt?.sessions ?? []);
+  const days = spanFrom ? Math.max(1, daysBetween(spanFrom, spanEnd) + 1) : null;
   const { run: act, busy } = useRunAction();
   const [renaming, setRenaming] = useState(false);
   const [name, setName] = useState(run.name ?? "");

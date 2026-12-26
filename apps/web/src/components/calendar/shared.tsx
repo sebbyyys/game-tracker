@@ -1,15 +1,19 @@
 import { formatDuration, playedWhen, seriesSlots, type PlayDay, type PlayDayGame } from "@gt/core";
 import { useState } from "react";
-import { Plus } from "lucide-react";
-import { usePlaying } from "../../lib/queries.ts";
+import { Plus, Search } from "lucide-react";
+import { useGame, usePlaying } from "../../lib/queries.ts";
 import { dayLong, shortDur, todayLocal } from "../../lib/calendar.ts";
 import { STATUS_HUE, STATUS_LABEL } from "../../lib/nav.ts";
 import { useGameDrawer } from "../../router.tsx";
+import { GamePicker } from "../achievements/GamePicker.tsx";
 import { LogTimeDialog } from "../actions/LogTimeDialog.tsx";
+import { StartAndLogDialog } from "../actions/StartAndLogDialog.tsx";
+import { Dialog } from "../Dialog.tsx";
 import { GameArt } from "../GameArt.tsx";
 import { Menu } from "../Menu.tsx";
 import { PlatformLabel } from "../platforms/PlatformIcon.tsx";
-import { Button, Pill } from "../ui.tsx";
+import { Button, Icon, Pill } from "../ui.tsx";
+import "../../styles/achievements.css"; // the game picker's list
 
 /** The slim art fields the calendar carries per game. */
 export const artOf = (g: Pick<PlayDayGame, "gameId" | "title" | "artVersion" | "artKinds" | "artPrefs">) => ({ id: g.gameId, title: g.title, artVersion: g.artVersion, artKinds: g.artKinds as ("header" | "hero")[], artPrefs: g.artPrefs });
@@ -26,12 +30,30 @@ export function dayLabel(date: string, day: PlayDay | undefined): string {
   return `${dayLong(date)}: ${formatDuration(day.minutes)}, ${day.games.map((g) => g.title).join(", ")}`;
 }
 
-/** Log time on a chosen day. With `playthroughId` it opens the dialog straight away; without, it asks which game first. */
+/** "Another game…": pick any game. One being played gets the time on its run; any other is started and logged. */
+function LogOtherGame({ date, onClose }: { date: string; onClose: () => void }) {
+  const [id, setId] = useState<number | null>(null);
+  const detail = useGame(id).data;
+  if (id !== null && detail) {
+    const run = detail.game.status === "playing" ? detail.playthroughs.find((p) => p.active) : undefined;
+    return run ? <LogTimeDialog playthroughId={run.id} title={detail.game.title} day={date} onClose={onClose} /> : <StartAndLogDialog game={detail.game} day={date} onClose={onClose} />;
+  }
+  return (
+    <Dialog open onClose={onClose} title="Log time" sub={dayLong(date)} width={420} footer={<button type="button" className="btn" onClick={onClose}>Cancel</button>}>
+      <div className="cal-pick">
+        <GamePicker value={id} onChange={setId} autoFocus />
+      </div>
+    </Dialog>
+  );
+}
+
+/** Log time on a chosen day. It asks which game first: one in progress, or any other. */
 export function LogTimeButton({ date, extra = [], variant, label = "Log time" }: { date: string; extra?: { playthroughId: number; title: string }[]; variant?: "primary" | "secondary"; label?: string }) {
   const playing = usePlaying();
   const [open, setOpen] = useState(false);
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
   const [pick, setPick] = useState<{ playthroughId: number; title: string } | null>(null);
+  const [other, setOther] = useState(false);
   const options = new Map<number, string>();
   for (const e of extra) options.set(e.playthroughId, e.title);
   for (const r of playing.data?.rows ?? []) if (!options.has(r.playthrough.id)) options.set(r.playthrough.id, r.game.title);
@@ -42,17 +64,17 @@ export function LogTimeButton({ date, extra = [], variant, label = "Log time" }:
         {label}
       </Button>
       <Menu anchor={anchor} open={open} onClose={() => setOpen(false)} label="Which game did you play?">
-        {options.size === 0 ? (
-          <p className="cal-menu-empty">Nothing is in progress. Start a game first, then log time on it.</p>
-        ) : (
-          [...options].map(([playthroughId, title]) => (
-            <button key={playthroughId} type="button" className="opt" role="menuitem" onClick={() => { setOpen(false); setPick({ playthroughId, title }); }}>
-              {title}
-            </button>
-          ))
-        )}
+        {[...options].map(([playthroughId, title]) => (
+          <button key={playthroughId} type="button" className="opt" role="menuitem" onClick={() => { setOpen(false); setPick({ playthroughId, title }); }}>
+            {title}
+          </button>
+        ))}
+        <button type="button" className="opt" role="menuitem" onClick={() => { setOpen(false); setOther(true); }}>
+          <Icon icon={Search} /> Another game…
+        </button>
       </Menu>
       {pick ? <LogTimeDialog playthroughId={pick.playthroughId} title={pick.title} day={date} onClose={() => setPick(null)} /> : null}
+      {other ? <LogOtherGame date={date} onClose={() => { setOther(false); anchor?.focus(); }} /> : null}
     </>
   );
 }

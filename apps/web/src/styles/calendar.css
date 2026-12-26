@@ -173,7 +173,8 @@ html[data-style="midnight"] .cal-big { font-stretch: normal; letter-spacing: -.0
   .cal-game-time { grid-column: 3; flex-direction: column; align-items: flex-end; }
   .cal-game-art { align-self: start; }
 }
-.cal-menu-empty { margin: 0; padding: var(--s-3); max-width: 240px; color: var(--text2); font-size: var(--fs-ui); }
+/* Room for the game picker's list, which hangs below its field. */
+.cal-pick { min-height: 340px; }
 
 /* ── Phone ── */
 @media (max-width: 640px) {

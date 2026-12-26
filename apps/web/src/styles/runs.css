@@ -89,7 +89,7 @@
 .rn-miles dd { margin: 0; overflow-wrap: anywhere; }
 .rn-miles dd span { color: var(--text2); white-space: nowrap; margin-left: var(--s-2); }
 /* Compare two runs. Differences stay in neutral ink: more or less is not better or worse. */
-.rn-top { display: flex; justify-content: flex-end; }
+.rn-top { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--s-2); }
 .rn-cmp { border: 1px solid var(--line); border-radius: var(--r-panel); padding: var(--s-3) var(--s-4); display: flex; flex-direction: column; gap: var(--s-3); }
 .rn-cmp p { margin: 0; }
 .rn-cmp-pick { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); }

@@ -63,6 +63,7 @@ export function buildGameMenu(g: GameInfo, o: { pinned: number | null; timer?: n
   const out: MenuItem[] = [item("open", "Open details", { icon: "open", shortcut: "Enter" }), item("edit", "Edit…", { icon: "edit" }), sep];
   if (g.status === "playing") out.push(item("logtime", "Log time…", { icon: "clock" }), item("note", "Add note…", { icon: "note" }), item("complete", "Mark complete", { icon: "completed" }), item("story", o.story ?? "Story finished…", { icon: "story" }), item("shelve", "Shelve run", { icon: "pause" }), item("drop", "Drop run", { icon: "drop" }));
   else out.push(item("start", g.status === "completed" ? "Play again" : "Start playing", { icon: g.status === "completed" ? "again" : "start" }));
+  if (g.status === "backlog" && g.owned) out.push(item("logtime", "Log time…", { icon: "clock" }));
   if (g.status === "completed" && o.continue100) out.push(item("continue100", "Continue for 100%", { icon: "hundred" }));
   if (g.status !== "completed" && !isWishlist(g)) {
     if (o.timer === g.id) out.push(item("timer:stop", "Stop timer", { icon: "timer" }));

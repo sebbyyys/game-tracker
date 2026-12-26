@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { Dialog } from "../Dialog.tsx";
 import { Icon } from "../ui.tsx";
 import { LogTimeDialog } from "../actions/LogTimeDialog.tsx";
+import { StartAndLogDialog } from "../actions/StartAndLogDialog.tsx";
 import { AddToListDialog } from "../lists/AddToList.tsx";
 import { MarkCompleteDialog } from "../actions/MarkCompleteDialog.tsx";
 import { StoryDialog } from "../actions/StoryDialog.tsx";
@@ -77,6 +78,7 @@ export function ContextMenuHost() {
   const editGame = useEditGame();
   const [menu, setMenu] = useState<OpenMenu | null>(null);
   const [starting, setStarting] = useState<Game | null>(null);
+  const [startLogging, setStartLogging] = useState<Game | null>(null);
   const [logging, setLogging] = useState<{ ptId: number; title: string } | null>(null);
   const [completing, setCompleting] = useState<{ game: Game; playthrough: Playthrough | null } | null>(null);
   const [storying, setStorying] = useState<{ game: Game; playthrough: Playthrough } | null>(null);
@@ -267,6 +269,7 @@ export function ContextMenuHost() {
           case "timer:start": return void timerActions.start(g.id, g.title);
           case "timer:stop": return void timerActions.stop();
           case "logtime":
+            if (g.status === "backlog") return setStartLogging(g);
             if (!src.playthrough) return toast("Couldn't find the current playthrough. Open the game and try again.", { tone: "error" });
             return setLogging({ ptId: src.playthrough.id, title: g.title });
           case "complete":
@@ -346,6 +349,7 @@ export function ContextMenuHost() {
       {listing ? <AddToListDialog games={listing} onClose={() => setListing(null)} /> : null}
       {pricing ? <PriceDialog game={pricing} onClose={() => setPricing(null)} /> : null}
       {starting ? <StartPlayingDialog game={starting} onClose={() => setStarting(null)} /> : null}
+      {startLogging ? <StartAndLogDialog game={startLogging} onClose={() => setStartLogging(null)} /> : null}
       {completing ? <MarkCompleteDialog game={completing.game} playthrough={completing.playthrough} today={new Date().toLocaleDateString("sv")} onClose={() => setCompleting(null)} /> : null}
       {storying ? <StoryDialog game={storying.game} playthrough={storying.playthrough} today={new Date().toLocaleDateString("sv")} onClose={() => setStorying(null)} /> : null}
       <Dialog

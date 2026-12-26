@@ -10,7 +10,10 @@ import {
   formatDuration,
   isFirstRun,
   lifetimeMin,
+  liftedRun,
+  outsideRunText,
   RUN_RESULTS,
+  runDays,
   runTime,
   TARGETS,
   type Completion,
@@ -318,6 +321,47 @@ export interface SessionResult {
   playthrough: Playthrough;
 }
 
+/** The completion a finished run stands in: its latest one. */
+async function completionOfRun(tx: Tx, playthroughId: number): Promise<CompletionRow | undefined> {
+  const [c] = await tx.select().from(completions).where(eq(completions.playthroughId, playthroughId)).orderBy(desc(completions.completedOn), desc(completions.id)).limit(1).for("update");
+  return c;
+}
+
+/** Time logged on a run that is over has to be on a day of that run. */
+async function checkDayInRun(tx: Tx, pt: PlaythroughRow, done: CompletionRow | undefined, day: string, today: string) {
+  if (pt.active) return;
+  const sessions = await tx.select({ playedOn: playSessions.playedOn }).from(playSessions).where(eq(playSessions.playthroughId, pt.id));
+  const { from, to } = runDays({ ...pt, sessions }, done ? [done] : [], today);
+  if ((from && day < from) || day > to) throw new ValidationError(outsideRunText(from, to));
+}
+
+/**
+ * A finished run's clock changed (`playedMin`, and `steamMin` when Steam's total moved too): its completion's hours
+ * follow when they are still the ones the app filled in, which is the run as it is shown (Steam's total may lift it) or
+ * the logged time. Hours you typed yourself stay, and they never drop below the story time.
+ */
+export async function followRunHours(
+  tx: Tx,
+  o: { game: GameRow; pt: PlaythroughRow; done: CompletionRow; playedMin: number; steamMin?: number; clockStartMin?: number },
+  undo: UndoOp[],
+) {
+  const runs = await tx.select({ id: playthroughs.id, gameId: playthroughs.gameId }).from(playthroughs).where(eq(playthroughs.gameId, o.game.id));
+  const all = await tx.select({ gameId: completions.gameId, playthroughId: completions.playthroughId }).from(completions).where(eq(completions.gameId, o.game.id));
+  const first = isFirstRun(o.pt, runs, all);
+  const run = (playedMin: number, clockStartMin: number, steam: number | null) => runTime({ playedMin, clockStartMin }, steam, first).runMin;
+  const logged = (playedMin: number, clockStartMin: number) => Math.max(0, playedMin - clockStartMin);
+  const clock = o.clockStartMin ?? o.pt.clockStartMin;
+  const hours =
+    o.done.playedMin === run(o.pt.playedMin, o.pt.clockStartMin, o.game.steamPlaytimeMin)
+      ? run(o.playedMin, clock, o.steamMin ?? o.game.steamPlaytimeMin)
+      : o.done.playedMin === logged(o.pt.playedMin, o.pt.clockStartMin)
+        ? logged(o.playedMin, clock)
+        : null;
+  if (hours === null || hours === o.done.playedMin || hours < (o.done.storyMin ?? 0)) return;
+  undo.push(restoreOp("completions", o.done, { playedMin: hours, updatedAt: null }));
+  await tx.update(completions).set({ playedMin: hours }).where(eq(completions.id, o.done.id));
+}
+
 export async function addSession(
   db: Db,
   playthroughId: number,
@@ -330,10 +374,13 @@ export async function addSession(
   const note = v.optText(input.note, "Note");
   return db.transaction(async (tx) => {
     const { pt, game } = await requirePlaythrough(tx, playthroughId);
+    const done = pt.active ? undefined : await completionOfRun(tx, pt.id);
+    await checkDayInRun(tx, pt, done, playedOn, input.today);
     const [s] = await tx.insert(playSessions).values({ playthroughId, playedOn, minutes, note }).returning();
     const undo: UndoOp[] = [{ op: "delete", table: "playSessions", id: s!.id }];
     const lastPlayedOn = pt.lastPlayedOn && pt.lastPlayedOn > playedOn ? pt.lastPlayedOn : playedOn;
     const updated = await setPlaythrough(tx, pt, { playedMin: pt.playedMin + minutes, lastPlayedOn }, undo);
+    if (done) await followRunHours(tx, { game, pt, done, playedMin: updated.playedMin }, undo);
     const activityId = await record(tx, {
       action: "session.add",
       summary: `Added ${formatDuration(minutes)} to ${game.title}`,
@@ -365,6 +412,8 @@ export async function deleteSession(db: Db, sessionId: number, source: ActivityS
       { playedMin: Math.max(0, pt.playedMin - s.minutes), lastPlayedOn },
       undo,
     );
+    const done = pt.active ? undefined : await completionOfRun(tx, pt.id);
+    if (done) await followRunHours(tx, { game, pt, done, playedMin: updated.playedMin }, undo);
     const activityId = await record(tx, {
       action: "session.delete",
       summary: `Removed a ${formatDuration(s.minutes)} session from ${game.title}`,
@@ -394,6 +443,8 @@ export async function updateSession(
     if (s.source !== "manual") throw new ConflictError(`${s.source === "steam" ? "Steam" : "Tracked"} time can't be edited. Log your own time on top of it instead.`);
     const { pt, game } = await requirePlaythrough(tx, s.playthroughId);
     const next = { minutes: minutes ?? s.minutes, playedOn: playedOn ?? s.playedOn, note: note === undefined ? s.note : note };
+    const done = pt.active ? undefined : await completionOfRun(tx, pt.id);
+    if (next.playedOn !== s.playedOn) await checkDayInRun(tx, pt, done, next.playedOn, today);
     // A time of day belongs to the day and length it was recorded with (typed time has none, but a restored file might).
     const moved = next.minutes !== s.minutes || next.playedOn !== s.playedOn;
     const changes = moved && s.hours ? { ...next, hours: null } : next;
@@ -403,6 +454,7 @@ export async function updateSession(
     let lastPlayedOn = pt.lastPlayedOn === s.playedOn && latest ? latest.playedOn : pt.lastPlayedOn;
     if (!lastPlayedOn || lastPlayedOn < next.playedOn) lastPlayedOn = next.playedOn;
     const updated = await setPlaythrough(tx, pt, { playedMin: Math.max(0, pt.playedMin - s.minutes + next.minutes), lastPlayedOn }, undo);
+    if (done) await followRunHours(tx, { game, pt, done, playedMin: updated.playedMin }, undo);
     const [row] = await tx.select().from(playSessions).where(eq(playSessions.id, s.id));
     const activityId = await record(tx, { action: "session.update", summary: `Changed a logged session of ${game.title} to ${formatDuration(next.minutes)}`, undo, source });
     return { result: { session: toPlaySession(row!), playthrough: toPlaythrough(updated) }, activityId };
@@ -688,6 +740,101 @@ export async function markCompleteIn(tx: Tx, gameId: number, input: MarkComplete
   }
   const game = await setGame(tx, row, { status: "completed" }, undo);
   return { game: toGame(game), completion: toCompletion(c!), playthrough: pt ? toPlaythrough(pt) : null };
+}
+
+export interface PastRunInput {
+  ended: "completed" | RunResult;
+  startedOn?: string | null;
+  endedOn: string;
+  playedMin?: number | null;
+  /** Finished runs only. */
+  score?: number | null;
+  hundredPercent?: boolean | null;
+  name?: string | null;
+  /** Steam's lifetime total already holds this run: take its hours off the run that total lifts. */
+  inSteamTotal?: boolean;
+  today: string;
+}
+
+/**
+ * A run from before, added by hand: a closed playthrough, with its completion when it was finished. The game's status and
+ * the run being played stay as they are. No other run may show different hours unless `inSteamTotal` says so.
+ */
+export async function addPastRun(db: Db, gameId: number, input: PastRunInput, source: ActivitySource): Promise<Mutation<{ game: Game; playthrough: Playthrough; completion: Completion | null }>> {
+  const ended = v.oneOf(["completed", ...RUN_RESULTS])(input.ended, "How it ended") as PastRunInput["ended"];
+  const endedOn = v.date(input.endedOn, "Ended on") as string;
+  if (endedOn > input.today) throw new ValidationError("A past run can't end in the future.");
+  const startedOn = input.startedOn == null ? null : (v.date(input.startedOn, "Started on") as string);
+  if (startedOn && startedOn > endedOn) throw new ValidationError("The start date can't be after the end date.");
+  const minutes = input.playedMin == null ? null : (v.minutes(input.playedMin, "Hours") as number);
+  const finished = ended === "completed";
+  if (!finished && (input.score != null || input.hundredPercent)) throw new ValidationError("Only a finished run has a score or 100%.");
+  const name = v.optText(input.name, "Run name");
+  const values = finished ? completionValues({ today: input.today, startedOn, completedOn: endedOn, playedMin: minutes, score: input.score, hundredPercent: input.hundredPercent }) : null;
+  return db.transaction(async (tx) => {
+    const undo: UndoOp[] = [];
+    const row = await requireGameRow(tx, gameId, true);
+    const ptRows = await tx.select().from(playthroughs).where(eq(playthroughs.gameId, gameId)).for("update");
+    const compRows = await tx.select().from(completions).where(eq(completions.gameId, gameId)).orderBy(desc(completions.completedOn), desc(completions.id)).for("update");
+    const pts = ptRows.map(toPlaythrough);
+    const comps = compRows.map(toCompletion);
+    const game = toGame(row);
+    // What each run shows of Steam's total now: the run being played, and a finished one with no hours of its own.
+    const lifted = pts.flatMap((pt) => {
+      const time = runTime(pt, game.steamPlaytimeMin, isFirstRun(pt, pts, comps));
+      const done = comps.find((c) => c.playthroughId === pt.id);
+      return time.source === "steam" && (pt.active || (done && done.playedMin === null)) ? [{ id: pt.id, totalMin: time.totalMin }] : [];
+    });
+    const target = input.inSteamTotal ? liftedRun(game, pts, comps) : undefined;
+    // Only what nobody logged comes off: the time on the run itself stays.
+    const take = target ? Math.min(minutes ?? 0, (game.steamPlaytimeMin ?? 0) - target.playedMin) : 0;
+    if (target && take > 0) {
+      const before = ptRows.find((r) => r.id === target.id)!;
+      const after = { playedMin: before.playedMin + take, clockStartMin: before.clockStartMin + take };
+      const done = compRows.find((c) => c.playthroughId === before.id);
+      if (done) await followRunHours(tx, { game: row, pt: before, done, ...after }, undo);
+      await setPlaythrough(tx, before, after, undo);
+    }
+
+    const [pt] = await tx
+      .insert(playthroughs)
+      .values({
+        gameId,
+        active: false,
+        target: input.hundredPercent ? "100%" : "Main",
+        startedOn,
+        clockStartMin: 0,
+        playedMin: minutes ?? 0,
+        lastPlayedOn: endedOn,
+        result: ended === "completed" ? null : ended,
+        endedOn: finished ? null : endedOn,
+        name,
+      })
+      .returning();
+    undo.push({ op: "delete", table: "playthroughs", id: pt!.id });
+    let completion: Completion | null = null;
+    if (values) {
+      const [c] = await tx.insert(completions).values({ ...values, completedOn: endedOn, gameId, playthroughId: pt!.id }).returning();
+      undo.push({ op: "delete", table: "completions", id: c!.id });
+      completion = toCompletion(c!);
+    }
+
+    // A second completion stops Steam's total lifting an earlier run: keep its hours as they were on screen.
+    const nowPts = (await tx.select().from(playthroughs).where(eq(playthroughs.gameId, gameId))).map(toPlaythrough);
+    const nowComps = completion ? [...comps, completion] : comps;
+    for (const was of lifted) {
+      const now = nowPts.find((p) => p.id === was.id)!;
+      if (now.clockStartMin === 0 && !isFirstRun(now, nowPts, nowComps)) {
+        const [old] = await tx.select().from(playthroughs).where(eq(playthroughs.id, was.id));
+        await setPlaythrough(tx, old!, { playedMin: Math.max(old!.playedMin, was.totalMin) }, undo);
+      }
+    }
+
+    const updated = await setGame(tx, row, { playedBefore: true }, undo);
+    const word = new Date(`${endedOn}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+    const activityId = await record(tx, { action: "playthrough.add", summary: `Added a past run of ${row.title}, ${finished ? "finished" : ended} on ${word}`, undo, source });
+    return { result: { game: toGame(updated), playthrough: toPlaythrough(pt!), completion }, activityId };
+  });
 }
 
 export interface EndRunInput {

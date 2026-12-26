@@ -261,6 +261,10 @@ export const CompleteResultModel = z
   .object({ game: GameModel, completion: CompletionModel, playthrough: PlaythroughModel.nullable() })
   .openapi("CompleteResult");
 
+export const PastRunResultModel = z
+  .object({ game: GameModel, playthrough: PlaythroughModel, completion: CompletionModel.nullable() })
+  .openapi("PastRunResult");
+
 export const SessionResultModel = z
   .object({ session: PlaySessionModel, playthrough: PlaythroughModel })
   .openapi("SessionResult");

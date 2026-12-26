@@ -28,6 +28,7 @@ import { record, restoreOp, type UndoOp } from "../activity.ts";
 import { inBrackets, wishlistedSince } from "../services/edit-words.ts";
 import { firstPlayed } from "../import/steam-licences.ts";
 import { gotFromWishlist } from "../services/games.ts";
+import { followRunHours } from "../services/lifecycle.ts";
 import type { Db, Tx } from "../db/client.ts";
 import { activity, completions, games, playSessions, playthroughs, suggestions } from "../db/schema.ts";
 import type { OwnedGame } from "../import/steam.ts";
@@ -259,19 +260,12 @@ async function addToFinishedRun(
   if (done.playthroughId === null) return false;
   const [pt] = await tx.select().from(playthroughs).where(eq(playthroughs.id, done.playthroughId)).for("update");
   if (!pt) return false;
-  const runs = await tx.select({ id: playthroughs.id, gameId: playthroughs.gameId }).from(playthroughs).where(eq(playthroughs.gameId, game.id));
-  const all = await tx.select({ gameId: completions.gameId, playthroughId: completions.playthroughId }).from(completions).where(eq(completions.gameId, game.id));
-  const first = isFirstRun(pt, runs, all);
   const latest = parts[parts.length - 1]!.date;
   const after = { playedMin: pt.playedMin + delta, lastPlayedOn: pt.lastPlayedOn && pt.lastPlayedOn > latest ? pt.lastPlayedOn : latest };
   await addSteamDays(tx, pt.id, parts, [], { source: "steam", label: "Steam" });
   await tx.update(playthroughs).set(after).where(eq(playthroughs.id, pt.id));
-  // The hours were filled in one of two ways: the run as the app shows it (Steam's total may lift it), or the logged time.
-  const run = (playedMin: number, steam: number | null) => runTime({ playedMin, clockStartMin: pt.clockStartMin }, steam, first).runMin;
-  const logged = (playedMin: number) => Math.max(0, playedMin - pt.clockStartMin);
-  const hours =
-    done.playedMin === run(pt.playedMin, game.steamPlaytimeMin) ? run(after.playedMin, totalMin) : done.playedMin === logged(pt.playedMin) ? logged(after.playedMin) : null;
-  if (hours !== null) await tx.update(completions).set({ playedMin: hours }).where(eq(completions.id, done.id));
+  // No undo: this time stays when the completion is taken back.
+  await followRunHours(tx, { game, pt, done, playedMin: after.playedMin, steamMin: totalMin }, []);
   return true;
 }
 
