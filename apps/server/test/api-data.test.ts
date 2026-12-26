@@ -65,6 +65,7 @@ describe("backup and restore", () => {
       runNotes: backup.runNotes.length,
       lists: backup.lists.length,
       listItems: backup.listItems.length,
+      pictures: { restored: 0, skipped: 0 },
     });
     expect(counts).toMatchObject({ games: 1, achievements: 1, lookupItems: 1 });
     expect((await body(await b.api("/api/settings"))).yearlyGoal).toBe(33);

@@ -6,9 +6,6 @@ Ideas parked for later. Sizes: S (under an hour), M (a few hours), L (a day or m
 - Wrapped per run: replays this year, longest run, most-shelved game (M)
 - Wrapped against your own past years (M)
 
-## Wishlist
-- Calendar feed (ICS): wishlist launch days in your own calendar app, behind a private link (M)
-
 ## Phone
 - Timer focus mode: one big clock with stop and note (M)
 

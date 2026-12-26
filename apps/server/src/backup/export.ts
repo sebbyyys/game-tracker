@@ -1,16 +1,18 @@
 /**
- * "Export everything": one ZIP with a CSV file per section, the full JSON backup and a short README.
+ * "Export everything": one ZIP with a CSV file per section, the full JSON backup, your own pictures and a short README.
  * It all comes from one exportBackup() snapshot, so the CSV files and the backup can't disagree (and soft-deleted games
  * are left out of both). Accounts are left out of the copy inside the ZIP: a restore never reads them. Sign-ins, keys,
  * tokens and notification addresses aren't part of a backup at all.
  */
-import { buildRuns, completionNames, formatDuration, hourRanges, hourTotal, isWishlist, SOURCE_LABEL, todayIn, type Completion, type Game, type HourMinutes, type PlaySource, type Playthrough, type Run } from "@gt/core";
+import { buildRuns, completionNames, formatDuration, hourRanges, hourTotal, isWishlist, MAX_RESTORE_BYTES, SOURCE_LABEL, todayIn, type Completion, type Game, type HourMinutes, type PlaySource, type Playthrough, type Run } from "@gt/core";
 import type { PgTable } from "drizzle-orm/pg-core";
 import { toCsv } from "../activity.ts";
 import type { Db } from "../db/client.ts";
 import type * as schema from "../db/schema.ts";
+import { ValidationError } from "../services/errors.ts";
 import { exportBackup, type BackupFile } from "./json.ts";
-import { zipStored, type ZipEntry } from "./zip.ts";
+import { exportPictures, type ExportPictures } from "./pictures.ts";
+import { MAX_ZIP_BYTES, MAX_ZIP_ENTRIES, zipLength, zipStream, type ZipEntry } from "./zip.ts";
 
 /** A table row as it appears in a backup: timestamps are ISO strings. */
 type AsJson<V> = V extends Date ? string : V;
@@ -54,7 +56,7 @@ function grouped<T>(rows: T[], key: (row: T) => number): Map<number, T[]> {
 }
 
 /** The CSV files, from the rows of a backup. */
-function csvFiles(backup: BackupFile, timeZone: string): ZipEntry[] {
+function csvFiles(backup: BackupFile, timeZone: string): { name: string; content: string }[] {
   const games = backup.games as unknown as Row<typeof schema.games>[];
   const playthroughs = backup.playthroughs as unknown as Row<typeof schema.playthroughs>[];
   const sessions = backup.playSessions as unknown as Row<typeof schema.playSessions>[];
@@ -261,7 +263,7 @@ function timeOfDayText(hours: HourMinutes | null | undefined, minutes: number): 
   return known < minutes ? `${hourRanges(hours!)} (${known} of ${minutes} min)` : hourRanges(hours!);
 }
 
-const readme = (today: string, backupName: string) =>
+const readme = (today: string, backupName: string, pictures: ExportPictures, tooLarge: boolean) =>
   [
     `Game Tracker export, ${today}`,
     "",
@@ -277,23 +279,44 @@ const readme = (today: string, backupName: string) =>
     "wishlist.csv       Wishlist games and their prices.",
     "run-notes.csv      Journal notes and area history for your runs.",
     "lists.csv          Your own lists, one row for each game on a list.",
+    ...(pictures.count > 0 ? [`pictures/          Your own covers, banners, list covers and platform icons (${pictures.count}).`] : []),
     "",
     backupName,
     "  The full backup. It also holds your settings, lookup list and price history.",
-    "  To restore it: Settings, Backup and import, Restore from file. Restoring replaces everything.",
+    ...(tooLarge
+      ? [
+          "  This ZIP is larger than 300 MB, so Restore can't take it as it is. Unzip it, copy pictures/games into",
+          "  data/art/custom and pictures/lists into data/art/lists on the server, then restore this .json.",
+          "  Upload your platform icons again in Settings.",
+        ]
+      : ["  To restore: Settings, Backup and import, Restore from file, and choose this ZIP as it is. Restoring replaces everything."]),
     "",
+    ...(pictures.missing > 0 ? [`Pictures whose files are missing on the server, so they aren't inside: ${pictures.missing}.`] : []),
     "Not included: accounts and passwords, sign-ins, API keys, tokens and notification addresses.",
-    "Pictures are not included either. Deleted games are left out.",
+    "Profile pictures and art fetched from the web aren't included either. Deleted games are left out.",
     "",
   ].join("\r\n");
 
-/** The ZIP file. `today` names the backup inside, `timeZone` turns timestamps into dates. */
-export async function exportZip(db: Db, { today, timeZone }: { today: string; timeZone: string }): Promise<Uint8Array<ArrayBuffer>> {
+/**
+ * The ZIP file, as a stream. `today` names the backup inside, `timeZone` turns timestamps into dates, `dataDir` is where
+ * your own pictures are.
+ */
+export async function exportZip(db: Db, { today, timeZone, dataDir }: { today: string; timeZone: string; dataDir: string }): Promise<ReadableStream<Uint8Array>> {
   const backup = await exportBackup(db);
   const backupName = `game-tracker-backup-${today}.json`;
-  return zipStored([
-    { name: "README.txt", content: readme(today, backupName) },
-    ...csvFiles(backup, timeZone),
-    { name: backupName, content: JSON.stringify({ ...backup, users: [] }) },
-  ]);
+  const pictures = await exportPictures(db, backup, dataDir);
+  const encoder = new TextEncoder();
+  const text = (name: string, content: string): ZipEntry => ({ name, bytes: encoder.encode(content) });
+  const files = [
+    ...csvFiles(backup, timeZone).map((f) => text(f.name, f.content)),
+    text(backupName, JSON.stringify({ ...backup, users: [] })),
+    ...pictures.entries,
+  ];
+  const withReadme = (tooLarge: boolean) => [text("README.txt", readme(today, backupName, pictures, tooLarge)), ...files];
+  let entries = withReadme(false);
+  if (zipLength(entries) > MAX_RESTORE_BYTES) entries = withReadme(true);
+  if (entries.length > MAX_ZIP_ENTRIES || zipLength(entries) > MAX_ZIP_BYTES) {
+    throw new ValidationError("There are too many or too large pictures for one ZIP. Use Download backup, and copy the data/art folder from the server.");
+  }
+  return zipStream(entries);
 }

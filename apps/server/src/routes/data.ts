@@ -7,6 +7,8 @@ import { HTTPException } from "hono/http-exception";
 import { planSeedImport, type ImportPlan } from "@gt/core/server";
 import { exportZip } from "../backup/export.ts";
 import { exportBackup, restoreBackup } from "../backup/json.ts";
+import { restoreZip } from "../backup/pictures.ts";
+import { looksLikeZip, MAX_BACKUP_JSON_BYTES } from "../backup/unzip.ts";
 import { latestBackupFile, listBackupChecks, runBackupCheck } from "../backup/verify.ts";
 import { backupFileDate, BACKUP_FILE_RE, RESET_BACKUP_RE, resetBackupFileName, writeBackupAs } from "../backup/scheduler.ts";
 import { sourceOf, type AppEnv } from "../http/context.ts";
@@ -34,6 +36,9 @@ const RestoreCountsModel = z
     runNotes: z.number().int(),
     lists: z.number().int(),
     listItems: z.number().int(),
+    pictures: z
+      .object({ restored: z.number().int(), skipped: z.number().int() })
+      .openapi({ description: "Your own pictures from an export ZIP: written, and left out (missing, not a picture, or not writable). Both 0 for a .json backup." }),
   })
   .openapi("RestoreCounts");
 
@@ -191,6 +196,30 @@ async function uploadedFiles(c: Context, fields: string[]): Promise<SheetExportF
   return out;
 }
 
+/** The file in multipart field `file`. */
+async function namedUpload(c: Context): Promise<SheetExportFile> {
+  const [file] = await uploadedFiles(c, ["file"]);
+  if (!file) throw new ValidationError('Attach the file in a form field named "file".');
+  return file;
+}
+
+/** The JSON in an uploaded file, which may be gzipped. */
+function parseUpload(file: SheetExportFile): { json: unknown; label: string } {
+  let bytes = file.data;
+  if (bytes[0] === 0x1f && bytes[1] === 0x8b) {
+    try {
+      bytes = new Uint8Array(gunzipSync(bytes, { maxOutputLength: MAX_BACKUP_JSON_BYTES }));
+    } catch {
+      throw new ValidationError(`"${file.name}" looks gzipped but couldn't be unpacked, or it unpacks to more than 256 MB.`);
+    }
+  }
+  try {
+    return { json: JSON.parse(new TextDecoder().decode(bytes)), label: file.name };
+  } catch {
+    throw new ValidationError(`"${file.name}" isn't a valid JSON file.`);
+  }
+}
+
 /** JSON body, or the JSON (optionally gzipped) file in multipart field `file`. */
 async function jsonUpload(c: Context): Promise<{ json: unknown; label: string }> {
   if (!isMultipart(c)) {
@@ -199,21 +228,7 @@ async function jsonUpload(c: Context): Promise<{ json: unknown; label: string }>
     }
     return { json: await c.req.json(), label: "uploaded data" };
   }
-  const [file] = await uploadedFiles(c, ["file"]);
-  if (!file) throw new ValidationError('Attach the file in a form field named "file".');
-  let bytes = file.data;
-  if (bytes[0] === 0x1f && bytes[1] === 0x8b) {
-    try {
-      bytes = new Uint8Array(gunzipSync(bytes));
-    } catch {
-      throw new ValidationError(`"${file.name}" looks gzipped but couldn't be unpacked.`);
-    }
-  }
-  try {
-    return { json: JSON.parse(new TextDecoder().decode(bytes)), label: file.name };
-  } catch {
-    throw new ValidationError(`"${file.name}" isn't a valid JSON file.`);
-  }
+  return parseUpload(await namedUpload(c));
 }
 
 const planSummary = (plan: ImportPlan) => ({
@@ -264,14 +279,19 @@ export function registerDataRoutes(app: OpenAPIHono<AppEnv>) {
       summary: "Export everything",
       description:
         "A ZIP with one CSV file per section (games, runs, play sessions, completions, achievements, wishlist, run notes, lists), " +
-        "the full JSON backup (restore it with POST /api/restore) and a README, served as a download named `game-tracker-export-YYYY-MM-DD.zip`. " +
-        "Accounts, sign-ins, API keys, tokens and notification addresses are never included.",
-      responses: { 200: { description: "ZIP file (sent as a download)", content: { "application/zip": { schema: fileSchema } } }, 401: errorResponses[401] },
+        "the full JSON backup, your own pictures (covers, banners, list covers and platform icons, in `pictures/`) and a README, " +
+        "served as a download named `game-tracker-export-YYYY-MM-DD.zip`. Restore it as it is with POST /api/restore. " +
+        "Accounts, profile pictures, sign-ins, API keys, tokens, notification addresses and fetched art are never included.",
+      responses: {
+        200: { description: "ZIP file (sent as a download)", content: { "application/zip": { schema: fileSchema } } },
+        400: errorResponses[400],
+        401: errorResponses[401],
+      },
     }),
     async (c) => {
       const { db, env, today } = c.get("deps");
       const day = today();
-      return new Response(await exportZip(db, { today: day, timeZone: env.TZ }), {
+      return new Response(await exportZip(db, { today: day, timeZone: env.TZ, dataDir: env.DATA_DIR }), {
         status: 200,
         headers: { "content-type": "application/zip", "content-disposition": `attachment; filename="game-tracker-export-${day}.zip"` },
       });
@@ -286,14 +306,24 @@ export function registerDataRoutes(app: OpenAPIHono<AppEnv>) {
       summary: "Restore a backup (replaces all data)",
       description:
         "Replaces all games, lookup items, settings and the activity log with the backup's contents. Send the backup as the JSON body, " +
-        "or upload it as multipart field `file` (`.json`, or a daily `.json.gz` backup). Returns how many rows of each kind were restored. " +
+        "or upload it as multipart field `file` (`.json`, a daily `.json.gz` backup, or the ZIP from GET /api/export.zip). Returns how many rows of each kind were restored. " +
+        "A ZIP also brings back your own pictures, written after the data is restored; `pictures` counts those restored and those left out. " +
+        "Uploads here can be up to 300 MB. " +
         "Accounts are never touched: a backup lists them (username, display name) for reference only, without passwords, avatars or sessions. A restore can't be undone, so download a backup first.",
-      request: { body: JSON_OR_FILE("A backup from GET /api/backup or a daily backup file.") },
+      request: { body: JSON_OR_FILE("A backup from GET /api/backup, a daily backup file or an export ZIP.") },
       responses: { 200: json(mutation(RestoreCountsModel)), 400: errorResponses[400], 401: errorResponses[401] },
     }),
     async (c) => {
-      const { json: data } = await jsonUpload(c);
-      return c.json(await restoreBackup(c.get("deps").db, data, sourceOf(c.get("auth"))), 200);
+      const { db, env } = c.get("deps");
+      const source = sourceOf(c.get("auth"));
+      let data: unknown;
+      if (isMultipart(c)) {
+        const file = await namedUpload(c);
+        if (looksLikeZip(file.data)) return c.json(await restoreZip(db, env.DATA_DIR, file.data, file.name, source), 200);
+        data = parseUpload(file).json;
+      } else data = (await jsonUpload(c)).json;
+      const restored = await restoreBackup(db, data, source);
+      return c.json({ ...restored, result: { ...restored.result, pictures: { restored: 0, skipped: 0 } } }, 200);
     },
   );
 
