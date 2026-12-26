@@ -1,4 +1,4 @@
-import { AlertCircle, Check, MoreHorizontal, Pencil, StickyNote } from "lucide-react";
+import { AlertCircle, BookOpen, Check, MoreHorizontal, Pencil, StickyNote } from "lucide-react";
 import { useState } from "react";
 import { formatDuration, runLengthText } from "@gt/core";
 import { ago } from "../../lib/dates.ts";
@@ -6,6 +6,8 @@ import { actions, useRunAction } from "../../lib/actions.ts";
 import { useGameDrawer } from "../../router.tsx";
 import { useEditGame } from "../editor/store.ts";
 import { MarkCompleteDialog } from "../actions/MarkCompleteDialog.tsx";
+import { StoryDialog } from "../actions/StoryDialog.tsx";
+import { storyAction, storyText } from "../../lib/story.ts";
 import { Menu, MenuOpt } from "../Menu.tsx";
 import { GameArt, Icon, Skel } from "../ui.tsx";
 import { withSteamPlayed } from "./order.ts";
@@ -32,11 +34,13 @@ export function BandRow({ item: raw, today, enter = false }: { item: PlayingItem
   const [menuOpen, setMenuOpen] = useState(false);
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
   const [completing, setCompleting] = useState(false);
+  const [story, setStory] = useState(false);
   const editGame = useEditGame();
   const frac = r.progress ?? 0;
   const pct = Math.round(frac * 100);
   const note = quietNote(r, ongoing);
   const open = () => drawer.open(r.gameId);
+  const storyTime = storyText(item.playthrough.storyMin);
   return (
     <article className={`pr br${showProgress ? "" : " noleft"}${r.onHold ? " held" : ""}`} aria-label={r.title} data-game-id={r.gameId}>
       <button type="button" className="pr-art" tabIndex={-1} aria-hidden="true" onClick={open}>
@@ -59,7 +63,7 @@ export function BandRow({ item: raw, today, enter = false }: { item: PlayingItem
           </>
         ) : (
           <span className="pct played">
-            <b>{formatDuration(r.playedMin)}</b> played{!progress && r.lastPlayedOn ? `, last played ${ago(r.daysSincePlayed)}` : ""}
+            <b>{formatDuration(r.playedMin)}</b> played{storyTime ? `, ${storyTime.toLowerCase()}` : ""}{!progress && r.lastPlayedOn ? `, last played ${ago(r.daysSincePlayed)}` : ""}
           </span>
         )}
       </div>
@@ -76,6 +80,9 @@ export function BandRow({ item: raw, today, enter = false }: { item: PlayingItem
         <Menu anchor={anchor} open={menuOpen} onClose={() => setMenuOpen(false)} label={`Actions for ${r.title}`} align="end">
           <MenuOpt onSelect={() => { setMenuOpen(false); setCompleting(true); }}>
             <Icon icon={Check} /> Mark complete
+          </MenuOpt>
+          <MenuOpt onSelect={() => { setMenuOpen(false); setStory(true); }}>
+            <Icon icon={BookOpen} /> {storyAction(item.playthrough)}
           </MenuOpt>
           <MenuOpt onSelect={() => { setMenuOpen(false); editGame(r.gameId, "note"); }}>
             <Icon icon={StickyNote} /> Add note
@@ -95,6 +102,7 @@ export function BandRow({ item: raw, today, enter = false }: { item: PlayingItem
         </Menu>
       </div>
       {completing ? <MarkCompleteDialog game={item.game} playthrough={item.playthrough} playedMin={item.row.playedMin} today={today} onClose={() => setCompleting(false)} /> : null}
+      {story ? <StoryDialog game={item.game} playthrough={item.playthrough} today={today} onClose={() => setStory(false)} /> : null}
     </article>
   );
 }

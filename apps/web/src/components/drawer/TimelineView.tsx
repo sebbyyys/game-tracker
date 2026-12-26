@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { MapPin, StickyNote, Tag, type LucideIcon } from "lucide-react";
+import { BookOpen, MapPin, StickyNote, Tag, type LucideIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import {
   buildGameTimeline,
@@ -29,6 +29,7 @@ const PRICE_DAYS = 3650;
 
 const ICONS: Record<GameTimelineItem["kind"], LucideIcon> = {
   completed: CompletedIcon,
+  story: BookOpen,
   dropped: DropIcon,
   stopped: PauseIcon,
   shelved: PauseIcon,
@@ -62,6 +63,13 @@ function describe(item: GameTimelineItem, currency: string, wishlist: boolean): 
         <>
           <b>{item.mastered ? "Mastered" : "Completed"}</b>
           {item.score === null ? "" : `, scored ${item.score}/10`}
+        </>
+      );
+    case "story":
+      return (
+        <>
+          <b>Finished the story</b>
+          {item.minutes === null ? "" : ` at ${formatDuration(item.minutes)}`}
         </>
       );
     case "dropped":

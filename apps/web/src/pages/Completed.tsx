@@ -3,6 +3,7 @@ import { lazy, Suspense, useCallback, useMemo, useState, type ReactNode } from "
 import { formatDuration, formatNumber, formatRatio } from "@gt/core";
 import { MonthBars, type MonthBar } from "../components/charts/index.ts";
 import { ago, shortDate } from "../lib/dates.ts";
+import { storyText } from "../lib/story.ts";
 import { ScoreCell } from "../components/completed/ScoreCell.tsx";
 import { TagChips } from "../components/tags/TagChips.tsx";
 import { TagFilter } from "../components/tags/TagFilter.tsx";
@@ -101,6 +102,7 @@ export function CompletedPage() {
     () => ({
       started: anyRow(rows, (r) => r.row?.startedOn),
       played: anyRow(rows, (r) => r.row?.playedMin),
+      story: anyRow(rows, (r) => r.row?.storyMin),
       hltb: anyRow(rows, (r) => r.row?.hltbMainUsed),
       pace: anyRow(rows, (r) => r.row?.paceVsHltb),
       rec: anyRow(rows, (r) => r.row?.recommend),
@@ -156,7 +158,12 @@ export function CompletedPage() {
         ? [{ id: "days", header: "Days to finish", width: 104, align: "right", hideOnPhone: true, sort: (r: Item) => r.row?.daysToFinish ?? null, csv: (r: Item) => r.row?.daysToFinish ?? null, cell: (r: Item) => (r.row?.daysToFinish == null ? <span className="dash">—</span> : r.row.daysToFinish) } satisfies Column<Item>]
         : []),
       { id: "platform", header: "Platform", hideOnPhone: true, width: 130, sort: (r) => r.game.platform, csv: (r) => r.game.platform ?? "", filter: { value: (r) => r.game.platform ?? "None", label: platformFacet }, cell: (r) => (r.game.platform ? <PlatformLabel name={r.game.platform} /> : <span className="muted">—</span>) },
-      ...(has.played ? [{ id: "played", header: "Played", width: 76, align: "right", sort: (r: Item) => r.row?.playedMin, csv: (r: Item) => (r.row?.playedMin == null ? "" : formatDuration(r.row.playedMin)), cell: (r: Item) => (r.row?.playedMin == null ? <span className="dash">—</span> : formatDuration(r.row.playedMin)) } satisfies Column<Item>] : []),
+      ...(has.played || has.story ? [{ id: "played", header: "Played", width: has.story ? 96 : 76, align: "right", sort: (r: Item) => r.row?.playedMin, csv: (r: Item) => (r.row?.playedMin == null ? "" : formatDuration(r.row.playedMin)), cell: (r: Item) => (
+        <>
+          {r.row?.playedMin == null ? <span className="dash">—</span> : formatDuration(r.row.playedMin)}
+          {r.row?.storyMin != null ? <span className="story-line">{storyText(r.row.storyMin)}</span> : null}
+        </>
+      ) } satisfies Column<Item>] : []),
       ...(has.hltb ? [{ id: "hltb", header: "HLTB main", width: 92, align: "right", hideOnPhone: true, sort: (r: Item) => r.row?.hltbMainUsed, csv: (r: Item) => (r.row?.hltbMainUsed == null ? "" : formatDuration(r.row.hltbMainUsed)), cell: (r: Item) => (r.row?.hltbMainUsed == null ? <span className="dash">—</span> : formatDuration(r.row.hltbMainUsed)) } satisfies Column<Item>] : []),
       // Your time against How Long to Beat's is a progress figure: only with progress on.
       ...(progress && has.pace
@@ -288,6 +295,7 @@ export function CompletedPage() {
           {r.completion ? <ScoreCell completionId={r.completion.id} title={r.game.title} score={r.row?.score ?? null} stars={r.row?.stars ?? null} /> : null}
           {r.game.platform ? <PlatformLabel name={r.game.platform} /> : null}
           {r.row?.playedMin != null ? <span>{formatDuration(r.row.playedMin)}</span> : null}
+          {r.row?.storyMin != null ? <span>{storyText(r.row.storyMin)}</span> : null}
           {r.row?.hundredPercent ? <span className="badge100">100%</span> : null}
         </div>
       </>

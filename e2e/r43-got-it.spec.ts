@@ -69,7 +69,7 @@ test("Add game fills in today, and keeps what you change or clear", async ({ pag
   await sheet(page).getByLabel("Got it on").fill("");
   // A later finish date doesn't bring it back.
   await sheet(page).getByRole("button", { name: "Completed", exact: true }).click();
-  await sheet(page).getByLabel("Finished on").fill("2025-02-02");
+  await sheet(page).getByLabel("Finished on", { exact: true }).fill("2025-02-02");
   await expect(sheet(page).getByLabel("Got it on")).toHaveValue("");
   expect((await add(page, cleared)).addedOn).toBeNull();
 });
@@ -86,7 +86,7 @@ test("until you touch it, the date is never after the start or finish date, and 
   await expect(s.getByLabel("Got it on")).toHaveValue("2025-05-05");
   await s.getByRole("button", { name: "Completed", exact: true }).click();
   await expect(s.getByLabel("Got it on")).toHaveValue(today);
-  await s.getByLabel("Finished on").fill("2025-04-04");
+  await s.getByLabel("Finished on", { exact: true }).fill("2025-04-04");
   await expect(s.getByLabel("Got it on")).toHaveValue("2025-04-04");
   const g = await add(page, title);
   expect([g.status, g.addedOn]).toEqual(["completed", "2025-04-04"]);

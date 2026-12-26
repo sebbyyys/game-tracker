@@ -1,22 +1,24 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { BookmarkPlus, Check, ChevronRight, Copy, ExternalLink, Flag, FolderInput, Lock, Merge, Pencil, PinOff, Plus, RefreshCw, Star, StickyNote, Trash2, Unlock, X, type LucideIcon } from "lucide-react";
+import { BookmarkPlus, BookOpen, Check, ChevronRight, Copy, ExternalLink, Flag, FolderInput, Lock, Merge, Pencil, PinOff, Plus, RefreshCw, Star, StickyNote, Target, Trash2, Unlock, X, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Dialog } from "../Dialog.tsx";
 import { Icon } from "../ui.tsx";
 import { LogTimeDialog } from "../actions/LogTimeDialog.tsx";
 import { AddToListDialog } from "../lists/AddToList.tsx";
 import { MarkCompleteDialog } from "../actions/MarkCompleteDialog.tsx";
+import { StoryDialog } from "../actions/StoryDialog.tsx";
 import { MergeDialog } from "../merge/MergeDialog.tsx";
 import { StartPlayingDialog } from "../actions/StartPlayingDialog.tsx";
 import { openAchievementsView, useTargetActions } from "../achievements/targetActions.ts";
 import { openAddGame, useEditGame } from "../editor/store.ts";
-import { actions, useRunAction } from "../../lib/actions.ts";
+import { actions, continuedText, useRunAction } from "../../lib/actions.ts";
 import { api } from "../../lib/api.ts";
 import {
   PAGE_STATUS, buildAchievementMenu, buildAreaMenu, buildBulkMenu, buildGameMenu, externalLinks, focusable, type AchInfo, type GameInfo, type MenuEntry, type MenuItem,
 } from "../../lib/contextmenu.ts";
 import { getPinned, setPinned } from "../../lib/pin.ts";
 import { keys, queryOptions } from "../../lib/queries.ts";
+import { storyAction } from "../../lib/story.ts";
 import { selectionWith } from "../../lib/selectedGames.ts";
 import { useTimer, useTimerActions } from "../../lib/time.ts";
 import type { Game, GameDetail, Playthrough } from "../../lib/types.ts";
@@ -28,7 +30,7 @@ import "../../styles/contextmenu.css";
 
 const ICONS: Record<string, LucideIcon> = {
   open: PlayingIcon, edit: Pencil, playing: PlayingIcon, start: StartIcon, again: AgainIcon, completed: CompletedIcon, backlog: BacklogIcon, wishlist: WishlistIcon, move: FolderInput, pin: PinIcon, trophy: AchievementsIcon, clock: TimeIcon, timer: TimeIcon, pause: PauseIcon, drop: DropIcon,
-  external: ExternalLink, copy: Copy, merge: Merge, trash: Trash2, flag: Flag, star: Star, lock: Lock, check: Unlock, plus: Plus, lists: ListsIcon, add: BookmarkPlus, sync: RefreshCw, note: StickyNote,
+  external: ExternalLink, copy: Copy, merge: Merge, trash: Trash2, flag: Flag, star: Star, lock: Lock, check: Unlock, plus: Plus, lists: ListsIcon, add: BookmarkPlus, sync: RefreshCw, note: StickyNote, story: BookOpen, hundred: Target,
 };
 
 type Source =
@@ -101,6 +103,7 @@ export function ContextMenuHost() {
   const [starting, setStarting] = useState<Game | null>(null);
   const [logging, setLogging] = useState<{ ptId: number; title: string } | null>(null);
   const [completing, setCompleting] = useState<{ game: Game; playthrough: Playthrough | null } | null>(null);
+  const [storying, setStorying] = useState<{ game: Game; playthrough: Playthrough } | null>(null);
   const [merging, setMerging] = useState<number | null>(null);
   const [listing, setListing] = useState<{ id: number; title: string }[] | null>(null);
   const [deleting, setDeleting] = useState<{ ids: number[]; title: string } | null>(null);
@@ -153,7 +156,15 @@ export function ContextMenuHost() {
           const d = await qc.fetchQuery({ queryKey: keys.game(id), queryFn: () => api<GameDetail>(`/api/games/${id}`), staleTime: 4000 });
           if (mine !== seq.current) return;
           const playthrough = d.playthroughs.find((p) => p.active) ?? null;
-          show({ ...base, label: d.game.title, items: buildGameMenu(asInfo(d.game), { pinned: getPinned(), timer: timerRef.current?.gameId ?? null, steam: steamReady.current }), src: { kind: "game", game: d.game, playthrough } });
+          const latest = [...d.completions].sort((a, b) => b.completedOn.localeCompare(a.completedOn) || b.id - a.id)[0];
+          const items = buildGameMenu(asInfo(d.game), {
+            pinned: getPinned(),
+            timer: timerRef.current?.gameId ?? null,
+            steam: steamReady.current,
+            story: storyAction(playthrough),
+            continue100: !!latest && !latest.hundredPercent,
+          });
+          show({ ...base, label: d.game.title, items, src: { kind: "game", game: d.game, playthrough } });
         } catch {
           if (mine !== seq.current) return;
           show({ ...base, label: "Game", items: [{ kind: "item", id: "error", label: "Couldn't load this game", disabled: true }], src: { kind: "error" } });
@@ -282,6 +293,10 @@ export function ContextMenuHost() {
             return setLogging({ ptId: src.playthrough.id, title: g.title });
           case "complete":
           case "move:completed": return setCompleting({ game: g, playthrough: src.playthrough });
+          case "story":
+            if (!src.playthrough) return toast("Couldn't find the current playthrough. Open the game and try again.", { tone: "error" });
+            return setStorying({ game: g, playthrough: src.playthrough });
+          case "continue100": return void run(() => actions.continue100(g.id), continuedText(g.title));
           case "shelve": return void run(() => actions.endRun(g.id, "shelved"), `${g.title} shelved. Start it again to continue the run.`);
           case "drop": return void run(() => actions.endRun(g.id, "dropped"), `${g.title} dropped. Start it again to continue the run.`);
           case "move:playing": return setStarting(g);
@@ -353,6 +368,7 @@ export function ContextMenuHost() {
       {listing ? <AddToListDialog games={listing} onClose={() => setListing(null)} /> : null}
       {starting ? <StartPlayingDialog game={starting} onClose={() => setStarting(null)} /> : null}
       {completing ? <MarkCompleteDialog game={completing.game} playthrough={completing.playthrough} today={new Date().toLocaleDateString("sv")} onClose={() => setCompleting(null)} /> : null}
+      {storying ? <StoryDialog game={storying.game} playthrough={storying.playthrough} today={new Date().toLocaleDateString("sv")} onClose={() => setStorying(null)} /> : null}
       <Dialog
         open={deleting != null}
         onClose={() => setDeleting(null)}

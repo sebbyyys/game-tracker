@@ -77,12 +77,12 @@ describe("split a run at a day", () => {
     const sessions = [session(4, "2025-01-02", 60), session(4, "2025-03-01", 120)];
     const base = data({ game: { steamPlaytimeMin: null, status: "completed" }, playthroughs: [run], sessions });
     const filled = ok(planSplit({ ...base, completions: [comp({ id: 9, playthroughId: 4, playedMin: 180, startedOn: "2025-01-01", completedOn: "2025-03-01", score: 8 })] }, 4, at("2025-03-01")));
-    expect(filled.moved).toEqual([{ id: 9, playedMin: 120, startedOn: "2025-03-01", notes: null }]);
+    expect(filled.moved).toEqual([{ id: 9, playedMin: 120, startedOn: "2025-03-01", notes: null, storyOn: null, storyMin: null }]);
     expect(filled.preview.map((x) => [x.run.status, x.run.runMin])).toEqual([["stopped", 60], ["completed", 120]]);
     expect(filled.totalAfter).toBe(180);
 
     const typed = ok(planSplit({ ...base, completions: [comp({ id: 9, playthroughId: 4, playedMin: 999, startedOn: "2024-12-30", completedOn: "2025-03-01" })] }, 4, at("2025-03-01")));
-    expect(typed.moved).toEqual([{ id: 9, playedMin: 999, startedOn: "2024-12-30", notes: null }]);
+    expect(typed.moved).toEqual([{ id: 9, playedMin: 999, startedOn: "2024-12-30", notes: null, storyOn: null, storyMin: null }]);
     expect([typed.totalBefore, typed.totalAfter]).toEqual([999, 1059]);
   });
 
@@ -174,7 +174,7 @@ describe("merge a run with the one before it", () => {
     d.playthroughs = [d.playthroughs[0]!, { ...d.playthroughs[1]!, active: false }];
     const done = comp({ id: 7, playthroughId: 2, startedOn: "2025-03-01", completedOn: "2025-03-02", playedMin: 60, notes: "Finished it" });
     const filled = ok(planMerge({ ...d, completions: [done] }, 2));
-    expect(filled.completions).toEqual([{ id: 7, startedOn: "2025-01-01", playedMin: 160, notes: "Slow start\n\nFinished it" }]);
+    expect(filled.completions).toEqual([{ id: 7, startedOn: "2025-01-01", playedMin: 160, notes: "Slow start\n\nFinished it", storyOn: null, storyMin: null }]);
     expect(filled.preview.run).toMatchObject({ status: "completed", runMin: 160, startedOn: "2025-01-01" });
     expect(filled.totalAfter).toBe(filled.totalBefore);
     const typed = ok(planMerge({ ...d, completions: [{ ...done, playedMin: 999, startedOn: "2025-02-27" }] }, 2));

@@ -16,8 +16,10 @@ export interface CompletedRow {
   daysToFinish: number | null;
   year: number;
   playedMin: number | null;
+  /** The time when the story was finished; null when it wasn't noted. */
+  storyMin: number | null;
   hltbMainUsed: number | null;
-  /** played / HLTB main (1.0 = exactly HLTB). */
+  /** Story time (else time played) / HLTB main (1.0 = exactly HLTB). */
   paceVsHltb: number | null;
   paceFlag: PaceFlag | null;
   score: number | null;
@@ -72,7 +74,8 @@ export function completedRow(
   achievements: readonly Achievement[] = [],
 ): CompletedRow {
   const hltbMainUsed = completion.hltbMainMin ?? game.hltbMainMin;
-  const pace = paceVsHltb(completion.playedMin, hltbMainUsed);
+  // The main length is the story's, so the story time is what stands against it.
+  const pace = paceVsHltb(completion.storyMin ?? completion.playedMin, hltbMainUsed);
   const own = achievementTotals(achievements.filter((a) => a.gameId === game.id));
   return {
     completionId: completion.id,
@@ -84,6 +87,7 @@ export function completedRow(
     daysToFinish: completion.startedOn === null ? null : Math.max(1, daysBetween(completion.startedOn, completion.completedOn) + 1),
     year: yearOf(completion.completedOn),
     playedMin: completion.playedMin,
+    storyMin: completion.storyMin ?? null,
     hltbMainUsed,
     paceVsHltb: pace,
     paceFlag: paceFlag(pace),

@@ -1,7 +1,8 @@
 import { useId, useState } from "react";
 import type { Recommend } from "@gt/core";
-import { formatDuration } from "@gt/core";
+import { formatDuration, storyMinAt } from "@gt/core";
 import { futureDay } from "../../lib/dates.ts";
+import { storyProblem } from "../../lib/story.ts";
 import { Stars } from "../ui.tsx";
 import { DurationCommit, TextCommit } from "../playing/fields.tsx";
 import { RecommendPicker, ScorePicker } from "./controls.tsx";
@@ -15,6 +16,8 @@ export interface CompletionValues {
   hundredPercent: boolean;
   recommend: Recommend | null;
   notes: string | null;
+  storyOn: string | null;
+  storyMin: number | null;
 }
 
 export type CompletionSave = (patch: Partial<CompletionValues>, message: string) => unknown | Promise<unknown>;
@@ -26,6 +29,7 @@ export function CompletionFields({
   today,
   busy,
   rating,
+  run,
 }: {
   values: CompletionValues;
   save: CompletionSave;
@@ -34,10 +38,15 @@ export function CompletionFields({
   busy?: boolean;
   /** The server's rating words and stars for the saved score (editor only). */
   rating?: { label?: string | null; stars?: number | null } | null;
+  /** The run behind the completion, when it has sessions: picking a story day offers its time by then. */
+  run?: { runMin: number; sessions: readonly { playedOn: string; minutes: number }[] };
 }) {
   const uid = useId();
   const [dateErr, setDateErr] = useState<string | null>(null);
   const [startErr, setStartErr] = useState<string | null>(null);
+  const [storyErr, setStoryErr] = useState<string | null>(null);
+  const storyBad = storyErr ?? storyProblem(v);
+  const worked = run && v.storyOn ? storyMinAt(v.storyOn, run.runMin, run.sessions) : null;
   return (
     <div className="form-grid dw-form">
       <div className="field">
@@ -94,6 +103,42 @@ export function CompletionFields({
         <label className="check">
           <input type="checkbox" checked={v.hundredPercent} disabled={busy} onChange={(e) => void save({ hundredPercent: e.target.checked }, `100% flag of ${title} updated.`)} /> Mastered (100%)
         </label>
+      </div>
+      <div className="field">
+        <label htmlFor={`${uid}-story`}>Story finished on</label>
+        <input
+          id={`${uid}-story`}
+          type="date"
+          className="inp num"
+          value={v.storyOn ?? ""}
+          max={v.completedOn || today}
+          disabled={busy}
+          aria-invalid={storyBad ? true : undefined}
+          onChange={(e) => {
+            const x = e.target.value;
+            if (futureDay(x, today)) return setStoryErr(futureDay(x, today));
+            const bad = x ? storyProblem({ ...v, storyOn: x, storyMin: null }) : null;
+            setStoryErr(bad);
+            if (!bad) void save({ storyOn: x || null }, `Story date of ${title} updated.`);
+          }}
+        />
+        <span className="hint bad">{storyBad}</span>
+      </div>
+      <div>
+        <DurationCommit
+          label="Story hours"
+          minutes={v.storyMin}
+          allowEmpty
+          onSave={async (m) => {
+            await save({ storyMin: m }, `Story hours of ${title} updated${m == null ? "" : ` to ${formatDuration(m)}`}.`);
+            return null;
+          }}
+        />
+        {worked && worked !== v.storyMin ? (
+          <button type="button" className="btn sm" disabled={busy} onClick={() => void save({ storyMin: worked }, `Story hours of ${title} updated to ${formatDuration(worked)}.`)}>
+            Use {formatDuration(worked)}
+          </button>
+        ) : null}
       </div>
       <div className="field span2">
         <ScorePicker

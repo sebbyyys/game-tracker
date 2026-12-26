@@ -4,6 +4,7 @@ import { buildRuns, earlierScoredRuns, formatDuration, formatPercent, formatRati
 import { STATUS_HUE } from "../../lib/nav.ts";
 import { useSettings } from "../../lib/queries.ts";
 import { pickTip } from "../../lib/pickTip.ts";
+import { storyText } from "../../lib/story.ts";
 import { useTargetActions } from "../achievements/targetActions.ts";
 import { TargetRow } from "../achievements/TargetRow.tsx";
 import { drawerSections, targetCounts } from "../achievements/targets.ts";
@@ -31,6 +32,9 @@ export function OverviewTab({ d, mid, onTab, onAddNote }: { d: DrawerData; mid: 
   const earlier = useMemo(() => earlierScoredRuns(buildRuns(d.game, d.detail.playthroughs, d.detail.completions)), [d.game, d.detail.playthroughs, d.detail.completions]);
   const totalNote = playing && playing.row.totalMin > playing.row.playedMin ? `${formatDuration(playing.row.totalMin)} total` : undefined;
   const played = status === "playing" ? (playing?.row.playedMin ?? null) : status === "completed" ? (completed?.row?.playedMin ?? d.latest?.playedMin ?? null) : null;
+  // The story time of the run on show: the current run's, or the latest completion's.
+  const storyMin = (status === "playing" ? d.playing?.playthrough.storyMin : status === "completed" ? d.latest?.storyMin : null) ?? null;
+  const playSub = [storyText(storyMin), totalNote].filter(Boolean).join(" · ") || undefined;
 
   const stale = playing?.row.stale ? <Warn>{playing.row.daysSincePlayed == null ? "Not played yet" : `Not played for ${pluralize(playing.row.daysSincePlayed, "day")}`}</Warn> : undefined;
   // Beside your own score; without one, the critics' score is a line under Details.
@@ -132,7 +136,7 @@ export function OverviewTab({ d, mid, onTab, onAddNote }: { d: DrawerData; mid: 
         {status === "playing" && playing && !game.ongoing && !progress && (
           <>
             <dl className="dw-keys">
-              <Key hero label="Played" sub={totalNote}>
+              <Key hero label="Played" sub={playSub}>
                 {fmt(playing.row.playedMin)}
               </Key>
               <Key label="Last played" sub={stale}>
@@ -151,7 +155,7 @@ export function OverviewTab({ d, mid, onTab, onAddNote }: { d: DrawerData; mid: 
               <Key hero label="Progress" sub={`to ${playing.row.target}`}>
                 {formatPercent(playing.row.progress)}
               </Key>
-              <Key label="Played" sub={totalNote}>
+              <Key label="Played" sub={playSub}>
                 {fmt(playing.row.playedMin)}
               </Key>
               <Key label="Hours left">{fmt(playing.row.hoursLeftMin)}</Key>
@@ -165,7 +169,7 @@ export function OverviewTab({ d, mid, onTab, onAddNote }: { d: DrawerData; mid: 
         {status === "playing" && playing && game.ongoing && (
           <>
             <dl className="dw-keys">
-              <Key hero label="Played" sub={totalNote ?? "Ongoing, no end"}>
+              <Key hero label="Played" sub={playSub ?? "Ongoing, no end"}>
                 {fmt(playing.row.playedMin)}
               </Key>
               <Key label="Days active">{playing.row.daysActive ?? dash}</Key>
@@ -208,7 +212,9 @@ export function OverviewTab({ d, mid, onTab, onAddNote }: { d: DrawerData; mid: 
                   </>
                 )}
               </Key>
-              <Key label="Played">{fmt(played)}</Key>
+              <Key label="Played" sub={storyText(storyMin) ?? undefined}>
+                {fmt(played)}
+              </Key>
               <Key label="Completed" sub={completed?.row ? pluralize(completed.row.daysAgo, "day ago", "days ago") : undefined}>
                 {niceDate(d.latest?.completedOn)}
               </Key>
@@ -230,7 +236,7 @@ export function OverviewTab({ d, mid, onTab, onAddNote }: { d: DrawerData; mid: 
           <h3 id="dw-hltb" className="dw-h3">
             How long to beat
           </h3>
-          <HltbBars game={d.game} played={progress ? played : null} plain={!progress && (status === "playing" || status === "completed")} hue={STATUS_HUE[status]} />
+          <HltbBars game={d.game} played={progress ? played : null} plain={!progress && (status === "playing" || status === "completed")} hue={STATUS_HUE[status]} you={storyMin != null && played != null ? { story: storyMin, total: played, full: status === "completed" ? d.latest?.hundredPercent === true : d.playing?.playthrough.target === "100%" } : null} />
         </section>
         {mid ? <RecentPlay d={d} onAll={() => onTab("history")} /> : null}
       </div>
@@ -334,19 +340,24 @@ function ExtLink({ href, stored, children }: { href: string; stored: boolean; ch
   );
 }
 
-/** `plain` writes the times without tracks: beside your own play time a half-full one reads as how far you are. */
-function HltbBars({ game, played, plain, hue }: { game: DrawerData["game"]; played: number | null; plain: boolean; hue: string }) {
+/**
+ * `plain` writes the times without tracks: beside your own play time a half-full one reads as how far you are.
+ * With a story time (`you`), yours is written by the main length, and your total by the 100% length when it is one that
+ * reaches 100% (`full`), else by Main + extra.
+ */
+function HltbBars({ game, played, plain, hue, you }: { game: DrawerData["game"]; played: number | null; plain: boolean; hue: string; you: { story: number; total: number; full: boolean } | null }) {
   const bars: [string, number | null][] = [
     ["Main", game.hltbMainMin],
     ["Main + extra", game.hltbExtraMin],
     ["100%", game.hltb100Min],
   ];
   const max = Math.max(1, ...bars.map(([, v]) => v ?? 0), played ?? 0);
+  const yours = (label: string) => (!you || (label !== "Main" && label !== (you.full ? "100%" : "Main + extra")) ? undefined : `You: ${formatDuration(label === "Main" ? you.story : you.total)}`);
   if (bars.every(([, v]) => v == null)) return <p className="dw-note">No times yet. Add them on the Details tab.</p>;
   if (plain)
     return (
       <dl className="dw-facts">
-        {bars.map(([label, v]) => (v == null ? null : <Fact key={label} label={label}>{formatDuration(v)}</Fact>))}
+        {bars.map(([label, v]) => (v == null ? null : <Fact key={label} label={label} sub={yours(label)}>{formatDuration(v)}</Fact>))}
       </dl>
     );
   return (
@@ -359,6 +370,7 @@ function HltbBars({ game, played, plain, hue }: { game: DrawerData["game"]; play
             {played != null && played > 0 ? <b style={{ left: `${Math.min(100, (played / max) * 100)}%` }} /> : null}
           </div>
           <span className="hb-v num">{v == null ? "—" : formatDuration(v)}</span>
+          {yours(label) ? <span className="hb-you num">{yours(label)}</span> : null}
         </div>
       ))}
       {played != null && played > 0 ? (

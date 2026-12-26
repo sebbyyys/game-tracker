@@ -232,6 +232,9 @@ export const playthroughs = pgTable(
     result: text("result"),
     endedOn: isoDate("ended_on"),
     review: text("review"),
+    /** When the story was finished, and this run's own time at that point. */
+    storyOn: isoDate("story_on"),
+    storyMin: integer("story_min"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -242,6 +245,7 @@ export const playthroughs = pgTable(
     check("playthroughs_target_chk", inList("target", ["Main", "Main+Extra", "100%"])),
     check("playthroughs_result_chk", sql`result IS NULL OR result IN ('dropped','shelved')`),
     check("playthroughs_minutes_chk", sql`clock_start_min >= 0 AND played_min >= 0`),
+    check("playthroughs_story_chk", sql`story_min IS NULL OR story_min >= 0`),
   ],
 );
 
@@ -405,6 +409,8 @@ export const completions = pgTable(
     recommend: text("recommend"),
     notes: text("notes"),
     hltbMainMin: integer("hltb_main_min"),
+    storyOn: isoDate("story_on"),
+    storyMin: integer("story_min"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -413,6 +419,7 @@ export const completions = pgTable(
     index("completions_date_idx").on(t.completedOn),
     check("completions_score_chk", sql`score IS NULL OR score BETWEEN 1 AND 10`),
     check("completions_recommend_chk", sql`recommend IS NULL OR ${inList("recommend", ["Yes", "No", "Maybe"])}`),
+    check("completions_story_chk", sql`story_min IS NULL OR story_min >= 0`),
   ],
 );
 

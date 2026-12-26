@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Check, Pencil } from "lucide-react";
+import { BookOpen, ChevronLeft, ChevronRight, Check, Pencil } from "lucide-react";
 import { useRef, useState } from "react";
 import { useGameDrawer } from "../../router.tsx";
 import { setPinned, usePinned } from "../../lib/pin.ts";
@@ -6,6 +6,8 @@ import { useStyle } from "../../lib/theme.ts";
 import { TimerButton } from "../time/TimerButton.tsx";
 import { LogTimeDialog } from "../actions/LogTimeDialog.tsx";
 import { MarkCompleteDialog } from "../actions/MarkCompleteDialog.tsx";
+import { StoryDialog } from "../actions/StoryDialog.tsx";
+import { storyAction } from "../../lib/story.ts";
 import { TargetsPreview } from "../achievements/TargetsPreview.tsx";
 import { openAchievementsView } from "../achievements/targetActions.ts";
 import { useEditGame } from "../editor/store.ts";
@@ -107,6 +109,7 @@ function Slide({ item, today, showProgress, dir, pinned, label }: { item: Playin
   const f = useFacts(item);
   const [completing, setCompleting] = useState(false);
   const [logging, setLogging] = useState(false);
+  const [story, setStory] = useState(false);
   const left = showProgress && !item.game.ongoing;
   // Lamplight hangs the big art across the top of the card, with the title over its faded foot.
   const lamp = useStyle() === "lamplight";
@@ -141,6 +144,9 @@ function Slide({ item, today, showProgress, dir, pinned, label }: { item: Playin
           <button type="button" className="btn ghost" onClick={() => setCompleting(true)}>
             <Icon icon={Check} /> Mark complete
           </button>
+          <button type="button" className="btn ghost" onClick={() => setStory(true)}>
+            <Icon icon={BookOpen} /> {storyAction(item.playthrough)}
+          </button>
           <button type="button" className="btn ghost hero-pin" aria-pressed={pinned} onClick={() => setPinned(pinned ? null : r.gameId)} title={pinned ? "Pinned. Click to unpin." : "Show this game first every time"}>
             <Icon icon={PinIcon} small /> Pin to top
           </button>
@@ -153,6 +159,7 @@ function Slide({ item, today, showProgress, dir, pinned, label }: { item: Playin
       </aside>
       {logging ? <LogTimeDialog playthroughId={item.playthrough.id} title={r.title} onClose={() => setLogging(false)} /> : null}
       {completing ? <MarkCompleteDialog game={item.game} playthrough={item.playthrough} playedMin={item.row.playedMin} today={today} onClose={() => setCompleting(false)} /> : null}
+      {story ? <StoryDialog game={item.game} playthrough={item.playthrough} today={today} onClose={() => setStory(false)} /> : null}
     </div>
   );
 }

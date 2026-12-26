@@ -5,6 +5,7 @@ import { buildRuns, type Run } from "./runs.ts";
 /** One thing that happened to a game on a day. `run` names the run, and is set only when the game has two or more. */
 export type GameTimelineItem =
   | { kind: "completed"; run: string | null; score: number | null; mastered: boolean }
+  | { kind: "story"; run: string | null; minutes: number | null }
   | { kind: "dropped" | "stopped"; run: string | null }
   | { kind: "shelved"; run: string | null; label: string }
   | { kind: "achievement"; names: string[] }
@@ -38,18 +39,19 @@ export type GameTimelineFilter = "play" | "achievements" | "notes" | "prices";
 /** The order within one day, what feels newest first. */
 const RANK: Record<GameTimelineItem["kind"], number> = {
   completed: 0,
-  dropped: 1,
-  stopped: 1,
-  shelved: 1,
-  achievement: 2,
-  note: 3,
-  area: 3,
-  played: 4,
-  resumed: 5,
-  started: 6,
-  price: 7,
-  released: 8,
-  added: 9,
+  story: 1,
+  dropped: 2,
+  stopped: 2,
+  shelved: 2,
+  achievement: 3,
+  note: 4,
+  area: 4,
+  played: 5,
+  resumed: 6,
+  started: 7,
+  price: 8,
+  released: 9,
+  added: 10,
 };
 
 /**
@@ -127,6 +129,18 @@ export function buildGameTimeline(input: {
     if (finished.has(key)) continue;
     finished.add(key);
     add(c.completedOn, { kind: "completed", run: label(run), score: c.score, mastered: !!c.hundredPercent });
+  }
+
+  // A run and its completion usually both know the story day: it is one thing, told once.
+  const stories = new Set<string>();
+  for (const x of [...completions, ...playthroughs]) {
+    if (!x.storyOn) continue;
+    const ptId = "completedOn" in x ? x.playthroughId : x.id;
+    const run = ("completedOn" in x ? runs.find((r) => r.completionId === x.id) : undefined) ?? (ptId === null ? undefined : runOfPt.get(ptId));
+    const key = `${run?.key ?? `c${x.id}`}|${x.storyOn}`;
+    if (stories.has(key)) continue;
+    stories.add(key);
+    add(x.storyOn, { kind: "story", run: label(run), minutes: x.storyMin ?? null });
   }
 
   const told = new Set<(typeof events)[number]>();

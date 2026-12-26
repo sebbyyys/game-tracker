@@ -88,7 +88,7 @@ export const actions = {
     tag(api<Mutation<{ game: Game; playthrough: Playthrough }>>(`/api/games/${gameId}/start`, { method: "POST", json: body }), { skip: SKIP.lifecycle, cue: { moments: ["start"] } }),
   complete: (
     gameId: number,
-    body: { startedOn?: string | null; completedOn?: string; played?: number; score?: number | null; hundredPercent?: boolean; recommend?: Recommend | null; notes?: string | null },
+    body: { startedOn?: string | null; completedOn?: string; played?: number; story?: number | null; storyOn?: string | null; score?: number | null; hundredPercent?: boolean; recommend?: Recommend | null; notes?: string | null },
   ) => withCue(["finish"], () => api<Mutation<{ game: Game; completion: Completion }>>(`/api/games/${gameId}/complete`, { method: "POST", json: body }), { skip: SKIP.lifecycle }),
   /** Drop or shelve the current run: the game goes back to the backlog and the run stays in its history. */
   endRun: (gameId: number, result: RunResult) =>
@@ -122,7 +122,16 @@ export const actions = {
     api<Mutation<{ earlier: Playthrough; later: Playthrough }>>(`/api/playthroughs/${playthroughId}/split`, { method: "POST", json: choice }),
   mergeRun: (playthroughId: number) => api<Mutation<Playthrough>>(`/api/playthroughs/${playthroughId}/merge-previous`, { method: "POST" }),
   updateCompletion: (id: number, patch: Record<string, unknown>) =>
-    tag(api<Mutation<Completion>>(`/api/completions/${id}`, { method: "PATCH", json: patch }), { skip: SKIP.completion }),
+    tag(api<Mutation<Completion>>(`/api/completions/${id}`, { method: "PATCH", json: patch }), {
+      // A story or finish day is also written to a run carried on from it, which Now playing shows.
+      skip: "storyOn" in patch || "storyMin" in patch || "completedOn" in patch ? SKIP.lifecycle : SKIP.completion,
+    }),
+  /** A run's story day and hours. Unlike other run edits it can change a completion too, so the lists are refreshed. */
+  setStory: (playthroughId: number, body: { storyOn: string | null; storyMin: number | null }) =>
+    tag(api<Mutation<Playthrough>>(`/api/playthroughs/${playthroughId}`, { method: "PATCH", json: body }), { skip: SKIP.lifecycle }),
+  /** A finished game goes back to Now playing, going for 100%; its completion stays as it is until you finish again. */
+  continue100: (gameId: number) =>
+    tag(api<Mutation<{ game: Game; playthrough: Playthrough }>>(`/api/games/${gameId}/continue-100`, { method: "POST" }), { skip: SKIP.lifecycle, cue: { moments: ["start"] } }),
   /** Dated notes on a run; `updateNote` and `deleteNote` also work on the Area history entries. */
   addNote: (playthroughId: number, body: { text: string; notedOn: string }) =>
     tag(api<Mutation<RunNote>>(`/api/playthroughs/${playthroughId}/notes`, { method: "POST", json: body }), { skip: SKIP.session }),
@@ -130,6 +139,8 @@ export const actions = {
     tag(api<Mutation<RunNote>>(`/api/run-notes/${id}`, { method: "PATCH", json: body }), { skip: SKIP.session }),
   deleteNote: (id: number) => tag(api<Mutation<RunNote>>(`/api/run-notes/${id}`, { method: "DELETE" }), { skip: SKIP.session }),
 };
+
+export const continuedText = (title: string) => `${title} is back in Now playing, going for 100%.`;
 
 /** "+1h" → toast text: "Added 1h 00m to Hades." */
 export const addedText = (minutes: number, title: string) => `Added ${formatDuration(minutes)} to ${title}.`;

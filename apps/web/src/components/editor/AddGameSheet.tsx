@@ -7,6 +7,7 @@ import { futureDay } from "../../lib/dates.ts";
 import { defaultGotDate } from "../../lib/gotDate.ts";
 import { invalidateData } from "../../lib/optimistic.ts";
 import { undoActivity, useSettings } from "../../lib/queries.ts";
+import { storyProblem } from "../../lib/story.ts";
 import { toast } from "../../lib/undo.ts";
 import { DrawerShell } from "../GameDrawer.tsx";
 import { GamePicker, PickedSummary, prefillFrom, type Candidate } from "../gamepicker/index.ts";
@@ -87,7 +88,7 @@ function Body({ request, onClose, titleId }: { request: AddRequest; onClose: () 
   const [area, setArea] = useState<string | null>(null);
   const [ptNotes, setPtNotes] = useState<string | null>(null);
   // Completion
-  const [comp, setComp] = useState<CompletionValues>({ startedOn: null, completedOn: today, playedMin: null, score: null, hundredPercent: false, recommend: null as Recommend | null, notes: null });
+  const [comp, setComp] = useState<CompletionValues>({ startedOn: null, completedOn: today, playedMin: null, score: null, hundredPercent: false, recommend: null as Recommend | null, notes: null, storyOn: null, storyMin: null });
   const bodyRef = useRef<HTMLDivElement>(null);
 
   // Until then the date follows the form's own start and finish dates.
@@ -126,7 +127,7 @@ function Body({ request, onClose, titleId }: { request: AddRequest; onClose: () 
   } catch (e) {
     tagsErr = (e as Error).message;
   }
-  const compBad = status === "completed" && (!comp.completedOn || comp.completedOn > today || (!!comp.startedOn && comp.startedOn > comp.completedOn));
+  const compBad = status === "completed" && (!comp.completedOn || comp.completedOn > today || (!!comp.startedOn && comp.startedOn > comp.completedOn) || !!storyProblem(comp));
   const startBad = status === "playing" ? futureDay(startedOn, today) : null;
   const canSave = step === "form" && vals.title.trim() !== "" && !tagsErr && !compBad && !startBad && !(addedOn && addedOn > today) && !busy;
 
@@ -176,6 +177,8 @@ function Body({ request, onClose, titleId }: { request: AddRequest; onClose: () 
             hundredPercent: comp.hundredPercent,
             recommend: comp.recommend,
             notes: comp.notes,
+            storyOn: comp.storyOn,
+            story: comp.storyMin,
           });
           done.push(c.activityId);
         }

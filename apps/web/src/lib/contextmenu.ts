@@ -53,11 +53,15 @@ export function moveItems(g: Pick<GameInfo, "status" | "owned">): MenuItem[] {
   ];
 }
 
-/** `timer`: the game id the session timer is running for, or null (omit when unknown). `steam`: the server can sync from Steam. */
-export function buildGameMenu(g: GameInfo, o: { pinned: number | null; timer?: number | null; steam?: boolean }): MenuItem[] {
+/**
+ * `timer`: the game id the session timer is running for, or null (omit when unknown). `steam`: the server can sync from Steam.
+ * `story`: what the run's story action says (games being played). `continue100`: a finished game not yet at 100%.
+ */
+export function buildGameMenu(g: GameInfo, o: { pinned: number | null; timer?: number | null; steam?: boolean; story?: string; continue100?: boolean }): MenuItem[] {
   const out: MenuItem[] = [item("open", "Open details", { icon: "open", shortcut: "Enter" }), item("edit", "Edit…", { icon: "edit" }), sep];
-  if (g.status === "playing") out.push(item("logtime", "Log time…", { icon: "clock" }), item("note", "Add note…", { icon: "note" }), item("complete", "Mark complete", { icon: "completed" }), item("shelve", "Shelve run", { icon: "pause" }), item("drop", "Drop run", { icon: "drop" }));
+  if (g.status === "playing") out.push(item("logtime", "Log time…", { icon: "clock" }), item("note", "Add note…", { icon: "note" }), item("complete", "Mark complete", { icon: "completed" }), item("story", o.story ?? "Story finished…", { icon: "story" }), item("shelve", "Shelve run", { icon: "pause" }), item("drop", "Drop run", { icon: "drop" }));
   else out.push(item("start", g.status === "completed" ? "Play again" : "Start playing", { icon: g.status === "completed" ? "again" : "start" }));
+  if (g.status === "completed" && o.continue100) out.push(item("continue100", "Continue for 100%", { icon: "hundred" }));
   if (g.status !== "completed" && !isWishlist(g)) {
     if (o.timer === g.id) out.push(item("timer:stop", "Stop timer", { icon: "timer" }));
     else out.push(item("timer:start", "Start timer", { icon: "timer", disabled: o.timer != null }));

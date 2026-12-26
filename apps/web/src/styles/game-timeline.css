@@ -18,7 +18,7 @@
 .gtl-day:last-child .gtl-item:last-child::before { bottom: auto; height: 14px; }
 .gtl-ico { position: relative; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--line2); background: var(--panel); color: var(--text2); }
 .gtl-ico svg.i { width: 15px; height: 15px; }
-.gtl-item:is(.completed, .achievement) .gtl-ico { border-color: var(--h-done); }
+.gtl-item:is(.completed, .story, .achievement) .gtl-ico { border-color: var(--h-done); }
 .gtl-item:is(.played, .started, .resumed) .gtl-ico { border-color: var(--h-play); }
 .gtl-what { padding-top: 4px; min-width: 0; overflow-wrap: anywhere; font-size: var(--fs-body); line-height: 1.45; }
 .gtl-what b { font-weight: 600; }

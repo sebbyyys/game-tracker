@@ -2,6 +2,7 @@ import { AlertCircle, ArrowLeft, ChevronDown } from "lucide-react";
 import { runLengthText } from "@gt/core";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { ago, lastPlayedText } from "../../lib/dates.ts";
+import { storyText } from "../../lib/story.ts";
 import { GameArt, Icon } from "../ui.tsx";
 import { PlaythroughEditor } from "./PlaythroughEditor.tsx";
 import { fromField, metaLine, ofLine } from "./layoutBits.tsx";
@@ -55,6 +56,7 @@ function ListRow({ item, props, focusMe, clearFocus }: { item: PlayingItem; prop
   const showProgress = props.showProgress && !item.game.ongoing;
   const length = props.showProgress ? null : lengthOf(item, f);
   const tint = useArtTint(item.game);
+  const story = storyText(item.playthrough.storyMin);
   useEffect(() => {
     if (focusMe) {
       head.current?.focus();
@@ -77,6 +79,7 @@ function ListRow({ item, props, focusMe, clearFocus }: { item: PlayingItem; prop
             {showProgress ? <Bar title={r.title} frac={r.progress ?? 0} pct={pct(item)} enter={props.enter} plain /> : null}
             <span className="pl-line">
               {showProgress ? ofLine(r) : `${ofLine(r, false)}${r.lastPlayedOn ? `, last played ${lastPlayedText(r, props.today)}` : ""}${length ? `, ${length.replace(/^A/, "a")}` : ""}`}
+              {story ? <span className="story-mark">{story}</span> : null}
               <Note item={item} />
             </span>
           </span>
@@ -155,6 +158,7 @@ function PaneItem({ item: i, props, on: current }: { item: PlayingItem; props: L
       {showProgress ? <Bar title={r.title} frac={r.progress ?? 0} pct={pct(i)} enter={props.enter} plain head={false} /> : null}
       <span className="pp-line">
         <span>{!showProgress ? `${shortHours(r.playedMin)} played` : r.targetMin == null ? ofLine(r) : `${shortHours(r.playedMin)} / ${shortHours(r.targetMin)}`}</span>
+        {i.playthrough.storyMin != null ? <span>Story {shortHours(i.playthrough.storyMin)}</span> : null}
       </span>
     </button>
   );
@@ -187,6 +191,7 @@ export function PanesLayout(props: LayoutProps) {
   const sf = useFacts(sel);
   const selTint = useArtTint(sel.game);
   const selLeft = props.showProgress && !sel.game.ongoing;
+  const selStory = storyText(sel.playthrough.storyMin);
   return (
     <div ref={root} className="pp" data-open={picked && !props.select?.on ? "yes" : "no"} data-selecting={props.select?.on ? "" : undefined} onKeyDown={key}>
       <nav className="pp-list" aria-label="Games on the go">
@@ -209,6 +214,7 @@ export function PanesLayout(props: LayoutProps) {
               {ofLine(r, selLeft)}
               {!props.showProgress && r.lastPlayedOn ? `, last played ${ago(r.daysSincePlayed)}` : null}
               {selLeft && r.hoursLeftMin != null ? <> · <b>{<TimeLeft minutes={r.hoursLeftMin} />}</b> left</> : null}
+              {selStory ? <> · {selStory}</> : null}
             </p>
           </div>
         </header>
@@ -300,6 +306,7 @@ function Card({ item, props, open }: { item: PlayingItem; props: LayoutProps; op
               )}
             </span>
             <span className="pc-facts">
+              {item.playthrough.storyMin != null ? <span>{storyText(item.playthrough.storyMin)}</span> : null}
               {f.ach ? <span>{f.ach.done} of {f.ach.total} achievements</span> : null}
               <span>{r.lastPlayedOn ? `Last played ${lastPlayedText(r, props.today)}` : "Not played yet"}</span>
               {length ? <span>{length}</span> : null}

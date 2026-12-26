@@ -1,7 +1,9 @@
-import { Check, Pencil } from "lucide-react";
+import { BookOpen, Check, Pencil } from "lucide-react";
 import { useState } from "react";
 import { actions, useRunAction } from "../../lib/actions.ts";
+import { storyAction } from "../../lib/story.ts";
 import { MarkCompleteDialog } from "../actions/MarkCompleteDialog.tsx";
+import { StoryDialog } from "../actions/StoryDialog.tsx";
 import { PlayFields } from "../editor/PlaySection.tsx";
 import { useEditGame } from "../editor/store.ts";
 import { Icon } from "../ui.tsx";
@@ -17,12 +19,16 @@ export function PlaythroughEditor({ item, today, onBackToBacklog }: { item: Play
   const { run } = useRunAction();
   const editGame = useEditGame();
   const [completing, setCompleting] = useState(false);
+  const [story, setStory] = useState(false);
   return (
     <div className="ed" role="group" aria-label={`Edit ${row.title}`}>
       <PlayFields item={item} today={today} />
       <div className="ed-actions">
         <button type="button" className="btn primary" onClick={() => setCompleting(true)}>
           <Icon icon={Check} /> Mark complete
+        </button>
+        <button type="button" className="btn" onClick={() => setStory(true)}>
+          <Icon icon={BookOpen} /> {storyAction(pt)}
         </button>
         <button
           type="button"
@@ -59,6 +65,7 @@ export function PlaythroughEditor({ item, today, onBackToBacklog }: { item: Play
         </button>
       </div>
       {completing ? <MarkCompleteDialog game={game} playthrough={pt} playedMin={row.playedMin} today={today} onClose={() => setCompleting(false)} /> : null}
+      {story ? <StoryDialog game={game} playthrough={pt} today={today} onClose={() => setStory(false)} /> : null}
     </div>
   );
 }
