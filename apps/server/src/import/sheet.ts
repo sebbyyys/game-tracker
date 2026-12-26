@@ -20,9 +20,13 @@ import {
   GAME_TYPES,
   LOOKUP_STATUSES,
   PRIORITIES,
+  MAX_MONEY_MINOR,
   RECOMMEND,
   TARGETS,
+  cleanCurrency,
+  normalizeNames,
   parseDuration,
+  parseMoney,
   type SeedFile,
 } from "@gt/core/server";
 
@@ -205,6 +209,34 @@ function toNumber(c: Cell): Conv<number> {
   return /^-?\d+(\.\d+)?$/.test(s) ? ok(Number(s)) : bad;
 }
 
+/** What was paid: a number, "19.99", "\u00a319,99" or "Free". A symbol or code beside the amount names the currency. */
+function toMoney(c: Cell): Conv<{ minor: number; currency: string | null }> {
+  if (isBlank(c)) return ok(null);
+  if (typeof c === "number") return c >= 0 && c * 100 <= MAX_MONEY_MINOR ? ok({ minor: Math.round(c * 100), currency: null }) : bad;
+  if (typeof c !== "string") return bad;
+  const s = c.trim();
+  if (s.toLowerCase() === "free") return ok({ minor: 0, currency: null });
+  const r = parseMoney(s);
+  if (!r.ok) return bad;
+  return ok({ minor: r.minor, currency: s.includes("\u00a3") ? "GBP" : s.includes("\u20ac") ? "EUR" : cleanCurrency(s.replace(/[^a-z]/gi, "")) });
+}
+
+function toCurrency(c: Cell): Conv<string> {
+  if (isBlank(c)) return ok(null);
+  const code = cleanCurrency(String(c));
+  return code ? ok(code) : bad;
+}
+
+/** "Alex, Sam" or "Alex; Sam" (as the app exports it). */
+function toNames(c: Cell): Conv<string[]> {
+  if (isBlank(c)) return ok(null);
+  try {
+    return ok(normalizeNames(String(c).split(/[;,]/)));
+  } catch {
+    return bad;
+  }
+}
+
 /** Percent cell: "5%" → 5, number → kept (fractions are scaled per column, see scalePercentColumn). */
 function toPercentRaw(c: Cell): Conv<{ value: number; explicit: boolean }> {
   if (isBlank(c)) return ok(null);
@@ -275,7 +307,7 @@ const toLookupStatus = enumOf(LOOKUP_STATUSES, { notfound: "Not Found", missing:
 // ---------------------------------------------------------------------------------------------------------------
 // Tab specifications
 
-export type Kind = "text" | "title" | "duration" | "date" | "bool" | "year" | "int" | "percent" | "enum";
+export type Kind = "text" | "title" | "duration" | "date" | "bool" | "year" | "int" | "percent" | "enum" | "money" | "currency" | "names";
 export interface FieldSpec {
   field: string;
   headers: string[];
@@ -286,6 +318,11 @@ export interface FieldSpec {
 const H_MAIN = ["HLTB Main", "Main", "HLTB Main Story", "Main Story"];
 const H_EXTRA = ["HLTB Main+Extra", "HLTB Main + Extra", "Main + Extra", "Main+Extra", "Extra", "HLTB Extra", "HLTB Main + Extras"];
 const H_100 = ["HLTB Completionist", "Completionist", "HLTB 100%", "100%"];
+const PRICE: FieldSpec[] = [
+  { field: "paid", headers: ["Paid", "Price Paid", "Cost"], kind: "money" },
+  { field: "currency", headers: ["Currency"], kind: "currency" },
+];
+const PLAYED_WITH: FieldSpec = { field: "playedWith", headers: ["Played With", "Played With Who"], kind: "names" };
 
 export const SPECS: Record<SheetTab, FieldSpec[]> = {
   Backlog: [
@@ -305,6 +342,7 @@ export const SPECS: Record<SheetTab, FieldSpec[]> = {
     { field: "finishedFlag", headers: ["Finished", "Done", "Completed"], kind: "bool" },
     { field: "backloggdUrl", headers: ["Backloggd", "Backloggd URL", "Backloggd Link"], kind: "text" },
     { field: "hltbUrl", headers: ["HLTB URL", "HLTB Link", "HowLongToBeat"], kind: "text" },
+    ...PRICE,
   ],
   "Now Playing": [
     { field: "title", headers: ["Game", "Title", "Name"], kind: "title" },
@@ -321,6 +359,8 @@ export const SPECS: Record<SheetTab, FieldSpec[]> = {
     { field: "notes", headers: ["Notes", "Note"], kind: "text" },
     { field: "backloggdUrl", headers: ["Backloggd", "Backloggd URL"], kind: "text" },
     { field: "hltbUrl", headers: ["HLTB URL", "HLTB Link"], kind: "text" },
+    ...PRICE,
+    PLAYED_WITH,
   ],
   Completed: [
     { field: "title", headers: ["Game", "Title", "Name"], kind: "title" },
@@ -336,6 +376,8 @@ export const SPECS: Record<SheetTab, FieldSpec[]> = {
     { field: "recommend", headers: ["Recommend", "Recommended", "Would Recommend"], kind: "enum", enumConv: toRecommend },
     { field: "notes", headers: ["Notes", "Note"], kind: "text" },
     { field: "backloggdUrl", headers: ["Backloggd", "Backloggd URL"], kind: "text" },
+    ...PRICE,
+    PLAYED_WITH,
   ],
   Achievements: [
     { field: "game", headers: ["Game", "Title"], kind: "title" },
@@ -422,6 +464,12 @@ function convert(spec: FieldSpec, cell: Cell): Conv<unknown> {
       return toPercentRaw(cell);
     case "enum":
       return spec.enumConv!(cell);
+    case "money":
+      return toMoney(cell);
+    case "currency":
+      return toCurrency(cell);
+    case "names":
+      return toNames(cell);
   }
 }
 
@@ -499,6 +547,11 @@ function parseTab(tab: SheetTab, rows: Row[], warnings: string[]): { rows: SeedR
 function finishRows(tab: SheetTab, out: { row: SeedRow; line: number; label: string }[], warnings: string[]): SeedRow[] {
   const rows: SeedRow[] = [];
   for (const { row, line, label } of out) {
+    // The amount and its currency travel together; a Currency column wins over a symbol beside the amount.
+    const paid = row.paid as { minor: number; currency: string | null } | undefined;
+    if (paid) Object.assign(row, { paidMinor: paid.minor, paidCurrency: row.currency ?? paid.currency });
+    delete row.paid;
+    delete row.currency;
     if (tab === "Completed") {
       if (row.completedOn == null) {
         warnings.push(`Completed row ${line} ("${label}"): no completion date, so the row was skipped.`);

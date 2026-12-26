@@ -8,6 +8,8 @@ export * from "./lookup.ts";
 export * from "./settings.ts";
 export * from "./data.ts";
 export * from "./tags.ts";
+export * from "./people.ts";
+export * from "./price.ts";
 export * from "./merge.ts";
 export * from "./data-check.ts";
 export * from "./lists.ts";

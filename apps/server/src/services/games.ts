@@ -22,6 +22,7 @@ import {
 } from "../db/mappers.ts";
 import { firstPlayed } from "../import/steam-licences.ts";
 import { bulkEditSummary, editSummary, inBrackets, wishlistedSince } from "./edit-words.ts";
+import { pairPrice } from "./price.ts";
 import { getSettings } from "./settings.ts";
 import { NotFoundError, ValidationError } from "./errors.ts";
 
@@ -150,6 +151,7 @@ export async function getGame(db: Db | Tx, id: number): Promise<GameDetail> {
 /** Insert a game inside an existing transaction; returns the row and its undo ops. Used by createGame and promoteLookup. */
 export async function insertGame(tx: Tx, input: GameInput): Promise<{ row: GameRow; undo: UndoOp[] }> {
   const values = gameInsertValues(input);
+  await pairPrice(tx, values);
   values.status ??= "backlog";
   values.origin ??= "backlog";
   // A new game that names no platform gets your default one. An explicit null stays empty, so the details lookup leaves it.
@@ -206,7 +208,9 @@ export function gotFromWishlist(row: GameRow, changes: Partial<GameRow>, today: 
 export async function updateGame(db: Db, id: number, patch: GamePatch, source: ActivitySource, today: string): Promise<Mutation<Game>> {
   return db.transaction(async (tx) => {
     const row = await requireGameRow(tx, id, true);
-    const changes: Partial<GameRow> = changedValues(row, gamePatchValues(patch));
+    const values = gamePatchValues(patch);
+    await pairPrice(tx, values, row);
+    const changes: Partial<GameRow> = changedValues(row, values);
     const played = await firstPlayed(tx, changes.owned === true ? [id] : []);
     gotFromWishlist(row, changes, today, played.get(id), patch.addedOn !== undefined);
     // A corrected title deserves another art lookup if the last one found nothing.

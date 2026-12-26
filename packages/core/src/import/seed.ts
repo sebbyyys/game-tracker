@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { MAX_MONEY_MINOR } from "../money.ts";
+import { MAX_NAME_LENGTH, MAX_PEOPLE_PER_RUN, normalizeNames } from "../names.ts";
 import { DEFAULT_SETTINGS, settingsSchema } from "../settings.ts";
 import { similarTitleKey, titleKey } from "../titles.ts";
 import type {
@@ -50,6 +52,12 @@ const isoDate = z
   .nullable()
   .optional()
   .transform((v) => v ?? null);
+/** What was paid, in hundredths, and its currency. */
+const price = {
+  paidMinor: z.number().int().min(0).max(MAX_MONEY_MINOR).nullable().optional().transform((v) => v ?? null),
+  paidCurrency: z.string().regex(/^[A-Z]{3}$/).nullable().optional().transform((v) => v ?? null),
+};
+const names = z.array(z.string().trim().max(MAX_NAME_LENGTH)).max(MAX_PEOPLE_PER_RUN).optional().transform((v) => normalizeNames(v ?? []));
 const bool = (def: boolean) =>
   z
     .boolean()
@@ -80,6 +88,7 @@ const backlogRow = z.object({
   finishedFlag: bool(false),
   backloggdUrl: str,
   hltbUrl: str,
+  ...price,
 });
 
 const nowPlayingRow = z.object({
@@ -97,6 +106,8 @@ const nowPlayingRow = z.object({
   notes: str,
   backloggdUrl: str,
   hltbUrl: str,
+  ...price,
+  playedWith: names,
 });
 
 const completedRow = z.object({
@@ -113,6 +124,8 @@ const completedRow = z.object({
   recommend: nullableEnum(RECOMMEND),
   notes: str,
   backloggdUrl: str,
+  ...price,
+  playedWith: names,
 });
 
 const achievementRow = z.object({
@@ -149,7 +162,7 @@ export const seedFileSchema = z.object({
 export type SeedFile = z.input<typeof seedFileSchema>;
 
 /** Art fields are filled by the server after import, never by a seed file. */
-export type PlannedGameFields = Omit<Game, "id" | "steamAppId" | "artStatus" | "artVersion" | "artKinds" | "tags" | "trackAchievements" | "achievementsSyncedAt" | "igdbId" | "detailsSkip" | "releaseDate" | "detailsCheckedAt" | "steamPlaytimeMin" | "steamLastPlayedOn" | "steamPlaytimeSyncedAt" | "priceTargetMinor" | "protondbTier" | "deckStatus" | "compatCheckedAt" | "ongoing" | "ongoingHint" | "ongoingReviewed" | "earlyAccess" | "releaseNote" | "genres" | "developers" | "series" | "criticScore" | "criticSource" | "paidMinor" | "paidCurrency">;
+export type PlannedGameFields = Omit<Game, "id" | "steamAppId" | "artStatus" | "artVersion" | "artKinds" | "tags" | "trackAchievements" | "achievementsSyncedAt" | "igdbId" | "detailsSkip" | "releaseDate" | "detailsCheckedAt" | "steamPlaytimeMin" | "steamLastPlayedOn" | "steamPlaytimeSyncedAt" | "priceTargetMinor" | "protondbTier" | "deckStatus" | "compatCheckedAt" | "ongoing" | "ongoingHint" | "ongoingReviewed" | "earlyAccess" | "releaseNote" | "genres" | "developers" | "series" | "criticScore" | "criticSource">;
 export type PlannedPlaythrough = Omit<Playthrough, "id" | "gameId" | "name" | "result" | "endedOn" | "review">;
 export type PlannedCompletion = Omit<Completion, "id" | "gameId" | "playthroughId">;
 export type PlannedAchievement = Omit<Achievement, "id" | "gameId" | "steamApiName" | "hidden" | "target" | "targetedAt">;
@@ -236,6 +249,7 @@ export function planSeedImport(input: unknown): ImportPlan {
         hltbUrl: row.hltbUrl,
         status: row.finishedFlag ? "completed" : "backlog",
         origin: "backlog",
+        ...priceOf(row),
       },
       playthrough: null,
       completions: [],
@@ -270,6 +284,7 @@ export function planSeedImport(input: unknown): ImportPlan {
           hltbUrl: row.hltbUrl,
           status: "playing",
           origin: "direct",
+          ...priceOf(row),
         },
         playthrough: null,
         completions: [],
@@ -285,6 +300,7 @@ export function planSeedImport(input: unknown): ImportPlan {
       planned.game.platform = row.platform ?? planned.game.platform;
       planned.game.backloggdUrl = planned.game.backloggdUrl ?? row.backloggdUrl;
       planned.game.hltbUrl = planned.game.hltbUrl ?? row.hltbUrl;
+      if (planned.game.paidMinor === null) Object.assign(planned.game, priceOf(row));
     }
     const played = row.hoursPlayedMin ?? 0;
     const clockStart = row.hoursStartedAtMin ?? 0;
@@ -302,6 +318,7 @@ export function planSeedImport(input: unknown): ImportPlan {
       hltbMainMin: differs(row.hltbMainMin, planned.game.hltbMainMin),
       hltbExtraMin: differs(row.hltbExtraMin, planned.game.hltbExtraMin),
       hltb100Min: differs(row.hltbCompletionistMin, planned.game.hltb100Min),
+      playedWith: row.playedWith,
     };
     if (played < clockStart) {
       warnings.push(`"${row.title}": hours played (${played}m) is below hours at start (${clockStart}m); pace will show as unknown until you log time.`);
@@ -333,6 +350,7 @@ export function planSeedImport(input: unknown): ImportPlan {
           hltbUrl: null,
           status: "completed",
           origin: "direct",
+          ...priceOf(row),
         },
         playthrough: null,
         completions: [],
@@ -352,6 +370,7 @@ export function planSeedImport(input: unknown): ImportPlan {
       planned.game.hltbMainMin = planned.game.hltbMainMin ?? row.hltbMainMin;
       planned.game.hltbExtraMin = planned.game.hltbExtraMin ?? row.hltbExtraMin;
       planned.game.hltb100Min = planned.game.hltb100Min ?? row.hltbCompletionistMin;
+      if (planned.game.paidMinor === null) Object.assign(planned.game, priceOf(row));
     }
     planned.completions.push({
       startedOn: row.started ?? planned.playthrough?.startedOn ?? null,
@@ -362,6 +381,7 @@ export function planSeedImport(input: unknown): ImportPlan {
       recommend: row.recommend,
       notes: row.notes,
       hltbMainMin: differs(row.hltbMainMin, planned.game.hltbMainMin),
+      playedWith: row.playedWith,
     });
   }
 
@@ -416,6 +436,9 @@ export function planSeedImport(input: unknown): ImportPlan {
     },
   };
 }
+
+/** A row's price; a currency on its own says nothing. */
+const priceOf = (row: { paidMinor: number | null; paidCurrency: string | null }) => ({ paidMinor: row.paidMinor, paidCurrency: row.paidMinor === null ? null : row.paidCurrency });
 
 function differs(value: number | null, base: number | null): number | null {
   return value != null && value !== base ? value : null;

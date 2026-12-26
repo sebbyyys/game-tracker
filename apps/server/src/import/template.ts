@@ -17,16 +17,16 @@ const EXAMPLES: Record<SheetTab, Record<string, string | number>> = {
   Backlog: {
     title: "Example Quest", releaseYear: 2023, playedBefore: "No", owned: "Yes", type: "Game", platform: "PC", genre: "Action RPG",
     hltbMainMin: "23h 50m", hltbExtraMin: "35h 10m", hltbCompletionistMin: "60h", priority: "Medium", added: "2026-01-15",
-    notes: "Example row. Delete it before importing.", finishedFlag: "No", backloggdUrl: "", hltbUrl: "",
+    notes: "Example row. Delete it before importing.", finishedFlag: "No", backloggdUrl: "", hltbUrl: "", paid: "19.99", currency: "GBP",
   },
   "Now Playing": {
     title: "Example Racer", platform: "PC", target: "Main+Extra", started: "2026-11-02", hoursStartedAtMin: "0h", hoursPlayedMin: "12h 30m",
     hltbMainMin: "23h 50m", hltbExtraMin: "35h 10m", hltbCompletionistMin: "60h", currentArea: "Chapter 3", lastPlayed: "2026-12-10",
-    notes: "Example row. Delete it before importing.", backloggdUrl: "", hltbUrl: "",
+    notes: "Example row. Delete it before importing.", backloggdUrl: "", hltbUrl: "", paid: "", currency: "", playedWith: "Alex, Sam",
   },
   Completed: {
     title: "Sample Adventure", platform: "PC", completedOn: "2026-10-02", hoursPlayedMin: "24h 15m", hltbMainMin: "22h", hltbExtraMin: "30h",
-    hltbCompletionistMin: "45h", score: 9, hundredPercent: "No", recommend: "Yes", notes: "Example row. Delete it before importing.", backloggdUrl: "",
+    hltbCompletionistMin: "45h", score: 9, hundredPercent: "No", recommend: "Yes", notes: "Example row. Delete it before importing.", backloggdUrl: "", paid: "", currency: "", playedWith: "",
   },
   Achievements: {
     game: "Sample Adventure", name: "First Steps", description: "Finish the tutorial", type: "Base", status: "Unlocked",
@@ -57,6 +57,9 @@ const FORMATS: Record<FieldSpec["kind"], string> = {
   int: "A whole number.",
   percent: 'A percentage such as "78.4%" or 78.4.',
   enum: "One of the listed values.",
+  money: 'An amount such as 19.99 or 0 (free or a gift).',
+  currency: "A three-letter code such as GBP, EUR or USD. Blank: the one you use.",
+  names: "Names separated by commas.",
 };
 
 const header = (spec: FieldSpec) => spec.headers[0]!;

@@ -486,12 +486,15 @@ export async function deletePlaythrough(db: Db, id: number, source: ActivitySour
     const notes = await tx.select().from(runNotes).where(eq(runNotes.playthroughId, id));
     // Inverse ops in the order the effects happen; undo applies them in reverse
     // (re-insert playthrough, then its notes and sessions, then relink completions).
+    // A completion that stays behind keeps who you played with: it has no run to read them from any more.
+    const handDown = pt.playedWith.length > 0 && linked.length > 0;
     const undo: UndoOp[] = [
-      ...linked.map((c): UndoOp => ({ op: "update", table: "completions", id: c.id, values: { playthroughId: id } })),
+      ...linked.map((c): UndoOp => ({ op: "update", table: "completions", id: c.id, values: { playthroughId: id, ...(handDown ? { playedWith: c.playedWith } : {}) } })),
       ...sessions.map((s): UndoOp => ({ op: "insert", table: "playSessions", row: toJsonRow(s) })),
       ...notes.map((n): UndoOp => ({ op: "insert", table: "runNotes", row: toJsonRow(n) })),
       { op: "insert", table: "playthroughs", row: toJsonRow(pt) },
     ];
+    if (handDown) await tx.update(completions).set({ playedWith: pt.playedWith }).where(eq(completions.playthroughId, id));
     await tx.delete(playthroughs).where(eq(playthroughs.id, id));
     const activityId = await record(tx, {
       action: "playthrough.delete",
@@ -524,6 +527,8 @@ export interface MarkCompleteInput {
   /** Both default to the run's. */
   storyOn?: string | null;
   storyMin?: number | null;
+  /** Who you played with. Default: the run's. */
+  playedWith?: string[];
   today: string;
 }
 
@@ -581,6 +586,7 @@ function completionValues(input: MarkCompleteInput) {
     hltbMainMin: input.hltbMainMin,
     storyOn: input.storyOn,
     storyMin: input.storyMin,
+    playedWith: input.playedWith,
   });
 }
 
@@ -600,8 +606,10 @@ export async function markCompleteIn(tx: Tx, gameId: number, input: MarkComplete
   const storyOn = input.storyOn === undefined ? (pt?.storyOn ?? null) : (values.storyOn ?? null);
   const storyMin = input.storyMin === undefined ? (pt?.storyMin ?? null) : (values.storyMin ?? null);
   checkStory({ storyOn, storyMin, startedOn, completedOn: values.completedOn!, totalMin: playedMin || null }, input.today);
-  if (pt) pt = await setPlaythrough(tx, pt, { active: false }, undo);
-  const set = { ...values, startedOn, completedOn: values.completedOn!, playedMin, storyOn, storyMin };
+  // Who you played with stays on the run when there is one; only a completion without a run holds its own.
+  const { playedWith, ...fields } = values;
+  if (pt) pt = await setPlaythrough(tx, pt, { active: false, ...(playedWith ? { playedWith } : {}) }, undo);
+  const set = { ...fields, ...(!pt && playedWith ? { playedWith } : {}), startedOn, completedOn: values.completedOn!, playedMin, storyOn, storyMin };
   let c = from;
   if (from) {
     const changes = changedValues(from, set);
@@ -710,11 +718,13 @@ export async function continueFor100(db: Db, gameId: number, source: ActivitySou
     } else {
       const [added] = await tx
         .insert(playthroughs)
-        .values({ gameId, active: true, target: "100%", startedOn: c.startedOn, clockStartMin: 0, playedMin: c.playedMin ?? 0, ...story })
+        .values({ gameId, active: true, target: "100%", startedOn: c.startedOn, clockStartMin: 0, playedMin: c.playedMin ?? 0, playedWith: c.playedWith, ...story })
         .returning();
       pt = added!;
-      undo.push({ op: "delete", table: "playthroughs", id: pt.id }, restoreOp("completions", c, { playthroughId: pt.id, updatedAt: null }));
-      await tx.update(completions).set({ playthroughId: pt.id }).where(eq(completions.id, c.id));
+      // From here on the names are the run's.
+      const link = { playthroughId: pt.id, playedWith: [] };
+      undo.push({ op: "delete", table: "playthroughs", id: pt.id }, restoreOp("completions", c, { ...link, updatedAt: null }));
+      await tx.update(completions).set(link).where(eq(completions.id, c.id));
     }
     const activityId = await record(tx, { action: "game.startPlaying", summary: `Continued ${game.title} for 100%`, undo, source });
     return { result: { game: toGame(game), playthrough: toPlaythrough(pt) }, activityId };
@@ -765,11 +775,19 @@ export async function updateCompletion(
   return db.transaction(async (tx) => {
     const { c, game } = await requireCompletion(tx, id);
     checkOrder(values.startedOn === undefined ? c.startedOn : values.startedOn, values.completedOn ?? c.completedOn);
-    const changes = changedValues(c, values);
+    const { playedWith, ...fields } = values;
+    const changes = changedValues(c, c.playthroughId === null ? values : fields);
     const after = { ...c, ...changes };
     checkStory({ ...after, totalMin: after.playedMin || null }, today, Object.keys(changes));
     const undo: UndoOp[] = [];
     let updated = c;
+    // Who you played with is changed where it is kept: on the run, when the completion has one.
+    let names = { before: c.playedWith, changed: {} as { playedWith?: string[] } };
+    if (c.playthroughId !== null && playedWith !== undefined) {
+      const [run] = await tx.select().from(playthroughs).where(eq(playthroughs.id, c.playthroughId)).for("update");
+      names = { before: run!.playedWith, changed: changedValues(run!, { playedWith }) };
+      await setPlaythrough(tx, run!, names.changed, undo);
+    }
     // A run carrying on from this completion is found by its story day, so the two move together.
     if (c.playthroughId !== null && ["storyOn", "storyMin", "completedOn"].some((k) => k in changes)) {
       const [pt] = await tx.select().from(playthroughs).where(and(eq(playthroughs.id, c.playthroughId), eq(playthroughs.active, true))).for("update");
@@ -785,7 +803,7 @@ export async function updateCompletion(
     }
     const activityId = await record(tx, {
       action: "completion.update",
-      summary: editSummary("completions", game.title, c, changes, `Edited the completion of ${game.title}`),
+      summary: editSummary("completions", game.title, { ...c, playedWith: names.before }, { ...changes, ...names.changed }, `Edited the completion of ${game.title}`),
       undo,
       source,
     });

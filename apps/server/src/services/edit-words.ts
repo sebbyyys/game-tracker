@@ -3,7 +3,7 @@
  * activity summary ("Changed the priority of Hades from High to Low") and what Undo says came back. Free text (notes,
  * reviews, links) is never put in a message. Columns only the server keeps are not listed here, so they don't count.
  */
-import { formatDuration } from "@gt/core";
+import { formatDuration, formatPaid } from "@gt/core";
 
 export type EditedTable = "games" | "completions" | "playthroughs";
 
@@ -40,6 +40,7 @@ const lengths: Record<string, Field> = {
   hltbExtraMin: { word: "HLTB main + extra", show: minutes },
   hltb100Min: { word: "HLTB 100%", show: minutes },
 };
+const names: Field = { word: '"Played with" names', plural: true };
 const story: Record<string, Field> = {
   storyOn: { word: "story finish date", show: day },
   storyMin: { word: "story hours", plural: true, show: minutes },
@@ -66,6 +67,7 @@ const FIELDS: Record<EditedTable, Record<string, Field>> = {
     priceTargetMinor: { word: "price target" },
     coverFocus: { word: "picture focus" },
     bannerFocus: { word: "picture focus" },
+    paid: { word: "price paid", show: text },
   },
   completions: {
     startedOn: { word: "start date", show: day },
@@ -77,6 +79,7 @@ const FIELDS: Record<EditedTable, Record<string, Field>> = {
     notes: { word: "review notes", plural: true },
     hltbMainMin: lengths.hltbMainMin!,
     ...story,
+    playedWith: names,
   },
   playthroughs: {
     name: { word: "run name", show: text },
@@ -93,10 +96,19 @@ const FIELDS: Record<EditedTable, Record<string, Field>> = {
     notes: { word: "playthrough notes", plural: true },
     review: { word: "review" },
     ...story,
+    playedWith: names,
   },
 };
 
 type Values = Record<string, unknown>;
+
+/** The price is kept in two columns and read as one ("£34.99"), so both sides of a change are put together first. */
+function asPrice(row: object, changes: object): [row: object, changes: object] {
+  if (!("paidMinor" in changes) && !("paidCurrency" in changes)) return [row, changes];
+  const read = (r: Values) => formatPaid(r.paidMinor as number | null, r.paidCurrency as string | null);
+  const { paidMinor: _minor, paidCurrency: _currency, ...rest } = changes as Values;
+  return [{ ...row, paid: read(row as Values) }, { ...rest, paid: read({ ...row, ...changes }) }];
+}
 
 /** A wishlist game's date is the day it was wanted, and the screens call it that. */
 const fieldOf = (table: EditedTable, key: string, row: object): Field => {
@@ -134,7 +146,8 @@ export function editSummary(table: EditedTable, title: string, before: object, c
   return describeEdit(table, title, before, rest, asBefore) + inBrackets(wishlistedSince(before, changes));
 }
 
-function describeEdit(table: EditedTable, title: string, before: object, changes: object, asBefore: string): string {
+function describeEdit(table: EditedTable, title: string, row: object, written: object, asBefore: string): string {
+  const [before, changes] = asPrice(row, written);
   const keys = known(table, changes);
   const after = { ...before, ...changes };
   const words = [...new Set(keys.map((k) => fieldOf(table, k, after).word))];
@@ -178,7 +191,11 @@ export function bulkEditSummary(values: object, added: string[], removed: string
 }
 
 /** What Undo says when exactly one field came back (`restored` holds the values put back to `row`); null otherwise. */
-export function restoredText(table: EditedTable, title: string, row: object, restored: object): string | null {
+export function restoredText(table: EditedTable, title: string, row: object, values: object): string | null {
+  // The price that came back is read from the row as it is now.
+  const price = "paidMinor" in values || "paidCurrency" in values;
+  const { paidMinor: _minor, paidCurrency: _currency, ...rest } = values as Values;
+  const restored: object = price ? { ...rest, paid: formatPaid((row as Values).paidMinor as number | null, (row as Values).paidCurrency as string | null) } : values;
   // "Not owned" coming back is one thing: the old date coming with it isn't a second one.
   const notOwned = (restored as Values).owned === false;
   const keys = known(table, restored).filter((k) => !(notOwned && k === "addedOn"));

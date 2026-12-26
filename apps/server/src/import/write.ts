@@ -1,4 +1,4 @@
-import { eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import {
   similarTitleKey,
   titleKey,
@@ -11,6 +11,7 @@ import {
   type PlannedPlaythrough,
 } from "@gt/core/server";
 import type { Db, Tx } from "../db/client.ts";
+import { paidCurrencies } from "../services/price.ts";
 import {
   achievements,
   activity,
@@ -183,7 +184,11 @@ async function writePlan(tx: Tx, plan: ImportPlan, opts: ImportOptions): Promise
   const finalGameIdByKey = new Map<string, number>();
   for (const g of existingGames) if (!finalGameIdByKey.has(g.titleKey)) finalGameIdByKey.set(g.titleKey, g.id);
 
-  for (const planned of plan.games) {
+  // A price with no currency takes the one you use.
+  const currency = plan.games.some((p) => p.game.paidMinor !== null && !p.game.paidCurrency) ? (await paidCurrencies(tx)).preferred : null;
+
+  for (const item of plan.games) {
+    const planned = item.game.paidMinor === null || item.game.paidCurrency ? item : { ...item, game: { ...item.game, paidCurrency: currency } };
     const existing = gameByKey.get(planned.key);
     if (!existing) {
       const gameId = await insertGame(tx, planned, now);
@@ -195,6 +200,7 @@ async function writePlan(tx: Tx, plan: ImportPlan, opts: ImportOptions): Promise
 
     // Matched: fill gaps, move status forward only.
     const patch: Partial<typeof games.$inferInsert> = fillNulls(existing, planned.game, GAME_FILL_FIELDS);
+    if (existing.paidMinor === null && planned.game.paidMinor !== null) Object.assign(patch, { paidMinor: planned.game.paidMinor, paidCurrency: planned.game.paidCurrency });
     let status = existing.status;
     if (rank(planned.game.status) > rank(existing.status)) {
       status = planned.game.status;
@@ -310,7 +316,19 @@ async function insertPlaythrough(tx: Tx, gameId: number, pt: PlannedPlaythrough,
 function playthroughPatch(existing: PlaythroughRow, planned: PlannedPlaythrough): Partial<typeof playthroughs.$inferInsert> {
   const patch: Partial<typeof playthroughs.$inferInsert> = fillNulls(existing, planned, PLAYTHROUGH_FILL_FIELDS);
   if (planned.playedMin > existing.playedMin) patch.playedMin = planned.playedMin;
+  if (!existing.playedWith.length && planned.playedWith?.length) patch.playedWith = planned.playedWith;
   return patch;
+}
+
+/** Names from the file go on a run only where it has none. */
+async function fillRunNames(tx: Tx, playthroughId: number, names: string[] | undefined): Promise<boolean> {
+  if (!names?.length) return false;
+  const rows = await tx
+    .update(playthroughs)
+    .set({ playedWith: names })
+    .where(and(eq(playthroughs.id, playthroughId), sql`cardinality(${playthroughs.playedWith}) = 0`))
+    .returning({ id: playthroughs.id });
+  return rows.length > 0;
 }
 
 /**
@@ -375,10 +393,12 @@ async function writeChildren(
     if (existing) {
       if ("id" in existing) {
         const patch: Partial<typeof completions.$inferInsert> = fillNulls(existing, c, COMPLETION_FILL_FIELDS);
-        if (!isEmpty(patch)) {
-          await tx.update(completions).set(patch).where(eq(completions.id, existing.id));
-          changed = true;
-        } else dup.completions++;
+        let named = false;
+        if (existing.playthroughId !== null) named = await fillRunNames(tx, existing.playthroughId, c.playedWith);
+        else if (!existing.playedWith.length && c.playedWith?.length) patch.playedWith = c.playedWith;
+        if (!isEmpty(patch)) await tx.update(completions).set(patch).where(eq(completions.id, existing.id));
+        if (named || !isEmpty(patch)) changed = true;
+        else dup.completions++;
       } else {
         result.skipped.push(`"${title}" lists two completions on ${c.completedOn}; kept the first.`);
       }
@@ -389,9 +409,11 @@ async function writeChildren(
       result.created.playthroughs++;
       closedPtPending = null;
     }
+    // Names stay on the run when the completion has one.
+    if (closedPtId != null) await fillRunNames(tx, closedPtId, c.playedWith);
     const [row] = await tx
       .insert(completions)
-      .values({ ...c, gameId, playthroughId: closedPtId })
+      .values({ ...c, ...(closedPtId != null ? { playedWith: [] } : {}), gameId, playthroughId: closedPtId })
       .returning();
     compByDate.set(c.completedOn, row ?? c);
     result.created.completions++;

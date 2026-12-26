@@ -213,6 +213,9 @@ const gameRow = z.object({
   hltbExtraMin: mins,
   hltb100Min: mins,
   addedOn: isoDate.nullable(),
+  // Absent in backups made before the price paid was kept.
+  paidMinor: z.number().int().min(0).nullable().optional(),
+  paidCurrency: z.string().regex(/^[A-Z]{3}$/).nullable().optional(),
   notes: text,
   backloggdUrl: text,
   hltbUrl: text,
@@ -259,6 +262,9 @@ const gameRow = z.object({
   ...stamps,
 });
 
+/** Who you played with; absent in backups made before names were kept. */
+const names = z.array(z.string().max(64)).max(50).optional();
+
 const playthroughRow = z.object({
   id,
   gameId: id,
@@ -281,6 +287,7 @@ const playthroughRow = z.object({
   review: text.optional(),
   storyOn: isoDate.nullable().optional(),
   storyMin: mins.optional(),
+  playedWith: names,
   ...stamps,
 });
 
@@ -333,6 +340,7 @@ const completionRow = z.object({
   hltbMainMin: mins,
   storyOn: isoDate.nullable().optional(),
   storyMin: mins.optional(),
+  playedWith: names,
   ...stamps,
 });
 
