@@ -50,6 +50,8 @@ describe("bulk run actions", () => {
     const { result: g } = await body(await t.api("/api/games", { method: "POST", json: { title: "Idle", status: "backlog" } }));
     const r = await t.api("/api/games/bulk-run", { method: "POST", json: { ids: [a, g.id], action: "shelve" } });
     expect(r.status).toBe(409);
+    // It says which of the picked games it is about.
+    expect((await body(r)).error.message).toMatch(/^Idle: \S/);
     expect(await status(a)).toBe("playing");
     expect((await t.api("/api/games/bulk-run", { method: "POST", json: { ids: [a], action: "nope" } })).status).toBe(400);
     expect((await t.api("/api/games/bulk-run", { method: "POST", json: { ids: [a], action: "shelve", date: "not a date" } })).status).toBe(400);

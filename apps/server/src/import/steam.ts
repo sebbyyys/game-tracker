@@ -140,7 +140,7 @@ export class SteamApi {
     if (res.status === 429 || res.status >= 500) throw new SteamUnavailableError(`Steam answered ${res.status}. Try again later.`);
     if (res.status === 401 || res.status === 403) throw new SteamError("Steam rejected the API key. Check STEAM_API_KEY in the server's .env.");
     if (res.status === 400 && path.includes("GetPlayerAchievements")) return (await res.json().catch(() => ({}))) as T; // "no stats" comes back as 400
-    if (!res.ok) throw new SteamError(`Steam answered ${res.status}. Try again later.`);
+    if (!res.ok) throw new SteamRequestError(`Steam answered ${res.status}. Try again later.`);
     return (await res.json()) as T;
   }
 
@@ -246,6 +246,8 @@ export class SteamApi {
 export class SteamError extends Error {}
 /** Steam is rate limiting or failing (429, 5xx): stop what you're doing and try again later. */
 export class SteamUnavailableError extends SteamError {}
+/** Steam refused this one request (not busy, not the key): the next game may well be fine. */
+export class SteamRequestError extends SteamError {}
 
 // ---------------------------------------------------------------------------------------------------------------
 // Preview jobs (in memory: single user, short-lived)
