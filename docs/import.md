@@ -116,3 +116,15 @@ Backloggd has no export or public API, and its rules for automated clients forbi
 - **Launch days:** games in the wishlist or backlog with a release date get a countdown in their details, show in **Coming soon** on the dashboard, and send a notification from 08:00 on release day.
 - Notifications always land in the bell in the sidebar. Set `NTFY_URL` and/or `DISCORD_WEBHOOK_URL` to also get them on your phone or in Discord; Settings → Notifications can send a test.
 - **Linux:** games with a Steam app get their ProtonDB rating and Steam Deck status (refreshed every two weeks), shown in the Backlog's *Linux* column and the game details. Pick for tonight can keep to games that run well on Linux.
+
+### Release dates in your calendar app
+**Calendar → Releases → Add to my calendar** makes a private link. Subscribe to it once and release dates in your calendar follow your games. **Download file** saves the same calendar as `game-releases.ics` to import by hand; a file doesn't update on its own.
+
+Each game with an exact release date is an all-day event, "*title* is out", that says whether it's on your wishlist, in your backlog or being played. Completed and deleted games are left out, as is anything that came out more than 60 days ago or has only a year. Nothing else about a game is sent. **Wishlist only** keeps the games you don't own.
+
+- **Google Calendar** (on the web): beside **Other calendars**, **+** → **From URL**, and paste the link. Google fetches it from the internet, so an address that only works at home won't work, and it can take a day to notice a change.
+- **Apple Calendar:** press **Open in calendar app**, or add it yourself: on an iPhone **Calendars** → **Add Calendar** → **Add Subscription Calendar**, on a Mac **File** → **New Calendar Subscription**. For an address that only works at home, keep the subscription on the device rather than in iCloud.
+- **Thunderbird:** **New Calendar** → **On the Network**, and paste the link.
+- **GNOME Calendar:** **Manage Calendars** → **Add Calendar**, and paste the link.
+
+Anyone with the link can see those titles and dates without signing in. It also shows up in a reverse proxy's access log. **New link** or **Turn off** ends the old one everywhere. If your reverse proxy asks for its own sign-in (basic auth, Authelia, Authentik), let `/api/calendar/feed/` through, as a calendar app can't sign in; everything else can stay behind it.

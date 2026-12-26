@@ -609,8 +609,10 @@ export const users = pgTable(
     oidcIssuer: text("oidc_issuer"),
     oidcSubject: text("oidc_subject"),
     oidcEmail: text("oidc_email"),
+    /** The secret in the calendar feed's address, or null for no link. A secret like totp_secret: never in backups, exports, API responses or logs. */
+    calendarKey: text("calendar_key"),
   },
-  (t) => [uniqueIndex("users_username_key_idx").on(t.usernameKey), uniqueIndex("users_oidc_subject_idx").on(t.oidcSubject)],
+  (t) => [uniqueIndex("users_username_key_idx").on(t.usernameKey), uniqueIndex("users_oidc_subject_idx").on(t.oidcSubject), uniqueIndex("users_calendar_key_idx").on(t.calendarKey)],
 );
 
 /**

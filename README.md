@@ -13,7 +13,7 @@ A self-hosted, single-user tracker for your backlog, the games you're playing, w
 - One timeline per game (in Play history): added, started, days played, achievements, notes, completions and price changes. The latest Steam news for a game is on its Overview.
 - **Sync Steam** buttons for one game (its details, right-click or Ctrl+K) or for everything (Dashboard and Now playing). "Mark complete" syncs the game first, so its hours and achievements are current.
 - Achievements with Steam sync (every few hours, and within about 10 minutes of playing), per-game sync choice and an import list.
-- Wishlist with prices from IsThereAnyDeal, Steam and GG.deals, price history and launch-day alerts.
+- Wishlist with prices from IsThereAnyDeal, Steam and GG.deals, price history and launch-day alerts. Release dates can go in your own calendar app, through a private link.
 - **Lists** you make yourself (numbered or not, with a note, drag or arrow keys to reorder; add one game or a selection from the right-click menu, the selection bar or a game's details; view as a list, covers or details, sorted and filtered, each list keeping its own view; a cover from a game's art or your own picture; the lists themselves reorder the same way and show as cards or rows), and **Best of** by year and genre from your own scores, which you can save as a list.
 - Add game by searching IGDB, with cover art and HowLongToBeat-style lengths.
 - **Related games** in a game's details (same series or developer, and where each one stands), and the critics' score (Metacritic or IGDB) beside your own.
@@ -67,7 +67,7 @@ Daily automatic backups go to `data/backups/` (newest 14 kept). Settings → Bac
 ## More docs
 
 - [docs/deploy.md](docs/deploy.md): Proxmox LXC, Postgres, sign-in, reverse proxy, update, backup and restore
-- [docs/import.md](docs/import.md): Sheet, seed-data, Steam, game libraries, links, Backloggd, prices, launch days, Linux
+- [docs/import.md](docs/import.md): Sheet, seed-data, Steam, game libraries, links, Backloggd, prices, launch days, the calendar link, Linux
 - [docs/time-sources.md](docs/time-sources.md): play time from Prism, Heroic, Lutris, a Minecraft server, the session timer and any script
 - [docs/api.md](docs/api.md): API, Hermes lookup workflow, art and links, logging play time
 - [docs/configuration.md](docs/configuration.md): every environment variable

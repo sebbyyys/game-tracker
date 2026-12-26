@@ -32,6 +32,16 @@
 .rel-recent[open] > summary svg { rotate: 180deg; }
 .rel-recent .rel-list { margin: 0; padding: 0 calc(var(--pad-panel) - var(--s-2)) var(--s-3); }
 
+/* "Add to my calendar" and its dialog. */
+.rel-head { display: flex; justify-content: flex-end; }
+.relcal { display: grid; gap: var(--s-3); padding-bottom: var(--s-3); }
+.relcal p { margin: 0; }
+.relcal .seg-ctl { margin-left: 0; align-self: flex-start; }
+.relcal-btns { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); }
+.relcal-note { color: var(--text2); font-size: var(--fs-sm); }
+.relcal-confirm { display: grid; gap: var(--s-2); }
+.relcal-file { padding-top: var(--s-3); border-top: 1px solid var(--line); }
+
 @media (max-width: 640px) {
   /* The switch stays on the title's row, so it doesn't move when the line under the title changes. */
   .cal-page .page-head > div { margin-left: auto; }

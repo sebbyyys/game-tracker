@@ -6,12 +6,13 @@ import { requireAuth } from "./auth/middleware.ts";
 import { detailsFor } from "./enrich/details.ts";
 import type { AppDeps, AppEnv } from "./http/context.ts";
 import { compression } from "./http/compress.ts";
-import { onError, validationHook, apiError } from "./http/errors.ts";
+import { onError, validationHook, apiError, safePath } from "./http/errors.ts";
 import { registerAchievementsRoutes } from "./routes/achievements.ts";
 import { registerActivityRoutes } from "./routes/activity.ts";
 import { registerAuthRoutes } from "./routes/auth.ts";
 import { registerOidcRoutes } from "./routes/oidc.ts";
 import { registerCalendarRoutes } from "./routes/calendar.ts";
+import { feedHeaders, registerCalendarFeedRoutes } from "./routes/calendar-feed.ts";
 import { registerCommandRoutes } from "./routes/command.ts";
 import { registerDataRoutes } from "./routes/data.ts";
 import { registerDataCheckRoutes } from "./routes/data-check.ts";
@@ -54,6 +55,8 @@ export function createApp(given: AppDeps) {
     c.set("deps", deps);
     await next();
   });
+  // Before secureHeaders, so these are set after it and win.
+  api.use("/api/calendar/feed/*", feedHeaders);
   api.use(
     "*",
     secureHeaders({
@@ -96,7 +99,7 @@ export function createApp(given: AppDeps) {
   // Any successful change may have added games (create, import, promote, restore): let the art lookup check now.
   api.use("/api/*", async (c, next) => {
     await next();
-    if (c.req.method !== "GET" && c.res.status < 400) {
+    if (c.req.method !== "GET" && c.req.method !== "HEAD" && c.res.status < 400) {
       deps.enricher?.kick();
       detailsFor(deps.db)?.kick();
     }
@@ -113,6 +116,7 @@ export function createApp(given: AppDeps) {
   registerStatsRoutes(api);
   registerInsightRoutes(api);
   registerCalendarRoutes(api);
+  registerCalendarFeedRoutes(api);
   registerAchievementsRoutes(api);
   registerLookupRoutes(api);
   registerSearchRoutes(api);
@@ -138,7 +142,7 @@ export function createApp(given: AppDeps) {
 
   api.notFound((c) =>
     c.req.path.includes("/api/")
-      ? c.json(apiError("not_found", `There's no API route for ${c.req.method} ${c.req.path}.`), 404)
+      ? c.json(apiError("not_found", `There's no API route for ${c.req.method} ${safePath(c.req.path)}.`), 404)
       : c.text("Not found", 404),
   );
 
