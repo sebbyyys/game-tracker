@@ -1,11 +1,11 @@
 /** Steam play time on games that aren't in the tracker: offered, never added by itself. */
 import { afterEach, describe, expect, it } from "vitest";
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 import { splitPlayByDay } from "@gt/core";
 import { activity, games, meta, playSessions, playthroughs, steamWishlistItems } from "../src/db/schema.ts";
 import { resetAllData } from "../src/services/data.ts";
 import { dismissUntracked, UNTRACKED_KEY } from "../src/steam/untracked.ts";
-import { body, setupSync, type Fake } from "./steam-helpers.ts";
+import { body, KEY, setupSync, type Fake } from "./steam-helpers.ts";
 
 let close: (() => Promise<void>) | undefined;
 afterEach(async () => {
@@ -21,7 +21,8 @@ const orchard = (min: number, lastAt?: string): Fake["owned"] => ({ [APP]: { nam
 async function setup() {
   const clock = { now: new Date("2026-12-10T12:00:00Z") };
   const f: Fake = { requests: [], owned: orchard(500), store: {} };
-  const t = await setupSync(f, clock);
+  const logged: string[] = [];
+  const t = await setupSync(f, clock, (m) => logged.push(m));
   close = t.close;
   /** Steam answers with `owned` at `iso`, and the sync runs. */
   const seen = async (iso: string, owned: Fake["owned"]) => {
@@ -40,7 +41,7 @@ async function setup() {
   const allGames = () => t.db.select().from(games).orderBy(asc(games.id));
   const sessions = async () => (await t.db.select().from(playSessions).orderBy(asc(playSessions.playedOn), asc(playSessions.id))).map((r) => [r.playedOn, r.minutes]);
   const kept = async () => (await t.db.select().from(meta).where(eq(meta.key, UNTRACKED_KEY)))[0]?.value as { totals: Record<string, number>; waiting: Record<string, unknown> } | undefined;
-  return { ...t, f, clock, seen, played, offers, press, allGames, sessions, kept };
+  return { ...t, f, clock, logged, seen, played, offers, press, allGames, sessions, kept };
 }
 
 describe("what gets offered", () => {
@@ -175,6 +176,27 @@ describe("what gets offered", () => {
     t.f.owned = orchard(540, "2026-12-10T12:55:00Z");
     await t.sync.syncGame(g.id);
     expect(await t.offers()).toMatchObject([{ minutes: 40 }]);
+  });
+
+  it("leaves a sync that worked as it was when noting them fails, for all games and for one", async () => {
+    const t = await setup();
+    await t.setMode("auto");
+    const g = await t.add({ title: "Brass Atlas" }, { steamAppId: 31, steamPlaytimeMin: 100 });
+    // Nothing can be written for the games that aren't tracked.
+    await t.db.execute(sql`alter table meta add constraint no_untracked check (key <> 'steam_untracked')`);
+    const library = (min: number, lastAt: string): Fake["owned"] => ({ ...orchard(500), 31: { name: "Brass Atlas", min, lastAt } });
+    const status = await t.seen("2026-12-10T12:00:00Z", library(130, "2026-12-10T11:50:00Z"));
+    expect(status.playtime).toMatchObject({ lastError: null, addedMin: 30 });
+    t.clock.now = new Date("2026-12-10T13:00:00Z");
+    t.f.owned = library(160, "2026-12-10T12:55:00Z");
+    const one = await t.sync.syncGame(g.id);
+    expect(one).toMatchObject({ state: "added", addedMin: 30, message: null, activityId: expect.any(Number) });
+    // Said once each time, by the database's reason rather than with what was being written.
+    const mine = t.logged.filter((line) => line.includes("games that aren't tracked"));
+    expect(mine).toHaveLength(2);
+    for (const line of mine) expect(line).toContain("no_untracked");
+    expect(mine.join()).not.toContain("totals");
+    expect(t.logged.join()).not.toContain(KEY);
   });
 
   it("counts the same play once when syncs run at the same time", async () => {
