@@ -25,6 +25,7 @@ Back to the [README](../README.md).
 | Tags | `GET /api/tags`, `POST /api/tags/rename` (`from`, `to`; merges into an existing tag), `POST /api/tags/remove`, `GET /api/games?tag=…`; set with `tags` on a game or `addTags`/`removeTags` in bulk |
 | Price and people | `GET /api/people`, `POST /api/people/rename` (`from`, `to`; merges into an existing name), `POST /api/people/remove` (`name`), `GET /api/currencies`; see [below](#price-paid-and-played-with) |
 | Insights | `GET /api/sessions` (`from`, `to`, `gameId`), `GET /api/pick` (`minutes`, `mode=any\|continue\|new`, `tag`, `seed`), `GET /api/wrapped`, `GET /api/wrapped/{year}` |
+| Notifications | `GET /api/notifications`, `POST /api/notifications/{id}/read` and `/read-all`, `GET /api/notifications/channels` (`{ntfy, discord, webhook}`: which are set up, never the addresses), `POST /api/notifications/test` and `/test-digest` (`sent` and `failed` name the channels). What the [webhook](configuration.md#webhook) receives is described with its settings |
 | Releases | `GET /api/releases/upcoming` (tracked games not out yet, with the server's `today`); `?recentDays=30` also returns `recent`: games that came out in that many days before today and aren't completed. `GET /api/calendar/releases.ics`, `GET /api/calendar/feed/{key}.ics`, `GET/POST/DELETE /api/calendar/link` (see [below](#calendar-feed)) |
 | Commands | `POST /api/command` (`text`, `dryRun`): spoken-style commands, see [below](#commands-for-hermes) |
 | Wishlist | `GET /api/wishlist`, `GET /api/wishlist/search` (`q`, IGDB), `POST /api/wishlist` (`igdbId`, or `title` with `year`/`platform`), `GET /api/wishlist/status` (`{search, prices}`: which sources are set up, no outside calls), `PATCH /api/games/{id}/price` (`overrideMinor`, `overrideNote`), `POST /api/games/{id}/price/refresh`, `POST /api/wishlist/prices/refresh`, `GET /api/prices/stores`, `GET /api/igdb/cover/{imageId}`, `GET /api/pick/pool` |
@@ -103,7 +104,7 @@ A run and a completion can carry the day the story was finished (`storyOn`) and 
 - `runs.csv` and `completions.csv` of **Export everything** have "Story finished on" and "Story hours" columns, and the JSON backup keeps both fields.
 
 ### Price paid and played with
-A game can carry what you paid for it, and a run who you played with. Both are private: they are not on share cards, Wrapped pictures, the calendar feed or notifications.
+A game can carry what you paid for it, and a run who you played with. Both are private: they are not on share cards, Wrapped pictures, the calendar feed, notifications or the webhook.
 
 - `POST /api/games` and `PATCH /api/games/{id}` take `paidMinor` (hundredths, so `1999` is 19.99) and `paidCurrency` (three letters). `0` means free or a gift, and `null` clears both. An amount without a currency keeps the game's own, else the default: the currency of the game priced last, else the one of your price region, else `GBP`. `GET /api/currencies` answers `{preferred, used}`.
 - `POST /api/games/{id}/complete`, `PATCH /api/playthroughs/{id}` and `PATCH /api/completions/{id}` take `playedWith`, a list of names that replaces the one there (up to 20 of 40 characters; doubles in any case are dropped).
