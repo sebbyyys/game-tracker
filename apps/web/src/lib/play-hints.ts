@@ -6,9 +6,9 @@ import { daysBetween, formatDuration, SOURCE_LABEL, type PlaySource } from "@gt/
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { shortDate } from "./dates.ts";
 import { useSettings } from "./queries.ts";
-import { useSuggestions, type Suggestion } from "./suggestions.ts";
+import { useSuggestions, useUntrackedPlay, type Suggestion } from "./suggestions.ts";
 
-export interface PlayHint {
+interface Hint {
   /** What "closed on this device" is remembered by. */
   key: string;
   title: string;
@@ -16,16 +16,21 @@ export interface PlayHint {
   days: { date: string; minutes: number }[];
   /** "Steam", or the tracker that saw it. */
   source: string;
-  suggestion: Suggestion;
 }
 
-/** Every open hint, newest first. None while Steam play time is switched off. */
+/** A game in the tracker (its suggestion), or a Steam app that isn't in it yet. */
+export type PlayHint = Hint & ({ suggestion: Suggestion; appId?: undefined } | { suggestion?: undefined; appId: number });
+
+const lastDay = (h: PlayHint) => h.days[h.days.length - 1]?.date ?? "";
+
+/** Every open hint, last played first. None while Steam play time is switched off. */
 export function usePlayHints(): PlayHint[] {
   const mode = useSettings().data?.steam?.playtimeSync;
   const { data } = useSuggestions();
+  const { data: untracked } = useUntrackedPlay();
   return useMemo(() => {
     if (!mode || mode === "off") return [];
-    return (data ?? [])
+    const tracked: PlayHint[] = (data ?? [])
       .filter((s) => s.kind === "start_playing")
       .map((s) => ({
         key: `s${s.id}`,
@@ -35,7 +40,9 @@ export function usePlayHints(): PlayHint[] {
         source: s.payload.label ?? SOURCE_LABEL[(s.payload.source ?? "steam") as PlaySource] ?? "a tracker",
         suggestion: s,
       }));
-  }, [mode, data]);
+    const others: PlayHint[] = (untracked ?? []).map((u) => ({ key: `a${u.appId}`, title: u.name, minutes: u.minutes, days: u.days, source: "Steam", appId: u.appId }));
+    return [...tracked, ...others].sort((a, b) => lastDay(b).localeCompare(lastDay(a)));
+  }, [mode, data, untracked]);
 }
 
 /** "today", "since yesterday", "since Thursday" (within a week), else "since 11 Dec". */
@@ -47,9 +54,15 @@ export function sinceText(first: string, today: string): string {
   return `since ${shortDate(first, today)}`;
 }
 
-/** "You played 3h 00m of Celeste on Steam since Thursday." `named` false leaves the game out (its own page). */
-export const hintText = (h: PlayHint, today: string, named = true) =>
-  `You played ${formatDuration(h.minutes)}${named ? ` of ${h.title}` : ""} on ${h.source}${h.days[0] ? ` ${sinceText(h.days[0].date, today)}` : ""}.`;
+/**
+ * "You played 3h 00m of Celeste on Steam since Thursday. Add it to Now playing?", or for a game that isn't in the tracker
+ * "You played 1h 20m of Celeste on Steam. It isn't in your tracker yet." `named` false leaves the game out.
+ */
+export function hintText(h: PlayHint, today: string, named = true): string {
+  const played = `You played ${formatDuration(h.minutes)}${named ? ` of ${h.title}` : ""} on ${h.source}`;
+  if (h.appId !== undefined) return `${played}. It isn't in your tracker yet.`;
+  return `${played}${h.days[0] ? ` ${sinceText(h.days[0].date, today)}` : ""}. Add it to Now playing?`;
+}
 
 // ---------------------------------------------------------------------------------------------------------------
 // Closed on this device, and hints the page shows itself

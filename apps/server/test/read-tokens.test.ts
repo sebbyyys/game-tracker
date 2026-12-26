@@ -143,6 +143,7 @@ const REFUSED = [
   "/api/settings",
   "/api/setup",
   "/api/steam/sync/status",
+  "/api/steam/untracked",
   "/api/steam/wishlist/pending",
   "/api/suggestions",
   "/api/time/games/{id}",

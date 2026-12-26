@@ -10,6 +10,7 @@ import type { FetchLike } from "../enrich/sources.ts";
 import { SteamApi, SteamError, SteamUnavailableError } from "../import/steam.ts";
 import { getSettings } from "../services/settings.ts";
 import { syncPlaytime } from "./playtime-sync.ts";
+import { noteUntracked } from "./untracked.ts";
 import { syncWishlist, WishlistClient } from "./wishlist-sync.ts";
 
 export const SYNC_INTERVAL_MS = 3600_000;
@@ -101,7 +102,9 @@ export class SteamSync {
     return this.inTurn(async () => {
       try {
         const owned = await this.readOwned();
-        const r = await syncPlaytime(this.db, owned, { timeZone: this.cfg.timeZone, now: this.now(), source, only: { gameId }, completionsBefore });
+        const at = this.now();
+        const r = await syncPlaytime(this.db, owned, { timeZone: this.cfg.timeZone, now: at, source, only: { gameId }, completionsBefore });
+        await noteUntracked(this.db, owned, { now: at, timeZone: this.cfg.timeZone });
         const [repair] = r.repairActivityIds;
         const state = !r.games ? "not-in-library" : (r.note ?? (r.started ? "started" : r.sessions || repair ? "added" : r.suggested ? "suggested" : "unchanged"));
         return { state, addedMin: r.addedMin, message: null, activityId: r.activityId, ...(repair ? { repairActivityId: repair } : {}) };
@@ -135,6 +138,7 @@ export class SteamSync {
       try {
         const owned = await this.readOwned();
         const { addedMin } = await syncPlaytime(this.db, owned, { timeZone: this.cfg.timeZone, now: at, source, completionsBefore });
+        await noteUntracked(this.db, owned, { now: at, timeZone: this.cfg.timeZone });
         this.state.playtime = { lastRunAt: at.toISOString(), lastError: null, addedMin };
       } catch (e) {
         this.state.playtime = { lastRunAt: this.state.playtime.lastRunAt, lastError: this.safe(e) };

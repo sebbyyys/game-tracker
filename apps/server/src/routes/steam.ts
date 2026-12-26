@@ -1,10 +1,12 @@
 import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
 import { sourceOf, type AppEnv } from "../http/context.ts";
 import { apiError } from "../http/errors.ts";
+import { GameModel } from "../http/models.ts";
 import { errorResponses, IdParam, json, mutation } from "../http/schemas.ts";
 import { ConflictError } from "../services/errors.ts";
 import { syncSteamGame } from "../steam/game-sync.ts";
 import { steamSyncFor } from "../steam/sync.ts";
+import { addUntracked, dismissUntracked, ignoreUntracked, listUntracked } from "../steam/untracked.ts";
 import { addPendingWishlist, ignorePendingWishlist, listPendingWishlist } from "../steam/wishlist-sync.ts";
 import { ENRICH_OFF, OFF as ACHIEVEMENTS_OFF, syncOf, SyncResultModel } from "./achievements.ts";
 
@@ -64,6 +66,10 @@ const SyncStatusModel = z
   .openapi("SteamSyncStatus");
 const PendingModel = z.object({ appId: z.number().int(), title: z.string(), type: z.enum(["Game", "DLC"]), addedOn: z.string().nullable() }).openapi("SteamWishlistSuggestion");
 const AppIdsBody = z.object({ appIds: z.array(z.number().int().positive()).min(1).max(500) });
+const UntrackedModel = z
+  .object({ appId: z.number().int(), name: z.string(), minutes: z.number().int(), days: z.array(z.object({ date: z.string(), minutes: z.number().int() })) })
+  .openapi("SteamUntrackedPlay");
+const AppIdParam = z.object({ appId: z.coerce.number().int().positive().openapi({ param: { name: "appId", in: "path" } }) });
 const SYNC_OFF = "Steam sync isn't set up. Add STEAM_API_KEY and STEAM_ID to the server's .env (and leave ENRICH on), then restart.";
 
 const GameSyncModel = z
@@ -102,6 +108,68 @@ const jobView = (j: { id: string; state: "running" | "done" | "failed"; progress
 });
 
 export function registerSteamRoutes(app: OpenAPIHono<AppEnv>) {
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/api/steam/untracked",
+      tags: [TAG],
+      summary: "Games you played on Steam that aren't in the tracker",
+      description:
+        "Play time of 10 minutes or more that the sync has seen on a game the tracker doesn't have, since the game was first seen. " +
+        "Nothing is added by itself. Empty while Steam play time is off.",
+      responses: { 200: json(z.object({ items: z.array(UntrackedModel) })), 401: errorResponses[401] },
+    }),
+    async (c) => c.json({ items: await listUntracked(c.get("deps").db) }, 200),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/api/steam/untracked/{appId}/add",
+      tags: [TAG],
+      summary: "Add a played game and start it",
+      description: "Creates the game, starts it and puts the waiting play time on its days, as one undoable change. 409 when it was already dealt with or is in the tracker.",
+      request: { params: AppIdParam },
+      responses: { 200: json(mutation(GameModel)), ...errorResponses },
+    }),
+    async (c) => {
+      const { db, today } = c.get("deps");
+      return c.json(await addUntracked(db, c.req.valid("param").appId, { today: today(), now: c.get("deps").now?.() ?? new Date(), source: sourceOf(c.get("auth")) }), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/api/steam/untracked/{appId}/dismiss",
+      tags: [TAG],
+      summary: "Not now for a played game",
+      description: "Drops the waiting time and says nothing about this game for 30 days.",
+      request: { params: AppIdParam },
+      responses: { 204: { description: "Done" }, ...errorResponses },
+    }),
+    async (c) => {
+      await dismissUntracked(c.get("deps").db, c.req.valid("param").appId, c.get("deps").now?.() ?? new Date());
+      return c.body(null, 204);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/api/steam/untracked/{appId}/ignore",
+      tags: [TAG],
+      summary: "Never offer a played game",
+      description: "For demos and tools: it joins the ignored wishlist items, so it is never suggested or added again.",
+      request: { params: AppIdParam },
+      responses: { 204: { description: "Done" }, ...errorResponses },
+    }),
+    async (c) => {
+      await ignoreUntracked(c.get("deps").db, c.req.valid("param").appId, c.get("deps").now?.() ?? new Date());
+      return c.body(null, 204);
+    },
+  );
+
   app.openapi(
     createRoute({
       method: "get",

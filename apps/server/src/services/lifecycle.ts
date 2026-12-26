@@ -294,7 +294,7 @@ export async function startContext(tx: Tx, gameId: number, today: string) {
 export async function startFromSteam(
   tx: Tx,
   gameId: number,
-  o: { today: string; extra?: Time; mode?: "new" | "continue" },
+  o: { today: string; extra?: Time; mode?: "new" | "continue"; /** The day play began, when `extra` is older than today. */ startedOn?: string },
   undo: UndoOp[],
 ): Promise<{ ptId: number; summary: string; game: Game }> {
   const waiting = await openWaiting(tx, gameId, o.today);
@@ -302,7 +302,7 @@ export async function startFromSteam(
   if (!times.length) throw new ConflictError("That suggestion was already dealt with.");
   const mode = o.mode ?? (await startContext(tx, gameId, o.today)).mode;
   // Without waiting time the start day is today, as it always was.
-  const input: StartPlayingInput = { target: "Main", today: o.today, mode };
+  const input: StartPlayingInput = { target: "Main", today: o.today, mode, startedOn: o.startedOn };
   // Accepting a suggestion says no more than the start itself.
   const { result, summary } = await startWithTime(tx, gameId, input, { waiting, times, say: !!o.extra }, undo);
   return { ptId: result.playthrough.id, summary, game: result.game };

@@ -1,6 +1,7 @@
 /**
  * Round 60: "You played X. Add it to Now playing?" — the small card for play time on a game that isn't in Now playing,
- * on a computer and a phone. Makes its own games and time sources and removes them.
+ * on a computer and a phone. Makes its own games and time sources and removes them. Games that aren't tracked need Steam,
+ * so for those the server's answers are made up here (its rules are tested in apps/server/test/untracked.test.ts).
  */
 import { expect, test, type Page } from "@playwright/test";
 
@@ -51,6 +52,24 @@ const status = async (page: Page, id: number) => ((await (await page.request.get
 const card = (page: Page) => page.locator(".ph-card");
 /** The dot on Now playing, in whichever navigation is showing. */
 const dot = (page: Page) => page.getByRole("link", { name: /Play time to add/ }).filter({ visible: true });
+
+/** Two made-up Steam games that aren't tracked; `pressed` collects what was pressed on them. */
+async function untracked(page: Page) {
+  const days = [{ date: ago(1).slice(0, 10), minutes: 80 }];
+  const items = [
+    { appId: 999001, name: "Zz Copper Lantern", minutes: 80, days },
+    { appId: 999002, name: "Zz Map Editor", minutes: 80, days },
+  ];
+  const pressed: string[] = [];
+  await page.route("**/api/steam/untracked", (route) => route.fulfill({ json: { items } }));
+  await page.route("**/api/steam/untracked/*/*", (route) => {
+    const [appId, what] = new URL(route.request().url()).pathname.split("/").slice(-2);
+    pressed.push(`${what} ${appId}`);
+    items.splice(items.findIndex((i) => i.appId === Number(appId)), 1);
+    return what === "add" ? route.fulfill({ json: { result: {}, activityId: null } }) : route.fulfill({ status: 204 });
+  });
+  return pressed;
+}
 
 test.describe("computer", () => {
   test.use({ viewport: DESK });
@@ -134,6 +153,35 @@ test.describe("computer", () => {
     expect(await status(page, game.id)).toBe("playing");
   });
 
+  test("a game that isn't tracked can be added, put off or never offered", async ({ page }) => {
+    const pressed = await untracked(page);
+    await page.goto("backlog");
+    await expect(card(page)).toContainText("You played 1h 20m of Zz Copper Lantern on Steam. It isn't in your tracker yet.");
+    await expect(card(page)).toContainText("and 1 more");
+    await expect(dot(page)).toHaveCount(1);
+    await card(page).getByRole("button", { name: "Add it" }).click();
+    await expect(page.locator(".toast", { hasText: "Started Zz Copper Lantern" })).toBeVisible();
+    await expect(card(page)).toContainText("Zz Map Editor");
+
+    await page.goto("");
+    const section = page.getByRole("region", { name: "From Steam" });
+    await expect(section).toContainText("Zz Map Editor");
+    await expect(card(page)).toHaveCount(0);
+    await section.getByRole("button", { name: "Never for this game" }).click();
+    await expect(page.getByText("Zz Map Editor won't be offered again")).toBeVisible();
+    await expect(section).toHaveCount(0);
+    await expect(dot(page)).toHaveCount(0);
+    expect(pressed).toEqual(["add 999001", "ignore 999002"]);
+  });
+
+  test("Not now on a game that isn't tracked", async ({ page }) => {
+    const pressed = await untracked(page);
+    await page.goto("backlog");
+    await card(page).getByRole("button", { name: "Not now" }).click();
+    await expect(card(page)).toContainText("Zz Map Editor");
+    expect(pressed).toEqual(["dismiss 999001"]);
+  });
+
   test("Steam play time switched off means no hint", async ({ page }) => {
     const game = await addGame(page, "off");
     await seedWaiting(page, game);
@@ -171,6 +219,19 @@ test.describe("phone", () => {
     await page.goto(`backlog?game=${game.id}`);
     await expect(page.getByRole("dialog").locator(".ph-inline")).toBeVisible();
     await expect(card(page)).toHaveCount(0);
+  });
+
+  test("the card for a game that isn't tracked keeps its three buttons thumb sized", async ({ page }) => {
+    await untracked(page);
+    await page.goto("backlog");
+    await expect(card(page)).toContainText("It isn't in your tracker yet.");
+    for (const name of ["Add it", "Not now", "Never for this game", "Close"]) {
+      expect((await card(page).getByRole("button", { name }).boundingBox())!.height, name).toBeGreaterThanOrEqual(44);
+    }
+    const box = (await card(page).boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(PHONE.width);
+    expect(box.y + box.height).toBeLessThanOrEqual((await page.locator(".tabbar").boundingBox())!.y);
   });
 
   test("a toast's Undo stays in reach above the card", async ({ page }) => {

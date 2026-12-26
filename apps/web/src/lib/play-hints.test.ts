@@ -11,9 +11,10 @@ describe("play hints", () => {
     expect(sinceText("2026-12-05", "2026-12-12")).toBe("since 5 Dec");
   });
 
-  it("names the game, the time and where it was seen", () => {
-    expect(hintText(hint, "2026-12-12")).toBe("You played 3h 00m of Celeste on Steam since Thursday.");
-    expect(hintText(hint, "2026-12-12", false)).toBe("You played 3h 00m on Steam since Thursday.");
+  it("names the game, the time and where it was seen, and asks or says it isn't tracked", () => {
+    expect(hintText(hint, "2026-12-12")).toBe("You played 3h 00m of Celeste on Steam since Thursday. Add it to Now playing?");
+    expect(hintText(hint, "2026-12-12", false)).toBe("You played 3h 00m on Steam since Thursday. Add it to Now playing?");
+    expect(hintText({ ...hint, suggestion: undefined, appId: 30, minutes: 80 }, "2026-12-12")).toBe("You played 1h 20m of Celeste on Steam. It isn't in your tracker yet.");
   });
 
   it("stays closed until 30 more minutes were played", () => {

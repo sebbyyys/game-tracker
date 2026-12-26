@@ -15,7 +15,7 @@ import { startFromSteam } from "../services/lifecycle.ts";
 import { ConflictError, NotFoundError } from "../services/errors.ts";
 import { record, type ActivitySource, type UndoOp } from "../activity.ts";
 
-const DISMISS_DAYS = 30;
+export const DISMISS_DAYS = 30;
 const DAY_MS = 86_400_000;
 
 export const STORY_FINISH =

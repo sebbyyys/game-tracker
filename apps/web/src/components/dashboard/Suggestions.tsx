@@ -2,7 +2,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { MarkCompleteDialog } from "../actions/MarkCompleteDialog.tsx";
 import { GameArt } from "../GameArt.tsx";
-import { useShownOnPage } from "../../lib/play-hints.ts";
+import { HintActions } from "../PlayHint.tsx";
+import { hintText, usePlayHints, useShownOnPage } from "../../lib/play-hints.ts";
 import { acceptSuggestion, dismissSuggestion, useSuggestions, type Suggestion, type SuggestionKind } from "../../lib/suggestions.ts";
 import { useGameIndex } from "../../lib/queries.ts";
 import { playCue } from "../../lib/sound/cue.ts";
@@ -11,7 +12,8 @@ import { useGameDrawer } from "../../router.tsx";
 import "../../styles/suggestions.css";
 
 /**
- * Things Steam noticed: start a game you've been playing, or finish one you've cleared. Renders nothing when there are none.
+ * Things Steam noticed: start a game you've been playing (or add one that isn't tracked), or finish one you've cleared.
+ * Renders nothing when there are none.
  * `only` keeps one kind (Now playing shows the games to start).
  */
 export function Suggestions({ today, only }: { today: string; only?: SuggestionKind }) {
@@ -22,8 +24,10 @@ export function Suggestions({ today, only }: { today: string; only?: SuggestionK
   const [completing, setCompleting] = useState<Suggestion | null>(null);
   const [busy, setBusy] = useState<number | null>(null);
   const items = (q.data ?? []).filter((s) => !only || s.kind === only);
-  useShownOnPage(items.some((s) => s.kind === "start_playing"));
-  if (items.length === 0 && !completing) return null;
+  const hints = usePlayHints();
+  const untracked = only === "mark_complete" ? [] : hints.filter((h) => h.appId !== undefined);
+  useShownOnPage(untracked.length > 0 || items.some((s) => s.kind === "start_playing"));
+  if (items.length === 0 && untracked.length === 0 && !completing) return null;
   const refresh = () => qc.invalidateQueries({ queryKey: ["data"] });
   const artOf = (s: Suggestion) => index.data?.find((g) => g.id === s.gameId) ?? { id: s.gameId, title: s.title };
 
@@ -55,7 +59,7 @@ export function Suggestions({ today, only }: { today: string; only?: SuggestionK
 
   return (
     <>
-      {items.length > 0 ? (
+      {items.length > 0 || untracked.length > 0 ? (
         <section className="sug" aria-labelledby="h-sug">
           <div className="sug-head">
             <span className="mark" aria-hidden="true" />
@@ -84,6 +88,16 @@ export function Suggestions({ today, only }: { today: string; only?: SuggestionK
                   )}
                   <button type="button" className="btn ghost" disabled={busy === s.id} onClick={() => void dismiss(s)}>{s.kind === "start_playing" ? (s.payload.hasRuns ? "Ignore" : "Not now") : "Not yet"}</button>
                 </div>
+              </li>
+            ))}
+            {untracked.map((h) => (
+              <li key={h.key} className="sug-row">
+                <GameArt game={{ id: 0, title: h.title }} w={64} />
+                <div className="sug-text">
+                  <strong>{h.title}</strong>
+                  <p>{hintText(h, today, false)}</p>
+                </div>
+                <HintActions hint={h} className="sug-actions" />
               </li>
             ))}
           </ul>

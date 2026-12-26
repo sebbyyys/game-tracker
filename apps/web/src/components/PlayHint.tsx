@@ -5,7 +5,7 @@ import { useLayoutEffect, useEffect, useRef, useState, type RefObject } from "re
 import { closeHints, hintText, isClosed, useClosedHints, useHintsOnPage, usePlayHints, type PlayHint } from "../lib/play-hints.ts";
 import { useGameIndex } from "../lib/queries.ts";
 import { playCue } from "../lib/sound/cue.ts";
-import { acceptSuggestion, dismissSuggestion } from "../lib/suggestions.ts";
+import { acceptSuggestion, addUntracked, dismissSuggestion, dismissUntracked, ignoreUntracked } from "../lib/suggestions.ts";
 import { toast } from "../lib/undo.ts";
 import { daysText } from "./actions/WaitingRow.tsx";
 import { GameArt } from "./GameArt.tsx";
@@ -14,8 +14,8 @@ import "../styles/play-hint.css";
 
 const localToday = () => new Date().toLocaleDateString("sv");
 
-/** Add it (or continue / new run for a game with runs) and Not now. */
-export function HintActions({ hint }: { hint: PlayHint }) {
+/** Add it (or continue / new run for a game with runs) and Not now; for a game that isn't tracked, Never too. */
+export function HintActions({ hint, className = "ph-actions" }: { hint: PlayHint; className?: string }) {
   const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
   const s = hint.suggestion;
@@ -31,14 +31,20 @@ export function HintActions({ hint }: { hint: PlayHint }) {
   };
   const start = (mode?: "continue" | "new") =>
     act(async () => {
-      const m = await acceptSuggestion(s.id, mode);
+      const m = s ? await acceptSuggestion(s.id, mode) : await addUntracked(hint.appId);
       toast(`Started ${hint.title}`, { activityId: m.activityId ?? undefined });
       playCue({ moments: ["start"] });
     });
-  const continues = s.payload.runMode === "continue" && s.payload.runLabel;
+  const notNow = () => act(async () => void (s ? await dismissSuggestion(s.id) : await dismissUntracked(hint.appId)));
+  const never = (appId: number) =>
+    act(async () => {
+      await ignoreUntracked(appId);
+      toast(`${hint.title} won't be offered again`);
+    });
+  const continues = s?.payload.runMode === "continue" && s.payload.runLabel;
   return (
-    <div className="ph-actions">
-      {s.payload.hasRuns ? (
+    <div className={className}>
+      {s?.payload.hasRuns ? (
         <>
           {s.payload.runLabel ? (
             <button type="button" className={continues ? "btn primary" : "btn"} disabled={busy} onClick={() => void start("continue")}>
@@ -54,21 +60,26 @@ export function HintActions({ hint }: { hint: PlayHint }) {
           Add it
         </button>
       )}
-      <button type="button" className="btn ghost" disabled={busy} onClick={() => void act(async () => void (await dismissSuggestion(s.id)))}>
+      <button type="button" className="btn ghost" disabled={busy} onClick={() => void notNow()}>
         Not now
       </button>
+      {hint.appId !== undefined ? (
+        <button type="button" className="btn ghost" disabled={busy} onClick={() => void never(hint.appId)}>
+          Never for this game
+        </button>
+      ) : null}
     </div>
   );
 }
 
 /** The hint on the game's own page. */
 export function GamePlayHint({ gameId }: { gameId: number }) {
-  const hint = usePlayHints().find((h) => h.suggestion.gameId === gameId);
+  const hint = usePlayHints().find((h) => h.suggestion?.gameId === gameId);
   if (!hint) return null;
   const today = localToday();
   return (
     <div className="ph-inline">
-      <p className="ph-text">{hintText(hint, today, false)} Add it to Now playing?</p>
+      <p className="ph-text">{hintText(hint, today, false)}</p>
       {hint.days.length ? <p className="ph-days">{daysText(hint.days, today)}</p> : null}
       <HintActions hint={hint} />
     </div>
@@ -122,12 +133,13 @@ function Card({ hints, all, more }: { hints: PlayHint[]; all: PlayHint[]; more: 
   const hint = hints[0]!;
   const today = localToday();
   const rest = hints.length - 1;
-  const art = index.data?.find((g) => g.id === hint.suggestion.gameId) ?? { id: hint.suggestion.gameId, title: hint.title };
+  const gameId = hint.suggestion?.gameId;
+  const art = index.data?.find((g) => g.id === gameId) ?? { id: gameId ?? 0, title: hint.title };
   return (
     <div ref={ref} className="ph-card reveal" hidden={blocked}>
       <GameArt game={art} w={48} />
       <div className="ph-body">
-        <p className="ph-text">{hintText(hint, today)} Add it to Now playing?</p>
+        <p className="ph-text">{hintText(hint, today)}</p>
         {hint.days.length ? <p className="ph-days">{daysText(hint.days, today)}</p> : null}
         <HintActions key={hint.key} hint={hint} />
         {rest > 0 ? (

@@ -45,6 +45,33 @@ export const useSuggestions = () =>
     },
   });
 
+/** Play time on a Steam game that isn't in the tracker yet. */
+export interface UntrackedPlay {
+  appId: number;
+  name: string;
+  minutes: number;
+  days: { date: string; minutes: number }[];
+}
+
+export const useUntrackedPlay = () =>
+  useQuery({
+    queryKey: ["data", "steam-untracked"],
+    retry: false,
+    refetchInterval: HINTS_EVERY_MS,
+    queryFn: async () => {
+      try {
+        return (await api<{ items: UntrackedPlay[] }>("/api/steam/untracked")).items;
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 404) return [];
+        throw e;
+      }
+    },
+  });
+
+export const addUntracked = (appId: number) => api<Mutation<Game>>(`/api/steam/untracked/${appId}/add`, { method: "POST" });
+export const dismissUntracked = (appId: number) => api<null>(`/api/steam/untracked/${appId}/dismiss`, { method: "POST" });
+export const ignoreUntracked = (appId: number) => api<null>(`/api/steam/untracked/${appId}/ignore`, { method: "POST" });
+
 export const dismissSuggestion = (id: number) => api<Mutation<{ id: number }>>(`/api/suggestions/${id}/dismiss`, { method: "POST" });
 export const acceptSuggestion = <T = Game | { id: number }>(id: number, mode?: "continue" | "new") =>
   api<Mutation<T>>(`/api/suggestions/${id}/accept${mode ? `?mode=${mode}` : ""}`, { method: "POST" });
