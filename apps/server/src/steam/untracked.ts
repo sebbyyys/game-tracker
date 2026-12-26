@@ -100,7 +100,8 @@ export async function noteUntracked(db: Db, owned: OwnedGame[], o: { now: Date; 
     for (const g of owned) {
       const id = String(g.appId);
       const had = next.waiting[id];
-      if (tracked.app(g.appId)) {
+      // Added since it was offered (by app, or by hand under its name).
+      if (tracked.app(g.appId) || (had && tracked.title(g.name))) {
         delete next.totals[id];
         // Kept for a day, so taking the add back brings the offer back.
         const trackedAt = had?.trackedAt ?? o.now.toISOString();

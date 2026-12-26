@@ -39,7 +39,7 @@ async function setup() {
   const press = (what: "add" | "dismiss" | "ignore", app = APP) => t.api(`/api/steam/untracked/${app}/${what}`, { method: "POST" });
   const allGames = () => t.db.select().from(games).orderBy(asc(games.id));
   const sessions = async () => (await t.db.select().from(playSessions).orderBy(asc(playSessions.playedOn), asc(playSessions.id))).map((r) => [r.playedOn, r.minutes]);
-  const kept = async () => (await t.db.select().from(meta).where(eq(meta.key, UNTRACKED_KEY)))[0]?.value as { totals: Record<string, number> } | undefined;
+  const kept = async () => (await t.db.select().from(meta).where(eq(meta.key, UNTRACKED_KEY)))[0]?.value as { totals: Record<string, number>; waiting: Record<string, unknown> } | undefined;
   return { ...t, f, clock, seen, played, offers, press, allGames, sessions, kept };
 }
 
@@ -124,6 +124,17 @@ describe("what gets offered", () => {
     expect(await t.offers()).toEqual([]);
     expect((await t.press("add")).status).toBe(409);
     expect(await t.allGames()).toHaveLength(1);
+  });
+
+  it("forgets the offer a day after the game is found in the tracker", async () => {
+    const t = await setup();
+    await t.played();
+    await t.add({ title: "Quiet Orchard" });
+    await t.seen("2026-12-11T22:00:00Z", orchard(620));
+    expect((await t.kept())!.totals[APP]).toBeUndefined();
+    expect((await t.kept())!.waiting[APP]).toBeDefined();
+    await t.seen("2026-12-13T12:00:00Z", orchard(620));
+    expect((await t.kept())!.waiting[APP]).toBeUndefined();
   });
 
   it("is updated by a one-game sync too", async () => {
