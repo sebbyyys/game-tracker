@@ -237,7 +237,7 @@ The play time sync reads your whole Steam library, so it also sees play on games
 
 - `POST /api/steam/untracked/{appId}/add` creates the game (owned), starts it and puts the time on its days. It answers with the game and an `activityId` for one Undo, and 409 when the offer was already dealt with or the game is in the tracker.
 - `POST /api/steam/untracked/{appId}/dismiss` (204) drops the time and is quiet about the game for 30 days.
-- `POST /api/steam/untracked/{appId}/ignore` (204) puts it on the ignored Steam wishlist list, so it is never suggested or added.
+- `POST /api/steam/untracked/{appId}/ignore` puts it on the ignored Steam wishlist list, so it is never suggested or added. It returns `{result: {appId}, activityId}`; undoing that activity brings the offer back and leaves a wishlist item that was waiting as waiting.
 
 ### Timeline and Steam news
 **Play history** in a game's details opens on a **Timeline**: what happened to the game, newest first, under month headings (added, released, started, time played each day, achievements, notes and areas, shelved and resumed, completed or dropped, and changes of the lowest shop price; key shops are left out). It reads what is already stored and can't be edited there. **Play time**, the other half of the switch, lists each playthrough and its sessions; the app remembers which you picked. Things with no date are counted in a line at the end, not given one.

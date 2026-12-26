@@ -160,14 +160,12 @@ export function registerSteamRoutes(app: OpenAPIHono<AppEnv>) {
       path: "/api/steam/untracked/{appId}/ignore",
       tags: [TAG],
       summary: "Never offer a played game",
-      description: "For demos and tools: it joins the ignored wishlist items, so it is never suggested or added again.",
+      description: "For demos and tools: it joins the ignored wishlist items, so it is never suggested or added again. One undoable change.",
       request: { params: AppIdParam },
-      responses: { 204: { description: "Done" }, ...errorResponses },
+      responses: { 200: json(mutation(z.object({ appId: z.number().int() }))), ...errorResponses },
     }),
-    async (c) => {
-      await ignoreUntracked(c.get("deps").db, c.req.valid("param").appId, c.get("deps").now?.() ?? new Date());
-      return c.body(null, 204);
-    },
+    async (c) =>
+      c.json(await ignoreUntracked(c.get("deps").db, c.req.valid("param").appId, { now: c.get("deps").now?.() ?? new Date(), source: sourceOf(c.get("auth")) }), 200),
   );
 
   app.openapi(

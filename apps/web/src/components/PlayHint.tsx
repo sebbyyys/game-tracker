@@ -38,8 +38,8 @@ export function HintActions({ hint, className = "ph-actions" }: { hint: PlayHint
   const notNow = () => act(async () => void (s ? await dismissSuggestion(s.id) : await dismissUntracked(hint.appId)));
   const never = (appId: number) =>
     act(async () => {
-      await ignoreUntracked(appId);
-      toast(`${hint.title} won't be offered again`);
+      const m = await ignoreUntracked(appId);
+      toast(`${hint.title} won't be offered again`, { activityId: m.activityId });
     });
   const continues = s?.payload.runMode === "continue" && s.payload.runLabel;
   return (

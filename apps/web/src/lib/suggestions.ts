@@ -70,7 +70,7 @@ export const useUntrackedPlay = () =>
 
 export const addUntracked = (appId: number) => api<Mutation<Game>>(`/api/steam/untracked/${appId}/add`, { method: "POST" });
 export const dismissUntracked = (appId: number) => api<null>(`/api/steam/untracked/${appId}/dismiss`, { method: "POST" });
-export const ignoreUntracked = (appId: number) => api<null>(`/api/steam/untracked/${appId}/ignore`, { method: "POST" });
+export const ignoreUntracked = (appId: number) => api<Mutation<{ appId: number }>>(`/api/steam/untracked/${appId}/ignore`, { method: "POST" });
 
 export const dismissSuggestion = (id: number) => api<Mutation<{ id: number }>>(`/api/suggestions/${id}/dismiss`, { method: "POST" });
 export const acceptSuggestion = <T = Game | { id: number }>(id: number, mode?: "continue" | "new") =>

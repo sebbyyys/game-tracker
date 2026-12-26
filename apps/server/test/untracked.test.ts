@@ -275,11 +275,43 @@ describe("Not now and Never", () => {
   it("Never for this game joins the ignored list", async () => {
     const t = await setup();
     await t.played();
-    expect((await t.press("ignore")).status).toBe(204);
+    expect((await t.press("ignore")).status).toBe(200);
     expect(await t.offers()).toEqual([]);
     expect(await t.db.select().from(steamWishlistItems)).toMatchObject([{ appId: APP, title: "Quiet Orchard", state: "ignored" }]);
+    for (const what of ["add", "dismiss", "ignore"] as const) expect((await t.press(what)).status).toBe(409);
     await t.seen("2026-12-20T12:00:00Z", orchard(900, "2026-12-20T11:00:00Z"));
     expect(await t.offers()).toEqual([]);
+    expect((await t.kept())!.waiting[APP]).toBeDefined();
+    await t.seen("2026-12-21T13:00:00Z", orchard(930, "2026-12-21T12:00:00Z"));
+    expect((await t.kept())!.waiting[APP]).toBeUndefined();
+    expect(await t.offers()).toEqual([]);
+  });
+
+  it("Never has Undo, which brings the offer back, also after a sync", async () => {
+    const t = await setup();
+    await t.played();
+    const offer = await t.offers();
+    const { result, activityId } = await body(await t.press("ignore"));
+    expect(result).toEqual({ appId: APP });
+    expect((await t.db.select().from(activity).where(eq(activity.id, activityId)))[0]!.summary).toBe("Stopped offering Quiet Orchard");
+    await t.seen("2026-12-11T21:00:00Z", orchard(620, "2026-12-11T19:00:00Z"));
+    expect((await t.api(`/api/activity/${activityId}/undo`, { method: "POST" })).status).toBe(200);
+    expect(await t.db.select().from(steamWishlistItems)).toEqual([]);
+    expect(await t.offers()).toEqual(offer);
+    await t.seen("2026-12-11T22:00:00Z", orchard(640, "2026-12-11T21:50:00Z"));
+    expect(await t.offers()).toMatchObject([{ minutes: 140 }]);
+    expect((await t.press("add")).status).toBe(200);
+  });
+
+  it("Undo of Never leaves a waiting wishlist item waiting", async () => {
+    const t = await setup();
+    await t.played();
+    await t.db.insert(steamWishlistItems).values({ appId: APP, title: "Quiet Orchard", addedOn: "2026-10-01" });
+    const before = await t.db.select().from(steamWishlistItems);
+    const { activityId } = await body(await t.press("ignore"));
+    expect((await t.api(`/api/activity/${activityId}/undo`, { method: "POST" })).status).toBe(200);
+    expect(await t.db.select().from(steamWishlistItems)).toEqual(before);
+    expect(await t.offers()).toHaveLength(1);
   });
 
   it("Not now through the API", async () => {

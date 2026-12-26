@@ -3,7 +3,7 @@
  *
  * The sync reads the whole library anyway. For every app the tracker doesn't have, its last total is kept, and a later
  * gain of 10 minutes or more waits here (with its days) until you add the game, say "Not now" (quiet for 30 days) or
- * "Never for this game" (the wishlist's ignore list). Nothing is ever added by itself.
+ * "Never for this game" (the wishlist's ignore list, with Undo). Nothing is ever added by itself.
  *
  * All of it is one `meta` value. It isn't in backups, and a restore or "Start fresh" forgets it: the next sync then sees
  * every game for the first time, so old totals can't turn into play time.
@@ -11,7 +11,7 @@
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { formatDuration, mergeDays, titleKey, type DayMinutes, type Game } from "@gt/core";
-import { record, type ActivitySource } from "../activity.ts";
+import { record, toJsonRow, type ActivitySource, type UndoOp } from "../activity.ts";
 import type { Db, Tx } from "../db/client.ts";
 import { games, meta, steamWishlistItems as wishlist } from "../db/schema.ts";
 import { rankTitle } from "../enrich/match.ts";
@@ -41,7 +41,7 @@ const Waiting = z.object({
   days: z.array(z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), minutes: Minutes, hours: z.record(z.string(), z.number()).optional() })).min(1),
   lastPlayedOn: z.string().nullable(),
   lastPlayedAt: z.iso.datetime().nullable(),
-  /** Set once the game is in the tracker. */
+  /** Set once the game is in the tracker or on the never list; the offer is kept a day more, so Undo brings it back. */
   trackedAt: z.iso.datetime().optional(),
 });
 /** Anything else in the row (damaged, another version) reads as nothing kept. */
@@ -109,10 +109,10 @@ export async function noteUntracked(db: Db, owned: OwnedGame[], o: { now: Date; 
     for (const g of owned) {
       const id = String(g.appId);
       const had = next.waiting[id];
-      // Added since it was offered (by app, or by hand under its name).
+      // Added or ruled out since it was offered (by app, or added by hand under its name).
       if (tracked.app(g.appId) || (had && tracked.title(g.name))) {
         delete next.totals[id];
-        // Kept for a day, so taking the add back brings the offer back.
+        // Kept for a day, so taking that back brings the offer back.
         const trackedAt = had?.trackedAt ?? o.now.toISOString();
         if (had && now - Date.parse(trackedAt) < DAY_MS) next.waiting[id] = { ...had, trackedAt };
         else delete next.waiting[id];
@@ -176,7 +176,8 @@ async function onOffer<T>(db: Db, appId: number, job: (tx: Tx, offer: Waiting, s
   return db.transaction(async (tx) => {
     const state = await readState(tx, true);
     const offer = state?.waiting[String(appId)];
-    if (!state || !offer) throw new ConflictError("That was already dealt with.");
+    const [never] = await tx.select({ appId: wishlist.appId }).from(wishlist).where(and(eq(wishlist.appId, appId), eq(wishlist.state, "ignored")));
+    if (!state || !offer || never) throw new ConflictError("That was already dealt with.");
     const result = await job(tx, offer, state);
     await writeState(tx, state);
     return result;
@@ -218,10 +219,19 @@ export const dismissUntracked = (db: Db, appId: number, now: Date) =>
     delete state.waiting[String(appId)];
   });
 
-/** "Never for this game" (a demo, a tool): the same list as an ignored wishlist item. */
-export const ignoreUntracked = (db: Db, appId: number, now: Date) =>
+/**
+ * "Never for this game" (a demo, a tool): the same list as an ignored wishlist item. Undo puts that list back as it was
+ * (a wishlist item that was waiting waits again), and the offer comes back with it.
+ */
+export const ignoreUntracked = (db: Db, appId: number, ctx: { now: Date; source: ActivitySource }) =>
   onOffer(db, appId, async (tx, offer, state) => {
-    const ignored = { state: "ignored", resolvedAt: now };
+    const [before] = await tx.select().from(wishlist).where(eq(wishlist.appId, appId)).for("update");
+    const ignored = { state: "ignored", resolvedAt: ctx.now };
     await tx.insert(wishlist).values({ appId, title: offer.name, ...ignored }).onConflictDoUpdate({ target: wishlist.appId, set: ignored });
-    delete state.waiting[String(appId)];
+    const undo: UndoOp[] = before
+      ? [{ op: "update", table: "steamWishlistItems", id: appId, values: toJsonRow({ state: before.state, resolvedAt: before.resolvedAt }) }]
+      : [{ op: "delete", table: "steamWishlistItems", id: appId }];
+    const activityId = await record(tx, { action: "game.neverOffer", summary: `Stopped offering ${offer.name}`, undo, source: ctx.source });
+    delete state.totals[String(appId)];
+    return { result: { appId }, activityId };
   });

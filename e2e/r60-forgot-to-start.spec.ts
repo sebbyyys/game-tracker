@@ -61,12 +61,21 @@ async function untracked(page: Page) {
     { appId: 999002, name: "Zz Map Editor", minutes: 80, days },
   ];
   const pressed: string[] = [];
+  let ruledOut: typeof items = [];
   await page.route("**/api/steam/untracked", (route) => route.fulfill({ json: { items } }));
   await page.route("**/api/steam/untracked/*/*", (route) => {
     const [appId, what] = new URL(route.request().url()).pathname.split("/").slice(-2);
     pressed.push(`${what} ${appId}`);
-    items.splice(items.findIndex((i) => i.appId === Number(appId)), 1);
-    return what === "add" ? route.fulfill({ json: { result: {}, activityId: null } }) : route.fulfill({ status: 204 });
+    const gone = items.splice(items.findIndex((i) => i.appId === Number(appId)), 1);
+    if (what === "add") return route.fulfill({ json: { result: {}, activityId: null } });
+    if (what === "dismiss") return route.fulfill({ status: 204 });
+    ruledOut = gone;
+    return route.fulfill({ json: { result: { appId: Number(appId) }, activityId: 999900 } });
+  });
+  await page.route("**/api/activity/999900/undo", (route) => {
+    pressed.push("undo");
+    items.push(...ruledOut);
+    return route.fulfill({ json: { result: { undoneActivityId: 999900, action: "game.neverOffer", summary: "Stopped offering" }, activityId: 999901 } });
   });
   return pressed;
 }
@@ -168,10 +177,13 @@ test.describe("computer", () => {
     await expect(section).toContainText("Zz Map Editor");
     await expect(card(page)).toHaveCount(0);
     await section.getByRole("button", { name: "Never for this game" }).click();
-    await expect(page.getByText("Zz Map Editor won't be offered again")).toBeVisible();
+    const toast = page.locator(".toast", { hasText: "Zz Map Editor won't be offered again" });
+    await expect(toast).toBeVisible();
     await expect(section).toHaveCount(0);
     await expect(dot(page)).toHaveCount(0);
-    expect(pressed).toEqual(["add 999001", "ignore 999002"]);
+    await toast.getByRole("button", { name: "Undo" }).click();
+    await expect(section).toContainText("Zz Map Editor");
+    expect(pressed).toEqual(["add 999001", "ignore 999002", "undo"]);
   });
 
   test("Not now on a game that isn't tracked", async ({ page }) => {
