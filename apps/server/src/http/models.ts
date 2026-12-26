@@ -53,6 +53,8 @@ export const GameModel = z
     hltbExtraMin: nMin,
     hltb100Min: nMin,
     addedOn: nDate,
+    paidMinor: z.number().int().nullable().openapi({ description: "What you paid, in hundredths of paidCurrency; 0 means free or a gift; null: not said." }),
+    paidCurrency: nStr.openapi({ description: "Three-letter currency code of paidMinor; null exactly when paidMinor is." }),
     notes: nStr,
     backloggdUrl: nStr,
     hltbUrl: nStr,
@@ -156,6 +158,7 @@ export const PlaythroughModel = z
     review: nStr,
     storyOn: nDate.optional(),
     storyMin: nMin.optional(),
+    playedWith: z.array(z.string()).optional().openapi({ description: "Who you played this run with." }),
   })
   .openapi("Playthrough");
 
@@ -184,6 +187,7 @@ export const CompletionModel = z
     hltbMainMin: nMin,
     storyOn: nDate.optional(),
     storyMin: nMin.optional(),
+    playedWith: z.array(z.string()).optional().openapi({ description: "Who you played with, for a completion with no playthrough; one with a playthrough keeps the names there." }),
   })
   .openapi("Completion");
 
@@ -345,6 +349,7 @@ export const CompletedRowModel = z
     hundredPercent: z.boolean().nullable(),
     recommend: z.enum(RECOMMEND).nullable(),
     achievementsLabel: z.string(),
+    playedWith: z.array(z.string()).openapi({ description: "Who you played with, from the run when there is one." }),
   })
   .openapi("CompletedRow");
 

@@ -1,6 +1,6 @@
 import { ExternalLink, StickyNote } from "lucide-react";
 import { useMemo } from "react";
-import { buildRuns, earlierScoredRuns, formatDuration, formatPercent, formatRatio, pluralize, runLength, SOURCE_LABEL, type Game } from "@gt/core";
+import { buildRuns, costPerHourMinor, earlierScoredRuns, formatDuration, formatMinor, formatPaid, formatPercent, formatRatio, lifetimeMin, pluralize, runLength, SOURCE_LABEL, type Game } from "@gt/core";
 import { STATUS_HUE } from "../../lib/nav.ts";
 import { useSettings } from "../../lib/queries.ts";
 import { pickTip } from "../../lib/pickTip.ts";
@@ -42,6 +42,16 @@ export function OverviewTab({ d, mid, onTab, onAddNote }: { d: DrawerData; mid: 
   // With progress off: how long the game is, never held against the time played.
   const length = !progress && d.playing ? runLength(d.playing.playthrough, game) : null;
 
+  // What it cost, held against the total time this page shows: nothing at all without a price.
+  const total = status === "completed" ? played : status === "playing" ? (playing?.row.totalMin ?? null) : lifetimeMin(game, d.detail.playthroughs, d.detail.completions);
+  const perHour = costPerHourMinor(game.paidMinor, game.paidCurrency, total);
+  const paid = formatPaid(game.paidMinor, game.paidCurrency);
+  const paidFact = paid ? (
+    <Fact label="Paid" sub={perHour === null ? undefined : `${formatMinor(perHour, game.paidCurrency!)} an hour`}>
+      {paid}
+    </Fact>
+  ) : null;
+
   // The facts sit under the headline figures at the side, and under "Details" in the right column of the window.
   let facts: React.ReactNode = null;
   if (status === "backlog")
@@ -56,6 +66,7 @@ export function OverviewTab({ d, mid, onTab, onAddNote }: { d: DrawerData; mid: 
         <Fact label="100% ÷ main">{formatRatio(backlog?.completionistRatio)}</Fact>
         <Fact label="Age">{backlog?.releaseAge == null ? dash : pluralize(backlog.releaseAge, "year")}</Fact>
         <Fact label={game.owned ? "Got it" : "Wishlisted"}>{niceDate(game.addedOn)}</Fact>
+        {paidFact}
       </dl>
     );
   else if (status === "playing" && playing && !game.ongoing)
@@ -75,6 +86,7 @@ export function OverviewTab({ d, mid, onTab, onAddNote }: { d: DrawerData; mid: 
             </Fact>
           </>
         ) : null}
+        {paidFact}
       </dl>
     );
   else if (status === "playing" && playing)
@@ -82,6 +94,7 @@ export function OverviewTab({ d, mid, onTab, onAddNote }: { d: DrawerData; mid: 
       <dl className="dw-facts">
         <Fact label="Started">{niceDate(d.playing?.playthrough.startedOn)}</Fact>
         <Fact label="Last played">{niceDate(playing.row.lastPlayedOn)}</Fact>
+        {paidFact}
       </dl>
     );
   else if (status === "completed")
@@ -98,6 +111,7 @@ export function OverviewTab({ d, mid, onTab, onAddNote }: { d: DrawerData; mid: 
         <Fact label="Achievements">{completed?.row?.achievementsLabel ?? dash}</Fact>
         <Fact label="Released">{game.releaseYear ?? dash}</Fact>
         <Fact label="Got it">{niceDate(game.addedOn)}</Fact>
+        {paidFact}
       </dl>
     );
 

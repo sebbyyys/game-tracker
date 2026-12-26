@@ -28,6 +28,7 @@ import { registerSettingsRoutes } from "./routes/settings.ts";
 import { registerSetupRoutes } from "./routes/setup.ts";
 import { registerStatsRoutes } from "./routes/stats.ts";
 import { registerTagRoutes } from "./routes/tags.ts";
+import { registerPeopleRoutes } from "./routes/people.ts";
 import { registerInsightRoutes } from "./routes/insights.ts";
 import { registerLicenceRoutes } from "./routes/licences.ts";
 import { registerListRoutes } from "./routes/lists.ts";
@@ -112,6 +113,7 @@ export function createApp(given: AppDeps) {
   registerGamesRoutes(api);
   registerRelatedRoutes(api);
   registerTagRoutes(api);
+  registerPeopleRoutes(api);
   registerListRoutes(api);
   registerStatsRoutes(api);
   registerInsightRoutes(api);

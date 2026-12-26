@@ -32,6 +32,8 @@ export interface RootSearch {
   pick?: 1;
   /** Backlog: start filtered by this tag (Settings → Tags "Show in backlog"). */
   tag?: string;
+  /** Completed: start filtered to games you played with this person (the Dashboard's "Who you play with"). */
+  with?: string;
   /** Now playing: the playthrough whose editor is open. */
   open?: number;
   /** Starts something at once (the app icon's shortcuts): `log` opens Log time. */
@@ -50,6 +52,7 @@ const rootRoute = createRootRoute({
     if (typeof s.addq === "string" && s.addq.trim() && s.addq.length <= 2000) out.addq = s.addq.trim();
     if (s.pick === 1 || s.pick === "1") out.pick = 1;
     if (typeof s.tag === "string" && s.tag.trim() && s.tag.length <= 64) out.tag = s.tag.trim();
+    if (typeof s.with === "string" && s.with.trim() && s.with.length <= 64) out.with = s.with.trim();
     const o = Number(s.open);
     if (Number.isInteger(o) && o > 0) out.open = o;
     const action = launchAction(s.do);

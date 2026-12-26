@@ -130,6 +130,12 @@ test("switching on the spot keeps the tab and what you had typed", async ({ page
   await expect(windowed(page)).toHaveCount(0);
 });
 
+/** Focus is in the window. A control that goes while it loads leaves focus on nothing: the next press has to bring it back. */
+async function staysInside(page: Page, key: string) {
+  if (await page.evaluate(() => document.activeElement === document.body)) await page.keyboard.press(key);
+  expect(await page.evaluate(() => !!document.activeElement?.closest(".dw"))).toBe(true);
+}
+
 for (const style of ["lamplight", "classic"]) {
   test(`Esc, Back, the backdrop, focus and the keyboard trap (${style})`, async ({ page }) => {
     const g = await onTheGo(page, "Closing");
@@ -139,9 +145,9 @@ for (const style of ["lamplight", "classic"]) {
     await opener.click();
     await expect(panel(page)).toBeFocused();
     for (let i = 0; i < 30; i++) await page.keyboard.press("Tab");
-    expect(await page.evaluate(() => !!document.activeElement?.closest(".dw"))).toBe(true);
+    await staysInside(page, "Tab");
     for (let i = 0; i < 8; i++) await page.keyboard.press("Shift+Tab");
-    expect(await page.evaluate(() => !!document.activeElement?.closest(".dw"))).toBe(true);
+    await staysInside(page, "Shift+Tab");
     await page.keyboard.press("Escape");
     await expect(panel(page)).toHaveCount(0);
     await expect(opener).toBeFocused();

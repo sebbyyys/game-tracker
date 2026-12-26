@@ -315,6 +315,11 @@ export async function mergeGames(db: Db, keepId: number, dropId: number, source:
       put("criticScore", drop.criticScore);
       put("criticSource", drop.criticSource);
     }
+    // What you paid travels with its currency.
+    if (keep.paidMinor == null && drop.paidMinor != null) {
+      put("paidMinor", drop.paidMinor);
+      put("paidCurrency", drop.paidCurrency);
+    }
     if (keep.steamAppId == null && drop.steamAppId != null) {
       for (const f of STEAM_SET) if (f !== "trackAchievements" || keep.trackAchievements == null) put(f, drop[f]);
     }

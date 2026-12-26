@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resetLimiter } from "../src/auth/limiter.ts";
 import { exportBackup, restoreBackup } from "../src/backup/json.ts";
 import { exportZip } from "../src/backup/export.ts";
-import { games, users } from "../src/db/schema.ts";
+import { completions, games, playthroughs, users } from "../src/db/schema.ts";
 import { TEST_PASSWORD, TEST_TOKEN, testApp } from "./app-helpers.ts";
 
 // "today" is 2026-12-12 in testApp.
@@ -152,6 +152,20 @@ describe("the feed", () => {
     expect((await feed(t, key, {}, "?only=everything")).status).toBe(400);
     expect(summaries(await (await t.api("/api/calendar/releases.ics?only=wishlist")).text())).toEqual(["Zz Wished"]);
     expect((await t.api("/api/calendar/releases.ics?only=nope")).status).toBe(400);
+  });
+
+  it("leaves out what a game cost and who you play it with", async () => {
+    const t = await app();
+    const game = await addGame(t, "Zz Private", "2027-01-05", { status: "playing", paidMinor: 4321, paidCurrency: "GBP" });
+    await t.db.insert(playthroughs).values({ gameId: game.id, active: true, playedWith: ["Robin"] });
+    await t.db.insert(completions).values({ gameId: game.id, completedOn: "2026-11-01", playedWith: ["Alex"] });
+    const { key } = await makeKey(t);
+
+    const files = [await (await feed(t, key)).text(), await (await t.api("/api/calendar/releases.ics")).text()];
+    for (const body of files) {
+      expect(summaries(body)).toEqual(["Zz Private"]);
+      for (const secret of ["4321", "43.21", "GBP", "£", "Robin", "Alex"]) expect(body).not.toContain(secret);
+    }
   });
 
   it("sends calendar headers, and the file is an attachment", async () => {

@@ -1,5 +1,5 @@
 import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
-import { GAME_TYPES, ORIGINS, PRIORITIES, RECOMMEND, RUN_RESULTS, SPLIT_ENDS, STATUSES, TARGETS, tagKey } from "@gt/core";
+import { GAME_TYPES, MAX_MONEY_MINOR, ORIGINS, PRIORITIES, RECOMMEND, RUN_RESULTS, SPLIT_ENDS, STATUSES, TARGETS, tagKey } from "@gt/core";
 import { sourceOf, type AppEnv } from "../http/context.ts";
 import { CompatBusyError, compatFor } from "../enrich/compat.ts";
 import { DetailsBusyError, detailsFor } from "../enrich/details.ts";
@@ -35,6 +35,7 @@ import {
   getMergeInfo,
   mergeGames,
   mergeWithPreviousRun,
+  paidCurrencies,
   splitRun,
   updateSession,
   getCounts,
@@ -100,6 +101,8 @@ const GamePatchBody = z
     playedBefore: z.boolean(),
     priority: z.enum(PRIORITIES).nullable(),
     addedOn: IsoDate.nullable().openapi({ description: "The day you got the game; for a wishlist game, the day you wanted it." }),
+    paidMinor: z.number().int().min(0).max(MAX_MONEY_MINOR).nullable().openapi({ description: "What you paid, in hundredths of the currency (1999 is 19.99). 0 means free or a gift; null clears the price and its currency. Without paidCurrency it takes the game's own currency, else the default (GET /api/currencies)." }),
+    paidCurrency: z.string().max(8).nullable().openapi({ description: "Three-letter currency code of paidMinor, e.g. GBP." }),
     notes: nText,
     backloggdUrl: nText,
     hltbUrl: nText,
@@ -177,6 +180,7 @@ const SplitRunBody = z
   })
   .openapi("SplitRun");
 
+const PlayedWithInput = z.array(z.string()).max(50);
 const CompletionFields = {
   startedOn: IsoDate.nullable().openapi({ description: "When you started it; must not be after completedOn. Marking complete defaults to the playthrough's start." }),
   completedOn: IsoDate,
@@ -191,6 +195,7 @@ const CompletionFields = {
   storyOn: IsoDate.nullable().openapi({ description: "The day the story was finished; not in the future, before the start or after completedOn. Marking complete defaults to the run's." }),
   story: NullableDurationInput.openapi({ description: "The run's own time when the story was finished; not more than the time played. Marking complete defaults to the run's." }),
   storyMin: NullableDurationInput.openapi({ description: "Alias of `story`." }),
+  playedWith: PlayedWithInput.openapi({ description: "Who you played with: replaces the list. Up to 20 names of 40 characters; doubles (any case) are dropped. Kept on the run when there is one. Marking complete defaults to the run's." }),
 };
 const CompleteBody = z.object(CompletionFields).partial().openapi("MarkComplete");
 const CompletionPatchBody = z.object(CompletionFields).partial().openapi("CompletionPatch");
@@ -218,6 +223,7 @@ const PlaythroughPatchBody = z
     storyOn: IsoDate.nullable().openapi({ description: "The day the story was finished; null removes it." }),
     story: NullableDurationInput.openapi({ description: "The run's own time when the story was finished (minutes or \"32h\"); null removes it." }),
     storyMin: NullableDurationInput.openapi({ description: "Alias of `story`." }),
+    playedWith: PlayedWithInput.openapi({ description: "Who you played this run with: replaces the list. Up to 20 names of 40 characters; doubles (any case) are dropped." }),
   })
   .partial()
   .extend(HltbFields)
@@ -403,6 +409,18 @@ export function registerGamesRoutes(app: OpenAPIHono<AppEnv>) {
       responses: { 200: json(CountsModel), 401: e401 },
     }),
     async (c) => c.json(await getCounts(c.get("deps").db), 200),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/api/currencies",
+      tags: ["Games"],
+      summary: "Currencies for a price",
+      description: "`preferred` is what a new price starts with: the most recently priced game's currency, else the price region's, else GBP. `used` lists the currencies on your games.",
+      responses: { 200: json(z.object({ preferred: z.string(), used: z.array(z.string()) }).openapi("Currencies")), 401: e401 },
+    }),
+    async (c) => c.json(await paidCurrencies(c.get("deps").db), 200),
   );
 
   app.openapi(
@@ -887,7 +905,7 @@ export function registerGamesRoutes(app: OpenAPIHono<AppEnv>) {
       path: "/api/completions/{id}",
       tags: ["Completed"],
       summary: "Edit a completion",
-      description: "Partial update of date, time played, score, 100%, recommend, notes or the HLTB main override.",
+      description: "Partial update of date, time played, score, 100%, recommend, notes, the HLTB main override or who you played with (kept on the playthrough when the completion has one, so read it there).",
       request: { params: IdParam, ...body(CompletionPatchBody) },
       responses: { 200: json(mutation(CompletionModel)), ...errs },
     }),

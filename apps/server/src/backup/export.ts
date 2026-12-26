@@ -4,7 +4,7 @@
  * are left out of both). Accounts are left out of the copy inside the ZIP: a restore never reads them. Sign-ins, keys,
  * tokens and notification addresses aren't part of a backup at all.
  */
-import { buildRuns, formatDuration, hourRanges, hourTotal, isWishlist, SOURCE_LABEL, todayIn, type Completion, type Game, type HourMinutes, type PlaySource, type Playthrough, type Run } from "@gt/core";
+import { buildRuns, completionNames, formatDuration, hourRanges, hourTotal, isWishlist, SOURCE_LABEL, todayIn, type Completion, type Game, type HourMinutes, type PlaySource, type Playthrough, type Run } from "@gt/core";
 import type { PgTable } from "drizzle-orm/pg-core";
 import { toCsv } from "../activity.ts";
 import type { Db } from "../db/client.ts";
@@ -97,6 +97,8 @@ function csvFiles(backup: BackupFile, timeZone: string): ZipEntry[] {
     ["Priority", (g) => g.priority],
     ["Tags", (g) => list(g.tags)],
     ["Added on", (g) => g.addedOn],
+    ["Paid", (g) => money(g.paidMinor)],
+    ["Currency", (g) => g.paidCurrency],
     ["Status changed on", (g) => day(g.statusChangedAt)],
     ...duration<Row<typeof schema.games>>("Main story", (g) => g.hltbMainMin),
     ...duration<Row<typeof schema.games>>("Main + extras", (g) => g.hltbExtraMin),
@@ -129,6 +131,7 @@ function csvFiles(backup: BackupFile, timeZone: string): ZipEntry[] {
     ...duration<Row<typeof schema.playthroughs>>("Time on the clock", (p) => p.playedMin),
     ["Story finished on", (p) => runOf.get(p.id)?.storyOn],
     ...duration<Row<typeof schema.playthroughs>>("Story hours", (p) => runOf.get(p.id)?.storyMin),
+    ["Played with", (p) => list(p.playedWith)],
     ["Current area", (p) => p.currentArea],
     ["Notes", (p) => p.notes],
     ["Review", (p) => runOf.get(p.id)?.review],
@@ -161,6 +164,7 @@ function csvFiles(backup: BackupFile, timeZone: string): ZipEntry[] {
     ["Score (out of 10)", (c) => c.score],
     ["Everything done (100%)", (c) => yesNo(c.hundredPercent)],
     ["Recommend", (c) => c.recommend],
+    ["Played with", (c) => list(completionNames(c as never, playthroughs as never))],
     ["Review", (c) => c.notes],
   ];
 

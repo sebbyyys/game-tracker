@@ -1,6 +1,6 @@
 import { Pencil, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { buildRuns, formatDuration, SOURCE_LABEL, type Run } from "@gt/core";
+import { buildRuns, formatDuration, SOURCE_LABEL, type Run, withText } from "@gt/core";
 import { api, type Mutation } from "../../lib/api.ts";
 import { useRunAction } from "../../lib/actions.ts";
 import type { PlaySession, Playthrough } from "../../lib/types.ts";
@@ -94,6 +94,7 @@ function Playthrough({ p, run: asRun, title, number }: { p: Playthrough & { sess
         {p.lastPlayedOn ? `, last played ${niceDate(p.lastPlayedOn)}` : ""}
         {p.clockStartMin ? `. ${formatDuration(p.clockStartMin)} was already on the clock.` : ""}
       </p>
+      {asRun?.playedWith.length ? <p className="dw-note">{withText(asRun.playedWith)}</p> : null}
       {p.active ? (
         <button type="button" className="btn sm" onClick={() => setDialog("add")}>
           Log time

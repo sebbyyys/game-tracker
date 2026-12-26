@@ -238,7 +238,7 @@ async function undoneText(tx: Tx, summary: string, ops: UndoOp[]): Promise<strin
   const op = main[0];
   if (main.length === 1 && op?.op === "update" && (op.table === "games" || op.table === "completions" || op.table === "playthroughs")) {
     const g = schema.games;
-    const from = tx.select({ title: g.title, status: g.status, owned: g.owned }).from(g);
+    const from = tx.select({ title: g.title, status: g.status, owned: g.owned, paidMinor: g.paidMinor, paidCurrency: g.paidCurrency }).from(g);
     const [row] =
       op.table === "games"
         ? await from.where(eq(g.id, op.id))

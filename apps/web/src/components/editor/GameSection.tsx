@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { useSettings } from "../../lib/queries.ts";
 import type { Game } from "../../lib/types.ts";
 import { emptyToNull } from "../drawer/shared.tsx";
+import { PriceEdit } from "../price/PriceEdit.tsx";
 import { DurationEdit, SelectField, TextField } from "./fields.tsx";
 import "../../styles/ongoing.css";
 
@@ -17,6 +18,8 @@ export interface GameValues {
   playedBefore: boolean;
   priority: Game["priority"];
   addedOn: string | null;
+  paidMinor: number | null;
+  paidCurrency: string | null;
   notes: string | null;
   backloggdUrl: string | null;
   hltbUrl: string | null;
@@ -36,6 +39,8 @@ export const gameValuesOf = (g: Game): GameValues => ({
   playedBefore: g.playedBefore,
   priority: g.priority,
   addedOn: g.addedOn,
+  paidMinor: g.paidMinor,
+  paidCurrency: g.paidCurrency,
   notes: g.notes,
   backloggdUrl: g.backloggdUrl,
   hltbUrl: g.hltbUrl,
@@ -55,7 +60,25 @@ const yearError = (v: string) => (v === "" || (Number.isInteger(Number(v)) && Nu
  * `art` are slots because they need a saved game (tags and art are set after adding one). `wishlist` words the date as the
  * day you wanted the game; `latest` (Add game) is the last day it may be.
  */
-export function GameSection({ values: v, save, tags, art, isNew, wishlist, latest }: { values: GameValues; save: GameSave; tags: ReactNode; art?: ReactNode; isNew?: boolean; wishlist: boolean; latest?: string }) {
+export function GameSection({
+  values: v,
+  save,
+  tags,
+  art,
+  isNew,
+  wishlist,
+  latest,
+  onPriceInvalid,
+}: {
+  values: GameValues;
+  save: GameSave;
+  tags: ReactNode;
+  art?: ReactNode;
+  isNew?: boolean;
+  wishlist: boolean;
+  latest?: string;
+  onPriceInvalid?: (bad: boolean) => void;
+}) {
   const settings = useSettings();
   const t = v.title.trim() || "this game";
   // In a new game each keystroke goes into the form untouched; an existing game saves trimmed text when you leave the field.
@@ -79,6 +102,16 @@ export function GameSection({ values: v, save, tags, art, isNew, wishlist, lates
           live={isNew}
           onSave={(x) => save({ addedOn: x || null }, wishlist ? `Wishlist date of ${t} updated.` : `Date you got ${t} updated.`)}
         />
+        {/* Nothing is paid for a game you only want, unless you said so. */}
+        {wishlist && v.paidMinor === null ? null : (
+          <PriceEdit
+            minor={v.paidMinor}
+            currency={v.paidCurrency}
+            live={isNew}
+            onInvalid={onPriceInvalid}
+            onSave={(paidMinor, paidCurrency) => save({ paidMinor, paidCurrency: paidCurrency as string | null }, `Price paid for ${t} updated.`)}
+          />
+        )}
         <div className="field">
           <span className="lbl">{isNew ? "History" : "Ownership"}</span>
           {isNew ? null : (

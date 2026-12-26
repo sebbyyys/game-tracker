@@ -88,7 +88,7 @@ export const actions = {
     tag(api<Mutation<{ game: Game; playthrough: Playthrough }>>(`/api/games/${gameId}/start`, { method: "POST", json: body }), { skip: SKIP.lifecycle, cue: { moments: ["start"] } }),
   complete: (
     gameId: number,
-    body: { startedOn?: string | null; completedOn?: string; played?: number; story?: number | null; storyOn?: string | null; score?: number | null; hundredPercent?: boolean; recommend?: Recommend | null; notes?: string | null },
+    body: { startedOn?: string | null; completedOn?: string; played?: number; story?: number | null; storyOn?: string | null; score?: number | null; hundredPercent?: boolean; recommend?: Recommend | null; notes?: string | null; playedWith?: string[] },
   ) => withCue(["finish"], () => api<Mutation<{ game: Game; completion: Completion }>>(`/api/games/${gameId}/complete`, { method: "POST", json: body }), { skip: SKIP.lifecycle }),
   /** Drop or shelve the current run: the game goes back to the backlog and the run stays in its history. */
   endRun: (gameId: number, result: RunResult) =>
@@ -117,7 +117,8 @@ export const actions = {
   bulkScore: (ids: number[], score: number | null) =>
     tag(api<Mutation<{ count: number }>>("/api/completions/bulk", { method: "POST", json: { ids, patch: { score } } }), { skip: SKIP.completion }),
   updatePlaythrough: (id: number, patch: Record<string, unknown>) =>
-    tag(api<Mutation<Playthrough>>(`/api/playthroughs/${id}`, { method: "PATCH", json: patch }), { skip: SKIP.playthrough }),
+    // The names on a run also show on Completed.
+    tag(api<Mutation<Playthrough>>(`/api/playthroughs/${id}`, { method: "PATCH", json: patch }), { skip: "playedWith" in patch ? SKIP.lifecycle : SKIP.playthrough }),
   splitRun: (playthroughId: number, choice: SplitChoice) =>
     api<Mutation<{ earlier: Playthrough; later: Playthrough }>>(`/api/playthroughs/${playthroughId}/split`, { method: "POST", json: choice }),
   mergeRun: (playthroughId: number) => api<Mutation<Playthrough>>(`/api/playthroughs/${playthroughId}/merge-previous`, { method: "POST" }),

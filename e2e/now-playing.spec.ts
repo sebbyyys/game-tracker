@@ -233,7 +233,7 @@ test("with progress off, no target figures show in any layout, the editor or the
     await expect(ed.getByLabel("Time left")).toHaveCount(0);
     await expect(ed.getByRole("button", { name: "100%" })).toBeVisible(); // the target choice is your data: still editable
     await expect(ed.getByText("Estimated finish")).toHaveCount(0);
-    await expect(ed.getByLabel("Played")).toBeVisible();
+    await expect(ed.getByLabel("Played", { exact: true })).toBeVisible();
     await expect(ed.getByText("Last played")).toBeVisible();
   }
   await page.goto("./");

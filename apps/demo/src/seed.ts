@@ -14,7 +14,7 @@ const SEEDED_KEY = "demo_seeded";
  * this value, the worker wipes that visitor's demo and seeds it again, so they get the new data without clicking
  * "Reset demo". Bump it whenever demo-seed.json, demoExtras handling or the covers change.
  */
-export const DEMO_SEED_VERSION = "2026-12-24.1";
+export const DEMO_SEED_VERSION = "2026-12-26.1";
 
 export interface DemoExtras {
   price?: {
@@ -109,7 +109,8 @@ async function finishedRuns(db: Db, gameId: number, sessions: [string, number][]
     if (mine.length) {
       const [pt] = await db
         .insert(playthroughs)
-        .values({ gameId, active: false, startedOn: c.startedOn, clockStartMin, playedMin, lastPlayedOn: mine.map(([day]) => day).sort().at(-1)! })
+        // The run keeps who it was played with once there is one; the completion's own names are only read without it.
+        .values({ gameId, active: false, startedOn: c.startedOn, clockStartMin, playedMin, lastPlayedOn: mine.map(([day]) => day).sort().at(-1)!, playedWith: c.playedWith })
         .returning({ id: playthroughs.id });
       await db.update(completions).set({ playthroughId: pt!.id }).where(eq(completions.id, c.id));
       await fillRun(db, pt!.id, mine, journal.filter(inRun));

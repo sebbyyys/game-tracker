@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
-import { formatDuration, runLength } from "@gt/core";
+import { formatDuration, runLength, withText } from "@gt/core";
 import { initials, pickArt } from "../../../lib/art.ts";
 import { useSettings } from "../../../lib/queries.ts";
 import { useEnrichSources } from "../../../lib/sources.ts";
@@ -104,6 +104,7 @@ function Screen({ item, today, logHere }: { item: PlayingItem; today: string; lo
         {pt.name ? <p className="hh-run">{pt.name}</p> : null}
         <h2 id="hh-now-h"><button type="button" title={r.title} onClick={() => drawer.open(r.gameId)}>{r.title}</button></h2>
         <p className="hh-sub">{where ? `${where}. ` : ""}{last}</p>
+        {pt.playedWith?.length ? <p className="hh-sub">{withText(pt.playedWith)}.</p> : null}
         <dl className="hh-readouts">
           <div><dt>Played</dt><dd><Roll value={formatDuration(r.playedMin)} /></dd></div>
           {pt.storyMin != null ? <div><dt>Story</dt><dd><Roll value={formatDuration(pt.storyMin)} /></dd></div> : null}

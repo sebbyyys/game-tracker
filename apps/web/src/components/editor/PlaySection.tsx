@@ -8,6 +8,7 @@ import { useSessions } from "../../lib/queries.ts";
 import { DurationCommit, Switch, TextCommit, type SaveResult } from "../playing/fields.tsx";
 import { paceText, quietNote, useShowProgress, type PlayingItem } from "../playing/parts.tsx";
 import { IconButton, Icon } from "../ui.tsx";
+import { NamesField } from "../people/NamesField.tsx";
 import { LogTimeDialog } from "../actions/LogTimeDialog.tsx";
 import { TargetPicker } from "./controls.tsx";
 import "../../styles/play-fields.css";
@@ -183,6 +184,8 @@ export function PlayFields({ item, today }: { item: PlayingItem; today: string }
         <div className="ed-full">
           <TextCommit label="Playthrough notes" value={pt.notes ?? ""} multiline placeholder="Where you are, what's next" onSave={(v) => savePt({ notes: v }, `Updated the notes for ${row.title}.`)} />
         </div>
+
+        <NamesField className="field ed-full" names={pt.playedWith ?? []} onChange={async (next) => (await savePt({ playedWith: next }, `Names on ${row.title} updated.`)) === null} />
 
         <div className="ed-full ed-hold">
           <Switch label="On hold" checked={row.onHold} onChange={(v) => void savePt({ onHold: v }, v ? `${row.title} is on hold.` : `${row.title} is back on the go.`)} />

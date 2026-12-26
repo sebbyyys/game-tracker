@@ -8,6 +8,8 @@ Both importers first show a **dry run** (what would be added, warnings, near-dup
 
 **From the Google Sheet:** *File → Download → Microsoft Excel (.xlsx)*, or one CSV per tab. Then Settings → Backup and import → *Sheet export* and pick the file(s). Columns are matched by their header names; any column it doesn't recognise is listed in the dry run.
 
+Three optional columns: **Paid** (also `Price Paid` or `Cost`), such as `19.99`, `£19.99`, `19,99` or `Free`; **Currency**, a three-letter code (without it, the symbol or code in Paid is used, then the game's own, then the default); and **Played With** on the Now Playing and Completed tabs, names separated by commas or semicolons. A blank cell never clears anything, and importing the same file again adds nothing.
+
 **From the command line,** inside the container:
 
 ```bash

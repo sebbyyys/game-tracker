@@ -1,0 +1,4 @@
+/* "Price paid": the amount and its currency. */
+.pr-row { display: flex; gap: 6px; min-width: 0; }
+.pr-row .inp { flex: 1 1 auto; width: 0; min-width: 0; }
+.pr-row .pr-cur { flex: 0 0 92px; width: 92px; }

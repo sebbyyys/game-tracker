@@ -5,7 +5,8 @@ import { usePhone } from "../lib/use-media.ts";
 import { useStyle } from "../lib/theme.ts";
 import { useOwnView } from "../components/looks/handheld/useOwnView.ts";
 import { pickTip } from "../lib/pickTip.ts";
-import { formatDuration, formatRatio, pluralize } from "@gt/core";
+import { formatDuration, formatPaid, formatRatio, pluralize } from "@gt/core";
+import { moneyKey } from "../components/price/moneyKey.ts";
 import { Dialog } from "../components/Dialog.tsx";
 import { DataTable, type Column, type TableContext } from "../components/DataTable.tsx";
 import { useViewPref, ViewSwitcher, WishlistChip, type GalleryConfig, type ViewMode } from "../components/views/index.ts";
@@ -232,6 +233,8 @@ export function BacklogPage() {
   };
   // The Tags column only appears once some game has a tag.
   const anyTags = tagOpts.length > 0;
+  // And Paid once some game has a price.
+  const anyPaid = useMemo(() => rows.some((r) => r.game.paidMinor !== null), [rows]);
 
   const buckets = settings.data?.lengthBuckets.map((b) => b.label);
   const art = density === "compact" ? 46 : 64;
@@ -364,6 +367,7 @@ export function BacklogPage() {
         filter: { value: (r) => r.row.lengthBucket ?? "Unknown", order: buckets, label: (v) => shortBucket(v) },
         cell: (r) => <LengthMark bucket={r.row.lengthBucket} color={bucketColor(settings.data, r.row.lengthBucket)} ongoing={r.game.ongoing} />,
       },
+      ...(anyPaid ? [{ id: "paid", header: "Paid", width: 84, align: "right", hideOnPhone: true, sort: (r: Row) => moneyKey(r.game.paidMinor, r.game.paidCurrency), csv: (r: Row) => formatPaid(r.game.paidMinor, r.game.paidCurrency), cell: (r: Row) => formatPaid(r.game.paidMinor, r.game.paidCurrency) || dash } satisfies Column<Row>] : []),
       ...(anyTags ? [{ id: "tags", header: "Tags", width: 190, hideOnPhone: true, csv: (r: Row) => r.game.tags.join("; "), cell: (r: Row) => <TagChips tags={r.game.tags} /> } satisfies Column<Row>] : []),
       ...(showScore
         ? [{ id: "score", header: "Pick score", align: "right", width: 90, sort: (r: Row) => r.row.pickScore, csv: (r: Row) => r.row.pickScore, cell: (r: Row) => (r.row.pickScore == null ? dash : r.row.pickScore) } satisfies Column<Row>]
@@ -382,7 +386,7 @@ export function BacklogPage() {
         ),
       },
     ],
-    [tied, buckets, settings.data, anyTags, showPick, showScore, art, openPop, startGame],
+    [tied, buckets, settings.data, anyTags, anyPaid, showPick, showScore, art, openPop, startGame],
   );
 
   const onOpenRow = useCallback((r: Row) => openGame(r.game.id), [openGame]);

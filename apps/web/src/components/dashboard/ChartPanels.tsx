@@ -1,7 +1,7 @@
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useMemo, useState, type ComponentType, type ReactNode } from "react";
-import { daysBetween, formatDuration, formatPercent, genreSentence, habitSentence, habitTime, hourClock, releaseAgeSentence, timelineWindow, timeOfDaySentence, timeOfDayThin, usualWords, WEEKDAYS, type BacklogAge, type DashboardCharts, type GenreSpread, type Habits, type LookBackRow, type ReleaseAgeSplit, type TimeOfDay } from "@gt/core";
+import { daysBetween, formatDuration, formatMinor, formatPercent, genreSentence, habitSentence, habitTime, hourClock, releaseAgeSentence, timelineWindow, timeOfDaySentence, timeOfDayThin, usualWords, WEEKDAYS, type BacklogAge, type DashboardCharts, type GenreSpread, type Habits, type LookBackRow, type ReleaseAgeSplit, type Spending, type TimeOfDay } from "@gt/core";
 import { api } from "../../lib/api.ts";
 import { DayBars, GroupedBars, HBarList, Heatmap, Timeline, timelineSummary, TIMELINE_STATES, type BarGroup, type HeatDay } from "../charts/index.ts";
 import { Select } from "../Select.tsx";
@@ -14,7 +14,7 @@ import type { Section } from "../../lib/nav.ts";
 /**
  * The optional chart panels. Each is a card with a Chart/Table switch, a hover tooltip, and a plain sentence when there
  * is nothing to draw yet. They read one request, `/api/stats/charts` (Looking back, Backlog age, Genres, New or older
- * games and Playing habits read `/api/stats/insights`), which React Query shares between them.
+ * games, Playing habits, What you spent and Who you play with read `/api/stats/insights`), which React Query shares between them.
  * To add one: write the component here, add it to CHART_PANELS, and add its line to panels.ts.
  */
 
@@ -684,11 +684,125 @@ function TimeOfDayPart({ time: t, view }: { time: TimeOfDay; view: "chart" | "ta
   );
 }
 
+/* ── What you spent ── */
+
+function SpendingPanel() {
+  return (
+    <WithData q={useInsights()} title="What you spent">
+      {(d) => <SpendingBody spending={d.spending ?? { currencies: [], unpriced: 0 }} />}
+    </WithData>
+  );
+}
+
+function SpendingBody({ spending }: { spending: Spending }) {
+  const openGame = useOpenGame();
+  const [pick, setPick] = useState<string | null>(null);
+  const c = spending.currencies.find((x) => x.currency === pick) ?? spending.currencies[0];
+  const money = (minor: number) => formatMinor(minor, c!.currency);
+  const notes = [
+    c?.undated ? `${plural(c.undated, "priced game has", "priced games have")} no "Got it on" date, so ${c.undated === 1 ? "it is" : "they are"} in no year.` : "",
+    spending.unpriced ? `${plural(spending.unpriced, "owned game has", "owned games have")} no price yet.` : "",
+  ].filter(Boolean);
+  const noYears = <p className="spend-none">No priced game has a "Got it on" date, so there is nothing to show by year.</p>;
+  return (
+    <ChartCard
+      title="What you spent"
+      sub={c ? `${money(c.totalMinor)} on ${plural(c.games, "game", "games")}, ${money(c.averageMinor)} each on average` : undefined}
+      empty={c ? undefined : "No prices yet. Open a game and pick Price paid from More, or right-click it."}
+      controls={
+        spending.currencies.length > 1 ? (
+          <div className="seg-ctl" role="group" aria-label="Currency">
+            {spending.currencies.map((x) => (
+              <button key={x.currency} type="button" aria-pressed={x.currency === c?.currency} onClick={() => setPick(x.currency)}>
+                {x.currency}
+              </button>
+            ))}
+          </div>
+        ) : null
+      }
+      note={notes.length ? notes.join(" ") : undefined}
+      chart={
+        c && c.years.length ? (
+          <div className="spend-bars">
+            <HBarList
+              headers={["Spent"]}
+              rows={c.years.map((y) => ({ key: String(y.year), label: String(y.year), value: y.totalMinor, color: "var(--h-done)", cells: [money(y.totalMinor)], tip: <><b>{y.year}: {money(y.totalMinor)}</b><br />{plural(y.games, "game", "games")}</> }))}
+            />
+          </div>
+        ) : (
+          noYears
+        )
+      }
+      table={c && c.years.length ? <Table head={["Year", "Spent", "Games"]} rows={c.years.map((y) => [y.year, money(y.totalMinor), y.games])} /> : noYears}
+      after={
+        c ? (
+          <div className="spend-cheap">
+            <h3>Lowest cost per hour</h3>
+            {c.cheapest.length ? (
+              <ol>
+                {c.cheapest.map((g) => (
+                  <li key={g.gameId}>
+                    <button type="button" className="rowlink" data-game-id={g.gameId} onClick={() => openGame(g.gameId)}>
+                      {g.title}
+                    </button>
+                    <b>{money(g.perHourMinor)} an hour</b>
+                    <span>{money(g.paidMinor)}, {formatDuration(g.minutes)} played</span>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className="spend-none">Shows once a game you paid for has an hour of play.</p>
+            )}
+          </div>
+        ) : null
+      }
+    />
+  );
+}
+
+/* ── Who you play with ── */
+
+const PEOPLE_ROWS = 10;
+
+function PeoplePanel() {
+  return (
+    <WithData q={useInsights()} title="Who you play with">
+      {(d) => {
+        const all = d.people ?? [];
+        const more = all.length - PEOPLE_ROWS;
+        return (
+          <ChartCard
+            title="Who you play with"
+            plain
+            empty={all.length ? undefined : "No names yet. Add who you played with on a game's Runs tab, or when you mark it complete."}
+            note={more > 0 ? `And ${more} more.` : undefined}
+            chart={
+              <div className="people-table">
+                <Table
+                  head={["Name", "Games", "Time played"]}
+                  rows={all.slice(0, PEOPLE_ROWS).map((p) => [
+                    <Link to="/completed" search={{ with: p.name } as never} className="rowlink">{p.name}</Link>,
+                    p.games,
+                    formatDuration(p.minutes),
+                  ])}
+                />
+              </div>
+            }
+            table={null}
+          />
+        );
+      }}
+    </WithData>
+  );
+}
+
 /** Panel id (see panels.ts) to its component. */
 export const CHART_PANELS: Record<string, ComponentType> = {
   heatmap: PlayCalendarPanel,
   hoursweek: HoursPerWeek,
   habits: HabitsPanel,
+  spending: SpendingPanel,
+  people: PeoplePanel,
   startedfinished: StartedFinished,
   scorespread: ScoreSpread,
   backlogtime: BacklogOverTime,

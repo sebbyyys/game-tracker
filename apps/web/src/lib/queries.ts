@@ -1,6 +1,6 @@
 import { QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
-import type { BacklogAge, BestOf, GameList, GameListDetail, GenreSpread, Habits, LookBackRow, ReleaseAgeSplit, TimeOfDay } from "@gt/core";
+import type { BacklogAge, BestOf, GameList, GameListDetail, GenreSpread, Habits, LookBackRow, PersonStats, ReleaseAgeSplit, Spending, TimeOfDay } from "@gt/core";
 import { api, type Mutation } from "./api.ts";
 import type {
   AchievementSummaryRow,
@@ -56,6 +56,8 @@ export const keys = {
   activity: ["data", "activity"] as const,
   activityFiltered: (f: ActivityFilter) => ["data", "activity", "filtered", f] as const,
   tags: ["data", "tags"] as const,
+  people: ["data", "people"] as const,
+  currencies: ["data", "currencies"] as const,
   lists: ["data", "lists"] as const,
   list: (id: number) => ["data", "lists", id] as const,
   bestOf: (year: string, genre: string) => ["data", "lists", "best", year, genre] as const,
@@ -76,6 +78,8 @@ export interface Insights {
   releaseAge: ReleaseAgeSplit;
   habits: Habits;
   timeOfDay?: TimeOfDay;
+  spending?: Spending;
+  people?: PersonStats[];
 }
 
 /** Query option builders, shared by the hooks and by prefetching (route loaders, hover), so both use the same key and fetcher. */
@@ -182,6 +186,10 @@ export const useActivityFiltered = (f: ActivityFilter) =>
 /** All tags with how many games use each, most used first. */
 export const useTags = () => useQuery({ queryKey: keys.tags, queryFn: () => api<TagCount[]>("/api/tags"), staleTime: 60_000 });
 /** Logged play sessions, newest first. Dates are inclusive yyyy-mm-dd. */
+/** Names used on runs, most games first. */
+export const usePeople = () => useQuery({ queryKey: keys.people, queryFn: () => api<{ name: string; games: number; runs: number }[]>("/api/people"), staleTime: 60_000 });
+export const useCurrencies = () => useQuery({ queryKey: keys.currencies, queryFn: () => api<{ preferred: string; used: string[] }>("/api/currencies"), staleTime: 60_000 });
+
 export const useSessions = (f: { from?: string; to?: string; gameId?: number } = {}) => useQuery(queryOptions.sessions(f));
 
 export interface PickQuery {

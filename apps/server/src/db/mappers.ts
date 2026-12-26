@@ -14,7 +14,10 @@ import {
   RUN_RESULTS,
   STATUSES,
   TARGETS,
+  MAX_MONEY_MINOR,
+  cleanCurrency,
   isDefaultFocus,
+  normalizeNames,
   normalizeTags,
   parseFocus,
   titleKey,
@@ -127,6 +130,8 @@ export const toGame = (r: GameRow): Game => ({
   series: r.series,
   criticScore: r.criticScore,
   criticSource: r.criticSource,
+  paidMinor: r.paidMinor,
+  paidCurrency: r.paidCurrency,
 });
 
 export const toPlaythrough = (r: PlaythroughRow): Playthrough => ({
@@ -150,6 +155,7 @@ export const toPlaythrough = (r: PlaythroughRow): Playthrough => ({
   review: r.review,
   storyOn: r.storyOn,
   storyMin: r.storyMin,
+  playedWith: r.playedWith,
 });
 
 export const toPlaySession = (r: PlaySessionRow): PlaySession => ({
@@ -184,6 +190,7 @@ export const toCompletion = (r: CompletionRow): Completion => ({
   hltbMainMin: r.hltbMainMin,
   storyOn: r.storyOn,
   storyMin: r.storyMin,
+  playedWith: r.playedWith,
 });
 
 export const toAchievement = (r: AchievementRow): Achievement => ({
@@ -288,6 +295,17 @@ export const v = {
       return fail((e as Error).message);
     }
   },
+  /** Who you played a run with. */
+  names: (val: unknown, label: string) => {
+    if (!Array.isArray(val) || !val.every((t) => typeof t === "string")) return fail(`${label} must be a list of text.`);
+    try {
+      return normalizeNames(val);
+    } catch (e) {
+      return fail((e as Error).message);
+    }
+  },
+  optCurrency: (val: unknown, label: string) =>
+    val == null || val === "" ? null : (cleanCurrency(typeof val === "string" ? val : null) ?? fail(`${label} must be a three-letter currency code like GBP.`)),
   /** An http(s) link, optionally on a given site (subdomains allowed). Empty → null. */
   optUrl:
     (site?: string): Check =>
@@ -336,6 +354,8 @@ const GAME_FIELDS: FieldSpec = {
   hltbExtraMin: ["HLTB main + extra", v.optMinutes],
   hltb100Min: ["HLTB 100%", v.optMinutes],
   addedOn: ["Got it on", v.optDate],
+  paidMinor: ["Price paid", v.optInt(0, MAX_MONEY_MINOR)],
+  paidCurrency: ["Currency", v.optCurrency],
   notes: ["Notes", v.optText],
   backloggdUrl: ["Backloggd link", v.optUrl()],
   hltbUrl: ["HLTB link", v.optUrl()],
@@ -372,6 +392,7 @@ const PLAYTHROUGH_FIELDS: FieldSpec = {
   review: ["Review", v.optText],
   storyOn: ["Story finished on", v.optDate],
   storyMin: ["Story hours", v.optMinutes],
+  playedWith: ["Played with", v.names],
 };
 
 const COMPLETION_FIELDS: FieldSpec = {
@@ -385,6 +406,7 @@ const COMPLETION_FIELDS: FieldSpec = {
   hltbMainMin: ["HLTB main", v.optMinutes],
   storyOn: ["Story finished on", v.optDate],
   storyMin: ["Story hours", v.optMinutes],
+  playedWith: ["Played with", v.names],
 };
 
 const ACHIEVEMENT_FIELDS: FieldSpec = {
@@ -444,6 +466,7 @@ export type PlaythroughPatch = Partial<
     | "review"
     | "storyOn"
     | "storyMin"
+    | "playedWith"
   >
 >;
 export type CompletionPatch = Partial<Omit<Completion, "id" | "gameId" | "playthroughId">>;

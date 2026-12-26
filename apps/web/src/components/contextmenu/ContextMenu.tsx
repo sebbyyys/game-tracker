@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { BookmarkPlus, BookOpen, Check, ChevronRight, Copy, ExternalLink, Flag, FolderInput, Lock, Merge, Pencil, PinOff, Plus, RefreshCw, Star, StickyNote, Target, Trash2, Unlock, X, type LucideIcon } from "lucide-react";
+import { Banknote, BookmarkPlus, BookOpen, Check, ChevronRight, Copy, ExternalLink, Flag, FolderInput, Lock, Merge, Pencil, PinOff, Plus, RefreshCw, Star, StickyNote, Target, Trash2, Unlock, X, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Dialog } from "../Dialog.tsx";
 import { Icon } from "../ui.tsx";
@@ -7,6 +7,7 @@ import { LogTimeDialog } from "../actions/LogTimeDialog.tsx";
 import { AddToListDialog } from "../lists/AddToList.tsx";
 import { MarkCompleteDialog } from "../actions/MarkCompleteDialog.tsx";
 import { StoryDialog } from "../actions/StoryDialog.tsx";
+import { PriceDialog } from "../price/PriceDialog.tsx";
 import { MergeDialog } from "../merge/MergeDialog.tsx";
 import { StartPlayingDialog } from "../actions/StartPlayingDialog.tsx";
 import { openAchievementsView, useTargetActions } from "../achievements/targetActions.ts";
@@ -31,7 +32,7 @@ import "../../styles/contextmenu.css";
 
 const ICONS: Record<string, LucideIcon> = {
   open: PlayingIcon, edit: Pencil, playing: PlayingIcon, start: StartIcon, again: AgainIcon, completed: CompletedIcon, backlog: BacklogIcon, wishlist: WishlistIcon, move: FolderInput, pin: PinIcon, trophy: AchievementsIcon, clock: TimeIcon, timer: TimeIcon, pause: PauseIcon, drop: DropIcon,
-  external: ExternalLink, copy: Copy, merge: Merge, trash: Trash2, flag: Flag, star: Star, lock: Lock, check: Unlock, plus: Plus, lists: ListsIcon, add: BookmarkPlus, sync: RefreshCw, note: StickyNote, story: BookOpen, hundred: Target,
+  external: ExternalLink, copy: Copy, merge: Merge, trash: Trash2, flag: Flag, star: Star, lock: Lock, check: Unlock, plus: Plus, lists: ListsIcon, add: BookmarkPlus, sync: RefreshCw, note: StickyNote, story: BookOpen, hundred: Target, price: Banknote,
 };
 
 type Source =
@@ -58,7 +59,7 @@ const ACH_SEL = "[data-achievement-id]";
 const NATIVE_SEL = "input:not([type=checkbox]):not([type=radio]), textarea, select, [contenteditable=''], [contenteditable='true'], a[href]";
 const AREA_SKIP = "button, th, thead, dialog, [role=dialog], [role=menu], [role=tab], [role=tablist], nav, aside, header, label, summary, .toasts, .bbar";
 
-const asInfo = (g: Game): GameInfo => ({ id: g.id, title: g.title, status: g.status, owned: g.owned, steamAppId: g.steamAppId, backloggdUrl: g.backloggdUrl, hltbUrl: g.hltbUrl });
+const asInfo = (g: Game): GameInfo => ({ id: g.id, title: g.title, status: g.status, owned: g.owned, priced: g.paidMinor != null, steamAppId: g.steamAppId, backloggdUrl: g.backloggdUrl, hltbUrl: g.hltbUrl });
 
 /** One app-wide right-click menu for games and achievements. Mounted once, in the Shell. */
 export function ContextMenuHost() {
@@ -80,6 +81,7 @@ export function ContextMenuHost() {
   const [completing, setCompleting] = useState<{ game: Game; playthrough: Playthrough | null } | null>(null);
   const [storying, setStorying] = useState<{ game: Game; playthrough: Playthrough } | null>(null);
   const [merging, setMerging] = useState<number | null>(null);
+  const [pricing, setPricing] = useState<Game | null>(null);
   const [listing, setListing] = useState<{ id: number; title: string }[] | null>(null);
   const [deleting, setDeleting] = useState<{ ids: number[]; title: string } | null>(null);
   const seq = useRef(0);
@@ -260,6 +262,7 @@ export function ContextMenuHost() {
           case "open": return openGame(g.id);
           case "edit": return editGame(g.id, "game");
           case "note": return editGame(g.id, "note");
+          case "price": return setPricing(g);
           case "start": return setStarting(g);
           case "timer:start": return void timerActions.start(g.id, g.title);
           case "timer:stop": return void timerActions.stop();
@@ -341,6 +344,7 @@ export function ContextMenuHost() {
       {logging ? <LogTimeDialog playthroughId={logging.ptId} title={logging.title} onClose={() => setLogging(null)} /> : null}
       {merging != null ? <MergeDialog aId={merging} bId={null} onClose={() => setMerging(null)} /> : null}
       {listing ? <AddToListDialog games={listing} onClose={() => setListing(null)} /> : null}
+      {pricing ? <PriceDialog game={pricing} onClose={() => setPricing(null)} /> : null}
       {starting ? <StartPlayingDialog game={starting} onClose={() => setStarting(null)} /> : null}
       {completing ? <MarkCompleteDialog game={completing.game} playthrough={completing.playthrough} today={new Date().toLocaleDateString("sv")} onClose={() => setCompleting(null)} /> : null}
       {storying ? <StoryDialog game={storying.game} playthrough={storying.playthrough} today={new Date().toLocaleDateString("sv")} onClose={() => setStorying(null)} /> : null}

@@ -13,6 +13,7 @@ import { PricesSection } from "../components/settings/PricesSection.tsx";
 import { SteamSection } from "../components/settings/SteamSection.tsx";
 import { TimeSourcesSection } from "../components/settings/TimeSourcesSection.tsx";
 import { TagsSection } from "../components/settings/TagsSection.tsx";
+import { PeopleSection } from "../components/settings/PeopleSection.tsx";
 import { DuplicatesSection } from "../components/merge/DuplicatesSection.tsx";
 import { BackupSection, DataCheckSection, ImportSection, StartFreshSection } from "../components/settings/DataSections.tsx";
 import { SettingsForm } from "../components/settings/common.tsx";
@@ -38,6 +39,7 @@ const VIEW: Record<SectionId, (s: Settings) => ReactNode> = {
   platforms: (s) => <PlatformsSection s={s} />,
   "platform-icons": () => <PlatformIconsSection />,
   tags: () => <TagsSection />,
+  people: () => <PeopleSection />,
   duplicates: () => <DuplicatesSection />,
   "data-check": () => <DataCheckSection />,
   steam: () => <SteamSection />,

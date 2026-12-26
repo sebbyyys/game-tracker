@@ -1,5 +1,5 @@
 import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
-import { backlogAge, backlogRow, chartsSessionsFrom, completedRow, computeCharts, computeDashboard, computeExtraGoals, genreSpread, lookBack, playingHabits, playTimeOfDay, rankPicks, rankWhatNext, recentPace, releaseAgeSplit, yearOf, type Game } from "@gt/core";
+import { backlogAge, backlogRow, chartsSessionsFrom, completedRow, computeCharts, computeDashboard, computeExtraGoals, genreSpread, lookBack, playingHabits, playTimeOfDay, rankPicks, rankWhatNext, recentPace, people, releaseAgeSplit, spending, yearOf, type Game } from "@gt/core";
 import type { AppEnv } from "../http/context.ts";
 import { viewGame, BacklogViewModel, CompletedViewModel, DashboardModel, PlayingViewModel } from "../http/models.ts";
 import { errorResponses, IsoDate, json } from "../http/schemas.ts";
@@ -128,6 +128,27 @@ const InsightsModel = z
         mostly: z.object({ from: int, to: int }).nullable().openapi({ description: "Shortest stretch of hours holding at least half of it (it may cross midnight); null when longer than 8 hours" }),
       })
       .openapi({ description: "The time of day you play, in the server's time zone" }),
+    spending: z
+      .object({
+        currencies: z
+          .array(
+            z.object({
+              currency: z.string(),
+              totalMinor: int,
+              games: int.openapi({ description: "Priced games, free ones included" }),
+              averageMinor: int,
+              years: z.array(z.object({ year: int, totalMinor: int, games: int })).openapi({ description: "By the year you got the game, oldest first" }),
+              undated: int.openapi({ description: "Priced games with no \"Got it on\" date (in no year)" }),
+              cheapest: z.array(z.object({ gameId: int, title: z.string(), paidMinor: int, minutes: int, perHourMinor: int })).openapi({ description: "The five lowest costs per hour" }),
+            }),
+          )
+          .openapi({ description: "One entry per currency; they are never converted or added together" }),
+        unpriced: int.openapi({ description: "Owned games with no price" }),
+      })
+      .openapi({ description: "What your owned games cost, in hundredths of each currency" }),
+    people: z
+      .array(z.object({ name: z.string(), games: int, runs: int, minutes: int, lastPlayedOn: IsoDate.nullable() }))
+      .openapi({ description: "Who you play with, most games first" }),
   })
   .openapi("DashboardInsights");
 
@@ -203,7 +224,7 @@ export function registerStatsRoutes(app: OpenAPIHono<AppEnv>) {
           .sort((a, b) => b.completedOn.localeCompare(a.completedOn) || b.id - a.id)
           .map((completion) => {
             const game = gameById.get(completion.gameId)!;
-            return { game: viewGame(game), completion, row: completedRow(completion, game, settings, day, data.achievements) };
+            return { game: viewGame(game), completion, row: completedRow(completion, game, settings, day, data.achievements, data.playthroughs) };
           }),
         ...data.games
           .filter((g) => g.status === "completed" && !withRecord.has(g.id))
@@ -277,7 +298,7 @@ export function registerStatsRoutes(app: OpenAPIHono<AppEnv>) {
       const day = c.req.valid("query").today ?? today();
       const [data, sessions, created, settings] = await Promise.all([loadTrackerData(db), listSessions(db), backlogCreatedDays(db, env.TZ), getSettings(db)]);
       const aged = data.games.map((g) => ({ ...g, createdOn: created.get(g.id) ?? null }));
-      return c.json({ lookBack: lookBack(data, sessions, day), backlogAge: backlogAge({ games: aged, completions: data.completions }, day), genres: genreSpread(data), releaseAge: releaseAgeSplit(data, sessions, settings.statsYear ?? yearOf(day)), habits: playingHabits(sessions, day), timeOfDay: playTimeOfDay(sessions, day) }, 200);
+      return c.json({ lookBack: lookBack(data, sessions, day), backlogAge: backlogAge({ games: aged, completions: data.completions }, day), genres: genreSpread(data), releaseAge: releaseAgeSplit(data, sessions, settings.statsYear ?? yearOf(day)), habits: playingHabits(sessions, day), timeOfDay: playTimeOfDay(sessions, day), spending: spending(data.games, data.playthroughs, data.completions), people: people(data.games, data.playthroughs, data.completions) }, 200);
     },
   );
 }
