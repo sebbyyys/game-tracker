@@ -190,14 +190,17 @@ export function TimeSourcesSection() {
           <div className="ts-srcs">
             {os === "linux" ? (
               <SourceRow key="linux" id="ts-launchers" title="Prism, Heroic and Lutris" status={sourceStatus("prism", "heroic", "lutris")}>
-                <p>A small script reads the play time Prism, Heroic and Lutris keep (Epic, GOG and Amazon games too) and sends it here. It needs Python 3. Run these on the gaming PC, in this order.</p>
+                <p>A small script reads the play time Prism, Heroic and Lutris keep (Epic, GOG and Amazon games too) and sends it here, and when your Steam games were played. It needs Python 3. Run these on the gaming PC, in this order.</p>
                 <CodeCopy label="Download command" code={`curl -fsSLO "${url}/gt-launchers.py"`} />
                 <CodeCopy label="Setup command" code="python3 gt-launchers.py setup" />
                 <CodeCopy label="Trial run command (sends nothing)" code="python3 gt-launchers.py sync --dry-run" />
-                <CodeCopy label="Timer command (every 10 minutes)" code="python3 gt-launchers.py install-timer" />
+                <CodeCopy label="Live mode command (recommended)" code="python3 gt-launchers.py install-live" />
+                <p>Live mode sends new time within a minute or two of closing a game. Steam's totals stay the only source of its hours: its log only says when you played.</p>
+                <CodeCopy label="Timer command instead (every 10 minutes)" code="python3 gt-launchers.py install-timer" />
+                <p>For the time of day on Steam days already logged, run <code>python3 gt-launchers.py fill-hours</code> once.</p>
                 <p>Setup asks for this app's address (<code>{url}</code>) and the API token. Hours from before you set it up aren't added. To bring in your games with their totals, use the script's <code>export</code> command and Settings, Backup and import.</p>
                 <p>In Prism's settings, <b>Record time spent playing instances</b> must be on. If Prism is in an unusual place, run <code>python3 gt-launchers.py setup --prism FOLDER</code>.</p>
-                <p>Already using the script or Prism's commands? Download it again, then run the timer command again. Prism's old commands can go: once the script reports an instance, they no longer count.</p>
+                <p>Already using the script or Prism's commands? Download it again, then run the live mode or timer command again. Prism's old commands can go: once the script reports an instance, they no longer count.</p>
                 <details className="ts-without">
                   <summary>Without the script: Prism Launcher</summary>
                   <p>In the instance's Settings, Custom commands, tick Override global settings and paste these. The instance name is the key.</p>

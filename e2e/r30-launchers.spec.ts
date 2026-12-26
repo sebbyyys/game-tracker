@@ -34,7 +34,9 @@ test("the setup rows come in order, the script downloads and the Steam link goes
   await openFold(sec, "Prism, Heroic and Lutris");
   const card = sec.getByRole("article", { name: "Prism, Heroic and Lutris" });
   await expect(card).toContainText("Hours from before you set it up aren't added.");
-  for (const cmd of ["gt-launchers.py setup", "gt-launchers.py sync --dry-run", "gt-launchers.py install-timer"]) await expect(card).toContainText(cmd);
+  for (const cmd of ["gt-launchers.py setup", "gt-launchers.py sync --dry-run", "gt-launchers.py install-live", "gt-launchers.py install-timer", "gt-launchers.py fill-hours"]) await expect(card).toContainText(cmd);
+  // Live mode is the one to take, so it comes before the timer.
+  await expect(card).toHaveText(/install-live[^]*install-timer/);
   const url = /curl -fsSLO "([^"]+)"/.exec(await card.locator("pre").first().innerText())![1]!;
   const script = await page.request.get(url);
   expect(script.ok()).toBeTruthy();
