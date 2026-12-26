@@ -3,12 +3,15 @@ import { sourceOf, type AppEnv } from "../http/context.ts";
 import { apiError } from "../http/errors.ts";
 import { GameModel } from "../http/models.ts";
 import { errorResponses, IdParam, json, mutation } from "../http/schemas.ts";
-import { ConflictError } from "../services/errors.ts";
+import { ConflictError, ValidationError } from "../services/errors.ts";
+import { getSettings } from "../services/settings.ts";
 import { syncSteamGame } from "../steam/game-sync.ts";
+import { fillHours, forgetPlayTimes, keepPlayTimes, MAX_SESSION_MIN, MAX_SESSIONS } from "../steam/play-times.ts";
 import { steamSyncFor } from "../steam/sync.ts";
 import { addUntracked, dismissUntracked, ignoreUntracked, listUntracked } from "../steam/untracked.ts";
 import { addPendingWishlist, ignorePendingWishlist, listPendingWishlist } from "../steam/wishlist-sync.ts";
 import { ENRICH_OFF, OFF as ACHIEVEMENTS_OFF, syncOf, SyncResultModel } from "./achievements.ts";
+import { limited, retryAfter } from "./time.ts";
 
 const TAG = "Import";
 const OFF = "Steam import isn't set up. Add STEAM_API_KEY and STEAM_ID to the server's .env and restart.";
@@ -64,6 +67,35 @@ const SyncStatusModel = z
     wishlist: z.object({ lastRunAt: z.string().nullable(), lastError: z.string().nullable(), added: z.number().int() }),
   })
   .openapi("SteamSyncStatus");
+/** A gaming PC's clock may run this far ahead of the server's. */
+const CLOCK_SLACK_MS = 5 * 60_000;
+const PlayTime = z
+  .object({
+    appId: z.number().int().positive().max(2_147_483_647).openapi({ description: "The Steam app id." }),
+    start: z.iso.datetime({ offset: true }),
+    end: z.iso.datetime({ offset: true }),
+  })
+  .refine(
+    (s) => {
+      const ms = Date.parse(s.end) - Date.parse(s.start);
+      return ms >= 60_000 && ms <= MAX_SESSION_MIN * 60_000;
+    },
+    { message: "a session runs from 1 minute to 16 hours" },
+  );
+const PlayTimesBody = z
+  .object({
+    sessions: z.array(PlayTime).max(MAX_SESSIONS),
+    fill: z.boolean().optional().openapi({ description: "Fill in the time of day of days already logged, instead of keeping the sessions for the next syncs." }),
+  })
+  .openapi("SteamPlayTimesBody");
+const PlayTimesResult = z
+  .object({
+    state: z.enum(["ok", "off", "not-configured"]).openapi({ description: "\"off\": Play time from Steam is switched off. \"not-configured\": the server has no Steam sync. Nothing is kept or filled for either." }),
+    kept: z.number().int().openapi({ description: "Sessions of this call from the last 14 days, kept for the syncs to come." }),
+    filled: z.number().int().openapi({ description: "With `fill`: the days that got their time of day." }),
+    activityId: z.number().int().nullable(),
+  })
+  .openapi("SteamPlayTimesResult");
 const PendingModel = z.object({ appId: z.number().int(), title: z.string(), type: z.enum(["Game", "DLC"]), addedOn: z.string().nullable() }).openapi("SteamWishlistSuggestion");
 const AppIdsBody = z.object({ appIds: z.array(z.number().int().positive()).min(1).max(500) });
 const UntrackedModel = z
@@ -285,6 +317,42 @@ export function registerSteamRoutes(app: OpenAPIHono<AppEnv>) {
       if (!deps.env.ENRICH) return c.json(apiError("unavailable", ENRICH_OFF), 503);
       if (!playtime) return c.json(apiError("unavailable", SYNC_OFF), 503);
       return c.json(await syncSteamGame({ db: deps.db, playtime, achievements }, c.req.valid("param").id, sourceOf(c.get("auth"))), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/api/steam/play-times",
+      tags: [TAG],
+      summary: "Say when Steam games were played",
+      description:
+        "Sessions from Steam's log on a gaming PC. They never add or change play time: Steam's totals stay the only source. The sessions are kept 14 days, a Steam sync follows soon, and it puts the time Steam reports on the days and hours they show. " +
+        "With `fill`, they only fill in the time of day of days already logged from Steam (one change, with Undo). A session can't end in the future. Limited together with time reports to 60 a minute.",
+      request: { body: { content: { "application/json": { schema: PlayTimesBody } }, required: true } },
+      responses: { 200: json(PlayTimesResult), 429: { description: "Too many reports", content: errorResponses[400].content }, ...errorResponses },
+    }),
+    async (c) => {
+      if (limited()) {
+        c.header("retry-after", String(retryAfter()));
+        return c.json(apiError("rate_limited", "Too many reports. The limit is 60 a minute."), 429);
+      }
+      const deps = c.get("deps");
+      const now = deps.now?.() ?? new Date();
+      const b = c.req.valid("json");
+      const sessions = b.sessions.map((s) => ({ appId: s.appId, start: Date.parse(s.start), end: Date.parse(s.end) }));
+      if (sessions.some((s) => s.end > now.getTime() + CLOCK_SLACK_MS)) throw new ValidationError("A session can't end in the future. Check the clock on the gaming PC.");
+      const none = { kept: 0, filled: 0, activityId: null };
+      const sync = steamSyncFor(deps.db);
+      if (!sync) return c.json({ state: "not-configured" as const, ...none }, 200);
+      if ((await getSettings(deps.db)).steam.playtimeSync === "off") {
+        await forgetPlayTimes(deps.db);
+        return c.json({ state: "off" as const, ...none }, 200);
+      }
+      if (b.fill) return c.json({ state: "ok" as const, ...none, ...(await fillHours(deps.db, sessions, { timeZone: deps.env.TZ, source: sourceOf(c.get("auth")) })) }, 200);
+      const kept = await keepPlayTimes(deps.db, sessions, now);
+      if (kept.length) sync.soon([...new Set(kept.map((s) => s.appId))]);
+      return c.json({ state: "ok" as const, ...none, kept: kept.length }, 200);
     },
   );
 
