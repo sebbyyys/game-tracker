@@ -88,9 +88,13 @@ describe("playParts with sessions", () => {
     const late = { previousRead: "2026-12-10T20:30:00", now: "2026-12-11T00:20:00" };
     expect(gain({ delta: 65, kept: k(), ...late })).toEqual([{ date: "2026-12-10", minutes: 65, hours: { "20": 60 } }]);
     expect(gain({ delta: 66, kept: k(), ...late })).toEqual([{ date: "2026-12-10", minutes: 60, hours: { "20": 60 } }, { date: "2026-12-11", minutes: 6 }]);
-    // All of it given out already: a few minutes more still join its day.
-    const used = kept(k().sessions, k().sessions);
-    expect(gain({ delta: 4, kept: used, ...late })).toEqual([{ date: "2026-12-10", minutes: 4 }]);
+  });
+
+  it("does what it does without sessions when all of them are given out already", () => {
+    const session = span("2026-12-10T19:00:00", "2026-12-10T20:30:00");
+    const used = kept([session], [session]);
+    const o = { delta: 90, previousRead: "2026-12-10T21:00:00", lastPlayedAt: "2026-12-10T22:00:00" };
+    expect(gain({ ...o, kept: used })).toEqual([{ date: "2026-12-10", minutes: 90, hours: { "20": 30, "21": 60 } }]);
     expect(used.taken).toEqual([]);
   });
 

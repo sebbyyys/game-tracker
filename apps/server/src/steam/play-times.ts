@@ -120,12 +120,10 @@ function without(spans: Span[], cut: Span[]): Span[] {
 /**
  * When `minutes` newly reported by Steam were played: back from the end of the newest session, through the sessions that
  * ended after `endedAfter` (each in full, up to `to`), less what is given out already. What gets used goes on `kept.taken`.
- * Null when no session ended that late.
+ * Null when there is nothing in them to use, so the gain goes as it would without sessions.
  */
 export function sessionDays(kept: KeptPlay, o: { endedAfter: number; to: number; minutes: number; timeZone: string }) {
   const usable = kept.sessions.filter((s) => s.end > o.endedAfter && s.start < o.to).map((s) => ({ ...s, end: Math.min(s.end, o.to) }));
-  if (!usable.length) return null;
-  const newestEnd = Math.max(...usable.map((s) => s.end));
   let days: DayMinutes[] = [];
   let left = o.minutes;
   for (const s of without(usable, kept.given)) {
@@ -135,6 +133,8 @@ export function sessionDays(kept: KeptPlay, o: { endedAfter: number; to: number;
     kept.taken.push({ appId: s.appId, start: Math.max(s.start, s.end - take * MIN_MS), end: s.end });
     left -= take;
   }
+  if (left === o.minutes) return null;
+  const newestEnd = Math.max(...usable.map((s) => s.end));
   return { days, minutes: o.minutes - left, newestDay: todayIn(o.timeZone, new Date(newestEnd - 1)) };
 }
 
