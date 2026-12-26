@@ -1,4 +1,6 @@
+import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { achievements } from "../src/db/schema.ts";
 import { createGame, deleteGame } from "../src/services/index.ts";
 import { testApp } from "./app-helpers.ts";
 
@@ -16,6 +18,35 @@ afterEach(async () => {
 const body = async <B = any>(r: Response) => (await r.json()) as B; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 describe("achievements API", () => {
+  it("refuses an unlock date in the future, and still edits an older row that has one", async () => {
+    const g = (await createGame(t.db, { title: "Zz Early Bird" }, "ui")).result;
+    const future = { status: "Unlocked", unlockedOn: "2026-12-13" };
+    const message = "An achievement can't be unlocked in the future.";
+
+    const created = await t.api("/api/achievements", { method: "POST", json: { gameId: g.id, name: "Zz Soon", ...future } });
+    expect(created.status).toBe(400);
+    expect((await body<Err>(created)).error.message).toBe(message);
+
+    const made = await body(await t.api("/api/achievements", { method: "POST", json: { gameId: g.id, name: "Zz Today", status: "Unlocked", unlockedOn: "2026-12-12" } }));
+    const patched = await t.api(`/api/achievements/${made.result.id}`, { method: "PATCH", json: future });
+    expect(patched.status).toBe(400);
+    expect((await body<Err>(patched)).error.message).toBe(message);
+
+    const listed = await t.api(`/api/games/${g.id}/achievements/import`, {
+      method: "POST",
+      json: { rows: [{ name: "Zz Fine", unlockedOn: "2026-12-12" }, { name: "Zz Later", unlockedOn: "2026-12-13" }] },
+    });
+    expect(listed.status).toBe(400);
+    expect((await body<Err>(listed)).error.message).toBe(`${message} Check "Zz Later".`);
+    expect(await body(await t.api(`/api/achievements?gameId=${g.id}`))).toHaveLength(1); // nothing of the list was added
+
+    // A row that already carries a later date (from a restore, say) can still be edited, the date sent along unchanged.
+    await t.db.update(achievements).set({ unlockedOn: "2027-01-01" }).where(eq(achievements.id, made.result.id));
+    const noted = await t.api(`/api/achievements/${made.result.id}`, { method: "PATCH", json: { notes: "Zz", unlockedOn: "2027-01-01" } });
+    expect(noted.status).toBe(200);
+    expect((await body(noted)).result).toMatchObject({ notes: "Zz", unlockedOn: "2027-01-01" });
+  });
+
   it("creates, lists, edits and deletes achievements", async () => {
     const g = (await createGame(t.db, { title: "Hollow Knight" }, "ui")).result;
 

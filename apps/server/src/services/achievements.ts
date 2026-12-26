@@ -34,13 +34,17 @@ export async function listAchievements(db: Db, gameId: number): Promise<Achievem
   return rows.map(toAchievement);
 }
 
+const FUTURE_UNLOCK = "An achievement can't be unlocked in the future.";
+
 export async function createAchievement(
   db: Db,
   gameId: number,
   input: AchievementInput,
   source: ActivitySource,
+  today?: string,
 ): Promise<Mutation<Achievement>> {
   const values = achievementInsertValues(gameId, input);
+  if (today && values.unlockedOn && values.unlockedOn > today) throw new ValidationError(FUTURE_UNLOCK);
   if (values.target) values.targetedAt = new Date();
   return db.transaction(async (tx) => {
     const game = await requireGameRow(tx, gameId);
@@ -61,10 +65,13 @@ export async function updateAchievement(
   id: number,
   patch: AchievementPatch,
   source: ActivitySource,
+  today?: string,
 ): Promise<Mutation<Achievement>> {
   const values = achievementPatchValues(patch);
   return db.transaction(async (tx) => {
     const { a, game } = await requireAchievement(tx, id);
+    // Only a date being set: an older row that already has a later one can still be edited.
+    if (today && values.unlockedOn && values.unlockedOn !== a.unlockedOn && values.unlockedOn > today) throw new ValidationError(FUTURE_UNLOCK);
     if (values.target !== undefined && values.target !== a.target) values.targetedAt = values.target ? new Date() : null;
     const changes = changedValues(a, values);
     const undo: UndoOp[] = [];
@@ -197,7 +204,7 @@ const nameKey = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();
  * same list again changes nothing. An existing achievement only gets a description when it has none; nothing else on it changes.
  * One undoable activity.
  */
-export async function importAchievementList(db: Db, gameId: number, rows: ImportRowInput[], source: ActivitySource): Promise<Mutation<ImportListResult>> {
+export async function importAchievementList(db: Db, gameId: number, rows: ImportRowInput[], source: ActivitySource, today?: string): Promise<Mutation<ImportListResult>> {
   return db.transaction(async (tx) => {
     const game = await requireGameRow(tx, gameId);
     const existing = await tx.select().from(achievements).where(eq(achievements.gameId, gameId)).orderBy(asc(achievements.id)).for("update");
@@ -231,6 +238,7 @@ export async function importAchievementList(db: Db, gameId: number, rows: Import
         unlockedOn: unlocked ? r.unlockedOn || null : null,
         rarityPct: r.rarityPct ?? null,
       });
+      if (today && values.unlockedOn && values.unlockedOn > today) throw new ValidationError(`${FUTURE_UNLOCK} Check "${name}".`);
       const [created] = await tx.insert(achievements).values(r.hidden ? { ...values, hidden: true } : values).returning({ id: achievements.id });
       undo.push({ op: "delete", table: "achievements", id: created!.id });
       result.created++;

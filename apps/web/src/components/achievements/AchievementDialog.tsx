@@ -106,7 +106,7 @@ export function AchievementDialog({ open, onClose, item, defaultGameId }: { open
         </div>
         <div className="field">
           <label htmlFor="ach-date">Unlocked on</label>
-          <input id="ach-date" type="date" className="inp" value={date} disabled={status !== "Unlocked"} onChange={(e) => setDate(e.target.value)} />
+          <input id="ach-date" type="date" className="inp" max={item?.unlockedOn && item.unlockedOn > today() ? item.unlockedOn : today()} value={date} disabled={status !== "Unlocked"} onChange={(e) => setDate(e.target.value)} />
           <span className="hint">{status === "Unlocked" && !date ? "Defaults to today." : ""}</span>
         </div>
         <div className="field">
