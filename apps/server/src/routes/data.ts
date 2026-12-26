@@ -8,7 +8,7 @@ import { planSeedImport, type ImportPlan } from "@gt/core/server";
 import { exportZip } from "../backup/export.ts";
 import { exportBackup, restoreBackup } from "../backup/json.ts";
 import { restoreZip } from "../backup/pictures.ts";
-import { looksLikeZip } from "../backup/unzip.ts";
+import { looksLikeZip, MAX_BACKUP_JSON_BYTES } from "../backup/unzip.ts";
 import { latestBackupFile, listBackupChecks, runBackupCheck } from "../backup/verify.ts";
 import { backupFileDate, BACKUP_FILE_RE, RESET_BACKUP_RE, resetBackupFileName, writeBackupAs } from "../backup/scheduler.ts";
 import { sourceOf, type AppEnv } from "../http/context.ts";
@@ -208,9 +208,9 @@ function parseUpload(file: SheetExportFile): { json: unknown; label: string } {
   let bytes = file.data;
   if (bytes[0] === 0x1f && bytes[1] === 0x8b) {
     try {
-      bytes = new Uint8Array(gunzipSync(bytes));
+      bytes = new Uint8Array(gunzipSync(bytes, { maxOutputLength: MAX_BACKUP_JSON_BYTES }));
     } catch {
-      throw new ValidationError(`"${file.name}" looks gzipped but couldn't be unpacked.`);
+      throw new ValidationError(`"${file.name}" looks gzipped but couldn't be unpacked, or it unpacks to more than 256 MB.`);
     }
   }
   try {
