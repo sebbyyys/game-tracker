@@ -33,7 +33,7 @@ export function ReadTokens() {
   const make = useRef<HTMLButtonElement>(null);
   return (
     <>
-      <SRow title="Read-only tokens" help="For a dashboard or script that shows your games. A token can read your games, notes, prices and stats, but can't change anything.">
+      <SRow title="Read-only tokens" help="For a dashboard or script that shows your games. A token can read your games, notes, prices, stats and who you played with, but can't change anything.">
         {demo ? null : (
           <button type="button" className="btn" ref={make} onClick={() => setDialog((d) => ({ open: true, run: d.run + 1 }))}>
             Make a token
