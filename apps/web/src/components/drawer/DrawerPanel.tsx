@@ -354,7 +354,7 @@ function Actions({ d, onClose, onEdit }: { d: DrawerData; onClose: () => void; o
         </button>
       ) : null}
       {g.status === "completed" && d.latest && !d.latest.hundredPercent ? (
-        <button type="button" className="btn" onClick={() => void run(() => actions.continue100(g.id), continuedText(g.title))}>
+        <button type="button" className="btn" onClick={() => void run(() => actions.continue100(g.id), continuedText(g.title, d.detail.waitingTime))}>
           <Icon icon={Target} />
           Continue for 100%
         </button>

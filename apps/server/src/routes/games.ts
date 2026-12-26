@@ -710,11 +710,11 @@ export function registerGamesRoutes(app: OpenAPIHono<AppEnv>) {
       tags: ["Games"],
       summary: "Continue a completed game for 100%",
       description:
-        "completed → playing: reopens the latest completion's run with target 100% and notes the story on it. The completion is left as it is until you mark the game complete again, which then changes it instead of adding one. 409 when the game isn't completed or the latest completion is already 100%.",
+        "completed → playing: reopens the latest completion's run with target 100% and notes the story on it. Play time a tracker saw since (the open start-playing suggestion) goes on that run. The completion is left as it is until you mark the game complete again, which then changes it instead of adding one. 409 when the game isn't completed or the latest completion is already 100%.",
       request: { params: IdParam },
       responses: { 200: json(mutation(StartResultModel)), ...errs },
     }),
-    async (c) => c.json(await continueFor100(c.get("deps").db, c.req.valid("param").id, sourceOf(c.get("auth"))), 200),
+    async (c) => c.json(await continueFor100(c.get("deps").db, c.req.valid("param").id, c.get("deps").today(), sourceOf(c.get("auth"))), 200),
   );
 
   app.openapi(

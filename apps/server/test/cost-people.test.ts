@@ -174,7 +174,7 @@ describe("who you played with", () => {
     const t = await app();
     const g = await add(t.db, "Lantern Vale");
     await finish(t.db, g.id, { playedWith: ["Alex"] });
-    const carried = await continueFor100(t.db, g.id, "ui");
+    const carried = await continueFor100(t.db, g.id, today, "ui");
     expect(carried.result.playthrough!.playedWith).toEqual(["Alex"]);
     expect((await comps(t.db))[0]!.playedWith).toEqual([]);
     await undo(t.db, carried.activityId, "ui");

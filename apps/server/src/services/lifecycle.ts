@@ -913,7 +913,7 @@ export async function bulkRunAction(db: Db, ids: number[], action: BulkRunAction
  * A completed game goes back to Now playing to be finished to 100%: the latest completion's run is reopened with the
  * story noted on it. The completion stays as it is until the run is finished, so the year it counts in doesn't move yet.
  */
-export async function continueFor100(db: Db, gameId: number, source: ActivitySource): Promise<Mutation<LifecycleResult>> {
+export async function continueFor100(db: Db, gameId: number, today: string, source: ActivitySource): Promise<Mutation<LifecycleResult>> {
   return db.transaction(async (tx) => {
     const undo: UndoOp[] = [];
     const row = await requireGameRow(tx, gameId, true);
@@ -947,8 +947,17 @@ export async function continueFor100(db: Db, gameId: number, source: ActivitySou
       undo.push({ op: "delete", table: "playthroughs", id: pt.id }, restoreOp("completions", c, { ...link, updatedAt: null }));
       await tx.update(completions).set(link).where(eq(completions.id, c.id));
     }
-    const activityId = await record(tx, { action: "game.startPlaying", summary: `Continued ${game.title} for 100%`, undo, source });
-    return { result: { game: toGame(game), playthrough: toPlaythrough(pt) }, activityId };
+    let summary = `Continued ${game.title} for 100%`;
+    let playthrough = toPlaythrough(pt);
+    // Play seen since it was finished goes on the reopened run, as with any other start.
+    const waiting = await openWaiting(tx, gameId, today);
+    if (waiting) {
+      playthrough = await addTime(tx, pt.id, waiting, today, undo);
+      await resolveWaiting(tx, waiting, "accepted", undo);
+      if (waiting.minutes > 0) summary += `, with ${formatDuration(waiting.minutes)} from ${waiting.src.label}`;
+    }
+    const activityId = await record(tx, { action: "game.startPlaying", summary, undo, source });
+    return { result: { game: toGame(game), playthrough }, activityId };
   });
 }
 

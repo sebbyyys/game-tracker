@@ -145,7 +145,8 @@ export const actions = {
   deleteNote: (id: number) => tag(api<Mutation<RunNote>>(`/api/run-notes/${id}`, { method: "DELETE" }), { skip: SKIP.session }),
 };
 
-export const continuedText = (title: string) => `${title} is back in Now playing, going for 100%.`;
+export const continuedText = (title: string, waiting?: { minutes: number; source: string } | null) =>
+  `${title} is back in Now playing${waiting ? ` with ${formatDuration(waiting.minutes)} from ${waiting.source}` : ""}, going for 100%.`;
 
 /** "+1h" → toast text: "Added 1h 00m to Hades." */
 export const addedText = (minutes: number, title: string) => `Added ${formatDuration(minutes)} to ${title}.`;

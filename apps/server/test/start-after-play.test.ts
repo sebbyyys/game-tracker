@@ -5,7 +5,7 @@ import type { AchievementSync } from "../src/achievements/steam-sync.ts";
 import { syncSteamGame } from "../src/steam/game-sync.ts";
 import { activity, completions, games, playSessions, playthroughs, suggestions, timeChoices, timeLinks } from "../src/db/schema.ts";
 import { undo } from "../src/activity.ts";
-import { addSession, endRun, markComplete, startPlaying } from "../src/services/index.ts";
+import { addSession, continueFor100, endRun, markComplete, startPlaying } from "../src/services/index.ts";
 import { startPlayingIn, type StartPlayingInput } from "../src/services/lifecycle.ts";
 import { reportTime, startTimer, stopTimer, type ReportInput } from "../src/time/ingest.ts";
 import { resetTimeLimiter } from "../src/routes/time.ts";
@@ -227,6 +227,48 @@ describe("starting by hand takes the waiting time", () => {
     expect(r.status).toBe(200);
     expect((await body(r)).result.playthrough).toMatchObject({ startedOn: "2026-12-11", playedMin: 180 });
     expect(await t.rows()).toEqual(DAYS);
+  });
+});
+
+describe("Continue for 100% takes the waiting time", () => {
+  it("puts it on the reopened run, and undo restores the lot", async () => {
+    const t = await setup();
+    await t.finishedRun();
+    await t.played();
+    const before = { run: (await t.runs())[0]!, status: (await t.db.select().from(games))[0]!.status };
+    const r = await continueFor100(t.db, t.g.id, today, "ui");
+
+    expect(await t.runs()).toHaveLength(1);
+    expect(await t.active()).toMatchObject({ target: "100%", playedMin: 280, lastPlayedOn: today });
+    expect(await t.rows()).toEqual(DAYS);
+    expect(r.result.playthrough).toMatchObject({ playedMin: 280, lastPlayedOn: today });
+    expect(await t.offers()).toMatchObject([{ resolution: "accepted" }]);
+    expect(await t.summary(r.activityId)).toBe("Continued Celeste for 100%, with 3h 00m from Steam");
+
+    await undo(t.db, r.activityId!, "ui");
+    expect((await t.db.select().from(games))[0]).toMatchObject({ status: before.status });
+    expect((await t.runs())[0]).toMatchObject({ active: false, playedMin: before.run.playedMin, lastPlayedOn: before.run.lastPlayedOn, result: before.run.result, target: before.run.target });
+    expect(await t.rows()).toEqual([]);
+    expect(await t.offers()).toMatchObject([{ resolution: null, resolvedAt: null }]);
+  });
+
+  it("does the same for a completion that has no run", async () => {
+    const t = await setup();
+    await t.db.insert(completions).values({ gameId: t.g.id, completedOn: "2026-10-20", playedMin: 100 });
+    await t.db.update(games).set({ status: "completed" });
+    await t.played();
+    await continueFor100(t.db, t.g.id, today, "ui");
+    expect(await t.active()).toMatchObject({ clockStartMin: 0, playedMin: 280 });
+    expect(await t.rows()).toEqual(DAYS);
+  });
+
+  it("works through the API", async () => {
+    const t = await setup();
+    await t.finishedRun();
+    await t.played();
+    const r = await t.api(`/api/games/${t.g.id}/continue-100`, { method: "POST" });
+    expect(r.status).toBe(200);
+    expect((await body(r)).result.playthrough).toMatchObject({ playedMin: 280 });
   });
 });
 
