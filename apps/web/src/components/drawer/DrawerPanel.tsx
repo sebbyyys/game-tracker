@@ -1,4 +1,4 @@
-import { AppWindow, BookOpen, MoreHorizontal, PanelRight, Pencil, Plus, Target, Trash2, Undo2 } from "lucide-react";
+import { AppWindow, Banknote, BookOpen, MoreHorizontal, PanelRight, Pencil, Plus, Target, Trash2, Undo2 } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type KeyboardEvent } from "react";
 import { ApiError } from "../../lib/api.ts";
 import { actions, continuedText, useRunAction } from "../../lib/actions.ts";
@@ -17,6 +17,7 @@ import { AddTime } from "../actions/AddTime.tsx";
 import { LogTimeDialog } from "../actions/LogTimeDialog.tsx";
 import { MarkCompleteDialog } from "../actions/MarkCompleteDialog.tsx";
 import { StoryDialog } from "../actions/StoryDialog.tsx";
+import { PriceDialog } from "../price/PriceDialog.tsx";
 import { AddToListDialog } from "../lists/AddToList.tsx";
 import { StartAndLogDialog } from "../actions/StartAndLogDialog.tsx";
 import { StartPlayingDialog } from "../actions/StartPlayingDialog.tsx";
@@ -304,7 +305,7 @@ function Meta({ d }: { d: DrawerData }) {
 function Actions({ d, onClose, onEdit }: { d: DrawerData; onClose: () => void; onEdit: (s: EditorSection) => void }) {
   const g = d.game;
   const { run } = useRunAction();
-  const [dlg, setDlg] = useState<"start" | "complete" | "story" | "log" | "startlog" | "lists" | null>(null);
+  const [dlg, setDlg] = useState<"start" | "complete" | "story" | "log" | "startlog" | "lists" | "price" | null>(null);
   const phone = usePhone();
   const [more, setMore] = useState(false);
   const moreRef = useRef<HTMLButtonElement>(null);
@@ -379,6 +380,16 @@ function Actions({ d, onClose, onEdit }: { d: DrawerData; onClose: () => void; o
         >
           <Icon icon={ListsIcon} /> Add to list
         </MenuOpt>
+        {g.owned || g.paidMinor !== null ? (
+          <MenuOpt
+            onSelect={() => {
+              setMore(false);
+              setDlg("price");
+            }}
+          >
+            <Icon icon={Banknote} /> Price paid…
+          </MenuOpt>
+        ) : null}
         {timeable && !timerHere ? (
           <MenuOpt
             onSelect={() => {
@@ -440,6 +451,7 @@ function Actions({ d, onClose, onEdit }: { d: DrawerData; onClose: () => void; o
       {dlg === "log" && play ? <LogTimeDialog playthroughId={play.id} title={g.title} onClose={() => setDlg(null)} /> : null}
       {dlg === "startlog" ? <StartAndLogDialog game={g} onClose={() => setDlg(null)} /> : null}
       {dlg === "lists" ? <AddToListDialog games={[g]} onClose={() => setDlg(null)} /> : null}
+      {dlg === "price" ? <PriceDialog game={g} onClose={() => setDlg(null)} /> : null}
       {dlg === "complete" ? <MarkCompleteDialog game={g} playthrough={play} playedMin={d.playing?.row.playedMin} today={d.today} onClose={() => setDlg(null)} /> : null}
       {dlg === "story" && play ? <StoryDialog game={g} playthrough={play} today={d.today} onClose={() => setDlg(null)} /> : null}
     </div>

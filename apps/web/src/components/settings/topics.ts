@@ -2,7 +2,7 @@
 export const TOPICS = [
   { id: "looks", name: "Looks", blurb: "How the app looks on this device.", sections: ["appearance"] },
   { id: "playing", name: "Playing", blurb: "Goals, scores and what the app suggests next.", sections: ["goals", "pick", "what-next", "bands", "achievements"] },
-  { id: "library", name: "Library", blurb: "Platforms, tags and keeping your list clean.", sections: ["platforms", "platform-icons", "tags", "duplicates", "data-check"] },
+  { id: "library", name: "Library", blurb: "Platforms, tags, people and keeping your list clean.", sections: ["platforms", "platform-icons", "tags", "people", "duplicates", "data-check"] },
   { id: "steam", name: "Steam and launchers", blurb: "Where your play time comes from.", sections: ["steam", "time"] },
   { id: "lookups", name: "Lookups and prices", blurb: "What the app looks up online for you.", sections: ["sources", "art", "prices"] },
   { id: "notifications", name: "Notifications", blurb: "What the app tells you about.", sections: ["notifications"] },

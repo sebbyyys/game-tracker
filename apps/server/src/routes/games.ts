@@ -905,7 +905,7 @@ export function registerGamesRoutes(app: OpenAPIHono<AppEnv>) {
       path: "/api/completions/{id}",
       tags: ["Completed"],
       summary: "Edit a completion",
-      description: "Partial update of date, time played, score, 100%, recommend, notes or the HLTB main override.",
+      description: "Partial update of date, time played, score, 100%, recommend, notes, the HLTB main override or who you played with (kept on the playthrough when the completion has one, so read it there).",
       request: { params: IdParam, ...body(CompletionPatchBody) },
       responses: { 200: json(mutation(CompletionModel)), ...errs },
     }),

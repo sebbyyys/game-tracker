@@ -1,6 +1,6 @@
 import { Pencil } from "lucide-react";
 import { useMemo, useState, type MouseEvent } from "react";
-import { formatDuration, pluralize, runLengthText } from "@gt/core";
+import { formatDuration, pluralize, runLengthText, withText } from "@gt/core";
 import { initials, pickArt } from "../../../lib/art.ts";
 import { shortDate } from "../../../lib/dates.ts";
 import { usePinned } from "../../../lib/pin.ts";
@@ -92,6 +92,7 @@ function PlayScreen({ item, wide, pinned, sessions, today, showProgress, select 
           {tags.length ? <p className="hh-play-tags">{tags.map((t) => <span key={t}>{t}</span>)}</p> : null}
           <h2><button type="button" onClick={() => drawer.open(r.gameId)}>{r.title}</button></h2>
           <p className="hh-sub">{meta}.</p>
+          {pt.playedWith?.length ? <p className="hh-sub">{withText(pt.playedWith)}.</p> : null}
           <p className="hh-play-big">
             <b><Roll value={formatDuration(left ?? r.playedMin)} /></b>
             <span>{left != null ? "left" : "played"}</span>

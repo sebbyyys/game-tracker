@@ -15,9 +15,9 @@ export type Skip = readonly string[];
 const NEVER = ["settings", "lookup", "enrich", "backups"] as const;
 export const SKIP = {
   /** A session added to a playthrough: only the playing view, stats, sessions, the game's detail, activity, pick and wrapped move. */
-  session: [...NEVER, "views/backlog", "views/completed", "games", "gameIndex", "counts", "tags", "achievements"],
+  session: [...NEVER, "views/backlog", "views/completed", "games", "gameIndex", "counts", "tags", "achievements", "people", "currencies"],
   /** Edit of a playthrough (area, target, times). */
-  playthrough: [...NEVER, "views/backlog", "views/completed", "games", "gameIndex", "counts", "tags", "achievements", "sessions"],
+  playthrough: [...NEVER, "views/backlog", "views/completed", "games", "gameIndex", "counts", "tags", "achievements", "sessions", "currencies"],
   /** Edit of a completion (score, notes, played). */
   completion: [...NEVER, "views/backlog", "views/playing", "games", "gameIndex", "counts", "tags", "achievements", "sessions"],
   /** Edit of a game's own fields (priority, owned, platform, notes, tags). Status is unchanged, so counts stay. */

@@ -25,6 +25,8 @@ export interface GameInfo {
   title: string;
   status: GameStatusKey;
   owned: boolean;
+  /** A price paid is on record. */
+  priced?: boolean;
   steamAppId: number | null;
   backloggdUrl: string | null;
   hltbUrl: string | null;
@@ -71,6 +73,7 @@ export function buildGameMenu(g: GameInfo, o: { pinned: number | null; timer?: n
     out.push(o.pinned === g.id ? item("unpin", "Unpin from top of Now playing", { icon: "pin" }) : item("pin", "Pin to top of Now playing", { icon: "pin" }));
   }
   out.push(item("lists", "Add to list…", { icon: "lists" }));
+  if (!isWishlist(g) || g.priced) out.push(item("price", "Price paid…", { icon: "price" }));
   out.push(item("achievements", "Go for achievements…", { icon: "trophy" }));
   if (o.steam && g.steamAppId != null) out.push(item("steam-sync", "Sync from Steam", { icon: "sync" }));
   out.push(sep);

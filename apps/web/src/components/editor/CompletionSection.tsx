@@ -3,6 +3,7 @@ import type { Recommend } from "@gt/core";
 import { formatDuration, storyMinAt } from "@gt/core";
 import { futureDay } from "../../lib/dates.ts";
 import { storyProblem } from "../../lib/story.ts";
+import { NamesField } from "../people/NamesField.tsx";
 import { Stars } from "../ui.tsx";
 import { DurationCommit, TextCommit } from "../playing/fields.tsx";
 import { RecommendPicker, ScorePicker } from "./controls.tsx";
@@ -18,6 +19,7 @@ export interface CompletionValues {
   notes: string | null;
   storyOn: string | null;
   storyMin: number | null;
+  playedWith: string[];
 }
 
 export type CompletionSave = (patch: Partial<CompletionValues>, message: string) => unknown | Promise<unknown>;
@@ -158,6 +160,7 @@ export function CompletionFields({
       <div className="field span2">
         <RecommendPicker labelId={`${uid}-rec`} value={v.recommend} disabled={busy} onChange={(r) => void save({ recommend: r }, `Recommendation for ${title} saved.`)} />
       </div>
+      <NamesField names={v.playedWith} onChange={(next) => save({ playedWith: next }, `Names on ${title} updated.`)} />
       <div className="span2">
         <TextCommit
           label="Review notes"

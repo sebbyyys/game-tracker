@@ -1,6 +1,6 @@
 import { Pencil } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
-import { isWishlist } from "@gt/core";
+import { completionNames, isWishlist } from "@gt/core";
 import { actions, useRunAction } from "../../lib/actions.ts";
 import type { Playthrough, ViewGame } from "../../lib/types.ts";
 import type { DrawerData } from "../drawer/shared.tsx";
@@ -84,9 +84,9 @@ export function GameEditor({ d, section, nonce, onOpenAchievements }: { d: Drawe
             title={g.title}
             today={d.today}
             rating={d.completed?.row ? { label: d.completed.row.ratingLabel, stars: d.completed.row.stars } : null}
-            values={{ startedOn: c.startedOn, completedOn: c.completedOn, playedMin: c.playedMin, score: c.score, hundredPercent: !!c.hundredPercent, recommend: c.recommend, notes: c.notes, storyOn: c.storyOn ?? null, storyMin: c.storyMin ?? null }}
+            values={{ startedOn: c.startedOn, completedOn: c.completedOn, playedMin: c.playedMin, score: c.score, hundredPercent: !!c.hundredPercent, recommend: c.recommend, notes: c.notes, storyOn: c.storyOn ?? null, storyMin: c.storyMin ?? null, playedWith: completionNames(c, d.detail.playthroughs) }}
             run={cRun?.sessions.length ? { runMin: c.playedMin ?? Math.max(0, cRun.playedMin - cRun.clockStartMin), sessions: cRun.sessions } : undefined}
-            save={(patch, message) => run(() => actions.updateCompletion(c.id, patch), message)}
+            save={async (patch, message) => (await run(() => actions.updateCompletion(c.id, patch), message)) !== undefined}
           />
         </Section>
       ) : null}

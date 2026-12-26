@@ -285,3 +285,14 @@ html[data-style="midnight"] .home { --gap: 18px; }
 .chart-card .chart-table ~ .foot-note .band-sw { display: none; }
 /* New or older games: label, bar, time, share. */
 .chart-card .release-bars .sm:not(.scores) { grid-template-columns: max-content minmax(32px, 1fr) repeat(2, auto); }
+
+/* What you spent: a bar per year, then the games that cost least per hour. */
+.chart-card .spend-bars .sm:not(.scores) { grid-template-columns: max-content minmax(32px, 1fr) max-content; }
+.chart-card .spend-none { margin: 0; color: var(--text2); font-size: var(--fs-sm); }
+.chart-card .spend-cheap { margin-top: var(--s-4); padding-top: var(--s-3); border-top: 1px solid var(--line); }
+.chart-card .spend-cheap h3 { margin: 0 0 var(--s-2); font-size: var(--fs-ui); font-weight: 600; }
+.chart-card .spend-cheap ol { display: grid; gap: var(--s-2); margin: 0; padding: 0; list-style: none; }
+.chart-card .spend-cheap li { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--s-3); align-items: baseline; }
+.chart-card .spend-cheap li b { font-size: var(--fs-sm); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.chart-card .spend-cheap li span { grid-column: 1 / -1; color: var(--text3); font-size: var(--fs-xs); }
+.chart-card .people-table .ct td a.rowlink { display: block; }

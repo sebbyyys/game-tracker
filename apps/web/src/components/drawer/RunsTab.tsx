@@ -2,7 +2,7 @@ import { ArrowLeftRight, ChartLine, Merge, MoreHorizontal, Pencil, Scissors, Sha
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { achievementsByRun, buildRuns, daysBetween, formatDuration, isFirstRun, mergeTarget, playingRow, pluralize, runStats, targetMinutes, type Game, type Playthrough, type Run, type RunAchievements, type RunNote, type RunStatus } from "@gt/core";
+import { achievementsByRun, buildRuns, daysBetween, formatDuration, isFirstRun, mergeTarget, playingRow, pluralize, runStats, targetMinutes, withText, type Game, type Playthrough, type Run, type RunAchievements, type RunNote, type RunStatus } from "@gt/core";
 import { actions, useRunAction } from "../../lib/actions.ts";
 import { api, type Mutation } from "../../lib/api.ts";
 import { futureDay } from "../../lib/dates.ts";
@@ -11,6 +11,7 @@ import type { Achievement, PlaySession } from "../../lib/types.ts";
 import { DayField } from "../DayField.tsx";
 import { GameArt } from "../GameArt.tsx";
 import { Menu, MenuOpt } from "../Menu.tsx";
+import { NamesField } from "../people/NamesField.tsx";
 import { Icon } from "../ui.tsx";
 import { EmptyState } from "../ui.tsx";
 import { ScorePicker } from "../editor/controls.tsx";
@@ -141,6 +142,7 @@ function RunCard({ run, game, pt, today, achievements, earned, events, firstRun,
   const [ended, setEnded] = useState(run.endedOn ?? "");
   const [score, setScore] = useState<number | null>(run.score);
   const [review, setReview] = useState(run.review ?? "");
+  const [names, setNames] = useState(run.playedWith);
   const finished = run.completionId !== null && (run.status === "completed" || run.status === "mastered");
   const [adding, setAdding] = useState(false);
   const addButton = useRef<HTMLButtonElement>(null);
@@ -173,10 +175,11 @@ function RunCard({ run, game, pt, today, achievements, earned, events, firstRun,
 
   async function save() {
     const rev = emptyToNull(review);
+    const who = JSON.stringify(names) === JSON.stringify(run.playedWith) ? null : { playedWith: names };
     const call: (() => Promise<Mutation<unknown>>) | null = finished
-      ? () => actions.updateCompletion(run.completionId!, { startedOn: started || null, completedOn: ended || undefined, score, notes: rev })
+      ? () => actions.updateCompletion(run.completionId!, { startedOn: started || null, completedOn: ended || undefined, score, notes: rev, ...who })
       : run.playthroughId !== null
-        ? () => actions.updatePlaythrough(run.playthroughId!, { startedOn: started || null, review: rev, ...(run.status === "playing" ? {} : { endedOn: ended || null }) })
+        ? () => actions.updatePlaythrough(run.playthroughId!, { startedOn: started || null, review: rev, ...(run.status === "playing" ? {} : { endedOn: ended || null }), ...who })
         : null;
     if (!call) return setEditing(false);
     if ((await act(call, `${run.label} of ${title} updated.`)) !== undefined) setEditing(false);
@@ -256,6 +259,7 @@ function RunCard({ run, game, pt, today, achievements, earned, events, firstRun,
           <span className="rn-score num">{run.score}/10</span>
         </p>
       ) : null}
+      {!editing && run.playedWith.length ? <p className="rn-meta">{withText(run.playedWith)}</p> : null}
       {!editing && run.review ? <p className="rn-review">{run.review}</p> : null}
       {editing ? (
         <div className="rn-form">
@@ -266,6 +270,7 @@ function RunCard({ run, game, pt, today, achievements, earned, events, firstRun,
               <ScorePicker labelId={`${run.key}-sc`} value={score} onChange={setScore} />
             </div>
           ) : null}
+          <NamesField names={names} onChange={setNames} />
           <div className="field span2">
             <label htmlFor={`${run.key}-r`}>Review</label>
             <textarea id={`${run.key}-r`} className="txa" value={review} onChange={(e) => setReview(e.target.value)} placeholder="What stood out about this run?" />
@@ -290,7 +295,14 @@ function RunCard({ run, game, pt, today, achievements, earned, events, firstRun,
                 <Icon icon={StickyNote} /> Add note
               </button>
             ) : null}
-            <button type="button" className="btn sm" onClick={() => setEditing(true)}>
+            <button
+              type="button"
+              className="btn sm"
+              onClick={() => {
+                setNames(run.playedWith);
+                setEditing(true);
+              }}
+            >
               <Icon icon={Pencil} /> Edit run
             </button>
             {finished ? (

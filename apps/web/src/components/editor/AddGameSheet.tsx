@@ -17,6 +17,7 @@ import { wishlistKey } from "../wishlist/queries.ts";
 import { CompletionFields, type CompletionValues } from "./CompletionSection.tsx";
 import { TargetPicker } from "./controls.tsx";
 import { TextField } from "./fields.tsx";
+import { NamesField } from "../people/NamesField.tsx";
 import { GameSection, type GameValues } from "./GameSection.tsx";
 import type { AddRequest, AddStatus } from "./store.ts";
 import { useShowProgress } from "../playing/parts.tsx";
@@ -41,6 +42,8 @@ const BLANK: GameValues = {
   playedBefore: false,
   priority: null,
   addedOn: null,
+  paidMinor: null,
+  paidCurrency: null,
   notes: null,
   backloggdUrl: null,
   hltbUrl: null,
@@ -87,8 +90,10 @@ function Body({ request, onClose, titleId }: { request: AddRequest; onClose: () 
   const [clockMin, setClockMin] = useState<number | null>(null);
   const [area, setArea] = useState<string | null>(null);
   const [ptNotes, setPtNotes] = useState<string | null>(null);
+  const [ptWith, setPtWith] = useState<string[]>([]);
+  const [priceBad, setPriceBad] = useState(false);
   // Completion
-  const [comp, setComp] = useState<CompletionValues>({ startedOn: null, completedOn: today, playedMin: null, score: null, hundredPercent: false, recommend: null as Recommend | null, notes: null, storyOn: null, storyMin: null });
+  const [comp, setComp] = useState<CompletionValues>({ startedOn: null, completedOn: today, playedMin: null, score: null, hundredPercent: false, recommend: null as Recommend | null, notes: null, storyOn: null, storyMin: null, playedWith: [] });
   const bodyRef = useRef<HTMLDivElement>(null);
 
   // Until then the date follows the form's own start and finish dates.
@@ -129,7 +134,7 @@ function Body({ request, onClose, titleId }: { request: AddRequest; onClose: () 
   }
   const compBad = status === "completed" && (!comp.completedOn || comp.completedOn > today || (!!comp.startedOn && comp.startedOn > comp.completedOn) || !!storyProblem(comp));
   const startBad = status === "playing" ? futureDay(startedOn, today) : null;
-  const canSave = step === "form" && vals.title.trim() !== "" && !tagsErr && !compBad && !startBad && !(addedOn && addedOn > today) && !busy;
+  const canSave = step === "form" && vals.title.trim() !== "" && !tagsErr && !compBad && !startBad && !(addedOn && addedOn > today) && !priceBad && !busy;
 
   const submit = async () => {
     if (!canSave) return;
@@ -146,6 +151,7 @@ function Body({ request, onClose, titleId }: { request: AddRequest; onClose: () 
         type: vals.type,
         owned: status !== "wishlist",
         addedOn,
+        ...(vals.paidMinor !== null ? { paidMinor: vals.paidMinor, paidCurrency: vals.paidCurrency ?? undefined } : null),
         playedBefore: vals.playedBefore,
         priority: vals.priority,
         genre: vals.genre?.trim() || null,
@@ -167,7 +173,7 @@ function Body({ request, onClose, titleId }: { request: AddRequest; onClose: () 
         if (status === "playing") {
           const s = await actions.start(game.id, { target, platform, startedOn: startedOn || today, clockStart: clockMin ?? undefined });
           done.push(s.activityId);
-          if (area || ptNotes) done.push((await actions.updatePlaythrough(s.result.playthrough.id, { currentArea: area, notes: ptNotes })).activityId);
+          if (area || ptNotes || ptWith.length) done.push((await actions.updatePlaythrough(s.result.playthrough.id, { currentArea: area, notes: ptNotes, ...(ptWith.length ? { playedWith: ptWith } : null) })).activityId);
         } else if (status === "completed") {
           const c = await actions.complete(game.id, {
             startedOn: comp.startedOn,
@@ -179,6 +185,7 @@ function Body({ request, onClose, titleId }: { request: AddRequest; onClose: () 
             notes: comp.notes,
             storyOn: comp.storyOn,
             story: comp.storyMin,
+            ...(comp.playedWith.length ? { playedWith: comp.playedWith } : null),
           });
           done.push(c.activityId);
         }
@@ -272,6 +279,7 @@ function Body({ request, onClose, titleId }: { request: AddRequest; onClose: () 
                   wishlist={status === "wishlist"}
                   latest={today}
                   save={set}
+                  onPriceInvalid={setPriceBad}
                   tags={<TextField id="tags" label="Tags" span value={tagsText} live validate={() => tagsErr} onSave={setTagsText} />}
                   art={<p className="dw-note">Art and prices are looked up once the game is added.</p>}
                 />
@@ -300,6 +308,7 @@ function Body({ request, onClose, titleId }: { request: AddRequest; onClose: () 
                     <div className="span2">
                       <TextCommit label="Playthrough notes" value={ptNotes ?? ""} multiline placeholder="Where you are, what's next" onSave={async (v) => (setPtNotes(v), null)} />
                     </div>
+                    <NamesField names={ptWith} onChange={setPtWith} />
                   </div>
                 </section>
               ) : null}

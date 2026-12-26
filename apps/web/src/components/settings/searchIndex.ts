@@ -56,6 +56,7 @@ export const SETTINGS_INDEX: SettingEntry[] = [
   { title: "Platform icons", section: "platform-icons", help: "A small icon beside each platform name. Known platforms get one automatically; upload your own to replace it.", words: "logo picture" },
   { title: "Show platform icons", section: "platform-icons", help: "Turn this off to show names only. It applies to this browser.", words: "logo hide" },
   { title: "Tags", section: "tags", help: "Labels you put on games, like co-op or comfort. Renaming a tag to the name of another one merges them.", words: "labels rename merge delete mood" },
+  { title: "People", section: "people", help: "Who you played with, as named on your runs. Renaming someone to another name on the list merges them.", words: "played with friends co-op names rename merge delete" },
   { title: "Possible duplicates", section: "duplicates", help: "Games with the same title, or titles that differ only in accents or punctuation. Merging moves the history of one onto the other.", words: "duplicates merge same game twice" },
   { title: "Check my data", section: "data-check", help: "Lists games with something missing or wrong, such as no length, a likely duplicate or a date in the future.", words: "errors problems missing tidy" },
 

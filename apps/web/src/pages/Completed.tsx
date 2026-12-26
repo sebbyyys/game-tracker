@@ -1,12 +1,15 @@
-import { ArrowDown, ArrowUp, MemoryStick } from "lucide-react";
-import { lazy, Suspense, useCallback, useMemo, useState, type ReactNode } from "react";
-import { formatDuration, formatNumber, formatRatio } from "@gt/core";
+import { useNavigate, useSearch } from "@tanstack/react-router";
+import { ArrowDown, ArrowUp, MemoryStick, Users } from "lucide-react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { costPerHourMinor, formatDuration, formatMinor, formatNumber, formatPaid, formatRatio, nameKey } from "@gt/core";
 import { MonthBars, type MonthBar } from "../components/charts/index.ts";
 import { ago, shortDate } from "../lib/dates.ts";
 import { storyText } from "../lib/story.ts";
 import { ScoreCell } from "../components/completed/ScoreCell.tsx";
+import { moneyKey } from "../components/price/moneyKey.ts";
 import { TagChips } from "../components/tags/TagChips.tsx";
 import { TagFilter } from "../components/tags/TagFilter.tsx";
+import { PickFilter } from "../components/tags/PickFilter.tsx";
 import { hasAnyTag, recount, tagOptions } from "../components/tags/helpers.ts";
 import { applyFilters } from "../components/table/facets.ts";
 import { DataTable, type Column, type WallConfig } from "../components/DataTable.tsx";
@@ -21,7 +24,7 @@ import { EmptyState, ErrorState, GameArt, Icon, PageHead, Panel, Skel, Stars } f
 import { useCompleted, useCounts, useEnrich, useSettings } from "../lib/queries.ts";
 import type { CompletedView } from "../lib/types.ts";
 import { usePhone } from "../lib/use-media.ts";
-import { useOpenGame } from "../router.tsx";
+import { useOpenGame, type RootSearch } from "../router.tsx";
 import { useStyle } from "../lib/theme.ts";
 import { useOwnView } from "../components/looks/handheld/useOwnView.ts";
 import "../styles/completed.css";
@@ -42,6 +45,13 @@ const getGameId = (r: Item) => r.game.id;
 const count = (n: number) => `${n} ${n === 1 ? "game" : "games"}`;
 const loggedMin = (rows: Item[]) => rows.reduce((s, r) => s + (r.row?.playedMin ?? 0), 0);
 const NO_ROWS: Item[] = [];
+/** Whether the game was played with any of the picked people; no pick lets everything through. */
+const playedWithAny = (r: Item, names: string[]) => {
+  if (!names.length) return true;
+  const wanted = new Set(names.map(nameKey));
+  return !!r.row?.playedWith?.some((n) => wanted.has(nameKey(n)));
+};
+const perHourOf = (r: Item) => costPerHourMinor(r.game.paidMinor, r.game.paidCurrency, r.row?.playedMin);
 
 /** A column is worth showing only when some row has a value for it. */
 const anyRow = (rows: Item[], f: (r: Item) => unknown) => rows.some((r) => f(r) != null && f(r) !== "" && f(r) !== "-");
@@ -58,6 +68,7 @@ export function CompletedPage() {
   const [yearSel, setYearSel] = useState<number | "all" | null>(null);
   const [search, setSearch] = useState("");
   const [tagSel, setTagSel] = useState<string[]>([]);
+  const [withSel, setWithSel] = useState<string[]>([]);
   const style = useStyle();
   // Lamplight starts on its salon hang until a view is picked; the other looks don't have it, so there it reads as the wall.
   const lamp = style === "lamplight";
@@ -92,7 +103,7 @@ export function CompletedPage() {
   const year: number | "all" = yearSel ?? ((carts || shownView !== "wall") && statsYear != null && years.includes(statsYear) ? statsYear : "all");
   const inYear = useMemo(() => rows.filter((r) => year === "all" || r.row?.year === year), [rows, year]);
   const needle = search.trim().toLowerCase();
-  const shown = useMemo(() => inYear.filter((r) => hasAnyTag(r.game, tagSel) && (!needle || r.game.title.toLowerCase().includes(needle))), [inYear, needle, tagSel]);
+  const shown = useMemo(() => inYear.filter((r) => hasAnyTag(r.game, tagSel) && playedWithAny(r, withSel) && (!needle || r.game.title.toLowerCase().includes(needle))), [inYear, needle, tagSel, withSel]);
   // The table's column filters, held here because the year switch above the table counts with them.
   const colFilters = useState<Record<string, string[]>>({});
   const tagOpts = useMemo(() => tagOptions(rows.map((r) => r.game)), [rows]);
@@ -107,9 +118,38 @@ export function CompletedPage() {
       pace: anyRow(rows, (r) => r.row?.paceVsHltb),
       rec: anyRow(rows, (r) => r.row?.recommend),
       ach: anyRow(rows, (r) => r.row?.achievementsLabel),
+      paid: anyRow(rows, (r) => r.game.paidMinor),
+      perHour: anyRow(rows, perHourOf),
+      with: rows.some((r) => !!r.row?.playedWith?.length),
     }),
     [rows],
   );
+
+  // One spelling for each person, so "sam" and "Sam" are one choice in the filter.
+  const spelling = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const r of rows) for (const n of r.row?.playedWith ?? []) if (!m.has(nameKey(n))) m.set(nameKey(n), n);
+    return m;
+  }, [rows]);
+  /** Who is in these rows, most games first, for the "Played with" filter. */
+  const peopleIn = (list: Item[]) => {
+    const games = new Map<string, Set<number>>();
+    for (const r of list) for (const n of r.row?.playedWith ?? []) (games.get(nameKey(n)) ?? games.set(nameKey(n), new Set()).get(nameKey(n))!).add(r.game.id);
+    return [...spelling].map(([key, name]) => ({ name, count: games.get(key)?.size ?? 0 })).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+  };
+  // `?with=` (Dashboard, "Who you play with") starts on every year, filtered to that person, then tidies the URL.
+  const withParam = (useSearch({ strict: false }) as RootSearch).with;
+  const navigate = useNavigate();
+  const clearColumnFilters = colFilters[1];
+  useEffect(() => {
+    if (!withParam || !loaded) return;
+    setYearSel("all");
+    setSearch("");
+    setTagSel([]);
+    clearColumnFilters({});
+    setWithSel([spelling.get(nameKey(withParam)) ?? withParam]);
+    void navigate({ to: ".", replace: true, search: (prev: Record<string, unknown>) => ({ ...prev, with: undefined }) } as never);
+  }, [withParam, loaded, spelling, clearColumnFilters, navigate]);
 
   const chartYear = year === "all" ? (statsYear ?? years[0] ?? Number(today.slice(0, 4))) : year;
   const bars = useMemo<MonthBar[]>(() => {
@@ -164,6 +204,8 @@ export function CompletedPage() {
           {r.row?.storyMin != null ? <span className="story-line">{storyText(r.row.storyMin)}</span> : null}
         </>
       ) } satisfies Column<Item>] : []),
+      ...(has.paid ? [{ id: "paid", header: "Paid", width: 84, align: "right", hideOnPhone: true, sort: (r: Item) => moneyKey(r.game.paidMinor, r.game.paidCurrency), csv: (r: Item) => formatPaid(r.game.paidMinor, r.game.paidCurrency), cell: (r: Item) => formatPaid(r.game.paidMinor, r.game.paidCurrency) || <span className="dash">—</span> } satisfies Column<Item>] : []),
+      ...(has.perHour ? [{ id: "perhour", header: "Per hour", width: 88, align: "right", hideOnPhone: true, sort: (r: Item) => moneyKey(perHourOf(r), r.game.paidCurrency), csv: (r: Item) => (perHourOf(r) === null ? "" : formatMinor(perHourOf(r), r.game.paidCurrency!)), cell: (r: Item) => (perHourOf(r) === null ? <span className="dash">—</span> : formatMinor(perHourOf(r), r.game.paidCurrency!)) } satisfies Column<Item>] : []),
       ...(has.hltb ? [{ id: "hltb", header: "HLTB main", width: 92, align: "right", hideOnPhone: true, sort: (r: Item) => r.row?.hltbMainUsed, csv: (r: Item) => (r.row?.hltbMainUsed == null ? "" : formatDuration(r.row.hltbMainUsed)), cell: (r: Item) => (r.row?.hltbMainUsed == null ? <span className="dash">—</span> : formatDuration(r.row.hltbMainUsed)) } satisfies Column<Item>] : []),
       // Your time against How Long to Beat's is a progress figure: only with progress on.
       ...(progress && has.pace
@@ -214,6 +256,19 @@ export function CompletedPage() {
           ),
       },
       ...(anyTags ? [{ id: "tags", header: "Tags", width: 170, hideOnPhone: true, csv: (r: Item) => r.game.tags.join("; "), cell: (r: Item) => <TagChips tags={r.game.tags} /> } satisfies Column<Item>] : []),
+      ...(has.with
+        ? [
+            {
+              id: "with",
+              header: "Played with",
+              width: 170,
+              hideOnPhone: true,
+              sort: (r: Item) => r.row?.playedWith?.join(", ").toLowerCase() || null,
+              csv: (r: Item) => r.row?.playedWith?.join("; ") ?? "",
+              cell: (r: Item) => (r.row?.playedWith?.length ? <span title={r.row.playedWith.join(", ")}>{r.row.playedWith.join(", ")}</span> : <span className="muted">—</span>),
+            } satisfies Column<Item>,
+          ]
+        : []),
       ...(has.rec ? [{ id: "rec", header: "Recommend", width: 88, hideOnPhone: true, filter: { value: (r: Item) => r.row?.recommend ?? "Not set" }, sort: (r: Item) => r.row?.recommend, csv: (r: Item) => r.row?.recommend ?? "", cell: (r: Item) => r.row?.recommend ?? <span className="muted">—</span> } satisfies Column<Item>] : []),
       ...(has.ach
         ? [{ id: "ach", header: "Achievements", width: 96, hideOnPhone: true, csv: (r: Item) => (r.row?.achievementsLabel && r.row.achievementsLabel !== "-" ? r.row.achievementsLabel : ""), cell: (r: Item) => (r.row?.achievementsLabel && r.row.achievementsLabel !== "-" ? r.row.achievementsLabel : <span className="muted">—</span>) } satisfies Column<Item>]
@@ -224,13 +279,15 @@ export function CompletedPage() {
 
   // What each year and tag would show: the search, column filters and the other choice apply, never its own.
   const byName = (r: Item) => !needle || r.game.title.toLowerCase().includes(needle);
-  const forYears = applyFilters(rows.filter((r) => byName(r) && hasAnyTag(r.game, tagSel)), columns, colFilters[0]);
+  const forYears = applyFilters(rows.filter((r) => byName(r) && hasAnyTag(r.game, tagSel) && playedWithAny(r, withSel)), columns, colFilters[0]);
   const yearCount = (y: number | "all") => (y === "all" ? forYears.length : forYears.filter((r) => r.row?.year === y).length);
-  const tagChoices = recount(tagOpts, applyFilters(inYear.filter(byName), columns, colFilters[0]).map((r) => r.game));
+  const tagChoices = recount(tagOpts, applyFilters(inYear.filter((r) => byName(r) && playedWithAny(r, withSel)), columns, colFilters[0]).map((r) => r.game));
+  const peopleChoices = peopleIn(applyFilters(inYear.filter((r) => byName(r) && hasAnyTag(r.game, tagSel)), columns, colFilters[0]));
   const clearFilters = () => {
     setYearSel("all");
     setSearch("");
     setTagSel([]);
+    setWithSel([]);
   };
   const onOpenRow = useCallback((r: Item) => openGame(r.game.id), [openGame]);
   const [replaying, setReplaying] = useState<Item["game"] | null>(null);
@@ -240,8 +297,8 @@ export function CompletedPage() {
     [],
   );
   const tableSearch = useMemo(
-    () => (needle || tagSel.length ? (r: Item) => hasAnyTag(r.game, tagSel) && r.game.title.toLowerCase().includes(needle) : undefined),
-    [needle, tagSel],
+    () => (needle || tagSel.length || withSel.length ? (r: Item) => hasAnyTag(r.game, tagSel) && playedWithAny(r, withSel) && r.game.title.toLowerCase().includes(needle) : undefined),
+    [needle, tagSel, withSel],
   );
   /** Gallery card: art, title, completion date and score. */
   const gallery = useMemo<GalleryConfig<Item>>(
@@ -353,6 +410,7 @@ export function CompletedPage() {
     <div className="cp-bar">
       <input className="inp srch-inp" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search titles" aria-label="Search completed titles" data-filter-search />
       <TagFilter options={tagChoices} selected={tagSel} onChange={setTagSel} />
+      <PickFilter options={peopleChoices} selected={withSel} onChange={setWithSel} icon={Users} word="Played with" menuLabel="Filter by who you played with" keyOf={nameKey} />
       {chips}
       {phone ? null : viewSwitch("cp-view")}
       {tools}

@@ -12,6 +12,7 @@ import { Dialog } from "../Dialog.tsx";
 import { DurationField } from "../DurationField.tsx";
 import { RecommendPicker, ScorePicker } from "../editor/controls.tsx";
 import { useEditGame } from "../editor/store.ts";
+import { NamesField } from "../people/NamesField.tsx";
 import { openShare } from "../share/store.ts";
 import { Icon } from "../ui.tsx";
 import { useFinishSync } from "./finishSync.ts";
@@ -56,6 +57,9 @@ export function MarkCompleteDialog({
   const [notes, setNotes] = useState("");
   const story = useDurationField(playthrough?.storyMin ?? null);
   const [storyTyped, setStoryTyped] = useState(false);
+  // Who you played with: the run's own, until you change it.
+  const [names, setNames] = useState(playthrough?.playedWith ?? []);
+  const [namesTyped, setNamesTyped] = useState(false);
   const { run, busy } = useRunAction();
   const editGame = useEditGame();
   const [done, setDone] = useState(false);
@@ -94,6 +98,7 @@ export function MarkCompleteDialog({
     const current = playthrough ?? detail.data.playthroughs.find((p) => p.active);
     if (!current) return;
     if (!playthrough && !storyTyped) story.reset(current.storyMin ?? null);
+    if (!playthrough && !namesTyped) setNames(current.playedWith ?? []);
     const before = continuedFrom(current, detail.data.completions);
     if (!before) return;
     setScore((s) => s ?? before.score);
@@ -121,6 +126,8 @@ export function MarkCompleteDialog({
           hundredPercent: hundred,
           recommend,
           notes: notes.trim() || null,
+          // Left out when not changed, so the run keeps its own.
+          playedWith: namesTyped ? names : undefined,
         }),
       `${game.title} marked complete.`,
       // The toast stays after sharing, so Undo is still there.
@@ -260,6 +267,13 @@ export function MarkCompleteDialog({
             <input type="checkbox" checked={hundred} onChange={(e) => setHundred(e.target.checked)} /> Mastered (100%)
           </label>
         </div>
+        <NamesField
+          names={names}
+          onChange={(next) => {
+            setNamesTyped(true);
+            setNames(next);
+          }}
+        />
         <div className="field span2">
           <label htmlFor="cnotes">Notes</label>
           <textarea id="cnotes" className="txa" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="What stood out?" />
