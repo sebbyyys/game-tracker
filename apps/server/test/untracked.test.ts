@@ -144,8 +144,13 @@ describe("what gets offered", () => {
     await t.seen("2026-12-10T14:00:00Z", library(160));
     expect((await t.offers()).map((o) => o.appId)).toEqual([35]);
     expect(Object.keys((await t.kept())!.totals).sort()).toEqual(["33", "35"]);
-    expect((await t.press("add", 35)).status).toBe(200);
-    expect((await t.db.select().from(steamWishlistItems).where(eq(steamWishlistItems.appId, 35)))[0]!.state).toBe("added");
+    const wished = async () => (await t.db.select().from(steamWishlistItems).where(eq(steamWishlistItems.appId, 35)))[0]!;
+    const added = await t.press("add", 35);
+    expect(added.status).toBe(200);
+    expect((await wished()).state).toBe("added");
+    // Undo of the add leaves it waiting again.
+    expect((await t.api(`/api/activity/${(await body(added)).activityId}/undo`, { method: "POST" })).status).toBe(200);
+    expect(await wished()).toMatchObject({ state: "pending", resolvedAt: null });
   });
 
   it("drops an offer as soon as the game is added some other way", async () => {

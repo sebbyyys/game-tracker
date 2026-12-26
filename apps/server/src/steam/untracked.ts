@@ -204,7 +204,8 @@ export async function addUntracked(db: Db, appId: number, ctx: { today: string; 
       .where(eq(games.id, row.id));
     const { game } = await startFromSteam(tx, row.id, { today: ctx.today, mode: "new", startedOn: first, extra: { minutes: offer.minutes, days: offer.days, beforeMin, src: { source: "steam", label: "Steam" } } }, undo);
     // Waiting in the wishlist's suggestions too: it has been added now.
-    await tx.update(wishlist).set({ state: "added", resolvedAt: ctx.now }).where(and(eq(wishlist.appId, appId), eq(wishlist.state, "pending")));
+    const wished = await tx.update(wishlist).set({ state: "added", resolvedAt: ctx.now }).where(and(eq(wishlist.appId, appId), eq(wishlist.state, "pending"))).returning({ appId: wishlist.appId });
+    if (wished.length) undo.push({ op: "update", table: "steamWishlistItems", id: appId, values: { state: "pending", resolvedAt: null } });
     const activityId = await record(tx, { action: "game.startPlaying", summary: `Added ${row.title} and started playing it, with ${formatDuration(offer.minutes)} from Steam`, undo, source: ctx.source });
     offer.trackedAt = ctx.now.toISOString();
     delete state.totals[String(appId)];
