@@ -28,6 +28,8 @@ export const UNTRACKED_KEY = "steam_untracked";
 const DAY_MS = 86_400_000;
 /** A game Steam says was last played this long before the previous read gained nothing new. */
 const STALE_MS = 14 * DAY_MS;
+/** How far Steam's total may run over the time that passed and still be all new. */
+const NEW_SLACK_MIN = 5;
 
 const Minutes = z.number().int().nonnegative();
 const Waiting = z.object({
@@ -79,6 +81,13 @@ async function trackedApps(db: Db | Tx) {
   };
 }
 
+/**
+ * An app the previous read didn't have (bought, or a free game first played, since then): all of its time is new when
+ * Steam says it was played after that read and there was time enough for it. Otherwise it may be old play.
+ */
+const allNew = (g: OwnedGame, previousRead: Date, now: Date) =>
+  g.lastPlayedAt != null && g.lastPlayedAt > previousRead && g.playtimeMin <= (now.getTime() - previousRead.getTime()) / 60_000 + NEW_SLACK_MIN;
+
 /** Take in one read of the library. Call it after the tracked games' sync, in the same turn. */
 export async function noteUntracked(db: Db, owned: OwnedGame[], o: { now: Date; timeZone: string }): Promise<void> {
   await db.transaction(async (tx) => {
@@ -109,11 +118,11 @@ export async function noteUntracked(db: Db, owned: OwnedGame[], o: { now: Date; 
         else delete next.waiting[id];
         continue;
       }
-      const before = next.totals[id] ?? had?.total;
+      const before = next.totals[id] ?? had?.total ?? (previousRead && allNew(g, previousRead, o.now) ? 0 : undefined);
       const waiting: Waiting | undefined = had ? { ...had, trackedAt: undefined } : undefined;
       if (waiting) next.waiting[id] = waiting;
       if (before === undefined) {
-        next.totals[id] = g.playtimeMin; // first sight: only where it starts from
+        next.totals[id] = g.playtimeMin; // first sight of old time: only where it starts from
         continue;
       }
       const gain = g.playtimeMin - before;

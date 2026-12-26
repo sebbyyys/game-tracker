@@ -54,10 +54,40 @@ describe("what gets offered", () => {
     expect(await t.offers()).toEqual([{ appId: APP, name: "Quiet Orchard", minutes: 60, days: [{ date: "2026-12-10", minutes: 60 }] }]);
     await t.seen("2026-12-11T20:00:00Z", orchard(620, "2026-12-11T19:00:00Z"));
     expect(await t.offers()).toMatchObject([{ minutes: 120, days: [{ date: "2026-12-10", minutes: 60 }, { date: "2026-12-11", minutes: 60 }] }]);
-    // A game that turns up later is new to us: where it starts from, however much it has.
+    // A game that turns up later with more than there was time for: only where it starts from.
     await t.seen("2026-12-11T21:00:00Z", { ...orchard(620), 50: { name: "Tin Comet", min: 300, lastAt: "2026-12-11T20:30:00Z" } });
     expect((await t.offers()).map((o) => o.appId)).toEqual([APP]);
     expect(await t.allGames()).toEqual([]);
+  });
+
+  it("counts all of a game bought and played between two reads", async () => {
+    const t = await setup();
+    await t.seen("2026-12-10T12:00:00Z", orchard(500));
+    // Only in the list from now on, as a free game is once it has been played.
+    await t.seen("2026-12-10T13:00:00Z", { ...orchard(500), 50: { name: "Tin Comet", min: 45, lastAt: "2026-12-10T12:50:00Z" } });
+    expect(await t.offers()).toEqual([{ appId: 50, name: "Tin Comet", minutes: 45, days: [{ date: "2026-12-10", minutes: 45 }] }]);
+    expect(t.f.requests.some((u) => u.includes("include_played_free_games=1"))).toBe(true);
+    expect((await t.press("add", 50)).status).toBe(200);
+    expect(await t.sessions()).toEqual([["2026-12-10", 45]]);
+    expect(await t.allGames()).toMatchObject([{ title: "Tin Comet", playedBefore: false, steamAppId: 50, steamPlaytimeMin: 45, addedOn: "2026-12-10" }]);
+  });
+
+  it("takes a game that shows up with old time for old, and adds up short first sittings", async () => {
+    const t = await setup();
+    await t.seen("2026-12-10T12:00:00Z", orchard(500));
+    await t.seen("2026-12-10T13:00:00Z", {
+      ...orchard(500),
+      50: { name: "Tin Comet", min: 3000, lastAt: "2026-12-10T12:50:00Z" },
+      51: { name: "Brass Atlas", min: 45, lastAt: "2026-12-10T11:00:00Z" },
+      52: { name: "Salt Meadow", min: 5, lastAt: "2026-12-10T12:55:00Z" },
+      // An hour passed, with 5 minutes to spare.
+      53: { name: "Old Ferry", min: 65, lastAt: "2026-12-10T12:55:00Z" },
+      54: { name: "Paper Harbor", min: 66, lastAt: "2026-12-10T12:55:00Z" },
+    });
+    expect((await t.offers()).map((o) => [o.appId, o.minutes])).toEqual([[53, 65]]);
+    expect((await t.kept())!.totals).toMatchObject({ 50: 3000, 51: 45, 52: 0, 54: 66 });
+    await t.seen("2026-12-10T14:00:00Z", { ...orchard(500), 52: { name: "Salt Meadow", min: 15, lastAt: "2026-12-10T13:50:00Z" } });
+    expect((await t.offers()).find((o) => o.appId === 52)).toMatchObject({ minutes: 15 });
   });
 
   it("never counts a total that dropped, or a read that says nothing", async () => {
@@ -268,7 +298,8 @@ describe("the totals that are kept", () => {
 
     expect((await t.api("/api/restore", { method: "POST", json: JSON.parse(backup) })).status).toBe(200);
     expect(await t.kept()).toBeUndefined();
-    await t.seen("2026-12-12T11:00:00Z", orchard(2000, "2026-12-12T10:00:00Z"));
+    // The first read again, so even a game that would fit "bought since the last read" is only noted.
+    await t.seen("2026-12-12T11:00:00Z", { ...orchard(2000, "2026-12-12T10:00:00Z"), 50: { name: "Tin Comet", min: 45, lastAt: "2026-12-12T10:50:00Z" } });
     expect(await t.offers()).toEqual([]);
 
     await t.seen("2026-12-12T12:00:00Z", orchard(2030, "2026-12-12T11:55:00Z"));
