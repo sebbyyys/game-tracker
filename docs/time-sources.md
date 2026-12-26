@@ -1,6 +1,6 @@
 # Time sources
 
-Play time from places other than Steam: Prism Launcher, Heroic, Lutris, a Minecraft server, the session timer, or any script (and Playnite on Windows). It works like the Steam play time sync. Time is split across the days it was played, goes into the game's open run, and a game that isn't being played gets the Continue, New run or Ignore prompt (a backlog game with no earlier runs starts on its own when Settings, Steam and launchers, Play time from Steam is "start automatically"). Each piece is one undoable change in the activity log. Day rows are tagged with their source (Prism, Heroic, Lutris, Playnite, Minecraft server, Timer, Tracked) and can't be edited; log your own time on top.
+Play time from places other than Steam: Prism Launcher, Heroic, Lutris, a Minecraft server, the session timer, or any script (and Playnite on Windows). A Linux gaming PC can also send [when your Steam games were played](#live-mode-and-steams-log). It works like the Steam play time sync. Time is split across the days it was played, goes into the game's open run, and a game that isn't being played gets the Continue, New run or Ignore prompt (a backlog game with no earlier runs starts on its own when Settings, Steam and launchers, Play time from Steam is "start automatically"). Each piece is one undoable change in the activity log. Day rows are tagged with their source (Prism, Heroic, Lutris, Playnite, Minecraft server, Timer, Tracked) and can't be edited; log your own time on top.
 
 Sources, keys and your "Time comes from" picks are included in backups. Everything lives in Settings, Steam and launchers, Time sources: your sources with their last report and an On switch, the keys waiting for a game, linked keys, and copy-and-paste setup for each source.
 
@@ -42,6 +42,7 @@ Besides the day, the app keeps the hours of the day something was played (server
 | Session timer | Yes, start to stop. |
 | `start` and `stop` events | Yes, unless the 16-hour limit cut the session. |
 | Steam | When the read before was at most 3 hours earlier and Steam's last-played time is new since then. Not after the server was off for longer. |
+| Steam, with a Linux gaming PC [sending its log](#live-mode-and-steams-log) | Yes for play on that PC that Steam counts soon after: the hours its log shows. `fill-hours` adds them to days already logged that have none. |
 | Heroic and Prism totals | When the total comes with `at`, within 3 hours of it, and the gain fits between the report before and `at`. So a computer that was shut down or away for longer gives no time of day. |
 | Lutris totals | No: Lutris only notes when a game was started. |
 | Playnite, Minecraft server and other totals | No: there is no dependable time of the play. |
@@ -72,25 +73,41 @@ Once the script has sent an instance's time, its `start` and `stop` are ignored,
 
 ## Linux: Prism, Heroic and Lutris
 
-`gt-launchers.py` is a small script for a Linux gaming PC. It reads the play time Prism Launcher, Heroic and Lutris already keep and sends it to Game Tracker. It needs Python 3.9 or newer and nothing else, holds no secrets, and only ever reads the launchers' files. The app serves it at `<app url>/gt-launchers.py`. Run these on the gaming PC (Settings, Steam and launchers, Prism, Heroic and Lutris has them ready to copy):
+`gt-launchers.py` is a small script for a Linux gaming PC. It reads the play time Prism Launcher, Heroic and Lutris already keep and sends it to Game Tracker, with [when your Steam games were played](#live-mode-and-steams-log). It needs Python 3.9 or newer and nothing else, holds no secrets, and only ever reads the launchers' and Steam's files. The app serves it at `<app url>/gt-launchers.py`. Run these on the gaming PC (Settings, Steam and launchers, Prism, Heroic and Lutris has them ready to copy):
 
 ```
 curl -fsSLO "https://games.example.com/gt-launchers.py"
 python3 gt-launchers.py setup          # asks for the app's address and API_TOKEN
 python3 gt-launchers.py sync --dry-run # shows what was found and what would be sent; sends nothing
-python3 gt-launchers.py install-timer  # syncs every 10 minutes
+python3 gt-launchers.py install-live   # recommended: sends time as games close
+python3 gt-launchers.py install-timer  # or, instead: syncs every 10 minutes
 ```
 
 - `setup` saves the address and token to `~/.config/game-tracker/launchers.json`, readable only by you. `GT_URL` and `GT_TOKEN` override it.
 - **Hours from before you set it up aren't added.** The first sync only notes where each total stands. A game first played after that counts from its first session.
-- `install-timer` copies the script to `~/.local/share/game-tracker/` and adds a systemd user service and timer (no root). It prints the files it wrote. `remove-timer` takes them away again. `journalctl --user -u game-tracker-launchers` shows what it did.
-- **Updating the script:** download it again and run `install-timer` again, since the timer runs its own copy. Update Game Tracker first: an older one is sent Heroic and Lutris time, but no Prism time.
+- `install-live` copies the script to `~/.local/share/game-tracker/` and adds a systemd user service (no root) that keeps running at low priority. Every 15 seconds it looks whether Steam's log or a launcher's file changed, and syncs when one did, and every 10 minutes anyway. Heroic, Lutris and Prism write their time when a game closes, so it is sent right after. It never looks at what programs are running. `journalctl --user -u game-tracker-launchers-live` shows what it did.
+- `install-timer` is the other choice: the same copy, run every 10 minutes by a systemd user service and timer. `journalctl --user -u game-tracker-launchers` shows what it did.
+- Only one of the two runs: installing one turns the other off. Both print the files they wrote, and `remove-timer` (or `remove-live`, the same command) takes away whichever is there.
+- **Updating the script:** download it again and run `install-live` (or `install-timer`) again, since it runs its own copy. Update Game Tracker first: an older one is sent Heroic and Lutris time, but no Prism time and no Steam play times.
 - Only totals that changed are sent, at most 55 a minute. What was sent is noted in `~/.local/state/game-tracker/`, and a game that failed to send is tried again next time.
 - Use one PC for each name. Two PCs that both report a game or instance of the same name upset each other's totals, and wrong time gets added.
 - Heroic: `store/timestamp.json` and the library files, in `~/.config/heroic` or the Flatpak folder. Lutris: `pga.db` in `~/.local/share/lutris` or the Flatpak folder. Steam games listed in Lutris are left out, because Steam sync counts them.
 - `python3 gt-launchers.py export my-games.csv` writes your whole Heroic and Lutris library to a file for Settings, Backup and import (see [import.md](import.md)).
 
 Each game or instance appears once under "Keys waiting for a game". When exactly one tracked game has the same title it is already filled in; select Link to confirm.
+
+### Live mode and Steam's log
+
+Steam writes down when each game starts and closes, in `logs/gameprocess_log.txt` inside its folder (`~/.local/share/Steam`, `~/.steam/steam` or the Flatpak folder). `sync`, the timer and live mode read it.
+
+- **Sent:** the game's Steam app id and when it started and closed, for the last 7 days, once each. **Not sent:** the command lines and file paths in that log, or anything else from it.
+- **Steam's totals stay the only source of Steam minutes.** The log says when you played, never how much: it never adds, removes or creates time.
+- After a game closes, Game Tracker asks Steam again in about 30 seconds, and again after about 3 and 10 minutes if Steam hasn't counted it yet. The new minutes go on the days and hours the log shows. With live mode that usually takes a minute or two instead of up to an hour.
+- Minutes the log doesn't cover (played on another device, or counted by Steam long after the play) are placed as they are without the log.
+- Left out: a session under a minute or over 16 hours, and one that has no end (Steam or the PC stopped with the game still open).
+- It needs Play time from Steam on. If it is off, Steam sync isn't set up, or Game Tracker is older than the script, the script says so once and carries on with the launchers.
+- Game Tracker keeps these play times for up to 14 days, only to place new Steam time. Backups and the ZIP export leave them out; a restore or **Start fresh** forgets them, and none are kept while Play time from Steam is off.
+- **Days already logged:** `python3 gt-launchers.py fill-hours` adds the time of day to Steam days that have none, from everything the log still holds (`--dry-run` to look first). Only the time of day is added: no minutes, days or completions change, and days you typed in are left alone. It is one entry in the Activity log, with Undo.
 
 ### What it reads from Prism
 
