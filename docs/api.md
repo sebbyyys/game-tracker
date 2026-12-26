@@ -11,7 +11,7 @@ Back to the [README](../README.md).
 | Area | Endpoints |
 |---|---|
 | Games | `GET/POST /api/games`, `GET/PATCH/DELETE /api/games/{id}`, `POST /api/games/bulk`, `GET /api/games/{id}/related` (see [below](#related-games-and-critic-scores)), `GET /api/games/index` (slim list of every game for search and pickers: `id`, `title`, `status`, `hltbMainMin`, `steamAppId`, `artStatus`, `artVersion`, `artKinds`, `artPrefs`) |
-| Lifecycle | `POST /api/games/{id}/start` (`target`, `platform`, `startedOn`, `clockStart`, `waitingTime`, `skipWaitingDay`; see [below](#time-played-before-you-pressed-start)), `POST /api/games/{id}/complete`, `POST /api/games/{id}/continue-100` (see [below](#story-time-and-100)), `POST /api/games/{id}/backlog` |
+| Lifecycle | `POST /api/games/{id}/start` (`target`, `platform`, `startedOn`, `clockStart`, `waitingTime`, `skipWaitingDay`; see [below](#time-played-before-you-pressed-start)), `POST /api/games/{id}/complete`, `POST /api/games/{id}/continue-100` (see [below](#story-time-and-100)), `POST /api/games/{id}/backlog`, `POST /api/games/{id}/runs` (see [below](#add-a-past-run)) |
 | Play time | `POST /api/playthroughs/{id}/sessions` (`duration`, `playedOn`, `note`), `PATCH/DELETE /api/playthroughs/{id}`, `PATCH/DELETE /api/sessions/{id}` (hand-logged time only), `POST /api/playthroughs/{id}/split` and `/merge-previous` (see [below](#split-or-merge-runs)) |
 | Run notes | `POST /api/playthroughs/{id}/notes` (`text`, `notedOn`), `PATCH/DELETE /api/run-notes/{id}`; read them as `journal` on each run of `GET /api/games/{id}`, see [below](#run-notes) |
 | Completions | `GET /api/completions`, `PATCH/DELETE /api/completions/{id}` |
@@ -90,6 +90,16 @@ curl -X POST https://games.home.lan/api/playthroughs/7/sessions \
 ```
 
 The active playthrough ids come from `GET /api/views/playing`. In the app, **Log time** (Now playing, the game's Edit and Play history tabs, and the right-click menu) adds time for a day you pick; in Play history, under **Play time**, you can edit or delete what you logged.
+
+A game you haven't started has **Log time** too (in its details, on its Backlog row and right-click menu, and under **Another game…** on a calendar day): it moves to Now playing and the time goes on its run.
+
+A run that is over takes time as well, from **Play time** in Play history, on a day from its start to the day it ended (a run moved back to the backlog with no end date is open until today). The hours on its completion follow when the app filled them in; hours you typed stay.
+
+### Add a past run
+`POST /api/games/{id}/runs` adds a run from before, the same as **Add a past run** on the game's Runs tab. The game's status and the run being played stay as they are, and it is one change with Undo.
+
+- `ended` (`completed`, `shelved` or `dropped`) and `endedOn` (not in the future) are needed. `startedOn`, `played` (a duration) and `name` are optional; `score` and `hundredPercent` are for `completed` only.
+- When Steam's total lifts another run's hours and already holds this one, send `inSteamTotal: true`: the past run's hours come off that run, so they aren't counted twice. Without it, every other run keeps the hours it showed.
 
 **Steam play time per day.** With a Steam key, the server reads your play time every hour. Steam only reports a running total and the last time you played, so the gain since the last read is placed on the days it was played: a 10-hour session that ends at 01:14 counts 8h 46m on the first day and 1h 14m on the next (split at local midnight in your `TZ`). Each game gets one Steam row per day, shown as "Steam" in Play history; Steam rows can't be edited, but time you log by hand sits beside them as a separate "Logged" row. The first run after midnight adds one note to the Activity log with the day's Steam time per game. Every hourly change can be undone from Activity. The wishlist is still read every three hours.
 
