@@ -63,6 +63,10 @@ export interface Game {
   hltb100Min: number | null;
   /** The day you got it; on the wishlist, the day you wanted it. Not when you decided to play (that is a run's start). */
   addedOn: ISODate | null;
+  /** What you paid, in hundredths of `paidCurrency` (0 = free or a gift). Both are null when you haven't said. */
+  paidMinor: number | null;
+  /** Three letters, like GBP. */
+  paidCurrency: string | null;
   notes: string | null;
   backloggdUrl: string | null;
   hltbUrl: string | null;
@@ -157,6 +161,8 @@ export interface Playthrough {
   storyOn?: ISODate | null;
   /** This run's own time when the story was finished (on the scale of a completion's `playedMin`, not the game's clock). */
   storyMin?: number | null;
+  /** Who you played this run with. Read it through `namesOfRun`. */
+  playedWith?: string[];
 }
 
 export type RunResult = (typeof RUN_RESULTS)[number];
@@ -258,6 +264,8 @@ export interface Completion {
   /** When the story was finished, and the run's time at that point; see {@link Playthrough.storyMin}. */
   storyOn?: ISODate | null;
   storyMin?: number | null;
+  /** Who you played with, only while it has no playthrough (which otherwise keeps them). Read it through `namesOfRun`. */
+  playedWith?: string[];
 }
 
 export interface Achievement {

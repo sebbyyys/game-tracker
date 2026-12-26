@@ -1,4 +1,5 @@
 import { daysBetween } from "../dates.ts";
+import { namesOfRun } from "../names.ts";
 import type { Completion, Game, Playthrough } from "../types.ts";
 
 /** How a run stands. "stopped" is an old run that was closed without a result (moved back to the backlog). */
@@ -25,6 +26,8 @@ export interface Run {
   review: string | null;
   storyOn: string | null;
   storyMin: number | null;
+  /** Who you played it with. */
+  playedWith: string[];
 }
 
 /** True when the playthrough is the game's first run: no other playthrough started before it and no other completion. */
@@ -107,6 +110,7 @@ export function buildRuns(game: Pick<Game, "steamPlaytimeMin" | "status">, playt
       review: finished ? (done.notes ?? pt.review) : pt.review,
       storyOn: (finished ? done : pt).storyOn ?? null,
       storyMin: (finished ? done : pt).storyMin ?? null,
+      playedWith: namesOfRun(pt, done),
     });
   }
   const linked = new Set(playthroughs.map((p) => p.id));
@@ -127,6 +131,7 @@ export function buildRuns(game: Pick<Game, "steamPlaytimeMin" | "status">, playt
       review: c.notes,
       storyOn: c.storyOn ?? null,
       storyMin: c.storyMin ?? null,
+      playedWith: namesOfRun(null, c),
     });
   }
   const sortKey = (r: Omit<Run, "number" | "label">) => r.startedOn ?? r.endedOn ?? DAY_ORDER;

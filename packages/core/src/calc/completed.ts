@@ -1,5 +1,6 @@
 import { daysBetween, yearOf } from "../dates.ts";
-import type { Achievement, Completion, Game, Recommend, Settings } from "../types.ts";
+import { completionNames } from "../names.ts";
+import type { Achievement, Completion, Game, Playthrough, Recommend, Settings } from "../types.ts";
 import { achievementsLabel, achievementTotals } from "./achievements.ts";
 
 export type PaceFlag = "slow" | "fast";
@@ -29,6 +30,8 @@ export interface CompletedRow {
   hundredPercent: boolean | null;
   recommend: Recommend | null;
   achievementsLabel: string;
+  /** Who you played it with. */
+  playedWith: string[];
 }
 
 /** played / hltbMain; null when either is missing or main is 0. */
@@ -72,6 +75,7 @@ export function completedRow(
   settings: Settings,
   today: string,
   achievements: readonly Achievement[] = [],
+  playthroughs: readonly Playthrough[] = [],
 ): CompletedRow {
   const hltbMainUsed = completion.hltbMainMin ?? game.hltbMainMin;
   // The main length is the story's, so the story time is what stands against it.
@@ -98,5 +102,6 @@ export function completedRow(
     hundredPercent: completion.hundredPercent,
     recommend: completion.recommend,
     achievementsLabel: achievementsLabel(own),
+    playedWith: completionNames(completion, playthroughs),
   };
 }

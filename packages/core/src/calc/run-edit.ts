@@ -3,6 +3,7 @@
  * and the dialogs preview it. A plan never drops a session, note, review or completion, and never adds time.
  */
 import { isIsoDate } from "../dates.ts";
+import { mergeNames } from "../names.ts";
 import type { Completion, Game, Playthrough, RunNote } from "../types.ts";
 import type { PlaySource } from "./calendar.ts";
 import { buildRuns, isFirstRun, runTime, type Run } from "./runs.ts";
@@ -308,6 +309,7 @@ export function planMerge(d: RunEditData, playthroughId: number): MergePlan | Re
     lastPlayedOn: played[played.length - 1] ?? null,
     review: joinText(a.review, b.review),
     notes: joinText(a.notes, b.notes),
+    playedWith: mergeNames(a.playedWith, b.playedWith),
     hltbMainMin: b.hltbMainMin ?? a.hltbMainMin,
     hltbExtraMin: b.hltbExtraMin ?? a.hltbExtraMin,
     hltb100Min: b.hltb100Min ?? a.hltb100Min,

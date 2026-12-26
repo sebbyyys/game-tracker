@@ -59,6 +59,9 @@ export const games = pgTable(
     hltbExtraMin: integer("hltb_extra_min"),
     hltb100Min: integer("hltb_100_min"),
     addedOn: isoDate("added_on"),
+    /** What you paid, in hundredths of `paid_currency` (0 = free or a gift). Both are null when you haven't said. */
+    paidMinor: integer("paid_minor"),
+    paidCurrency: text("paid_currency"),
     notes: text("notes"),
     backloggdUrl: text("backloggd_url"),
     hltbUrl: text("hltb_url"),
@@ -154,6 +157,8 @@ export const games = pgTable(
     check("games_hltb_chk", sql`coalesce(hltb_main_min,0) >= 0 AND coalesce(hltb_extra_min,0) >= 0 AND coalesce(hltb_100_min,0) >= 0`),
     check("games_critic_score_chk", sql`critic_score IS NULL OR critic_score BETWEEN 0 AND 100`),
     check("games_critic_source_chk", sql`critic_source IS NULL OR ${inList("critic_source", ["metacritic", "igdb"])}`),
+    check("games_paid_chk", sql`paid_minor IS NULL OR paid_minor >= 0`),
+    check("games_paid_pair_chk", sql`(paid_minor IS NULL) = (paid_currency IS NULL)`),
   ],
 );
 
@@ -235,6 +240,8 @@ export const playthroughs = pgTable(
     /** When the story was finished, and this run's own time at that point. */
     storyOn: isoDate("story_on"),
     storyMin: integer("story_min"),
+    /** Who you played this run with: first names, as typed. */
+    playedWith: text("played_with").array().notNull().default(sql`'{}'::text[]`),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -411,6 +418,8 @@ export const completions = pgTable(
     hltbMainMin: integer("hltb_main_min"),
     storyOn: isoDate("story_on"),
     storyMin: integer("story_min"),
+    /** Used only while the completion has no playthrough (sheet imports, hand-added); a playthrough keeps its own. */
+    playedWith: text("played_with").array().notNull().default(sql`'{}'::text[]`),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

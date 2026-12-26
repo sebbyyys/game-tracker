@@ -127,6 +127,8 @@ export const toGame = (r: GameRow): Game => ({
   series: r.series,
   criticScore: r.criticScore,
   criticSource: r.criticSource,
+  paidMinor: r.paidMinor,
+  paidCurrency: r.paidCurrency,
 });
 
 export const toPlaythrough = (r: PlaythroughRow): Playthrough => ({
@@ -150,6 +152,7 @@ export const toPlaythrough = (r: PlaythroughRow): Playthrough => ({
   review: r.review,
   storyOn: r.storyOn,
   storyMin: r.storyMin,
+  playedWith: r.playedWith,
 });
 
 export const toPlaySession = (r: PlaySessionRow): PlaySession => ({
@@ -184,6 +187,7 @@ export const toCompletion = (r: CompletionRow): Completion => ({
   hltbMainMin: r.hltbMainMin,
   storyOn: r.storyOn,
   storyMin: r.storyMin,
+  playedWith: r.playedWith,
 });
 
 export const toAchievement = (r: AchievementRow): Achievement => ({

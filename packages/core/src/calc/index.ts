@@ -27,4 +27,6 @@ export * from "./genres.ts";
 export * from "./related.ts";
 export * from "./release-age.ts";
 export * from "./habits.ts";
+export * from "./spending.ts";
+export * from "./people.ts";
 export * from "./ics.ts";
