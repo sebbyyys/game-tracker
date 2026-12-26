@@ -106,6 +106,7 @@ export const settingsSchema = z
       .object({
         stale: z.boolean().optional(),
         digest: z.boolean().optional(),
+        progress: z.boolean().optional(),
         digestDay: z.number().int().min(1).max(7).default(1),
         digestHour: z.number().int().min(0).max(23).default(9),
       })

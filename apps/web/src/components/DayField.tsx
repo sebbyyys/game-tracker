@@ -8,6 +8,7 @@ export function DayField({
   today,
   stored,
   max = today,
+  problem = null,
   onChange,
 }: {
   id: string;
@@ -17,9 +18,11 @@ export function DayField({
   /** The day already saved, which is left alone. */
   stored?: string;
   max?: string;
+  /** What else is wrong with the day, from the form around it. */
+  problem?: string | null;
   onChange: (day: string) => void;
 }) {
-  const err = value === stored ? null : futureDay(value, today);
+  const err = (value === stored ? null : futureDay(value, today)) ?? problem;
   return (
     <div className="field">
       <label htmlFor={id}>{label}</label>

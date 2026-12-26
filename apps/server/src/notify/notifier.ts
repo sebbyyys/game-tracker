@@ -1,15 +1,39 @@
 /**
  * Notifications. Every one is stored in the `notifications` table (the in-app inbox) and also sent to each channel the
- * server is configured for: ntfy (NTFY_URL, optional NTFY_TOKEN) and a Discord webhook (DISCORD_WEBHOOK_URL).
- * The channel URLs and token come only from the environment; they are never logged, stored or returned. A failed send is
- * logged without them and never throws into the caller (the notification is still stored).
+ * server is configured for: ntfy (NTFY_URL, optional NTFY_TOKEN) and a Discord webhook (DISCORD_WEBHOOK_URL). A webhook
+ * of your own (WEBHOOK_URL, optional WEBHOOK_SECRET) only gets games being started and finished (announcer.ts) and the
+ * test. The channel URLs, token and secret come only from the environment; they are never logged, stored or returned. A
+ * failed send is logged without them and never throws into the caller (the notification is still stored).
  */
+import { createHmac } from "node:crypto";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
 import { notifications } from "../db/schema.ts";
 
 export type NotificationKind = "price_drop" | "release" | "test" | "backup" | "stale" | "digest";
-export type Channel = "ntfy" | "discord";
+export type Channel = "ntfy" | "discord" | "webhook";
+export type ProgressEvent = "game.started" | "game.story_finished" | "game.completed" | "game.dropped" | "game.shelved";
+
+/** What the webhook receives. What isn't known is null. Never review text, notes, prices or who you played with. */
+export interface WebhookPayload {
+  /** The same for the same event, so a receiver can drop a repeat. */
+  id: string;
+  event: ProgressEvent | "test";
+  at: string;
+  game: { id: number; title: string; platform: string | null; steamAppId: number | null } | null;
+  run: {
+    id: number | null;
+    name: string | null;
+    startedOn: string | null;
+    endedOn: string | null;
+    playedMin: number | null;
+    storyOn: string | null;
+    storyMin: number | null;
+    score: number | null;
+    hundredPercent: boolean | null;
+    resumed: boolean;
+  } | null;
+}
 
 export interface NotifyInput {
   kind: NotificationKind;
@@ -49,6 +73,10 @@ export interface NotifierOptions {
   ntfyUrl?: string | null;
   ntfyToken?: string | null;
   discordUrl?: string | null;
+  webhookUrl?: string | null;
+  /** Signs what goes to the webhook, so the receiver can check it came from here. */
+  webhookSecret?: string | null;
+  now?: () => Date;
   /** Public address of the app (https://games.example.com), to make in-app links absolute. */
   appUrl?: string | null;
   /** The app's BASE_PATH, appended to in-app paths. */
@@ -75,12 +103,12 @@ function parseUrl(v: string | null | undefined): URL | null {
 
 /**
  * Channel settings from the parsed env. An invalid value switches that channel off with a warning that never repeats the value
- * (NTFY_URL: https, or http for a LAN server; DISCORD_WEBHOOK_URL: https only; APP_URL: http or https).
+ * (NTFY_URL and WEBHOOK_URL: https, or http for a LAN server; DISCORD_WEBHOOK_URL: https only; APP_URL: http or https).
  */
 export function notifierConfigFromEnv(
-  env: { NTFY_URL?: string; NTFY_TOKEN?: string; DISCORD_WEBHOOK_URL?: string; APP_URL?: string; BASE_PATH?: string },
+  env: { NTFY_URL?: string; NTFY_TOKEN?: string; DISCORD_WEBHOOK_URL?: string; WEBHOOK_URL?: string; WEBHOOK_SECRET?: string; APP_URL?: string; BASE_PATH?: string },
   warn: (msg: string) => void = () => {},
-): Pick<NotifierOptions, "ntfyUrl" | "ntfyToken" | "discordUrl" | "appUrl" | "basePath"> {
+): Pick<NotifierOptions, "ntfyUrl" | "ntfyToken" | "discordUrl" | "webhookUrl" | "webhookSecret" | "appUrl" | "basePath"> {
   const out: ReturnType<typeof notifierConfigFromEnv> = { basePath: env.BASE_PATH ?? "" };
   if (env.NTFY_URL) {
     const u = parseUrl(env.NTFY_URL);
@@ -93,6 +121,13 @@ export function notifierConfigFromEnv(
     const u = parseUrl(env.DISCORD_WEBHOOK_URL);
     if (u && u.protocol === "https:") out.discordUrl = u.toString();
     else warn("DISCORD_WEBHOOK_URL isn't a valid https address, so Discord notifications are off.");
+  }
+  if (env.WEBHOOK_URL) {
+    const u = parseUrl(env.WEBHOOK_URL);
+    if (u && (u.protocol === "https:" || u.protocol === "http:")) {
+      out.webhookUrl = u.toString();
+      if (env.WEBHOOK_SECRET) out.webhookSecret = env.WEBHOOK_SECRET;
+    } else warn("WEBHOOK_URL isn't a valid http(s) address, so the webhook is off.");
   }
   if (env.APP_URL) {
     const u = parseUrl(env.APP_URL);
@@ -119,8 +154,8 @@ export class Notifier {
   }
 
   /** Which channels are set up. Booleans only; the addresses never leave the server. */
-  channels(): { ntfy: boolean; discord: boolean } {
-    return { ntfy: !!this.o.ntfyUrl, discord: !!this.o.discordUrl };
+  channels(): { ntfy: boolean; discord: boolean; webhook: boolean } {
+    return { ntfy: !!this.o.ntfyUrl, discord: !!this.o.discordUrl, webhook: !!this.o.webhookUrl };
   }
 
   private log(msg: string) {
@@ -171,15 +206,33 @@ export class Notifier {
     return this.post(this.o.ntfyUrl!, { method: "POST", headers, body: n.body }, "ntfy");
   }
 
-  private sendDiscord(n: NotifyInput): Promise<boolean> {
+  private sendDiscord(n: Pick<NotifyInput, "title" | "body" | "url">): Promise<boolean> {
     const link = this.absoluteUrl(n.url);
-    const embed: Record<string, unknown> = { title: n.title.slice(0, 256), description: n.body.slice(0, 2000) };
+    const embed: Record<string, unknown> = { title: n.title.slice(0, 256) };
+    if (n.body) embed.description = n.body.slice(0, 2000);
     if (link) embed.url = link;
     return this.post(
       this.o.discordUrl!,
       { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ embeds: [embed], allowed_mentions: { parse: [] } }) },
       "Discord",
     );
+  }
+
+  /** A message on the Discord channel alone: not stored under the bell and not sent to ntfy. Never throws. */
+  async postDiscord(message: Pick<NotifyInput, "title" | "body" | "url">): Promise<boolean> {
+    return this.o.discordUrl ? this.sendDiscord(message) : false;
+  }
+
+  /** POST an event to the webhook, signed when there is a secret. Never throws. */
+  async sendWebhook(payload: WebhookPayload): Promise<boolean> {
+    if (!this.o.webhookUrl) return false;
+    const body = JSON.stringify(payload);
+    const headers: Record<string, string> = { "content-type": "application/json", "x-gametracker-event": payload.event };
+    if (this.o.webhookSecret) {
+      const t = Math.floor((this.o.now?.() ?? new Date()).getTime() / 1000);
+      headers["x-gametracker-signature"] = `t=${t},v1=${createHmac("sha256", this.o.webhookSecret).update(`${t}.${body}`).digest("hex")}`;
+    }
+    return this.post(this.o.webhookUrl, { method: "POST", headers, body }, "Webhook");
   }
 
   /** Send to the configured channels, then store it. Never throws. */
@@ -189,6 +242,10 @@ export class Notifier {
     const jobs: [Channel, Promise<boolean>][] = [];
     if (this.o.ntfyUrl) jobs.push(["ntfy", this.sendNtfy(n)]);
     if (this.o.discordUrl) jobs.push(["discord", this.sendDiscord(n)]);
+    if (this.o.webhookUrl && n.kind === "test") {
+      const at = (this.o.now?.() ?? new Date()).toISOString();
+      jobs.push(["webhook", this.sendWebhook({ id: `test:${at}`, event: "test", at, game: null, run: null })]);
+    }
     for (const [ch, p] of jobs) {
       let ok = false;
       try {

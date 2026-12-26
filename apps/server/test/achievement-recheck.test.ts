@@ -260,7 +260,9 @@ describe("the light check for played games", () => {
     await t.game(1, { read: DAY });
     t.f.owned = [{ appid: 1, minutes: 5, lastPlayed: t.ago(MIN) }];
     t.f.broken = [1];
-    expect((await t.sync.checkPlayed())!.stoppedBecause).toMatch(/400/);
+    // Its own refusal: the game is skipped and logged, and nothing stops.
+    expect(await t.sync.checkPlayed()).toMatchObject({ games: 0, skipped: 1, stoppedBecause: null });
+    expect(t.logs.at(-1)).toBe("Achievement sync failed for Game 1: Steam answered 400. Try again later.");
     t.forget();
     for (let i = 0; i < 6; i++) {
       t.later(30 * MIN);
@@ -270,6 +272,47 @@ describe("the light check for played games", () => {
     t.f.broken = [];
     t.later(3 * HOUR + MIN);
     expect(await t.sync.checkPlayed()).toMatchObject({ games: 1 });
+  });
+
+  it("skips a game Steam refuses and reads the rest, but stops after three in a row", async () => {
+    const t = await setup();
+    for (let i = 1; i <= 6; i++) await t.game(i, { json: { status: "playing" }, read: (10 - i) * DAY });
+
+    // Refusals with good reads between them never add up.
+    t.f.broken = [1, 2, 4, 5];
+    expect(await t.sync.run()).toMatchObject({ games: 2, skipped: 4, stoppedBecause: null });
+    expect(t.asked()).toEqual([1, 2, 3, 4, 5, 6]);
+
+    // Three in a row stop the run. The refused ones went to the back, so the two good ones were read first.
+    t.forget();
+    t.later(7 * HOUR);
+    expect(await t.sync.run()).toMatchObject({ games: 2, skipped: 2, stoppedBecause: "Steam answered 400. Try again later." });
+    expect(t.asked()).toEqual([3, 6, 1, 2, 4]);
+  });
+
+  it("a refused game that was never read is left alone for 6 hours, not asked about every minute", async () => {
+    const t = await setup();
+    await t.game(1);
+    await t.game(2);
+    t.f.broken = [1];
+    expect(await t.sync.runPending()).toMatchObject({ games: 1, skipped: 1, stoppedBecause: null });
+    t.forget();
+    t.later(MIN);
+    expect(await t.sync.runPending()).toBeNull();
+    expect(t.asked()).toEqual([]);
+    t.f.broken = [];
+    t.later(6 * HOUR);
+    expect(await t.sync.runPending()).toMatchObject({ games: 1, skipped: 0 });
+    expect(t.asked()).toEqual([1]);
+  });
+
+  it("a rejected key still stops the run at once", async () => {
+    const t = await setup();
+    await t.game(1, { json: { status: "playing" }, read: DAY });
+    await t.game(2, { json: { status: "playing" }, read: DAY });
+    t.f.listStatus = 403;
+    expect((await t.sync.run()).stoppedBecause).toMatch(/rejected the API key/);
+    expect(t.asked()).toEqual([1]);
   });
 
   it("never throws or logs the API key", async () => {

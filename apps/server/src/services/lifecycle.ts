@@ -51,7 +51,7 @@ import {
 } from "../db/mappers.ts";
 import { addSteamDays } from "../steam/steam-days.ts";
 import { editSummary } from "./edit-words.ts";
-import { ConflictError, NotFoundError, ValidationError } from "./errors.ts";
+import { ConflictError, isServiceError, NotFoundError, ValidationError } from "./errors.ts";
 import { requireGameRow } from "./games.ts";
 
 const { activity, games, playthroughs, playSessions, runNotes, completions, suggestions } = schema;
@@ -678,8 +678,17 @@ export async function bulkRunAction(db: Db, ids: number[], action: BulkRunAction
   return db.transaction(async (tx) => {
     const undo: UndoOp[] = [];
     for (const id of unique.sort((a, b) => a - b)) {
-      if (action === "complete") await markCompleteIn(tx, id, { completedOn: date, today: opts.today }, undo);
-      else await endRunIn(tx, id, { result: action === "drop" ? "dropped" : "shelved", endedOn: date, today: opts.today }, undo);
+      try {
+        if (action === "complete") await markCompleteIn(tx, id, { completedOn: date, today: opts.today }, undo);
+        else await endRunIn(tx, id, { result: action === "drop" ? "dropped" : "shelved", endedOn: date, today: opts.today }, undo);
+      } catch (e) {
+        // With several games picked, the message has to say which one it is about.
+        if (isServiceError(e)) {
+          const [game] = await tx.select({ title: games.title }).from(games).where(and(eq(games.id, id), isNull(games.deletedAt)));
+          if (game) e.message = `${game.title}: ${e.message}`;
+        }
+        throw e;
+      }
     }
     const n = `${unique.length} ${unique.length === 1 ? "game" : "games"}`;
     const word = action === "complete" ? "Completed" : action === "drop" ? "Dropped" : "Shelved";

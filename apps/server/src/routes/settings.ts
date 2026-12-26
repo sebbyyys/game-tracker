@@ -70,8 +70,9 @@ const fields = {
       digest: z.boolean().optional().openapi({ description: "Send the weekly digest. Left out = on when ntfy or Discord is set up." }),
       digestDay: z.number().int().openapi({ description: "Digest day, 1 (Monday) to 7 (Sunday)." }),
       digestHour: z.number().int().openapi({ description: "Digest hour in the server's time zone, 0 to 23." }),
+      progress: z.boolean().optional().openapi({ description: "Post to Discord when a game is started or finished. Left out = off." }),
     })
-    .openapi({ description: "Stale-game nudges and the weekly digest." }),
+    .openapi({ description: "Stale-game nudges, the weekly digest and the Discord posts about games." }),
   backlog: z
     .object({
       views: z

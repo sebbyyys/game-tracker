@@ -81,9 +81,9 @@ export const SETTINGS_INDEX: SettingEntry[] = [
   { title: "Time comes from", section: "time", help: "Choose which source counts when a game has more than one.", words: "counted twice priority" },
 
   // Lookups and prices
-  { title: "Integrations", section: "sources", help: "Your browser only talks to this app. The server asks these services, by game title only, and only when they are set up.", words: "services api keys IGDB SteamGridDB IsThereAnyDeal GG.deals Wikipedia ntfy Discord env enrich" },
+  { title: "Integrations", section: "sources", help: "Your browser only talks to this app. The server only uses services that are set up, and looks games up by title only.", words: "services api keys IGDB SteamGridDB IsThereAnyDeal GG.deals Wikipedia ntfy Discord webhook env enrich" },
   { title: "Fill in missing details automatically", section: "sources", help: "Adds missing release dates, genres and lengths from IGDB and Steam. It never changes what you've entered." },
-  { title: "Services", section: "sources", help: "What each service adds, and the key it needs on your server.", words: "IGDB SteamGridDB IsThereAnyDeal GG.deals Wikipedia ntfy Discord Steam api keys env" },
+  { title: "Services", section: "sources", help: "What each service adds, and the key it needs on your server.", words: "IGDB SteamGridDB IsThereAnyDeal GG.deals Wikipedia ntfy Discord webhook Steam api keys env" },
   { title: "Art and links", section: "art", help: "The server looks up each new game by title: art from Steam, and its page on Backloggd. Your browser only talks to this app.", words: "covers pictures images" },
   { title: "Missing links", section: "art", help: "Games without a HowLongToBeat or Backloggd link.", words: "hltb backloggd" },
   { title: "HowLongToBeat", section: "art", help: "Games without a HowLongToBeat link.", words: "missing links hltb hermes" },
@@ -100,10 +100,11 @@ export const SETTINGS_INDEX: SettingEntry[] = [
 
   // Notifications
   { title: "Notifications", section: "notifications", help: "Price drops, release days, stale games and the weekly digest are always listed under the bell; these also send them to your phone or Discord.", words: "alerts" },
-  { title: "Phone and Discord", section: "notifications", help: "Set these up under Integrations.", words: "ntfy push alerts" },
+  { title: "Phone and Discord", section: "notifications", help: "Set these up under Integrations.", words: "ntfy push alerts webhook" },
   { title: "Send a test", section: "notifications", help: "Sends a test notification to the bell and to each channel that is on." },
   { title: "Count key shops for price alerts", section: "notifications", help: "When on, a key shop price at or below your target can set off an alert too. Key shops sell activation keys, so check the seller.", words: "price drops" },
   { title: "Stale game nudges", section: "notifications", help: "A message like “Still playing Hades? Last played 12 days ago.” once a game in Now playing has had no session for the stale-after days set under Goals and pace. It isn't repeated until you play it again or twice that time passes.", words: "reminder haven't played" },
+  { title: "Discord posts", section: "notifications", help: "A message in your Discord channel when you start, finish, drop or shelve a game, or finish its story. It waits two minutes, so an Undo stops it. Only things from the last 7 days.", also: ["Post starts and finishes to Discord"], words: "announce share story completed" },
   { title: "Weekly digest", section: "notifications", help: "Hours this week against last, your top game, sessions, achievements, finished games, wishlist deals and stale games. Sent once, on the day and hour below, in the server's time zone.", words: "summary weekly day hour" },
   { title: "Send a test digest now", section: "notifications", help: "Sends this week's digest so far to the bell and to each channel that is on.", words: "summary" },
 

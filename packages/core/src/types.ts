@@ -360,6 +360,8 @@ export interface DataCheckSettings {
 export interface NotifySettings {
   stale?: boolean;
   digest?: boolean;
+  /** Post starts and finishes to Discord. Unset means off. */
+  progress?: boolean;
   digestDay: number;
   digestHour: number;
 }
