@@ -34,10 +34,10 @@ export interface AppDeps {
 }
 
 export interface AuthInfo {
-  /** How this request was authenticated. */
-  via: "none" | "session" | "token";
+  /** How this request was authenticated. "readonly" is a read-only API token. */
+  via: "none" | "session" | "token" | "readonly";
   sessionId?: string;
-  /** The account this request acts as (the first admin for the API token and AUTH_MODE=none). */
+  /** The account this request acts as (the first admin for the API_TOKEN and AUTH_MODE=none; a read-only token's maker). */
   userId?: number;
 }
 
@@ -49,4 +49,4 @@ export type AppEnv = {
 };
 
 /** Activity-log source for a request: "api" for bearer-token clients (Hermes), "ui" otherwise. */
-export const sourceOf = (auth: AuthInfo): string => (auth.via === "token" ? "api" : "ui");
+export const sourceOf = (auth: AuthInfo): string => (auth.via === "token" || auth.via === "readonly" ? "api" : "ui");
