@@ -16,19 +16,23 @@
  *
  * `only` limits a run to one game ("Sync Steam" on a game): no other game is touched and no daily note is written.
  *
+ * A playing game that still has a "start playing" suggestion was started without the time waiting in it: that time goes on
+ * its run once (see `findRepair`), as an undoable change of its own.
+ *
  * A game marked complete while a run was on its way (`completionsBefore`, the newest completion when the run was asked
  * for) was played before the finish: the time goes on the run just finished instead of asking to start again.
  */
 import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
-import { addDays, formatDuration, isFirstRun, runTime, splitPlayByDay, todayIn, type DayMinutes, type Settings } from "@gt/core";
+import { addDays, daysBetween, formatDuration, isFirstRun, lifetimeMin, runTime, splitPlayByDay, todayIn, type DayMinutes, type Settings, type Suggestion } from "@gt/core";
 import { record, restoreOp, type UndoOp } from "../activity.ts";
 import { inBrackets, wishlistedSince } from "../services/edit-words.ts";
 import { firstPlayed } from "../import/steam-licences.ts";
 import { gotFromWishlist } from "../services/games.ts";
 import type { Db, Tx } from "../db/client.ts";
-import { activity, completions, games, playSessions, playthroughs } from "../db/schema.ts";
+import { activity, completions, games, playSessions, playthroughs, suggestions } from "../db/schema.ts";
 import type { OwnedGame } from "../import/steam.ts";
 import { getSettings } from "../services/settings.ts";
+import { openWaiting, resolveWaiting, type Waiting } from "../services/waiting.ts";
 import { applyGain } from "../time/apply.ts";
 import { countingFor, noteSteamTakeover, notYetCounted, sinceSwitch } from "../time/counting.ts";
 import { addSteamDays } from "./steam-days.ts";
@@ -56,6 +60,8 @@ export interface PlaytimeRunResult {
   /** Why new time wasn't applied (one-game runs), or "finished" when it went to a run just completed. */
   note: "off" | "other-source" | "finished" | null;
   activityId: number | null;
+  /** One change per game that got the time waiting from before it was started. */
+  repairActivityIds: number[];
 }
 
 export async function syncPlaytime(
@@ -63,7 +69,7 @@ export async function syncPlaytime(
   owned: OwnedGame[],
   opts: { timeZone: string; now: Date; source?: string; only?: { gameId: number }; completionsBefore?: number },
 ): Promise<PlaytimeRunResult> {
-  const out: PlaytimeRunResult = { games: 0, sessions: 0, started: 0, suggested: 0, nowOwned: 0, addedMin: 0, note: null, activityId: null };
+  const out: PlaytimeRunResult = { games: 0, sessions: 0, started: 0, suggested: 0, nowOwned: 0, addedMin: 0, note: null, activityId: null, repairActivityIds: [] };
   const only = opts.only;
   const byApp = new Map(owned.map((o) => [o.appId, o]));
   const today = todayIn(opts.timeZone, opts.now);
@@ -84,6 +90,14 @@ export async function syncPlaytime(
     const counting = await countingFor(tx, rows.map((g) => g.id), steamOn, readNow);
     const firstTime: number[] = [];
     const played = await firstPlayed(tx, rows.filter((g) => !g.owned && byApp.has(g.steamAppId!)).map((g) => g.id));
+    // Looked for before new minutes go on the runs: a day they would fill must not count as one you already have.
+    const repairs: Repair[] = [];
+    for (const g of rows) {
+      const from = counting.get(g.id)?.counting ?? "steam";
+      if (mode === "off" || from !== "steam" || g.status !== "playing" || !byApp.has(g.steamAppId!)) continue;
+      const found = await findRepair(tx, g, today);
+      if (found) repairs.push(found);
+    }
 
     for (const g of rows) {
       const o = byApp.get(g.steamAppId!);
@@ -177,9 +191,76 @@ export async function syncPlaytime(
       const what = only && rows[0] ? ` for ${rows[0].title}` : "";
       out.activityId = await record(tx, { action: "steam.playtime", summary: `Steam play time${what}: ${notes.join(", ")}${time}`, undo, source: opts.source ?? "system" });
     }
+    // Last, so each can be undone on its own.
+    for (const r of repairs) {
+      const done = await applyRepair(tx, r, opts.source ?? "system");
+      if (!done) continue;
+      out.addedMin += done.minutes;
+      out.repairActivityIds.push(done.activityId);
+    }
     if (!only) await writeDailyNote(tx, today, opts.now, opts.source ?? "system");
     return out;
   });
+}
+
+/** A waiting suggestion may only repair a run started at most this many days after its last day. */
+const REPAIR_DAYS = 14;
+
+interface Repair {
+  game: typeof games.$inferSelect;
+  waiting: Waiting;
+  ptId: number;
+  /** The waiting days the run has no time on yet. */
+  days: DayMinutes[];
+}
+
+/**
+ * A playing game whose Steam time is still waiting was started without it. It belongs on the active run when that run was
+ * made after the time was first seen and started within two weeks of the last day of it. A day that already has time on
+ * the run, however it got there, is left out, so nothing is counted twice.
+ */
+async function findRepair(tx: Tx, game: typeof games.$inferSelect, today: string): Promise<Repair | null> {
+  const waiting = await openWaiting(tx, game.id, today);
+  const payload = waiting?.row.payload as Suggestion["payload"] | undefined;
+  if (!waiting || waiting.src.source !== "steam" || !payload?.days?.length || payload.repaired) return null;
+  const [pt] = await tx.select().from(playthroughs).where(and(eq(playthroughs.gameId, game.id), eq(playthroughs.active, true)));
+  if (!pt?.startedOn || pt.createdAt <= waiting.row.createdAt) return null;
+  if (daysBetween(waiting.days[waiting.days.length - 1]!.date, pt.startedOn) > REPAIR_DAYS) return null;
+  const had = new Set((await tx.select({ day: playSessions.playedOn }).from(playSessions).where(eq(playSessions.playthroughId, pt.id))).map((r) => r.day));
+  return { game, waiting, ptId: pt.id, days: waiting.days.filter((d) => !had.has(d.date)) };
+}
+
+/**
+ * Put the waiting days on the run and resolve the suggestion. A replay whose clock was set to the total including this
+ * time has it taken out of the clock; otherwise it is added to the run. Null when every day was there already.
+ */
+async function applyRepair(tx: Tx, r: Repair, source: string): Promise<{ minutes: number; activityId: number } | null> {
+  const payload = r.waiting.row.payload as Suggestion["payload"];
+  // Kept when the change is undone (the offer opens again, but no later sync adds the time by itself).
+  await tx.update(suggestions).set({ payload: { ...payload, repaired: true } }).where(eq(suggestions.id, r.waiting.row.id));
+  const undo: UndoOp[] = [];
+  await resolveWaiting(tx, r.waiting, "accepted", undo);
+  const minutes = r.days.reduce((n, d) => n + d.minutes, 0);
+  if (!minutes) return null;
+  const [pt] = await tx.select().from(playthroughs).where(eq(playthroughs.id, r.ptId)).for("update");
+  const runs = await tx.select().from(playthroughs).where(eq(playthroughs.gameId, r.game.id));
+  const done = await tx.select().from(completions).where(eq(completions.gameId, r.game.id));
+  const withIt = lifetimeMin(
+    { steamPlaytimeMin: payload.steamPlaytimeMin ?? r.waiting.beforeMin + r.waiting.minutes },
+    runs.filter((x) => x.id !== pt!.id),
+    done,
+  );
+  const inClock = !isFirstRun(pt!, runs, done) && pt!.clockStartMin === withIt;
+  const latest = r.days[r.days.length - 1]!.date;
+  const changes = {
+    ...(inClock ? { clockStartMin: Math.max(0, pt!.clockStartMin - minutes) } : { playedMin: pt!.playedMin + minutes }),
+    lastPlayedOn: pt!.lastPlayedOn && pt!.lastPlayedOn > latest ? pt!.lastPlayedOn : latest,
+  };
+  undo.push(restoreOp("playthroughs", pt!, changes));
+  await tx.update(playthroughs).set(changes).where(eq(playthroughs.id, pt!.id));
+  await addSteamDays(tx, pt!.id, r.days, undo, r.waiting.src);
+  const activityId = await record(tx, { action: "steam.playtime", summary: `Steam play time for ${r.game.title}: ${formatDuration(minutes)} from before you started it`, undo, source });
+  return { minutes, activityId };
 }
 
 /**

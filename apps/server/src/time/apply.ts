@@ -62,7 +62,7 @@ export async function applyGain(tx: Tx, o: GainInput, undo: UndoOp[]): Promise<G
     const sc = await startContext(tx, o.game.id, o.today);
     // Auto only starts a game with no earlier runs; one with runs asks (continue or new run). A timer always starts.
     if (o.game.status !== "completed" && (o.explicit || (o.mode === "auto" && !sc.hasRuns))) {
-      await startFromSteam(tx, o.game.id, { today: o.today, gainMin: o.delta, steamBeforeMin: o.beforeMin, parts: o.parts, mode: o.explicit ? undefined : "new", src }, undo);
+      await startFromSteam(tx, o.game.id, { today: o.today, extra: { minutes: o.delta, days: o.parts, beforeMin: o.beforeMin, src }, mode: o.explicit ? undefined : "new" }, undo);
       return "started";
     }
     const r = await suggestStartPlaying(tx, o.game, { delta: o.delta, steamPlaytimeMin: o.totalMin, beforeMin: o.beforeMin, parts: o.parts, ctx: sc, src }, { now: o.now, timeZone: o.timeZone });

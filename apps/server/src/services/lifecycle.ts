@@ -53,6 +53,7 @@ import { addSteamDays } from "../steam/steam-days.ts";
 import { editSummary } from "./edit-words.ts";
 import { ConflictError, isServiceError, NotFoundError, ValidationError } from "./errors.ts";
 import { requireGameRow } from "./games.ts";
+import { clockBefore, openWaiting, resolveWaiting, type Waiting } from "./waiting.ts";
 
 const { activity, games, playthroughs, playSessions, runNotes, completions, suggestions } = schema;
 
@@ -104,7 +105,7 @@ async function setPlaythrough(
 export interface StartPlayingInput {
   target: Target;
   platform?: string | null;
-  /** Defaults to `today`. */
+  /** Defaults to the first day of the waiting time that goes on the run, else `today`. */
   startedOn?: string;
   /**
    * Minutes already on the game's clock. Default 0, or the game's lifetime total for a "new" run.
@@ -118,6 +119,13 @@ export interface StartPlayingInput {
   mode?: "new" | "continue";
   /** Optional run name, e.g. "100%". */
   name?: string | null;
+  /**
+   * Play time a tracker saw before this start (the game's open "start playing" suggestion) goes on the run. false starts
+   * without it and dismisses the suggestion. Default true.
+   */
+  waitingTime?: boolean;
+  /** A waiting day to leave out, because you are logging that day yourself. */
+  skipWaitingDay?: string;
   today: string;
 }
 
@@ -136,7 +144,7 @@ export async function startPlaying(
   validateStart(input);
   return db.transaction(async (tx) => {
     const undo: UndoOp[] = [];
-    const { result, summary } = await startPlayingIn(tx, gameId, input, undo);
+    const { result, summary } = await startByHand(tx, gameId, input, undo);
     const activityId = await record(tx, { action: "game.startPlaying", summary, undo, source });
     return { result, activityId };
   });
@@ -148,6 +156,72 @@ function validateStart(input: StartPlayingInput) {
   if (input.clockStartMin !== undefined) v.minutes(input.clockStartMin, "Clock at start");
   if (input.name !== undefined) v.optText(input.name, "Run name");
   if (input.platform !== undefined) v.optText(input.platform, "Platform");
+  if (input.skipWaitingDay !== undefined) v.date(input.skipWaitingDay, "Day");
+}
+
+/** A start you asked for: the time a tracker already saw goes on the run, unless `waitingTime` is false. */
+async function startByHand(tx: Tx, gameId: number, input: StartPlayingInput, undo: UndoOp[]) {
+  const waiting = await openWaiting(tx, gameId, input.today);
+  if (!waiting || input.waitingTime === false) {
+    const started = await startPlayingIn(tx, gameId, input, undo);
+    if (waiting) await resolveWaiting(tx, waiting, "dismissed", undo);
+    return started;
+  }
+  const taken = input.skipWaitingDay === undefined ? waiting : without(waiting, input.skipWaitingDay);
+  return startWithTime(tx, gameId, input, { waiting, times: [taken], say: true }, undo);
+}
+
+const without = (w: Waiting, day: string): Time => {
+  const days = w.days.filter((d) => d.date !== day);
+  return { ...w, days, minutes: days.reduce((n, d) => n + d.minutes, 0) };
+};
+
+/** Play time that goes onto a run as it starts. */
+interface Time {
+  minutes: number;
+  days: DayMinutes[];
+  /** The lifetime play time before these minutes. */
+  beforeMin: number;
+  src: { source: string; label: string };
+}
+
+/**
+ * Start a game with play time already seen: the waiting time, and what a sync or the timer has just seen. The one place
+ * that decides the clock then: a "new" run with no clock given starts at the lifetime before all of it (0 for the game's
+ * first run), so the run holds exactly those minutes on top. A clock given is kept as it is.
+ */
+async function startWithTime(
+  tx: Tx,
+  gameId: number,
+  input: StartPlayingInput,
+  { waiting, times, say }: { waiting: Waiting | null; times: Time[]; /** Name the waiting time in the summary. */ say: boolean },
+  undo: UndoOp[],
+) {
+  const ctx = await startContext(tx, gameId, input.today);
+  const beforeMin = Math.min(...times.map((t) => t.beforeMin));
+  const clockStartMin = input.clockStartMin ?? (input.mode === "new" ? (ctx.hasRuns ? clockBefore(beforeMin, ctx.pts, ctx.comps) : 0) : undefined);
+  const startedOn = input.startedOn ?? waiting?.days[0]?.date;
+  const started = await startPlayingIn(tx, gameId, { ...input, clockStartMin, startedOn }, undo);
+  let pt = started.result.playthrough!;
+  for (const t of times) pt = await addTime(tx, pt.id, t, input.today, undo);
+  let summary = started.summary;
+  if (waiting) {
+    await resolveWaiting(tx, waiting, "accepted", undo);
+    const taken = times[0]!.minutes;
+    if (say && taken > 0) summary += `, with ${formatDuration(taken)} from ${waiting.src.label}`;
+  }
+  return { result: { game: started.result.game, playthrough: pt }, summary };
+}
+
+/** Put play time on a run: its minutes, one row per day for its source, and the last played day. */
+async function addTime(tx: Tx, ptId: number, t: Pick<Time, "minutes" | "days" | "src">, today: string, undo: UndoOp[]): Promise<Playthrough> {
+  const [row] = await tx.select().from(playthroughs).where(eq(playthroughs.id, ptId)).for("update");
+  if (!t.minutes) return toPlaythrough(row!);
+  const latest = t.days[t.days.length - 1]?.date ?? today;
+  const lastPlayedOn = row!.lastPlayedOn && row!.lastPlayedOn > latest ? row!.lastPlayedOn : latest;
+  const updated = await setPlaythrough(tx, row!, { playedMin: row!.playedMin + t.minutes, lastPlayedOn }, undo);
+  await addSteamDays(tx, ptId, t.days, undo, t.src);
+  return toPlaythrough(updated);
 }
 
 /** The start itself, inside a caller's transaction; undo ops are appended to `undo` and the caller records the activity. */
@@ -209,35 +283,26 @@ export async function startContext(tx: Tx, gameId: number, today: string) {
 }
 
 /**
- * Start a backlog game because Steam showed `gainMin` new minutes (an accepted suggestion, or an auto-start of a game
- * with no earlier runs). "continue" reopens the latest run; "new" starts a run whose clock is the lifetime before the gain
- * (0 for the game's first run, which counts Steam's lifetime), so the run holds exactly the gained minutes. The gain
- * goes onto the run (played minutes and the per-day Steam rows). `mode` defaults to the dialog's default.
+ * Start a game because Steam or another tracker showed `extra` new time (an auto-start, the timer), or because its
+ * suggestion was accepted (no `extra`: the time is the waiting one). "continue" reopens the latest run; "new" starts a
+ * run whose clock is the lifetime before the gain, so the run holds exactly the gained minutes. Waiting time goes on the
+ * same run, once. `mode` defaults to the dialog's default.
  */
 export async function startFromSteam(
   tx: Tx,
   gameId: number,
-  o: { today: string; gainMin: number; steamBeforeMin: number; parts: DayMinutes[]; mode?: "new" | "continue"; src?: { source: string; label: string } },
+  o: { today: string; extra?: Time; mode?: "new" | "continue" },
   undo: UndoOp[],
 ): Promise<{ ptId: number; summary: string; game: Game }> {
-  const ctx = await startContext(tx, gameId, o.today);
-  const mode = o.mode ?? ctx.mode;
-  const before = lifetimeMin({ steamPlaytimeMin: Math.max(0, o.steamBeforeMin) }, ctx.pts, ctx.comps);
-  const { result, summary } = await startPlayingIn(
-    tx,
-    gameId,
-    { target: "Main", today: o.today, mode, ...(mode === "new" ? { clockStartMin: ctx.hasRuns ? before : 0 } : {}) },
-    undo,
-  );
-  const pt = result.playthrough!;
-  const latest = o.parts[o.parts.length - 1]?.date ?? o.today;
-  const [row] = await tx.select().from(playthroughs).where(eq(playthroughs.id, pt.id)).for("update");
-  const playedMin = row!.playedMin + o.gainMin;
-  const lastPlayedOn = row!.lastPlayedOn && row!.lastPlayedOn > latest ? row!.lastPlayedOn : latest;
-  undo.push(restoreOp("playthroughs", row!, { playedMin, lastPlayedOn }));
-  await tx.update(playthroughs).set({ playedMin, lastPlayedOn }).where(eq(playthroughs.id, pt.id));
-  await addSteamDays(tx, pt.id, o.parts, undo, o.src);
-  return { ptId: pt.id, summary, game: result.game };
+  const waiting = await openWaiting(tx, gameId, o.today);
+  const times: Time[] = [...(waiting ? [waiting] : []), ...(o.extra ? [o.extra] : [])];
+  if (!times.length) throw new ConflictError("That suggestion was already dealt with.");
+  const mode = o.mode ?? (await startContext(tx, gameId, o.today)).mode;
+  // Without waiting time the start day is today, as it always was.
+  const input: StartPlayingInput = { target: "Main", today: o.today, mode };
+  // Accepting a suggestion says no more than the start itself.
+  const { result, summary } = await startWithTime(tx, gameId, input, { waiting, times, say: !!o.extra }, undo);
+  return { ptId: result.playthrough.id, summary, game: result.game };
 }
 
 export interface AddSessionInput {

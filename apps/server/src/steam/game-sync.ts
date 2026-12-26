@@ -105,7 +105,7 @@ async function syncAll(deps: GameSyncDeps, game: { id: number; title: string }, 
     clockStartMin: pt?.clockStartMin ?? null,
     runMin: pt ? runTime(pt, row?.steamMin, isFirstRun(pt, runs, done)).runMin : null,
     startedOn: pt?.startedOn ?? null,
-    activityIds: [play.activityId, achievementsActivity, detailsActivity].filter((x): x is number => x !== null).sort((a, b) => b - a),
+    activityIds: [play.activityId, play.repairActivityId ?? null, achievementsActivity, detailsActivity].filter((x): x is number => x !== null).sort((a, b) => b - a),
   };
 }
 

@@ -12,6 +12,7 @@ import { Dialog } from "../Dialog.tsx";
 import { DurationField } from "../DurationField.tsx";
 import { GameSub, type DialogGame } from "./shared.tsx";
 import { useShowProgress } from "../playing/parts.tsx";
+import { WaitingRow } from "./WaitingRow.tsx";
 
 /** Backlog → Now playing. Asks for the target and platform (the brief's "Start playing"). */
 export function StartPlayingDialog({ game, onClose, onDone }: { game: DialogGame | null; onClose: () => void; onDone?: () => void }) {
@@ -35,11 +36,17 @@ export function StartPlayingDialog({ game, onClose, onDone }: { game: DialogGame
   const [name, setName] = useState("");
   const [clockEdited, setClockEdited] = useState(false);
   const replay = runs.length > 0 && mode === "new";
+  // Play time a tracker saw before this start goes on the run unless you untick it.
+  const waiting = detail?.waitingTime ?? null;
+  const [take, setTake] = useState(true);
+  const adding = take ? waiting : null;
+  const before = adding ? adding.clockMin : lifetime;
   useEffect(() => {
-    if (replay && !clockEdited) clock.reset(lifetime > 0 ? lifetime : null);
+    if (replay && !clockEdited) clock.reset(before > 0 ? before : null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [replay, lifetime, clockEdited]);
-  const [started, setStarted] = useState(today);
+  }, [replay, before, clockEdited]);
+  const [startedPicked, setStarted] = useState<string | null>(null);
+  const started = startedPicked ?? adding?.days[0]?.date ?? today;
   const { run, busy } = useRunAction();
   const platforms = settings.data?.platforms ?? [];
   // Continuing a run keeps its own start date, so there is none to get wrong.
@@ -53,17 +60,21 @@ export function StartPlayingDialog({ game, onClose, onDone }: { game: DialogGame
       sub={<GameSub game={game} />}
       onSubmit={async () => {
         if (clock.minutes === undefined || late) return;
+        // Before the game is read, the server picks the day.
+        const startedOn = (detail ? started : startedPicked) || undefined;
+        const taken = waiting && !take ? { waitingTime: false } : {};
+        const from = adding ? ` with ${formatDuration(adding.minutes)} from ${adding.source}` : "";
         const r = await run(
           () =>
-            actions.start(
-              game.id,
-              runs.length === 0
-                ? { target, platform: platform || null, clockStart: clock.minutes ?? undefined, startedOn: started || undefined }
+            actions.start(game.id, {
+              ...taken,
+              ...(runs.length === 0
+                ? { target, platform: platform || null, clockStart: clock.minutes ?? undefined, startedOn }
                 : mode === "continue"
                   ? { target, platform: platform || null, mode }
-                  : { target, platform: platform || null, mode, clockStart: clock.minutes ?? undefined, startedOn: started || undefined, name: name.trim() || null },
-            ),
-          mode === "continue" && last ? `${game.title}: continuing ${last.label}.` : `${game.title} moved to Now playing.`,
+                  : { target, platform: platform || null, mode, clockStart: clock.minutes ?? undefined, startedOn, name: name.trim() || null }),
+            }),
+          mode === "continue" && last ? `${game.title}: continuing ${last.label}${from && `,${from}`}.` : `${game.title} moved to Now playing${from}.`,
         );
         if (r) {
           onDone?.();
@@ -108,7 +119,9 @@ export function StartPlayingDialog({ game, onClose, onDone }: { game: DialogGame
             <span className="hint">
               {mode === "continue"
                 ? `Picks up where ${last.label} stopped, with its ${formatDuration(last.runMin ?? 0)} kept.`
-                : `A replay. Its hours start from 0; the ${formatDuration(lifetime)} already on the game stays in the total.`}
+                : adding
+                  ? `A replay. It starts with the ${formatDuration(adding.minutes)} below; the ${formatDuration(before)} already on the game stays in the total.`
+                  : `A replay. Its hours start from 0; the ${formatDuration(lifetime)} already on the game stays in the total.`}
             </span>
           </div>
         ) : null}
@@ -121,6 +134,7 @@ export function StartPlayingDialog({ game, onClose, onDone }: { game: DialogGame
         <div className="field span2">
           <TargetPicker value={target} onChange={setTarget} labelId="tgt" hint={progress ? "How far you plan to go. It sets the time-left and progress figures." : "How far you plan to go."} />
         </div>
+        {waiting ? <WaitingRow waiting={waiting} checked={take} onChange={setTake} today={today} /> : null}
         <div className="field">
           <label htmlFor="plat">Platform</label>
           <Combobox id="plat" value={platform} onChange={setPicked} options={platforms} placeholder="e.g. Linux" />

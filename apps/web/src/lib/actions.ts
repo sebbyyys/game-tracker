@@ -84,7 +84,7 @@ export const actions = {
       // Only a log for today can be shown early; a backdated one moves "last played" differently.
       optimistic: playedOn === undefined ? optimisticAddSession(playthroughId, minutes) : undefined,
     }),
-  start: (gameId: number, body: { target: Target; platform?: string | null; startedOn?: string; clockStart?: number; mode?: "new" | "continue"; name?: string | null }) =>
+  start: (gameId: number, body: { target: Target; platform?: string | null; startedOn?: string; clockStart?: number; mode?: "new" | "continue"; name?: string | null; waitingTime?: boolean; skipWaitingDay?: string }) =>
     tag(api<Mutation<{ game: Game; playthrough: Playthrough }>>(`/api/games/${gameId}/start`, { method: "POST", json: body }), { skip: SKIP.lifecycle, cue: { moments: ["start"] } }),
   complete: (
     gameId: number,

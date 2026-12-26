@@ -12,6 +12,7 @@ import type {
   PlayingRow,
   RunNote,
   Settings,
+  WaitingTime,
   Wrapped,
 } from "@gt/core";
 
@@ -105,6 +106,8 @@ export interface GameDetail {
   playthroughs: (Playthrough & { sessions: PlaySession[]; journal: RunNote[] })[];
   completions: Completion[];
   achievements: Achievement[];
+  /** Play time a tracker saw before the game was started. */
+  waitingTime?: WaitingTime | null;
   /** Automatic lookups for a newly added game are still under way. */
   lookingUp?: boolean;
 }

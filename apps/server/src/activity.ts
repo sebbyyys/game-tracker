@@ -5,7 +5,8 @@
  * a {@link StoredUndo}: the inverse operations (in the order the action performed its changes; undo applies them in
  * reverse) plus the (table,id) pairs the action touched, used to refuse an undo that would clobber later changes.
  */
-import { and, asc, desc, eq, getTableColumns, getTableName, gt, inArray, isNull, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, getTableColumns, getTableName, gt, inArray, isNull, lt, ne, sql } from "drizzle-orm";
+import { formatDuration, mergeDays, type Suggestion } from "@gt/core";
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import type { Db, Tx } from "./db/client.ts";
 import * as schema from "./db/schema.ts";
@@ -185,11 +186,36 @@ export async function resetIdSequences(tx: Tx | Db, tables: PgTable[]): Promise<
   }
 }
 
+/**
+ * Only one suggestion per game and kind can be open. When a newer one opened while this one was resolved, the newer
+ * one's play time joins it, so it can open again.
+ */
+async function foldNewerSuggestion(tx: Tx, id: number): Promise<void> {
+  const s = schema.suggestions;
+  const [old] = await tx.select().from(s).where(eq(s.id, id));
+  if (!old) return;
+  const [newer] = await tx.select().from(s).where(and(eq(s.gameId, old.gameId), eq(s.kind, old.kind), isNull(s.resolvedAt), ne(s.id, id)));
+  if (!newer) return;
+  await tx.delete(s).where(eq(s.id, newer.id));
+  if (old.kind !== "start_playing") return;
+  const a = old.payload as Suggestion["payload"];
+  const b = newer.payload as Suggestion["payload"];
+  const playedMin = (a.playedMin ?? 0) + (b.playedMin ?? 0);
+  await tx
+    .update(s)
+    .set({
+      payload: { ...b, playedMin, beforeMin: a.beforeMin ?? b.beforeMin, days: mergeDays(a.days ?? [], b.days ?? []) },
+      reason: old.reason.replace(/^You played .+? on /, `You played ${formatDuration(playedMin)} on `),
+    })
+    .where(eq(s.id, id));
+}
+
 async function applyOp(tx: Tx, op: UndoOp): Promise<void> {
   const t = tableOf(op.table);
   const idCol = idColumn(op.table, t);
   switch (op.op) {
     case "update":
+      if (op.table === "suggestions" && op.values.resolvedAt === null) await foldNewerSuggestion(tx, op.id);
       await tx
         .update(t)
         .set(fromJsonRow(t, op.values) as never)

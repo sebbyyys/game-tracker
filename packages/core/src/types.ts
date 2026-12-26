@@ -426,8 +426,18 @@ export interface Suggestion {
   kind: SuggestionKind;
   /** Plain sentence, e.g. "You played 2h 10m on Steam since 3 Dec." */
   reason: string;
-  payload: { playedMin?: number; steamPlaytimeMin?: number; achievement?: string; beforeMin?: number; days?: { date: string; minutes: number; hours?: Record<string, number> }[]; runMode?: "continue" | "new"; runLabel?: string; hasRuns?: boolean; source?: string };
+  payload: { playedMin?: number; steamPlaytimeMin?: number; achievement?: string; beforeMin?: number; days?: { date: string; minutes: number; hours?: Record<string, number> }[]; runMode?: "continue" | "new"; runLabel?: string; hasRuns?: boolean; source?: string; label?: string; repaired?: boolean };
   createdAt: string;
+}
+
+/** Play time a tracker saw before a game was started; starting it puts this on the run. */
+export interface WaitingTime {
+  /** The tracker's name, e.g. "Steam". */
+  source: string;
+  minutes: number;
+  days: { date: string; minutes: number }[];
+  /** What a new run's clock starts at when the time goes on it. */
+  clockMin: number;
 }
 
 export interface PriceSettings {

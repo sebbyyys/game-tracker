@@ -55,6 +55,7 @@ import {
 import { ConflictError } from "../services/errors.ts";
 import { listRunEvents } from "../activity.ts";
 import { requireGameRow } from "../services/games.ts";
+import { waitingTimeFor } from "../services/waiting.ts";
 import { serverSyncsSteam } from "../time/counting.ts";
 
 const RunEventModel = z
@@ -153,7 +154,7 @@ const StartBody = z
   .object({
     target: z.enum(TARGETS),
     platform: nText.optional(),
-    startedOn: IsoDate.optional().openapi({ description: "Default today" }),
+    startedOn: IsoDate.optional().openapi({ description: "Default: the first day of the waiting time that goes on the run, else today" }),
     clockStart: DurationInput.optional().openapi({ description: "Time already on the game's clock. Default 0." }),
     clockStartMin: DurationInput.optional().openapi({ description: "Alias of `clockStart`." }),
     mode: z
@@ -161,6 +162,8 @@ const StartBody = z
       .optional()
       .openapi({ description: "new: a new run whose clock starts at the game's lifetime total (unless clockStart is given). continue: reopen the latest run that isn't playing, keeping its hours." }),
     name: nText.optional().openapi({ description: "Optional run name, e.g. \"100%\"." }),
+    waitingTime: z.boolean().optional().openapi({ description: "Put the play time a tracker saw before this start on the run (the game's waitingTime). false starts without it and dismisses the offer. Default true." }),
+    skipWaitingDay: IsoDate.optional().openapi({ description: "A waiting day to leave out, because you are logging that day yourself." }),
   })
   .openapi("StartPlaying");
 
@@ -451,9 +454,9 @@ export function registerGamesRoutes(app: OpenAPIHono<AppEnv>) {
       responses: { 200: json(GameDetailModel), ...errs },
     }),
     async (c) => {
-      const { db, enricher } = c.get("deps");
+      const { db, enricher, today } = c.get("deps");
       const detail = await getGame(db, c.req.valid("param").id);
-      return c.json({ ...detail, lookingUp: await lookingUp(db, detail.game, enricher) }, 200);
+      return c.json({ ...detail, waitingTime: await waitingTimeFor(db, detail, today()), lookingUp: await lookingUp(db, detail.game, enricher) }, 200);
     },
   );
 
@@ -640,6 +643,8 @@ export function registerGamesRoutes(app: OpenAPIHono<AppEnv>) {
         clockStartMin: either(b.clockStart, b.clockStartMin),
         mode: b.mode,
         name: b.name,
+        waitingTime: b.waitingTime,
+        skipWaitingDay: b.skipWaitingDay,
         today: today(),
       };
       return c.json(await startPlaying(db, c.req.valid("param").id, input, sourceOf(c.get("auth"))), 200);
