@@ -15,6 +15,8 @@ import { GameDrawer } from "./GameDrawer.tsx";
 import { GlobalShortcuts } from "./GlobalShortcuts.tsx";
 import { Menu } from "./Menu.tsx";
 import { NotificationBell } from "./NotificationBell.tsx";
+import { PlayHintCard } from "./PlayHint.tsx";
+import { usePlayHints } from "../lib/play-hints.ts";
 import { TimerChip } from "./time/TimerButton.tsx";
 import { LogLaunch, PhoneAdd } from "./PhoneAdd.tsx";
 import { RoomLight } from "./RoomLight.tsx";
@@ -71,6 +73,8 @@ export function Shell() {
   const [palette, setPalette] = useState(false);
   const [shortcuts, setShortcuts] = useState(false);
   const { gameId, close } = useGameDrawer();
+  // A dot on Now playing: something you've been playing isn't there yet.
+  const waiting = usePlayHints().length > 0;
 
   // Global keys: Ctrl/⌘K search, "/" search, "[" toggles the sidebar, "?" lists the shortcuts. n, l, t and g-then-a-letter are in GlobalShortcuts.
   useEffect(() => {
@@ -137,6 +141,7 @@ export function Shell() {
                 <Icon icon={s.icon} />
                 <span className="lb">{s.label}</span>
                 {counts[s.to] != null ? <span className="cnt" aria-label={pluralize(counts[s.to]!, "game")}>{counts[s.to]}</span> : null}
+                {waiting && s.to === "/playing" ? <PlayDot /> : null}
               </Link>
             ))}
           </nav>
@@ -188,7 +193,9 @@ export function Shell() {
         <Outlet />
       </main>
 
-      <PhoneTabs current={current?.to} />
+      <PlayHintCard path={path} gameOpen={gameId != null} />
+
+      <PhoneTabs current={current?.to} waiting={waiting} />
       <CommandPalette open={palette} onClose={() => setPalette(false)} onShortcuts={() => setShortcuts(true)} />
       <ShortcutsOverlay open={shortcuts} onClose={() => setShortcuts(false)} />
       {gameId != null ? <GameDrawer gameId={gameId} onClose={close} /> : null}
@@ -207,7 +214,9 @@ export function Shell() {
 // With "Add" after Playing and "More" at the end these make five equal columns, so Add sits in the middle of the screen.
 const PHONE_TABS: Section["to"][] = ["/", "/playing", "/backlog"];
 
-function PhoneTabs({ current }: { current?: Section["to"] }) {
+const PlayDot = () => <span className="nv-dot" role="img" aria-label="Play time to add" />;
+
+function PhoneTabs({ current, waiting }: { current?: Section["to"]; waiting: boolean }) {
   const [more, setMore] = useState(false);
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
   // Everything else, with Completed first: it is the one used most.
@@ -220,6 +229,7 @@ function PhoneTabs({ current }: { current?: Section["to"] }) {
           <Link to={s.to} className="tb" style={hueVars(s.hue)} aria-current={current === s.to ? "page" : undefined}>
             <Icon icon={s.icon} />
             {s.short}
+            {waiting && s.to === "/playing" ? <PlayDot /> : null}
           </Link>
           {s.to === "/playing" ? <PhoneAdd /> : null}
         </Fragment>

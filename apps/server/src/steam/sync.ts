@@ -7,9 +7,10 @@ import { eq, sql } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
 import { completions, games } from "../db/schema.ts";
 import type { FetchLike } from "../enrich/sources.ts";
-import { SteamApi, SteamError, SteamUnavailableError } from "../import/steam.ts";
+import { SteamApi, SteamError, SteamUnavailableError, type OwnedGame } from "../import/steam.ts";
 import { getSettings } from "../services/settings.ts";
 import { syncPlaytime } from "./playtime-sync.ts";
+import { noteUntracked } from "./untracked.ts";
 import { syncWishlist, WishlistClient } from "./wishlist-sync.ts";
 
 export const SYNC_INTERVAL_MS = 3600_000;
@@ -95,13 +96,25 @@ export class SteamSync {
     return this.api.ownedGames(steamId, this.cfg.timeZone);
   }
 
+  /** Games that aren't tracked are a side job: the sync has already been saved, so a failure here is only logged. */
+  private async noteOthers(owned: OwnedGame[], now: Date) {
+    try {
+      await noteUntracked(this.db, owned, { now, timeZone: this.cfg.timeZone });
+    } catch (e) {
+      // The database's own words, not the failed query with everything that was being written.
+      this.opts.log?.(`Couldn't note play on games that aren't tracked. ${this.safe((e as Error).cause ?? e)}`);
+    }
+  }
+
   /** Play time for one game now. Waits for a sync that is running, and later syncs wait for this one. */
   async syncGame(gameId: number, source = "system"): Promise<GamePlaytime> {
     const completionsBefore = await this.lastCompletionId();
     return this.inTurn(async () => {
       try {
         const owned = await this.readOwned();
-        const r = await syncPlaytime(this.db, owned, { timeZone: this.cfg.timeZone, now: this.now(), source, only: { gameId }, completionsBefore });
+        const at = this.now();
+        const r = await syncPlaytime(this.db, owned, { timeZone: this.cfg.timeZone, now: at, source, only: { gameId }, completionsBefore });
+        await this.noteOthers(owned, at);
         const [repair] = r.repairActivityIds;
         const state = !r.games ? "not-in-library" : (r.note ?? (r.started ? "started" : r.sessions || repair ? "added" : r.suggested ? "suggested" : "unchanged"));
         return { state, addedMin: r.addedMin, message: null, activityId: r.activityId, ...(repair ? { repairActivityId: repair } : {}) };
@@ -135,6 +148,7 @@ export class SteamSync {
       try {
         const owned = await this.readOwned();
         const { addedMin } = await syncPlaytime(this.db, owned, { timeZone: this.cfg.timeZone, now: at, source, completionsBefore });
+        await this.noteOthers(owned, at);
         this.state.playtime = { lastRunAt: at.toISOString(), lastError: null, addedMin };
       } catch (e) {
         this.state.playtime = { lastRunAt: this.state.playtime.lastRunAt, lastError: this.safe(e) };

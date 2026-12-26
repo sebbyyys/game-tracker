@@ -32,6 +32,7 @@ export const UNDO_TABLES = {
   suggestions: schema.suggestions,
   lists: schema.lists,
   listItems: schema.listItems,
+  steamWishlistItems: schema.steamWishlistItems,
 } as const;
 export type UndoTable = keyof typeof UNDO_TABLES;
 
@@ -166,8 +167,9 @@ const tableOf = (name: UndoTable): IdTable => {
   if (!t) throw new Error(`Unknown table ${String(name)}`);
   return t as unknown as IdTable;
 };
-/** game_prices is keyed by game_id (one row per game); undo ops address it by that id. */
-const idColumn = (name: UndoTable, t: IdTable): PgColumn => (name === "gamePrices" ? schema.gamePrices.gameId : t.id);
+/** game_prices is keyed by game_id (one row per game) and steam_wishlist_items by app_id; undo ops address them by that. */
+const idColumn = (name: UndoTable, t: IdTable): PgColumn =>
+  name === "gamePrices" ? schema.gamePrices.gameId : name === "steamWishlistItems" ? schema.steamWishlistItems.appId : t.id;
 
 /**
  * After inserting rows with explicit ids into identity columns, move the sequence past the highest id.

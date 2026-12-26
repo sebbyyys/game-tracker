@@ -11,6 +11,7 @@ A self-hosted, single-user tracker for your backlog, the games you're playing, w
 - Story and 100%: **Story finished…** notes the day you finished the story and how long it took, and the run stays in Now playing until you have done everything. **Continue for 100%** takes a finished game back there without counting it twice.
 - What a game cost and who you played with, both optional: cost per hour, **Paid** and **Played with** in the tables, and the **What you spent** and **Who you play with** dashboard cards (off until you turn them on). Currencies are never added together, and none of it goes on share cards or the calendar feed.
 - Steam play time per day, a play calendar, and Steam library import.
+- Forgot to press Start? A small card says what you played and offers to add it to Now playing, with the time on the right days, also for games you haven't added yet.
 - One timeline per game (in Play history): added, started, days played, achievements, notes, completions and price changes. The latest Steam news for a game is on its Overview.
 - **Sync Steam** buttons for one game (its details, right-click or Ctrl+K) or for everything (Dashboard and Now playing). "Mark complete" syncs the game first, so its hours and achievements are current.
 - Achievements with Steam sync (every few hours, and within about 10 minutes of playing), per-game sync choice and an import list.

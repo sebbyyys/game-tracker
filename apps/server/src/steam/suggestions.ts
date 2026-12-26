@@ -6,7 +6,7 @@
  * a dismissed mark_complete is never suggested again for the same achievement (every-achievement: 30 days).
  */
 import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
-import { formatDuration, mergeDays, type DayMinutes, type Game, type Suggestion } from "@gt/core";
+import { formatDuration, mergeDays, todayIn, type DayMinutes, type Game, type Suggestion } from "@gt/core";
 import type { Db, Tx } from "../db/client.ts";
 import { toGame, type GameRow } from "../db/mappers.ts";
 import { games, playthroughs, suggestions } from "../db/schema.ts";
@@ -15,7 +15,7 @@ import { startFromSteam } from "../services/lifecycle.ts";
 import { ConflictError, NotFoundError } from "../services/errors.ts";
 import { record, type ActivitySource, type UndoOp } from "../activity.ts";
 
-const DISMISS_DAYS = 30;
+export const DISMISS_DAYS = 30;
 const DAY_MS = 86_400_000;
 
 export const STORY_FINISH =
@@ -106,6 +106,9 @@ export async function acceptSuggestion(
 // ---------------------------------------------------------------------------------------------------------------
 // Creating suggestions (called inside the sync transactions)
 
+/** "You played 3h 00m on Steam since 11 Dec.": since `day` (yyyy-mm-dd), the first one whose time is waiting. */
+const playedReason = (minutes: number, label: string, day: string) => `You played ${minutesText(minutes)} on ${label} since ${shortDate(new Date(`${day}T12:00:00Z`), "UTC")}.`;
+
 /**
  * Create or refresh the open "start playing" suggestion for a backlog game that gained `delta` minutes. The payload keeps
  * every pending minute and its per-day split, plus the Steam lifetime before the first pending gain (`beforeMin`), and
@@ -123,9 +126,12 @@ export async function suggestStartPlaying(
   if (open) {
     const prev = open.payload as Payload;
     const playedMin = (prev.playedMin ?? 0) + info.delta;
+    const days = mergeDays(prev.days ?? [], info.parts);
+    // An offer from before days were kept: the day it was made is the best there is.
+    const first = prev.days?.length ? days[0]!.date : todayIn(ctx.timeZone, open.createdAt);
     await tx
       .update(suggestions)
-      .set({ payload: { playedMin, steamPlaytimeMin: info.steamPlaytimeMin, beforeMin: prev.beforeMin ?? info.beforeMin, days: mergeDays(prev.days ?? [], info.parts), ...choice }, reason: `You played ${minutesText(playedMin)} on ${label} since ${shortDate(open.createdAt, ctx.timeZone)}.` })
+      .set({ payload: { playedMin, steamPlaytimeMin: info.steamPlaytimeMin, beforeMin: prev.beforeMin ?? info.beforeMin, days, ...choice }, reason: playedReason(playedMin, label, first) })
       .where(eq(suggestions.id, open.id));
     return "updated";
   }
@@ -141,7 +147,7 @@ export async function suggestStartPlaying(
     .values({
       gameId: game.id,
       kind: "start_playing",
-      reason: `You played ${minutesText(info.delta)} on ${label} since ${shortDate(ctx.now, ctx.timeZone)}.`,
+      reason: playedReason(info.delta, label, info.parts[0]?.date ?? todayIn(ctx.timeZone, ctx.now)),
       payload: { playedMin: info.delta, steamPlaytimeMin: info.steamPlaytimeMin, beforeMin: info.beforeMin, days: info.parts, ...choice },
     })
     .onConflictDoNothing()

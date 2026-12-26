@@ -43,9 +43,9 @@ export function fakeSteam(f: Fake): FetchLike {
   };
 }
 
-export async function setupSync(f: Fake, clock: { now: Date } = { now: new Date("2026-12-12T12:00:00Z") }) {
+export async function setupSync(f: Fake, clock: { now: Date } = { now: new Date("2026-12-12T12:00:00Z") }, log?: (m: string) => void) {
   const t = await testApp();
-  const sync = new SteamSync(t.db, { apiKey: KEY, steamId: STEAM_ID, timeZone: "Europe/London", fetch: fakeSteam(f), gaps: { "*": 0 } }, { now: () => clock.now });
+  const sync = new SteamSync(t.db, { apiKey: KEY, steamId: STEAM_ID, timeZone: "Europe/London", fetch: fakeSteam(f), gaps: { "*": 0 } }, { now: () => clock.now, log });
   registerSteamSync(t.db, sync);
   const add = async (json: object, extra: Partial<typeof games.$inferInsert> = {}) => {
     const g = (await body(await t.api("/api/games", { method: "POST", json }))).result;

@@ -34,6 +34,7 @@ import { CUSTOM_NAME, LIST_COVER_NAME } from "../enrich/custom-art.ts";
 import { ArtFocusModel } from "../http/schemas.ts";
 import { ValidationError, describeZodIssue } from "../services/errors.ts";
 import { coerceSettings, getSettings } from "../services/settings.ts";
+import { forgetUntracked } from "../steam/untracked.ts";
 
 export const BACKUP_FORMAT = "game-tracker-backup";
 export const BACKUP_VERSION = 1;
@@ -690,6 +691,8 @@ export async function restoreInto(
     throw new ValidationError(`The backup couldn't be restored because some of its data isn't valid (${detail}).`);
   }
   await tx.insert(schema.settings).values({ id: 1, data: settings });
+  // Steam totals kept from before the restore would read as play time now.
+  await forgetUntracked(tx);
   if (resetSequences) await resetIdSequences(tx, [games, playthroughs, playSessions, runNotes, completions, achievements, lookupItems, pricePoints, lists, listItems, schema.activity, ...(hasTime ? [schema.timeSources, schema.timeLinks, schema.timeChoices] : [])]);
   const activityId = await record(tx, {
     action: "backup.restore",

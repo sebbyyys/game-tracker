@@ -30,6 +30,8 @@ import { useNothingToPick } from "../components/playing/NothingOn.tsx";
 import { openAddGame } from "../components/editor/store.ts";
 import { EmptyArt } from "../components/icons/EmptyArt.tsx";
 import { SyncAllButton } from "../components/steam/SyncSteam.tsx";
+import { Suggestions } from "../components/dashboard/Suggestions.tsx";
+import { usePlayHints } from "../lib/play-hints.ts";
 import "../styles/backlog.css";
 import "../styles/playing.css";
 import "../styles/playing-page.css";
@@ -59,6 +61,8 @@ export function PlayingPage() {
   const small = useSmallScreen();
   const [viewOpen, setViewOpen] = useState(false);
   const nothingToPick = useNothingToPick();
+  // Games you've been playing that aren't here yet (play-hints.ts).
+  const waiting = usePlayHints();
   const rows = q.data?.rows;
   const hint = useMemo(readHint, []).playing;
   useEffect(() => {
@@ -164,6 +168,11 @@ export function PlayingPage() {
         </Dialog>
       ) : null}
       <PickRoute />
+      {waiting.length ? (
+        <div className="ph-list">
+          <Suggestions today={today} only="start_playing" />
+        </div>
+      ) : null}
       {rows && rows.length === 0 ? (
         <div className="pn">
           <EmptyState

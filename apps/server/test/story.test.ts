@@ -147,7 +147,7 @@ describe("continue for 100%", () => {
     const db = await setup();
     const { g, pt, completion } = await completed(db);
     const before = await snapshot(db);
-    const cont = await continueFor100(db, g.id, "ui");
+    const cont = await continueFor100(db, g.id, today, "ui");
     expect(cont.result.game.status).toBe("playing");
     expect(cont.result.playthrough).toMatchObject({ id: pt.id, active: true, target: "100%", storyOn: "2026-03-01", storyMin: 1920 });
     expect(await comps(db)).toEqual(before.comps);
@@ -166,7 +166,7 @@ describe("continue for 100%", () => {
     // Bulk complete goes the same way.
     await bulkRunAction(db, [g.id], "complete", { today }, "ui");
     expect(await comps(db)).toHaveLength(1);
-    await expect(continueFor100(db, g.id, "ui")).resolves.toBeTruthy();
+    await expect(continueFor100(db, g.id, today, "ui")).resolves.toBeTruthy();
   });
 
   it("notes the completion day as the story day when the completion has none", async () => {
@@ -175,7 +175,7 @@ describe("continue for 100%", () => {
     const pt = await start(db, g.id);
     await play(db, pt.id, "2026-03-01", 600);
     await complete(db, g.id, { completedOn: "2026-03-01" });
-    const cont = await continueFor100(db, g.id, "ui");
+    const cont = await continueFor100(db, g.id, today, "ui");
     expect(cont.result.playthrough).toMatchObject({ storyOn: "2026-03-01", storyMin: 600 });
     await complete(db, g.id);
     expect(await comps(db)).toMatchObject([{ completedOn: today, storyOn: "2026-03-01", storyMin: 600 }]);
@@ -186,7 +186,7 @@ describe("continue for 100%", () => {
     const g = await game(db);
     await complete(db, g.id, { completedOn: "2025-05-05", playedMin: 900, score: 7, startedOn: "2025-04-01" });
     const before = await snapshot(db);
-    const cont = await continueFor100(db, g.id, "ui");
+    const cont = await continueFor100(db, g.id, today, "ui");
     expect(cont.result.playthrough).toMatchObject({ startedOn: "2025-04-01", clockStartMin: 0, playedMin: 900, storyOn: "2025-05-05", storyMin: 900, target: "100%" });
     expect((await comps(db))[0]!.playthroughId).toBe(cont.result.playthrough!.id);
     await undo(db, cont.activityId, "ui");
@@ -196,16 +196,16 @@ describe("continue for 100%", () => {
   it("is only for a completed game that isn't at 100%", async () => {
     const db = await setup();
     const g = await game(db);
-    await expect(continueFor100(db, g.id, "ui")).rejects.toThrow("Only a completed game");
+    await expect(continueFor100(db, g.id, today, "ui")).rejects.toThrow("Only a completed game");
     await complete(db, g.id, { hundredPercent: true });
-    await expect(continueFor100(db, g.id, "ui")).rejects.toThrow("already at 100%");
+    await expect(continueFor100(db, g.id, today, "ui")).rejects.toThrow("already at 100%");
   });
 
   it("keeps the old completion when the run is dropped or moved to the backlog", async () => {
     const db = await setup();
     const { g } = await completed(db);
     const before = (await comps(db))[0];
-    await continueFor100(db, g.id, "ui");
+    await continueFor100(db, g.id, today, "ui");
     const dropped = await endRun(db, g.id, { result: "dropped", today }, "ui");
     expect(await comps(db)).toEqual([before]);
     await undo(db, dropped.activityId, "ui");
@@ -216,7 +216,7 @@ describe("continue for 100%", () => {
   it("stays one completion when the story is edited while playing", async () => {
     const db = await setup();
     const { g, pt, completion } = await completed(db);
-    await continueFor100(db, g.id, "ui");
+    await continueFor100(db, g.id, today, "ui");
     await expect(patch(db, pt.id, { storyOn: null })).rejects.toThrow("changed but not removed");
     await expect(patch(db, pt.id, { storyOn: "2026-04-02" })).rejects.toThrow("after the completion date");
     const moved = await patch(db, pt.id, { storyOn: "2026-02-20", storyMin: 1900 });
@@ -256,7 +256,7 @@ describe("story with split, merge, backup and the files", () => {
   it("round-trips through a backup, and takes one from before the story fields", async () => {
     const db = await setup();
     const { g } = await completed(db);
-    await continueFor100(db, g.id, "ui");
+    await continueFor100(db, g.id, today, "ui");
     const file = JSON.parse(JSON.stringify(await exportBackup(db)));
     await restoreBackup(db, file, "ui");
     expect(await runs(db)).toMatchObject([{ storyOn: "2026-03-01", storyMin: 1920 }]);
