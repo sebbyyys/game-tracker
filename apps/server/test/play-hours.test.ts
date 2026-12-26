@@ -370,7 +370,7 @@ describe("backup and export", () => {
 
   it("writes a readable column in play-sessions.csv", async () => {
     const t = await filled();
-    const zip = Buffer.from(await exportZip(t.db, { today, timeZone: ZONE }));
+    const zip = Buffer.from(await new Response(await exportZip(t.db, { today, timeZone: ZONE, dataDir: "/nonexistent" })).arrayBuffer());
     const { inflateRawSync } = await import("node:zlib");
     const files = new Map<string, string>();
     for (let at = zip.indexOf("PK\x01\x02"); at >= 0 && zip.readUInt32LE(at) === 0x02014b50; at += 46 + zip.readUInt16LE(at + 28) + zip.readUInt16LE(at + 30) + zip.readUInt16LE(at + 32)) {

@@ -304,7 +304,7 @@ describe("the key stays out of everything else", () => {
     expect(backup).not.toContain(key);
     expect(backup).not.toContain("calendarKey");
     // The ZIP is stored, not compressed, so a search of its bytes finds anything in it.
-    const zip = Buffer.from(await exportZip(t.db, { today: "2026-12-12", timeZone: "UTC" }));
+    const zip = Buffer.from(await new Response(await exportZip(t.db, { today: "2026-12-12", timeZone: "UTC", dataDir: "/nonexistent" })).arrayBuffer());
     expect(zip.includes(Buffer.from("Zz Owned"))).toBe(true);
     expect(zip.includes(Buffer.from(key))).toBe(false);
   });

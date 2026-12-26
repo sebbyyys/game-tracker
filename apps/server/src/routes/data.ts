@@ -264,14 +264,19 @@ export function registerDataRoutes(app: OpenAPIHono<AppEnv>) {
       summary: "Export everything",
       description:
         "A ZIP with one CSV file per section (games, runs, play sessions, completions, achievements, wishlist, run notes, lists), " +
-        "the full JSON backup (restore it with POST /api/restore) and a README, served as a download named `game-tracker-export-YYYY-MM-DD.zip`. " +
-        "Accounts, sign-ins, API keys, tokens and notification addresses are never included.",
-      responses: { 200: { description: "ZIP file (sent as a download)", content: { "application/zip": { schema: fileSchema } } }, 401: errorResponses[401] },
+        "the full JSON backup, your own pictures (covers, banners, list covers and platform icons, in `pictures/`) and a README, " +
+        "served as a download named `game-tracker-export-YYYY-MM-DD.zip`. Restore it as it is with POST /api/restore. " +
+        "Accounts, profile pictures, sign-ins, API keys, tokens, notification addresses and fetched art are never included.",
+      responses: {
+        200: { description: "ZIP file (sent as a download)", content: { "application/zip": { schema: fileSchema } } },
+        400: errorResponses[400],
+        401: errorResponses[401],
+      },
     }),
     async (c) => {
       const { db, env, today } = c.get("deps");
       const day = today();
-      return new Response(await exportZip(db, { today: day, timeZone: env.TZ }), {
+      return new Response(await exportZip(db, { today: day, timeZone: env.TZ, dataDir: env.DATA_DIR }), {
         status: 200,
         headers: { "content-type": "application/zip", "content-disposition": `attachment; filename="game-tracker-export-${day}.zip"` },
       });
