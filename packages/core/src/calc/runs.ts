@@ -49,10 +49,52 @@ export function runTime(pt: Pick<Playthrough, "playedMin" | "clockStartMin">, st
   return { totalMin, runMin: Math.max(0, totalMin - pt.clockStartMin), source: useSteam ? "steam" : "logged" };
 }
 
+/**
+ * The run whose time Steam's lifetime total lifts, if any: the one being played, else the latest. A run from the past that
+ * is added by hand may be inside that total already.
+ */
+export function liftedRun<P extends Pick<Playthrough, "id" | "gameId" | "active" | "startedOn" | "playedMin" | "clockStartMin">>(
+  game: Pick<Game, "steamPlaytimeMin">,
+  playthroughs: readonly P[],
+  completions: readonly Pick<Completion, "gameId" | "playthroughId">[],
+): P | undefined {
+  return playthroughs
+    .filter((pt) => runTime(pt, game.steamPlaytimeMin, isFirstRun(pt, playthroughs, completions)).source === "steam")
+    .sort((a, b) => Number(b.active) - Number(a.active) || (b.startedOn ?? "").localeCompare(a.startedOn ?? "") || b.id - a.id)[0];
+}
+
 /** Everything played on a game so far: Steam's total, or the largest clock of a run, or finished-without-tracking times added up. */
 export function lifetimeMin(game: Pick<Game, "steamPlaytimeMin">, playthroughs: readonly Pick<Playthrough, "playedMin">[], completions: readonly Pick<Completion, "playthroughId" | "playedMin">[]): number {
   const unlinked = completions.filter((c) => c.playthroughId === null).reduce((s, c) => s + (c.playedMin ?? 0), 0);
   return Math.max(game.steamPlaytimeMin ?? 0, unlinked, ...playthroughs.map((p) => p.playedMin));
+}
+
+/**
+ * The first day that belongs to a run: its start, or an earlier day it already has time on (a Steam repair adds such days
+ * and leaves the start alone). Null when the start isn't known.
+ */
+export function runFrom(startedOn: string | null, sessions: readonly { playedOn: string }[]): string | null {
+  return startedOn && sessions.reduce((first, s) => (s.playedOn < first ? s.playedOn : first), startedOn);
+}
+
+/**
+ * The days a run that is over covers, which is where time can still be logged on it: from its first day (null when
+ * unknown) to the day it ended or was finished. One stopped with no end date is open until `today`.
+ */
+export function runDays(
+  pt: Pick<Playthrough, "id" | "startedOn" | "endedOn"> & { sessions?: readonly { playedOn: string }[] },
+  completions: readonly Pick<Completion, "id" | "playthroughId" | "startedOn" | "completedOn">[],
+  today: string,
+): { from: string | null; to: string } {
+  const done = completions.filter((c) => c.playthroughId === pt.id).sort((a, b) => b.completedOn.localeCompare(a.completedOn) || b.id - a.id)[0];
+  const to = [pt.endedOn, done?.completedOn].filter((d): d is string => !!d).sort().at(-1) ?? today;
+  return { from: runFrom(done?.startedOn ?? pt.startedOn, pt.sessions ?? []), to };
+}
+
+/** Why a day can't be logged on a run that is over. */
+export function outsideRunText(from: string | null, to: string): string {
+  const word = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+  return from ? `That run went from ${word(from)} to ${word(to)}. Pick a day in it.` : `That run ended on ${word(to)}. Pick that day or an earlier one.`;
 }
 
 /**
@@ -80,6 +122,7 @@ export function storyMinAt(date: string, runMin: number | null, sessions: readon
 }
 
 const DAY_ORDER = "0000-00-00";
+const NOW_ORDER = "9999-99-99";
 
 /** All runs of a game, oldest first. Completions without a playthrough are runs too. */
 export function buildRuns(game: Pick<Game, "steamPlaytimeMin" | "status">, playthroughs: readonly Playthrough[], completions: readonly Completion[]): Run[] {
@@ -134,7 +177,8 @@ export function buildRuns(game: Pick<Game, "steamPlaytimeMin" | "status">, playt
       playedWith: namesOfRun(null, c),
     });
   }
-  const sortKey = (r: Omit<Run, "number" | "label">) => r.startedOn ?? r.endedOn ?? DAY_ORDER;
+  // With no dates at all, the run being played is the newest one and any other is the oldest.
+  const sortKey = (r: Omit<Run, "number" | "label">) => r.startedOn ?? r.endedOn ?? (r.status === "playing" ? NOW_ORDER : DAY_ORDER);
   runs.sort((a, b) => sortKey(a).localeCompare(sortKey(b)) || a.key.localeCompare(b.key, undefined, { numeric: true }));
   return runs.map((r, i) => ({ ...r, number: i + 1, label: r.name?.trim() || `Run ${i + 1}` }));
 }

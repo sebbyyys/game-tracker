@@ -1,6 +1,6 @@
 import { Pencil, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { buildRuns, formatDuration, SOURCE_LABEL, type Run, withText } from "@gt/core";
+import { buildRuns, formatDuration, runDays, SOURCE_LABEL, type Run, withText } from "@gt/core";
 import { api, type Mutation } from "../../lib/api.ts";
 import { useRunAction } from "../../lib/actions.ts";
 import type { PlaySession, Playthrough } from "../../lib/types.ts";
@@ -60,19 +60,21 @@ export function HistoryTab({ d, playTime = false, onPlayTimeOpened }: { d: Drawe
 }
 
 function PlayTime({ d }: { d: DrawerData }) {
-  const list = [...d.detail.playthroughs].sort((a, b) => Number(b.active) - Number(a.active) || (b.startedOn ?? "").localeCompare(a.startedOn ?? "") || b.id - a.id);
   const runs = buildRuns(d.game, d.detail.playthroughs, d.detail.completions);
+  // In the Runs tab's order, newest first: a past run may have no start date and still be a recent one.
+  const age = (id: number) => runs.findIndex((r) => r.playthroughId === id);
+  const list = [...d.detail.playthroughs].sort((a, b) => Number(b.active) - Number(a.active) || age(b.id) - age(a.id));
   if (!list.length) return <EmptyState title="No playthroughs yet">When you start playing {d.game.title}, each playthrough and its sessions are listed here.</EmptyState>;
   return (
     <div className="dw-sec">
       {list.map((p, i) => (
-        <Playthrough key={p.id} p={p} run={runs.find((r) => r.playthroughId === p.id)} title={d.game.title} number={list.length - i} />
+        <Playthrough key={p.id} p={p} run={runs.find((r) => r.playthroughId === p.id)} title={d.game.title} number={list.length - i} within={p.active ? undefined : runDays(p, d.detail.completions, d.today)} />
       ))}
     </div>
   );
 }
 
-function Playthrough({ p, run: asRun, title, number }: { p: Playthrough & { sessions: PlaySession[] }; run: Run | undefined; title: string; number: number }) {
+function Playthrough({ p, run: asRun, title, number, within }: { p: Playthrough & { sessions: PlaySession[] }; run: Run | undefined; title: string; number: number; /** The days of a run that is over. */ within?: { from: string | null; to: string } }) {
   const { run, busy } = useRunAction();
   const [all, setAll] = useState(false);
   const [dialog, setDialog] = useState<null | "add" | PlaySession>(null);
@@ -95,12 +97,10 @@ function Playthrough({ p, run: asRun, title, number }: { p: Playthrough & { sess
         {p.clockStartMin ? `. ${formatDuration(p.clockStartMin)} was already on the clock.` : ""}
       </p>
       {asRun?.playedWith.length ? <p className="dw-note">{withText(asRun.playedWith)}</p> : null}
-      {p.active ? (
-        <button type="button" className="btn sm" onClick={() => setDialog("add")}>
-          Log time
-        </button>
-      ) : null}
-      {dialog ? <LogTimeDialog playthroughId={p.id} title={title} edit={dialog === "add" ? undefined : dialog} onClose={() => setDialog(null)} /> : null}
+      <button type="button" className="btn sm" aria-label={p.active ? undefined : `Log time on playthrough ${number}`} onClick={() => setDialog("add")}>
+        Log time
+      </button>
+      {dialog ? <LogTimeDialog playthroughId={p.id} title={title} day={within ? (asRun?.endedOn && asRun.endedOn < within.to ? asRun.endedOn : within.to) : undefined} within={within} edit={dialog === "add" ? undefined : dialog} onClose={() => setDialog(null)} /> : null}
       {sessions.some((s) => s.source !== "manual") ? <p className="dw-note">Days from Steam and other trackers can't be edited. Use Log time to add your own on top.</p> : null}
       {sessions.length ? (
         <ul className="dw-sessions">

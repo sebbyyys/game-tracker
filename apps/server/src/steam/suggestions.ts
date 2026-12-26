@@ -6,7 +6,7 @@
  * a dismissed mark_complete is never suggested again for the same achievement (every-achievement: 30 days).
  */
 import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
-import { formatDuration, mergeDays, SOURCE_LABEL, type DayMinutes, type Game, type PlaySource, type Suggestion } from "@gt/core";
+import { formatDuration, mergeDays, type DayMinutes, type Game, type Suggestion } from "@gt/core";
 import type { Db, Tx } from "../db/client.ts";
 import { toGame, type GameRow } from "../db/mappers.ts";
 import { games, playthroughs, suggestions } from "../db/schema.ts";
@@ -93,21 +93,13 @@ export async function acceptSuggestion(
     return { result: { id }, activityId: null };
   }
   if (row.g.status === "playing") throw new ConflictError("That game is already being played.");
-  const payload = row.s.payload as Payload;
-  const gain = Math.max(0, Math.round(payload.playedMin ?? 0));
-  const parts = payload.days?.length ? payload.days : [{ date: ctx.today, minutes: gain }];
   const started = await db.transaction(async (tx) => {
     const undo: UndoOp[] = [];
-    const { summary, game } = await startFromSteam(
-      tx,
-      row.g.id,
-      { today: ctx.today, gainMin: gain, steamBeforeMin: payload.beforeMin ?? (payload.steamPlaytimeMin ?? gain) - gain, parts, mode: ctx.mode, ...(payload.source && payload.source !== "steam" ? { src: { source: payload.source, label: SOURCE_LABEL[payload.source as PlaySource] ?? "a tracker" } } : {}) },
-      undo,
-    );
+    // Resolves the suggestion with the start, so undoing it brings the offer back.
+    const { summary, game } = await startFromSteam(tx, row.g.id, { today: ctx.today, mode: ctx.mode }, undo);
     const activityId = await record(tx, { action: "game.startPlaying", summary, undo, source: ctx.source });
     return { game, activityId };
   });
-  await resolve();
   return { result: started.game, activityId: started.activityId };
 }
 
@@ -126,7 +118,7 @@ export async function suggestStartPlaying(
   ctx: { now: Date; timeZone: string },
 ): Promise<"created" | "updated" | "skipped"> {
   const label = info.src?.label ?? "Steam";
-  const choice = { hasRuns: info.ctx.hasRuns, runMode: info.ctx.mode, ...(info.ctx.runLabel ? { runLabel: info.ctx.runLabel } : {}), ...(info.src && info.src.source !== "steam" ? { source: info.src.source } : {}) };
+  const choice = { hasRuns: info.ctx.hasRuns, runMode: info.ctx.mode, ...(info.ctx.runLabel ? { runLabel: info.ctx.runLabel } : {}), ...(info.src && info.src.source !== "steam" ? { source: info.src.source } : {}), ...(info.src?.source === "generic" ? { label: info.src.label } : {}) };
   const [open] = await tx.select().from(suggestions).where(and(eq(suggestions.gameId, game.id), eq(suggestions.kind, "start_playing"), isNull(suggestions.resolvedAt)));
   if (open) {
     const prev = open.payload as Payload;

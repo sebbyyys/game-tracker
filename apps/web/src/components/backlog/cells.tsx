@@ -88,7 +88,7 @@ export function RowMenus({
   onClose: () => void;
   onStart: (g: ViewGame) => void;
   onEdit: (id: number) => void;
-  /** Phones: the row menu also logs time (owned games) and completes. */
+  /** The row menu also logs time (owned games); on phones it completes too. */
   onLog?: (g: ViewGame) => void;
   onFinish?: (g: ViewGame) => void;
 }) {

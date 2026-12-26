@@ -330,7 +330,7 @@ function Actions({ d, onClose, onEdit }: { d: DrawerData; onClose: () => void; o
           Start playing
         </button>
       ) : null}
-      {phone && g.status === "backlog" && g.owned ? logButton("startlog") : null}
+      {g.status === "backlog" && g.owned ? logButton("startlog") : null}
       {timerHere ? <TimerButton gameId={g.id} title={g.title} className="btn dw-timer" /> : null}
       {g.status === "playing" && play ? (
         <>

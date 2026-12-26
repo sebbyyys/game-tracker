@@ -8,7 +8,7 @@ const find = (m: MenuItem[], id: string) => m.find((i) => i.kind === "item" && i
 describe("game menu", () => {
   it("backlog: start playing, no pin, no links without data", () => {
     const m = buildGameMenu(g(), { pinned: null });
-    expect(ids(m)).toEqual(["open", "edit", "start", "timer:start", "move", "lists", "price", "achievements", "copy", "merge", "delete"]);
+    expect(ids(m)).toEqual(["open", "edit", "start", "logtime", "timer:start", "move", "lists", "price", "achievements", "copy", "merge", "delete"]);
   });
   it("offers Price paid, except on a wishlist game with no price", () => {
     expect(ids(buildGameMenu(g({ status: "completed" }), { pinned: null }))).toContain("price");
@@ -27,7 +27,10 @@ describe("game menu", () => {
     expect(ids(buildGameMenu(g({ status: "playing" }), { pinned: 3 }))).toContain("pin");
     expect(ids(buildGameMenu(g({ status: "playing" }), { pinned: null }))).toContain("complete");
     expect(ids(buildGameMenu(g({ status: "playing" }), { pinned: null }))).toContain("logtime");
-    expect(ids(buildGameMenu(g({ status: "backlog" }), { pinned: null }))).not.toContain("logtime");
+    // A backlog game you own takes time too (it gets started); a wishlist or finished one doesn't.
+    expect(ids(buildGameMenu(g({ status: "backlog" }), { pinned: null }))).toContain("logtime");
+    expect(ids(buildGameMenu(g({ status: "backlog", owned: false }), { pinned: null }))).not.toContain("logtime");
+    expect(ids(buildGameMenu(g({ status: "completed" }), { pinned: null }))).not.toContain("logtime");
     // Notes go on the run being played.
     expect(ids(buildGameMenu(g({ status: "playing" }), { pinned: null }))).toContain("note");
     expect(ids(buildGameMenu(g({ status: "completed" }), { pinned: null }))).not.toContain("note");

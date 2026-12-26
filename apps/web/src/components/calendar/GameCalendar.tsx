@@ -1,4 +1,4 @@
-import { buildCalendar, SOURCE_LABEL, formatDuration, levelFor, playedWhen, playStats, type PlayCalendarRow, type PlayDayGame } from "@gt/core";
+import { buildCalendar, buildRuns, runDays, SOURCE_LABEL, formatDuration, levelFor, playedWhen, playStats, type PlayCalendarRow, type PlayDayGame } from "@gt/core";
 import { ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useRunAction } from "../../lib/actions.ts";
@@ -89,7 +89,17 @@ export function GameCalendar({ d }: { d: DrawerData }) {
   const day = sel ? byDate.get(sel) : undefined;
   const gameDay: PlayDayGame | undefined = day?.games[0];
   const [dialog, setDialog] = useState<null | { add?: boolean; edit?: { id: number; minutes: number; playedOn: string; playthroughId: number } }>(null);
-  const logPt = d.active?.id ?? [...d.detail.playthroughs].sort((a, b) => b.id - a.id)[0]?.id ?? null;
+  // With no run being played, time goes on the run that covers the day, else the latest one. Never on the newest id: a past run is added late.
+  const over = (id: number) => {
+    const p = d.detail.playthroughs.find((x) => x.id === id);
+    return p && !p.active ? runDays(p, d.detail.completions, d.today) : undefined;
+  };
+  const byAge = buildRuns(d.game, d.detail.playthroughs, d.detail.completions).flatMap((r) => (r.playthroughId === null ? [] : [r.playthroughId])).reverse();
+  const covering = byAge.find((id) => {
+    const days = over(id);
+    return !!days && !!sel && sel <= days.to && (days.from === null || sel >= days.from);
+  });
+  const logPt = d.active?.id ?? covering ?? byAge[0] ?? null;
 
   if (!rows.length)
     return (
@@ -207,7 +217,7 @@ export function GameCalendar({ d }: { d: DrawerData }) {
         )}
       </section>
       {dialog && sel && (dialog.edit || logPt != null) ? (
-        <LogTimeDialog playthroughId={dialog.edit?.playthroughId ?? logPt!} title={d.game.title} day={sel} edit={dialog.edit} onClose={() => setDialog(null)} />
+        <LogTimeDialog playthroughId={dialog.edit?.playthroughId ?? logPt!} title={d.game.title} day={sel} within={over(dialog.edit?.playthroughId ?? logPt!)} edit={dialog.edit} onClose={() => setDialog(null)} />
       ) : null}
       {tip}
     </div>

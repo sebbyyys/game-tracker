@@ -78,13 +78,17 @@ export function useRunAction() {
 
 /** API calls for the lifecycle and common edits (durations in minutes). */
 export const actions = {
+  addPastRun: (
+    gameId: number,
+    body: { ended: "completed" | RunResult; startedOn: string | null; endedOn: string; played: number | null; name: string | null; score?: number | null; hundredPercent?: boolean; inSteamTotal?: boolean },
+  ) => tag(api<Mutation<{ playthrough: Playthrough }>>(`/api/games/${gameId}/runs`, { method: "POST", json: body }), { skip: SKIP.lifecycle }),
   addSession: (playthroughId: number, minutes: number, playedOn?: string) =>
     withCue(["log"], () => api<Mutation<{ playthrough: Playthrough }>>(`/api/playthroughs/${playthroughId}/sessions`, { method: "POST", json: { duration: minutes, playedOn } }), {
       skip: SKIP.session,
       // Only a log for today can be shown early; a backdated one moves "last played" differently.
       optimistic: playedOn === undefined ? optimisticAddSession(playthroughId, minutes) : undefined,
     }),
-  start: (gameId: number, body: { target: Target; platform?: string | null; startedOn?: string; clockStart?: number; mode?: "new" | "continue"; name?: string | null }) =>
+  start: (gameId: number, body: { target: Target; platform?: string | null; startedOn?: string; clockStart?: number; mode?: "new" | "continue"; name?: string | null; waitingTime?: boolean; skipWaitingDay?: string }) =>
     tag(api<Mutation<{ game: Game; playthrough: Playthrough }>>(`/api/games/${gameId}/start`, { method: "POST", json: body }), { skip: SKIP.lifecycle, cue: { moments: ["start"] } }),
   complete: (
     gameId: number,

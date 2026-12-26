@@ -20,6 +20,7 @@ A source sends reports to `POST /api/time/report` with `Authorization: Bearer <A
 - `event`: `start` or `stop`. A stop adds the minutes since the start, split by day, at most 16 hours. Under a minute is ignored.
 - A key that has had a `totalMin` ignores `start` and `stop` from then on, so the same play is never counted by both. A session still open when the first total arrives is left to the totals, and `baselineMin` is not read for a key that `start` and `stop` reported first. (The Minecraft server source is left as it was.)
 - A key you haven't linked is kept (nothing is lost, up to 50 day entries) and appears under "Keys waiting for a game". Pick the game and select Link, and the kept time is added (undoable). "Ignore key" drops its reports.
+- **Start playing** pressed before you answer the prompt takes the waiting time along: the dialog shows it as a ticked box, and those days go on the run ([details](api.md#time-played-before-you-pressed-start)).
 - A completed game is treated like a closed run: you get the Continue or New run prompt (never started on its own, whatever the setting). Continue reopens the run and keeps the completion. The same goes for Steam's play time. A disabled source is ignored. Removing a source removes its keys, not the time already added.
 
 ## Time of day

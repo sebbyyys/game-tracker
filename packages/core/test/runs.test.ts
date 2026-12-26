@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildRuns, defaultStartMode, earlierScoredRuns, isFirstRun, latestFinishedRun, lifetimeMin, runTime, type Completion, type Playthrough } from "../src/index.ts";
+import { buildRuns, defaultStartMode, earlierScoredRuns, isFirstRun, latestFinishedRun, lifetimeMin, runDays, runTime, type Completion, type Playthrough } from "../src/index.ts";
 
 const pt = (over: Partial<Playthrough> & Pick<Playthrough, "id">): Playthrough => ({
   gameId: 1, active: false, target: "Main", startedOn: "2026-01-01", onHold: false, clockStartMin: 0, playedMin: 0, currentArea: null, lastPlayedOn: null, notes: null,
@@ -33,6 +33,10 @@ describe("runs of a game", () => {
     expect(runs[0]).toMatchObject({ score: 8, review: "Loved it", endedOn: "2026-02-01" });
     expect(runs[1]).toMatchObject({ endedOn: "2026-03-20", clockStartMin: 600 });
   });
+  it("puts the run being played after the earlier ones when its start isn't known", () => {
+    const runs = buildRuns(game, [pt({ id: 1, active: true, startedOn: null }), pt({ id: 2, startedOn: null, result: "dropped", endedOn: "2024-02-01" })], []);
+    expect(runs.map((r) => r.status)).toEqual(["dropped", "playing"]);
+  });
   it("counts a completion without a playthrough as a run and marks mastered", () => {
     const runs = buildRuns(game, [], [comp({ id: 5, hundredPercent: true, score: 10 }), comp({ id: 6, completedOn: "2026-05-01", score: 7 })]);
     expect(runs.map((r) => r.status)).toEqual(["mastered", "completed"]);
@@ -57,5 +61,16 @@ describe("default start choice", () => {
     expect(defaultStartMode(closed({ result: "dropped", endedOn: "2026-06-01" }), "2026-12-12")).toBe("new");
     expect(defaultStartMode([], "2026-12-12")).toBe("new");
     expect(defaultStartMode(buildRuns(game, [], [comp({ id: 1, completedOn: "2026-12-10" })]), "2026-12-12")).toBe("new");
+  });
+});
+
+describe("the days of a run that is over", () => {
+  const over = pt({ id: 1, startedOn: "2026-03-10", endedOn: "2026-03-20" });
+  it("go from its start to its end", () => {
+    expect(runDays(over, [], "2026-12-12")).toEqual({ from: "2026-03-10", to: "2026-03-20" });
+  });
+  it("take in an earlier day it already has time on", () => {
+    expect(runDays({ ...over, sessions: [{ playedOn: "2026-03-08" }, { playedOn: "2026-03-12" }] }, [], "2026-12-12").from).toBe("2026-03-08");
+    expect(runDays({ ...over, startedOn: null, sessions: [{ playedOn: "2026-03-08" }] }, [], "2026-12-12").from).toBeNull();
   });
 });

@@ -24,6 +24,8 @@ export interface GamePlaytime {
   /** Why it failed; never contains the API key. */
   message: string | null;
   activityId: number | null;
+  /** Time from before the game was started, added as a change of its own. */
+  repairActivityId?: number;
 }
 
 export interface SteamSyncStatus {
@@ -100,8 +102,9 @@ export class SteamSync {
       try {
         const owned = await this.readOwned();
         const r = await syncPlaytime(this.db, owned, { timeZone: this.cfg.timeZone, now: this.now(), source, only: { gameId }, completionsBefore });
-        const state = !r.games ? "not-in-library" : (r.note ?? (r.started ? "started" : r.sessions ? "added" : r.suggested ? "suggested" : "unchanged"));
-        return { state, addedMin: r.addedMin, message: null, activityId: r.activityId };
+        const [repair] = r.repairActivityIds;
+        const state = !r.games ? "not-in-library" : (r.note ?? (r.started ? "started" : r.sessions || repair ? "added" : r.suggested ? "suggested" : "unchanged"));
+        return { state, addedMin: r.addedMin, message: null, activityId: r.activityId, ...(repair ? { repairActivityId: repair } : {}) };
       } catch (e) {
         return { state: "failed" as const, addedMin: 0, message: this.safe(e), activityId: null };
       }
