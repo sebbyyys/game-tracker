@@ -1,6 +1,7 @@
 /** Calendar → Releases: tracked games by the month they come out, then the ones with only a year, then what came out lately. */
 import { Link } from "@tanstack/react-router";
-import { ChevronDown } from "lucide-react";
+import { CalendarPlus, ChevronDown } from "lucide-react";
+import { useState } from "react";
 import { monthTitle, weekdayShort } from "../../lib/calendar.ts";
 import { countdown, RECENT_DAYS, useReleases, type UpcomingRelease } from "../../lib/notifications.ts";
 import { useGameIndex } from "../../lib/queries.ts";
@@ -8,12 +9,14 @@ import { daysAgo, groupReleases, isSoon, releaseWhere } from "../../lib/releases
 import { useOpenGame } from "../../router.tsx";
 import { niceDate } from "../drawer/shared.tsx";
 import { GameArt } from "../GameArt.tsx";
-import { EmptyState, ErrorState, Icon, Panel, Skeleton } from "../ui.tsx";
+import { Button, EmptyState, ErrorState, Icon, Panel, Skeleton } from "../ui.tsx";
+import { CalendarLinkDialog } from "./CalendarLinkDialog.tsx";
 
 export function ReleasesView() {
   const q = useReleases();
   const index = useGameIndex();
   const open = useOpenGame();
+  const [adding, setAdding] = useState(false);
 
   if (q.isError && !q.data) return <ErrorState error={q.error} retry={() => void q.refetch()} />;
   if (!q.data) {
@@ -56,44 +59,52 @@ export function ReleasesView() {
   );
 
   return (
-    <div className="rel">
-      {items.length === 0 ? (
-        <div className="pn">
-          <EmptyState
-            title="None of your games are waiting to come out."
-            action={
-              <Link to="/wishlist" className="btn">
-                Open the Wishlist
-              </Link>
-            }
-          />
+    <>
+      <div className="rel">
+        <div className="rel-head">
+          <Button icon={CalendarPlus} onClick={() => setAdding(true)}>
+            Add to my calendar
+          </Button>
         </div>
-      ) : (
-        <>
-          {months.map(({ month, games }) => (
-            <Panel key={month} title={monthTitle(`${month}-01`)}>
-              {games.length ? list(games) : <p className="rel-none">{outThisMonth ? "Nothing else out this month." : "Nothing out this month."}</p>}
-            </Panel>
-          ))}
-          {years.map(({ year, games }) => (
-            <Panel key={year} title={year === Number(today.slice(0, 4)) ? `${year}, exact date unknown` : `${year}, date not announced`}>
-              {list(games)}
-            </Panel>
-          ))}
-        </>
-      )}
-      {recent.length ? (
-        <details className="pn rel-recent">
-          <summary className="ph">
-            <h2>Out recently</h2>
-            <span className="aside">
-              {recent.length} in the last {RECENT_DAYS} days
-            </span>
-            <Icon icon={ChevronDown} />
-          </summary>
-          {list(recent)}
-        </details>
-      ) : null}
-    </div>
+        {items.length === 0 ? (
+          <div className="pn">
+            <EmptyState
+              title="None of your games are waiting to come out."
+              action={
+                <Link to="/wishlist" className="btn">
+                  Open the Wishlist
+                </Link>
+              }
+            />
+          </div>
+        ) : (
+          <>
+            {months.map(({ month, games }) => (
+              <Panel key={month} title={monthTitle(`${month}-01`)}>
+                {games.length ? list(games) : <p className="rel-none">{outThisMonth ? "Nothing else out this month." : "Nothing out this month."}</p>}
+              </Panel>
+            ))}
+            {years.map(({ year, games }) => (
+              <Panel key={year} title={year === Number(today.slice(0, 4)) ? `${year}, exact date unknown` : `${year}, date not announced`}>
+                {list(games)}
+              </Panel>
+            ))}
+          </>
+        )}
+        {recent.length ? (
+          <details className="pn rel-recent">
+            <summary className="ph">
+              <h2>Out recently</h2>
+              <span className="aside">
+                {recent.length} in the last {RECENT_DAYS} days
+              </span>
+              <Icon icon={ChevronDown} />
+            </summary>
+            {list(recent)}
+          </details>
+        ) : null}
+      </div>
+      <CalendarLinkDialog open={adding} onClose={() => setAdding(false)} />
+    </>
   );
 }

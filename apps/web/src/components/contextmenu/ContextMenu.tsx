@@ -13,6 +13,7 @@ import { openAchievementsView, useTargetActions } from "../achievements/targetAc
 import { openAddGame, useEditGame } from "../editor/store.ts";
 import { actions, continuedText, useRunAction } from "../../lib/actions.ts";
 import { api } from "../../lib/api.ts";
+import { copyText } from "../../lib/copy.ts";
 import {
   PAGE_STATUS, buildAchievementMenu, buildAreaMenu, buildBulkMenu, buildGameMenu, externalLinks, focusable, type AchInfo, type GameInfo, type MenuEntry, type MenuItem,
 } from "../../lib/contextmenu.ts";
@@ -56,32 +57,6 @@ const GAME_SEL = "[data-game-id]";
 const ACH_SEL = "[data-achievement-id]";
 const NATIVE_SEL = "input:not([type=checkbox]):not([type=radio]), textarea, select, [contenteditable=''], [contenteditable='true'], a[href]";
 const AREA_SKIP = "button, th, thead, dialog, [role=dialog], [role=menu], [role=tab], [role=tablist], nav, aside, header, label, summary, .toasts, .bbar";
-
-/** Copy that also works on a plain-http page (a home server on the LAN), where navigator.clipboard is missing. */
-async function copyText(text: string): Promise<boolean> {
-  try {
-    if (navigator.clipboard && window.isSecureContext) {
-      await navigator.clipboard.writeText(text);
-      return true;
-    }
-  } catch {
-    /* fall through to the old way */
-  }
-  const ta = document.createElement("textarea");
-  ta.value = text;
-  ta.setAttribute("readonly", "");
-  ta.style.cssText = "position:fixed;left:-9999px;top:0";
-  document.body.append(ta);
-  ta.select();
-  let ok = false;
-  try {
-    ok = document.execCommand("copy");
-  } catch {
-    ok = false;
-  }
-  ta.remove();
-  return ok;
-}
 
 const asInfo = (g: Game): GameInfo => ({ id: g.id, title: g.title, status: g.status, owned: g.owned, steamAppId: g.steamAppId, backloggdUrl: g.backloggdUrl, hltbUrl: g.hltbUrl });
 

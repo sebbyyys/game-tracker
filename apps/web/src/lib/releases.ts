@@ -3,7 +3,7 @@ import { daysBetween } from "@gt/core";
 import type { UpcomingRelease } from "./notifications.ts";
 
 /** Where a tracked game that isn't completed sits, in the same words on the Coming soon card and the Releases view. */
-export const releaseWhere = (r: Pick<UpcomingRelease, "owned" | "status">) => (r.status === "playing" ? "Now playing" : r.owned ? "In your backlog" : "On your wishlist");
+export { releaseWhere } from "@gt/core";
 
 /** Out today or within the next 7 days. */
 export function isSoon(date: string, today: string): boolean {
