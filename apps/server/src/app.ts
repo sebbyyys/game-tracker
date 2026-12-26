@@ -1,3 +1,4 @@
+import { MAX_RESTORE_BYTES, RESTORE_TOO_LARGE } from "@gt/core";
 import { OpenAPIHono } from "@hono/zod-openapi";
 import { Hono } from "hono";
 import { secureHeaders } from "hono/secure-headers";
@@ -92,8 +93,14 @@ export function createApp(given: AppDeps) {
     }
   });
 
-  api.use("/api/*", bodyLimit({ maxSize: 25 * 1024 * 1024, onError: (c) => c.json(apiError("too_large", "That upload is larger than 25 MB."), 413) }));
+  // Uploads stop at 25 MB, except a restore: an export with its pictures can be far larger. Its own limit comes after
+  // sign-in, so nobody signed out gets a large body read.
+  const restorePath = `${deps.env.BASE_PATH}/api/restore`;
+  const uploadLimit = bodyLimit({ maxSize: 25 * 1024 * 1024, onError: (c) => c.json(apiError("too_large", "That upload is larger than 25 MB."), 413) });
+  api.use("/api/*", (c, next) => (c.req.path === restorePath ? next() : uploadLimit(c, next)));
   api.use("/api/*", requireAuth);
+  // The extra megabyte is for the form around the file.
+  api.use("/api/restore", bodyLimit({ maxSize: MAX_RESTORE_BYTES + 1024 * 1024, onError: (c) => c.json(apiError("too_large", RESTORE_TOO_LARGE), 413) }));
   api.use("/api/*", async (c, next) => {
     await next();
     if (!c.res.headers.has("cache-control")) c.res.headers.set("cache-control", "no-store");
