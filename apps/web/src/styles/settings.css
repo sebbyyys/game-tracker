@@ -126,6 +126,11 @@ html[data-style] .st-topic-head h2 { font-size: 1.625rem; }
 .st-dl dt { color: var(--text3); }
 .st-dl dd { margin: 0; }
 .st-dl code, .sv-steps code, .st-sec p code { background: var(--inset); border-radius: var(--r-sm); padding: 1px 5px; font-size: var(--fs-sm); }
+/* Read-only tokens: the list of signed-in devices, with a button on each line (also on a phone). */
+.pf-sessions.st-tokens li { flex-direction: row; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-4); }
+.st-tok { display: flex; flex-direction: column; flex: 1 1 14em; min-width: 0; overflow-wrap: anywhere; }
+.st-tok .muted { font-size: var(--fs-sm); }
+.st-tok-acts { display: flex; flex-wrap: wrap; gap: var(--s-2); }
 
 /* The one unsaved-changes bar: slides up from the bottom whenever any tuning section is edited. */
 .st-bar { position: fixed; left: 0; right: 0; bottom: var(--s-5); z-index: 25; display: flex; justify-content: center; padding: 0 var(--gutter); pointer-events: none; opacity: 1; translate: 0 0; transition: opacity var(--dur-base) var(--ease-out), translate var(--dur-base) var(--ease-out); }

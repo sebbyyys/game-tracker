@@ -3,7 +3,7 @@
 Back to the [README](../README.md).
 
 - **Docs:** interactive reference at **`/api/docs`**, and the spec at `/api/openapi.json` (OpenAPI 3.1). Both are served locally.
-- **Auth:** set `API_TOKEN` in `.env` (generate one with `openssl rand -hex 32`) and send `Authorization: Bearer <token>`. The browser uses its session cookie instead. Every other `/api/*` endpoint, including `/api/counts` and `/api/games/index`, needs the cookie or the token. The one exception that returns your games is the [calendar feed](#calendar-feed), which carries its own key in the address.
+- **Auth:** set `API_TOKEN` in `.env` (generate one with `openssl rand -hex 32`) and send `Authorization: Bearer <token>`. For a dashboard or script that only shows your games, make a [read-only token](#read-only-tokens) in the app instead. The browser uses its session cookie. Every other `/api/*` endpoint, including `/api/counts` and `/api/games/index`, needs the cookie or one of these tokens. The one exception that returns your games is the [calendar feed](#calendar-feed), which carries its own key in the address.
 - **Units:** durations are returned in minutes (`…Min` fields). Requests accept minutes or strings such as `"23h 50m"`. Dates are `YYYY-MM-DD`. "Today" is computed in `TZ`.
 - **Errors:** `{ "error": { "code", "message", "details"? } }`. 400 is a validation error: `message` is a readable sentence and `details` names each bad input. The other codes are 401, 404 and 409.
 - **Undo:** every write returns `{ "result": …, "activityId": … }`. `POST /api/activity/{activityId}/undo` reverses it and answers with a `message` saying what is back ("Undone. The priority of Hades is High again."). The activity log names the value when one field changed ("Changed the priority of Hades from High to Low"); free text such as notes is never quoted.
@@ -34,7 +34,60 @@ Back to the [README](../README.md).
 | Data | `GET /api/backup`, `GET /api/export.zip` (CSV files and a backup), `POST /api/restore`, `POST /api/import/seed`, `POST /api/import/sheet`, `GET /api/backups`, `POST /api/backups/run`, `GET /api/backups/{name}` |
 | Check my data | `GET /api/data/check` (read only), `POST /api/data/check/fine` (`key`, `fine`: hide a finding or show it again) |
 | Search | `GET /api/search/extras` (`q`, `limit`): achievements and named runs whose name contains `q`, names that start with it first. Up to 8 of each, or `limit` up to 200; `achievementsTotal` and `runsTotal` count every match |
+| Read-only tokens | `GET/POST /api/tokens`, `DELETE /api/tokens/{id}` (the browser's sign-in only; see [below](#read-only-tokens)) |
 | Health | `GET /healthz` (no auth) |
+
+### Read-only tokens
+For a dashboard or script that shows your games. Make one under **Settings → Account → API and about → Read-only tokens**, give it a name and copy it then: it starts with `gtr_` and isn't shown again (only a hash of it is stored). Send it like the other token, `Authorization: Bearer gtr_…`. You can have 20.
+
+**It can read** (`GET` and `HEAD` only), including your notes, what you paid and who you played with:
+
+- `/api/counts`, `/api/stats`, `/api/stats/charts`, `/api/stats/insights`
+- `/api/games`, `/api/games/index`, `/api/games/{id}` and its `related`, `run-events`, `price-history` and `art/{kind}`
+- `/api/views/backlog`, `/api/views/playing`, `/api/views/completed`
+- `/api/completions`, `/api/sessions`, `/api/calendar`, `/api/calendar/releases.ics`, `/api/releases/upcoming`
+- `/api/achievements`, `/api/achievements/summary`
+- `/api/lists`, `/api/lists/best`, `/api/lists/{id}` and its `cover`
+- `/api/wishlist`, `/api/tags`, `/api/platforms`, `/api/platforms/icon/{id}`
+- `/api/pick`, `/api/wrapped`, `/api/wrapped/{year}`
+
+**It can't do anything else**, which answers 403: no changes of any kind, and no reading of settings, your profile, tokens, the calendar link, backups, exports, the activity log, imports or notifications, or anything that asks another service (lookups, Steam, news, wishlist search, achievement icons). That holds with `AUTH_MODE=none` too.
+
+A token works until you press **Remove**, also after you change your password. A wrong or removed one answers 401. Tokens are not in backups or exports; restoring a backup or **Start fresh** leaves them as they are.
+
+The app sends no CORS headers, so the requests have to come from a server or a script, not from a web page in your browser.
+
+```bash
+curl -H "Authorization: Bearer $GAMES_TOKEN" https://games.home.lan/api/counts
+# {"backlog":42,"playing":2,"completed":17,"lookupPending":0,"wishlist":5}
+```
+
+For [Homepage](https://gethomepage.dev), a `customapi` widget in `services.yaml`, with the token in the `HOMEPAGE_VAR_GAMES_TOKEN` environment variable of the Homepage container:
+
+```yaml
+- Games:
+    - Game Tracker:
+        href: https://games.home.lan
+        widget:
+          type: customapi
+          url: https://games.home.lan/api/counts
+          refreshInterval: 60000
+          headers:
+            Authorization: Bearer {{HOMEPAGE_VAR_GAMES_TOKEN}}
+          mappings:
+            - field: playing
+              label: Playing
+              format: number
+            - field: backlog
+              label: Backlog
+              format: number
+            - field: completed
+              label: Completed
+              format: number
+            - field: wishlist
+              label: Wishlist
+              format: number
+```
 
 ### Lookup workflow (Hermes)
 1. You add titles in **Lookup** (or `POST /api/lookup` with `{"items":[{"name":"Hollow Knight"}]}`). They start as **Pending**.

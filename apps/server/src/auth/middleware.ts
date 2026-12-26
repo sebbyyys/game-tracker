@@ -4,7 +4,9 @@ import { apiError } from "../http/errors.ts";
 import type { AppEnv } from "../http/context.ts";
 import { runAs } from "./context.ts";
 import { safeEqual } from "./password.ts";
+import { readOnlyMayRead } from "./readonly.ts";
 import { validateSession } from "./sessions.ts";
+import { findReadToken, markReadTokenUsed, READ_TOKEN } from "./tokens.ts";
 import { ensureUsers, primaryUser } from "./users.ts";
 
 export const SESSION_COOKIE = "gt_session";
@@ -20,15 +22,21 @@ const isPublic = (path: string) => PUBLIC_API.has(path) || path === "/api/docs" 
  */
 const FEED_PATH = /^\/api\/calendar\/feed\/[A-Za-z0-9_-]{43}\.ics$/;
 
-export function hasValidToken(c: Context<AppEnv>, apiToken: string | undefined): boolean {
+function bearerOf(c: Context<AppEnv>): string | null {
   const header = c.req.header("authorization");
-  if (!header?.toLowerCase().startsWith("bearer ") || !apiToken) return false;
-  return safeEqual(header.slice(7).trim(), apiToken);
+  return header?.toLowerCase().startsWith("bearer ") ? header.slice(7).trim() : null;
+}
+
+export function hasValidToken(c: Context<AppEnv>, apiToken: string | undefined): boolean {
+  const token = bearerOf(c);
+  return token !== null && !!apiToken && safeEqual(token, apiToken);
 }
 
 /**
  * Guards /api/*:
  *  - GET and HEAD of the calendar feed: open in every mode, as nobody (no account, cookies and tokens ignored).
+ *  - A bearer shaped like a read-only token (that isn't API_TOKEN), in every mode: GET and HEAD of what auth/readonly.ts
+ *    lists, whatever else is sent along. The public paths stay open to it as to anyone.
  *  - AUTH_MODE=none: no sign-in, but writes still need the x-gt-client header or a valid bearer API_TOKEN (CSRF guard).
  *  - otherwise: a valid `Authorization: Bearer <API_TOKEN>` (Hermes) or a session cookie from /api/auth/login.
  *    Cookie-authenticated writes must carry the x-gt-client header.
@@ -36,9 +44,21 @@ export function hasValidToken(c: Context<AppEnv>, apiToken: string | undefined):
 export const requireAuth: MiddlewareHandler<AppEnv> = async (c, next) => {
   const { env, db } = c.get("deps");
   const path = c.req.path.slice(env.BASE_PATH.length) || "/";
-  if ((c.req.method === "GET" || c.req.method === "HEAD") && FEED_PATH.test(path)) {
+  const reading = c.req.method === "GET" || c.req.method === "HEAD";
+  if (reading && FEED_PATH.test(path)) {
     c.set("auth", { via: "none" });
     return next();
+  }
+  // Before every sign-in mode, so that none of them (nor a cookie, nor x-gt-client) can give such a token more.
+  const bearer = bearerOf(c);
+  if (bearer !== null && READ_TOKEN.test(bearer) && !hasValidToken(c, env.API_TOKEN) && !(reading && isPublic(path))) {
+    const found = await findReadToken(db, bearer);
+    if (!found) return c.json(apiError("unauthorized", "That API token isn't valid. It may have been removed in Settings."), 401);
+    if (!reading) return c.json(apiError("forbidden", "This token is read-only."), 403);
+    if (!readOnlyMayRead(path)) return c.json(apiError("forbidden", "This token can't read that."), 403);
+    await markReadTokenUsed(db, found, c.get("deps").now?.() ?? new Date());
+    c.set("auth", { via: "readonly", userId: found.userId });
+    return runAs(null, next);
   }
   if (env.AUTH_MODE === "none") {
     // No sign-in, but a website the user visits must not be able to write: a cross-site form post can't set x-gt-client.
@@ -54,10 +74,8 @@ export const requireAuth: MiddlewareHandler<AppEnv> = async (c, next) => {
     c.set("auth", { via: "none" });
     return next();
   }
-  const header = c.req.header("authorization");
-  if (header?.toLowerCase().startsWith("bearer ")) {
-    const token = header.slice(7).trim();
-    if (env.API_TOKEN && safeEqual(token, env.API_TOKEN)) {
+  if (bearer !== null) {
+    if (hasValidToken(c, env.API_TOKEN)) {
       // The token acts as the first admin (for the profile); its changes are logged as "api", not as a person.
       await ensureUsers(db, env);
       c.set("auth", { via: "token", userId: (await primaryUser(db))?.id });

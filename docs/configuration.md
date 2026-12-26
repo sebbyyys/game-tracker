@@ -12,7 +12,7 @@ Back to the [README](../README.md).
 | `APP_USERNAME` | `admin` | Username of the first account (only used while there are no accounts) |
 | `APP_PASSWORD` / `APP_PASSWORD_HASH` | | Password of the first account, plain or scrypt hash (hash preferred); ignored once the account exists |
 | `SESSION_DAYS` | `30` | How long a sign-in lasts |
-| `API_TOKEN` | | Bearer token for the API; empty means the API needs a browser session |
+| `API_TOKEN` | | Bearer token with full access to the API; empty turns it off. For something that only reads, make a [read-only token](api.md#read-only-tokens) in the app instead |
 | `TRUST_PROXY` | `false` | Trust `X-Forwarded-*` from your reverse proxy |
 | `COOKIE_SECURE` | `auto` | `auto` (when the request is HTTPS), `true` or `false` |
 | `BASE_PATH` | (empty) | Set only when serving under a subpath, e.g. `/games` |

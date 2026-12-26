@@ -7,20 +7,19 @@ import { createHash, randomBytes } from "node:crypto";
 import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
 import { eq, isNotNull } from "drizzle-orm";
 import type { Context, MiddlewareHandler } from "hono";
-import { HTTPException } from "hono/http-exception";
 import { buildReleaseIcs } from "@gt/core";
 import { record } from "../activity.ts";
 import { blockedMinutes, recordFail } from "../auth/limiter.ts";
-import { clientIp, hasValidToken } from "../auth/middleware.ts";
+import { clientIp } from "../auth/middleware.ts";
+import { owner as personOf } from "../auth/owner.ts";
 import { safeEqual } from "../auth/password.ts";
-import { findUserById, type UserRow } from "../auth/users.ts";
+import type { UserRow } from "../auth/users.ts";
 import type { Db } from "../db/client.ts";
 import { users } from "../db/schema.ts";
 import { sourceOf, type AppEnv } from "../http/context.ts";
 import { apiError, safePath } from "../http/errors.ts";
 import { errorResponses, json } from "../http/schemas.ts";
 import { CALENDAR_PAST_DAYS, listCalendarReleases } from "../notify/releases.ts";
-import { NotFoundError } from "../services/errors.ts";
 
 const TAG = "Releases";
 const CALENDAR_NAME = "Game releases";
@@ -105,16 +104,7 @@ export function registerCalendarFeedRoutes(app: OpenAPIHono<AppEnv>) {
   );
 
   /** The account whose link this is. The link belongs to the person, so the API token may not read, make or clear it. */
-  async function owner(c: Context<AppEnv>): Promise<UserRow> {
-    const { db, env } = c.get("deps");
-    const auth = c.get("auth");
-    if (auth.via === "token" || hasValidToken(c, env.API_TOKEN)) {
-      throw new HTTPException(403, { message: "The API token can't see or change the calendar link. Use the app in your browser." });
-    }
-    const u = auth.userId != null ? await findUserById(db, auth.userId) : null;
-    if (!u) throw new NotFoundError("There's no account for this request.");
-    return u;
-  }
+  const owner = (c: Context<AppEnv>) => personOf(c, "The API token can't see or change the calendar link. Use the app in your browser.");
 
   const linkOf = (c: Context<AppEnv>, key: string | null) => ({ key, appUrl: c.get("deps").env.APP_URL ?? null });
 

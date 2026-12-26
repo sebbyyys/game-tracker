@@ -18,6 +18,8 @@ Send the API token from the server's \`.env\` on every request:
 Authorization: Bearer <API_TOKEN>
 \`\`\`
 
+A read-only token (\`gtr_…\`, made in Settings) is sent the same way. It reads games, lists, notes, prices and stats with \`GET\` and \`HEAD\`, and is refused everything else (403), whatever \`AUTH_MODE\` is.
+
 The web UI uses a session cookie (\`gt_session\`, from \`POST /api/auth/login\`) instead; cookie-authenticated writes must also send an \`x-gt-client\` header. With \`AUTH_MODE=none\` there is no sign-in, but writes still need either an \`x-gt-client\` header or the bearer token (this stops other websites from writing to the app). Changes made with the token are logged with source \`api\`.
 
 ## Durations
@@ -46,6 +48,7 @@ Names waiting for HowLongToBeat times live in the lookup list: list \`GET /api/l
 
 const TAGS = [
   { name: "Auth", description: "Sign in and out (web UI). API clients use the bearer token instead." },
+  { name: "Tokens", description: "Read-only tokens for dashboards and scripts. Only a signed-in person can see, make or remove them." },
   { name: "Games" },
   { name: "Stats" },
   { name: "Achievements", description: "Per-game achievements and unlock progress. An achievement with rarity under 5% counts as rare." },
@@ -128,7 +131,7 @@ export function registerDocsRoutes(app: OpenAPIHono<AppEnv>) {
   app.openAPIRegistry.registerComponent("securitySchemes", "bearerAuth", {
     type: "http",
     scheme: "bearer",
-    description: "The API_TOKEN from the server's .env (for scripts and assistants).",
+    description: "The API_TOKEN from the server's .env (full access, for scripts and assistants), or a read-only token made in Settings (gtr_…, GET and HEAD of games, lists and stats only).",
   });
   app.openAPIRegistry.registerComponent("securitySchemes", "cookieAuth", {
     type: "apiKey",
