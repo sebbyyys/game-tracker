@@ -11,7 +11,7 @@ import { GameArt, Icon } from "../ui.tsx";
 
 /**
  * A list's cover in the shape of a game banner: your own picture, the chosen game's art, or the first four games.
- * A picture this server doesn't have (restored from a backup, say) gives way to the next of these.
+ * A picture this server doesn't have (restored from a .json backup, say) gives way to the next of these.
  */
 export function ListCover({ list }: { list: GameList }) {
   const [broken, setBroken] = useState<string | null>(null);

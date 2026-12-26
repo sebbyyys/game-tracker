@@ -161,7 +161,7 @@ On first start the tracker adds a few example games so you can look around. The 
 
 ## 6. Reverse proxy
 
-Forward the subdomain to `http://game-tracker:8080`. Your reverse proxy container must be on the `proxy` network, which it already is. There are no websockets. Imports and restores upload up to 25 MB, so allow that body size.
+Forward the subdomain to `http://game-tracker:8080`. Your reverse proxy container must be on the `proxy` network, which it already is. There are no websockets. Imports upload up to 25 MB and restores up to 300 MB, so allow that body size.
 
 Caddy:
 
@@ -174,7 +174,7 @@ games.example.lan {
 In Nginx Proxy Manager, add a proxy host to `game-tracker` port `8080` (scheme `http`) with SSL on. Under Advanced, add:
 
 ```
-client_max_body_size 25m;
+client_max_body_size 300m;
 ```
 
 Open `https://games.example.lan` and sign in with your password.
@@ -253,7 +253,7 @@ docker image prune -f
 
 ## Restoring
 
-Settings → Backup → **Restore from file** with any `.json` or `.json.gz` backup. It replaces everything, which is why it asks first. Art comes back from `data/art`, or is downloaded again.
+Settings → Backup → **Restore from file** with an *Export everything* `.zip`, or any `.json` or `.json.gz` backup. It replaces everything, which is why it asks first. Only the ZIP brings your own pictures back; art from the web comes back from `data/art`, or is downloaded again.
 
 ## When something's wrong
 
@@ -265,5 +265,5 @@ Settings → Backup → **Restore from file** with any `.json` or `.json.gz` bac
 | `EACCES` on `/data` | `chown -R 1000:1000 /mnt/data/stacks/game-tracker/data` |
 | `network proxy declared as external, but could not be found` | The `proxy` network is missing on this host. Check `docker network ls`; the proxy and Postgres stacks normally create it. |
 | Signed out straight after signing in | You're on plain `http://` with `COOKIE_SECURE=true`. Leave it on `auto`, or use the HTTPS address. |
-| Imports fail with "too large" through the proxy | Raise the proxy's body limit to 25 MB. |
+| Imports fail with "too large" through the proxy | Raise the proxy's body limit to 300 MB. |
 | No art appears | Settings → Art and links shows whether lookups are paused or failing. `ENRICH=off` turns them off. |
