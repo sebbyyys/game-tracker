@@ -317,6 +317,17 @@ describe("the key stays out of everything else", () => {
     expect(all).not.toContain(key);
   });
 
+  it("is not logged when saving a new one fails", async () => {
+    const t = await app();
+    const browser = await signIn(t);
+    await t.db.execute(sql`alter table users add constraint zz_no_key check (calendar_key is null)`);
+    const logged: string[] = [];
+    vi.spyOn(console, "error").mockImplementation((...a: unknown[]) => void logged.push(a.map((x) => (x instanceof Error ? `${x.message} ${x.stack} ${String(x.cause)}` : String(x))).join(" ")));
+    expect((await browser("/api/calendar/link", { method: "POST" })).status).toBe(500);
+    expect(logged.join("\n")).toContain("zz_no_key");
+    expect(logged.join("\n")).not.toMatch(/[A-Za-z0-9_-]{43}/);
+  });
+
   it("stays as it is when a backup is restored, and a restore without one leaves no link", async () => {
     const t = await app();
     await addGame(t, "Zz Owned", "2026-12-20");

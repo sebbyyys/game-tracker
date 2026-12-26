@@ -119,10 +119,15 @@ export function registerCalendarFeedRoutes(app: OpenAPIHono<AppEnv>) {
   const linkOf = (c: Context<AppEnv>, key: string | null) => ({ key, appUrl: c.get("deps").env.APP_URL ?? null });
 
   async function setKey(c: Context<AppEnv>, u: UserRow, key: string | null, summary: string) {
-    await c.get("deps").db.transaction(async (tx) => {
-      await tx.update(users).set({ calendarKey: key }).where(eq(users.id, u.id));
-      await record(tx, { action: "profile.calendar", summary, undo: null, source: sourceOf(c.get("auth")) });
-    });
+    try {
+      await c.get("deps").db.transaction(async (tx) => {
+        await tx.update(users).set({ calendarKey: key }).where(eq(users.id, u.id));
+        await record(tx, { action: "profile.calendar", summary, undo: null, source: sourceOf(c.get("auth")) });
+      });
+    } catch (e) {
+      // A failed query's error repeats its values, the new key among them, and errors are logged: only the reason goes on.
+      throw new Error(`Couldn't save the calendar link: ${((e as Error).cause as Error | undefined)?.message ?? "the database refused it"}`);
+    }
   }
 
   const linkResponses = { 200: json(Link), 401: errorResponses[401], 403: { ...errorResponses[401], description: "The API token can't use this" } };
