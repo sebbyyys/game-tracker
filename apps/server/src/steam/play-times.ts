@@ -118,17 +118,17 @@ function without(spans: Span[], cut: Span[]): Span[] {
 }
 
 /**
- * When `minutes` newly reported by Steam were played: back from the end of the newest session, through what of the
- * sessions lies between `from` and `to` and isn't given out yet. What gets used goes on `kept.taken`.
- * Null when no session reaches into that window.
+ * When `minutes` newly reported by Steam were played: back from the end of the newest session, through the sessions that
+ * ended after `endedAfter` (each in full, up to `to`), less what is given out already. What gets used goes on `kept.taken`.
+ * Null when no session ended that late.
  */
-export function sessionDays(kept: KeptPlay, o: { from: number; to: number; minutes: number; timeZone: string }) {
-  const inWindow = kept.sessions.map((s) => ({ ...s, start: Math.max(s.start, o.from), end: Math.min(s.end, o.to) })).filter((s) => s.end > s.start);
-  if (!inWindow.length) return null;
-  const newestEnd = Math.max(...inWindow.map((s) => s.end));
+export function sessionDays(kept: KeptPlay, o: { endedAfter: number; to: number; minutes: number; timeZone: string }) {
+  const usable = kept.sessions.filter((s) => s.end > o.endedAfter && s.start < o.to).map((s) => ({ ...s, end: Math.min(s.end, o.to) }));
+  if (!usable.length) return null;
+  const newestEnd = Math.max(...usable.map((s) => s.end));
   let days: DayMinutes[] = [];
   let left = o.minutes;
-  for (const s of without(inWindow, kept.given)) {
+  for (const s of without(usable, kept.given)) {
     const take = Math.min(left, Math.round((s.end - s.start) / MIN_MS));
     if (take <= 0) continue;
     days = mergeDays(days, splitPlayByDay(new Date(s.end), take, o.timeZone, true));

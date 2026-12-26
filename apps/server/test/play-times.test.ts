@@ -65,10 +65,17 @@ describe("playParts with sessions", () => {
     expect(gain({ delta: 30, kept: kept(k.sessions, k.taken) })).toEqual([{ date: "2026-12-10", minutes: 30, hours: { "19": 15 } }]);
   });
 
-  it("looks no further back than 45 minutes before the last read", () => {
+  it("takes all of a session that ended up to 45 minutes before the last read, however early it started", () => {
     const k = kept([span("2026-12-10T17:00:00", "2026-12-10T19:00:00")]);
-    // 18:15 to 19:00 is in reach; the rest has no time of day.
-    expect(gain({ delta: 120, kept: k, previousRead: "2026-12-10T19:00:00", now: "2026-12-10T19:05:00" })).toEqual([{ date: "2026-12-10", minutes: 120, hours: { "18": 45 } }]);
+    const parts = gain({ delta: 120, kept: k, previousRead: "2026-12-10T19:44:00", now: "2026-12-10T21:00:00" });
+    expect(parts).toEqual([{ date: "2026-12-10", minutes: 120, hours: { "17": 60, "18": 60 } }]);
+  });
+
+  it("doesn't use a session that ended more than 45 minutes before the last read", () => {
+    const k = kept([span("2026-12-10T17:00:00", "2026-12-10T19:00:00")]);
+    const o = { delta: 120, previousRead: "2026-12-10T19:46:00", now: "2026-12-10T21:00:00", lastPlayedAt: "2026-12-10T20:00:00" };
+    expect(gain({ ...o, kept: k })).toEqual(gain(o));
+    expect(k.taken).toEqual([]);
   });
 
   it("leaves what another device played without hours", () => {
@@ -144,6 +151,27 @@ async function setup(extra: { status?: "playing" | "backlog" } = {}) {
 }
 
 describe("a sync with sessions from the gaming PC", () => {
+  it("gives a long session all its hours when Steam counts it only once the game is closed", async () => {
+    const t = await setup();
+    // Played from 10:00 to 13:00. The reads during it show nothing new.
+    for (const time of ["10:30", "11:30", "12:30"]) await t.read(`2026-12-10T${time}:00`, 500);
+    t.clock.now = new Date("2026-12-10T13:00:00Z");
+    await t.report([sent("2026-12-10T10:00:00", "2026-12-10T13:00:00")]);
+    await t.read("2026-12-10T13:00:30", 680, "2026-12-10T13:00:00");
+    expect(await t.days()).toEqual([{ date: "2026-12-10", minutes: 180, hours: { "10": 60, "11": 60, "12": 60 } }]);
+  });
+
+  it("puts what is left on the end of a session Steam counted while it ran", async () => {
+    const t = await setup();
+    await t.read("2026-12-10T11:00:00", 550);
+    await t.read("2026-12-10T12:00:00", 610);
+    t.clock.now = new Date("2026-12-10T13:00:00Z");
+    await t.report([sent("2026-12-10T10:00:00", "2026-12-10T13:00:00")]);
+    await t.read("2026-12-10T13:00:30", 680, "2026-12-10T13:00:00");
+    // 180 in all, as Steam has it. The last 70 are 11:50 to 13:00; what was counted before the log came has no hours.
+    expect(await t.days()).toEqual([{ date: "2026-12-10", minutes: 180, hours: { "11": 10, "12": 60 } }]);
+  });
+
   it("puts two syncs around one long session on their own minutes, hours never twice", async () => {
     const t = await setup();
     // Read while the game still runs (played since 10:00): no session yet, so as before.

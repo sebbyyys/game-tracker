@@ -48,7 +48,10 @@ export const MIN_DELTA_MIN = 10;
 /** The time of day of a gain is only known after a short gap: after a longer one it may be from several sittings. */
 const TIMED_GAP_MS = 3 * 3600_000;
 const TIMED_MAX_MIN = 16 * 60;
-/** Steam's total can run behind the play, so this much before the last read may still be waiting for its minutes. */
+/**
+ * Steam may count a session only once the game closes, or later, while every read in between moves "the last read" on.
+ * So a session that ended after this long before the last read may still be waiting for its minutes, all of it.
+ */
 const SESSION_SLACK_MS = 45 * 60_000;
 /** A rest this small beside the sessions is rounding, not other play. */
 const ROUNDING_MIN = 5;
@@ -60,7 +63,7 @@ export const playEnd = (lastPlayedAt: Date | null | undefined, previousSync: Dat
 /** The days (and hours, when they are known) the minutes gained since the last read were played on. */
 export function playParts(o: { lastPlayedAt?: Date | null; previousRead: Date | null; now: Date; delta: number; fullGain: number; timeZone: string; kept?: KeptPlay }): DayMinutes[] {
   const end = playEnd(o.lastPlayedAt, o.previousRead, o.now);
-  const logged = o.kept && o.previousRead && sessionDays(o.kept, { from: o.previousRead.getTime() - SESSION_SLACK_MS, to: o.now.getTime(), minutes: o.delta, timeZone: o.timeZone });
+  const logged = o.kept && o.previousRead && sessionDays(o.kept, { endedAfter: o.previousRead.getTime() - SESSION_SLACK_MS, to: o.now.getTime(), minutes: o.delta, timeZone: o.timeZone });
   if (logged) {
     const rest = o.delta - logged.minutes;
     // What the sessions don't cover (another device, no log) goes as it would without them, its time of day unknown.
