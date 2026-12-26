@@ -1,4 +1,4 @@
-"""Tests for apps/web/public/gt-launchers.py: made-up Heroic, Lutris and Prism Launcher files and a fake local server.
+"""Tests for apps/web/public/gt-launchers.py: made-up Heroic, Lutris, Prism Launcher and Steam files and a fake local server.
 
 Run with: python3 -m unittest discover -s apps/server/test -p "gt_launchers_test.py"
 """
@@ -6,18 +6,24 @@ Run with: python3 -m unittest discover -s apps/server/test -p "gt_launchers_test
 from __future__ import annotations
 
 import ast
+import contextlib
 import csv
 import datetime as dt
+import fcntl
+import io
 import json
 import os
 import shutil
+import signal
 import sqlite3
 import stat
 import subprocess
 import sys
 import tempfile
 import threading
+import types
 import unittest
+from unittest import mock
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -32,6 +38,7 @@ class Fake:
         self.requests: list = []
         self.script: list = []
         self.old = False  # a Game Tracker from before totals took over from start and stop
+        self.steam = (200, {"state": "ok", "kept": 0, "filled": 0, "activityId": None})  # for Steam's play times
         fake = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -44,6 +51,8 @@ class Fake:
                 fake.requests.append({"method": self.command, "path": self.path, "headers": {k.lower(): v for k, v in self.headers.items()}, "body": body})
                 usual = {"sources": [], **({} if fake.old else {"totalsOverEvents": True})} if self.command == "GET" else {"linked": False, "addedMin": 0, "outcome": "kept", "activityId": None}
                 status, headers, reply = fake.script.pop(0) if fake.script else (200, {}, usual)
+                if self.path == "/api/steam/play-times":
+                    status, reply = fake.steam
                 data = reply.encode() if isinstance(reply, str) else json.dumps(reply).encode()
                 self.send_response(status)
                 for k, v in headers.items():
@@ -660,6 +669,427 @@ class PrismFiles(PrismBase):
     def test_an_older_copy_for_the_timer_is_pointed_out(self):
         self.write(self.home / ".local/share/game-tracker/gt-launchers.py", "# older\n")
         self.assertIn("install-timer", self.run_script("sync", "--dry-run").stdout)
+
+
+# Steam's log and live mode. Times in the log are local, so these run in UTC unless they say otherwise.
+
+
+def stamp(when: dt.datetime) -> str:
+    return when.strftime("%Y-%m-%d %H:%M:%S")
+
+
+def zulu(when: dt.datetime) -> str:
+    return when.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def added(app: int, at: dt.datetime, pid=100) -> str:
+    return f'[{stamp(at)}] AppID {app} adding PID {pid} as a tracked process "/made/up/launcher --private-word game"'
+
+
+def gone(app: int, at: dt.datetime, pid=100) -> str:
+    return f"[{stamp(at)}] AppID {app} no longer tracking PID {pid}, exit code 0"
+
+
+def removed(app: int, at: dt.datetime) -> str:
+    return f"[{stamp(at)}] Remove {app} from running list"
+
+
+def played(app: int, start: dt.datetime, end: dt.datetime) -> list:
+    """A whole session, as two processes."""
+    return [added(app, start), added(app, start, 101), gone(app, end, 101), gone(app, end), removed(app, end)]
+
+
+class SteamBase(Base):
+    def setUp(self):
+        super().setUp()
+        self.env["TZ"] = "UTC"
+        self.steam = self.home / ".local/share/Steam"
+        self.now = dt.datetime.now(dt.timezone.utc).replace(tzinfo=None, microsecond=0)
+
+    def log(self, lines: list, folder=None, name="gameprocess_log.txt") -> Path:
+        path = (folder or self.steam) / "logs" / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"".join((line if isinstance(line, bytes) else line.encode()) + b"\n" for line in lines))
+        return path
+
+    def session(self, app: int, minutes=60, **ago_) -> list:
+        start = self.now - dt.timedelta(**ago_)
+        return played(app, start, start + dt.timedelta(minutes=minutes))
+
+    def calls(self) -> list:
+        return [r["body"] for r in self.fake.requests if r["path"] == "/api/steam/play-times"]
+
+    def sent(self) -> list:
+        return [(s["appId"], s["start"], s["end"]) for body in self.calls() for s in body["sessions"]]
+
+
+class SteamReading(SteamBase):
+    def filled(self) -> list:
+        done = self.run_script("fill-hours")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertNotIn("private-word", done.stdout + done.stderr)
+        self.assertNotIn("private-word", json.dumps(self.fake.requests))
+        return self.sent()
+
+    def test_only_whole_sessions_are_taken(self):
+        t = self.now - dt.timedelta(days=30)
+        at = lambda **d: t + dt.timedelta(**d)
+        lines = [
+            "",
+            "a line without a time",
+            f"[{stamp(t)}] Client version: 1",
+            *played(900001, at(hours=1), at(hours=2, minutes=30)),
+            f"[{stamp(at(hours=3))}] SSGL: something else",
+            # Steam started again before this one closed: when it ended is unknown
+            added(900002, at(hours=3)),
+            f"[{stamp(at(hours=4))}] Client version: 1",
+            removed(900002, at(hours=4, minutes=30)),
+            # opened again without ever leaving the list: only the second time counts
+            added(900003, at(hours=5), 10),
+            gone(900003, at(hours=5, minutes=10), 10),
+            added(900003, at(hours=7), 20),
+            gone(900003, at(hours=7, minutes=20), 20),
+            removed(900003, at(hours=7, minutes=20)),
+            *played(900004, at(hours=8), at(hours=8, seconds=30)),  # under a minute
+            *played(900005, at(hours=9), at(hours=26)),  # over 16 hours
+            *played(900006, at(hours=31), at(hours=30)),  # ends before it began
+            *played(900007, self.now + dt.timedelta(hours=1), self.now + dt.timedelta(hours=2)),  # in the future
+            b"\xff\xfe not text \x00",
+            f"[2026-13-45 99:99:99] Remove 900001 from running list",
+            removed(900099, at(hours=40)),  # never seen starting
+            # several processes, one after another: one session
+            added(900008, at(hours=41), 30),
+            added(900008, at(hours=41), 31),
+            gone(900008, at(hours=41, minutes=5), 30),
+            gone(900008, at(hours=42), 31),
+            removed(900008, at(hours=42)),
+            added(900009, at(hours=43)),
+        ]
+        path = self.log(lines)
+        with open(path, "ab") as f:
+            f.write(removed(900009, at(hours=44)).encode()[:-4])  # half a last line
+        self.assertEqual(
+            self.filled(),
+            [
+                (900001, zulu(at(hours=1)), zulu(at(hours=2, minutes=30))),
+                (900003, zulu(at(hours=7)), zulu(at(hours=7, minutes=20))),
+                (900008, zulu(at(hours=41)), zulu(at(hours=42))),
+            ],
+        )
+        self.assertTrue(self.calls()[0]["fill"])
+
+    def test_the_older_log_and_each_folder_once(self):
+        t = self.now - dt.timedelta(days=20)
+        later = t + dt.timedelta(hours=5)
+        self.log([*played(900001, t, t + dt.timedelta(hours=1)), added(900002, t + dt.timedelta(hours=2))], name="gameprocess_log.previous.txt")
+        self.log([removed(900002, t + dt.timedelta(hours=3))])
+        (self.home / ".steam").mkdir()
+        (self.home / ".steam/steam").symlink_to(self.steam)
+        self.log(played(900003, later, later + dt.timedelta(hours=1)), folder=self.home / ".var/app/com.valvesoftware.Steam/.local/share/Steam")
+        self.assertEqual([app for app, _, _ in self.filled()], [900001, 900002, 900003])
+        self.assertEqual(len(self.calls()), 1)
+
+    def test_clocks_going_back_and_forward(self):
+        self.env["TZ"] = "CET-1CEST,M3.5.0/2,M10.5.0/3"
+        self.log(
+            [
+                # 02:00 to 03:00 comes twice: started the first time round, closed the second
+                added(900001, dt.datetime(2025, 10, 26, 2, 30)),
+                removed(900001, dt.datetime(2025, 10, 26, 2, 10)),
+                # 02:00 to 03:00 doesn't happen
+                added(900002, dt.datetime(2026, 3, 29, 1, 30)),
+                removed(900002, dt.datetime(2026, 3, 29, 3, 30)),
+            ]
+        )
+        self.assertEqual(
+            self.filled(),
+            [(900001, "2025-10-26T00:30:00Z", "2025-10-26T01:10:00Z"), (900002, "2026-03-29T00:30:00Z", "2026-03-29T01:30:00Z")],
+        )
+
+
+class SteamSending(SteamBase):
+    def test_sync_sends_the_last_week_once(self):
+        lines = [*self.session(900001, days=10), *self.session(900002, days=3), *self.session(900003, hours=2)]
+        self.log(lines)
+        dry = self.run_script("sync", "--dry-run")
+        self.assertIn("Would send 2 Steam play times", dry.stdout)
+        self.assertEqual(self.fake.requests, [])
+
+        done = self.run_script("sync")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("Steam: sent 2 play times.", done.stdout)
+        self.assertEqual([app for app, _, _ in self.sent()], [900002, 900003])
+        self.assertNotIn("fill", self.calls()[0])
+
+        again = self.run_script("sync")
+        self.assertEqual(len(self.calls()), 1)
+        self.assertIn("Nothing new to send.", again.stdout)
+
+        self.log(lines + played(900004, self.now - dt.timedelta(minutes=30), self.now - dt.timedelta(minutes=10)))
+        self.run_script("sync")
+        self.assertEqual([s["appId"] for s in self.calls()[1]["sessions"]], [900004])
+        self.assertEqual(len(self.state()["steam"]["sent"]), 3)
+
+    def test_state_files_from_before_and_old_notes(self):
+        self.lutris_games([{"name": "Made Up", "slug": "m", "playtime": 1}])
+        self.run_script("sync")
+        state = self.state()
+        state.pop("steam", None)  # as an older copy of the script left it
+        self.write(self.home / ".local/state/game-tracker/launchers-state.json", state)
+        self.log(self.session(900001, hours=3))
+        self.assertIn("Steam: sent 1 play time.", self.run_script("sync").stdout)
+        state = self.state()
+        state["steam"]["sent"].append(f"900002 {ago(days=20)} {ago(days=19)}")
+        self.write(self.home / ".local/state/game-tracker/launchers-state.json", state)
+        self.run_script("sync")
+        self.assertEqual(len(self.state()["steam"]["sent"]), 1)
+
+    def test_a_server_that_wont_take_them_is_said_once(self):
+        for answer, words in (
+            ((404, "Not found"), "older than this script"),
+            ((200, {"state": "off"}), "switched off"),
+            ((200, {"state": "not-configured"}), "isn't set up"),
+        ):
+            with self.subTest(words):
+                shutil.rmtree(self.home / ".local/state", ignore_errors=True)
+                self.fake.requests.clear()
+                self.fake.steam = answer
+                self.log(self.session(900001, hours=3))
+                self.lutris_games([{"name": "Made Up", "slug": "m", "playtime": 1}])
+                first = self.run_script("sync")
+                self.assertEqual(first.returncode, 0, first.stderr)
+                self.assertIn(words, first.stderr)
+                self.assertIn("/api/time/report", [r["path"] for r in self.fake.requests])
+                second = self.run_script("sync")
+                self.assertEqual(second.returncode, 0, second.stderr)
+                self.assertNotIn(words, second.stderr)
+                self.fake.steam = (200, {"state": "ok"})
+                self.assertIn("Steam: sent 1 play time.", self.run_script("sync").stdout)
+
+    def test_times_turned_down_dont_hold_up_the_launchers(self):
+        self.fake.steam = (400, {"error": {"message": "A session can't end in the future."}})
+        self.log(self.session(900001, hours=3))
+        self.lutris_games([{"name": "Made Up", "slug": "m", "playtime": 1}])
+        done = self.run_script("sync")
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("A session can't end in the future.", done.stderr)
+        self.assertIn("Lutris: Made Up", done.stdout)
+        self.assertNotIn("A session", self.run_script("sync").stderr)
+
+    @unittest.skipIf(os.geteuid() == 0, "root reads everything")
+    def test_a_log_that_cant_be_read(self):
+        path = self.log(self.session(900001, hours=3))
+        path.chmod(0)
+        self.addCleanup(path.chmod, 0o600)
+        self.lutris_games([{"name": "Made Up", "slug": "m", "playtime": 1}])
+        done = self.run_script("sync")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(len([line for line in done.stderr.splitlines() if "Can't read Steam's log" in line]), 1)
+        self.assertIn("Lutris: Made Up", done.stdout)
+
+    def test_fill_hours(self):
+        t = self.now - dt.timedelta(days=60)
+        self.log([line for i in range(1001) for line in played(900001, t + dt.timedelta(minutes=5 * i), t + dt.timedelta(minutes=5 * i + 2))])
+        dry = self.run_script("fill-hours", "--dry-run")
+        self.assertIn("Would send 1001 Steam play times", dry.stdout)
+        self.assertEqual(self.fake.requests, [])
+        self.fake.steam = (200, {"state": "ok", "kept": 0, "filled": 2, "activityId": 1})
+        done = self.run_script("fill-hours")
+        self.assertIn("Filled in the time of day for 4 days.", done.stdout)
+        self.assertEqual([(len(b["sessions"]), b["fill"]) for b in self.calls()], [(1000, True), (1, True)])
+        self.fake.steam = (200, {"state": "off"})
+        off = self.run_script("fill-hours")
+        self.assertEqual(off.returncode, 1)
+        self.assertIn("switched off", off.stderr)
+
+
+def load_script():
+    """The script as a module, without leaving compiled files beside it."""
+    module = types.ModuleType("gt_launchers")
+    module.__file__ = str(SCRIPT)
+    exec(compile(SCRIPT.read_text(encoding="utf-8"), str(SCRIPT), "exec"), module.__dict__)
+    return module
+
+
+class Enough(BaseException):
+    """Ends the watch loop in a test."""
+
+
+class Watching(SteamBase):
+    def setUp(self):
+        super().setUp()
+        patch = mock.patch.dict(os.environ, {"HOME": str(self.home), "PATH": self.env["PATH"], "GT_URL": self.fake.url, "GT_TOKEN": TOKEN}, clear=True)
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.script = load_script()
+
+    def drive(self, until: int, events=None, run=None) -> list:
+        """Runs watch() on a made-up clock. `events` happen at their second. Returns when the sync ran."""
+        now, runs, events = [0], [], dict(events or {})
+
+        def sleep(seconds):
+            now[0] += seconds
+            for at in sorted(k for k in events if k <= now[0]):
+                events.pop(at)()
+            if now[0] >= until:
+                raise Enough
+
+        def pass_():
+            runs.append(now[0])
+            return run(len(runs)) if run else 0
+
+        errors = io.StringIO()
+        with contextlib.redirect_stderr(errors), self.assertRaises(Enough):
+            self.script.watch(pass_, clock=lambda: now[0], sleep=sleep)
+        self.said = errors.getvalue()
+        return runs
+
+    def test_a_changed_file_syncs_once_it_settles(self):
+        self.log(self.session(900001, hours=3))
+        more = lambda: self.log(self.session(900001, hours=3) + self.session(900002, hours=1))
+        self.assertEqual(self.drive(800, {100: more}), [0, 108, 603])
+        self.assertEqual(self.drive(700), [0, 600])
+
+    def test_waits_while_the_file_is_still_being_written(self):
+        path = self.log(["one"])
+
+        def write():
+            with open(path, "a") as f:
+                f.write("more\n")
+
+        self.assertEqual(self.drive(400, {100: write, 108: write, 111: write}), [0, 114])
+
+    def test_another_sync_running_is_tried_again(self):
+        self.assertEqual(self.drive(100, run=lambda n: self.script.BUSY if n == 1 else 0), [0, 18])
+
+    def test_errors_and_stop_never_end_it(self):
+        self.log([])
+
+        def fails(n):
+            raise [self.script.Stop("Can't reach it"), self.script.Stop("Can't reach it"), KeyError("odd")][min(n, 3) - 1]
+
+        write = lambda: self.log(["changed"])
+        self.assertEqual(self.drive(700, {100: write}, run=fails), [0, 108, 603])
+        self.assertEqual(self.said.count("Can't reach it"), 1)
+        self.assertIn("odd", self.said)
+
+        def refused(n):
+            raise self.script.Stop("The server didn't accept the token.", 2)
+
+        self.log([])
+        # A changed file doesn't help with that: only the pass every 10 minutes tries again.
+        self.assertEqual(self.drive(1300, {100: write}, run=refused), [0, 600, 1200])
+        self.assertEqual(self.said.count("didn't accept the token"), 1)
+
+    def test_the_files_it_watches(self):
+        self.log([])
+        self.lutris_games([{"name": "Made Up", "slug": "m", "playtime": 1}])
+        self.heroic_times({})
+        self.write(self.home / ".local/share/PrismLauncher/instances/a/instance.cfg", "[General]\nInstanceType=OneSix\n")
+        files = self.script.watched_files()
+        for path in (
+            self.steam / "logs/gameprocess_log.txt",
+            self.heroic / "store/timestamp.json",
+            self.heroic / "sideload_apps/library.json",
+            self.lutris,
+            self.lutris.with_name("pga.db-wal"),
+            self.home / ".local/share/PrismLauncher/instances",
+            self.home / ".local/share/PrismLauncher/instances/a/instance.cfg",
+        ):
+            self.assertIn(path.resolve(), [f.resolve() for f in files])
+
+    def test_the_log_is_read_on_from_where_it_was_left(self):
+        logs, problems = {}, []
+        apps = lambda: [s[0] for s in self.script.read_steam_log(problems, logs)]
+        t = self.now - dt.timedelta(days=2)
+        at = lambda minutes: t + dt.timedelta(minutes=minutes)
+        path = self.log(played(900001, at(0), at(10)))
+        self.assertEqual(apps(), [900001])
+        with mock.patch.object(self.script.SteamLog, "take", side_effect=AssertionError("read again")):
+            self.assertEqual(apps(), [900001])
+        with open(path, "a") as f:
+            f.write(added(900002, at(20)) + "\n" + removed(900002, at(30))[:-6])
+        self.assertEqual(apps(), [900001])
+        with open(path, "a") as f:
+            f.write(removed(900002, at(30))[-6:] + "\n" + added(900003, at(40)) + "\n")
+        self.assertEqual(apps(), [900001, 900002])
+        # Steam moves the log aside and starts a new one: the end of the old one is read first
+        with open(path, "a") as f:
+            f.write("\n".join([removed(900003, at(50)), added(900004, at(60))]) + "\n")
+        os.replace(path, path.with_name("gameprocess_log.previous.txt"))
+        self.log([removed(900004, at(70)), "x" * 2000])
+        self.assertEqual(apps(), [900001, 900002, 900003, 900004])
+        # cut short: read from the start again
+        path.write_text("\n".join(played(900005, at(80), at(90))) + "\n")
+        self.assertEqual(apps(), [900001, 900002, 900003, 900004, 900005])
+        self.assertEqual(problems, [])
+
+    def test_never_two_syncs_at_once(self):
+        lock = self.home / ".local/state/game-tracker/launchers-state.lock"
+        lock.parent.mkdir(parents=True)
+        with open(lock, "w") as held:
+            fcntl.flock(held, fcntl.LOCK_EX)
+            self.assertEqual(self.script.cmd_sync(False, {}, set()), self.script.BUSY)
+        self.assertEqual(self.fake.requests, [])
+
+    def test_stopping_it_ends_cleanly(self):
+        before = signal.getsignal(signal.SIGTERM)
+        self.addCleanup(signal.signal, signal.SIGTERM, before)
+        codes = []
+
+        def stop(run):
+            with self.assertRaises(SystemExit) as ended:
+                signal.getsignal(signal.SIGTERM)(signal.SIGTERM, None)
+            codes.append(ended.exception.code)
+
+        with mock.patch.object(self.script, "watch", stop), contextlib.redirect_stdout(io.StringIO()):
+            self.script.cmd_watch()
+        self.assertEqual(codes, [0])
+
+
+class LiveService(Base):
+    def test_live_mode_takes_over_from_the_timer_and_back(self):
+        bin_dir = self.home / "bin"
+        bin_dir.mkdir()
+        log = self.home / "systemctl.log"
+        stub = bin_dir / "systemctl"
+        stub.write_text(f'#!/bin/sh\necho "$@" >> "{log}"\n')
+        stub.chmod(0o755)
+        env = {**self.env, "PATH": f"{bin_dir}:{self.env['PATH']}"}
+        self.assertEqual(self.run_script("install-live", env=env).returncode, 2)  # no saved settings yet
+        self.write(self.home / ".config/game-tracker/launchers.json", {"url": self.fake.url, "token": TOKEN})
+        units = self.home / ".config/systemd/user"
+        names = lambda: sorted(p.name for p in units.iterdir())
+        copy = self.home / ".local/share/game-tracker/gt-launchers.py"
+        self.assertEqual(self.run_script("install-timer", env=env).returncode, 0)
+
+        done = self.run_script("install-live", env=env)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(names(), ["game-tracker-launchers-live.service"])
+        service = (units / "game-tracker-launchers-live.service").read_text()
+        for line in (f'"{copy}" watch\n', "Restart=on-failure\n", "RestartSec=30\n", "Nice=10\n", "WantedBy=default.target\n"):
+            self.assertIn(line, service)
+        self.assertNotIn(TOKEN, service)
+        self.assertIn("remove-live", done.stdout)
+        calls = log.read_text()
+        self.assertIn("--user disable --now game-tracker-launchers.timer", calls)
+        self.assertIn("--user enable game-tracker-launchers-live.service", calls)
+        self.assertIn("--user restart game-tracker-launchers-live.service", calls)
+
+        copy.write_text("# older\n")
+        dry = self.run_script("sync", "--dry-run", env=env).stdout
+        self.assertIn("Live mode runs a different copy", dry)
+        self.assertIn("install-live", dry)
+
+        self.assertEqual(self.run_script("install-timer", env=env).returncode, 0)
+        self.assertEqual(names(), ["game-tracker-launchers.service", "game-tracker-launchers.timer"])
+        self.assertIn("--user disable --now game-tracker-launchers-live.service", log.read_text())
+
+        self.run_script("install-live", env=env)
+        self.assertEqual(self.run_script("remove-live", env=env).returncode, 0)
+        self.assertEqual(names(), [])
+        self.assertFalse(copy.exists())
+        self.assertIn("no timer or live mode", self.run_script("remove-timer", env=env).stdout)
 
 
 if __name__ == "__main__":

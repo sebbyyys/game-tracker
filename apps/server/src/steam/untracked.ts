@@ -20,6 +20,7 @@ import { ConflictError } from "../services/errors.ts";
 import { insertGame } from "../services/games.ts";
 import { startFromSteam } from "../services/lifecycle.ts";
 import { getSettings } from "../services/settings.ts";
+import { readPlayBook } from "./play-times.ts";
 import { MIN_DELTA_MIN, playParts } from "./playtime-sync.ts";
 import { DISMISS_DAYS } from "./suggestions.ts";
 
@@ -66,6 +67,9 @@ const writeState = (db: Tx, value: State) => db.insert(meta).values({ key: UNTRA
 
 export const forgetUntracked = async (db: Db | Tx) => void (await db.delete(meta).where(eq(meta.key, UNTRACKED_KEY)));
 
+/** Steam's total as last counted for each game that isn't tracked. */
+export const untrackedTotals = async (db: Db): Promise<Record<string, number>> => (await readState(db))?.totals ?? {};
+
 /** Which apps the tracker already has (deleted games too) or you never want, and which names a game without a Steam app goes by. */
 async function trackedApps(db: Db | Tx) {
   const rows = await db.select({ appId: games.steamAppId, title: games.title, titleKey: games.titleKey }).from(games);
@@ -106,6 +110,7 @@ export async function noteUntracked(db: Db, owned: OwnedGame[], o: { now: Date; 
       quiet: Object.fromEntries(Object.entries(prev?.quiet ?? {}).filter(([, until]) => Date.parse(until) > now)),
     };
     const previousRead = prev ? new Date(prev.readAt) : null;
+    const play = await readPlayBook(tx);
     for (const g of owned) {
       const id = String(g.appId);
       const had = next.waiting[id];
@@ -137,7 +142,9 @@ export async function noteUntracked(db: Db, owned: OwnedGame[], o: { now: Date; 
       if (next.quiet[id]) continue;
       if (g.lastPlayedAt && previousRead && g.lastPlayedAt.getTime() < previousRead.getTime() - STALE_MS) continue;
       if (!waiting && tracked.title(g.name)) continue;
-      const parts = playParts({ lastPlayedAt: g.lastPlayedAt, previousRead, now: o.now, delta: gain, fullGain: gain, timeZone: o.timeZone });
+      const kept = play.of(g.appId);
+      const parts = playParts({ lastPlayedAt: g.lastPlayedAt, previousRead, now: o.now, delta: gain, fullGain: gain, timeZone: o.timeZone, kept });
+      play.give(kept);
       next.waiting[id] = {
         name: g.name,
         minutes: (waiting?.minutes ?? 0) + gain,
@@ -147,6 +154,7 @@ export async function noteUntracked(db: Db, owned: OwnedGame[], o: { now: Date; 
         lastPlayedAt: g.lastPlayedAt?.toISOString() ?? null,
       };
     }
+    await play.save(o.now);
     await writeState(tx, next);
   });
 }

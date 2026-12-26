@@ -1,16 +1,18 @@
 /**
  * Keeps the tracker current from Steam: play time (hourly, first run ~3 minutes after start) and the wishlist (when 3 hours have passed since its last run).
  * Play time can also be synced for one game. Both ways read Steam and write inside one queue, so they never overlap.
+ * After a gaming PC reports that games closed, a sync follows soon (soon.ts).
  * Needs STEAM_API_KEY, STEAM_ID and ENRICH on; main.ts only creates it then. Keys never appear in status or errors.
  */
-import { eq, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
 import { completions, games } from "../db/schema.ts";
 import type { FetchLike } from "../enrich/sources.ts";
 import { SteamApi, SteamError, SteamUnavailableError, type OwnedGame } from "../import/steam.ts";
 import { getSettings } from "../services/settings.ts";
 import { syncPlaytime } from "./playtime-sync.ts";
-import { noteUntracked } from "./untracked.ts";
+import { SoonReads, type Asked } from "./soon.ts";
+import { noteUntracked, untrackedTotals } from "./untracked.ts";
 import { syncWishlist, WishlistClient } from "./wishlist-sync.ts";
 
 export const SYNC_INTERVAL_MS = 3600_000;
@@ -51,6 +53,9 @@ export class SteamSync {
   private queue: Promise<unknown> = Promise.resolve();
   private state: SteamSyncStatus = { configured: true, playtime: { lastRunAt: null, lastError: null }, wishlist: { lastRunAt: null, lastError: null, added: 0 } };
   private timers: { first?: NodeJS.Timeout; every?: NodeJS.Timeout } = {};
+  private soonReads = new SoonReads((apps) => this.gainFor(apps));
+  /** Each app's total in the last full sync's read; soon() looks here for something new. */
+  private seen: Map<number, number> | null = null;
 
   private db: Db;
   private cfg: SteamSyncConfig;
@@ -147,6 +152,7 @@ export class SteamSync {
       const at = this.now();
       try {
         const owned = await this.readOwned();
+        this.seen = new Map(owned.map((o) => [o.appId, o.playtimeMin]));
         const { addedMin } = await syncPlaytime(this.db, owned, { timeZone: this.cfg.timeZone, now: at, source, completionsBefore });
         await this.noteOthers(owned, at);
         this.state.playtime = { lastRunAt: at.toISOString(), lastError: null, addedMin };
@@ -182,6 +188,29 @@ export class SteamSync {
     return structuredClone(this.state);
   }
 
+  /** Games on these Steam apps just closed: sync in a moment, and again a few times if Steam isn't up to date yet. */
+  soon(appIds: number[]) {
+    this.soonReads.ask(appIds);
+  }
+
+  /** One sync for soon(): whether Steam's total for any of these apps is over what was counted before. */
+  private async gainFor(apps: Asked): Promise<boolean> {
+    const unknown = [...apps].flatMap(([id, total]) => (total === undefined ? [id] : []));
+    if (unknown.length) {
+      const untracked = await untrackedTotals(this.db);
+      const rows = await this.db
+        .select({ appId: games.steamAppId, total: games.steamPlaytimeMin })
+        .from(games)
+        .where(and(inArray(games.steamAppId, unknown), isNull(games.deletedAt)));
+      for (const id of unknown) apps.set(id, rows.find((r) => r.appId === id)?.total ?? untracked[String(id)] ?? 0);
+    }
+    // Stays empty when a sync already running had read Steam before we asked.
+    this.seen = null;
+    await this.run("system", { throttleWishlist: true });
+    const seen = this.seen as Map<number, number> | null;
+    return !!seen && [...apps].some(([id, total]) => (seen.get(id) ?? 0) > (total ?? 0));
+  }
+
   /** Never throws out of a timer. */
   start() {
     const tick = () => void this.run("system", { throttleWishlist: true }).catch((e) => this.opts.log?.(`Steam sync failed: ${this.safe(e)}`));
@@ -196,6 +225,7 @@ export class SteamSync {
   stop() {
     clearTimeout(this.timers.first);
     clearInterval(this.timers.every);
+    this.soonReads.stop();
   }
 }
 

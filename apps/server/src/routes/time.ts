@@ -20,7 +20,7 @@ export function limited(now = Date.now()): boolean {
 }
 export const resetTimeLimiter = () => void (hits.length = 0);
 /** Seconds until the next report is let through (for Retry-After). */
-const retryAfter = (now = Date.now()) => Math.max(1, Math.ceil((60_000 - (now - (hits[0] ?? now))) / 1000));
+export const retryAfter = (now = Date.now()) => Math.max(1, Math.ceil((60_000 - (now - (hits[0] ?? now))) / 1000));
 
 const ReportBody = z
   .object({
