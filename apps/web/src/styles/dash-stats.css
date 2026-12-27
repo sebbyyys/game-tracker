@@ -1,0 +1,13 @@
+/* The dashboard's Stats card: tabs over panels that are cards of their own elsewhere, drawn here without the card around them. */
+.pn.stx .ph { flex-wrap: wrap; row-gap: var(--s-2); }
+.stx-tabs { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.stx-tabs::-webkit-scrollbar { display: none; }
+.stx-tabs button { flex: none; white-space: nowrap; }
+.stx-body { min-width: 0; }
+.stx-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: var(--s-6) var(--s-7); align-items: start; }
+.stx-grid > .stx-wide { grid-column: 1 / -1; min-width: 0; }
+.pn.stx .stx-body .pn { background: none; border: 0; border-radius: 0; box-shadow: none; padding: 0; min-width: 0; overflow: visible; }
+@media (max-width: 760px) {
+  .pn.stx .stx-tabs { margin-left: 0; width: 100%; }
+  .pn.stx .stx-tabs button { flex: 1 0 auto; min-height: 44px; }
+}

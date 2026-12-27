@@ -18,6 +18,7 @@ import { ComingSoon } from "../components/dashboard/ComingSoon.tsx";
 import { AchievementsPanel, ContinuePanel, DealPanel, KpiPanel, RhythmPanel } from "../components/dashboard/Hub.tsx";
 import { CHART_PANELS } from "../components/dashboard/ChartPanels.tsx";
 import { WeekLine } from "../components/dashboard/WeekLine.tsx";
+import { StatsPanel } from "../components/dashboard/StatsPanel.tsx";
 import { SIZES, SIZE_LABEL, isVisible, moveTarget, sizeOf, useDashboardLayout, type PanelSize } from "../components/dashboard/layout.ts";
 import { PANEL_BY_ID } from "../components/dashboard/panels.ts";
 import { Menu, MenuOpt } from "../components/Menu.tsx";
@@ -132,7 +133,7 @@ export function DashboardPage() {
   const stats = useStats();
   const today = stats.data?.today ?? localToday();
   const style = useStyle();
-  const { layout, show, hide, move, moveTo, resize, reset } = useDashboardLayout(style);
+  const { layout, custom, show, hide, move, moveTo, resize, reset } = useDashboardLayout(style);
   const [drag, setDrag] = useState<{ id: string; target: string | null; after: boolean } | null>(null);
   const [editing, setEditing] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -258,6 +259,10 @@ export function DashboardPage() {
   const lamp = style === "lamplight";
   const phone = usePhone();
   const merged = lamp && !editing && shown.includes("hero") && shown[shown.indexOf("hero") + 1] === "leftoff";
+  const chart = (id: string): ReactNode => {
+    const C = CHART_PANELS[id];
+    return C ? <C /> : null;
+  };
   const renderBlock = (id: string): ReactNode => {
     switch (id) {
       case "hero": return lamp ? lampPiece("hero", { today, merged, staged: !editing && !firstSteps && shown[0] === "hero" }) : style === "midnight" ? <Suspense fallback={<Skel h={430} r={26} />}><MidnightHero today={today} /></Suspense> : <DashHero today={today} />;
@@ -272,10 +277,18 @@ export function DashboardPage() {
       case "deal": return <DealPanel />;
       case "sessions": return lamp ? lampPiece("sessions", { today }) : <SessionsPanel today={stats.data?.today} />;
       case "comingsoon": return <ComingSoon today={today} />;
-      default: {
-        const C = CHART_PANELS[id];
-        return C ? <C /> : null;
-      }
+      case "stats": return (
+        <StatsPanel
+          bodies={{
+            time: () => <SessionsPanel today={stats.data?.today} keep />,
+            finished: () => (stats.isError ? <ErrorState error={stats.error} retry={() => void stats.refetch()} /> : <FinishedTab stats={stat} />),
+            backlog: () => (stats.isError ? <ErrorState error={stats.error} retry={() => void stats.refetch()} /> : <BacklogTab stats={stat} />),
+            genres: () => <div className="stx-grid">{chart("genres")}{chart("releaseage")}</div>,
+            timeline: () => chart("timeline"),
+          }}
+        />
+      );
+      default: return chart(id);
     }
   };
 
@@ -293,14 +306,14 @@ export function DashboardPage() {
         <MidRun key={key} ids={seg.ids} stats={stat} year={yearOf(today)} ctx={ctx} zones={lamp && stat ? lampPiece("zones", { today, stats: stat }) : undefined} />
       );
     if (lamp && key === "recent") return <Frame key={key} id={key} ctx={ctx}>{lampPiece("recent", { today })}</Frame>;
-    return <CardRun key={key} ids={seg.ids} stats={stat} ctx={ctx} renderExtra={renderBlock} />;
+    return <CardRun key={key} ids={seg.ids} stats={stat} ctx={ctx} fill={!custom} renderExtra={renderBlock} />;
   };
 
   /** Handheld: a panel with its edit strip, drawn that look's way when it has its own drawing, else the usual one. */
   const panel = (id: string, own?: ReactNode): ReactNode => {
     const kind = PANEL_BY_ID.get(id)?.kind;
     if (own === undefined && kind === "mid") return <MidRun ids={[id]} stats={stat} year={yearOf(today)} ctx={ctx} />;
-    if (own === undefined && kind === "card") return <CardRun ids={[id]} stats={stat} ctx={ctx} renderExtra={renderBlock} />;
+    if (own === undefined && kind === "card") return <CardRun ids={[id]} stats={stat} ctx={ctx} fill={!custom} renderExtra={renderBlock} />;
     return <Frame id={id} ctx={ctx}>{own ?? renderBlock(id)}</Frame>;
   };
 
@@ -414,9 +427,6 @@ function LowerSkeleton() {
 
 function GoalPanel({ stats, year, zones }: { stats: Dashboard | undefined; year: number; /** Lamplight's goal bars, drawn instead of the yearly bar and the other goals' rows. */ zones?: ReactNode }) {
   const first = useFirstVisit("goal");
-  const setup = useSetup().data?.setup;
-  const [view, setView] = useState<"chart" | "table">("chart");
-  const [toggled, setToggled] = useState(false);
   const settings = useSettings().data;
   if (!stats)
     return (
@@ -426,12 +436,11 @@ function GoalPanel({ stats, year, zones }: { stats: Dashboard | undefined; year:
         </div>
       </Panel>
     );
-  const { goal, completionsByMonth: cbm, tiles, today, statsYear } = stats;
+  const { goal, completionsByMonth: cbm, today, statsYear } = stats;
   const currentYear = yearOf(today);
   const curMonth = statsYear === currentYear ? Number(today.slice(5, 7)) - 1 : -1;
   const expected = goal.expectedByToday;
-  const behind = goal.behind;
-  const animate = first && !toggled;
+  const animate = first;
   let cum = 0;
   const segments = cbm.months.map((m, i) => {
     cum += m.games;
@@ -446,22 +455,6 @@ function GoalPanel({ stats, year, zones }: { stats: Dashboard | undefined; year:
   });
   const maxGames = Math.max(...cbm.months.map((m) => m.games), 0);
   const maxMonth = cbm.months.find((m) => m.games === maxGames);
-  const bars = cbm.months.map((m, i) => {
-    const name = `${MONTH_LONG[i]} ${cbm.year}`;
-    return {
-      label: MONTH_SHORT[i] ?? "",
-      fullLabel: name,
-      value: m.games,
-      current: i === curMonth,
-      tip: (
-        <>
-          <b>{name}: {m.games} finished{m.minutes ? `, ${dur(m.minutes)}` : ""}</b>
-          <br />
-          {m.avgScore != null ? `Average score ${m.avgScore.toFixed(1)}` : "No scores logged"}
-        </>
-      ),
-    };
-  });
   return (
     <Panel
       className="goal goal-panel"
@@ -487,13 +480,53 @@ function GoalPanel({ stats, year, zones }: { stats: Dashboard | undefined; year:
       />
       </>
       )}
-      <div className="pace">
-        <span>On pace for <b>{Math.round(tiles.onPaceFor.value)}</b>, about {tiles.onPaceFor.gamesPerMonth.toFixed(1)} a month</span>
-        {behind > 0 && !noPaceYet(tiles, setup) ? <Warn>{behind} behind the pace for {goal.goal}</Warn> : null}
-      </div>
+      <PaceLine stats={stats} />
       {zones ? null : <ExtraGoalRows rows={stats.extraGoals ?? []} />}
+      <CompletionsByMonth stats={stats} animate={animate} />
+    </Panel>
+  );
+}
+
+/** "On pace for N" and, when behind, by how much. */
+function PaceLine({ stats }: { stats: Dashboard }) {
+  const setup = useSetup().data?.setup;
+  const { goal, tiles } = stats;
+  return (
+    <div className="pace">
+      <span>On pace for <b>{Math.round(tiles.onPaceFor.value)}</b>, about {tiles.onPaceFor.gamesPerMonth.toFixed(1)} a month</span>
+      {goal.behind > 0 && !noPaceYet(tiles, setup) ? <Warn>{goal.behind} behind the pace for {goal.goal}</Warn> : null}
+    </div>
+  );
+}
+
+/** Games finished in each month of the stats year, as a chart or a table: in the goal panel and on the Stats card. */
+function CompletionsByMonth({ stats, animate }: { stats: Dashboard; animate: boolean }) {
+  const [view, setView] = useState<"chart" | "table">("chart");
+  const [toggled, setToggled] = useState(false);
+  const { completionsByMonth: cbm, today, statsYear } = stats;
+  const curMonth = statsYear === yearOf(today) ? Number(today.slice(5, 7)) - 1 : -1;
+  const maxGames = Math.max(...cbm.months.map((m) => m.games), 0);
+  const maxMonth = cbm.months.find((m) => m.games === maxGames);
+  const bars = cbm.months.map((m, i) => {
+    const name = `${MONTH_LONG[i]} ${cbm.year}`;
+    return {
+      label: MONTH_SHORT[i] ?? "",
+      fullLabel: name,
+      value: m.games,
+      current: i === curMonth,
+      tip: (
+        <>
+          <b>{name}: {m.games} finished{m.minutes ? `, ${dur(m.minutes)}` : ""}</b>
+          <br />
+          {m.avgScore != null ? `Average score ${m.avgScore.toFixed(1)}` : "No scores logged"}
+        </>
+      ),
+    };
+  });
+  return (
+    <>
       <div className="gsub">
-        <h3 id="h-mo">Completions by month</h3>
+        <h3>Completions by month</h3>
         <div className="seg-ctl" role="group" aria-label="Show completions by month as">
           <button type="button" aria-pressed={view === "chart"} onClick={() => { setToggled(true); setView("chart"); }}>Chart</button>
           <button type="button" aria-pressed={view === "table"} onClick={() => { setToggled(true); setView("table"); }}>Table</button>
@@ -502,12 +535,12 @@ function GoalPanel({ stats, year, zones }: { stats: Dashboard | undefined; year:
       {view === "chart" ? (
         <MonthBars
           bars={bars}
-          animate={animate}
+          animate={animate && !toggled}
           className="goal-chart"
           ariaLabel={`Games finished per month in ${cbm.year}.${maxMonth ? ` Highest: ${MONTH_LONG[maxMonth.month - 1]}, ${maxGames}.` : ""}`}
         />
       ) : (
-        <div id="months-t">
+        <div className="months-t">
           <table className="ct">
             <colgroup><col /><col style={{ width: 60 }} /><col style={{ width: 86 }} /><col style={{ width: 76 }} /></colgroup>
             <thead><tr><th>Month</th><th className="n">Games</th><th className="n">Hours</th><th className="n">Avg score</th></tr></thead>
@@ -520,18 +553,43 @@ function GoalPanel({ stats, year, zones }: { stats: Dashboard | undefined; year:
                   <td className="n">{m.avgScore != null ? tn(m.avgScore.toFixed(1)) : <span className="dash">—</span>}</td>
                 </tr>
               ))}
-              <tr className="total">
-                <td>Total</td>
-                <td className="n">{cbm.total.games}</td>
-                <td className="n">{dur(cbm.total.minutes)}</td>
-                <td className="n">{cbm.total.avgScore != null ? cbm.total.avgScore.toFixed(1) : "—"}</td>
-              </tr>
             </tbody>
           </table>
-          <p className="foot-note">Hours and scores only for games where they were logged.</p>
         </div>
       )}
-    </Panel>
+    </>
+  );
+}
+
+/* ── The Stats card's tabs that are made of more than one panel ── */
+
+function FinishedTab({ stats }: { stats: Dashboard | undefined }) {
+  const first = useFirstVisit("stats-months");
+  if (!stats) return <Skeleton heights={[14, 190, 120]} gap={12} />;
+  return (
+    <div className="stx-grid">
+      <section className="stx-wide" aria-label="Finished by month">
+        <PaceLine stats={stats} />
+        <CompletionsByMonth stats={stats} animate={first} />
+      </section>
+      <FinishedPanel stats={stats} />
+      <Scores stats={stats} />
+      <Platforms stats={stats} />
+    </div>
+  );
+}
+
+function BacklogTab({ stats }: { stats: Dashboard | undefined }) {
+  if (!stats) return <Skeleton heights={[14, 190, 120]} gap={12} />;
+  const Age = CHART_PANELS.backlogage!;
+  const OverTime = CHART_PANELS.backlogtime!;
+  return (
+    <div className="stx-grid">
+      <BacklogPanel stats={stats} />
+      <Breakdown stats={stats} />
+      <Age />
+      <OverTime />
+    </div>
   );
 }
 
@@ -670,9 +728,10 @@ function rowMajor(cols: string[][]): (string | null)[] {
 }
 
 /** A run of cards in a column grid that takes 3, 2 or 1 columns from its own width. */
-function CardRun({ ids, stats, ctx, renderExtra }: { ids: string[]; stats: Dashboard | undefined; ctx: EditCtx; renderExtra: (id: string) => ReactNode }) {
+function CardRun({ ids, stats, ctx, fill, renderExtra }: { ids: string[]; stats: Dashboard | undefined; ctx: EditCtx; /** On the default layout a short row of cards takes the whole width. */ fill?: boolean; renderExtra: (id: string) => ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [mode, setMode] = useState<1 | 2 | 3>(2);
+  const [fits, setMode] = useState<1 | 2 | 3>(2);
+  const mode = fill && ids.length < fits ? (Math.max(ids.length, 1) as 1 | 2 | 3) : fits;
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
