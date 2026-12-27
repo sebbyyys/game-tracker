@@ -1,5 +1,5 @@
 /**
- * Round 62: "Export everything" carries your own pictures, and Settings restores the ZIP as it is. Makes its own game and
+ * Round 62: "Back up everything" (then "Export everything") carries your own pictures, and Settings restores the ZIP as it is. Makes its own game and
  * cover. The restore puts back the ZIP taken a moment before, so the rest of the instance is as it was.
  */
 import { readFileSync } from "node:fs";
