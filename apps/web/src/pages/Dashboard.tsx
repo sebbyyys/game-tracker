@@ -271,7 +271,7 @@ export function DashboardPage() {
       case "leftoff": return merged ? null : <LeftOff today={today} act={!(lamp && shown.includes("hero"))} />;
       case "picks": case "latest": return lampPiece(id, { today });
       case "suggestions": return <Suggestions today={today} />;
-      case "nowplaying": return <NowPlayingBand />;
+      case "nowplaying": return <NowPlayingBand others={shown.includes("hero")} editing={editing} />;
       case "continue": return <ContinuePanel today={today} />;
       case "rhythm": return <RhythmPanel today={today} />;
       case "kpis": return <KpiPanel />;
