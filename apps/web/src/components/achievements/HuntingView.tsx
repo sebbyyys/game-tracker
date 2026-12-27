@@ -31,7 +31,7 @@ export function HuntingView({ groups, game, today, onOpenGame, noMatches }: { gr
               <GameArt game={game(g.gameId)} variant="thumb" w={64} className="tg-hart" />
               <div className="tg-htitle">
                 <button type="button" className="rowlink" onClick={() => openAchievementsView(g.gameId)} aria-label={`${g.title}: open achievements`}>{g.title}</button>
-                <span className="dw-note"><b className="num">{g.done}</b> / <b className="num">{g.total}</b> targets done</span>
+                <span className="dw-note"><b className="num">{g.done}</b> / <b className="num">{g.total}</b> {g.total === 1 ? "target" : "targets"} done</span>
               </div>
               <div className={`ach-bar tg-hbar${g.done === g.total ? " done" : ""}`} role="img" aria-label={`${pct}% of targets done`}><i style={{ width: `${pct}%` }} /></div>
             </div>

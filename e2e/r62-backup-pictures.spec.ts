@@ -1,5 +1,5 @@
 /**
- * Round 62: "Export everything" carries your own pictures, and Settings restores the ZIP as it is. Makes its own game and
+ * Round 62: "Back up everything" (then "Export everything") carries your own pictures, and Settings restores the ZIP as it is. Makes its own game and
  * cover. The restore puts back the ZIP taken a moment before, so the rest of the instance is as it was.
  */
 import { readFileSync } from "node:fs";
@@ -47,7 +47,7 @@ test("a cover removed after an export comes back when the ZIP is restored", asyn
 
   await page.goto("settings#backup");
   const section = page.locator("#backup");
-  const [download] = await Promise.all([page.waitForEvent("download"), section.getByRole("link", { name: "Export everything" }).click()]);
+  const [download] = await Promise.all([page.waitForEvent("download"), section.getByRole("link", { name: "Back up everything" }).click()]);
   const zip = readFileSync(await download.path());
   expect(zip.includes(`pictures/games/${id}/`)).toBe(true);
 

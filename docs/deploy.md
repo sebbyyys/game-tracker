@@ -117,7 +117,7 @@ To read a Minecraft server's play time, mount its stats folder read-only and poi
 Details: [time-sources.md](time-sources.md).
 
 ### Reverse proxy (subdomain)
-Point a subdomain (e.g. `games.home.lan`) at `http://game-tracker:8080` (the container name on the `proxy` network; see `deploy/HANDOVER.md`) and set `TRUST_PROXY=true`, so the app trusts `X-Forwarded-Proto/For`. The session cookie is then marked Secure over HTTPS, and rate limits see the real client IP. No other proxy settings are needed: no websockets. Uploads are up to 25 MB, except a restore, which takes up to 300 MB (an *Export everything* ZIP with your pictures). If your proxy limits body size, allow that.
+Point a subdomain (e.g. `games.home.lan`) at `http://game-tracker:8080` (the container name on the `proxy` network; see `deploy/HANDOVER.md`) and set `TRUST_PROXY=true`, so the app trusts `X-Forwarded-Proto/For`. The session cookie is then marked Secure over HTTPS, and rate limits see the real client IP. No other proxy settings are needed: no websockets. Uploads are up to 25 MB, except a restore, which takes up to 300 MB (a *Back up everything* ZIP with your pictures). If your proxy limits body size, allow that.
 
 If the proxy has a sign-in of its own, let `/api/calendar/feed/` through (after `BASE_PATH`, if you set one), so a calendar app can fetch your [release dates](import.md#release-dates-in-your-calendar-app). The key in the address protects it.
 
@@ -141,7 +141,7 @@ To serve the app on a subpath instead (e.g. `home.lan/games`), set `BASE_PATH=/g
 cd /mnt/data/stacks/game-tracker
 ```
 
-Download a backup first (Settings → Backup and import), or copy the newest file from `data/backups/`. Then replace the app files with the new version, keeping `.env` and `data/`, and rebuild:
+Back up first (Settings → Backup and import), or copy the newest file from `data/backups/`. Then replace the app files with the new version, keeping `.env` and `data/`, and rebuild:
 
 ```bash
 docker compose up -d --build
@@ -159,12 +159,12 @@ Database migrations run automatically on start. Check `docker compose logs -f ap
 
 | What | How |
 |---|---|
-| **Download a backup now** | Settings → Backup and import → *Download backup*, or `GET /api/backup`. One JSON file holds every game, playthrough, session, completion, achievement, lookup item and the settings, but no pictures. |
-| **Export everything** | Settings → Backup and import → *Export everything*, or `GET /api/export.zip`. One ZIP named `game-tracker-export-YYYY-MM-DD.zip` with a CSV file for games, runs, play sessions, completions, achievements, wishlist (with prices), run notes and lists, the same JSON backup, a README and your own pictures (`pictures/`: covers and banners you set, list covers and platform icons). The ZIP can be restored as it is. It never holds accounts, passwords, sign-ins, API keys, tokens or notification addresses. Profile pictures and art fetched from the web aren't in it, and deleted games are left out. |
+| **Back up data** | Settings → Backup and import → *Back up data*, or `GET /api/backup`. One JSON file holds every game, playthrough, session, completion, achievement, lookup item and the settings, but no pictures. |
+| **Back up everything** | Settings → Backup and import → *Back up everything*, or `GET /api/export.zip`. One ZIP named `game-tracker-export-YYYY-MM-DD.zip` with a CSV file for games, runs, play sessions, completions, achievements, wishlist (with prices), run notes and lists, the same JSON backup, a README and your own pictures (`pictures/`: covers and banners you set, list covers and platform icons). The ZIP can be restored as it is. It never holds accounts, passwords, sign-ins, API keys, tokens or notification addresses. Profile pictures and art fetched from the web aren't in it, and deleted games are left out. |
 | **Daily automatic backups** | Written at `BACKUP_TIME` (03:30) in `TZ` to `data/backups/game-tracker-YYYY-MM-DD.json.gz`. The newest `BACKUP_KEEP` (14) are kept. They hold no pictures. Run one on demand with Settings → Backup and import → Daily backups → *Back up now* or `POST /api/backups/run`. |
-| **Restore** | Settings → Backup and import → *Restore from file*, then choose an *Export everything* `.zip`, or a `.json` or `.json.gz` backup. This **replaces everything** in the tracker. It's the one action that asks for confirmation, because undo can't reverse it. API: `POST /api/restore` (multipart `file`, or the JSON body), up to 300 MB. |
+| **Restore** | Settings → Backup and import → *Restore from file*, then choose a *Back up everything* `.zip`, or a `.json` or `.json.gz` backup. This **replaces everything** in the tracker. It's the one action that asks for confirmation, because undo can't reverse it. API: `POST /api/restore` (multipart `file`, or the JSON body), up to 300 MB. |
 
-**Pictures.** Only *Export everything* carries them. A ZIP restore writes each picture after the data, replacing the one that game or list had, and gives a platform its icon only if it has none. It deletes no other file, and a picture that is missing or unreadable is left out and counted; the rest is restored all the same. Art fetched from the web is in no backup: it's a cache in `data/art/`, taken from that folder after a restore if it's still there, or downloaded again.
+**Pictures.** Only *Back up everything* carries them. A ZIP restore writes each picture after the data, replacing the one that game or list had, and gives a platform its icon only if it has none. It deletes no other file, and a picture that is missing or unreadable is left out and counted; the rest is restored all the same. Art fetched from the web is in no backup: it's a cache in `data/art/`, taken from that folder after a restore if it's still there, or downloaded again.
 
 **A ZIP over 300 MB** can't be uploaded. Unzip it on the server, copy the contents of `pictures/games` into `data/art/custom` and of `pictures/lists` into `data/art/lists`, give them to the container user (`sudo chown -R 1000:1000 data/art`, or your `PUID` and `PGID`), then restore the `.json` from the ZIP. Covers and banners show once the games' art has been looked up again (`ENRICH=on`, the default). Upload platform icons again in Settings > Library > Platform icons.
 
@@ -186,7 +186,7 @@ pg_restore -h <pg-host> -U game_tracker -d game_tracker --clean --if-exists game
 **Keep these somewhere other than the server** (another machine, another disk or cloud storage):
 
 - `data/backups/`, the daily backup files. Copy them off regularly.
-- Now and then an *Export everything* ZIP: the only one-file backup that has your own pictures.
+- Now and then a *Back up everything* ZIP: the only one-file backup that has your own pictures.
 - `.env`: the database address, the first sign-in, the API token and any keys. It holds secrets, so store it as carefully as a password.
 - The password or key of whatever encrypts your backups. Without it those copies can't be read, so don't keep it only on the server or inside the backups.
 - For the exact same art, and as another copy of your own pictures: `data/art/`.
@@ -207,7 +207,7 @@ A copy of Postgres's own data folder (such as `./pgdata`) taken while Postgres i
    ```
 
 5. Open the app on port 8080 (or your `HOST_PORT`) and sign in as `APP_USERNAME` (`admin` if unset) with the password from `.env`, even if you had changed it in the app. A few example games are there; restoring replaces them.
-6. In **Settings > Backup and import > Restore from file**, choose a file from your own computer, then **Replace everything**. Your newest daily `game-tracker-YYYY-MM-DD.json.gz` has the latest data; an *Export everything* ZIP also brings your pictures back.
+6. In **Settings > Backup and import > Restore from file**, choose a file from your own computer, then **Replace everything**. Your newest daily `game-tracker-YYYY-MM-DD.json.gz` has the latest data; a *Back up everything* ZIP also brings your pictures back.
 7. On the same screen click **Back up now**, then **Test latest backup now**, so the new server has a good backup of its own.
 
 **What doesn't come back**
@@ -216,7 +216,7 @@ A copy of Postgres's own data folder (such as `./pgdata`) taken while Postgres i
 |---|---|
 | Accounts, passwords, two-step sign-in and the single sign-on link | The first account is made again from `.env`. Set your name, picture and password and turn two-step sign-in on in Settings > Account > Profile. Single sign-on links again the next time you use it. Add other accounts with `docker compose exec app node cli.js create-user <username>`. |
 | Your profile picture | Upload it again in Settings > Account > Profile. Copying the file back isn't enough. |
-| Your covers and banners, list covers and platform icons, from a `.json` or `.json.gz` | Restore an *Export everything* ZIP instead. Without one, covers return only if you saved `data/art/` (the backup remembers which is which and how each is framed), and platform icons have to be uploaded again in Settings > Library > Platform icons. |
+| Your covers and banners, list covers and platform icons, from a `.json` or `.json.gz` | Restore a *Back up everything* ZIP instead. Without one, covers return only if you saved `data/art/` (the backup remembers which is which and how each is framed), and platform icons have to be uploaded again in Settings > Library > Platform icons. |
 | Art fetched from the web | Looked up again in the background, if `ENRICH` is `on` (the default). |
 | The activity log, so undo for earlier changes, and past notifications | Nothing to do; they start fresh. |
 

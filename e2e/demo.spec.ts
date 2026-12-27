@@ -88,10 +88,10 @@ const sessionMinutes = async (page: Page) => {
   return body.reduce((n, s) => n + s.minutes, 0);
 };
 
-test("Export everything downloads the ZIP in the demo too", async ({ page }) => {
+test("Back up everything downloads the ZIP in the demo too", async ({ page }) => {
   await page.goto("settings#backup");
   await ready(page);
-  const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#backup").getByRole("link", { name: "Export everything" }).click()]);
+  const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#backup").getByRole("link", { name: "Back up everything" }).click()]);
   expect(download.suggestedFilename()).toMatch(/^game-tracker-export-\d{4}-\d\d-\d\d\.zip$/);
   const zip = readFileSync(await download.path());
   expect(zip.readUInt32LE(0)).toBe(0x04034b50);
@@ -470,11 +470,11 @@ test("on a phone the titles to try fit, and picking one adds a filled-in game", 
   expect(seen.external).toEqual([]);
 });
 
-test("Download backup saves a file; a download that needs a server says so", async ({ page, context }) => {
+test("Back up data saves a file; a download that needs a server says so", async ({ page, context }) => {
   const seen = watch(page, context);
   await page.goto("settings#backup");
   await ready(page);
-  const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#backup").getByRole("link", { name: "Download backup" }).click()]);
+  const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#backup").getByRole("link", { name: "Back up data" }).click()]);
   expect(download.suggestedFilename()).toMatch(/^game-tracker-backup-\d{4}-\d\d-\d\d\.json$/);
   const backup = JSON.parse(readFileSync(await download.path(), "utf8")) as { games: unknown[] };
   expect(backup.games.length).toBeGreaterThan(40);

@@ -1,5 +1,5 @@
 /** Pure helpers for the Lamplight dashboard: what an evening is, the hero's sentences and the goal zones. */
-import { addDays, formatDuration, type Target } from "@gt/core";
+import { addDays, formatDuration, pluralize, type Target } from "@gt/core";
 
 /** Fewer days with play than this is too little history to say what an evening is. */
 export const EVENING_MIN_DAYS = 5;
@@ -38,7 +38,7 @@ export function heroFacts(f: { area: string | null; ago: string | null; playedMi
     out.push(left > 0 ? `${formatDuration(left)} ${TO_THE[f.target]}${ev ? `, ${ev}` : ""}.` : PAST[f.target]);
   }
   if (f.length) out.push(`${f.length}.`);
-  if (f.achievements > 0) out.push(`${f.unlocked} of ${f.achievements} achievements.`);
+  if (f.achievements > 0) out.push(`${f.unlocked} of ${pluralize(f.achievements, "achievement")}.`);
   return out.join(" ");
 }
 

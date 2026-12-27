@@ -1,4 +1,4 @@
-/** Round 45: "Export everything" in Settings, Backup: one ZIP with a CSV per section and the backup. Makes its own game. */
+/** Round 45: "Back up everything" (then "Export everything") in Settings, Backup: one ZIP with a CSV per section and the backup. Makes its own game. */
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 
@@ -32,7 +32,7 @@ function namesIn(zip: Buffer): string[] {
 
 async function exportAndCheck(page: Page) {
   await page.goto("settings#backup");
-  const button = page.locator("#backup").getByRole("link", { name: "Export everything" });
+  const button = page.locator("#backup").getByRole("link", { name: "Back up everything" });
   await expect(button).toBeVisible();
   const [download] = await Promise.all([page.waitForEvent("download"), button.click()]);
   expect(download.suggestedFilename()).toMatch(/^game-tracker-export-\d{4}-\d\d-\d\d\.zip$/);
@@ -63,7 +63,7 @@ async function shoot(page: Page, name: string) {
     await page.evaluate((l) => localStorage.setItem("gt-style", l), look);
     await page.reload();
     const section = page.locator("#backup");
-    await expect(section.getByRole("link", { name: "Export everything" })).toBeVisible();
+    await expect(section.getByRole("link", { name: "Back up everything" })).toBeVisible();
     await expect(page.locator("html")).toHaveAttribute("data-style", look);
     await page.screenshot({ path: `${dir}/export-${name}-${look}.png`, animations: "disabled" });
   }
@@ -77,7 +77,7 @@ test.describe("desktop", () => {
     await shoot(page, "desktop");
     await page.goto("settings");
     await page.getByRole("searchbox", { name: /search settings/i }).fill("export");
-    await expect(page.getByRole("link", { name: /^Export everything/ })).toBeVisible();
+    await expect(page.getByRole("link", { name: /^Back up everything/ })).toBeVisible();
   });
 });
 

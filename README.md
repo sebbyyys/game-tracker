@@ -57,7 +57,7 @@ Open `http://localhost:8080` and sign in with `APP_USERNAME` (default `admin`) a
 
 ## Update
 
-Download a backup first (Settings → Backup and import), replace the app files keeping `.env` and `data/`, then:
+Back up first (Settings → Backup and import), replace the app files keeping `.env` and `data/`, then:
 
 ```bash
 docker compose up -d --build
@@ -67,7 +67,7 @@ Check `docker compose logs -f app` for `Database connected and migrations applie
 
 ## Backup
 
-Daily automatic backups go to `data/backups/` (newest 14 kept). Settings → Backup and import downloads or restores one (`GET /api/backup`). Restore replaces everything. *Export everything* there downloads a ZIP of spreadsheet (CSV) files, a backup and your own pictures (`GET /api/export.zip`), which can be restored as it is. The other backups leave pictures out. Raw `pg_dump` commands are in [docs/deploy.md](docs/deploy.md), and so is [what to do if the server dies](docs/deploy.md#if-the-server-dies).
+Daily automatic backups go to `data/backups/` (newest 14 kept). Settings → Backup and import downloads or restores one (`GET /api/backup`). Restore replaces everything. *Back up everything* there downloads a ZIP of spreadsheet (CSV) files, a backup and your own pictures (`GET /api/export.zip`), which can be restored as it is. The other backups leave pictures out. Raw `pg_dump` commands are in [docs/deploy.md](docs/deploy.md), and so is [what to do if the server dies](docs/deploy.md#if-the-server-dies).
 
 ## More docs
 

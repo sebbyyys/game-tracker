@@ -1,7 +1,7 @@
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useMemo, useState, type ComponentType, type ReactNode } from "react";
-import { daysBetween, formatDuration, formatMinor, formatPercent, genreSentence, habitSentence, habitTime, hourClock, releaseAgeSentence, timelineWindow, timeOfDaySentence, timeOfDayThin, usualWords, WEEKDAYS, type BacklogAge, type DashboardCharts, type GenreSpread, type Habits, type LookBackRow, type ReleaseAgeSplit, type Spending, type TimeOfDay } from "@gt/core";
+import { daysBetween, formatDuration, formatMinor, formatPercent, genreSentence, habitSentence, habitTime, hourClock, pluralize, releaseAgeSentence, timelineWindow, timeOfDaySentence, timeOfDayThin, usualWords, WEEKDAYS, type BacklogAge, type DashboardCharts, type GenreSpread, type Habits, type LookBackRow, type ReleaseAgeSplit, type Spending, type TimeOfDay } from "@gt/core";
 import { api } from "../../lib/api.ts";
 import { DayBars, GroupedBars, HBarList, Heatmap, Timeline, timelineSummary, TIMELINE_STATES, type BarGroup, type HeatDay } from "../charts/index.ts";
 import { Select } from "../Select.tsx";
@@ -282,7 +282,7 @@ function BacklogOverTime() {
             sub={estimate ? "An estimate for the past months" : "At the end of each month"}
             empty={any ? undefined : "The backlog was empty over the last 12 months. Add games and its size shows up here."}
             note={estimate ? `${plural(missingAddedOn, "game has", "games have")} no "Got it on" date, so earlier months count ${missingAddedOn === 1 ? "it" : "them"} as already in the backlog.` : undefined}
-            chart={<GroupedBars className="cc-chart" labelW={30} groups={groups} series={[{ name: "Backlog games", color: "var(--h-backlog)" }]} ariaLabel={`Backlog size at the end of each of the last 12 months${estimate ? ", an estimate" : ""}. Now ${points.at(-1)?.size ?? 0} games.`} />}
+            chart={<GroupedBars className="cc-chart" labelW={30} groups={groups} series={[{ name: "Backlog games", color: "var(--h-backlog)" }]} ariaLabel={`Backlog size at the end of each of the last 12 months${estimate ? ", an estimate" : ""}. Now ${pluralize(points.at(-1)?.size ?? 0, "game")}.`} />}
             table={<Table head={["Month end", "Games"]} rows={points.map((p, i) => [i === points.length - 1 ? "Today" : monthName(p.month, true), p.size])} />}
           />
         );

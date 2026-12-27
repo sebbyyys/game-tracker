@@ -1,3 +1,4 @@
+import { pluralize } from "@gt/core";
 import type { Achievement } from "../../lib/types.ts";
 
 /** Pure helpers for achievement targets ("Going for"): sorting, sections, counts and the hunting list. */
@@ -57,7 +58,7 @@ export function targetCounts(list: readonly Achievement[]): TargetCounts {
 /** "38 / 64 unlocked, 3 of 8 targets done" (the targets part only when there are targets). */
 export function progressLine(c: TargetCounts): string {
   const base = `${c.unlocked} / ${c.all} unlocked`;
-  return c.going > 0 ? `${base}, ${c.targetsDone} of ${c.going} targets done` : base;
+  return c.going > 0 ? `${base}, ${c.targetsDone} of ${pluralize(c.going, "target")} done` : base;
 }
 
 /** What a filter chip shows: a flat, ordered list. "locked" and "unlocked" include targets (they keep their star). */

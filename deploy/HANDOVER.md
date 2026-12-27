@@ -224,7 +224,7 @@ It opens full screen with its own icon. Logging time is two taps from Now playin
 - [ ] Dashboard: backlog main time **2,118h 53m**, average score **8.9**.
 - [ ] Add 30m to a game in Now playing: the toast appears, **Undo** reverts it.
 - [ ] A game's banner art shows when you open it (give the art lookup a few minutes after the import).
-- [ ] Settings → Backup → **Download backup** gives a `.json` file.
+- [ ] Settings → Backup → **Back up data** gives a `.json` file.
 - [ ] Settings → **Back up now**, then `ls /mnt/data/stacks/game-tracker/data/backups` shows today's `.json.gz`.
 - [ ] Tomorrow after 03:30 there's a new file in `data/backups` without you doing anything.
 - [ ] The Hermes `curl` above returns JSON; without the token it returns 401.
@@ -236,7 +236,7 @@ It opens full screen with its own icon. Logging time is two taps from Now playin
 
 ## Updating later
 
-1. Download a backup first (Settings → Backup), or check that `data/backups` has today's file.
+1. Back up first (Settings → Backup), or check that `data/backups` has today's file.
 2. Pull the newest image and restart on it. Database changes apply automatically on start:
 
 ```bash
@@ -253,7 +253,7 @@ docker image prune -f
 
 ## Restoring
 
-Settings → Backup → **Restore from file** with an *Export everything* `.zip`, or any `.json` or `.json.gz` backup. It replaces everything, which is why it asks first. Only the ZIP brings your own pictures back; art from the web comes back from `data/art`, or is downloaded again.
+Settings → Backup → **Restore from file** with a *Back up everything* `.zip`, or any `.json` or `.json.gz` backup. It replaces everything, which is why it asks first. Only the ZIP brings your own pictures back; art from the web comes back from `data/art`, or is downloaded again.
 
 ## When something's wrong
 

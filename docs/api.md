@@ -173,7 +173,7 @@ A run and a completion can carry the day the story was finished (`storyOn`) and 
 - `PATCH /api/playthroughs/{id}`, `PATCH /api/completions/{id}` and `POST /api/games/{id}/complete` take `storyOn` and `story` (a duration such as `"32h"`) or `storyMin`. `null` clears. On `complete`, a field left out comes from the run.
 - The story day can't be in the future, before the run's start or after the completion date, and the story time can't be more than the time played. When `complete` or a bulk complete works the hours out from the run, a story time the run already holds raises them to it instead of being refused (it can come from Steam's total, which is ahead of the logged hours).
 - `POST /api/games/{id}/continue-100` is for a completed game whose latest completion isn't 100%. It reopens that run with the target "100%" and notes the story on it, and takes any [waiting play time](#time-played-before-you-pressed-start) as a start does. The completion stays as it is while you play; `complete` then changes it instead of adding one, so the game moves to the new day and keeps its score, review, recommendation and start date unless you send others. One Undo puts the old completion back. Dropping or shelving the run leaves it untouched.
-- `runs.csv` and `completions.csv` of **Export everything** have "Story finished on" and "Story hours" columns, and the JSON backup keeps both fields.
+- `runs.csv` and `completions.csv` of **Back up everything** have "Story finished on" and "Story hours" columns, and the JSON backup keeps both fields.
 
 ### Price paid and played with
 A game can carry what you paid for it, and a run who you played with. Both are private: they are not on share cards, Wrapped pictures, the calendar feed, notifications or the webhook.
@@ -183,7 +183,7 @@ A game can carry what you paid for it, and a run who you played with. Both are p
 - Names are kept on the playthrough. A completion's own `playedWith` is only used when it has no playthrough (games imported from a sheet, or added as finished), so read the playthrough's when there is one.
 - `GET /api/people` lists every name with its number of games and runs. Rename and remove are each one Activity entry with Undo.
 - `GET /api/stats/insights` gives `spending` (per currency, never converted or added up: total, average, by the year of "Got it on", games with no date or price, and the five lowest costs per hour) and `people` (games, runs, minutes and the last day played). A cost per hour needs a price above 0 and at least an hour played.
-- `games.csv` of **Export everything** has "Paid" and "Currency", `runs.csv` and `completions.csv` have "Played with", and the JSON backup keeps all of them. A backup from before has none and restores as it was.
+- `games.csv` of **Back up everything** has "Paid" and "Currency", `runs.csv` and `completions.csv` have "Played with", and the JSON backup keeps all of them. A backup from before has none and restores as it was.
 
 ### Run notes
 Each run in `GET /api/games/{id}` has a `journal`, oldest first: `{id, playthroughId, notedOn, kind, text}`. List endpoints don't include it.
@@ -192,7 +192,7 @@ Each run in `GET /api/games/{id}` has a `journal`, oldest first: `{id, playthrou
 - `kind: "area"` is the history of the run's **Area** box, written by the server when `currentArea` changes through `PATCH /api/playthroughs/{id}`: a correction made the same day rewrites the entry. A value the history doesn't hold yet (typed before there was a history, or filled in by an import) is stored as its own entry before it is replaced, and clearing the box keeps the history. Where it isn't certain that an entry can be rewritten, one is added, so there can be a duplicate. Imports, merges, undo and restore add nothing.
 - `PATCH` and `DELETE /api/run-notes/{id}` work on both kinds and never change `currentArea`.
 
-Notes follow their run when games are merged, are part of the JSON backup (`runNotes`), and are in `run-notes.csv` of **Export everything** (`GET /api/export.zip`).
+Notes follow their run when games are merged, are part of the JSON backup (`runNotes`), and are in `run-notes.csv` of **Back up everything** (`GET /api/export.zip`).
 
 ### Split or merge runs
 In a game's **Runs** tab, **More** on a run has **Split run** and **Merge with previous run**. Both show the result before you save, each is one Undo that puts every row back, and the time over the runs stays the same.

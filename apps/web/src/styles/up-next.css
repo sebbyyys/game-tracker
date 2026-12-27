@@ -14,11 +14,8 @@
 
 /* Backlog: saved view chips */
 .sv-chips { display: flex; flex-wrap: wrap; gap: var(--s-2); margin: calc(var(--s-2) * -1) 0 var(--s-3); }
-.sv-chip { display: inline-flex; align-items: center; height: 28px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel, var(--bg2)); overflow: hidden; }
-.sv-apply, .sv-x { all: unset; cursor: pointer; display: inline-flex; align-items: center; height: 100%; color: var(--text2); }
-.sv-apply { padding: 0 var(--s-2) 0 var(--s-3); font-size: var(--fs-xs); }
-.sv-x { padding: 0 var(--s-2); color: var(--text3); }
-.sv-x svg.i { width: 12px; height: 12px; }
-.sv-apply:hover, .sv-x:hover { color: var(--text); background: var(--hover, color-mix(in srgb, currentColor 8%, transparent)); }
-.sv-apply:focus-visible, .sv-x:focus-visible { outline: 2px solid var(--accent, currentColor); outline-offset: -2px; }
+.sv-chip { display: inline-flex; align-items: center; height: 28px; padding: 0 var(--s-3); border: 1px solid var(--line); border-radius: 999px; background: var(--panel, var(--bg2)); color: var(--text2); font: inherit; font-size: var(--fs-xs); white-space: nowrap; cursor: pointer; }
+.sv-chip:hover { color: var(--text); background: var(--hover, color-mix(in srgb, currentColor 8%, transparent)); }
+.sv-chip[aria-pressed="true"] { background: var(--t-backlog); border-color: color-mix(in srgb, var(--h-backlog) 55%, transparent); color: var(--text); font-weight: 600; }
+.sv-chip:focus-visible { outline: 2px solid var(--focus, currentColor); outline-offset: -2px; }
 @media (max-width: 760px) { .sv-chips { padding: 0 var(--gutter); flex-wrap: nowrap; overflow-x: auto; } .bl-table .sv-chips { padding-inline: 0; } .sv-chip { flex: none; } }

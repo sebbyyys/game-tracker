@@ -121,7 +121,7 @@ function buildCards(w: Wrapped): Card[] {
         </h2>
         <div className="ws-row">
           {hours > 0 ? <Num small to={hours} caption={hours === 1 ? "hour played" : "hours played"} /> : null}
-          <Num small to={w.uniqueGames} caption={w.uniqueGames === 1 ? "game played" : "games played"} />
+          <Num small to={w.uniqueGames} caption={w.uniqueGames === 1 ? "game finished" : "games finished"} />
         </div>
       </>
     ),

@@ -93,7 +93,6 @@ export function GamePlayHint({ gameId }: { gameId: number }) {
 }
 
 /** Something on screen the card must not sit on: a dialog, the game window, a bar of buttons at the foot of the page. */
-// (.sv-apply is also a button among the saved views, hence the tag names.)
 const IN_THE_WAY = 'dialog[open], [role="dialog"], div.bbar, div.st-bar, div.sv-apply';
 
 function useInTheWay() {

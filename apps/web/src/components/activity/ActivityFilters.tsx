@@ -75,7 +75,7 @@ export function ActivityFilters({ value, onChange }: { value: ActivityFilter; on
           </button>
         ) : null}
         <a className="btn" href={csvUrl(value)} download>
-          <Icon icon={Download} />Download CSV
+          <Icon icon={Download} />Export CSV
         </a>
       </div>
     </div>

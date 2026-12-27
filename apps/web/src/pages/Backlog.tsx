@@ -15,7 +15,7 @@ import { StartAndLogDialog } from "../components/actions/StartAndLogDialog.tsx";
 import { MarkCompleteDialog } from "../components/actions/MarkCompleteDialog.tsx";
 import type { SwipeActions } from "../components/rows/useSwipe.tsx";
 import { openAddGame } from "../components/editor/store.ts";
-import { SavedViewChips, SavedViewsButton, useSavedViews, type SavedView } from "../components/backlog/SavedViews.tsx";
+import { SavedViewChips, SavedViewsButton, useSavedViews, viewKey, type SavedView, type ViewState } from "../components/backlog/SavedViews.tsx";
 import { UpNext } from "../components/backlog/UpNext.tsx";
 import { Forecast } from "../components/backlog/Forecast.tsx";
 import { BulkBar } from "../components/backlog/BulkBar.tsx";
@@ -712,7 +712,8 @@ function Toolbar({
   /** What sits between the title's controls and the list. */
   below?: ReactNode;
 }) {
-  const applyView = (v: SavedView) => {
+  const current = (): ViewState => ({ q, own, kind, tags: tagSel, filters: Object.fromEntries(Object.entries(ctx.filters).filter(([, v]) => v.length)), sort: ctx.sort ?? null });
+  const show = (v: ViewState) => {
     setQ(v.q);
     setOwn(v.own);
     setKind(v.kind ?? "all");
@@ -720,6 +721,18 @@ function Toolbar({
     ctx.clearFilters();
     for (const [id, vals] of Object.entries(v.filters)) ctx.setFilter(id, vals);
     ctx.setSort(v.sort ?? undefined);
+  };
+  // The saved view that is on, and what the table showed without it. Changing a filter by hand turns it off.
+  const [applied, setApplied] = useState<{ id: string; key: string; before: ViewState } | null>(null);
+  if (applied && applied.key !== viewKey(current())) setApplied(null);
+  const applyView = (v: SavedView) => {
+    setApplied({ id: v.id, key: viewKey(v), before: applied?.before ?? current() });
+    show(v);
+  };
+  const toggleView = (v: SavedView) => {
+    if (applied?.id !== v.id) return applyView(v);
+    show(applied.before);
+    setApplied(null);
   };
   const filterCount = (ctx.chips ? 1 : 0) + (q.trim() ? 1 : 0) + (own !== DEFAULT_SCOPE ? 1 : 0) + (kind !== "all" ? 1 : 0) + (tagSel.length ? 1 : 0);
   const anyFilter = filterCount > 0;
@@ -765,7 +778,7 @@ function Toolbar({
             <SavedViewsButton
               views={saved.views}
               commit={saved.commit}
-              current={() => ({ q, own, kind, tags: tagSel, filters: Object.fromEntries(Object.entries(ctx.filters).filter(([, v]) => v.length)), sort: ctx.sort ?? null })}
+              current={current}
               onApply={applyView}
             />
             {ctx.tableTools}
@@ -786,7 +799,7 @@ function Toolbar({
       )}
       {phone && ctx.chips ? <div className="bl-chips">{ctx.chips}</div> : null}
     </div>
-    <SavedViewChips views={saved.views} commit={saved.commit} onApply={applyView} />
+    <SavedViewChips views={saved.views} on={applied?.id ?? null} onToggle={toggleView} />
     {phone ? order : null}
     {below}
     </>
