@@ -92,6 +92,11 @@ export function whatNextScore(
   return { score, reasons };
 }
 
+/** The order of the list: best score first, ties by title, then id. */
+function byNext(a: { score: number; title: string; id: number }, b: { score: number; title: string; id: number }): number {
+  return b.score - a.score || a.title.localeCompare(b.title) || a.id - b.id;
+}
+
 /** Rank backlog games best first. `prices` is keyed by game id. Ties share a rank and break by title, then id. */
 export function rankWhatNext(
   games: readonly WhatNextGame[],
@@ -104,7 +109,7 @@ export function rankWhatNext(
     const r = whatNextScore(game, settings, today, prices?.get(game.id));
     if (r) scored.push({ game, ...r });
   }
-  scored.sort((a, b) => b.score - a.score || a.game.title.localeCompare(b.game.title) || a.game.id - b.game.id);
+  scored.sort((a, b) => byNext({ score: a.score, title: a.game.title, id: a.game.id }, { score: b.score, title: b.game.title, id: b.game.id }));
   const out: WhatNextEntry[] = [];
   scored.forEach(({ game, score, reasons }, i) => {
     const prev = out[i - 1];
@@ -129,6 +134,15 @@ export interface NextEntry extends WhatNextEntry {
  */
 export function nextOrder(...args: Parameters<typeof rankWhatNext>): NextEntry[] {
   return rankWhatNext(...args).map((e, i) => ({ ...e, place: i + 1 }));
+}
+
+/**
+ * `nextOrder` for rows that already carry their score (the server's, which knows store prices): each scored game's place,
+ * 1 first. Games without a score (ongoing) are left out.
+ */
+export function nextPlaces(rows: readonly { id: number; title: string; score: number | null }[]): Map<number, number> {
+  const scored = rows.filter((r): r is { id: number; title: string; score: number } => r.score !== null);
+  return new Map(scored.sort(byNext).map((r, i) => [r.id, i + 1]));
 }
 
 /**
