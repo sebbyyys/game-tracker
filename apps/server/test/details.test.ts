@@ -1109,6 +1109,13 @@ describe("a release date that moves", () => {
     expect(await lines(db)).toEqual(["Release date of Zz coming moved from 12 Mar 2027 to 3 Feb 2028; filled in genre"]);
   });
 
+  it("keeps a year that said something else than the date did", async () => {
+    const { db, filler } = await setup(web({ store: { 5: day("3 Feb, 2028") } }), { now: NOW });
+    const g = await coming(db, { releaseYear: 2029 });
+    await filler.fillOne(g.id);
+    expect(await get(db, g.id)).toMatchObject({ releaseDate: "2028-02-03", releaseYear: 2029 });
+  });
+
   it("takes IGDB's day before Steam's, but not a date of IGDB's that only stands for a year or a quarter", async () => {
     const after = async (igdb: Partial<RawIgdb>, said: string) => {
       const w = web({ igdb: [{ id: 9, name: "Zz coming", ...igdb }], store: { 5: day(said) } });

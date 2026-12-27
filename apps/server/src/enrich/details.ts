@@ -298,7 +298,9 @@ export function planMove(row: typeof games.$inferSelect, f: Found, today: string
   const date = f.igdbUnanswered ? undefined : f.vagueDate ? f.steam?.exactDate : f.releaseDate;
   if (!date || date === row.releaseDate) return {};
   const year = Number(date.slice(0, 4));
-  return { releaseDate: date, ...(year !== row.releaseYear && !row.detailsSkip.includes("releaseYear") ? { releaseYear: year } : {}) };
+  // The year goes with the date, unless it already said something else (typed by you, or from your sheet).
+  const inStep = row.releaseYear == null || row.releaseYear === Number(row.releaseDate.slice(0, 4));
+  return { releaseDate: date, ...(inStep && year !== row.releaseYear && !row.detailsSkip.includes("releaseYear") ? { releaseYear: year } : {}) };
 }
 
 function planFillAll(row: typeof games.$inferSelect, f: Found, platform: string | null): Partial<typeof games.$inferInsert> {
