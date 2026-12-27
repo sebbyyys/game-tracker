@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Eye, Monitor } from "lucide-react";
+import { ChevronDown, Eye, Monitor } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { playingSummary } from "@gt/core";
 import { Switch } from "../components/playing/fields.tsx";
@@ -158,7 +158,7 @@ export function PlayingPage() {
           // On a phone the view controls fold into one button, so the first game is at the top.
           <>
             <button type="button" className="btn" aria-haspopup="dialog" onClick={() => setViewOpen(true)}>
-              <Icon icon={Eye} /> View
+              <Icon icon={Eye} /> View <Icon icon={ChevronDown} />
             </button>
             {sel.select.on ? selectButton : null}
           </>

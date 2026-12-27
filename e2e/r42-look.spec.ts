@@ -145,6 +145,7 @@ for (const style of ["classic", "midnight"])
         await put(page, { playing: { pinnedGameId: g.id } });
         await open(page, "playing", style, theme);
         // First as the card on top, then, moved on from, as a row.
+        await expect(hero(page)).toContainText(g.title);
         for (const card of [hero(page), row(page, g.id)]) {
           if ((await card.count()) === 0) await page.getByRole("button", { name: "Next game" }).click();
           await expect(card).toHaveAttribute("data-tint", "");
