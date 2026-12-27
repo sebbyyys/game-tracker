@@ -1,8 +1,9 @@
 /**
- * Gallery cards keep their box when selected, the Backlog scope control (Owned | All | Wishlist only), and Lookup gone from the nav.
+ * Gallery cards keep their box when selected, the Backlog scope control (Owned | All, in Filters), and Lookup gone from the nav.
  * Read-only: nothing is created or changed, only view and scope choices in localStorage.
  */
 import { expect, test, type Page } from "@playwright/test";
+import { openFilters, openView, startSelecting } from "./backlog-helpers.ts";
 
 async function signIn(page: Page) {
   await page.goto("./");
@@ -33,6 +34,8 @@ const box = async (page: Page, i: number) => {
 for (const path of ["wishlist", "backlog"]) {
   test(`${path} gallery: a selected card keeps exactly its size`, async ({ page }) => {
     await open(page, path);
+    // On the Backlog the checkboxes come with View, then Select.
+    if (path === "backlog") await startSelecting(page);
     const before = await box(page, 0);
     const neighbour = await box(page, 1);
     const metaBefore = (await page.locator(".gl-card").first().locator(".gl-meta").boundingBox())!.height;
@@ -63,34 +66,37 @@ test("backlog scope: owned by default, switching changes the count and is rememb
   const wish = rows.length - owned;
   expect(wish).toBeGreaterThan(0);
   await page.goto("backlog");
-  const seg = page.getByRole("group", { name: "Show owned or wishlist games" });
+  const seg = (await openFilters(page)).getByRole("group", { name: "Show owned or wishlist games" });
   await expect(seg.getByRole("button", { name: /^Owned/ })).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".bl-count")).toHaveText(`${owned} games`);
   await expect(page.locator(".status")).toContainText(`${owned}`);
   await seg.getByRole("button", { name: /^All/ }).click();
   await expect(page.locator(".bl-count")).toHaveText(`${rows.length} games`);
-  await seg.getByRole("button", { name: /^Wishlist only/ }).click();
-  await expect(page.locator(".bl-count")).toHaveText(`${wish} games`);
-  expect(await page.evaluate(() => localStorage.getItem("gt.backlog.scope"))).toBe("wishlist");
+  expect(await page.evaluate(() => localStorage.getItem("gt.backlog.scope"))).toBe("all");
   await page.reload();
-  await expect(seg.getByRole("button", { name: /^Wishlist only/ })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator(".bl-count")).toHaveText(`${wish} games`);
+  await expect(page.locator(".bl-count")).toHaveText(`${rows.length} games`);
+  await openFilters(page);
+  await expect(seg.getByRole("button", { name: /^All/ })).toHaveAttribute("aria-pressed", "true");
   // The sidebar number matches the default scope.
   await expect(page.getByRole("link", { name: /^Backlog/ }).locator(".cnt")).toHaveText(String(owned));
+  // "Wishlist only" is gone (the wishlist has its own page): a stored choice of it shows the owned games.
+  await page.evaluate(() => localStorage.setItem("gt.backlog.scope", "wishlist"));
+  await page.reload();
+  await expect(page.locator(".bl-count")).toHaveText(`${owned} games`);
   await page.evaluate(() => localStorage.removeItem("gt.backlog.scope"));
 });
 
 test("backlog scope: Export CSV follows it", async ({ page }) => {
   await signIn(page);
-  await page.evaluate(() => localStorage.setItem("gt.backlog.scope", "wishlist"));
-  const rows = (await (await page.request.get("api/views/backlog")).json()).rows as { row: { owned: boolean } }[];
-  const wish = rows.filter((r) => !r.row.owned).length;
+  await page.evaluate(() => localStorage.setItem("gt.backlog.scope", "all"));
+  const rows = (await (await page.request.get("api/views/backlog")).json()).rows as unknown[];
   await page.goto("backlog");
+  await expect(page.locator(".bl-count")).toHaveText(`${rows.length} games`);
   const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: /Export CSV/ }).click();
+  await (await openView(page)).getByRole("button", { name: "Export CSV" }).click();
   const file = await download;
   const text = await (await import("node:fs/promises")).readFile((await file.path())!, "utf8");
-  expect(text.trim().split(/\r?\n/).length).toBe(wish + 1);
+  expect(text.trim().split(/\r?\n/).length).toBe(rows.length + 1);
   await page.evaluate(() => localStorage.removeItem("gt.backlog.scope"));
 });
 

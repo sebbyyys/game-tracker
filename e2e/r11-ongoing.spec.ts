@@ -3,6 +3,7 @@
  * Real changes are undone through the activity log; the suggestion and Now playing checks use route mocks.
  */
 import { expect, test, type Page } from "@playwright/test";
+import { openFilters, startSelecting } from "./backlog-helpers.ts";
 
 test.use({ viewport: { width: 1440, height: 900 } });
 test.describe.configure({ mode: "serial" });
@@ -73,7 +74,7 @@ test("mark a backlog game ongoing from the drawer, see the badge and the filter,
 
   const row = page.locator(`table.sheet tbody tr[data-id="${g.id}"]`);
   await page.goto("backlog");
-  const kind = page.getByRole("group", { name: "Show finishable or ongoing games" });
+  const kind = (await openFilters(page)).getByRole("group", { name: "Show finishable or ongoing games" });
   await expect(kind.getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("searchbox", { name: "Search backlog titles" }).fill(g.title);
   await expect(row.getByText("Ongoing", { exact: true }).first()).toBeVisible();
@@ -95,6 +96,7 @@ test("bulk bar can mark games ongoing and not ongoing", async ({ page }) => {
   const rows = page.locator("table.sheet tbody tr[data-id]");
   await expect(rows.nth(1)).toBeVisible();
   const id = Number(await rows.nth(0).getAttribute("data-id"));
+  await startSelecting(page);
   await rows.nth(0).locator("input[type=checkbox]").check();
   const bar = page.getByRole("region", { name: "Edit selected rows" });
   await bar.getByRole("button", { name: "Ongoing" }).click();

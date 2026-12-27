@@ -12,6 +12,7 @@ import { csvText } from "./table/exportCsv.ts";
 import { applyFilters, facetCounts } from "./table/facets.ts";
 import { downloadCsv, isoDay } from "./table/csv.ts";
 import { TableTools } from "./table/TableTools.tsx";
+import type { ColumnPrefs } from "./table/columnPrefs.ts";
 import { useColumnPrefs } from "./table/useColumnPrefs.ts";
 import { useColumnResize } from "./table/useColumnResize.ts";
 import { isPinnedEnd } from "./table/columnWidths.ts";
@@ -61,6 +62,8 @@ export interface Column<T> {
   /** Not rendered below 760px (the column is left out of the DOM, not hidden with CSS). */
   hideOnPhone?: boolean;
   className?: string;
+  /** The column's name in the CSV file, when the header says something else. */
+  csvHeader?: string;
   /** Plain-text value for "Export CSV" (the cell is React, which can't be exported). Without it the export falls back to the sort value, then the facet value. */
   csv?: (row: T) => string | number | null;
 }
@@ -117,6 +120,11 @@ export interface TableContext<T> {
   /** Facet columns with their distinct values and counts, for building filter UI outside the header (phone sheet). */
   /** The "Columns" and "Export CSV" buttons (needs `tableId`); put them in the toolbar. Null without a `tableId`. */
   tableTools: ReactNode;
+  /** The same two jobs for a page that puts them in a menu of its own (needs `tableId`). */
+  tools: { columns: Column<T>[]; prefs: ColumnPrefs; setPrefs: (p: ColumnPrefs) => void; showColumns: boolean; exportCsv: () => void; canExport: boolean } | null;
+  /** Whether rows are being picked (only with `selectMode`, or on a phone). Stopping drops the selection. */
+  picking: boolean;
+  setPicking: (on: boolean) => void;
   facets: { id: string; name: string; label?: (v: string) => ReactNode; options: [value: string, count: number][] }[];
 }
 
@@ -237,6 +245,7 @@ export function DataTable<T>({
   groups,
   expanded,
   swipe,
+  selectMode = false,
 }: {
   rows: T[];
   columns: Column<T>[];
@@ -300,6 +309,11 @@ export function DataTable<T>({
   expanded?: (row: T) => ReactNode;
   /** Phone card rows: the actions uncovered by swiping a row. Keep it stable (useCallback), rows are memoized. */
   swipe?: (row: T) => SwipeActions | null;
+  /**
+   * Checkboxes stay away until the page's "Select" (ctx.setPicking) or the x key, on wide screens too. The page also has its
+   * own "Sort by" and view switch, so the bar above cards and the gallery only shows while picking.
+   */
+  selectMode?: boolean;
 }) {
   const phone = usePhone();
   const wallOn = view === "wall" && wall != null;
@@ -307,8 +321,8 @@ export function DataTable<T>({
   const galleryOn = cardCfg != null;
   const cards = phone && card != null && !galleryOn;
   // Phones keep the lists clean: checkboxes appear after "Select".
-  const picker = selectable && phone && (cards || galleryOn);
-  const [picking, setPicking] = useState(false);
+  const picker = selectable && (selectMode || (phone && (cards || galleryOn)));
+  const [picking, setPickingState] = useState(false);
   const checks = selectable && (!picker || picking);
   const [sort, setSort] = useState<SortState | undefined>(initialSort);
   const ownFilters = useState<Record<string, string[]>>({});
@@ -343,7 +357,8 @@ export function DataTable<T>({
   // Latest props, read by stable callbacks so rows are not invalidated by inline lambdas.
   // `tick` is set while picking on a phone: a tap on a row then ticks it instead of opening the game.
   const latest = useRef<{ getId: (row: T) => number | string; onOpen?: (row: T) => void; rowClassName?: (row: T) => string | undefined; tick: boolean }>({ getId, onOpen, rowClassName, tick: false });
-  latest.current = { getId, onOpen, rowClassName, tick: picker && picking };
+  // With a mouse a row still opens while picking; on a phone the tap ticks it.
+  latest.current = { getId, onOpen, rowClassName, tick: phone && picker && picking };
 
   // The header reflects a sort click at once; reordering the rows follows without blocking that paint.
   const rowSort = useDeferredValue(sort);
@@ -456,7 +471,7 @@ export function DataTable<T>({
   const { prefs, setPrefs, applied } = useColumnPrefs(tableId, columns, defaultHidden);
   const shownColumns = useMemo(() => (phone ? applied.filter((c) => !c.hideOnPhone) : applied), [applied, phone]);
 
-  const { layout, drag, reset, onKeyDown: onResizeKey, report } = useColumnResize(wrapRef, shownColumns, prefs, setPrefs, { lead: selectable ? 40 : 0, flexMin: phone ? 160 : 240, minWidth, view: viewWidth });
+  const { layout, drag, reset, onKeyDown: onResizeKey, report } = useColumnResize(wrapRef, shownColumns, prefs, setPrefs, { lead: checks ? 40 : 0, flexMin: phone ? 160 : 240, minWidth, view: viewWidth });
   // Phones show cards; a table without a `tableId` has nowhere to remember widths.
   const resizable = (c: Column<T>) => !phone && tableId != null && c.header !== "" && !isPinnedEnd(c);
 
@@ -502,6 +517,10 @@ export function DataTable<T>({
     [columns, rows, searched, filters],
   );
   const clearSelection = useCallback(() => setSelectedIds(new Set()), []);
+  const setPicking = useCallback((on: boolean) => {
+    setPickingState(on);
+    if (!on) setSelectedIds(new Set());
+  }, []);
   const setFilter = useCallback((id: string, values: string[]) => setFilters((f) => ({ ...f, [id]: values })), [setFilters]);
   const clearFilters = useCallback(() => setFilters({}), [setFilters]);
   const noMatches = (
@@ -514,11 +533,16 @@ export function DataTable<T>({
   );
   const none = empty ?? noMatches;
   const exportCsv = () => downloadCsv(`${tableId}-${isoDay()}.csv`, csvText(shownColumns, ordered));
+  const showColumns = !galleryOn && !cards && !custom;
+  const canExport = !loading && ordered.length > 0;
   const tableTools = tableId ? (
-    <TableTools columns={columns} prefs={prefs} setPrefs={setPrefs} showColumns={!galleryOn && !cards && !custom} onExport={exportCsv} canExport={!loading && ordered.length > 0} />
+    <TableTools columns={columns} prefs={prefs} setPrefs={setPrefs} defaultHidden={defaultHidden} showColumns={showColumns} onExport={exportCsv} canExport={canExport} />
   ) : null;
   const ctx: TableContext<T> = {
     tableTools,
+    tools: tableId ? { columns, prefs, setPrefs, showColumns, exportCsv, canExport } : null,
+    picking: picker && picking,
+    setPicking,
     rows: ordered,
     selected,
     clearSelection,
@@ -556,12 +580,14 @@ export function DataTable<T>({
     else if (e.key === "End") move(visible.length);
     else if ((e.key === " " || e.key === "x") && selectable && visible[active]) {
       e.preventDefault();
+      if (selectMode) setPickingState(true);
       onToggle(getId(visible[active]!));
     } else if (e.key === "Enter" && onOpen && visible[active]) {
       e.preventDefault();
       onOpen(visible[active]!);
     } else if (e.key === "Escape") {
       if (selectedIds.size) setSelectedIds(new Set());
+      else if (selectMode && picking) setPickingState(false);
       else setActive(-1);
     }
   };
@@ -598,9 +624,20 @@ export function DataTable<T>({
   const rowCls = (r: T) => `${onOpen ? "clickable " : ""}${rowClassName?.(r) ?? ""}`.trim();
 
   const sortOptions = columns.filter((c) => c.sort).map((c) => ({ id: c.id, label: c.sortLabel ?? c.header, defaultDesc: c.align === "right" }));
+  // In select mode Space and x still work on a card before "Select": they start picking.
+  const cardKeys = selectMode
+    ? {
+        selectable,
+        boxes: checks,
+        onToggle: (id: number | string) => {
+          setPickingState(true);
+          onToggle(id);
+        },
+      }
+    : { selectable: checks, onToggle };
   // A gallery card opens through a button, not the row click: while picking, it ticks too.
-  const openCard = picker && picking ? (row: T) => onToggle(getId(row)) : onOpen;
-  const bar = (
+  const openCard = phone && picker && picking ? (row: T) => onToggle(getId(row)) : onOpen;
+  const bar = selectMode && !picking ? null : (
     <div className={`cl-bar gl-bar${picker && picking ? " picking" : ""}`}>
       {checks ? (
         <label className="cr-chk">
@@ -621,16 +658,13 @@ export function DataTable<T>({
           type="button"
           className="btn cl-select"
           aria-label={picking ? "Done selecting" : undefined}
-          onClick={() => {
-            if (picking) clearSelection();
-            setPicking(!picking);
-          }}
+          onClick={() => setPicking(!picking)}
         >
           {picking ? "Done" : "Select"}
         </button>
       ) : null}
-      <SortControl options={sortOptions} sort={sort} onChange={setSort} />
-      {barEnd}
+      {selectMode ? null : <SortControl options={sortOptions} sort={sort} onChange={setSort} />}
+      {selectMode ? null : barEnd}
     </div>
   );
 
@@ -655,7 +689,7 @@ export function DataTable<T>({
               {wallParts.map((sec) => (
                 <section key={sec.key} className="gl-sec" aria-label={sec.label}>
                   {sec.heading}
-                  <Gallery<T> {...cardCfg!} minCardWidth={cardWidth} gameId={gameId} items={sec.rows} getId={getId} label={`${label}: ${sec.label}`} onOpen={openCard} selectable={checks} selectedIds={selectedIds} onToggle={onToggle} scroll="page" />
+                  <Gallery<T> {...cardCfg!} minCardWidth={cardWidth} gameId={gameId} items={sec.rows} getId={getId} label={`${label}: ${sec.label}`} onOpen={openCard} {...cardKeys} selectedIds={selectedIds} scroll="page" />
                 </section>
               ))}
             </div>
@@ -669,7 +703,7 @@ export function DataTable<T>({
                       <section key={sec.key} className="gl-sec" aria-label={String(sec.key)}>
                         {groupHead(sec.key, sec.rows.length, "div")}
                         {groups!.collapsed.has(sec.key) ? null : (
-                          <Gallery<T> {...cardCfg!} gameId={gameId} items={sec.rows} getId={getId} label={`${label}: ${sec.key}`} onOpen={openCard} selectable={checks} selectedIds={selectedIds} onToggle={onToggle} scroll="page" />
+                          <Gallery<T> {...cardCfg!} gameId={gameId} items={sec.rows} getId={getId} label={`${label}: ${sec.key}`} onOpen={openCard} {...cardKeys} selectedIds={selectedIds} scroll="page" />
                         )}
                       </section>
                     ))}
@@ -684,9 +718,8 @@ export function DataTable<T>({
               getId={getId}
               label={label}
               onOpen={openCard}
-              selectable={checks}
+              {...cardKeys}
               selectedIds={selectedIds}
-              onToggle={onToggle}
               loading={loading}
               skeletonCount={Math.min(skeletonRows, 24)}
               empty={none}
@@ -720,7 +753,7 @@ export function DataTable<T>({
   }
 
   const dens = density ?? (roomy ? "comfortable" : undefined);
-  const span = laid.length + (selectable ? 1 : 0);
+  const span = laid.length + (checks ? 1 : 0);
   // Never squeeze the title below a readable width: the table scrolls sideways instead (see tableLayout).
   const tableStyle = { minWidth: layout.minWidth, ...Object.fromEntries(layout.lefts.map((x, i) => [`--fz-${i}`, `${x}px`])) } as CSSProperties;
   return (
@@ -747,14 +780,14 @@ export function DataTable<T>({
         >
           <table className={`sheet${dens === "comfortable" ? " roomy" : ""}${dens === "compact" ? " compact" : ""}`} style={tableStyle} aria-rowcount={loading ? undefined : visible.length}>
             <colgroup>
-              {selectable ? <col style={{ width: 40 }} /> : null}
+              {checks ? <col style={{ width: 40 }} /> : null}
               {laid.map((c) => (
                 <col key={c.id} data-col={c.id} style={widthOf.get(c.id) ? { width: widthOf.get(c.id) } : undefined} />
               ))}
             </colgroup>
             <thead>
               <tr>
-                {selectable ? (
+                {checks ? (
                   <th className="fz c0" style={C0_STYLE}>
                     <input
                       type="checkbox"
@@ -822,7 +855,7 @@ export function DataTable<T>({
               {loading ? (
                 Array.from({ length: skeletonRows }, (_, i) => (
                   <tr className="skr" key={i} aria-hidden="true">
-                    {selectable ? <td className="fz c0" style={C0_STYLE} /> : null}
+                    {checks ? <td className="fz c0" style={C0_STYLE} /> : null}
                     {laid.map((c, j) => (
                       <td key={c.id} className={metas[j]!.cls} style={metas[j]!.style}>
                         {j === 0 && skeletonArt ? (
@@ -845,7 +878,7 @@ export function DataTable<T>({
                 (() => {
                   const rowOf = (r: T, i: number, ri?: number): ReactNode[] => {
                     const id = rowKey(r);
-                    const node = <Row<T> key={id} r={r} id={id} ri={ri} isSel={selectedIds.has(id)} isActive={i === active} selectable={selectable} metas={metas} className={rowCls(r)} onToggle={onToggle} onRowClick={onRowClick} warm={warm} gid={gidOf(r)} />;
+                    const node = <Row<T> key={id} r={r} id={id} ri={ri} isSel={selectedIds.has(id)} isActive={i === active} selectable={checks} metas={metas} className={rowCls(r)} onToggle={onToggle} onRowClick={onRowClick} warm={warm} gid={gidOf(r)} />;
                     const more = expanded?.(r);
                     return more ? [node, <tr className="xrow" key={`x-${id}`}><td colSpan={span}>{more}</td></tr>] : [node];
                   };
@@ -870,7 +903,7 @@ export function DataTable<T>({
                   for (let i = from; i < to; i++) {
                     const r = visible[i]!;
                     const id = rowKey(r);
-                    out.push(<Row<T> key={id} r={r} id={id} ri={windowed ? i + 2 : undefined} isSel={selectedIds.has(id)} isActive={i === active} selectable={selectable} metas={metas} className={rowCls(r)} onToggle={onToggle} onRowClick={onRowClick} warm={warm} gid={gidOf(r)} />);
+                    out.push(<Row<T> key={id} r={r} id={id} ri={windowed ? i + 2 : undefined} isSel={selectedIds.has(id)} isActive={i === active} selectable={checks} metas={metas} className={rowCls(r)} onToggle={onToggle} onRowClick={onRowClick} warm={warm} gid={gidOf(r)} />);
                   }
                   if (bottom > 0) out.push(<tr className="vs" key="vs-bottom" aria-hidden="true"><td colSpan={span} style={{ height: bottom }} /></tr>);
                   return out;

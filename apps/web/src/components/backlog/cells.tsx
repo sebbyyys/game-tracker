@@ -43,20 +43,23 @@ export interface RowPop {
 }
 export type OpenRowPop = (kind: RowPop["kind"], game: ViewGame, anchor: HTMLElement) => void;
 
-/** Priority as a coloured dot and word; click to change it in place. A plain button: the one shared menu lives in `RowMenus`. */
-export function PriorityTrigger({ game, onOpen }: { game: ViewGame; onOpen: OpenRowPop }) {
+/**
+ * Priority as a coloured dot and word; click to change it in place. A plain button: the one shared menu lives in `RowMenus`.
+ * `long` is the word in a line of text ("High priority"), coloured and without the dot.
+ */
+export function PriorityTrigger({ game, onOpen, long = false }: { game: ViewGame; onOpen: OpenRowPop; long?: boolean }) {
   const label = game.priority ?? "Not set";
   const c = priorityColor(game.priority);
   return (
     <button
       type="button"
-      className={`prio${c ? "" : " unset"}`}
+      className={`prio${c ? "" : " unset"}${long ? " prio-word" : ""}`}
       style={c ? ({ "--c": c } as CSSProperties) : undefined}
       aria-haspopup="menu"
       aria-label={`Priority ${label} for ${game.title}, change`}
       onClick={(e) => onOpen("prio", game, e.currentTarget)}
     >
-      {label}
+      {long ? (game.priority ? `${label} priority` : "No priority") : label}
     </button>
   );
 }

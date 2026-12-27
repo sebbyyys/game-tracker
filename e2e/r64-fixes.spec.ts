@@ -1,9 +1,10 @@
 /**
- * Round 64: fixes. Saved view chips turn on and off (deleting is in the Views menu, with Undo), Mastered starts ticked only
+ * Round 64: fixes. Saved view chips turn on and off (deleting is in the View menu, with Undo), Mastered starts ticked only
  * when the achievements bear it out, a finished game's review is on its Overview, search opens empty and the backup
  * wording. Makes its own games and removes them.
  */
 import { expect, test, type Page } from "@playwright/test";
+import { openFilters, openView } from "./backlog-helpers.ts";
 
 const H = { "x-gt-client": "e2e" };
 const stamp = `Zz e2e r64 ${Date.now() % 1_000_000}`;
@@ -46,6 +47,8 @@ test("saved view chips: on while applied, off again on a second press or a chang
   const owned = page.getByRole("button", { name: /^Owned/ }).first();
   const platform = page.getByRole("button", { name: "Remove Platform filter" });
   const length = page.getByRole("button", { name: "Remove Length filter" });
+  // "Owned" is in the filters panel, which stays open beside the chips.
+  await openFilters(page);
   await expect(chip).toHaveAttribute("aria-pressed", "false");
   // No cross on a chip any more.
   await expect(chips.getByRole("button", { name: /^Remove saved view/ })).toHaveCount(0);
@@ -91,8 +94,7 @@ test("a deleted view comes back with Undo", async ({ page }) => {
   const chips = page.getByRole("group", { name: "Saved views" });
   const chip = chips.getByRole("button", { name: "Switch only", exact: true });
   await expect(chip).toBeVisible();
-  await page.getByRole("button", { name: /^Views/ }).click();
-  await page.getByRole("menuitem", { name: "Rename or delete views…" }).click();
+  await (await openView(page)).getByRole("button", { name: "Rename or delete views…" }).click();
   await page.getByRole("button", { name: "Delete view Switch only" }).click();
   const gone = page.locator(".toast", { hasText: 'Deleted view "Switch only".' });
   await expect(gone).toBeVisible();

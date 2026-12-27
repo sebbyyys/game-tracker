@@ -2,7 +2,7 @@ import { ArrowDown, ArrowUp, Columns3, Download, RotateCcw } from "lucide-react"
 import { useEffect, useRef, useState } from "react";
 import { Menu } from "../Menu.tsx";
 import { Icon } from "../ui.tsx";
-import { isFixedColumn, isDefaultPrefs, listForMenu, moveColumn, toggleColumn, type ColumnPrefs } from "./columnPrefs.ts";
+import { defaultPrefs, isFixedColumn, isDefaultPrefs, listForMenu, moveColumn, toggleColumn, type ColumnPrefs } from "./columnPrefs.ts";
 import "../../styles/table-tools.css";
 
 interface Col {
@@ -15,7 +15,7 @@ interface Col {
  * The "Columns" popover: a checkbox per column plus move up / down buttons, with the fixed columns (Title, frozen,
  * row actions) shown disabled. `columns` is everything the page defines; `prefs` is what the user chose.
  */
-function ColumnsMenu({ columns, prefs, setPrefs, anchor, onClose }: { columns: Col[]; prefs: ColumnPrefs; setPrefs: (p: ColumnPrefs) => void; anchor: HTMLElement; onClose: () => void }) {
+export function ColumnsMenu({ columns, prefs, setPrefs, defaultHidden, anchor, onClose }: { columns: Col[]; prefs: ColumnPrefs; setPrefs: (p: ColumnPrefs) => void; defaultHidden?: readonly string[]; anchor: HTMLElement; onClose: () => void }) {
   const fixed = columns.filter((c) => isFixedColumn(c) && c.header !== "");
   const movable = listForMenu(columns, prefs);
   const hidden = new Set(prefs.hidden);
@@ -64,7 +64,7 @@ function ColumnsMenu({ columns, prefs, setPrefs, anchor, onClose }: { columns: C
         ))}
       </div>
       <div className="mf">
-        <button type="button" className="btn ghost" disabled={isDefaultPrefs(prefs)} onClick={() => setPrefs({ hidden: [], order: [] })}>
+        <button type="button" className="btn ghost" disabled={isDefaultPrefs(prefs, defaultHidden)} onClick={() => setPrefs(defaultPrefs(defaultHidden))}>
           <Icon icon={RotateCcw} />
           Reset to default
         </button>
@@ -81,6 +81,7 @@ export function TableTools({
   columns,
   prefs,
   setPrefs,
+  defaultHidden,
   showColumns,
   onExport,
   canExport,
@@ -88,12 +89,13 @@ export function TableTools({
   columns: Col[];
   prefs: ColumnPrefs;
   setPrefs: (p: ColumnPrefs) => void;
+  defaultHidden?: readonly string[];
   showColumns: boolean;
   onExport: () => void;
   canExport: boolean;
 }) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
-  const changed = !isDefaultPrefs(prefs);
+  const changed = !isDefaultPrefs(prefs, defaultHidden);
   return (
     <span className="tt">
       {showColumns ? (
@@ -106,7 +108,7 @@ export function TableTools({
         <Icon icon={Download} />
         Export CSV
       </button>
-      {anchor ? <ColumnsMenu columns={columns} prefs={prefs} setPrefs={setPrefs} anchor={anchor} onClose={() => setAnchor(null)} /> : null}
+      {anchor ? <ColumnsMenu columns={columns} prefs={prefs} setPrefs={setPrefs} defaultHidden={defaultHidden} anchor={anchor} onClose={() => setAnchor(null)} /> : null}
     </span>
   );
 }

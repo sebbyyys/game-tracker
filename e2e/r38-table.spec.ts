@@ -4,6 +4,7 @@
  * E2E_PASSWORD.
  */
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { openView } from "./backlog-helpers.ts";
 
 test.use({ viewport: { width: 1440, height: 1200 }, serviceWorkers: "block" });
 
@@ -44,18 +45,25 @@ test.afterEach(async ({ page }) => {
 
 const rows = (page: Page) => page.locator("table.sheet tbody tr[data-id]");
 
-/** One backlog game of every length, alone in the table view of the given look. */
-async function backlog(page: Page, look: (typeof LOOKS)[number] = "classic", density: "comfortable" | "compact" = "comfortable") {
+/**
+ * One backlog game of every length, alone in the table view of the given look. `all` shows every column (Released,
+ * Priority, Length, Pick and the others are off until chosen), for the tests that resize them.
+ */
+async function backlog(page: Page, look: (typeof LOOKS)[number] = "classic", density: "comfortable" | "compact" = "comfortable", all = false) {
   if (!made.length) for (const [name, min] of LENGTHS) await add(page, { title: `${NAME} ${name}`, owned: true, priority: "High", platform: "Linux", ...(min ? { hltbMainMin: min } : { ongoing: true }) });
   await page.evaluate(
-    ([l, d]) => {
+    ([l, d, a]) => {
       localStorage.setItem("gt-style", l);
       localStorage.setItem("gt.backlog.view", "table");
       localStorage.setItem("gt.backlog.shelf", "0");
       localStorage.setItem("gt.backlog.density", d);
       localStorage.removeItem("gt.backlog.columns");
+      if (a) {
+        localStorage.setItem("gt.backlog.columns", JSON.stringify({ hidden: [], order: [] }));
+        localStorage.setItem("gt.backlog.columns.next", "1");
+      }
     },
-    [look, density] as const,
+    [look, density, all] as const,
   );
   await show(page);
   await expect(page.locator("html")).toHaveAttribute("data-style", look);
@@ -117,12 +125,12 @@ for (const look of LOOKS) {
   for (const density of ["comfortable", "compact"] as const) {
     test(`${look}, ${density}: start button and row menu stay inside the table at every width`, async ({ page }) => {
       test.setTimeout(90_000);
-      await backlog(page, look, density);
+      await backlog(page, look, density, true);
       for (const name of ["Short", "Medium", "Long", "Epic", "Ongoing"]) await expect(page.locator("table.sheet tbody .lenp", { hasText: name })).toHaveCount(1);
       for (const lengthShown of [true, false]) {
         if (!lengthShown) {
           await page.setViewportSize({ width: 1440, height: 1200 });
-          await page.getByRole("button", { name: "Columns" }).click();
+          await (await openView(page)).getByRole("button", { name: "Choose columns…" }).click();
           await page.getByRole("menu", { name: "Choose columns" }).getByRole("checkbox", { name: "Length" }).uncheck();
           await page.keyboard.press("Escape");
           await expect(page.getByRole("columnheader", { name: "Length" })).toHaveCount(0);
@@ -146,16 +154,11 @@ for (const look of LOOKS) {
   }
 }
 
-test("the start button shows on hover and on the keyboard row, and P starts it", async ({ page }) => {
+test("the start button is in every row, and P starts the keyboard row's game", async ({ page }) => {
   await backlog(page);
-  const play = rows(page).nth(1).getByRole("button", { name: /^Start playing / });
-  await expect(play).toHaveCSS("opacity", "0");
-  await rows(page).nth(1).hover();
-  await expect(play).toHaveCSS("opacity", "1");
-  await page.mouse.move(0, 0);
+  await expect(rows(page).nth(1).getByRole("button", { name: /^Start playing / })).toHaveCSS("opacity", "1");
   await page.getByRole("region", { name: /^Backlog table/ }).focus();
   await page.keyboard.press("j");
-  await expect(rows(page).nth(0).getByRole("button", { name: /^Start playing / })).toHaveCSS("opacity", "1");
   await page.keyboard.press("p");
   await expect(page.getByRole("dialog", { name: "Start playing" })).toBeVisible();
 });
@@ -199,16 +202,16 @@ test("drag, double-click, reload and reset", async ({ page }) => {
   await expect.poll(async () => (await sizes(page)).platform).toBe(before.platform! + 24);
 
   // A click that doesn't move saves nothing; Escape gives up a drag.
-  await handle(page, "Priority").click();
+  await handle(page, "Main").click();
   expect((await stored(page))?.widths).toEqual({ platform: before.platform! + 24 });
-  await grab(page, handle(page, "Priority"), 80);
+  await grab(page, handle(page, "Main"), 80);
   await page.keyboard.press("Escape");
   await page.mouse.up();
-  await expect.poll(async () => (await sizes(page)).priority).toBe(before.priority);
+  await expect.poll(async () => (await sizes(page)).main).toBe(before.main);
   expect((await stored(page))?.widths).toEqual({ platform: before.platform! + 24 });
 
   // The Columns popover's reset puts widths back too.
-  await page.getByRole("button", { name: "Columns" }).click();
+  await (await openView(page)).getByRole("button", { name: "Choose columns…" }).click();
   await page.getByRole("menu", { name: "Choose columns" }).getByRole("button", { name: "Reset to default" }).click();
   await page.keyboard.press("Escape");
   await expect.poll(() => sizes(page)).toEqual(before);
@@ -216,10 +219,12 @@ test("drag, double-click, reload and reset", async ({ page }) => {
 });
 
 test("limits: the header stays whole, and broken stored widths are ignored", async ({ page }) => {
-  await backlog(page);
+  await backlog(page, "classic", "comfortable", true);
   const before = await sizes(page);
-  for (const header of ["Released", "Priority", "What next", "Length", "Pick"]) {
+  for (const header of ["Released", "Priority", "What next score", "Length", "Pick"]) {
     const h = handle(page, header);
+    // Pick is no longer a frozen column: start from the left, or it can sit under the title.
+    await page.locator(".tw").evaluate((el) => (el.scrollLeft = 0));
     await drag(page, h, -900);
     const th = page.locator("table.sheet thead th", { has: h });
     const min = Number(await h.getAttribute("aria-valuemin"));
@@ -281,8 +286,8 @@ test("the title takes spare room, and the table scrolls when the columns outgrow
   await handle(page, "Platform").dblclick();
   await expect.poll(() => sizes(page)).toEqual(before);
 
-  // The title itself: narrower leaves the room before the actions, and nothing else moves.
-  await drag(page, handle(page, "Title"), -200);
+  // The title ("Game") itself: narrower leaves the room before the actions, and nothing else moves.
+  await drag(page, handle(page, "Game"), -200);
   await expect.poll(() => sizes(page)).toEqual({ ...before, title: before.title! - 200 });
   expect(await scrollable(page)).toBe(0);
   for (const end of [false, true]) expect(await outside(page, end)).toEqual([]);
@@ -291,19 +296,19 @@ test("the title takes spare room, and the table scrolls when the columns outgrow
   expect(Math.round(view.x + view.width - (acts.x + acts.width))).toBeLessThanOrEqual(1);
   await show(page);
   await expect.poll(async () => (await sizes(page)).title).toBe(before.title! - 200);
-  await handle(page, "Title").dblclick();
+  await handle(page, "Game").dblclick();
   await expect.poll(() => sizes(page)).toEqual(before);
 
   // A frozen column moves the title along with it.
-  await drag(page, handle(page, "Pick"), 40);
-  await expect.poll(async () => (await sizes(page)).pick).toBe(before.pick! + 40);
-  const pick = (await page.locator('thead th[data-col="pick"]').boundingBox())!;
-  for (const cell of [page.locator('thead th[data-col="title"]'), rows(page).first().locator("td").nth(2)]) expect((await cell.boundingBox())!.x).toBeCloseTo(pick.x + pick.width, 0);
+  await drag(page, handle(page, "Next"), 40);
+  await expect.poll(async () => (await sizes(page)).place).toBe(before.place! + 40);
+  const place = (await page.locator('thead th[data-col="place"]').boundingBox())!;
+  for (const cell of [page.locator('thead th[data-col="title"]'), rows(page).first().locator("td").nth(1)]) expect((await cell.boundingBox())!.x).toBeCloseTo(place.x + place.width, 0);
 });
 
 test("dragging the column next to the actions keeps its edge in sight", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 1200 });
-  await backlog(page);
+  await backlog(page, "classic", "comfortable", true);
   await page.locator(".tw").evaluate((el) => (el.scrollLeft = el.scrollWidth));
   const before = await sizes(page);
   await drag(page, handle(page, "Length"), 80);

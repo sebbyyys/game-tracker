@@ -28,6 +28,15 @@ export function compatRank(g: Compat): number | null {
   return (t < 0 ? 6 : t) * 10 + (d < 0 ? 5 : d);
 }
 
+/** What a game can be filtered by in the Linux column: its ProtonDB tier and Steam Deck rating, or "Unknown". */
+export function compatFacets(g: Compat): string[] {
+  const tier = g.protondbTier ? TIER[g.protondbTier]?.label : undefined;
+  const deck = g.deckStatus ? DECK[g.deckStatus]?.label : undefined;
+  const out = [tier && `ProtonDB ${tier}`, deck && `Deck ${deck}`].filter((x): x is string => !!x);
+  return out.length ? out : ["Unknown"];
+}
+export const COMPAT_ORDER = [...Object.values(TIER).map((t) => `ProtonDB ${t.label}`), ...Object.values(DECK).map((d) => `Deck ${d.label}`), "Unknown"];
+
 /** ProtonDB tier and Steam Deck rating: always a word, with a dot for the colour (never colour alone). Nothing known shows a dash. */
 export function CompatBadge({ game }: { game: Compat }) {
   const tier = game.protondbTier ? TIER[game.protondbTier] : undefined;

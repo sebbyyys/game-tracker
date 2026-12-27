@@ -3,6 +3,7 @@
  * Completed, then undo both (real dev app; counts end where they began). Needs AUTH_MODE=none, or E2E_PASSWORD.
  */
 import { expect, test, type Page } from "@playwright/test";
+import { startSelecting } from "./backlog-helpers.ts";
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -34,6 +35,7 @@ test("start with a past date, mark complete, see Started and Days to finish, und
   try {
     await page.goto("backlog");
     await page.getByRole("searchbox", { name: "Search backlog titles" }).fill(title);
+    await startSelecting(page);
     await page.getByRole("row", { name: re }).first().getByRole("checkbox", { name: "Select row" }).check();
     await page.getByRole("region", { name: "Edit selected rows" }).getByRole("button", { name: "Start playing" }).click();
     const start = page.getByRole("dialog", { name: "Start playing" });

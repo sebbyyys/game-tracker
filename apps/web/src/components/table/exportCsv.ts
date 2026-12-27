@@ -2,6 +2,8 @@ import { safeText, toCsv, type CsvValue } from "./csv.ts";
 
 interface ExportColumn<T> {
   header: string;
+  /** The column's name in the file, when the header on screen says something else. */
+  csvHeader?: string;
   csv?: (row: T) => string | number | null;
   sort?: (row: T) => number | string | null | undefined;
   filter?: { value: (row: T) => string | string[] };
@@ -18,7 +20,7 @@ export function cellValue<T>(c: ExportColumn<T>, row: T): CsvValue {
 export function csvText<T>(columns: ExportColumn<T>[], rows: T[]): string {
   const cols = columns.filter((c) => c.header !== "");
   return toCsv(
-    cols.map((c) => c.header),
+    cols.map((c) => c.csvHeader ?? c.header),
     rows.map((r) => cols.map((c) => cellValue(c, r))),
   );
 }

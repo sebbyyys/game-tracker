@@ -1,11 +1,11 @@
-import { AlignJustify, LibraryBig, Plus, Search, SlidersHorizontal, StretchHorizontal } from "lucide-react";
-import { lazy, Suspense, useCallback, useDeferredValue, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { LibraryBig, Plus, Search, SlidersHorizontal, X } from "lucide-react";
+import { lazy, Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { usePhone } from "../lib/use-media.ts";
 import { useStyle } from "../lib/theme.ts";
 import { useOwnView } from "../components/looks/handheld/useOwnView.ts";
 import { pickTip } from "../lib/pickTip.ts";
-import { formatDuration, formatPaid, formatRatio, pluralize } from "@gt/core";
+import { formatDuration, formatPaid, formatRatio, nextPlaces, nextReason, pluralize } from "@gt/core";
 import { moneyKey } from "../components/price/moneyKey.ts";
 import { Dialog } from "../components/Dialog.tsx";
 import { DataTable, type Column, type TableContext } from "../components/DataTable.tsx";
@@ -15,18 +15,19 @@ import { StartAndLogDialog } from "../components/actions/StartAndLogDialog.tsx";
 import { MarkCompleteDialog } from "../components/actions/MarkCompleteDialog.tsx";
 import type { SwipeActions } from "../components/rows/useSwipe.tsx";
 import { openAddGame } from "../components/editor/store.ts";
-import { SavedViewChips, SavedViewsButton, useSavedViews, viewKey, type SavedView, type ViewState } from "../components/backlog/SavedViews.tsx";
-import { UpNext } from "../components/backlog/UpNext.tsx";
-import { Forecast } from "../components/backlog/Forecast.tsx";
+import { SavedViewChips, SavedViewDialogs, useSavedViews, viewKey, type SavedView, type SavedViewDialog, type ViewState } from "../components/backlog/SavedViews.tsx";
+import { Forecast, ForecastLine, useForecastOpen } from "../components/backlog/Forecast.tsx";
+import { BacklogFilters, type Choices, type FilterProps, type Own } from "../components/backlog/Filters.tsx";
+import { ViewMenu, type Density } from "../components/backlog/ViewMenu.tsx";
 import { BulkBar } from "../components/backlog/BulkBar.tsx";
 import { KebabTrigger, PriorityTrigger, RowMenus, type OpenRowPop, type Row, type RowPop } from "../components/backlog/cells.tsx";
-import { KindSeg, OngoingBadge, OngoingSuggestions } from "../components/backlog/OngoingBits.tsx";
+import { OngoingBadge, OngoingSuggestions } from "../components/backlog/OngoingBits.tsx";
 import { KINDS, matchesKind, useKindPref, type Kind } from "../lib/ongoing.ts";
-import { CompatBadge, compatRank } from "../components/CompatBadge.tsx";
+import { COMPAT_ORDER, CompatBadge, compatFacets, compatRank } from "../components/CompatBadge.tsx";
 import { TagChips } from "../components/tags/TagChips.tsx";
-import { TagFilter, TagFilterGroup } from "../components/tags/TagFilter.tsx";
 import { hasAnyTag, recount, tagOptions } from "../components/tags/helpers.ts";
 import { applyFilters } from "../components/table/facets.ts";
+import { hideAlso } from "../components/table/columnPrefs.ts";
 import { PriorityLabel, bucketColor, shortBucket } from "../components/backlog/shared.tsx";
 import { EmptyState, ErrorState, GameArt, Icon, Kbd, Skel } from "../components/ui.tsx";
 import { useBacklog, useCounts, useSettings } from "../lib/queries.ts";
@@ -37,29 +38,48 @@ import { PlatformLabel, platformFacet } from "../components/platforms/PlatformIc
 import { AgainIcon, StartIcon } from "../components/icons/OwnIcon.tsx";
 import { EmptyArt } from "../components/icons/EmptyArt.tsx";
 
-// Lamplight's side preview, loaded only in that look. Its table starts with the columns the preview doesn't repeat.
+// Lamplight's side preview, loaded only in that look.
 const LampSleeve = lazy(() => import("../components/looks/lamplight/Sleeve.tsx"));
-const LAMP_HIDDEN = ["year", "linux", "next", "full", "ratio", "tags", "score"];
 // The Handheld look's own view of the backlog, loaded only when it is on.
 const Shelf = lazy(() => import("../components/looks/handheld/Shelf.tsx"));
 
-type Own = "all" | "owned" | "wishlist";
-type Density = "comfortable" | "compact";
-/** How many games each choice in the toolbar and the phone filter sheet would show. */
-type Choices = { own: Record<Own, number>; kind: Record<Kind, number>; tags: { name: string; count: number }[] };
+/** Columns that are off until you turn them on (Choose columns, in the View menu). */
+const HIDDEN = ["pick", "year", "next", "priority", "ratio", "length", "paid", "tags", "score"];
+// Lamplight's preview takes room beside the table, so there the Linux rating and 100% time start off too.
+const LAMP_HIDDEN = [...HIDDEN, "linux", "full"];
 const PRI_ORDER = ["High", "Medium", "Low", "Not set"];
 const DENSITY_KEY = "gt.backlog.density";
 const SCOPE_KEY = "gt.backlog.scope";
-/** What the list starts with: games you own. Wishlist games are in the backlog too (not owned) and show under All or Wishlist only. */
-const DEFAULT_SCOPE: Own = "owned";
+const COLUMNS_KEY = "gt.backlog.columns";
+const COLUMNS_SEEN = "gt.backlog.columns.next";
+/** A view saved today that sorts by Pick rank: plain "pick" ascending in an old view was the default order then. */
+const PICK_SORT = "pick-rank";
 
+/** What the list starts with: games you own. A stored "Wishlist only" from before falls back to it too. */
 function readScope(): Own {
   try {
-    const v = localStorage.getItem(SCOPE_KEY);
-    return v === "all" || v === "owned" || v === "wishlist" ? v : DEFAULT_SCOPE;
+    return localStorage.getItem(SCOPE_KEY) === "all" ? "all" : "owned";
   } catch {
-    return DEFAULT_SCOPE;
+    return "owned";
   }
+}
+
+/** Once: Pick and Pick score start off now, also for people who had chosen their columns. Turning them on again sticks. */
+function hidePickOnce() {
+  try {
+    if (localStorage.getItem(COLUMNS_SEEN)) return;
+    const next = hideAlso(localStorage.getItem(COLUMNS_KEY), ["pick", "score"]);
+    if (next) localStorage.setItem(COLUMNS_KEY, next);
+    localStorage.setItem(COLUMNS_SEEN, "1");
+  } catch {
+    /* private mode: nothing was stored, so nothing to change */
+  }
+}
+
+/** A saved view in today's terms: "Wishlist only" is gone (All has those games), and Pick order is no longer the default. */
+function fromSaved(v: SavedView): SavedView {
+  const sort = v.sort?.id === "pick" && !v.sort.desc ? null : v.sort?.id === PICK_SORT ? { id: "pick", desc: v.sort.desc } : v.sort;
+  return { ...v, own: v.own === "wishlist" ? "all" : v.own, sort };
 }
 
 const dash = <span className="dash">—</span>;
@@ -91,6 +111,24 @@ function LengthMark({ bucket, color, ongoing = false }: { bucket: string | null;
   );
 }
 
+/**
+ * The line under a title: the priority (a button that changes it) and what else puts the game where it is in the order.
+ * With the Priority column showing, CSS leaves the priority word out here.
+ */
+function WhyLine({ r, onOpen, children }: { r: Row; onOpen: OpenRowPop; children?: ReactNode }) {
+  const reason = nextReason({ reasons: r.row.whatNextReasons }, { priority: false });
+  return (
+    <div className="bx-why">
+      <span className="why-pri">
+        <PriorityTrigger game={r.game} onOpen={onOpen} long />
+        {reason ? ", " : ""}
+      </span>
+      {reason ? <span className="bx-r">{reason.charAt(0).toLowerCase() + reason.slice(1)}</span> : null}
+      {children}
+    </div>
+  );
+}
+
 export function BacklogPage() {
   const backlog = useBacklog();
   const settings = useSettings();
@@ -119,6 +157,11 @@ export function BacklogPage() {
   const [logging, setLogging] = useState<ViewGame | null>(null);
   const [finishing, setFinishing] = useState<ViewGame | null>(null);
   const [sheet, setSheet] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [forecastOpen, setForecastOpen] = useForecastOpen();
+  const forecastBtn = useRef<HTMLButtonElement>(null);
+  // Before the table reads its stored columns.
+  useState(hidePickOnce);
   const [view, setView, shownView] = useViewPref("backlog");
   // The shelf is Handheld's own view and what it starts on.
   const [shelfPref, setShelf] = useOwnView("gt.backlog.shelf");
@@ -187,9 +230,12 @@ export function BacklogPage() {
   const allRows: Row[] = useMemo(() => backlog.data?.rows ?? [], [backlog.data]);
   const ownedCount = useMemo(() => allRows.filter((r) => r.row.owned).length, [allRows]);
   // The scope picks which games are the list at all, so the counts, the status bar and Export CSV all follow it.
+  const scoped: Row[] = useMemo(() => allRows.filter((r) => (own === "all" || r.row.owned) && matchesKind(kind, r.game.ongoing)), [allRows, own, kind]);
+  // Each game's place in the one "Next" order, and the rows in that order. Ongoing games have no place and come last.
+  const places = useMemo(() => nextPlaces(scoped.map((r) => ({ id: r.game.id, title: r.game.title, score: r.row.whatNext }))), [scoped]);
   const rows: Row[] = useMemo(
-    () => allRows.filter((r) => (own === "all" || (own === "owned" ? r.row.owned : !r.row.owned)) && matchesKind(kind, r.game.ongoing)),
-    [allRows, own, kind],
+    () => [...scoped].sort((a, b) => (places.get(a.game.id) ?? Infinity) - (places.get(b.game.id) ?? Infinity) || a.game.title.localeCompare(b.game.title)),
+    [scoped, places],
   );
 
   // Ties share a rank, shown as "=1".
@@ -227,7 +273,7 @@ export function BacklogPage() {
   /** "Clear filters": everything back to showing games, so with nothing owned that means the wishlist too. */
   const clearFilters = () => {
     setQ("");
-    setOwn(ownedCount ? DEFAULT_SCOPE : "all");
+    setOwn(ownedCount ? "owned" : "all");
     setKind("all");
     setTagSel([]);
   };
@@ -240,14 +286,54 @@ export function BacklogPage() {
   const art = density === "compact" ? 46 : 64;
   const columns: Column<Row>[] = useMemo(
     () => [
+      {
+        id: "place",
+        header: "Next",
+        align: "right",
+        frozen: true,
+        width: 56,
+        sort: (r: Row) => places.get(r.game.id) ?? null,
+        csv: (r: Row) => places.get(r.game.id) ?? null,
+        cell: (r: Row) => places.get(r.game.id) ?? dash,
+      },
+      {
+        id: "title",
+        header: "Game",
+        csvHeader: "Title",
+        sortLabel: "Title",
+        frozen: true,
+        sort: (r) => r.game.title.toLowerCase(),
+        csv: (r) => r.game.title,
+        filter: { value: (r) => r.game.type, name: "Type", label: (v) => `${v === "DLC" ? "DLC" : "Games"}` },
+        cell: (r) => (
+          <div className="ttl">
+            <GameArt game={r.game} w={art} />
+            <div className="bx-tx">
+              <div className="bx-nm">
+                <span className="t" title={r.game.title}>
+                  {r.game.title}
+                </span>
+                {r.game.type === "DLC" ? <span className="mk tag">DLC</span> : null}
+                {r.game.ongoing ? <OngoingBadge /> : null}
+                {r.row.wishlist ? <WishlistChip /> : null}
+                {r.game.playedBefore ? (
+                  <span className="mk" title="Played before, this would be a replay" role="img" aria-label="Played before">
+                    <Icon icon={AgainIcon} small />
+                  </span>
+                ) : null}
+              </div>
+              <WhyLine r={r} onOpen={openPop} />
+            </div>
+          </div>
+        ),
+      },
       ...(showPick
         ? [
             {
               id: "pick",
               header: "Pick",
               align: "right",
-              frozen: true,
-              width: 52,
+              width: 64,
               sort: (r: Row) => r.row.pickRank,
               csv: (r: Row) => r.row.pickRank,
               sortLabel: "Pick rank",
@@ -263,30 +349,6 @@ export function BacklogPage() {
             } satisfies Column<Row>,
           ]
         : []),
-      {
-        id: "title",
-        header: "Title",
-        frozen: true,
-        sort: (r) => r.game.title.toLowerCase(),
-        csv: (r) => r.game.title,
-        filter: { value: (r) => r.game.type, name: "Type", label: (v) => `${v === "DLC" ? "DLC" : "Games"}` },
-        cell: (r) => (
-          <div className="ttl">
-            <GameArt game={r.game} w={art} />
-            <span className="t" title={r.game.title}>
-              {r.game.title}
-            </span>
-            {r.game.type === "DLC" ? <span className="mk tag">DLC</span> : null}
-            {r.game.ongoing ? <OngoingBadge /> : null}
-            {r.row.wishlist ? <WishlistChip /> : null}
-            {r.game.playedBefore ? (
-              <span className="mk" title="Played before, this would be a replay" role="img" aria-label="Played before">
-                <Icon icon={AgainIcon} small />
-              </span>
-            ) : null}
-          </div>
-        ),
-      },
       {
         id: "year",
         header: "Released",
@@ -308,7 +370,7 @@ export function BacklogPage() {
       {
         id: "platform",
         header: "Platform",
-        width: 112,
+        width: 128,
         hideOnPhone: true,
         sort: (r) => r.game.platform ?? "",
         filter: { value: (r) => r.game.platform ?? "—", label: platformFacet },
@@ -322,13 +384,14 @@ export function BacklogPage() {
         hideOnPhone: true,
         sort: (r) => compatRank(r.game),
         csv: (r) => [r.game.protondbTier && `ProtonDB ${r.game.protondbTier}`, r.game.deckStatus && `Steam Deck ${r.game.deckStatus}`].filter(Boolean).join("; "),
+        filter: { value: (r) => compatFacets(r.game), order: COMPAT_ORDER },
         cell: (r) => <CompatBadge game={r.game} />,
       },
       {
         id: "next",
-        header: "What next",
+        header: "What next score",
         align: "right",
-        width: 88,
+        width: 128,
         hideOnPhone: true,
         sort: (r: Row) => r.row.whatNext,
         csv: (r: Row) => r.row.whatNext,
@@ -386,7 +449,7 @@ export function BacklogPage() {
         ),
       },
     ],
-    [tied, buckets, settings.data, anyTags, anyPaid, showPick, showScore, art, openPop, startGame],
+    [places, tied, buckets, settings.data, anyTags, anyPaid, showPick, showScore, art, openPop, startGame],
   );
 
   const onOpenRow = useCallback((r: Row) => openGame(r.game.id), [openGame]);
@@ -416,39 +479,48 @@ export function BacklogPage() {
     [settings.data, openPop],
   );
   const rowClassName = useCallback((r: Row) => (r.row.wishlist ? "wish" : undefined), []);
-  /** Phone card row: art, title, the key facts and the actions. */
+  /** Phone card row: place, title with its reason, main story time over the platform, play and the menu. */
   const card = useCallback(
     (r: Row, open: (row: Row) => void) => (
       <>
-        <GameArt game={r.game} w={64} />
-        <button type="button" className="bc-t" onClick={() => open(r)}>
-          {r.game.title}
-        </button>
-        <KebabTrigger game={r.game} onOpen={openPop} />
-        <div className="bc-facts">
-          <PriorityTrigger game={r.game} onOpen={openPop} />
-          <LengthMark bucket={r.row.lengthBucket} color={bucketColor(settings.data, r.row.lengthBucket)} ongoing={r.game.ongoing} />
-          {known(r.game.hltbMainMin) != null ? <span>{formatDuration(r.game.hltbMainMin!)}</span> : null}
-          {r.game.platform ? <PlatformLabel name={r.game.platform} /> : null}
-          {r.game.type === "DLC" ? <span className="mk tag">DLC</span> : null}
-          {r.game.ongoing ? <OngoingBadge /> : null}
-          {r.row.wishlist ? <WishlistChip /> : null}
+        <span className="bx-place">
+          {places.has(r.game.id) ? <span className="sr-only">Next </span> : null}
+          {places.get(r.game.id) ?? dash}
+        </span>
+        <div className="bx-card">
+          <button type="button" className="bc-t" onClick={() => open(r)}>
+            {r.game.title}
+          </button>
+          <WhyLine r={r} onOpen={openPop}>
+            {r.game.type === "DLC" ? <span className="mk tag">DLC</span> : null}
+            {r.game.ongoing ? <OngoingBadge /> : null}
+            {r.row.wishlist ? <WishlistChip /> : null}
+          </WhyLine>
         </div>
+        <span className="bx-main">
+          {fmt(r.game.hltbMainMin)}
+          {r.game.platform ? <span className="bx-plat">{r.game.platform}</span> : null}
+        </span>
+        <span className="bx-acts">
+          <button type="button" className="ibtn2 row-play" aria-label={`Start playing ${r.game.title}`} title="Start playing" onClick={() => startGame(r.game)}>
+            <Icon icon={StartIcon} />
+          </button>
+          <KebabTrigger game={r.game} onOpen={openPop} />
+        </span>
       </>
     ),
-    [openPop, settings.data],
+    [openPop, places, startGame],
   );
 
-  /** What each owned/wishlist, kind and tag choice would show: the search, column filters and other choices apply, never its own. */
+  /** What each owned/all, kind and tag choice would show: the search, column filters and other choices apply, never its own. */
   const choiceCounts = (colFilters: Record<string, string[]>): Choices => {
     const found = applyFilters(needle ? allRows.filter((r) => r.game.title.toLowerCase().includes(needle)) : allRows, columns, colFilters);
-    const inScope = (r: Row) => own === "all" || (own === "owned" ? r.row.owned : !r.row.owned);
+    const inScope = (r: Row) => own === "all" || r.row.owned;
     const tagged = found.filter((r) => hasAnyTag(r.game, tagSel));
     const forOwn = tagged.filter((r) => matchesKind(kind, r.game.ongoing));
     const forKind = tagged.filter(inScope);
-    const owned = forOwn.filter((r) => r.row.owned).length;
     return {
-      own: { all: forOwn.length, owned, wishlist: forOwn.length - owned },
+      own: { all: forOwn.length, owned: forOwn.filter((r) => r.row.owned).length },
       kind: Object.fromEntries(KINDS.map(([k]) => [k, forKind.filter((r) => matchesKind(k, r.game.ongoing)).length])) as Record<Kind, number>,
       tags: recount(tagOpts, found.filter((r) => inScope(r) && matchesKind(kind, r.game.ongoing)).map((r) => r.game)),
     };
@@ -481,13 +553,17 @@ export function BacklogPage() {
         </div>
       </>
     );
-  /** Up next and the forecast: above the table, under the shelf. */
-  const extras = (
-    <>
-      <UpNext rows={rows} onStart={startGame} onOpen={(g) => openGame(g.id)} />
-      <Forecast rows={allRows} onStart={startGame} onOpen={(g) => openGame(g.id)} />
-    </>
-  );
+  const filterProps = (ctx: TableContext<Row>, shown: boolean): FilterProps => ({
+    ctx,
+    choices: shown && !loading ? choiceCounts(ctx.filters) : undefined,
+    own,
+    setOwn,
+    kind,
+    setKind,
+    tagOpts,
+    tagSel,
+    setTagSel,
+  });
   return (
     <>
       <div
@@ -511,13 +587,13 @@ export function BacklogPage() {
           gameId={getRowId}
           label="Backlog table"
           tableId="backlog"
-          defaultHidden={lamp ? LAMP_HIDDEN : undefined}
+          defaultHidden={lamp ? LAMP_HIDDEN : HIDDEN}
           selectable
+          selectMode
           density={density}
           virtual={density === "compact" ? { row: 36, head: 34 } : { row: 48, head: 40 }}
           fill
-          minWidth={phone ? 900 : lamp ? 760 : 1000}
-          initialSort={{ id: "pick", desc: false }}
+          minWidth={phone ? 900 : lamp ? 600 : 760}
           onOpen={onOpenRow}
           search={search}
           card={card}
@@ -525,7 +601,6 @@ export function BacklogPage() {
           view={shownView}
           gallery={gallery}
           rowClassName={rowClassName}
-          barEnd={phone ? viewSwitch : null}
           loading={loading}
           skeletonRows={Math.min(counts.data?.backlog ?? 24, 24)}
           skeletonArt={art}
@@ -536,13 +611,13 @@ export function BacklogPage() {
                   <Suspense fallback={<Skel h={280} />}>
                     <Shelf
                       rows={ctx.rows}
+                      places={places}
                       loading={loading}
-                      games={(n) => (n === total ? `${pluralize(n, own === "wishlist" ? "wishlist game" : "game")}${own === "owned" ? " owned" : ""}` : `${n} of ${total} games`)}
+                      games={(n) => (n === total ? `${pluralize(n, "game")}${own === "owned" ? " owned" : ""}` : `${n} of ${total} games`)}
                       sort={ctx.sort}
                       setSort={ctx.setSort}
                       sortOptions={columns.filter((c) => c.sort).map((c) => ({ id: c.id, label: c.sortLabel ?? c.header, defaultDesc: c.align === "right" }))}
                       empty={ctx.noMatches}
-                      switcher={viewSwitch}
                       introSlot={introSlot}
                       sortSlot={sortSlot}
                       onOpen={openGame}
@@ -556,36 +631,41 @@ export function BacklogPage() {
           }
           toolbar={(ctx) => (
             <Toolbar
-              ctx={ctx}
+              {...filterProps(ctx, filtersOpen && !phone)}
               phone={phone}
               total={total}
-              choices={loading ? undefined : choiceCounts(ctx.filters)}
+              defaultOwn={ownedCount ? "owned" : "all"}
               onClear={clearFilters}
               q={q}
               setQ={setQ}
-              own={own}
-              setOwn={setOwn}
-              kind={kind}
-              setKind={setKind}
-              tagOpts={tagOpts}
-              tagSel={tagSel}
-              setTagSel={setTagSel}
+              filtersOpen={filtersOpen}
+              setFiltersOpen={setFiltersOpen}
+              onSheet={() => setSheet(true)}
               density={density}
               setDensity={setDensity}
-              view={view}
+              defaultHidden={lamp ? LAMP_HIDDEN : HIDDEN}
               viewSwitch={viewSwitch}
               shelf={shelf}
               intro={shelf ? <div ref={setIntroSlot} className="hh-bl-intro" /> : null}
               order={shelf ? <div ref={setSortSlot} className="hh-bl-sort" /> : null}
               saved={saved}
               onAdd={() => openAddGame({ status: "backlog" })}
-              onSheet={() => setSheet(true)}
               loading={loading}
-              below={
-                <>
-                  <OngoingSuggestions />
-                  {shelf ? null : extras}
-                </>
+              forecast={
+                <ForecastLine rows={allRows} open={forecastOpen} onToggle={() => setForecastOpen(!forecastOpen)} ref={forecastBtn} />
+              }
+              panel={
+                forecastOpen ? (
+                  <Forecast
+                    rows={allRows}
+                    onStart={startGame}
+                    onOpen={(g) => openGame(g.id)}
+                    onClose={() => {
+                      setForecastOpen(false);
+                      forecastBtn.current?.focus({ preventScroll: true });
+                    }}
+                  />
+                ) : null
               }
             />
           )}
@@ -596,9 +676,8 @@ export function BacklogPage() {
                   <LampSleeve rows={ctx.rows} today={backlog.data.today} onStart={startGame} onOpen={openGame} />
                 </Suspense>
               ) : null}
-              {shelf ? extras : null}
               {ctx.selected.length ? <BulkBar selected={ctx.selected} onClear={ctx.clearSelection} onStart={startGame} /> : null}
-              <FilterSheet open={sheet} onClose={() => setSheet(false)} ctx={ctx} choices={sheet && !loading ? choiceCounts(ctx.filters) : undefined} onClear={clearFilters} q={q} setQ={setQ} own={own} setOwn={setOwn} kind={kind} setKind={setKind} tagOpts={tagOpts} tagSel={tagSel} setTagSel={setTagSel} />
+              {phone ? <FilterSheet open={sheet} onClose={() => setSheet(false)} onClear={clearFilters} {...filterProps(ctx, sheet)} /> : null}
             </>
           )}
           status={(ctx) => <Status ctx={ctx} total={total} />}
@@ -621,43 +700,25 @@ function SearchBox({ q, setQ, className = "" }: { q: string; setQ: (v: string) =
   );
 }
 
-function OwnSeg({ own, setOwn, counts, className = "" }: { own: Own; setOwn: (o: Own) => void; counts?: Record<Own, number>; className?: string }) {
-  const opts: [Own, string][] = [
-    ["owned", "Owned"],
-    ["all", "All"],
-    ["wishlist", "Wishlist only"],
-  ];
+/** One removable "Label: value" chip for a filter the bar itself doesn't show. */
+function Chip({ label, value, onRemove }: { label: string; value: string; onRemove: () => void }) {
   return (
-    <div className={`seg-ctl lg own-seg ${className}`} role="group" aria-label="Show owned or wishlist games">
-      {opts.map(([k, l]) => (
-        <button key={k} type="button" data-k={k} className={counts?.[k] === 0 ? "is-zero" : undefined} aria-pressed={own === k} onClick={() => setOwn(k)}>
-          {l}
-          {counts ? <span className="sc">{counts[k]}</span> : null}
-        </button>
-      ))}
-    </div>
+    <span className="fchip">
+      {label}: <b>{value}</b>
+      <button type="button" aria-label={`Remove ${label} filter`} onClick={onRemove}>
+        <Icon icon={X} size={13} />
+      </button>
+    </span>
   );
 }
 
-function DensityToggle({ density, setDensity }: { density: Density; setDensity: (d: Density) => void }) {
-  return (
-    <div className="seg-ctl dens" role="group" aria-label="Row density">
-      <button type="button" aria-pressed={density === "comfortable"} aria-label="Comfortable rows" title="Comfortable rows" onClick={() => setDensity("comfortable")}>
-        <Icon icon={StretchHorizontal} />
-      </button>
-      <button type="button" aria-pressed={density === "compact"} aria-label="Compact rows" title="Compact rows" onClick={() => setDensity("compact")}>
-        <Icon icon={AlignJustify} />
-      </button>
-    </div>
-  );
-}
-
-/** Title and the one-row filter bar: search, owned / wishlist with counts, tags, active filter chips, then the count, density and Add game. */
+/** The page's head (title, count, forecast, Add game), the one bar (search, Filters, View, saved views) and what they open. */
 function Toolbar({
   ctx,
+  choices,
   phone,
   total,
-  choices,
+  defaultOwn,
   onClear,
   q,
   setQ,
@@ -668,140 +729,172 @@ function Toolbar({
   tagOpts,
   tagSel,
   setTagSel,
+  filtersOpen,
+  setFiltersOpen,
+  onSheet,
   density,
   setDensity,
-  view,
+  defaultHidden,
   viewSwitch,
   shelf,
   intro,
   order,
   saved,
   onAdd,
-  onSheet,
   loading,
-  below,
-}: {
-  ctx: TableContext<Row>;
+  forecast,
+  panel,
+}: FilterProps & {
   phone: boolean;
   total: number;
-  /** Undefined while loading. */
-  choices?: Choices;
+  defaultOwn: Own;
   onClear: () => void;
   q: string;
   setQ: (v: string) => void;
-  own: Own;
-  setOwn: (o: Own) => void;
-  kind: Kind;
-  setKind: (k: Kind) => void;
-  tagOpts: { name: string; count: number }[];
-  tagSel: string[];
-  setTagSel: (v: string[]) => void;
+  filtersOpen: boolean;
+  setFiltersOpen: (open: boolean) => void;
+  onSheet: () => void;
   density: Density;
   setDensity: (d: Density) => void;
-  view: ViewMode;
+  defaultHidden: string[];
   viewSwitch: ReactNode;
-  /** Handheld's shelf is showing, so the column chooser, row density and header filters aren't there. */
+  /** Handheld's shelf is showing: no columns, row height or selecting there. */
   shelf: boolean;
-  /** The shelf's own places: under the title, and beside the other controls. */
+  /** The shelf's own places: its sentence under the title, its order buttons under the bar. */
   intro: ReactNode;
   order: ReactNode;
   saved: ReturnType<typeof useSavedViews>;
   onAdd: () => void;
-  onSheet: () => void;
   loading: boolean;
-  /** What sits between the title's controls and the list. */
-  below?: ReactNode;
+  forecast: ReactNode;
+  panel: ReactNode;
 }) {
-  const current = (): ViewState => ({ q, own, kind, tags: tagSel, filters: Object.fromEntries(Object.entries(ctx.filters).filter(([, v]) => v.length)), sort: ctx.sort ?? null });
+  const current = (): ViewState => {
+    const sort = ctx.sort ? (ctx.sort.id === "pick" ? { ...ctx.sort, id: PICK_SORT } : ctx.sort) : null;
+    return { q, own, kind, tags: tagSel, filters: Object.fromEntries(Object.entries(ctx.filters).filter(([, v]) => v.length)), sort };
+  };
   const show = (v: ViewState) => {
-    setQ(v.q);
-    setOwn(v.own);
-    setKind(v.kind ?? "all");
-    setTagSel(v.tags);
+    const shown = fromSaved({ ...v, id: "", name: "" });
+    setQ(shown.q);
+    setOwn(shown.own as Own);
+    setKind(shown.kind ?? "all");
+    setTagSel(shown.tags);
     ctx.clearFilters();
-    for (const [id, vals] of Object.entries(v.filters)) ctx.setFilter(id, vals);
-    ctx.setSort(v.sort ?? undefined);
+    for (const [id, vals] of Object.entries(shown.filters)) ctx.setFilter(id, vals);
+    ctx.setSort(shown.sort ?? undefined);
   };
   // The saved view that is on, and what the table showed without it. Changing a filter by hand turns it off.
   const [applied, setApplied] = useState<{ id: string; key: string; before: ViewState } | null>(null);
   if (applied && applied.key !== viewKey(current())) setApplied(null);
-  const applyView = (v: SavedView) => {
-    setApplied({ id: v.id, key: viewKey(v), before: applied?.before ?? current() });
-    show(v);
-  };
   const toggleView = (v: SavedView) => {
-    if (applied?.id !== v.id) return applyView(v);
+    if (applied?.id !== v.id) {
+      setApplied({ id: v.id, key: viewKey(fromSaved(v)), before: applied?.before ?? current() });
+      show(v);
+      return;
+    }
     show(applied.before);
     setApplied(null);
   };
-  const filterCount = (ctx.chips ? 1 : 0) + (q.trim() ? 1 : 0) + (own !== DEFAULT_SCOPE ? 1 : 0) + (kind !== "all" ? 1 : 0) + (tagSel.length ? 1 : 0);
-  const anyFilter = filterCount > 0;
+  const [dialog, setDialog] = useState<SavedViewDialog>(null);
+  const filterCount = (own !== defaultOwn ? 1 : 0) + (kind !== "all" ? 1 : 0) + (tagSel.length ? 1 : 0) + Object.values(ctx.filters).filter((v) => v.length).length;
+  const anyFilter = filterCount > 0 || q.trim() !== "";
   const clearAll = () => {
     onClear();
     ctx.clearFilters();
   };
+  const filtersBtn = useRef<HTMLButtonElement>(null);
+  const closeFilters = () => {
+    setFiltersOpen(false);
+    filtersBtn.current?.focus({ preventScroll: true });
+  };
+  const chips = <SavedViewChips views={saved.views} on={applied?.id ?? null} onToggle={toggleView} />;
   return (
     <>
-    <div className="bl-bar">
-      <h1>Backlog</h1>
-      {intro}
-      {phone ? (
-        <div className="bl-end">
-          <button type="button" className="btn bl-fbtn" onClick={onSheet}>
-            <Icon icon={SlidersHorizontal} />
-            Filters{filterCount ? ` (${filterCount})` : ""}
-          </button>
-          <button type="button" className="btn primary" onClick={onAdd}>
+      <div className="bx-head">
+        <h1>Backlog</h1>
+        <div className="bx-sub">
+          <span className="bl-count" aria-live="polite">
+            {loading ? "" : ctx.rows.length === total ? pluralize(total, "game") : `${ctx.rows.length} of ${total} games`}
+          </span>
+          {forecast}
+        </div>
+        {intro}
+        {phone ? null : (
+          <button type="button" className="btn primary bx-add" onClick={onAdd}>
             <Icon icon={Plus} />
             Add game
           </button>
-        </div>
-      ) : (
-        <>
-          <div className="bl-filters">
-            <SearchBox q={q} setQ={setQ} />
-            <OwnSeg own={own} setOwn={setOwn} counts={choices?.own} />
-            <KindSeg kind={kind} setKind={setKind} counts={choices?.kind} />
-            <TagFilter options={choices?.tags ?? tagOpts} selected={tagSel} onChange={setTagSel} />
-            {ctx.chips}
-            {anyFilter ? (
-              <button type="button" className="btn ghost sm" onClick={clearAll}>
-                Clear all
-              </button>
-            ) : null}
-          </div>
-          {order}
-          <div className="bl-end">
-            <span className="bl-count" aria-live="polite">
-              {loading ? "" : ctx.rows.length === total ? pluralize(total, "game") : `${ctx.rows.length} of ${total}`}
-            </span>
-            <SavedViewsButton
-              views={saved.views}
-              commit={saved.commit}
-              current={current}
-              onApply={applyView}
-            />
-            {ctx.tableTools}
-            {shelf ? (
-              <button type="button" className="btn" aria-haspopup="dialog" onClick={onSheet}>
-                <Icon icon={SlidersHorizontal} />
-                Filters{ctx.filtersActive ? " (on)" : ""}
-              </button>
-            ) : null}
-            {view === "table" && !shelf ? <DensityToggle density={density} setDensity={setDensity} /> : null}
-            {viewSwitch}
-            <button type="button" className="btn primary" onClick={onAdd}>
-              <Icon icon={Plus} />
-              Add game
+        )}
+      </div>
+      {panel}
+      <div className="bl-bar bx-bar">
+        <SearchBox q={q} setQ={setQ} />
+        <button
+          ref={filtersBtn}
+          type="button"
+          className={`btn bl-fbtn${filterCount ? " on" : ""}`}
+          aria-haspopup={phone ? "dialog" : undefined}
+          aria-expanded={phone ? undefined : filtersOpen}
+          onClick={() => (phone ? onSheet() : setFiltersOpen(!filtersOpen))}
+        >
+          <Icon icon={SlidersHorizontal} />
+          Filters{filterCount ? ` (${filterCount})` : ""}
+        </button>
+        <ViewMenu
+          phone={phone}
+          ctx={ctx}
+          viewSwitch={viewSwitch}
+          density={density}
+          setDensity={setDensity}
+          defaultHidden={defaultHidden}
+          shelf={shelf}
+          hasViews={saved.views.length > 0}
+          onSaveView={() => setDialog("save")}
+          onManageViews={() => setDialog("manage")}
+        />
+        {ctx.picking && ctx.tools?.showColumns ? (
+          <button type="button" className="btn" onClick={() => ctx.setPicking(false)}>
+            Done selecting
+          </button>
+        ) : null}
+        {phone ? null : chips}
+      </div>
+      {phone ? chips : null}
+      {!phone && filtersOpen ? (
+        <section
+          className="pn bx-filters"
+          aria-label="Filters"
+          onKeyDown={(e) => {
+            if (e.key !== "Escape") return;
+            e.stopPropagation();
+            closeFilters();
+          }}
+        >
+          <BacklogFilters ctx={ctx} choices={choices} own={own} setOwn={setOwn} kind={kind} setKind={setKind} tagOpts={tagOpts} tagSel={tagSel} setTagSel={setTagSel} />
+          <div className="bx-filters-foot">
+            <button type="button" className="btn sm" disabled={!anyFilter} onClick={clearAll}>
+              Clear filters
+            </button>
+            <button type="button" className="btn ghost sm" onClick={closeFilters}>
+              Close
             </button>
           </div>
-        </>
-      )}
-      {phone && ctx.chips ? <div className="bl-chips">{ctx.chips}</div> : null}
-    </div>
-    <SavedViewChips views={saved.views} on={applied?.id ?? null} onToggle={toggleView} />
-    {phone ? order : null}
-    {below}
+        </section>
+      ) : null}
+      {anyFilter ? (
+        <div className="bl-chips bx-chips">
+          {own !== defaultOwn ? <Chip label="Games" value={own === "all" ? "All" : "Owned"} onRemove={() => setOwn(defaultOwn)} /> : null}
+          {kind !== "all" ? <Chip label="Kind" value={KINDS.find(([k]) => k === kind)![1]} onRemove={() => setKind("all")} /> : null}
+          {tagSel.length ? <Chip label="Tags" value={tagSel.join(", ")} onRemove={() => setTagSel([])} /> : null}
+          {ctx.chips}
+          <button type="button" className="btn ghost sm" onClick={clearAll}>
+            Clear all
+          </button>
+        </div>
+      ) : null}
+      {order}
+      <OngoingSuggestions />
+      <SavedViewDialogs open={dialog} onClose={() => setDialog(null)} views={saved.views} commit={saved.commit} current={current} />
     </>
   );
 }
@@ -838,38 +931,9 @@ function Status({ ctx, total }: { ctx: TableContext<Row>; total: number }) {
 }
 
 
-/** Phone filters: search, ownership and every column facet in one bottom sheet. */
-function FilterSheet({
-  open,
-  onClose,
-  ctx,
-  choices,
-  onClear,
-  q,
-  setQ,
-  own,
-  setOwn,
-  kind,
-  setKind,
-  tagOpts,
-  tagSel,
-  setTagSel,
-}: {
-  open: boolean;
-  onClose: () => void;
-  ctx: TableContext<Row>;
-  choices?: Choices;
-  onClear: () => void;
-  q: string;
-  setQ: (q: string) => void;
-  own: Own;
-  setOwn: (o: Own) => void;
-  kind: Kind;
-  setKind: (k: Kind) => void;
-  tagOpts: { name: string; count: number }[];
-  tagSel: string[];
-  setTagSel: (v: string[]) => void;
-}) {
+/** Phone filters: the same set as the panel on a wide screen, in a bottom sheet. */
+function FilterSheet({ open, onClose, onClear, ...filters }: FilterProps & { open: boolean; onClose: () => void; onClear: () => void }) {
+  const { ctx } = filters;
   return (
     <Dialog
       open={open}
@@ -893,33 +957,7 @@ function FilterSheet({
         </>
       }
     >
-      <div className="form-grid">
-        <SearchBox q={q} setQ={setQ} className="span2" />
-        <OwnSeg own={own} setOwn={setOwn} counts={choices?.own} className="span2" />
-        <KindSeg kind={kind} setKind={setKind} counts={choices?.kind} className="span2" />
-      </div>
-      <TagFilterGroup options={choices?.tags ?? tagOpts} selected={tagSel} onChange={setTagSel} />
-      {ctx.facets.map((f) => {
-        const on = ctx.filters[f.id] ?? [];
-        return (
-          <fieldset key={f.id} className="fs-group">
-            <legend>{f.name}</legend>
-            <div className="fs-opts">
-              {f.options.map(([v, n]) => (
-                <label key={v} className={`fs-opt${on.includes(v) ? " on" : ""}${n === 0 ? " is-zero" : ""}`}>
-                  <input
-                    type="checkbox"
-                    checked={on.includes(v)}
-                    onChange={(e) => ctx.setFilter(f.id, e.target.checked ? [...on, v] : on.filter((x) => x !== v))}
-                  />
-                  {f.label ? f.label(v) : v}
-                  <span className="ct2">{n}</span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
-        );
-      })}
+      <BacklogFilters {...filters} />
     </Dialog>
   );
 }
