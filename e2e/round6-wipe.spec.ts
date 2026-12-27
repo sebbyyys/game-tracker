@@ -4,6 +4,7 @@
  * Needs AUTH_MODE=none, or E2E_PASSWORD.
  */
 import { expect, test, type Page } from "@playwright/test";
+import { startSelecting } from "./backlog-helpers.ts";
 import { openSettings } from "./settings-helpers.ts";
 
 test.use({ viewport: { width: 1440, height: 900 } });
@@ -26,6 +27,7 @@ test("delete selected backlog games, confirm, then Undo", async ({ page }) => {
   await signIn(page);
   const before = await counts(page);
   await page.goto("backlog");
+  await startSelecting(page);
   const boxes = page.getByRole("checkbox", { name: "Select row" });
   await expect(boxes.first()).toBeVisible();
   await boxes.nth(0).check();

@@ -4,6 +4,7 @@
  * Everything changed is undone, so dev counts end where they began. No dev game ids are assumed.
  */
 import { expect, test, type Page } from "@playwright/test";
+import { startSelecting } from "./backlog-helpers.ts";
 
 test.use({ viewport: { width: 1440, height: 900 } });
 test.describe.configure({ mode: "serial" });
@@ -74,6 +75,7 @@ test("right-click on the page background offers Add game", async ({ page }) => {
 test("multi-select: Delete from the menu acts on the selection, then Undo restores it", async ({ page }) => {
   const before = await counts(page);
   const rows = page.locator("tbody tr[data-game-id]");
+  await startSelecting(page);
   await rows.nth(0).getByRole("checkbox").check();
   await rows.nth(1).getByRole("checkbox").check();
   await rows.nth(0).click({ button: "right", position: { x: 40, y: 12 } });

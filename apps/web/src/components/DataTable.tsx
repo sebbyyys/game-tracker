@@ -624,6 +624,17 @@ export function DataTable<T>({
   const rowCls = (r: T) => `${onOpen ? "clickable " : ""}${rowClassName?.(r) ?? ""}`.trim();
 
   const sortOptions = columns.filter((c) => c.sort).map((c) => ({ id: c.id, label: c.sortLabel ?? c.header, defaultDesc: c.align === "right" }));
+  // In select mode Space and x still work on a card before "Select": they start picking.
+  const cardKeys = selectMode
+    ? {
+        selectable,
+        boxes: checks,
+        onToggle: (id: number | string) => {
+          setPickingState(true);
+          onToggle(id);
+        },
+      }
+    : { selectable: checks, onToggle };
   // A gallery card opens through a button, not the row click: while picking, it ticks too.
   const openCard = phone && picker && picking ? (row: T) => onToggle(getId(row)) : onOpen;
   const bar = selectMode && !picking ? null : (
@@ -678,7 +689,7 @@ export function DataTable<T>({
               {wallParts.map((sec) => (
                 <section key={sec.key} className="gl-sec" aria-label={sec.label}>
                   {sec.heading}
-                  <Gallery<T> {...cardCfg!} minCardWidth={cardWidth} gameId={gameId} items={sec.rows} getId={getId} label={`${label}: ${sec.label}`} onOpen={openCard} selectable={checks} selectedIds={selectedIds} onToggle={onToggle} scroll="page" />
+                  <Gallery<T> {...cardCfg!} minCardWidth={cardWidth} gameId={gameId} items={sec.rows} getId={getId} label={`${label}: ${sec.label}`} onOpen={openCard} {...cardKeys} selectedIds={selectedIds} scroll="page" />
                 </section>
               ))}
             </div>
@@ -692,7 +703,7 @@ export function DataTable<T>({
                       <section key={sec.key} className="gl-sec" aria-label={String(sec.key)}>
                         {groupHead(sec.key, sec.rows.length, "div")}
                         {groups!.collapsed.has(sec.key) ? null : (
-                          <Gallery<T> {...cardCfg!} gameId={gameId} items={sec.rows} getId={getId} label={`${label}: ${sec.key}`} onOpen={openCard} selectable={checks} selectedIds={selectedIds} onToggle={onToggle} scroll="page" />
+                          <Gallery<T> {...cardCfg!} gameId={gameId} items={sec.rows} getId={getId} label={`${label}: ${sec.key}`} onOpen={openCard} {...cardKeys} selectedIds={selectedIds} scroll="page" />
                         )}
                       </section>
                     ))}
@@ -707,9 +718,8 @@ export function DataTable<T>({
               getId={getId}
               label={label}
               onOpen={openCard}
-              selectable={checks}
+              {...cardKeys}
               selectedIds={selectedIds}
-              onToggle={onToggle}
               loading={loading}
               skeletonCount={Math.min(skeletonRows, 24)}
               empty={none}

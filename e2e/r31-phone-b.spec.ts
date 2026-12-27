@@ -1,5 +1,6 @@
 /** Phone gestures: the game sheet's bar and two heights, swiping list rows, "Select" before checkboxes, and search docked at the bottom. */
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { startSelecting } from "./backlog-helpers.ts";
 
 const HEADERS = { "x-gt-client": "1" };
 const STAMP = Date.now() % 100_000;
@@ -194,7 +195,7 @@ test.describe("phone", () => {
     const r = row(page, g.id);
     await expect(r).toBeVisible();
     await expect(page.locator("ul.cl input[type=checkbox]")).toHaveCount(0);
-    await page.getByRole("button", { name: "Select", exact: true }).tap();
+    await startSelecting(page);
     await r.getByRole("button", { name: g.title, exact: true }).tap(); // the title ticks too, while picking
     await expect(r.getByRole("checkbox")).toBeChecked();
     await expect(page).not.toHaveURL(/game=/);
@@ -243,11 +244,15 @@ test.describe("phone", () => {
 test.describe("desktop", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("keeps its checkboxes, has no Select, and search stays as it was", async ({ page }) => {
+  test("its checkboxes come with View, then Select, and search stays as it was", async ({ page }) => {
     await game(page, "Desk");
     await page.goto("backlog?style=classic");
+    await expect(page.locator("tbody tr[data-id]").first()).toBeVisible();
+    await expect(page.locator("tbody input[type=checkbox]")).toHaveCount(0);
+    await startSelecting(page);
     await expect(page.locator("tbody input[type=checkbox]").first()).toBeAttached();
-    await expect(page.getByRole("button", { name: "Select", exact: true })).toHaveCount(0);
+    await page.getByRole("button", { name: "Done selecting" }).click();
+    await expect(page.locator("tbody input[type=checkbox]")).toHaveCount(0);
     await page.keyboard.press("Control+k");
     const palette = page.getByRole("dialog", { name: "Search" });
     await expect(palette.locator(".pal-field kbd")).toBeVisible();

@@ -85,7 +85,7 @@ export function PickScoreSection({ s }: { s: Settings }) {
     return { priorityPoints: pp, lengthBuckets };
   });
   return (
-    <Section id="pick" title="Pick score" help="Up next ranks backlog games by priority points plus a bonus for how long they are." fold={{ status: asShipped({ priorityPoints: s.priorityPoints, lengthBuckets: s.lengthBuckets }, SHIPPED_PICK), dirty: draft.dirty }}>
+    <Section id="pick" title="Pick score" help="Pick rank and Pick score (in a game's details and as Backlog columns) are priority points plus a bonus for how long it is." fold={{ status: asShipped({ priorityPoints: s.priorityPoints, lengthBuckets: s.lengthBuckets }, SHIPPED_PICK), dirty: draft.dirty }}>
       <form onSubmit={(e) => { e.preventDefault(); void save(); }} className="st-form">
         <h3 className="st-sub">Priority points</h3>
         <div className="form-grid st-grid4">
@@ -125,14 +125,14 @@ const NEXT_WEIGHTS = [
   ["price", "Price", "Wishlist games on sale or cheap."],
 ] as const;
 
-/** How much each thing counts in the Backlog "What next" ranking. 0 ignores it, 1 is the usual weight. */
+/** How much each thing counts in the "Next" order. 0 ignores it, 1 is the usual weight. */
 export function WhatNextSection({ s }: { s: Settings }) {
   const w = s.backlog?.whatNext ?? DEFAULT_WHAT_NEXT;
   const draft = useDraft(w);
   const { draft: d, setDraft } = draft;
   useSlice("whatnext", "What next", draft, (d) => ({ backlog: { whatNext: d } }));
   return (
-    <Section id="what-next" title="What next" help="The Backlog page's What next sort and Up next strip rank games by these. 0 ignores a factor, 1 is the usual weight, 3 counts triple." fold={{ status: asShipped(w, DEFAULT_WHAT_NEXT), dirty: draft.dirty }}>
+    <Section id="what-next" title="What next" help="The Next order (the Backlog, Up next and picks) ranks games by these. 0 ignores a factor, 1 is the usual weight, 3 counts triple." fold={{ status: asShipped(w, DEFAULT_WHAT_NEXT), dirty: draft.dirty }}>
       <div className="st-form">
         <div className="st-weights">
           {NEXT_WEIGHTS.map(([k, label, hint]) => (

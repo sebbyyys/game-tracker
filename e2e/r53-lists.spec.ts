@@ -1,5 +1,6 @@
 /** Round 53: several games added to lists at once, the views of a list and its cover. Makes its own games and lists and removes them. */
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import { startSelecting } from "./backlog-helpers.ts";
 import { pickOption } from "./select-helpers.ts";
 
 test.use({ viewport: { width: 1280, height: 900 } });
@@ -142,6 +143,7 @@ test("right-click in a long table acts on every selected game, not only the rows
   const rows = page.locator("tbody tr[data-game-id]");
   await expect(rows.first()).toContainText(stamp);
   await expect(rows.filter({ hasNotText: stamp })).toHaveCount(0);
+  await startSelecting(page);
   await page.getByRole("checkbox", { name: "Select all shown rows" }).check();
   await expect(page.getByRole("region", { name: "Edit selected rows" })).toContainText("60 selected");
   expect(await rows.count()).toBeLessThan(60); // or this test proves nothing

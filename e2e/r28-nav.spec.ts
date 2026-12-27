@@ -3,6 +3,7 @@
  * Makes its own games through the API and deletes them afterwards. Needs AUTH_MODE=none, or E2E_PASSWORD.
  */
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { startSelecting } from "./backlog-helpers.ts";
 
 const HEADERS = { "x-gt-client": "1" };
 const STAMP = Date.now() % 100_000;
@@ -363,7 +364,7 @@ for (const size of PHONES)
         for (const name of ["E2E nav Copy A", "E2E nav Copy B", "E2E nav Copy C"]) games.push(await game(page, name));
         await open(page, "./backlog");
         const rows = games.map((g) => page.locator(`li.cr[data-game-id="${g.id}"]`));
-        await page.getByRole("button", { name: "Select", exact: true }).tap(); // phones show the checkboxes on request
+        await startSelecting(page); // the checkboxes come on request
         for (const r of rows) await r.getByRole("checkbox").check();
 
         // The middle of the screen, clear of the bars at either end; a long press is dropped if anything scrolls during it.

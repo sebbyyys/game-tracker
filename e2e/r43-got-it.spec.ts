@@ -3,6 +3,7 @@
  * wishlist game moves it to today with Undo, and the screens say "Got it on". Makes its own games and removes them.
  */
 import { expect, test, type Page } from "@playwright/test";
+import { openFilters } from "./backlog-helpers.ts";
 
 test.use({ viewport: { width: 1280, height: 900 } });
 const H = { "x-gt-client": "e2e" };
@@ -145,9 +146,12 @@ test("the drawer, the editor and the timeline use the right words", async ({ pag
 test("Backlog's Clear all sits on one line with the filters", async ({ page }) => {
   await game(page, `Zz e2e got clear ${STAMP}`);
   await page.goto("backlog");
-  const filters = page.locator(".bl-filters");
-  await filters.getByRole("searchbox").fill("Zz e2e got clear");
-  const clear = filters.getByRole("button", { name: "Clear all" });
+  await page.getByRole("searchbox", { name: "Search backlog titles" }).fill("Zz e2e got clear");
+  // A chip beside it: the kind, chosen in the filters.
+  const panel = await openFilters(page);
+  await panel.getByRole("button", { name: /^Finishable/ }).click();
+  await panel.getByRole("button", { name: "Close" }).click();
+  const clear = page.locator(".bx-chips").getByRole("button", { name: "Clear all" });
   await expect(clear).toBeVisible();
   const box = (await clear.boundingBox())!;
   expect(box.width).toBeLessThan(120);

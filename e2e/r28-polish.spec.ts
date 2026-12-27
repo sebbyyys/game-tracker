@@ -3,6 +3,7 @@
  * Needs AUTH_MODE=none, or E2E_PASSWORD.
  */
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { startSelecting } from "./backlog-helpers.ts";
 
 const HEADERS = { "x-gt-client": "1" };
 const STAMP = Date.now() % 100_000; // short, so these titles are of ordinary length
@@ -179,7 +180,7 @@ for (const size of PHONES)
         const other = await game(page, "E2E r28 Bystander");
         await page.clock.install();
         await open(page, "./backlog", style);
-        await page.getByRole("button", { name: "Select", exact: true }).tap(); // phones show the checkboxes on request
+        await startSelecting(page); // the checkboxes come on request
         for (const g of [a, b]) await page.locator(`[data-game-id="${g.id}"]`).first().getByRole("checkbox").check();
         const bar = page.getByRole("region", { name: "Edit selected rows" });
         const shown = page.locator(".toasts .toast:visible");

@@ -3,6 +3,7 @@
  * Add game (opens inside the dialog, type-ahead, Escape closes the list only). Nothing is saved: the dialog is cancelled.
  */
 import { expect, test } from "@playwright/test";
+import { openView } from "./backlog-helpers.ts";
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -12,9 +13,11 @@ test("backlog sort control: opens by click and by keyboard, picks, applies and s
   await page.goto("./");
   await page.evaluate(() => localStorage.setItem("gt.backlog.view", "gallery"));
   await page.goto("backlog");
+  // On the Backlog "Sort by" is in the View menu.
   const sort = page.getByRole("combobox", { name: "Sort by" });
   const list = page.getByRole("listbox");
   await expect(page.locator(".gl-card").first()).toBeVisible();
+  const menu = await openView(page);
   await expect(sort).toHaveAttribute("aria-haspopup", "listbox");
   await expect(sort).toHaveAttribute("aria-expanded", "false");
   await expect(list).toHaveCount(0);
@@ -39,9 +42,10 @@ test("backlog sort control: opens by click and by keyboard, picks, applies and s
   // Outside click closes.
   await sort.click();
   await expect(list).toBeVisible();
-  // The page heading, not a fixed point: what sits at a point depends on how far the page has scrolled.
-  await page.getByRole("heading", { name: "Backlog", level: 1 }).click();
+  // A label in the menu around it, not a fixed point: only the list closes.
+  await menu.getByText("Show as", { exact: true }).click();
   await expect(list).toHaveCount(0);
+  await expect(menu).toBeVisible();
 
   // Keyboard: ArrowDown opens on the current row, ArrowUp moves, Enter picks (back to the default order).
   await sort.focus();
@@ -51,7 +55,7 @@ test("backlog sort control: opens by click and by keyboard, picks, applies and s
   await page.keyboard.press("Home");
   await page.keyboard.press("Enter");
   await expect(list).toHaveCount(0);
-  await expect(sort).toContainText("Default order");
+  await expect(sort).toContainText("Next");
   await expect(page.getByRole("button", { name: /^Sorted (ascending|descending)/ })).toHaveCount(0);
 
   // Type-ahead while open, Enter picks.
@@ -64,6 +68,7 @@ test("backlog sort control: opens by click and by keyboard, picks, applies and s
   // The view choice survives a reload (the sort itself is per visit, as before).
   await page.reload();
   await expect(page.locator(".gl-card").first()).toBeVisible();
+  await openView(page);
   await expect(page.getByRole("combobox", { name: "Sort by" })).toBeVisible();
 });
 

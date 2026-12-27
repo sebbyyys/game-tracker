@@ -46,6 +46,7 @@
 .bx-view .mh:not(:first-child) { border-top: 1px solid var(--line); margin-top: var(--s-1); padding-top: var(--s-2); }
 .bx-view .seg-ctl { align-self: stretch; display: flex; }
 .bx-view .seg-ctl button { flex: 1; justify-content: center; }
+.bx-view .seg-ctl + .seg-ctl { margin-top: var(--s-1); }
 .bx-view .vsw .vsw-l { display: inline; }
 .bx-view .sortc { display: flex; align-items: flex-end; gap: var(--s-2); }
 .bx-view .sortc-f { flex: 1; min-width: 0; }
@@ -63,6 +64,10 @@
 @media (pointer: coarse) { .bx-filters .fs-opt { min-height: 44px; } }
 .bx-filters-foot { display: flex; justify-content: flex-end; gap: var(--s-2); margin-top: var(--s-2); }
 .mdlg .bx-f { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
+.bx-fg > .seg-ctl { margin: 0; }
+.mdlg .bx-fg { align-items: stretch; }
+.mdlg .bx-fg .seg-ctl { display: flex; }
+.mdlg .bx-fg .seg-ctl button { flex: 1; justify-content: center; }
 
 /* ── Table ── */
 .bl-table .sheet.roomy td { height: 48px; }
@@ -92,6 +97,9 @@
 .bx-why .bx-r { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .bx-why .prio, .bx-why .prio:hover { height: auto; min-height: 0; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; color: var(--c, var(--text3)); font: inherit; line-height: inherit; }
 .bx-why .prio:hover { text-decoration: underline; text-underline-offset: 2px; }
+/* The priority colours are dot colours: as words they need more contrast with the page. */
+.bx-why .prio, .bx-why .prio:hover { color: color-mix(in srgb, var(--c, var(--text3)) 84%, #fff); }
+html[data-theme="light"] .bx-why .prio, html[data-theme="light"] .bx-why .prio:hover { color: color-mix(in srgb, var(--c, var(--text3)) 72%, #000); }
 .bx-why .prio::before { display: none; }
 .bx-why .prio::after { content: ""; position: absolute; inset: -3px -4px; }
 .bx-why .prio:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }

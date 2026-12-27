@@ -3,6 +3,7 @@
  * emptied list, and undo messages that name the value. Makes its own games and removes them. SHOTS=<folder> saves pictures.
  */
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { openFilters } from "./backlog-helpers.ts";
 
 test.use({ serviceWorkers: "block", viewport: { width: 1280, height: 900 } });
 
@@ -137,9 +138,10 @@ test("backlog choices count with the other filters, and Clear filters drops them
   await page.goto("backlog");
   const search = page.getByRole("searchbox", { name: "Search backlog titles" });
   await search.fill("Zz r42 Count");
+  // Games (Owned or All) and Kind sit in the filters panel, which stays open while the columns are filtered.
+  await openFilters(page);
   await expect(own(page, "Owned")).toHaveText(/Owned\s*3/);
   await expect(own(page, "All")).toHaveText(/All\s*4/);
-  await expect(own(page, "Wishlist only")).toHaveText(/Wishlist only\s*1/);
 
   await columnFilter(page, "Priority", "High");
   await expect(own(page, "Owned")).toHaveText(/Owned\s*2/);
@@ -328,13 +330,17 @@ test.describe("on a phone", () => {
       expect(await sideways(page)).toBeLessThanOrEqual(0);
       await palette(page).getByRole("button", { name: "Close" }).click();
 
+      // The search is in the bar above the list; the sheet's counts follow it.
+      const search = page.getByRole("searchbox", { name: "Search backlog titles" });
+      await search.fill("Zz r42 Count");
       await page.getByRole("button", { name: /^Filters/ }).click();
       const sheet = page.getByRole("dialog", { name: "Filters" });
-      await sheet.getByRole("searchbox", { name: "Search backlog titles" }).fill("Zz r42 Count");
       await expect(sheet.getByRole("button", { name: /^Owned/ })).toHaveText(/Owned\s*3/);
       await shot(page, `phone-${look}-filter-sheet`);
       expect(await sideways(page)).toBeLessThanOrEqual(0);
-      await sheet.getByRole("searchbox", { name: "Search backlog titles" }).fill("zzznothing");
+      await sheet.getByRole("button", { name: "Show 3 games" }).click();
+      await search.fill("zzznothing");
+      await page.getByRole("button", { name: /^Filters/ }).click();
       await expect(sheet.getByRole("button", { name: /^Owned/ })).toHaveText(/Owned\s*0/);
       await sheet.getByRole("button", { name: "Show 0 games" }).click();
       await expect(nothing(page)).toBeVisible();

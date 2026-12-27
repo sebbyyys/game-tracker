@@ -47,6 +47,8 @@ export interface GalleryProps<T> extends GalleryConfig<T> {
   onOpen?: (item: T) => void;
   /** Show a checkbox on each card; Space or x on a focused card toggles it. */
   selectable?: boolean;
+  /** False keeps the checkboxes away while the keys still toggle (the table's select mode). */
+  boxes?: boolean;
   selectedIds?: ReadonlySet<number | string>;
   onToggle?: (id: number | string) => void;
   /** Show skeleton cards of the final card size instead of the items (nothing shifts when data arrives). */
@@ -177,6 +179,7 @@ export function Gallery<T>({
   label,
   onOpen,
   selectable = false,
+  boxes = true,
   selectedIds,
   onToggle,
   loading = false,
@@ -297,7 +300,7 @@ export function Gallery<T>({
   const card = (i: number) => {
     const item = items[i]!;
     const id = getId(item);
-    return <Card<T> key={id} item={item} id={id} index={i} size={size} isSel={selectedIds?.has(id) ?? false} isActive={i === activeIdx} cfg={cfg} selectable={selectable} warm={warm} onToggle={toggle} onOpen={open} onActive={setActive} />;
+    return <Card<T> key={id} item={item} id={id} index={i} size={size} isSel={selectedIds?.has(id) ?? false} isActive={i === activeIdx} cfg={cfg} selectable={selectable && boxes} warm={warm} onToggle={toggle} onOpen={open} onActive={setActive} />;
   };
 
   let body: ReactNode = null;

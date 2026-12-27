@@ -3,6 +3,7 @@
  * Read-only: only localStorage `gt.<table>.columns` changes.
  */
 import { expect, test, type Page } from "@playwright/test";
+import { openView } from "./backlog-helpers.ts";
 import { readFileSync } from "node:fs";
 
 async function open(page: Page, path: string, table: string) {
@@ -23,8 +24,12 @@ async function open(page: Page, path: string, table: string) {
 
 const headers = (page: Page) => page.locator("table.sheet thead th").evaluateAll((els) => els.map((e) => (e.textContent ?? "").replace(/[↑↓]/g, "").trim()).filter(Boolean));
 
+/** On the Backlog, Columns and Export CSV are in the View menu. */
+const inViewMenu = (page: Page) => page.url().includes("/backlog");
+
 async function columnsMenu(page: Page) {
-  await page.getByRole("button", { name: "Columns" }).click();
+  if (inViewMenu(page)) await (await openView(page)).getByRole("button", { name: "Choose columns…" }).click();
+  else await page.getByRole("button", { name: "Columns" }).click();
   const menu = page.getByRole("menu", { name: "Choose columns" });
   await expect(menu).toBeVisible();
   return menu;
@@ -111,21 +116,24 @@ for (const [path, table, label] of [
   test(`${label}: Export CSV matches the rows and columns on screen`, async ({ page }) => {
     await open(page, path, table);
     const exportBtn = page.getByRole("button", { name: "Export CSV" });
-    if (!(await exportBtn.isEnabled())) test.skip(true, `${label} has no rows to export`);
+    if (path !== "backlog" && !(await exportBtn.isEnabled())) test.skip(true, `${label} has no rows to export`);
     // Hide one column first, so the export has to follow the screen.
     const shown = await headers(page);
-    const hide = shown.find((h) => h !== "Title" && !/^Pick$/.test(h))!;
+    // "Next" and the title ("Game" on the Backlog) are always shown.
+    const hide = shown.find((h) => !["Title", "Game", "Next", "Pick"].includes(h))!;
     const menu = await columnsMenu(page);
     await menu.getByRole("checkbox", { name: hide }).uncheck();
     await page.keyboard.press("Escape");
     await expect.poll(() => headers(page)).not.toContain(hide);
 
+    if (path === "backlog") await openView(page);
     const [download] = await Promise.all([page.waitForEvent("download"), exportBtn.click()]);
     expect(download.suggestedFilename()).toMatch(new RegExp(`^${table}-\\d{4}-\\d{2}-\\d{2}\\.csv$`));
     const raw = readFileSync((await download.path())!, "utf8");
     expect(raw.charCodeAt(0)).toBe(0xfeff);
     const rows = parseCsv(raw.slice(1));
-    expect(rows[0]).toEqual((await headers(page)).filter((h) => h !== ""));
+    // The Backlog's "Game" column is "Title" in the file, so the file can be imported again.
+    expect(rows[0]).toEqual((await headers(page)).filter((h) => h !== "").map((h) => (h === "Game" ? "Title" : h)));
     const count = Number(((await page.locator(".status b").first().innerText()).match(/\d+/) ?? ["0"])[0]);
     expect(rows.length - 1).toBe(count);
   });

@@ -51,13 +51,14 @@ test("the forecast card: date, what-if, what fits, collapse, and the same figure
     await page.goto("backlog");
     const card = page.getByRole("region", { name: "Backlog forecast" });
     const big = card.locator(".fc-big");
+    const line = page.locator(".bx-fc");
     const toggle = card.getByRole("button", { name: "Forecast" });
 
-    // Closed by default: one line with the answer.
-    await expect(toggle).toHaveAttribute("aria-expanded", "false");
-    await expect(card).toContainText(/You'd clear your backlog in about \d+ years\./);
-    await expect(big).toHaveCount(0);
-    await toggle.click();
+    // Closed by default: one line with the answer, under the title.
+    await expect(line).toHaveAttribute("aria-expanded", "false");
+    await expect(line).toHaveText(/^At your pace, clear in about \d+ years\.$/);
+    await expect(card).toHaveCount(0);
+    await line.click();
     await expect(big).toHaveText(/^About \d+ years$/);
     const atOneHour = (await big.textContent())!;
     await expect(card.locator(".fc-text").first()).toContainText("At 1h a week, your average over the last 8 full weeks.");
@@ -85,8 +86,8 @@ test("the forecast card: date, what-if, what fits, collapse, and the same figure
     await page.goto("backlog");
     const fits = card.getByRole("list", { name: "Games that fit this month" });
     await expect(fits.getByRole("listitem")).toHaveCount(4);
-    const upNext = page.getByRole("region", { name: "Up next" }).getByRole("listitem").first().locator(".upn-t");
-    await expect(fits.locator(".upn-t").first()).toHaveText((await upNext.textContent())!);
+    const first = page.locator("tbody tr[data-id]").first().locator(".t");
+    await expect(fits.locator(".upn-t").first()).toHaveText((await first.textContent())!);
     await expect(big).toHaveText(/^[A-Z][a-z]+ \d{4}$/);
     await fits.getByRole("button", { name: /^Start playing / }).first().click();
     const dialog = page.getByRole("dialog", { name: "Start playing" });
@@ -98,10 +99,11 @@ test("the forecast card: date, what-if, what fits, collapse, and the same figure
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
     await expect(fits).toBeVisible();
     await toggle.click();
-    await expect(toggle).toHaveAttribute("aria-expanded", "false");
-    await expect(card).toContainText("You'd clear your backlog by ");
+    await expect(card).toHaveCount(0);
+    await expect(line).toHaveAttribute("aria-expanded", "false");
+    await expect(line).toHaveText(/^At your pace, clear by [A-Z][a-z]+ \d{4}\.$/);
     await page.reload();
-    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(line).toHaveAttribute("aria-expanded", "false");
     await expect(fits).toHaveCount(0);
   } finally {
     await page.unrouteAll({ behavior: "ignoreErrors" });
@@ -167,7 +169,7 @@ test("no page scrolls sideways on a phone", async ({ page }) => {
     await fits();
 
     await page.goto("backlog");
-    const toggle = page.getByRole("button", { name: "Forecast" });
+    const toggle = page.locator(".bx-fc");
     await expect(toggle).toBeVisible();
     await fits();
     await toggle.click();
