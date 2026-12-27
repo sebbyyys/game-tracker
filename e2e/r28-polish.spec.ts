@@ -295,6 +295,7 @@ test.describe("desktop", () => {
       const g = await game(page, name);
       await post(page, `api/games/${g.id}/complete`, { startedOn: new Date(Date.now() - 20 * 86_400_000).toISOString().slice(0, 10), completedOn: today });
     }
+    await page.addInitScript(() => localStorage.setItem("gt.dashboard.layout", JSON.stringify({ v: 2, order: [], vis: { timeline: true }, size: {} })));
     await open(page, "./");
     const card = page.locator(".chart-card", { has: page.getByRole("heading", { name: "Play timeline" }) });
     await expect(card.locator(".tl-bar").nth(1)).toBeAttached();

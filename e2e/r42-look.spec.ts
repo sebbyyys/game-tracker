@@ -241,6 +241,8 @@ for (const width of [390, 320])
   });
 
 const card = (page: Page) => page.locator(".home .chart-card", { has: page.getByRole("heading", { name: "New or older games" }) });
+/** The card on a dashboard of its own; by default it is under Stats, Genres. */
+const ADDED = { "gt.dashboard.layout": JSON.stringify({ v: 2, order: [], vis: { releaseage: true }, size: {} }) };
 const time = (m: number) => `${Math.floor(m / 60).toLocaleString("en-GB")}h ${String(m % 60).padStart(2, "0")}m`;
 type Split = { year: number; total: number; groups: { id: string; label: string; minutes: number }[] };
 
@@ -255,7 +257,7 @@ test("New or older games counts this year's play time by how old each game was",
   for (const [id, minutes] of added) expect(of(after, id) - of(before, id), id).toBe(minutes);
   expect(after.total - before.total).toBe(165);
 
-  await open(page, "./", "classic");
+  await open(page, "./", "classic", "dark", ADDED);
   const rows = card(page).locator(".sm .row");
   await expect(rows).toHaveCount(after.groups.length);
   for (const [i, g] of after.groups.entries()) {
@@ -274,7 +276,7 @@ test("New or older games says it in one sentence, and says when there is nothing
     const res = await r.fetch();
     await r.fulfill({ response: res, json: { ...((await res.json()) as object), releaseAge } });
   });
-  await open(page, "./", "classic");
+  await open(page, "./", "classic", "dark", ADDED);
   await expect(card(page)).toContainText("Most of your 2026 play time went to games 3 to 9 years old.");
   await expect(card(page).locator(".sm .row")).toHaveCount(4);
   await expect(card(page)).not.toContainText("No release year");

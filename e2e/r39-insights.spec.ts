@@ -44,10 +44,13 @@ test.afterAll(async ({ request }) => {
   for (const id of made.splice(0)) await request.delete(`api/games/${id}`, { headers: H });
 });
 
+/** A dashboard saved before round 65 keeps Looking back, and in Classic Backlog age and Genres as cards of their own. */
 const look = (page: Page, style: Look) =>
   page.addInitScript((s) => {
     localStorage.setItem("gt-style", s);
     localStorage.setItem("gt-theme", "dark");
+    const key = s === "classic" ? "gt.dashboard.layout" : `gt.dashboard.layout.${s}`;
+    if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ order: [], vis: {}, size: {} }));
   }, style);
 
 const heading = (page: Page, name: string) => page.locator(".home h2", { hasText: new RegExp(`^${name}$`) });
@@ -284,7 +287,7 @@ for (const style of LOOKS)
     test(`${style} at ${width}px: the sentence and cards fit`, async ({ page }) => {
       await page.setViewportSize({ width, height: width < 700 ? 844 : 900 });
       await look(page, style);
-      // Classic shows Genres as it comes; the other looks have it switched on here.
+      // Classic's older dashboard has Genres already; the other looks have it switched on here.
       if (style !== "classic") await page.addInitScript((s) => localStorage.setItem(`gt.dashboard.layout.${s}`, JSON.stringify({ vis: { genres: true } })), style);
       await page.route(insightsUrl, async (r) => {
         const res = await r.fetch();

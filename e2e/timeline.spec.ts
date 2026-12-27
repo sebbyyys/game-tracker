@@ -31,8 +31,10 @@ test.afterEach(async ({ page }) => {
 });
 const card = (page: Page, title: string) => page.locator(".chart-card", { has: page.getByRole("heading", { name: title }) });
 
-test("the play timeline is on by default, shows a bar for a dated completion, switches year and shows a table", async ({ page }) => {
+test("the play timeline, added, shows a bar for a dated completion, switches year and shows a table", async ({ page }) => {
   await open(page);
+  // A panel of its own since the Stats card took over by default.
+  await page.evaluate((k) => localStorage.setItem(k, JSON.stringify({ v: 2, order: [], vis: { timeline: true }, size: {} })), KEY);
   const before = await counts(page);
   const list = (await (await page.request.get("api/completions")).json()) as { id: number; gameId: number; completedOn: string; startedOn: string | null }[];
   const target = list.find((c) => !c.startedOn)!;

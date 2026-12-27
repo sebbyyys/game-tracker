@@ -35,7 +35,7 @@ async function panelTitles(page: Page) {
 test("edit, add charts, hide, reorder, persist and reset", async ({ page }) => {
   await open(page);
   const before = await panelTitles(page);
-  expect(before).toContain("Quick facts");
+  expect(before).not.toContain("Quick facts");
   expect(before).not.toContain("Play calendar");
   await expect(page.getByRole("button", { name: "Edit dashboard" })).toBeVisible();
   await expect(page.locator(".dp-bar")).toHaveCount(0);
@@ -43,7 +43,15 @@ test("edit, add charts, hide, reorder, persist and reset", async ({ page }) => {
   // Enter edit mode: every panel gets its strip.
   await page.getByRole("button", { name: "Edit dashboard" }).click();
   await expect(page.getByRole("region", { name: "Edit dashboard" })).toBeVisible();
+
+  // Quick facts starts hidden: add it here and hide it again further down.
+  await page.getByRole("button", { name: "Add chart" }).click();
+  await page.getByRole("menuitem", { name: "Quick facts" }).click();
   await expect(page.getByRole("button", { name: "Hide Quick facts" })).toBeVisible();
+  // The page scrolls to the new panel; a late scroll event closes an open menu, so scroll back up and let it settle first.
+  await page.waitForTimeout(1200);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(300);
 
   // Add the heatmap and started-vs-finished charts.
   await page.getByRole("button", { name: "Add chart" }).click();
@@ -66,7 +74,7 @@ test("edit, add charts, hide, reorder, persist and reset", async ({ page }) => {
     await expect(card.getByRole("columnheader", { name: "Finished" })).toBeVisible();
   }
 
-  // Hide a default panel and move another down.
+  // Hide a panel and move another down.
   await page.getByRole("button", { name: "Hide Quick facts" }).click();
   await expect(page.getByRole("heading", { name: "Quick facts" })).toHaveCount(0);
   const order = async (): Promise<string[]> => JSON.parse((await page.evaluate((k) => localStorage.getItem(k), KEY)) ?? "{}").order ?? [];
@@ -103,7 +111,7 @@ test("a broken saved layout falls back to the default", async ({ page }) => {
   await page.evaluate((k) => localStorage.setItem(k, "{not json"), KEY);
   await page.reload();
   expect(await panelTitles(page)).toEqual(before);
-  await page.evaluate((k) => localStorage.setItem(k, JSON.stringify({ order: ["nope", "facts", 3], vis: { nope: true, facts: "x" } })), KEY);
+  await page.evaluate((k) => localStorage.setItem(k, JSON.stringify({ order: ["nope", "facts", 3], vis: { nope: true, facts: "x" }, v: 2 })), KEY);
   await page.reload();
   expect((await panelTitles(page)).sort()).toEqual([...before].sort());
 });

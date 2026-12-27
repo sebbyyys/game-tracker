@@ -74,7 +74,8 @@ test("the forecast card: date, what-if, what fits, collapse, and the same figure
     await expect(big).toHaveText("No date yet");
     await expect(card).toContainText("Log some play, or try a number of hours below, to get a date.");
 
-    // The dashboard says the same.
+    // The dashboard says the same, in the Backlog panel (hidden until added).
+    await page.evaluate(() => localStorage.setItem("gt.dashboard.layout", JSON.stringify({ v: 2, order: [], vis: { backlog: true }, size: {} })));
     await page.goto("./");
     const row = page.locator(".stat-row", { hasText: "Time to clear" });
     await expect(row.locator("dd")).toHaveText(atOneHour);
@@ -163,7 +164,12 @@ test("no page scrolls sideways on a phone", async ({ page }) => {
   };
   try {
     await page.goto("./");
-    await expect(page.getByRole("region", { name: "Coming soon" }).getByRole("button", { name: title })).toBeVisible();
+    // Classic shows the soonest as one line; the others wait behind "Show all".
+    const soon = page.getByRole("region", { name: "Coming soon" });
+    await expect(soon.getByRole("listitem").first()).toBeVisible();
+    const all = soon.getByRole("button", { name: /^Show all/ });
+    if (await all.count()) await all.click();
+    await expect(soon.getByRole("button", { name: title })).toBeVisible();
     await fits();
 
     await page.goto("backlog");
