@@ -1147,3 +1147,47 @@ describe("a release date that moves", () => {
     expect(await patch(2027)).toEqual([]);
   });
 });
+
+describe("leaving early access", () => {
+  const NOW = new Date("2026-12-15T12:00:00Z");
+  const early = (on: boolean) => steamEntry({ date: "1 Mar, 2025", genres: on ? ["Action", "Early Access"] : ["Action"], genreIds: on ? [1, 70] : [1] });
+  /** A released early access game, looked up `days` ago. */
+  const inEarlyAccess = (db: Db, days: number, over: Partial<typeof games.$inferInsert> = {}) => {
+    const then = new Date(NOW.getTime() - days * 86_400_000);
+    return add(db, { title: "Zz early", steamAppId: 6, releaseYear: 2025, releaseDate: "2025-03-01", genre: "Action", hltbMainMin: 60, genres: ["Action"], developers: [], earlyAccess: true, steamExtrasCheckedAt: then, detailsCheckedAt: then, ...over });
+  };
+  const lines = async (db: Db) => (await db.select().from(activity)).map((a) => [a.action, a.summary, a.undo]);
+
+  it("is read again weekly, and the flag clears with one line", async () => {
+    const w = web({ store: { 6: early(true) } });
+    const { db, filler } = await setup(w, { now: NOW });
+    const fresh = await inEarlyAccess(db, 6, { title: "Zz recent" });
+    await filler.fillOne(fresh.id);
+    expect(w.requests).toEqual([]); // under a week: not read
+    const g = await inEarlyAccess(db, 8);
+    expect(await filler.due()).toEqual([g.id]);
+    // Still in early access: nothing to say, and not due again for a week.
+    expect(await filler.run()).toMatchObject({ checked: 1, filled: 0 });
+    expect(await get(db, g.id)).toMatchObject({ earlyAccess: true, steamExtrasCheckedAt: NOW });
+    expect(await filler.due()).toEqual([]);
+
+    w.store[6] = early(false);
+    await db.update(games).set({ steamExtrasCheckedAt: new Date("2026-12-07T12:00:00Z") }).where(eq(games.id, g.id));
+    expect(await filler.due()).toEqual([g.id]);
+    await filler.run();
+    expect((await get(db, g.id)).earlyAccess).toBe(false);
+    expect(await lines(db)).toEqual([["details.earlyAccess", "Zz early left early access", null]]);
+    await filler.fillOne(g.id);
+    expect(await lines(db)).toHaveLength(1);
+    expect(await filler.due()).toEqual([]);
+  });
+
+  it("keeps the flag when the store no longer answers about the game", async () => {
+    const { db, filler } = await setup(web(), { now: NOW });
+    const g = await inEarlyAccess(db, 8);
+    await filler.fillOne(g.id);
+    expect((await get(db, g.id)).earlyAccess).toBe(true);
+    expect(await lines(db)).toEqual([]);
+    expect(await filler.due()).toEqual([]);
+  });
+});

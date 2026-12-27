@@ -9,7 +9,8 @@
  *    critics' score) are written quietly and refreshed: they are not edits, so no activity and no undo;
  *  - sources in order: IGDB (only with IGDB keys; by id, by Steam app, else a careful title match), then the Steam store
  *    appdetails API (keyless, only for games with a Steam app). HowLongToBeat is never contacted;
- *  - a game that changed gets one undoable activity ("details.fill"); the lookup time itself is not an activity;
+ *  - a game that changed gets one undoable activity ("details.fill"); the lookup time itself is not an activity. A game
+ *    seen to leave early access gets a line too ("details.earlyAccess"), as the flag it clears is a store fact;
  *  - transient trouble (429, 5xx, timeouts) stops the run and leaves that game's lookup time untouched.
  * It is kicked after changes and by the art lookup, and in turn kicks the Linux compatibility lookup (see pace.ts).
  */
@@ -36,6 +37,7 @@ const CONTINUE_DELAY_MS = 5 * 60_000;
 export const MAX_PER_RUN = 40;
 const RECHECK_MISSING_MS = 7 * DAY_MS;
 const RECHECK_UNRELEASED_MS = DAY_MS;
+const RECHECK_EARLY_ACCESS_MS = 7 * DAY_MS;
 
 /** What the sources found for one game. Nothing here is applied until it meets an empty field. */
 export interface Found {
@@ -464,8 +466,10 @@ export class DetailsFiller {
     const stillYear = game.releaseYear == null && f.releaseYear == null;
     const stillDate = game.releaseDate == null && f.releaseDate == null;
     const stillGenre = blank(game.genre) && f.genre == null;
-    // Early access, release note and the ongoing hint: read once for every Steam game, then kept fresh while unreleased.
-    const extrasDue = game.steamExtrasCheckedAt == null || this.unreleased(game, f);
+    // Early access, release note and the ongoing hint: read once for every Steam game, then kept fresh while unreleased,
+    // and weekly while in early access, so it is seen to leave.
+    const earlyDue = game.earlyAccess === true && this.now().getTime() - (game.steamExtrasCheckedAt?.getTime() ?? 0) >= RECHECK_EARLY_ACCESS_MS;
+    const extrasDue = game.steamExtrasCheckedAt == null || this.unreleased(game, f) || earlyDue;
     // Genres and developers: read once (the critics' score comes with the same answer).
     const listsDue = game.genres == null || game.developers == null;
     if (!stillYear && !stillDate && !stillGenre && !extrasDue && !listsDue) return;
@@ -579,6 +583,9 @@ export class DetailsFiller {
       } else {
         await tx.update(games).set({ ...quiet, detailsCheckedAt: checkedAt }).where(eq(games.id, gameId));
       }
+      if (row.earlyAccess && quiet.earlyAccess === false) {
+        await record(tx, { action: "details.earlyAccess", summary: `${row.title} left early access`, undo: null, source, parents: [] });
+      }
       const [after] = await tx.select().from(games).where(eq(games.id, gameId));
       return { result: toGame(after!), activityId, filled };
     });
@@ -593,6 +600,7 @@ export class DetailsFiller {
     const now = this.now();
     const weekAgo = new Date(now.getTime() - RECHECK_MISSING_MS);
     const dayAgo = new Date(now.getTime() - RECHECK_UNRELEASED_MS);
+    const earlyAgo = new Date(now.getTime() - RECHECK_EARLY_ACCESS_MS);
     const today = todayIn(this.opts.timeZone ?? "UTC", now);
     const year = Number(today.slice(0, 4));
     const missing = sql`(${games.releaseYear} is null or ${games.genre} is null or btrim(${games.genre}) = '' or ${games.hltbMainMin} is null)`;
@@ -609,6 +617,7 @@ export class DetailsFiller {
             or (${missing} and ${games.detailsCheckedAt} < ${weekAgo})
             or (${missing} and ${games.enrichedAt} is not null and ${games.detailsCheckedAt} < ${games.enrichedAt})
             or (${unreleased} and ${games.detailsCheckedAt} < ${dayAgo})
+            or (${games.steamAppId} is not null and ${games.earlyAccess} and ${games.steamExtrasCheckedAt} < ${earlyAgo})
             or (${games.steamAppId} is not null and (${games.steamExtrasCheckedAt} is null or ${games.genres} is null or ${games.developers} is null))${noSeries})`,
         ),
       )
