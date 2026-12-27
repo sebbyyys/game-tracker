@@ -12,17 +12,57 @@
 .own-seg { margin-left: 0; }
 .own-seg button { height: 30px; }
 .own-seg .sc { display: inline-block; min-width: 3ch; margin-left: 6px; text-align: left; color: var(--text3); font-weight: 400; }
-/* Wishlist has its own colour: a dot always, a tinted pressed state. */
-.own-seg button[data-k="wishlist"]::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--h-wish); vertical-align: 0; }
-.own-seg button[data-k="wishlist"][aria-pressed="true"] { background: var(--t-wish); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--h-wish) 55%, transparent); }
 .dens { margin-left: 0; }
-.dens button { display: grid; place-items: center; width: 34px; height: 30px; padding: 0; }
+.dens button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 30px; padding: 0 var(--s-3); }
 .dens svg.i { width: 15px; height: 15px; }
 /* Active filters read as small violet-tinted chips (a tint fill with lighter-hue text). */
-.bl-bar .fchip { height: 26px; border-color: color-mix(in srgb, var(--h-backlog) 35%, transparent); background: var(--t-backlog); color: color-mix(in srgb, var(--h-backlog) 55%, var(--text)); }
-.bl-bar .fchip b { color: var(--text); }
+.bl-bar .fchip, .bx-chips .fchip { height: 26px; border-color: color-mix(in srgb, var(--h-backlog) 35%, transparent); background: var(--t-backlog); color: color-mix(in srgb, var(--h-backlog) 55%, var(--text)); }
+.bl-bar .fchip b, .bx-chips .fchip b { color: var(--text); }
 .bl-chips { display: flex; flex-wrap: wrap; gap: var(--s-2); flex-basis: 100%; }
 .bl-chips .fchip { display: inline-flex; }
+
+/* ── Head: the title, how many games with the forecast's one line, Add game ── */
+.bx-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s-1) var(--s-3); margin-bottom: var(--s-3); }
+.bx-sub { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: .35em; min-width: 0; color: var(--text2); font-size: var(--fs-ui); }
+.bx-sub .bl-count { min-width: 0; text-align: left; color: inherit; font-size: inherit; }
+.bx-sub .bl-count:not(:empty)::after { content: "."; }
+.bx-fc { position: relative; padding: 0; border: 0; border-radius: var(--r-sm); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; text-decoration: underline; text-decoration-color: var(--line3); text-underline-offset: 3px; }
+.bx-fc::after { content: ""; position: absolute; inset: -6px 0; }
+.bx-fc:hover, .bx-fc[aria-expanded="true"] { color: var(--text); text-decoration-color: currentColor; }
+.bx-fc:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.bx-head .bx-add { order: 2; margin-left: auto; align-self: center; }
+
+/* ── One bar: search, Filters, View, saved views ── */
+.bx-bar { gap: var(--s-2); margin-bottom: var(--s-3); }
+.bx-bar .bl-search { flex: 0 1 320px; width: auto; min-width: 180px; }
+.bx-bar .sv-chips { margin: 0; }
+.bx-bar .sv-chip { height: 32px; }
+.bl-fbtn.on { border-color: color-mix(in srgb, var(--h-backlog) 55%, transparent); background: var(--t-backlog); }
+.bx-chips.bl-chips { flex-basis: auto; align-items: center; margin-bottom: var(--s-3); padding-bottom: 0; }
+
+/* The View menu (a sheet on a phone). */
+.bx-view { display: flex; flex-direction: column; align-items: stretch; gap: var(--s-1); max-height: calc(100vh - 32px); overflow-y: auto; }
+.menu .bx-view { width: 260px; }
+.bx-view .mh:not(:first-child) { border-top: 1px solid var(--line); margin-top: var(--s-1); padding-top: var(--s-2); }
+.bx-view .seg-ctl { align-self: stretch; display: flex; }
+.bx-view .seg-ctl button { flex: 1; justify-content: center; }
+.bx-view .vsw .vsw-l { display: inline; }
+.bx-view .sortc { display: flex; align-items: flex-end; gap: var(--s-2); }
+.bx-view .sortc-f { flex: 1; min-width: 0; }
+.mdlg .bx-view { max-height: none; overflow: visible; gap: var(--s-2); }
+.mdlg .bx-view .opt { display: flex; align-items: center; width: 100%; min-height: var(--hit); padding: 0 var(--s-2); border: 0; border-radius: var(--r-sm); background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.mdlg .bx-view .mh { color: var(--text3); font-size: var(--fs-xs); }
+
+/* The filter panel under the bar; the same set is a sheet on a phone. */
+.pn.bx-filters, html[data-style] .pn.bx-filters { margin-bottom: var(--s-3); padding: var(--s-3) var(--s-4); }
+.bx-f { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--s-3) var(--s-6); }
+.bx-f .fs-group { margin: 0; min-width: 0; max-width: 100%; }
+.bx-fg { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-2); }
+.bx-l { font-weight: 600; font-size: 13px; }
+.bx-filters .fs-opt { min-height: 32px; padding: 0 var(--s-3); }
+@media (pointer: coarse) { .bx-filters .fs-opt { min-height: 44px; } }
+.bx-filters-foot { display: flex; justify-content: flex-end; gap: var(--s-2); margin-top: var(--s-2); }
+.mdlg .bx-f { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
 
 /* ── Table ── */
 .bl-table .sheet.roomy td { height: 48px; }
@@ -42,6 +82,26 @@
 .bl-table .sheet .ttl .gart { flex: none; }
 .bl-table .sheet .mk svg.i { width: 12px; height: 12px; }
 .bl-table .sheet td:last-child { padding: 0 var(--s-2) 0 0; text-align: right; }
+
+/* Title with why it's there under it: priority (click to change) and what else counts. */
+.bx-tx { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
+.bx-nm { display: flex; align-items: center; gap: var(--s-2); min-width: 0; }
+.bx-nm > .mk { flex: none; }
+.bx-why { display: flex; align-items: center; min-width: 0; color: var(--text3); font-size: var(--fs-xs); line-height: 1.4; white-space: nowrap; }
+.bx-why .why-pri { flex: none; white-space: pre; }
+.bx-why .bx-r { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.bx-why .prio, .bx-why .prio:hover { height: auto; min-height: 0; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; color: var(--c, var(--text3)); font: inherit; line-height: inherit; }
+.bx-why .prio:hover { text-decoration: underline; text-underline-offset: 2px; }
+.bx-why .prio::before { display: none; }
+.bx-why .prio::after { content: ""; position: absolute; inset: -3px -4px; }
+.bx-why .prio:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+/* The Priority column says it already. */
+.bl-table table:has(col[data-col="priority"]) .why-pri { display: none; }
+.bl-table table:has(col[data-col="priority"]) .bx-r::first-letter { text-transform: uppercase; }
+/* Compact rows keep to one line. */
+.bl-table .sheet.compact .bx-tx { flex-direction: row; align-items: center; gap: var(--s-3); }
+.bl-table .sheet.compact .bx-nm { flex: 0 1 auto; }
+.bl-table .sheet.compact .bx-why { flex: 1; }
 
 /* Priority and length: a dot and a word, one element each (the dot is a pseudo-element). */
 .prio::before, .lenp::before { content: ""; width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--c, transparent); }
@@ -81,9 +141,39 @@
 /* Room under the rows, so none is stuck behind the bar (it takes two lines on a narrower window). */
 @media (min-width: 761px) { .tpanel:has(~ .bbar) .tw { padding-bottom: 112px; } }
 
+/* A phone card: place, title with its reason, main story time, play and the menu. */
+.bx-place { grid-area: place; text-align: right; color: var(--text3); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.bx-card { grid-area: title; min-width: 0; }
+.bx-card .bc-t { min-height: 0; max-width: 100%; }
+.bx-main { grid-area: main; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bx-acts { grid-area: acts; display: flex; align-items: center; margin-right: calc(var(--s-2) * -1); }
+.bl-table .cr .bx-acts .ibtn2 { width: var(--hit); height: var(--hit); margin: 0; align-self: center; }
+.bl-table .cr .bx-acts .row-play { color: var(--h-play); }
+.bl-table .cr .bx-acts .kebab { width: 36px; color: var(--text3); }
+.bx-card .bx-why { flex-wrap: wrap; white-space: normal; }
+.bx-card .bx-why .bx-r { overflow: visible; }
+.bx-card .bx-why .prio::after { inset: -4px -6px -12px; }
+.bx-plat::before { content: "·"; margin: 0 .4em; }
+.bx-card .bx-why .mk { margin-left: var(--s-2); }
+.bl-table .cr { grid-template-columns: 26px minmax(0, 1fr) auto auto; grid-template-areas: "place title main acts"; column-gap: var(--s-2); padding: var(--s-2) var(--s-3); min-height: 60px; }
+.bl-table .cr.selectable { grid-template-columns: var(--hit) 26px minmax(0, 1fr) auto auto; grid-template-areas: "chk place title main acts"; padding-left: 0; }
+.bl-table .cr.selectable .cr-chk { align-self: center; }
+.bl-table .cr.skr { grid-template-columns: minmax(0, 1fr); grid-template-areas: "title"; }
+.bl-table .cr.skr .sk-art { display: none; }
+
 @media (max-width: 760px) {
   .bl-bar { margin-bottom: var(--s-3); }
   .bl-bar h1 { margin-right: auto; }
+  .bx-head { margin-bottom: var(--s-2); gap: 2px; }
+  .bx-head h1 { flex-basis: 100%; }
+  .bx-bar { flex-wrap: nowrap; }
+  .bx-bar .bl-search { flex: 1 1 0; min-width: 0; }
+  .bx-bar .bl-search .inp { height: var(--hit); font-size: 16px; }
+  .bx-bar .btn { --btn-h: 44px; flex: none; }
+  .bx-bar ~ .sv-chips { padding-inline: 0; }
+  .bx-chips .fchip { height: var(--hit); }
+  .bx-chips .fchip button { width: 36px; height: 36px; }
+  .bx-chips .btn { --btn-h: 44px; }
   .bl-end { margin-left: 0; }
   .bl-fbtn { --btn-h: 44px; }
   .bl-end .btn { --btn-h: 44px; }
@@ -108,9 +198,6 @@
 .fs-opt .ct2 { color: var(--text3); }
 .fs-opt.on { background: var(--t-backlog); border-color: color-mix(in srgb, var(--h-backlog) 55%, transparent); }
 .fs-opt:has(input:focus-visible) { outline: 2px solid var(--focus, var(--h-backlog)); outline-offset: 2px; }
-
-/* The filter bar is crowded below wide screens: the view switch drops its words and keeps its icons. */
-@container main (max-width: 1320px) { .bl-bar .vsw-l { display: none; } .bl-bar .vsw button { width: 34px; padding: 0; justify-content: center; } }
 
 /* ── Delete confirmation: the titles that will go ── */
 .del-list { list-style: none; margin: 0 0 var(--s-3); padding: 0; display: grid; gap: var(--s-1); }

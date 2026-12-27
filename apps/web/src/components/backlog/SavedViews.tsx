@@ -1,12 +1,11 @@
-import { Bookmark, Trash2 } from "lucide-react";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { Trash2 } from "lucide-react";
+import { useCallback, useMemo, useState } from "react";
 import type { BacklogSavedView } from "@gt/core";
 import { api, type Mutation } from "../../lib/api.ts";
 import { keys, queryClient, useSettings } from "../../lib/queries.ts";
 import type { Settings } from "../../lib/types.ts";
 import { toast } from "../../lib/undo.ts";
 import { Dialog } from "../Dialog.tsx";
-import { Menu, MenuOpt } from "../Menu.tsx";
 import { Icon } from "../ui.tsx";
 
 /** Everything a saved Backlog view remembers. */
@@ -72,7 +71,7 @@ export function useSavedViews() {
   return { views, commit };
 }
 
-/** One chip per saved view above the table: click to apply, click the one that is on to turn it off. Deleting is in the Views menu. */
+/** One chip per saved view above the table: click to apply, click the one that is on to turn it off. Deleting is in the View menu. */
 export function SavedViewChips({ views, on, onToggle }: { views: SavedView[]; on: string | null; onToggle: (v: SavedView) => void }) {
   if (views.length === 0) return null;
   return (
@@ -86,23 +85,29 @@ export function SavedViewChips({ views, on, onToggle }: { views: SavedView[]; on
   );
 }
 
-/** Toolbar button: lists saved views for one-click apply, saves the current one, and manages (rename / delete) them. */
-export function SavedViewsButton({
+export type SavedViewDialog = "save" | "manage" | null;
+
+/** Saving the current view and renaming or deleting saved ones, both opened from the View menu. */
+export function SavedViewDialogs({
+  open,
+  onClose,
   views,
   commit,
   current,
-  onApply,
 }: {
+  open: SavedViewDialog;
+  onClose: () => void;
   views: SavedView[];
   commit: (v: SavedView[]) => Promise<number | null>;
   current: () => ViewState;
-  onApply: (v: SavedView) => void;
 }) {
-  const ref = useRef<HTMLButtonElement>(null);
-  const [open, setOpen] = useState(false);
-  const [dlg, setDlg] = useState<"save" | "manage" | null>(null);
   const [name, setName] = useState("");
-  const close = () => setOpen(false);
+  // Each time the save dialog opens it starts empty.
+  const [was, setWas] = useState(open);
+  if (was !== open) {
+    setWas(open);
+    if (open === "save") setName("");
+  }
   const save = () => {
     const n = name.trim();
     if (!n) return;
@@ -110,62 +115,25 @@ export function SavedViewsButton({
     const body = { ...current(), name: n };
     void commit(existing ? views.map((v) => (v === existing ? { ...v, ...body } : v)) : [...views, { ...body, id: `v${Date.now().toString(36)}` }]);
     toast(existing ? `View "${n}" updated.` : `View "${n}" saved.`);
-    setDlg(null);
+    onClose();
   };
   const remove = async (v: SavedView) => {
     // The list closes: a toast's Undo can't be pressed while a dialog is open.
-    setDlg(null);
+    onClose();
     const activityId = await commit(views.filter((x) => x.id !== v.id));
     if (activityId !== null) toast(`Deleted view "${v.name}".`, { activityId });
   };
   return (
     <>
-      <button ref={ref} type="button" className="btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        <Icon icon={Bookmark} />
-        Views{views.length ? ` (${views.length})` : ""}
-      </button>
-      <Menu anchor={ref.current} open={open} onClose={close} label="Saved views">
-        {views.length ? <div className="mh">Saved views</div> : null}
-        {views.map((v) => (
-          <MenuOpt
-            key={v.id}
-            onSelect={() => {
-              close();
-              onApply(v);
-            }}
-          >
-            {v.name}
-          </MenuOpt>
-        ))}
-        <MenuOpt
-          onSelect={() => {
-            close();
-            setName("");
-            setDlg("save");
-          }}
-        >
-          Save current view…
-        </MenuOpt>
-        {views.length ? (
-          <MenuOpt
-            onSelect={() => {
-              close();
-              setDlg("manage");
-            }}
-          >
-            Rename or delete views…
-          </MenuOpt>
-        ) : null}
-      </Menu>
       <Dialog
-        open={dlg === "save"}
-        onClose={() => setDlg(null)}
+        open={open === "save"}
+        onClose={onClose}
         title="Save current view"
         sub="Remembers the search, scope, ongoing filter, tags, filters and sort. Using an existing name replaces that view."
         onSubmit={save}
         footer={
           <>
-            <button type="button" className="btn" onClick={() => setDlg(null)}>
+            <button type="button" className="btn" onClick={onClose}>
               Cancel
             </button>
             <button className="btn primary" disabled={!name.trim()}>
@@ -182,11 +150,11 @@ export function SavedViewsButton({
         </div>
       </Dialog>
       <Dialog
-        open={dlg === "manage"}
-        onClose={() => setDlg(null)}
+        open={open === "manage"}
+        onClose={onClose}
         title="Saved views"
         footer={
-          <button type="button" className="btn primary" onClick={() => setDlg(null)}>
+          <button type="button" className="btn primary" onClick={onClose}>
             Done
           </button>
         }
