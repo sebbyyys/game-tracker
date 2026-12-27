@@ -194,6 +194,7 @@
   .pl-left b { font-size: 18px; line-height: 22px; display: inline; }
   .pl-title { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
   .pl-line { white-space: normal; flex-wrap: wrap; }
+  .pl-meta { white-space: normal; }
   .pl-warn, .story-mark { margin-left: 0; flex-basis: 100%; }
       .pl-edit { padding: var(--s-4); }
   .pc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-3); }
