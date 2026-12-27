@@ -49,7 +49,8 @@ test("Move to submenu opens with the arrow keys and Esc closes level by level", 
 });
 
 test("Shift+F10 opens the menu for the focused row and Esc returns focus", async ({ page }) => {
-  const btn = page.locator("tbody tr[data-game-id]").first().getByRole("checkbox");
+  // The row's first control: checkboxes only show after View, then Select.
+  const btn = page.locator("tbody tr[data-game-id]").first().getByRole("button").first();
   await btn.focus();
   await page.keyboard.press("Shift+F10");
   await expect(menu(page)).toBeVisible();
