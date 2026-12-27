@@ -193,6 +193,13 @@ describe("a dashboard saved before it got simpler", () => {
       expect(parseLayout(JSON.stringify({}), PANELS, look)).toEqual(defaultLayout(PANELS, look));
     });
   }
+  it("still reads an older save that holds only what was switched, without an order", () => {
+    const l = parseLayout(JSON.stringify({ vis: { continue: true, facts: false } }));
+    expect(isVisible(l, "continue")).toBe(true);
+    expect(isVisible(l, "facts")).toBe(false);
+    expect(isVisible(l, "scores")).toBe(true);
+    expect(isVisible(l, "stats")).toBe(false);
+  });
   it("fills nothing in for a layout saved now", () => {
     const l = parseLayout(JSON.stringify({ order: ["hero", "facts"], vis: { facts: true }, v: LAYOUT_VERSION }));
     expect(l.vis).toEqual({ facts: true });

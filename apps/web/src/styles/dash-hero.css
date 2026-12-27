@@ -56,3 +56,5 @@
 html[data-style="midnight"] .dh-hero { border-color: var(--line2); }
 @media (max-width: 900px) { .pn.dh, html[data-style] .pn.dh { grid-template-columns: 1fr; } }
 @media (max-width: 520px) { .dh-hero { flex-wrap: wrap; padding: var(--s-5) var(--s-4) var(--s-4); } .dh-title { font-size: 26px; } .dh-body { flex-basis: 100%; } .dh-hero .rn-ring { margin-left: 0; width: 64px; height: 64px; order: -1; } }
+/* High contrast asks 7:1, which the plain amber misses on the light cards. */
+html[data-contrast="more"][data-style] .dh-goal-head b { color: color-mix(in srgb, var(--score) 70%, var(--text)); }

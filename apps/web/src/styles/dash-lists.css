@@ -25,3 +25,4 @@
   .dl-go { min-width: 44px; height: 44px; }
   .dl-title { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 }
+html[data-contrast="more"][data-style] .dl-score { color: color-mix(in srgb, var(--score) 70%, var(--text)); }

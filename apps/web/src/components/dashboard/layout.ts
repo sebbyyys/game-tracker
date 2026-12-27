@@ -57,9 +57,10 @@ export function parseLayout(raw: string | null, all: readonly PanelDef[] = PANEL
   }
   if (!parsed || typeof parsed !== "object") return fresh;
   const { order: rawOrder, vis: rawVis, size: rawSize, v } = parsed as { order?: unknown; vis?: unknown; size?: unknown; v?: unknown };
-  if (!Array.isArray(rawOrder)) return fresh;
+  // Nothing chosen at all is nothing saved.
+  if (rawOrder === undefined && rawVis === undefined && rawSize === undefined) return fresh;
   const order: string[] = [];
-  for (const id of rawOrder) if (typeof id === "string" && known.has(id) && !order.includes(id)) order.push(id);
+  if (Array.isArray(rawOrder)) for (const id of rawOrder) if (typeof id === "string" && known.has(id) && !order.includes(id)) order.push(id);
   const vis: Record<string, boolean> = {};
   if (rawVis && typeof rawVis === "object" && !Array.isArray(rawVis))
     for (const [id, v] of Object.entries(rawVis)) if (known.has(id) && typeof v === "boolean") vis[id] = v;

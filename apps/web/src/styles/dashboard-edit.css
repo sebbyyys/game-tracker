@@ -82,3 +82,5 @@
 .grid3 .dp-edit[data-drop="before"]::after, .home-mid > .dp-edit[data-drop="before"]::after { left: calc(-1 * var(--gap) / 2 - 2px); right: auto; }
 .grid3 .dp-edit[data-drop="after"]::after, .home-mid > .dp-edit[data-drop="after"]::after { right: calc(-1 * var(--gap) / 2 - 2px); left: auto; }
 @media (prefers-reduced-motion: no-preference) { .dp-edit { transition: opacity var(--dur-fast) linear; } }
+/* More panels start hidden now than fit on a screen: the list scrolls inside itself (a page scroll would close it). */
+.menu[aria-label="Add chart"] { max-height: calc(100dvh - 16px); overflow-y: auto; overscroll-behavior: contain; }
