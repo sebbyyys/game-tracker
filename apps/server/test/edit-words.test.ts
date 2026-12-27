@@ -128,7 +128,7 @@ describe("completion and playthrough edits", () => {
     const { result } = await markComplete(db, g.id, { completedOn: "2026-05-01", score: 7, today }, "ui");
     const id = result.completion.id;
     expect(await both(updateCompletion(db, id, { score: 9 }, today, "ui"))).toEqual(["Changed the score of Hades from 7/10 to 9/10", "Undone. The score of Hades is 7/10 again."]);
-    expect((await both(updateCompletion(db, id, { notes: "loved it" }, today, "ui")))[0]).toBe("Changed the review notes of Hades");
+    expect((await both(updateCompletion(db, id, { notes: "loved it" }, today, "ui")))[0]).toBe("Changed the review of Hades");
     const many = { score: 8, recommend: "Yes" as const, hundredPercent: true, playedMin: 600 };
     expect((await both(updateCompletion(db, id, many, today, "ui")))[0]).toBe("Edited the completion of Hades");
   });

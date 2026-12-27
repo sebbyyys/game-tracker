@@ -299,8 +299,8 @@ describe("playing", () => {
   it("pace is null when unknown", () => {
     // no start date
     expect(playingRow(pt({ playedMin: 100 }), g, S, TODAY).paceMinPerWeek).toBeNull();
-    // started today
-    expect(playingRow(pt({ startedOn: TODAY, playedMin: 100 }), g, S, TODAY).paceMinPerWeek).toBeNull();
+    // started today with nothing played
+    expect(playingRow(pt({ startedOn: TODAY, playedMin: 0 }), g, S, TODAY).paceMinPerWeek).toBeNull();
     // started in the future
     expect(playingRow(pt({ startedOn: "2026-12-20", playedMin: 100 }), g, S, TODAY).paceMinPerWeek).toBeNull();
     // nothing played since tracking started (real data: clockStart 53, played 0)
@@ -308,6 +308,41 @@ describe("playing", () => {
     expect(sm2.paceMinPerWeek).toBeNull();
     expect(sm2.estFinish).toBeNull();
     expect(playingRow(pt({ startedOn: "2026-12-01", clockStartMin: 53, playedMin: 53 }), g, S, TODAY).paceMinPerWeek).toBeNull();
+  });
+
+  it("takes pace over at least seven days, and over every day after that", () => {
+    const at = (startedOn: string) => playingRow(pt({ startedOn, playedMin: 400 }), g, S, TODAY).paceMinPerWeek;
+    expect(at(TODAY)).toBe(400);
+    expect(at("2026-12-11")).toBe(400);
+    expect(at("2026-12-05")).toBe(400);
+    expect(at("2026-11-14")).toBe(100); // 28 days
+  });
+
+  it("leaves Steam's old, undated time out of the pace (22h, started yesterday, once read 154h a week)", () => {
+    const long = { ...g, hltbMainMin: 3000, steamPlaytimeMin: 1320 };
+    const untouched = playingRow(pt({ startedOn: "2026-12-11" }), long, S, TODAY);
+    expect(untouched).toMatchObject({ playedMin: 1320, progress: 0.44, hoursLeftMin: 1680, paceMinPerWeek: null, estFinish: null });
+    // A replay whose clock Steam has since passed: still nothing to place after the start.
+    expect(playingRow(pt({ startedOn: "2026-12-11", clockStartMin: 600, playedMin: 600 }), long, S, TODAY, false).paceMinPerWeek).toBeNull();
+    // Dated time from the start day on counts; a day from before the start does not.
+    const sessions = [{ playedOn: "2026-12-10", minutes: 240 }, { playedOn: "2026-12-11", minutes: 90 }, { playedOn: TODAY, minutes: 100 }];
+    const since = playingRow(pt({ startedOn: "2026-12-11", playedMin: 430 }), long, S, TODAY, true, sessions);
+    expect(since).toMatchObject({ playedMin: 1320, hoursLeftMin: 1680, paceMinPerWeek: 190 });
+    expect(since.estFinish).toBe("2027-02-12"); // ceil(1680 / 190 × 7) = 62 days
+  });
+
+  it("gives no pace when all the time is from before the start", () => {
+    // Dated days, all earlier
+    const dated = playingRow(pt({ startedOn: "2026-12-05", playedMin: 300 }), g, S, TODAY, true, [{ playedOn: "2026-12-01", minutes: 300 }]);
+    expect(dated).toMatchObject({ playedMin: 300, paceMinPerWeek: null, estFinish: null });
+    // No dated time, but last played before it was started
+    expect(playingRow(pt({ startedOn: "2026-12-05", lastPlayedOn: "2026-12-04", playedMin: 300 }), g, S, TODAY).paceMinPerWeek).toBeNull();
+    expect(playingRow(pt({ startedOn: "2026-12-05", lastPlayedOn: "2026-12-05", playedMin: 300 }), g, S, TODAY).paceMinPerWeek).toBe(300);
+  });
+
+  it("never counts more since the start than the run holds", () => {
+    const row = playingRow(pt({ startedOn: "2026-12-05", playedMin: 200 }), g, S, TODAY, true, [{ playedOn: "2026-12-06", minutes: 500 }]);
+    expect(row.paceMinPerWeek).toBe(200);
   });
 
   it("stale at exactly staleAfterDays, not one day before", () => {

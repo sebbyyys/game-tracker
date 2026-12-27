@@ -41,7 +41,7 @@ test("start playing from a row, by key, and saved views", async ({ page }, testI
     await page.getByRole("button", { name: /^Views/ }).click();
     await page.getByRole("menuitem", { name: "Rename or delete views…" }).click();
     await page.getByRole("button", { name: "Delete view My wishlist" }).click();
-    await page.getByRole("button", { name: "Done" }).click();
+    await expect(page.locator(".toast", { hasText: 'Deleted view "My wishlist".' })).toBeVisible();
     await page.getByRole("button", { name: /^Owned/ }).click();
   } finally {
     await page.request.delete(`api/games/${id}`, { headers });

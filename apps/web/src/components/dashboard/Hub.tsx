@@ -124,7 +124,7 @@ export function ContinuePanel({ today: fallbackToday }: { today: string }) {
     ach.length ? { label: "Achievements", value: `${unlocked} / ${ach.length}`, note: `${Math.round((unlocked / ach.length) * 100)}% unlocked` } : { label: "Achievements", value: "None", note: "not tracked" },
     { label: "This week", value: week.count ? dur(week.minutes) : "None", note: week.count ? pluralize(week.count, "day") : "last 7 days" },
     main.playthrough.startedOn
-      ? { label: "Started", value: dayMonth(main.playthrough.startedOn), note: startedDays == null ? undefined : startedDays < 14 ? (startedDays === 0 ? "today" : `${startedDays} days ago`) : `${Math.floor(startedDays / 7)} weeks ago` }
+      ? { label: "Started", value: dayMonth(main.playthrough.startedOn), note: startedDays == null ? undefined : startedDays < 14 ? (startedDays === 0 ? "today" : pluralize(startedDays, "day ago", "days ago")) : `${Math.floor(startedDays / 7)} weeks ago` }
       : { label: "Started", value: "—" },
   ];
 

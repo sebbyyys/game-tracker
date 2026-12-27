@@ -18,7 +18,7 @@ export interface SentenceGame {
 
 /** The dashboard's one line: where the year's goal stands, and the game closest to done, or (progress off) the one last played. */
 export function dashSentence({ done, goal, year, thisYear, games, progress, recent }: { done: number; goal: number; year: number; thisYear: number; games: readonly SentenceGame[]; progress: boolean; recent?: string | null }): string {
-  if (year < thisYear) return `You finished ${done} of ${goal} games in ${year}.`;
+  if (year < thisYear) return `You finished ${done} of ${goal} ${goal === 1 ? "game" : "games"} in ${year}.`;
   if (done >= goal) return `That is ${done} of ${goal}: your ${year} goal is done.`;
   const open = games.filter((g): g is SentenceGame & { targetMin: number } => progress && !g.ongoing && !g.onHold && (g.targetMin ?? 0) > 0);
   const past = open.find((g) => g.playedMin >= g.targetMin);
@@ -160,6 +160,6 @@ export function paceLine(r: PlayingRow, ongoing: boolean, today: string): string
   if (r.targetMin == null) return "No target time for this game yet.";
   if (r.playedMin >= r.targetMin) return `Past its ${targetWords(r.target)}.`;
   if (r.paceMinPerWeek && r.estFinish) return `At ${formatDuration(Math.round(r.paceMinPerWeek))} a week, done around ${shortDate(r.estFinish, today)}.`;
-  const why = r.daysActive == null ? "no start date" : r.daysActive <= 0 ? "started today" : "nothing logged yet";
+  const why = r.daysActive == null ? "no start date" : r.daysActive <= 0 ? "started today" : r.playedMin > 0 ? "nothing logged since the start" : "nothing logged yet";
   return `No finish date yet: ${why}.`;
 }

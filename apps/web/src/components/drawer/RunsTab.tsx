@@ -149,7 +149,7 @@ function RunCard({ run, game, pt, today, achievements, earned, events, firstRun,
   const stats = useMemo(() => (pt ? runStats(pt.sessions, { today, open }) : null), [pt, today, open]);
   const settings = useSettings().data;
   // Minutes a week. The run being played shows the same pace as Now playing; an ended run, the average over its dated play.
-  const weeklyMin = !stats ? null : !open ? stats.hoursPerWeek * 60 : pt && settings ? playingRow(pt, game, settings, today, firstRun).paceMinPerWeek : null;
+  const weeklyMin = !stats ? null : !open ? stats.hoursPerWeek * 60 : pt && settings ? playingRow(pt, game, settings, today, firstRun, pt.sessions).paceMinPerWeek : null;
   const target = pt ? targetMinutes(pt, game) : null;
   const progress = useShowProgress();
   // With progress off a run is never held against its length: no ring and no pace-to-finish chart.

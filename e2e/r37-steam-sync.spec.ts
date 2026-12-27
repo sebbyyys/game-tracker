@@ -214,7 +214,7 @@ test("finishing: pressed during the sync, it finishes once, with the fresh hours
   const dlg = await openFinish(page, game.id);
   await dlg.getByRole("button", { name: "Mark complete" }).click();
   await expect(dlg.getByRole("button", { name: "Syncing…" })).toBeDisabled();
-  await dlg.getByLabel("Notes").fill("Zz still typing");
+  await dlg.getByLabel("Review").fill("Zz still typing");
   expect(completes).toBe(0);
   steam.release();
   await expect(page.getByText(`${game.title} marked complete.`)).toBeVisible();

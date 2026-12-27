@@ -168,9 +168,22 @@ describe("runPace", () => {
   });
 
   it("says why there is no pace", () => {
-    expect(paceSummary(pace(game(), pt({ startedOn: TODAY, playedMin: 60 }), []), TODAY)).toBe("25h 00m left to Main (26h). No finish date yet, as the run started today.");
+    expect(paceSummary(pace(game(), pt({ startedOn: TODAY }), []), TODAY)).toBe("26h 00m left to Main (26h). No finish date yet, as the run started today.");
     expect(pace(game(), pt({ startedOn: null, playedMin: 60 }), []).noPaceReason).toBe("no-start");
     expect(pace(game(), pt(), []).noPaceReason).toBe("nothing-logged");
+    // Time it already had when it was started says nothing about the pace.
+    const before = pace(game(), pt({ playedMin: 60 }), [day("2026-11-20", 60)]);
+    expect([before.state, before.noPaceReason]).toEqual(["no-pace", "nothing-logged"]);
+    expect(paceSummary(before, TODAY)).toBe("25h 00m left to Main (26h). No finish date yet, as nothing is logged since the run started.");
+  });
+
+  it("works out the pace from the time since the start, as Now playing does", () => {
+    const sessions = [day("2026-11-27", 600), day("2026-11-29", 60), day("2026-12-05", 60)];
+    const run = pt({ playedMin: 720 });
+    const p = pace(game(), run, sessions);
+    const row = playingRow(run, game(), DEFAULT_SETTINGS, TODAY, true, sessions);
+    expect(p.paceMinPerWeek).toBe(60); // 2h over the 14 days since the start, the earlier 10h aside
+    expect([p.paceMinPerWeek, p.estFinish, p.totalMin]).toEqual([row.paceMinPerWeek, row.estFinish, 720]);
   });
 
   it("ends a finished run where it ended, using the completion's time", () => {

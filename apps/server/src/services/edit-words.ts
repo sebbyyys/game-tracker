@@ -76,7 +76,7 @@ const FIELDS: Record<EditedTable, Record<string, Field>> = {
     score: { word: "score", show: (v) => `${v}/10` },
     hundredPercent: { word: "mastered", yesNo: { did: ["Marked {t} as mastered", "Marked {t} as not mastered"], is: ["{t} is mastered", "{t} is not mastered"] } },
     recommend: { word: "recommendation", show: text },
-    notes: { word: "review notes", plural: true },
+    notes: { word: "review" },
     hltbMainMin: lengths.hltbMainMin!,
     ...story,
     playedWith: names,

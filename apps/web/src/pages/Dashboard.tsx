@@ -483,7 +483,7 @@ function GoalPanel({ stats, year, zones }: { stats: Dashboard | undefined; year:
         expected={expected}
         animate={animate}
         expectedTip={<><b>Expected by today</b><br />{expected} finished keeps pace for {goal.goal}</>}
-        ariaLabel={`${goal.done} of ${goal.goal} games finished in ${statsYear}, by month.${expected !== null ? ` ${expected} expected by today.` : ""}`}
+        ariaLabel={`${goal.done} of ${pluralize(goal.goal, "game")} finished in ${statsYear}, by month.${expected !== null ? ` ${expected} expected by today.` : ""}`}
       />
       </>
       )}
@@ -566,7 +566,7 @@ function FinishedPanel({ stats }: { stats: Dashboard | undefined }) {
   const { tiles: t, quickFacts: f } = stats;
   const last = t.daysSinceLastFinish;
   return (
-    <Panel className={`stat stat-panel${first ? " reveal" : ""}`} hue="done" title="Finished" aside={`${t.completedAllTime.completions} completions, ${t.completedAllTime.uniqueGames} unique games`}>
+    <Panel className={`stat stat-panel${first ? " reveal" : ""}`} hue="done" title="Finished" aside={`${pluralize(t.completedAllTime.completions, "completion")}, ${pluralize(t.completedAllTime.uniqueGames, "unique game")}`}>
       <div className="stat-hero score">
         <span className="n">{t.avgScore.value != null ? <Count id="avg-score" to={t.avgScore.value} format={(n) => n.toFixed(1)} /> : "—"}</span>
         <span className="lbl">average score</span>
@@ -745,7 +745,7 @@ function UpNext({ stats }: { stats: Dashboard }) {
     <Panel title="Up next" aside="Owned, top 8 by pick score">
       <table className="ct">
         <colgroup>{showPick ? <col style={{ width: 34 }} className="hide-sm" /> : null}<col /><col style={{ width: 64 }} /><col style={{ width: 74 }} />{showScore ? <col style={{ width: 44 }} className="hide-sm" /> : null}<col style={{ width: 46 }} /></colgroup>
-        <thead><tr>{showPick ? <th className="n hide-sm">Pick</th> : null}<th>Game</th><th className="n">Main</th><th>Length</th>{showScore ? <th className="n hide-sm">Score</th> : null}<th className="n" title={`Weeks at ${hpw} hours a week`}>Weeks</th></tr></thead>
+        <thead><tr>{showPick ? <th className="n hide-sm">Pick</th> : null}<th>Game</th><th className="n">Main</th><th>Length</th>{showScore ? <th className="n hide-sm">Score</th> : null}<th className="n" title={`Weeks at ${hpw} ${hpw === 1 ? "hour" : "hours"} a week`}>Weeks</th></tr></thead>
         <tbody>
           {stats.upNext.map((g) => (
             <tr key={g.gameId} className="clickable" onClick={() => drawer.open(g.gameId)}>
@@ -759,7 +759,7 @@ function UpNext({ stats }: { stats: Dashboard }) {
           ))}
         </tbody>
       </table>
-      <p className="foot-note">Weeks at {hpw} hours a week.</p>
+      <p className="foot-note">Weeks at {hpw} {hpw === 1 ? "hour" : "hours"} a week.</p>
     </Panel>
   );
 }

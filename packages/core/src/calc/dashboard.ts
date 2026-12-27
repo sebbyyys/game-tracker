@@ -241,7 +241,7 @@ export function computeDashboard(data: TrackerData, settings: Settings, today: s
   const statsYearCompletions = completions.filter((c) => yearOf(c.completedOn) === statsYear);
 
   const nowPlaying = active
-    .map(({ pt, game }) => playingRow(pt, game, settings, today, isFirstRun(pt, data.playthroughs, data.completions)))
+    .map(({ pt, game }) => playingRow(pt, game, settings, today, isFirstRun(pt, data.playthroughs, data.completions), data.sessions?.filter((s) => s.playthroughId === pt.id)))
     .sort(
       (a, b) =>
         dateDescNullsLast(a.lastPlayedOn, b.lastPlayedOn) ||

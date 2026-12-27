@@ -2,7 +2,7 @@
  * What goes on a share card: the switches, their defaults, and the words for one game or one year. Pure. Only what is
  * named here ever reaches a card: never the backlog, the wishlist, prices, account names or the server's address.
  */
-import { buildRuns, formatNumber, type Wrapped, type WrappedCompletion } from "@gt/core";
+import { buildRuns, formatNumber, pluralize, type Wrapped, type WrappedCompletion } from "@gt/core";
 import type { GameDetail } from "../../lib/types.ts";
 import { WALL_MAX, type SizeKey } from "./layout.ts";
 import { cutOnWord } from "./text.ts";
@@ -154,7 +154,7 @@ export function gameContent(info: GameInfo, show: Show, card: GameCardKind): Gam
     started: started && `Started ${startDate(started, info.completedOn)}`,
     dates: started && started !== info.completedOn ? `${startDate(started, info.completedOn)} to ${when}` : when,
     platform: on("platform") ? info.platform : null,
-    achievements: on("ach") ? `${info.achievements!.unlocked} of ${info.achievements!.total} achievements` : null,
+    achievements: on("ach") ? `${info.achievements!.unlocked} of ${pluralize(info.achievements!.total, "achievement")}` : null,
     review: on("review") ? cutOnWord(info.review!) : null,
     credit: on("app"),
   };

@@ -464,4 +464,6 @@ export interface TrackerData {
   playthroughs: Playthrough[];
   completions: Completion[];
   achievements: Achievement[];
+  /** Dated time of the runs, for their pace. */
+  sessions?: readonly { playthroughId: number; playedOn: string; minutes: number }[];
 }

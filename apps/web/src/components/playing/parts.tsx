@@ -22,7 +22,7 @@ export function noEstimateReason(r: PlayingRow): string {
   if (r.targetMin == null) return "no target time";
   if (r.daysActive == null) return "no start date";
   if (r.daysActive <= 0) return "started today";
-  return "nothing logged yet";
+  return r.playedMin > 0 ? "nothing logged since the start" : "nothing logged yet";
 }
 
 /**

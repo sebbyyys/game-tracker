@@ -1,5 +1,5 @@
 import { AlertCircle, ArrowLeft, ChevronDown } from "lucide-react";
-import { runLengthText } from "@gt/core";
+import { pluralize, runLengthText } from "@gt/core";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { ago, lastPlayedText } from "../../lib/dates.ts";
 import { storyText } from "../../lib/story.ts";
@@ -307,7 +307,7 @@ function Card({ item, props, open }: { item: PlayingItem; props: LayoutProps; op
             </span>
             <span className="pc-facts">
               {item.playthrough.storyMin != null ? <span>{storyText(item.playthrough.storyMin)}</span> : null}
-              {f.ach ? <span>{f.ach.done} of {f.ach.total} achievements</span> : null}
+              {f.ach ? <span>{f.ach.done} of {pluralize(f.ach.total, "achievement")}</span> : null}
               <span>{r.lastPlayedOn ? `Last played ${lastPlayedText(r, props.today)}` : "Not played yet"}</span>
               {length ? <span>{length}</span> : null}
             </span>

@@ -1,6 +1,6 @@
 import { RefreshCw, TriangleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { continuedFrom, formatDuration, type Recommend } from "@gt/core";
+import { continuedFrom, formatDuration, pluralize, type Recommend } from "@gt/core";
 import { actions, useRunAction } from "../../lib/actions.ts";
 import { useDurationField } from "../../lib/duration-field.ts";
 import { useGame } from "../../lib/queries.ts";
@@ -25,7 +25,7 @@ const PATIENCE_MS = 10_000;
 const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /**
- * Now playing → Completed: date, hours (pre-filled), score, 100%, recommend, notes. A Steam game is synced as the window
+ * Now playing → Completed: date, hours (pre-filled), score, 100%, recommend, review. A Steam game is synced as the window
  * opens, so the hours and achievements are current before it is finished.
  */
 export function MarkCompleteDialog({
@@ -52,7 +52,10 @@ export function MarkCompleteDialog({
   // A story time can be ahead of the logged hours (the story window reads Steam's total): the hours start no lower.
   const played = useDurationField(playedMin ?? (playthrough ? Math.max(0, playthrough.playedMin - playthrough.clockStartMin, playthrough.storyMin ?? 0) : null));
   const [score, setScore] = useState<number | null>(null);
-  const [hundred, setHundred] = useState(playthrough?.target === "100%");
+  /** Your own tick or untick, once you've made one. */
+  const [hundredTyped, setHundredTyped] = useState<boolean | null>(null);
+  // Set when the run was carried on from a finished game (Continue for 100%): whether that finish was already 100%.
+  const [carried, setCarried] = useState<{ hundred: boolean } | null>(null);
   const [recommend, setRecommend] = useState<Recommend | null>(null);
   const [notes, setNotes] = useState("");
   const story = useDurationField(playthrough?.storyMin ?? null);
@@ -104,9 +107,18 @@ export function MarkCompleteDialog({
     setScore((s) => s ?? before.score);
     setRecommend((r) => r ?? before.recommend);
     setNotes((n) => n || (before.notes ?? ""));
-    setHundred(true);
+    setCarried({ hundred: before.hundredPercent === true });
     if (!startTyped && before.startedOn) setStarted(before.startedOn);
   }, [detail.data]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Mastered starts ticked when every achievement is unlocked. A run carried on for 100% keeps it when there are none to check.
+  const synced = steam.result?.achievements;
+  const list = detail.data?.achievements ?? [];
+  const ach = synced?.total ? { unlocked: synced.unlockedTotal, all: synced.total } : { unlocked: list.filter((a) => a.status === "Unlocked").length, all: list.length };
+  const allDone = ach.all > 0 && ach.unlocked === ach.all;
+  const hundred = hundredTyped ?? (allDone || (carried !== null && (carried.hundred || ach.all === 0)));
+  const target = (playthrough ?? detail.data?.playthroughs.find((p) => p.active))?.target;
+  const stillLocked = target === "100%" && ach.all > 0 && !allDone;
 
   const storyBad = storyProblem({ storyOn: null, storyMin: story.minutes ?? null, startedOn: null, completedOn: date, playedMin: minutes ?? null });
   // Not before the game is read: finishing a carried-on run sooner would clear its earlier score and review.
@@ -264,8 +276,13 @@ export function MarkCompleteDialog({
         </div>
         <div className="field act-check">
           <label className="check">
-            <input type="checkbox" checked={hundred} onChange={(e) => setHundred(e.target.checked)} /> Mastered (100%)
+            <input type="checkbox" checked={hundred} aria-describedby={stillLocked ? "c100-hint" : undefined} onChange={(e) => setHundredTyped(e.target.checked)} /> Mastered (100%)
           </label>
+          {stillLocked ? (
+            <span className="hint" id="c100-hint">
+              {ach.unlocked} of {pluralize(ach.all, "achievement")} unlocked
+            </span>
+          ) : null}
         </div>
         <NamesField
           names={names}
@@ -275,7 +292,7 @@ export function MarkCompleteDialog({
           }}
         />
         <div className="field span2">
-          <label htmlFor="cnotes">Notes</label>
+          <label htmlFor="cnotes">Review</label>
           <textarea id="cnotes" className="txa" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="What stood out?" />
         </div>
       </div>

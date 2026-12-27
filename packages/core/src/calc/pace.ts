@@ -61,7 +61,7 @@ export function runPace(opts: {
 }): Pace | null {
   const { run, playthrough: pt, game, today } = opts;
   const open = run.status === "playing";
-  const row = open ? playingRow(pt, game, opts.settings, today, opts.firstRun) : null;
+  const row = open ? playingRow(pt, game, opts.settings, today, opts.firstRun, opts.sessions) : null;
   const totalMin = row ? row.playedMin : run.runMin;
   if (totalMin === null) return null;
   const length = game.ongoing ? null : targetMinutes(pt, game);
@@ -243,6 +243,10 @@ export function paceSummary(p: Pace, today: string): string {
     return `On hold at ${total} of ${target}, so there's no finish date.`;
   }
   if (p.state === "reached") return diff > 0 ? `You're ${formatDuration(diff)} past ${target}.` : `You've reached ${target}.`;
-  if (p.state === "no-pace") return `${formatDuration(p.leftMin)} left to ${target}. No finish date yet, as ${NO_PACE[p.noPaceReason!]}.`;
+  if (p.state === "no-pace") {
+    // Time it already had can be from before the start, which doesn't count towards a pace.
+    const why = p.noPaceReason === "nothing-logged" && p.totalMin > 0 ? "nothing is logged since the run started" : NO_PACE[p.noPaceReason!];
+    return `${formatDuration(p.leftMin)} left to ${target}. No finish date yet, as ${why}.`;
+  }
   return `At ${formatDuration(Math.round(p.paceMinPerWeek!))} a week you'd finish around ${paceFinishDate(p.estFinish!, today)}.`;
 }

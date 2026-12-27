@@ -1,7 +1,7 @@
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { ChevronsDownUp, ChevronsUpDown, Plus } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { formatPercent, isRare } from "@gt/core";
+import { formatPercent, isRare, pluralize } from "@gt/core";
 import { AchievementDialog, today } from "../components/achievements/AchievementDialog.tsx";
 import { ImportListDialog } from "../components/achievements/ImportListDialog.tsx";
 import { RecentlyUnlocked } from "../components/achievements/RecentlyUnlocked.tsx";
@@ -251,7 +251,7 @@ function AllGames({ tabs }: { tabs: React.ReactNode }) {
           <AchFilterBar filters={filters} onChange={setFilters} counts={counts} q={q} onQ={setQ} games={gameList} sort={sort} onSort={setSort} showSort={view === "game"} onClear={clearFilters} view={view} onView={setView} />
           <div className="ach-tools">
             <span className="muted" aria-live="polite">
-              {view === "hunting" ? `${hunt.reduce((n, g) => n + g.total, 0)} targets in ${hunt.length} ${hunt.length === 1 ? "game" : "games"}` : view === "game" ? `${groups.length} ${groups.length === 1 ? "game" : "games"}` : `${view === "timeline" ? filtered.filter((a) => a.status === "Unlocked").length : filtered.length} ${(view === "timeline" ? filtered.filter((a) => a.status === "Unlocked").length : filtered.length) === 1 ? "achievement" : "achievements"}`}
+              {view === "hunting" ? `${pluralize(hunt.reduce((n, g) => n + g.total, 0), "target")} in ${hunt.length} ${hunt.length === 1 ? "game" : "games"}` : view === "game" ? `${groups.length} ${groups.length === 1 ? "game" : "games"}` : `${view === "timeline" ? filtered.filter((a) => a.status === "Unlocked").length : filtered.length} ${(view === "timeline" ? filtered.filter((a) => a.status === "Unlocked").length : filtered.length) === 1 ? "achievement" : "achievements"}`}
             </span>
             {view === "game" && groups.length > 0 ? (
               <Button variant="ghost" size="sm" icon={open.anyOpen ? ChevronsDownUp : ChevronsUpDown} onClick={() => open.setAll(!open.anyOpen)}>

@@ -115,7 +115,7 @@ Backloggd has no export or public API, and its rules for automated clients forbi
 
 ### Price alerts, launch days and Linux ratings
 - **Price alerts:** open a wishlist game and set **Alert me below** a price. When a price check finds it at or under that, you get one notification (and another only after the price has gone back up). Key-shop prices count unless you turn that off in Settings → Notifications.
-- **Launch days:** games in the wishlist or backlog with a release date get a countdown in their details, show in **Coming soon** on the dashboard, and send a notification from 08:00 on release day.
+- **Launch days:** games in the wishlist or backlog with a release date get a countdown in their details, show in **Coming soon** on the dashboard, and send a notification from 08:00 on release day. Until a game is out, its date follows the store when it moves to another exact day, and Activity says so.
 - Notifications always land in the bell in the sidebar. Set `NTFY_URL` and/or `DISCORD_WEBHOOK_URL` to also get them on your phone or in Discord; Settings → Notifications can send a test.
 - **Linux:** games with a Steam app get their ProtonDB rating and Steam Deck status (refreshed every two weeks), shown in the Backlog's *Linux* column and the game details. Pick for tonight can keep to games that run well on Linux.
 
