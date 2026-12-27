@@ -77,14 +77,16 @@ export function ViewMenu({
   );
   // The table itself is showing (not gallery, shelf or the phone's cards).
   const table = tools?.showColumns ?? false;
-  const sortable = (tools?.columns ?? []).filter((c) => c.sort && c.id !== "place");
+  // "Next" is the order the list starts in, so sorting by it ascending is no sort at all.
+  const sort = ctx.sort?.id === "place" && !ctx.sort.desc ? undefined : ctx.sort;
+  const sortable = (tools?.columns ?? []).filter((c) => c.sort && (c.id !== "place" || sort?.id === "place"));
 
   const body = (
     <div className="bx-view">
       <div className="mh">Show as</div>
       {viewSwitch}
       {table ? <DensityToggle density={density} setDensity={setDensity} /> : null}
-      <SortControl options={sortable.map((c) => ({ id: c.id, label: c.sortLabel ?? c.header, defaultDesc: c.align === "right" }))} sort={ctx.sort} onChange={ctx.setSort} defaultLabel="Next" />
+      <SortControl options={sortable.map((c) => ({ id: c.id, label: c.sortLabel ?? c.header, defaultDesc: c.align === "right" }))} sort={sort} onChange={ctx.setSort} defaultLabel="Next" />
       {table ? item("Choose columns…", () => setColumns(true)) : null}
       <div className="mh">Saved views</div>
       {item("Save this view…", onSaveView)}

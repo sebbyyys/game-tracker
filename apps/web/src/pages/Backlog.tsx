@@ -479,7 +479,7 @@ export function BacklogPage() {
     [settings.data, openPop],
   );
   const rowClassName = useCallback((r: Row) => (r.row.wishlist ? "wish" : undefined), []);
-  /** Phone card row: place, title with its reason, main story time, play and the menu. */
+  /** Phone card row: place, title with its reason, main story time over the platform, play and the menu. */
   const card = useCallback(
     (r: Row, open: (row: Row) => void) => (
       <>
@@ -492,17 +492,15 @@ export function BacklogPage() {
             {r.game.title}
           </button>
           <WhyLine r={r} onOpen={openPop}>
-            {r.game.platform ? (
-              <span className="bx-plat">
-                <PlatformLabel name={r.game.platform} />
-              </span>
-            ) : null}
             {r.game.type === "DLC" ? <span className="mk tag">DLC</span> : null}
             {r.game.ongoing ? <OngoingBadge /> : null}
             {r.row.wishlist ? <WishlistChip /> : null}
           </WhyLine>
         </div>
-        <span className="bx-main">{fmt(r.game.hltbMainMin)}</span>
+        <span className="bx-main">
+          {fmt(r.game.hltbMainMin)}
+          {r.game.platform ? <span className="bx-plat">{r.game.platform}</span> : null}
+        </span>
         <span className="bx-acts">
           <button type="button" className="ibtn2 row-play" aria-label={`Start playing ${r.game.title}`} title="Start playing" onClick={() => startGame(r.game)}>
             <Icon icon={StartIcon} />
@@ -595,7 +593,7 @@ export function BacklogPage() {
           density={density}
           virtual={density === "compact" ? { row: 36, head: 34 } : { row: 48, head: 40 }}
           fill
-          minWidth={phone ? 900 : 760}
+          minWidth={phone ? 900 : lamp ? 600 : 760}
           onOpen={onOpenRow}
           search={search}
           card={card}
@@ -613,13 +611,13 @@ export function BacklogPage() {
                   <Suspense fallback={<Skel h={280} />}>
                     <Shelf
                       rows={ctx.rows}
+                      places={places}
                       loading={loading}
                       games={(n) => (n === total ? `${pluralize(n, "game")}${own === "owned" ? " owned" : ""}` : `${n} of ${total} games`)}
                       sort={ctx.sort}
                       setSort={ctx.setSort}
                       sortOptions={columns.filter((c) => c.sort).map((c) => ({ id: c.id, label: c.sortLabel ?? c.header, defaultDesc: c.align === "right" }))}
                       empty={ctx.noMatches}
-                      switcher={viewSwitch}
                       introSlot={introSlot}
                       sortSlot={sortSlot}
                       onOpen={openGame}

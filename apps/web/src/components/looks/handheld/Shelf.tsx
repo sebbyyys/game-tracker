@@ -1,6 +1,6 @@
 import { memo, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { formatDuration, pluralize } from "@gt/core";
+import { formatDuration, nextReason, pluralize } from "@gt/core";
 import { useGame, useStats } from "../../../lib/queries.ts";
 import { toast } from "../../../lib/undo.ts";
 import { usePhone } from "../../../lib/use-media.ts";
@@ -10,7 +10,7 @@ import { niceDate } from "../../drawer/shared.tsx";
 import { GameArt } from "../../GameArt.tsx";
 import { weightedIndex } from "../../pick/case-logic.ts";
 import { Icon, Skel } from "../../ui.tsx";
-import { SortControl, type SortOption } from "../../views/SortControl.tsx";
+import type { SortOption } from "../../views/SortControl.tsx";
 import type { SortState } from "../../views/types.ts";
 import { useArtImages } from "../../artImages.tsx";
 import { coverSrc, wideKind } from "../../wrapped/mood.ts";
@@ -30,6 +30,8 @@ import "./shelf.css";
 export interface ShelfProps {
   /** Filtered and sorted, as the table would show them. */
   rows: Row[];
+  /** Each game's place in the "Next" order; ongoing games have none. */
+  places: ReadonlyMap<number, number>;
   loading: boolean;
   /** "21 games owned" and the like. */
   games: (n: number) => string;
@@ -37,9 +39,7 @@ export interface ShelfProps {
   setSort: (s: SortState | undefined) => void;
   sortOptions: SortOption[];
   empty: ReactNode;
-  /** The view switch, shown here on a phone (on wider screens it sits in the page's bar). */
-  switcher: ReactNode;
-  /** Places in the page's bar: under the title, and beside the other controls. */
+  /** Places in the page: under the title, and under the bar. */
   introSlot: HTMLElement | null;
   sortSlot: HTMLElement | null;
   onOpen: (id: number) => void;
@@ -50,7 +50,7 @@ export interface ShelfProps {
 }
 
 const SORTS: SortPreset[] = [
-  { label: "Pick order", sort: { id: "pick", desc: false } },
+  { label: "Next", sort: { id: "place", desc: false } },
   { label: "Shortest", sort: { id: "main", desc: false } },
   { label: "Longest", sort: { id: "main", desc: true } },
   { label: "Priority", sort: { id: "priority", desc: false } },
@@ -111,6 +111,8 @@ const Spine = memo(function Spine({ r, pos, of, current, lit, swipe }: { r: Row;
 /** The screen above the shelf: whichever spine is in focus. */
 function Preview({ r, place, onOpen, onStart, openPop }: { r: Row; place: string | null } & Pick<ShelfProps, "onOpen" | "onStart" | "openPop">) {
   const g = r.game;
+  // The priority has its own readout.
+  const why = nextReason({ reasons: r.row.whatNextReasons }, { priority: false });
   // Genre, note and date come with the whole game; wait for the focus to settle before asking.
   const [settled, setSettled] = useState(g.id);
   useEffect(() => {
@@ -144,11 +146,12 @@ function Preview({ r, place, onOpen, onStart, openPop }: { r: Row; place: string
           </div>
           {place ? (
             <div>
-              <dt>Pick order</dt>
+              <dt>Next</dt>
               <dd><Roll value={place} /></dd>
             </div>
           ) : null}
         </dl>
+        {why ? <p className="hh-pace hh-why">{why}.</p> : null}
         {info?.notes ? <p className="hh-pace hh-note">{info.notes}</p> : null}
         <div className="hh-pv-keys">
           <button type="button" className="btn primary" onClick={() => onStart(g)}>Start playing</button>
@@ -160,7 +163,7 @@ function Preview({ r, place, onOpen, onStart, openPop }: { r: Row; place: string
   );
 }
 
-export default function Shelf({ rows, loading, games, sort, setSort, sortOptions, empty, switcher, introSlot, sortSlot, onOpen, onStart, openPop, swipe }: ShelfProps) {
+export default function Shelf({ rows, places, loading, games, sort, setSort, sortOptions, empty, introSlot, sortSlot, onOpen, onStart, openPop, swipe }: ShelfProps) {
   const phone = usePhone();
   const stats = useStats();
   const list = useRef<HTMLUListElement>(null);
@@ -168,10 +171,8 @@ export default function Shelf({ rows, loading, games, sort, setSort, sortOptions
   const { lit, busy, flick, clear } = useFlick();
   const shownId = lit ?? focused;
   const current = rows.find((r) => r.game.id === shownId) ?? rows[0];
-  // As the table's Pick column: "=" marks a shared rank, and nothing shows when every game has the same one.
-  const ranks = rows.flatMap((r) => (r.row.pickRank != null ? [r.row.pickRank] : []));
-  const rank = current?.row.pickRank;
-  const place = rank != null && new Set(ranks).size > 1 ? `${ranks.filter((x) => x === rank).length > 1 ? "=" : ""}${rank} of ${ranks.length}` : null;
+  const spot = current ? places.get(current.game.id) : undefined;
+  const place = spot ? `${spot} of ${places.size}` : null;
   const mainMin = rows.reduce((a, r) => a + (r.game.ongoing ? 0 : (r.game.hltbMainMin ?? 0)), 0);
 
   const spineOf = (e: { target: EventTarget }) => (e.target as HTMLElement).closest<HTMLButtonElement>(".hh-spine");
@@ -219,17 +220,10 @@ export default function Shelf({ rows, loading, games, sort, setSort, sortOptions
       {rows.length > 1 ? <button type="button" className="btn primary" disabled={busy} onClick={pick}><Icon icon={PickIcon} small /> Pick for me</button> : null}
     </div>
   );
-  const order = (
+  // On a phone the order is chosen in the View sheet.
+  const order = phone ? null : (
     <div className="hh-shelf-bar">
-      {phone ? (
-        <>
-          {/* Where every game ties there is no "pick" column: the list is then in pick order anyway. */}
-          <SortControl options={sortOptions} sort={sortOptions.some((o) => o.id === sort?.id) ? sort : undefined} onChange={setSort} defaultLabel="Pick order" />
-          {switcher}
-        </>
-      ) : (
-        <SortSeg presets={SORTS} sort={sort} setSort={setSort} options={sortOptions} label="Order of the shelf" />
-      )}
+      <SortSeg presets={SORTS} sort={sort} setSort={setSort} options={sortOptions} label="Order of the shelf" />
     </div>
   );
   return (

@@ -53,6 +53,10 @@ html[data-style="handheld"][data-theme="light"] .hh-legend .hh-pips[data-n="3"] 
 /* ── On a phone the spines lie flat in a stack; thicker is still longer ── */
 @media (max-width: 760px) {
   html[data-style="handheld"] .hh-bl-sort { flex-basis: 100%; }
+  /* The summary and Pick for me side by side, so the shelf starts high on the screen. */
+  html[data-style="handheld"] .hh-shelf-head { flex-wrap: nowrap; gap: 10px; }
+  html[data-style="handheld"] .hh-shelf-head p { min-width: 0; font-size: .8125rem; }
+  html[data-style="handheld"] .hh-shelf-head .btn { flex: none; }
   html[data-style="handheld"] .hh-shelf { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; margin: 10px 0 0; padding: 0 0 10px; background: none; border-bottom: 8px solid var(--ledge); }
   html[data-style="handheld"] .hh-shelf > li { height: auto; min-width: 0; }
   html[data-style="handheld"] .hh-spine { flex-direction: row; align-items: stretch; width: 100%; height: calc(48px + var(--frac) * 66px); border-radius: 4px 10px 10px 4px; box-shadow: inset 0 3px 0 rgb(255 255 255 / .12), inset 0 -4px 0 rgb(0 0 0 / .26); }

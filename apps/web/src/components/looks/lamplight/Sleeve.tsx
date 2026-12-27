@@ -3,7 +3,7 @@
  * evenings it takes and Start playing. Wide screens only; the table beside it is unchanged.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { formatDuration } from "@gt/core";
+import { formatDuration, nextReason } from "@gt/core";
 import { useSessions } from "../../../lib/queries.ts";
 import type { BacklogView, ViewGame } from "../../../lib/types.ts";
 import { CompatBadge } from "../../CompatBadge.tsx";
@@ -64,6 +64,8 @@ export default function Sleeve({ rows, today, onStart, onOpen }: { rows: Row[]; 
   const tint = useSleeveTint(game);
   const main = game?.hltbMainMin || null;
   const nights = main && evening ? Math.max(1, Math.round(main / evening)) : null;
+  // The priority has its own line below.
+  const why = hit ? nextReason({ reasons: hit.row.whatNextReasons }, { priority: false }) : "";
   const about = game ? [game.type === "DLC" ? "DLC" : null, game.releaseYear ? `from ${game.releaseYear}` : null, game.platform ? `on ${game.platform}` : null].filter(Boolean).join(" ") : "";
   return (
     <aside ref={ref} className="ll-sleeve" aria-label="Preview" style={tint} hidden={!game}>
@@ -89,7 +91,7 @@ export default function Sleeve({ rows, today, onStart, onOpen }: { rows: Row[]; 
               {game.protondbTier || game.deckStatus ? (<><dt>Linux</dt><dd><CompatBadge game={game} /></dd></>) : null}
               {game.tags.length ? (<><dt>Tags</dt><dd>{game.tags.join(", ")}</dd></>) : null}
             </dl>
-            {hit.row.whatNextReasons.length ? <p className="ll-sleeve-why">{hit.row.whatNextReasons.join(". ")}.</p> : null}
+            {why ? <p className="ll-sleeve-why">{why}.</p> : null}
             <div className="ll-sleeve-acts">
               <button type="button" className="btn primary" onClick={() => onStart(game)}><Icon icon={StartIcon} small /> Start playing</button>
               <button type="button" className="btn" onClick={() => onOpen(game.id)}>Open</button>
