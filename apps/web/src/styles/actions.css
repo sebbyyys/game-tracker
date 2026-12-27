@@ -12,6 +12,8 @@
 }
 .act-check { justify-content: flex-end; }
 .act-check .check { min-height: var(--s-7); }
+/* The hint belongs to the box above it: no gap of its own. */
+.act-check .check + .hint { margin-top: -5px; }
 
 /* Mark complete: after it saves, one check pops over the form, then the dialog closes. */
 .mc-body { position: relative; }

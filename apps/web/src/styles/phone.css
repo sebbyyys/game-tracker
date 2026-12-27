@@ -8,6 +8,8 @@
   html :is(input:not([type="checkbox"], [type="radio"], [type="hidden"]), select, .sel-btn, .check, .seg-ctl button, .wl-seg button, .row3 button, .wl-chip, .sv-chip, .np-links .chip, .ach-sync-chip) { min-height: 44px; }
   html :is(.seg-ctl button, .wl-seg button, .wl-chip, .sv-chip) { min-width: 44px; }
   html .check { min-width: 44px; }
+  /* The 44px box leaves air under its words: its hint moves up into it, and lets taps through. */
+  html .act-check .check + .hint { margin-top: -13px; pointer-events: none; }
   html summary { min-height: 44px; align-content: center; }
 
   /* Buttons keep their size; an invisible layer makes the small ones 44px tall. (The selection bar's row scrolls, so it sizes its own.) */
