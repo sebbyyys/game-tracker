@@ -79,13 +79,16 @@ test("now playing: screens by default, a long title whole, its menu and Log time
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.keyboard.press("Escape");
 
-  const layouts = page.getByRole("group", { name: "Layout" });
-  await layouts.getByRole("button", { name: "List layout" }).click();
-  await expect(page.locator(".pl-item").first()).toBeVisible();
+  const layout = async (name: string) => {
+    await page.getByRole("button", { name: "View", exact: true }).click();
+    await page.getByRole("menuitemradio", { name, exact: true }).click();
+  };
+  await layout("List");
+  await expect(page.locator("section.hero")).toBeVisible();
   await expect(page.locator(".hh-play")).toHaveCount(0);
   await page.reload();
-  await expect(page.locator(".pl-item").first()).toBeVisible();
-  await layouts.getByRole("button", { name: "Screens layout" }).click();
+  await expect(page.locator("section.hero")).toBeVisible();
+  await layout("Screens");
   await expect(card).toBeVisible();
 });
 

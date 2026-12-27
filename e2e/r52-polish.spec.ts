@@ -18,6 +18,12 @@ test.afterEach(async ({ page }) => {
   for (const g of await mine(page)) await page.request.delete(`api/games/${g.id}`, { headers: H });
 });
 
+/** Desktop: picking several games is in the header's View menu. */
+async function selectGames(page: Page) {
+  await page.getByRole("button", { name: "View", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Select several games" }).click();
+}
+
 async function playing(page: Page, data: object = {}) {
   const title = `${stamp} ${++n}`;
   const res = await page.request.post("api/games", { headers: H, data: { title, status: "playing", platform: "PC", owned: true, ...data } });
@@ -139,7 +145,7 @@ async function finishTwo(page: Page) {
     await r.fulfill({ status: 503, json: { error: { code: "unavailable", message: "Steam is busy. Try again later." } } });
   });
   await page.goto("playing");
-  await page.getByRole("button", { name: "Select", exact: true }).click();
+  await selectGames(page);
   for (const g of games) await page.locator(".pl-head").filter({ hasText: g.title }).click();
   await page.getByRole("region", { name: "Edit selected games" }).getByRole("button", { name: "Mark complete" }).click();
   const dlg = page.getByRole("dialog", { name: "Mark 2 games complete" });

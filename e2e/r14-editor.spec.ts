@@ -93,7 +93,7 @@ test("Edit on Now playing opens the editor at the Play section", async ({ page }
   await page.evaluate(() => localStorage.setItem("gt.playing.view", "list"));
   await page.goto("playing");
   const first = page.locator("article").first();
-  await first.locator(".pl-head").click();
+  await first.getByRole("button", { name: /^Quick edit / }).click();
   await page.getByRole("button", { name: "Edit all details" }).click();
   const drawer = page.getByRole("dialog").last();
   await expect(drawer.getByRole("tab", { name: "Edit" })).toHaveAttribute("aria-selected", "true");

@@ -56,11 +56,25 @@ async function completed(page: Page) {
 
 const toast = (page: Page, text: string | RegExp) => page.locator(".toast", { hasText: text });
 
+/** Now playing, List layout: a game's quick editor is behind its row's chevron, or behind More on the game on top. */
+async function quickEdit(page: Page, title: string) {
+  const chevron = page.getByRole("button", { name: `Quick edit ${title}`, exact: true });
+  const top = page.locator(".hero-slide", { has: page.getByRole("heading", { name: title, exact: true }) });
+  await expect(chevron.or(top)).toBeVisible();
+  if (await chevron.isVisible()) await chevron.click();
+  else {
+    await top.getByRole("button", { name: "More", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Quick edit" }).click();
+  }
+  return page.getByRole("group", { name: `Edit ${title}`, exact: true });
+}
+
 test("story finished, then complete: both times are kept and shown", async ({ page }) => {
   const g = await playing(page);
   await page.goto("playing");
-  const row = page.getByRole("article", { name: g.title });
-  await row.locator(".pl-head").click();
+  // The game is either on top of the list or in a row under it: its story shows on either, and both have the quick editor.
+  const card = page.locator(`.hero-slide[data-game-id="${g.id}"], .pl-item[data-game-id="${g.id}"]`);
+  const row = await quickEdit(page, g.title);
   await row.getByRole("button", { name: "Story finished…" }).click();
 
   const dlg = page.getByRole("dialog", { name: "Story finished" });
@@ -84,7 +98,7 @@ test("story finished, then complete: both times are kept and shown", async ({ pa
   await dlg.getByRole("button", { name: "Save" }).click();
 
   await expect(toast(page, `Story finished in ${g.title}.`)).toBeVisible();
-  await expect(row.locator(".story-mark")).toHaveText("Story 10h 00m");
+  await expect(card).toContainText("Story 10h 00m");
   expect((await full(page, g.id)).game.status).toBe("playing");
   await expect(row.getByRole("button", { name: "Edit story time…" })).toBeVisible();
 
