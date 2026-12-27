@@ -41,7 +41,7 @@ export default function MidnightHero({ today, goal }: { today: string; goal?: bo
         )}
         <GameSwitch today={today} draw={(v) => <Switcher {...v} />} />
       </div>
-      <WeekStrip today={day} goal={goal} />
+      <WeekStrip today={day} goal={goal} listAch />
       <SummaryLine today={day} />
     </section>
   );

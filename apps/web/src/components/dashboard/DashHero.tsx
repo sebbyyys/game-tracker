@@ -109,13 +109,14 @@ function YearGoal({ stats }: { stats: Dashboard }) {
   );
 }
 
-export function WeekStrip({ today, goal }: { today: string; goal?: boolean }) {
+export function WeekStrip({ today, goal, listAch }: { today: string; goal?: boolean; listAch?: boolean }) {
   const sessions = useSessions({ from: addDays(today, -13), to: today });
   const ach = useAchievements();
   const stats = useStats();
   const drawer = useGameDrawer();
   const index = useGameIndex();
-  const [showAch, setShowAch] = useState(false);
+  // The latest achievements wait behind their number; Midnight has the room and lists them from the start.
+  const [showAch, setShowAch] = useState(listAch === true);
   const w = useMemo(() => (sessions.data ? weekSummary(sessions.data, ach.data ?? [], today) : null), [sessions.data, ach.data, today]);
   // With the goal panel on the page, the games-this-month goal stays there.
   const goals = (stats.data?.extraGoals ?? []).filter((g) => goal || g.kind !== "monthGames");
