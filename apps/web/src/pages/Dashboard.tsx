@@ -833,9 +833,6 @@ function UpNext({ stats }: { stats: Dashboard }) {
   const [starting, setStarting] = useState<DialogGame | null>(null);
   const hpw = stats.tiles.timeToClearYears.hoursPerWeek;
   const owned = stats.tiles.ownedBacklog.value;
-  // Pick and Score say nothing when every row ties, so they only show when they differ.
-  const showPick = new Set(stats.upNext.map((g) => g.rank)).size > 1;
-  const showScore = new Set(stats.upNext.map((g) => g.score)).size > 1;
   return (
     <Panel title="Up next" className="dl-pn" actions={<><ListSwitch label="Show up next as" view={view} onChange={setView} /><Link to="/backlog" className="all">All {owned}</Link></>}>
       {stats.upNext.length === 0 ? (
@@ -862,16 +859,15 @@ function UpNext({ stats }: { stats: Dashboard }) {
       ) : (
         <>
           <table className="ct">
-            <colgroup>{showPick ? <col style={{ width: 34 }} className="hide-sm" /> : null}<col /><col style={{ width: 64 }} /><col style={{ width: 74 }} />{showScore ? <col style={{ width: 70 }} className="hide-sm" /> : null}<col style={{ width: 46 }} /></colgroup>
-            <thead><tr>{showPick ? <th className="n hide-sm">Pick</th> : null}<th>Game</th><th className="n">Main</th><th>Length</th>{showScore ? <th className="n hide-sm">Pick score</th> : null}<th className="n" title={`Weeks at ${hpw} ${hpw === 1 ? "hour" : "hours"} a week`}>Weeks</th></tr></thead>
+            <colgroup><col style={{ width: 40 }} className="hide-sm" /><col /><col style={{ width: 64 }} /><col style={{ width: 74 }} /><col style={{ width: 46 }} /></colgroup>
+            <thead><tr><th className="n hide-sm">Next</th><th>Game</th><th className="n">Main</th><th>Length</th><th className="n" title={`Weeks at ${hpw} ${hpw === 1 ? "hour" : "hours"} a week`}>Weeks</th></tr></thead>
             <tbody>
               {stats.upNext.map((g) => (
                 <tr key={g.gameId} className="clickable" onClick={() => drawer.open(g.gameId)}>
-                  {showPick ? <td className="n hide-sm">{g.rank}</td> : null}
+                  <td className="n hide-sm">{g.place}</td>
                   <td><GameButton id={g.gameId} title={g.title}>{g.title}</GameButton></td>
                   <td className="n">{durT(g.hltbMainMin)}</td>
                   <td>{g.bucket ? <DotLabel color={lenVar(bucketWord(g.bucket))}>{bucketWord(g.bucket)}</DotLabel> : <span className="dash">—</span>}</td>
-                  {showScore ? <td className="n hide-sm">{g.score}</td> : null}
                   <td className="n sub2">{g.weeksToFinish != null ? tn(g.weeksToFinish.toFixed(1)) : "—"}</td>
                 </tr>
               ))}
