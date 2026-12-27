@@ -164,14 +164,22 @@ describe("a dashboard saved before it got simpler", () => {
     lamplight: ["hero", "leftoff", "suggestions", "onthisday", "goal", "sessions", "picks", "latest", "recent"],
     handheld: ["hero", "leftoff", "suggestions", "onthisday", "goal", "sessions", "rhythm", "upnext", "recent", "kpis", "comingsoon"],
   };
+  /** The choices each look wrote into a save before anyone chose anything. */
+  const short = { nowplaying: false, finished: false, backlog: false, breakdown: false, scores: false, platform: false, facts: false, timeline: false, backlogage: false, genres: false, releaseage: false };
+  const STARTED: Record<string, Record<string, boolean>> = {
+    classic: {},
+    midnight: { leftoff: true, continue: false, rhythm: true, kpis: true, achievements: true, deal: true, nowplaying: false, finished: false, backlog: false, upnext: false, backlogage: false, genres: false, releaseage: false },
+    lamplight: { ...short, leftoff: true, upnext: false, comingsoon: false },
+    handheld: { ...short, leftoff: true, rhythm: true, kpis: true },
+  };
   for (const look of ["classic", "midnight", "lamplight", "handheld"] as const) {
     it(`looks just as it did in ${look}, with Stats waiting under Add chart`, () => {
-      // What the old code wrote after some changes: every id it knew, only the choices made, sizes.
-      const hidden = [...WAS[look]!].reverse();
-      const rest = defaultLayout(PANELS, look).order.filter((id) => id !== "stats" && !hidden.includes(id));
-      const saved = JSON.stringify({ order: [...hidden, ...rest], vis: { suggestions: false, heatmap: true }, size: { recent: "w" } });
+      // What the old code wrote after some changes: every id it knew, the look's and your own choices, sizes.
+      const moved = [...WAS[look]!].reverse();
+      const rest = defaultLayout(PANELS, look).order.filter((id) => id !== "stats" && !moved.includes(id));
+      const saved = JSON.stringify({ order: [...moved, ...rest], vis: { ...STARTED[look], suggestions: false, heatmap: true }, size: { recent: "w" } });
       const l = parseLayout(saved, PANELS, look);
-      const want = [...hidden.filter((id) => id !== "suggestions")];
+      const want = moved.filter((id) => id !== "suggestions");
       expect(l.order.filter((id) => isVisible(l, id) && id !== "heatmap")).toEqual(want);
       expect(isVisible(l, "heatmap")).toBe(true);
       expect(isVisible(l, "stats")).toBe(false);

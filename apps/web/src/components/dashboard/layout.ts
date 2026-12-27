@@ -67,8 +67,9 @@ export function parseLayout(raw: string | null, all: readonly PanelDef[] = PANEL
   if (rawSize && typeof rawSize === "object" && !Array.isArray(rawSize))
     for (const [id, v] of Object.entries(rawSize)) if (known.has(id) && (v === "m" || v === "w")) size[id] = v;
   if (v !== LAYOUT_VERSION) {
-    for (const id of SHOWN_BEFORE_65[style]) if (known.has(id)) vis[id] ??= true;
-    if (known.has("stats")) vis.stats ??= false;
+    // A panel the save knows showed by its own default then; one it never saw, as the look started it.
+    for (const id of SHOWN_BEFORE_65.classic) if (known.has(id) && (order.includes(id) || SHOWN_BEFORE_65[style].includes(id))) vis[id] ??= true;
+    vis.stats ??= false;
   }
   defs.forEach((p, i) => {
     if (order.includes(p.id)) return;
