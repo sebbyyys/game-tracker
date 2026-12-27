@@ -4,7 +4,7 @@ import { daysBetween, formatDuration, pluralize, yearOf } from "@gt/core";
 import { shortDate } from "../../../lib/dates.ts";
 import { dashboardClear } from "../../../lib/forecast.ts";
 import { useUpcoming } from "../../../lib/notifications.ts";
-import { useBacklog, useGameIndex, useStats } from "../../../lib/queries.ts";
+import { useGameIndex, useStats } from "../../../lib/queries.ts";
 import { releaseWhere } from "../../../lib/releases.ts";
 import { toast } from "../../../lib/undo.ts";
 import { useGameDrawer } from "../../../router.tsx";
@@ -22,14 +22,12 @@ import { PickIcon } from "../../icons/OwnIcon.tsx";
 
 export function UpNext() {
   const stats = useStats();
-  const backlog = useBacklog();
   const index = useGameIndex();
   const drawer = useGameDrawer();
   const [starting, setStarting] = useState<DialogGame | null>(null);
   const { lit, busy, flick } = useFlick();
   const rows = (stats.data?.upNext ?? []).slice(0, 4).map((u) => ({
     u,
-    game: backlog.data?.rows.find((r) => r.game.id === u.gameId)?.game,
     art: index.data?.find((g) => g.id === u.gameId) ?? { id: u.gameId, title: u.title },
   }));
   // The same weighted draw as "Open a case": odds follow each game's pick score.
@@ -46,12 +44,12 @@ export function UpNext() {
       </div>
       {!stats.data ? <Skel h={240} r={12} /> : rows.length ? (
         <ul className="hh-rows">
-          {rows.map(({ u, game, art }) => (
+          {rows.map(({ u, art }) => (
             <li key={u.gameId} data-lit={lit === u.gameId || undefined} data-game-id={u.gameId}>
               <Cart game={art} />
               <div className="hh-row-text">
                 <button type="button" title={u.title} onClick={() => drawer.open(u.gameId)}>{u.title}</button>
-                <p>{[u.hltbMainMin != null ? formatDuration(u.hltbMainMin) : "No length yet", game?.priority ? `${game.priority.toLowerCase()} priority` : null].filter(Boolean).join(", ")}</p>
+                <p>{[u.hltbMainMin != null ? formatDuration(u.hltbMainMin) : "No length yet", u.reason.charAt(0).toLowerCase() + u.reason.slice(1)].filter(Boolean).join(", ")}</p>
               </div>
               <button type="button" className="btn sm" aria-label={`Start ${u.title}`} onClick={() => setStarting({ id: u.gameId, title: u.title, platform: u.platform })}>Start</button>
             </li>

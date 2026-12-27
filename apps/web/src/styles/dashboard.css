@@ -209,6 +209,7 @@ a.kp-tile:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px;
 .ac-next td:first-child { color: var(--text); max-width: 0; width: 55%; }
 .ac-next .r { text-align: right; white-space: nowrap; }
 .ac-next .rowlink { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ac-next .ac-why { display: block; color: var(--text3); font-size: var(--fs-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ac-dot { display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: var(--text3); vertical-align: 1px; }
 .ac-dot.q { background: var(--h-done); }
 

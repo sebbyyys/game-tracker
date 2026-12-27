@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { AlertCircle, ChevronDown, ChevronUp, EyeOff, GripVertical, Plus, RotateCcw, SlidersHorizontal, Sparkles } from "lucide-react";
+import { AlertCircle, ChevronDown, ChevronUp, EyeOff, GripVertical, Play, Plus, RotateCcw, SlidersHorizontal, Sparkles } from "lucide-react";
 import { Fragment, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { formatDuration, formatNumber, formatPercent, pluralize, yearOf } from "@gt/core";
 import type { Dashboard } from "../lib/types.ts";
@@ -23,9 +23,11 @@ import { SIZES, SIZE_LABEL, isVisible, moveTarget, sizeOf, useDashboardLayout, t
 import { PANEL_BY_ID } from "../components/dashboard/panels.ts";
 import { Menu, MenuOpt } from "../components/Menu.tsx";
 import { SessionsPanel } from "../components/sessions/SessionsPanel.tsx";
-import { BigDuration, DotLabel, ErrorState, Icon, PageHead, Panel, Skel, Skeleton, Stars, Warn } from "../components/ui.tsx";
+import { BigDuration, DotLabel, ErrorState, GameArt, Icon, PageHead, Panel, Skel, Skeleton, Stars, Warn } from "../components/ui.tsx";
+import { StartPlayingDialog } from "../components/actions/StartPlayingDialog.tsx";
+import type { DialogGame } from "../components/actions/shared.tsx";
 import { idlePanels, noPaceYet } from "../lib/firstDay.ts";
-import { useCounts, useInsights, usePlaying, useSettings, useStats, useSetup } from "../lib/queries.ts";
+import { useCounts, useGameIndex, useInsights, usePlaying, useSettings, useStats, useSetup } from "../lib/queries.ts";
 import { usePhone } from "../lib/use-media.ts";
 import { dashboardClear, sentence } from "../lib/forecast.ts";
 import { ExtraGoalRows, GoalEditor, goalSegments } from "../components/dashboard/ExtraGoals.tsx";
@@ -35,6 +37,7 @@ import { useGameDrawer } from "../router.tsx";
 import { useShowProgress } from "../components/playing/parts.tsx";
 import "../styles/dashboard.css";
 import "../styles/dashboard-edit.css";
+import "../styles/dash-lists.css";
 
 /** Loaded only for the Midnight look. */
 const MidnightHero = lazy(() => import("../components/looks/midnight/MidnightHero.tsx"));
@@ -780,54 +783,134 @@ function GameButton({ id, children, title }: { id: number; children: ReactNode; 
   );
 }
 
+type ListView = "list" | "table";
+/** How many rows the short list of each of the two panels shows. */
+const LIST_ROWS = 4;
+
+/** List or table, remembered per browser for each panel. */
+function useListView(key: string): [ListView, (v: ListView) => void] {
+  const [view, setView] = useState<ListView>(() => {
+    try {
+      return localStorage.getItem(key) === "table" ? "table" : "list";
+    } catch {
+      return "list";
+    }
+  });
+  const choose = (v: ListView) => {
+    setView(v);
+    try {
+      localStorage.setItem(key, v);
+    } catch {
+      /* private mode: the choice lasts as long as the page */
+    }
+  };
+  return [view, choose];
+}
+
+function ListSwitch({ label, view, onChange }: { label: string; view: ListView; onChange: (v: ListView) => void }) {
+  return (
+    <div className="seg-ctl dl-switch" role="group" aria-label={label}>
+      <button type="button" aria-pressed={view === "list"} onClick={() => onChange("list")}>List</button>
+      <button type="button" aria-pressed={view === "table"} onClick={() => onChange("table")}>Table</button>
+    </div>
+  );
+}
+
 function UpNext({ stats }: { stats: Dashboard }) {
   const drawer = useGameDrawer();
+  const index = useGameIndex().data;
+  const [view, setView] = useListView("gt.dashboard.upnext.view");
+  const [starting, setStarting] = useState<DialogGame | null>(null);
   const hpw = stats.tiles.timeToClearYears.hoursPerWeek;
+  const owned = stats.tiles.ownedBacklog.value;
   // Pick and Score say nothing when every row ties, so they only show when they differ.
   const showPick = new Set(stats.upNext.map((g) => g.rank)).size > 1;
   const showScore = new Set(stats.upNext.map((g) => g.score)).size > 1;
   return (
-    <Panel title="Up next" aside="Owned, top 8 by pick score">
-      <table className="ct">
-        <colgroup>{showPick ? <col style={{ width: 34 }} className="hide-sm" /> : null}<col /><col style={{ width: 64 }} /><col style={{ width: 74 }} />{showScore ? <col style={{ width: 44 }} className="hide-sm" /> : null}<col style={{ width: 46 }} /></colgroup>
-        <thead><tr>{showPick ? <th className="n hide-sm">Pick</th> : null}<th>Game</th><th className="n">Main</th><th>Length</th>{showScore ? <th className="n hide-sm">Score</th> : null}<th className="n" title={`Weeks at ${hpw} ${hpw === 1 ? "hour" : "hours"} a week`}>Weeks</th></tr></thead>
-        <tbody>
-          {stats.upNext.map((g) => (
-            <tr key={g.gameId} className="clickable" onClick={() => drawer.open(g.gameId)}>
-              {showPick ? <td className="n hide-sm">{g.rank}</td> : null}
-              <td><GameButton id={g.gameId} title={g.title}>{g.title}</GameButton></td>
-              <td className="n">{durT(g.hltbMainMin)}</td>
-              <td>{g.bucket ? <DotLabel color={lenVar(bucketWord(g.bucket))}>{bucketWord(g.bucket)}</DotLabel> : <span className="dash">—</span>}</td>
-              {showScore ? <td className="n hide-sm">{g.score}</td> : null}
-              <td className="n sub2">{g.weeksToFinish != null ? tn(g.weeksToFinish.toFixed(1)) : "—"}</td>
-            </tr>
+    <Panel title="Up next" className="dl-pn" actions={<><ListSwitch label="Show up next as" view={view} onChange={setView} /><Link to="/backlog" className="all">All {owned}</Link></>}>
+      {stats.upNext.length === 0 ? (
+        <p className="dl-none">Nothing you own is waiting in the backlog. <Link to="/backlog">Add a game to it.</Link></p>
+      ) : view === "list" ? (
+        <ol className="dl-rows next">
+          {stats.upNext.slice(0, LIST_ROWS).map((g) => (
+            <li key={g.gameId} data-game-id={g.gameId}>
+              <span className="dl-n" aria-hidden="true">{g.place}</span>
+              <button type="button" className="dl-art" tabIndex={-1} aria-hidden="true" onClick={() => drawer.open(g.gameId)}>
+                <GameArt game={index?.find((x) => x.id === g.gameId) ?? { id: g.gameId, title: g.title }} />
+              </button>
+              <span className="dl-text">
+                <button type="button" className="dl-title" title={g.title} onClick={() => drawer.open(g.gameId)}>{g.title}</button>
+                <span className="dl-sub">{g.reason}</span>
+              </span>
+              <span className="dl-len">{g.hltbMainMin != null ? durT(g.hltbMainMin) : <span className="dash" title="No length yet">—</span>}</span>
+              <button type="button" className="btn sm dl-go" aria-label={`Start playing ${g.title}`} title="Start playing" onClick={() => setStarting({ id: g.gameId, title: g.title, platform: g.platform })}>
+                <Icon icon={Play} small />
+              </button>
+            </li>
           ))}
-        </tbody>
-      </table>
-      <p className="foot-note">Weeks at {hpw} {hpw === 1 ? "hour" : "hours"} a week.</p>
+        </ol>
+      ) : (
+        <>
+          <table className="ct">
+            <colgroup>{showPick ? <col style={{ width: 34 }} className="hide-sm" /> : null}<col /><col style={{ width: 64 }} /><col style={{ width: 74 }} />{showScore ? <col style={{ width: 70 }} className="hide-sm" /> : null}<col style={{ width: 46 }} /></colgroup>
+            <thead><tr>{showPick ? <th className="n hide-sm">Pick</th> : null}<th>Game</th><th className="n">Main</th><th>Length</th>{showScore ? <th className="n hide-sm">Pick score</th> : null}<th className="n" title={`Weeks at ${hpw} ${hpw === 1 ? "hour" : "hours"} a week`}>Weeks</th></tr></thead>
+            <tbody>
+              {stats.upNext.map((g) => (
+                <tr key={g.gameId} className="clickable" onClick={() => drawer.open(g.gameId)}>
+                  {showPick ? <td className="n hide-sm">{g.rank}</td> : null}
+                  <td><GameButton id={g.gameId} title={g.title}>{g.title}</GameButton></td>
+                  <td className="n">{durT(g.hltbMainMin)}</td>
+                  <td>{g.bucket ? <DotLabel color={lenVar(bucketWord(g.bucket))}>{bucketWord(g.bucket)}</DotLabel> : <span className="dash">—</span>}</td>
+                  {showScore ? <td className="n hide-sm">{g.score}</td> : null}
+                  <td className="n sub2">{g.weeksToFinish != null ? tn(g.weeksToFinish.toFixed(1)) : "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="foot-note">In your Next order. Weeks at {hpw} {hpw === 1 ? "hour" : "hours"} a week.</p>
+        </>
+      )}
+      {starting ? <StartPlayingDialog game={starting} onClose={() => setStarting(null)} /> : null}
     </Panel>
   );
 }
 
 function Recent({ stats }: { stats: Dashboard }) {
   const drawer = useGameDrawer();
+  const [view, setView] = useListView("gt.dashboard.recent.view");
   return (
-    <Panel title="Recently finished" actions={<Link to="/completed" className="all">All {stats.tiles.completedAllTime.value}</Link>}>
-      <table className="ct">
-        <colgroup><col /><col style={{ width: 56 }} /><col style={{ width: 98 }} /><col style={{ width: 72 }} /><col style={{ width: 92 }} className="hide-sm" /></colgroup>
-        <thead><tr><th>Game</th><th className="n">Date</th><th>Score</th><th className="n">Hours</th><th className="hide-sm">Platform</th></tr></thead>
-        <tbody>
-          {stats.recentCompletions.map((c) => (
-            <tr key={c.completionId} className="clickable" onClick={() => drawer.open(c.gameId)}>
-              <td><GameButton id={c.gameId} title={c.title}>{c.title}</GameButton></td>
-              <td className="n sub2">{dayMonth(c.completedOn)}</td>
-              <td>{c.score != null ? <><span className="num">{c.score}</span><Stars value={c.stars} label={`${c.stars ?? 0} of 5 stars`} /></> : <span className="dash">—</span>}</td>
-              <td className="n">{c.playedMin != null ? durT(c.playedMin) : <span className="dash">—</span>}</td>
-              <td className="hide-sm sub2" title={c.platform ?? "No platform set"}>{c.platform ?? <span className="dash">—</span>}</td>
-            </tr>
+    <Panel title="Recently finished" className="dl-pn" actions={<><ListSwitch label="Show recently finished as" view={view} onChange={setView} /><Link to="/completed" className="all">All {stats.tiles.completedAllTime.value}</Link></>}>
+      {stats.recentCompletions.length === 0 ? (
+        <p className="dl-none">Nothing finished yet.</p>
+      ) : view === "list" ? (
+        <ul className="dl-rows done">
+          {stats.recentCompletions.slice(0, LIST_ROWS).map((c) => (
+            <li key={c.completionId} data-game-id={c.gameId}>
+              <span className="dl-text">
+                <button type="button" className="dl-title" title={c.title} onClick={() => drawer.open(c.gameId)}>{c.title}</button>
+              </span>
+              <span className="dl-date">{dayMonth(c.completedOn)}</span>
+              <span className="dl-score">{c.score != null ? <><span className="sr-only">Score </span>{c.score}</> : <span className="dash" title="No score">—</span>}</span>
+            </li>
           ))}
-        </tbody>
-      </table>
+        </ul>
+      ) : (
+        <table className="ct">
+          <colgroup><col /><col style={{ width: 56 }} /><col style={{ width: 98 }} /><col style={{ width: 72 }} /><col style={{ width: 92 }} className="hide-sm" /></colgroup>
+          <thead><tr><th>Game</th><th className="n">Date</th><th>Score</th><th className="n">Hours</th><th className="hide-sm">Platform</th></tr></thead>
+          <tbody>
+            {stats.recentCompletions.map((c) => (
+              <tr key={c.completionId} className="clickable" onClick={() => drawer.open(c.gameId)}>
+                <td><GameButton id={c.gameId} title={c.title}>{c.title}</GameButton></td>
+                <td className="n sub2">{dayMonth(c.completedOn)}</td>
+                <td>{c.score != null ? <><span className="num">{c.score}</span><Stars value={c.stars} label={`${c.stars ?? 0} of 5 stars`} /></> : <span className="dash">—</span>}</td>
+                <td className="n">{c.playedMin != null ? durT(c.playedMin) : <span className="dash">—</span>}</td>
+                <td className="hide-sm sub2" title={c.platform ?? "No platform set"}>{c.platform ?? <span className="dash">—</span>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
     </Panel>
   );
 }
