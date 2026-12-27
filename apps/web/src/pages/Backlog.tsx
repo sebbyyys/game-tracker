@@ -548,7 +548,7 @@ export function BacklogPage() {
         </div>
         <div className="pn">
           <EmptyState art={<EmptyArt name="backlog" />} title="Your backlog is empty" action={<button className="btn primary" onClick={() => openAddGame({ status: "backlog" })}>Add your first game</button>}>
-            Add the games you want to play. They get a pick rank once you've set a priority.
+            Add the games you want to play. They are put in order by priority, length and how long they've waited.
           </EmptyState>
         </div>
       </>
