@@ -1,5 +1,5 @@
 /**
- * "Export everything": one ZIP with a CSV file per section, the full JSON backup, your own pictures and a short README.
+ * "Back up everything": one ZIP with a CSV file per section, the full JSON backup, your own pictures and a short README.
  * It all comes from one exportBackup() snapshot, so the CSV files and the backup can't disagree (and soft-deleted games
  * are left out of both). Accounts are left out of the copy inside the ZIP: a restore never reads them. Sign-ins, keys,
  * tokens and notification addresses aren't part of a backup at all.
@@ -316,7 +316,7 @@ export async function exportZip(db: Db, { today, timeZone, dataDir }: { today: s
   let entries = withReadme(false);
   if (zipLength(entries) > MAX_RESTORE_BYTES) entries = withReadme(true);
   if (entries.length > MAX_ZIP_ENTRIES || zipLength(entries) > MAX_ZIP_BYTES) {
-    throw new ValidationError("There are too many or too large pictures for one ZIP. Use Download backup, and copy the data/art folder from the server.");
+    throw new ValidationError("There are too many or too large pictures for one ZIP. Use Back up data, and copy the data/art folder from the server.");
   }
   return zipStream(entries);
 }

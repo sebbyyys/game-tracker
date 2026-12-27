@@ -276,7 +276,7 @@ export function registerDataRoutes(app: OpenAPIHono<AppEnv>) {
       method: "get",
       path: "/api/export.zip",
       tags: [TAG],
-      summary: "Export everything",
+      summary: "Back up everything",
       description:
         "A ZIP with one CSV file per section (games, runs, play sessions, completions, achievements, wishlist, run notes, lists), " +
         "the full JSON backup, your own pictures (covers, banners, list covers and platform icons, in `pictures/`) and a README, " +

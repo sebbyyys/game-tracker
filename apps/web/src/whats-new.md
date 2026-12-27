@@ -4,6 +4,15 @@ What has changed in Game Tracker, newest first. The app shows this list on its W
 
 ## 2026-12-27
 
+### Fixes and tidy-up (round 64)
+- **Pace per week** counts only what you've played since you started the run, over at least a week. Old Steam hours no longer make it huge, and the estimated finish follows.
+- When a game you're waiting for is moved to another day, its **release date** now moves too, and Activity shows the old and new dates. A game that leaves early access is noticed as well.
+- A saved view on the Backlog turns on and off with a click. Deleting one is in the **Views** menu, and you can undo it.
+- **Mark complete** ticks Mastered for you only when every achievement is unlocked.
+- A finished game shows your **review** on its Overview.
+- Search opens empty every time.
+- Clearer names for backups and exports: **Back up data**, **Back up everything** and **Export CSV**.
+
 ### A page for what's new (round 63)
 - **What's new** lists every update, with a search box. Open it from Settings, under API and about, or by searching with Ctrl+K.
 - After an update, **What's new** shows in the sidebar until you've opened it. On a phone there is a dot on More.
