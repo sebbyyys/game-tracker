@@ -8,6 +8,7 @@ import type { WeeklyPace } from "./forecast.ts";
 import type { ExtraGoal } from "./goals.ts";
 import { playingRow, type PlayingRow } from "./playing.ts";
 import { isFirstRun } from "./runs.ts";
+import { nextOrder, nextReason } from "./what-next.ts";
 
 // ---------------------------------------------------------------------------------------------
 // Result types. Durations are minutes, ratios/shares are 0–1 numbers; the UI does all formatting.
@@ -53,10 +54,18 @@ export interface UpNextItem {
   platform: string | null;
   hltbMainMin: number | null;
   bucket: string | null;
+  /** Pick score and pick rank (the optional "Pick" columns); the list itself is in "Next" order. */
   score: number;
   rank: number;
   /** HLTB main hours / hoursPerWeek; null without main. */
   weeksToFinish: number | null;
+  /** Place in the one "Next" order: 1, 2, 3, with no ties (calc/what-next.ts). */
+  place: number;
+  priority: PriorityKey;
+  /** Why it is there, strongest first, as nextOrder gives them. */
+  reasons: string[];
+  /** The same as one line: "High priority, short". Empty when nothing stands out. */
+  reason: string;
 }
 
 export interface RecentCompletion {
@@ -339,10 +348,13 @@ export function computeDashboard(data: TrackerData, settings: Settings, today: s
   };
 
   // --- up next ----------------------------------------------------------------------------
-  const upNext: UpNextItem[] = rankPicks(data.games, settings)
+  // The same "Next" order the Backlog uses, over the games that can be picked (owned, not ongoing).
+  const picks = new Map(rankPicks(data.games, settings).map((p) => [p.gameId, p]));
+  const upNext: UpNextItem[] = nextOrder(data.games.filter(isPickEligible), settings, today)
     .slice(0, UP_NEXT_LIMIT)
-    .map((p) => {
-      const g = gameById.get(p.gameId)!;
+    .map((n) => {
+      const g = gameById.get(n.gameId)!;
+      const p = picks.get(g.id)!;
       return {
         gameId: g.id,
         title: g.title,
@@ -352,6 +364,10 @@ export function computeDashboard(data: TrackerData, settings: Settings, today: s
         score: p.score,
         rank: p.rank,
         weeksToFinish: g.hltbMainMin === null ? null : divide(g.hltbMainMin / 60, settings.hoursPerWeek),
+        place: n.place,
+        priority: g.priority ?? UNSET_PRIORITY,
+        reasons: n.reasons,
+        reason: nextReason(n),
       };
     });
 

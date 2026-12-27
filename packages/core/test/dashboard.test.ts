@@ -203,6 +203,24 @@ describe("computeDashboard (handcrafted)", () => {
     ]);
   });
 
+  it("up next is the one Next order with its reason, and keeps the pick score and rank", () => {
+    const two: TrackerData = {
+      games: [
+        game({ id: 1, title: "Aaa", priority: "High", hltbMainMin: 300, addedOn: TODAY }),
+        game({ id: 2, title: "Bbb", priority: "High", hltbMainMin: 300, addedOn: "2024-01-01" }),
+        game({ id: 3, title: "Ccc", priority: "High", hltbMainMin: 300, ongoing: true }),
+      ],
+      playthroughs: [],
+      completions: [],
+      achievements: [],
+    };
+    // Pick ties and goes by title; Next puts the one that has waited first. Ongoing games are in neither.
+    expect(computeDashboard(two, S, TODAY).upNext.map((u) => [u.title, u.place, u.rank, u.priority, u.reason])).toEqual([
+      ["Bbb", 1, 1, "High", "High priority, short, waiting 2 years"],
+      ["Aaa", 2, 1, "High", "High priority, short"],
+    ]);
+  });
+
   it("recent completions: date desc, ties → higher id first, unknown games dropped", () => {
     expect(d.recentCompletions.map((c) => c.completionId)).toEqual([4, 1, 2, 3]);
     expect(d.recentCompletions[0]).toEqual({
