@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyPrefs, listForMenu, moveColumn, orderedIds, parsePrefs, toggleColumn } from "./columnPrefs.ts";
+import { applyPrefs, defaultPrefs, hideAlso, isDefaultPrefs, listForMenu, moveColumn, orderedIds, parsePrefs, readPrefs, storePrefs, toggleColumn } from "./columnPrefs.ts";
 import { csvField, toCsv } from "./csv.ts";
 import { csvText } from "./exportCsv.ts";
 
@@ -13,6 +13,19 @@ describe("parsePrefs", () => {
   });
   it("keeps only strings and drops duplicates", () => {
     expect(parsePrefs(JSON.stringify({ hidden: ["a", 3, "a"], order: "x" }))).toEqual({ hidden: ["a"], order: [] });
+  });
+});
+
+describe("a table with columns hidden from the start", () => {
+  it("counts that set as the default, and goes back to it on reset", () => {
+    expect(isDefaultPrefs(readPrefs(null, ["a"]), ["a"])).toBe(true);
+    expect(isDefaultPrefs({ hidden: [], order: [] }, ["a"])).toBe(false);
+    expect(readPrefs(storePrefs(defaultPrefs(["a"])), ["a"]).hidden).toEqual(["a"]);
+  });
+  it("hides a new set once for someone who chose columns, and leaves the others to the default", () => {
+    expect(hideAlso(null, ["pick"])).toBeNull();
+    expect(hideAlso(JSON.stringify({ widths: { a: 90 } }), ["pick"])).toBeNull();
+    expect(parsePrefs(hideAlso(JSON.stringify({ hidden: ["b"], order: ["b", "a"], widths: { a: 90 } }), ["pick", "b"]))).toEqual({ hidden: ["b", "pick"], order: ["b", "a"], widths: { a: 90 } });
   });
 });
 

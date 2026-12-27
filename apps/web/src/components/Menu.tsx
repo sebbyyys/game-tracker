@@ -14,6 +14,7 @@ export function Menu({
   children,
   label,
   align = "start",
+  role = "menu",
 }: {
   anchor: HTMLElement | null;
   open: boolean;
@@ -21,6 +22,8 @@ export function Menu({
   children: ReactNode;
   label: string;
   align?: "start" | "end";
+  /** "dialog" for a panel of controls rather than a list of choices. */
+  role?: "menu" | "dialog";
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ top: number; left: number; ox: number; oy: string } | null>(null);
@@ -64,10 +67,13 @@ export function Menu({
     if (!open) return;
     const first = ref.current?.querySelector<HTMLElement>(".opt, input, button");
     first?.focus({ preventScroll: true });
+    // A Select inside the menu puts its list outside it; presses and keys there are the Select's own.
     const onDown = (e: MouseEvent) => {
-      if (!ref.current?.contains(e.target as Node) && !anchor?.contains(e.target as Node)) onClose();
+      if (!ref.current?.contains(e.target as Node) && !anchor?.contains(e.target as Node) && !(e.target as Element).closest?.(".cbx-list")) onClose();
     };
     const onKey = (e: KeyboardEvent) => {
+      const box = (e.target as Element).closest?.('[role="combobox"]');
+      if (box && (e.key !== "Escape" || box.getAttribute("aria-expanded") === "true")) return;
       if (e.key === "Escape") {
         e.stopPropagation();
         onClose();
@@ -88,7 +94,7 @@ export function Menu({
     const openedAt = performance.now();
     const onScroll = (e: Event) => {
       if (performance.now() - openedAt < 400) return;
-      if (!ref.current?.contains(e.target as Node)) onClose();
+      if (!ref.current?.contains(e.target as Node) && !(e.target as Element).closest?.(".cbx-list")) onClose();
     };
     document.addEventListener("mousedown", onDown);
     document.addEventListener("keydown", onKey, true);
@@ -106,7 +112,7 @@ export function Menu({
       ref={ref}
       className="menu"
       popover="manual"
-      role="menu"
+      role={role}
       aria-label={label}
       data-state={open ? undefined : "closing"}
       style={pos ? ({ top: pos.top, left: pos.left, "--ox": `${pos.ox}px`, "--oy": pos.oy } as CSSProperties) : { top: -9999, left: -9999 }}
