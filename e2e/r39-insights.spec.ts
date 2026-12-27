@@ -323,7 +323,7 @@ for (const style of LOOKS)
       }
       // A row of its own: above the buttons on a phone, under them on a wider screen.
       // Both are measured at the same moment: the page may still be scrolling.
-      const edit = await page.getByRole("button", { name: "Edit dashboard" }).elementHandle();
+      const edit = await page.getByRole("button", { name: width < 700 ? "More dashboard actions" : "Edit dashboard" }).elementHandle();
       const gap = await line.evaluate((l, [e, phone]) => {
         const [a, b] = [l.getBoundingClientRect(), (e as Element).getBoundingClientRect()];
         return phone ? b.top - a.bottom : a.top - b.bottom;

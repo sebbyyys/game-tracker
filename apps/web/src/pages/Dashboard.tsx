@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { AlertCircle, ChevronDown, ChevronUp, EyeOff, GripVertical, Play, Plus, RotateCcw, SlidersHorizontal, Sparkles } from "lucide-react";
+import { AlertCircle, ChevronDown, ChevronUp, EyeOff, GripVertical, Play, Plus, RotateCcw, SlidersHorizontal } from "lucide-react";
 import { Fragment, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { formatDuration, formatNumber, formatPercent, pluralize, yearOf } from "@gt/core";
 import type { Dashboard } from "../lib/types.ts";
@@ -8,6 +8,7 @@ import { PickButton, PickRoute } from "../components/pick/PickRoute.tsx";
 import { Count, useFirstVisit } from "../components/playing/motion.tsx";
 import { DashHero } from "../components/dashboard/DashHero.tsx";
 import { GameSwitch } from "../components/dashboard/GameSwitch.tsx";
+import { HeadMore } from "../components/dashboard/HeadMore.tsx";
 import { SyncAllButton } from "../components/steam/SyncSteam.tsx";
 import { LeftOff } from "../components/dashboard/LeftOff.tsx";
 import { GetStarted } from "../components/setup/GetStarted.tsx";
@@ -324,17 +325,22 @@ export function DashboardPage() {
 
   return (
     <div className={`home${drag ? " is-dragging" : ""}${lamp ? " ll" : ""}`}>
-      <PageHead title="Dashboard" sub={dayLong(today)} aside={<SyncAllButton />} below={<WeekLine today={today} />}>
-        {editing ? null : (
-          <button type="button" className="btn ghost dash-quiet" onClick={() => setEditing(true)}>
-            <Icon icon={SlidersHorizontal} />
-            <span>Edit dashboard</span>
-          </button>
+      <PageHead title="Dashboard" sub={dayLong(today)} aside={phone ? undefined : <SyncAllButton />} below={<WeekLine today={today} />}>
+        {phone ? (
+          <HeadMore year={yearOf(today)} onEdit={editing ? undefined : () => setEditing(true)} />
+        ) : (
+          <>
+            {editing ? null : (
+              <button type="button" className="btn ghost" onClick={() => setEditing(true)}>
+                <Icon icon={SlidersHorizontal} />
+                <span>Edit dashboard</span>
+              </button>
+            )}
+            <Link to="/wrapped" className="btn ghost">
+              <span>{yearOf(today)} in games</span>
+            </Link>
+          </>
         )}
-        <Link to="/wrapped" className="btn ghost dash-quiet">
-          <Icon icon={Sparkles} className="dash-phone-i" />
-          <span>{yearOf(today)} in games</span>
-        </Link>
         <PickButton primary />
       </PageHead>
       <PickRoute />
