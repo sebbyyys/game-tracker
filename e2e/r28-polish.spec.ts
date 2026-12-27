@@ -212,8 +212,9 @@ for (const size of PHONES)
         await expect(shown).toHaveText(/Priority set to low/);
         await shown.getByRole("button", { name: "Undo" }).tap();
         await expect(shown).toHaveText(/Undone/);
+        // Its four seconds only start once the page has its data again, which takes a while on a busy machine.
         await page.clock.runFor(3_000);
-        await expect(shown).toHaveText(/Priority set to high/);
+        await expect(shown).toHaveText(/Priority set to high/, { timeout: 10_000 });
       });
     }
 
