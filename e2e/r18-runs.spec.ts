@@ -98,7 +98,8 @@ test("drop a run from the drawer: it goes to the backlog as Dropped, and Undo br
   await page.request.post(`api/games/${id}/start`, { headers: H, data: { target: "Main" } });
   try {
     await page.goto(`playing?game=${id}`);
-    await page.getByRole("button", { name: "More", exact: true }).click();
+    // The game's window has its own More; so has the top card of the page behind it.
+    await page.getByRole("dialog", { name: title }).getByRole("button", { name: "More", exact: true }).click();
     await page.getByRole("menuitem", { name: "Drop run" }).click();
     await expect.poll(async () => (await detail(page, id)).game.status).toBe("backlog");
     const d = await detail(page, id);
