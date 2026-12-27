@@ -46,6 +46,9 @@ Layout:
 - `apps/web`: the React UI.
 - `apps/demo`: the public browser demo (the real server over PGlite in a worker). Adding a game there fills in its details from a short bundled list; nothing leaves the browser.
 
+### What's new
+Each round adds an entry at the top of `apps/web/src/whats-new.md` and bumps `LATEST_ROUND` in `apps/web/src/lib/whatsNew.ts`; `whatsNew.test.ts` fails if they differ. The app shows the file on its What's new page, and marks it as unread on devices that saw an older round.
+
 ### Motion
 The tokens are at the top of `apps/web/src/styles/design.css`; `apps/web/src/lib/motion.test.ts` fails on a fixed time below 600ms.
 

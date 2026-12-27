@@ -1,5 +1,5 @@
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
-import { MoreHorizontal, Moon, PanelLeftClose, PanelLeftOpen, Search, Sparkles, Sun } from "lucide-react";
+import { Megaphone, MoreHorizontal, Moon, PanelLeftClose, PanelLeftOpen, Search, Sparkles, Sun } from "lucide-react";
 import { pluralize } from "@gt/core";
 import { Avatar } from "./Avatar.tsx";
 import { BrandMark } from "./BrandMark.tsx";
@@ -17,6 +17,7 @@ import { Menu } from "./Menu.tsx";
 import { NotificationBell } from "./NotificationBell.tsx";
 import { PlayHintCard } from "./PlayHint.tsx";
 import { usePlayHints } from "../lib/play-hints.ts";
+import { useWhatsNewUnread } from "../lib/whatsNew.ts";
 import { TimerChip } from "./time/TimerButton.tsx";
 import { LogLaunch, PhoneAdd } from "./PhoneAdd.tsx";
 import { RoomLight } from "./RoomLight.tsx";
@@ -75,6 +76,8 @@ export function Shell() {
   const { gameId, close } = useGameDrawer();
   // A dot on Now playing: something you've been playing isn't there yet.
   const waiting = usePlayHints().length > 0;
+  // The latest update hasn't been read on this device.
+  const unread = useWhatsNewUnread();
 
   // Global keys: Ctrl/⌘K search, "/" search, "[" toggles the sidebar, "?" lists the shortcuts. n, l, t and g-then-a-letter are in GlobalShortcuts.
   useEffect(() => {
@@ -101,7 +104,7 @@ export function Shell() {
 
   const current = SECTIONS.find((s) => (s.to === "/" ? path === "/" || path === "" : path.startsWith(s.to)));
   useEffect(() => {
-    const extra = path.startsWith("/wrapped") ? "Wrapped" : path.startsWith("/activity") ? "Activity log" : path.startsWith("/lookup") ? "Lookup" : path.startsWith("/data-check") ? "Check my data" : null;
+    const extra = path.startsWith("/wrapped") ? "Wrapped" : path.startsWith("/activity") ? "Activity log" : path.startsWith("/lookup") ? "Lookup" : path.startsWith("/data-check") ? "Check my data" : path.startsWith("/whats-new") ? "What's new" : null;
     document.title = extra ? `${extra} · Game Tracker` : current && current.to !== "/" ? `${current.label} · Game Tracker` : "Game Tracker";
   }, [current, path]);
 
@@ -147,6 +150,13 @@ export function Shell() {
           </nav>
           <div className="side-gap" />
           <div className="side-foot">
+            {unread ? (
+              <Link to="/whats-new" className="nv" title={rail ? "What's new" : undefined}>
+                <Icon icon={Megaphone} />
+                <span className="lb">What's new</span>
+                <NewDot />
+              </Link>
+            ) : null}
             {me ? (
               <Link to="/settings" hash="profile" className="nv side-user" title={rail ? `${me.displayName}: your profile` : "Your profile"} aria-label={`${me.displayName}, your profile`}>
                 <Avatar user={me} size={24} />
@@ -195,7 +205,7 @@ export function Shell() {
 
       <PlayHintCard path={path} gameOpen={gameId != null} />
 
-      <PhoneTabs current={current?.to} waiting={waiting} />
+      <PhoneTabs current={current?.to} waiting={waiting} unread={unread} />
       <CommandPalette open={palette} onClose={() => setPalette(false)} onShortcuts={() => setShortcuts(true)} />
       <ShortcutsOverlay open={shortcuts} onClose={() => setShortcuts(false)} />
       {gameId != null ? <GameDrawer gameId={gameId} onClose={close} /> : null}
@@ -215,8 +225,9 @@ export function Shell() {
 const PHONE_TABS: Section["to"][] = ["/", "/playing", "/backlog"];
 
 const PlayDot = () => <span className="nv-dot" role="img" aria-label="Play time to add" />;
+const NewDot = () => <span className="nv-dot" role="img" aria-label="New since your last visit" />;
 
-function PhoneTabs({ current, waiting }: { current?: Section["to"]; waiting: boolean }) {
+function PhoneTabs({ current, waiting, unread }: { current?: Section["to"]; waiting: boolean; unread: boolean }) {
   const [more, setMore] = useState(false);
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
   // Everything else, with Completed first: it is the one used most.
@@ -237,6 +248,7 @@ function PhoneTabs({ current, waiting }: { current?: Section["to"]; waiting: boo
       <button ref={setAnchor} className="tb" style={hueVars("neutral")} aria-current={inMore ? "page" : undefined} aria-expanded={more} aria-haspopup="menu" onClick={() => setMore((m) => !m)}>
         <Icon icon={MoreHorizontal} />
         More
+        {unread ? <NewDot /> : null}
       </button>
       <Menu anchor={anchor} open={more} onClose={() => setMore(false)} label="More sections" align="end">
         {extra.map((s) => (
@@ -252,6 +264,11 @@ function PhoneTabs({ current, waiting }: { current?: Section["to"]; waiting: boo
         <Link to="/activity" className="opt" role="menuitem" onClick={() => setMore(false)}>
           <Icon icon={ActivityIcon} />
           Activity log
+        </Link>
+        <Link to="/whats-new" className="opt" role="menuitem" onClick={() => setMore(false)}>
+          <Icon icon={Megaphone} />
+          What's new
+          {unread ? <NewDot /> : null}
         </Link>
       </Menu>
     </nav>

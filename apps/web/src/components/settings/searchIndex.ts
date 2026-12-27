@@ -133,6 +133,7 @@ export const SETTINGS_INDEX: SettingEntry[] = [
   { title: "Signed-in devices", section: "profile", also: ["Other devices"], help: "Sign out devices you don't use any more.", words: "sessions log out", password: true },
   { title: "API and about", section: "api" },
   { title: "Version", section: "api", words: "about release update" },
+  { title: "What's new", section: "api", words: "whats new changelog change log updates features release notes" },
   { title: "Sign-in", section: "api", help: "Whether this app asks for a password.", words: "login authentication" },
   { title: "API docs", section: "api", help: "Open the API reference, for your own scripts.", words: "swagger reference" },
   { title: "Hermes", section: "api", help: "Set API_TOKEN in the server's .env, then send it with each request.", words: "api token bearer automation" },

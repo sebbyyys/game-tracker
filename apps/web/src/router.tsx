@@ -118,6 +118,7 @@ const routeTree = rootRoute.addChildren([
   createRoute({ getParentRoute: () => rootRoute, path: "/share", component: lazyRouteComponent(() => import("./pages/Share.tsx"), "SharePage") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/activity", component: lazyRouteComponent(() => import("./pages/Activity.tsx"), "ActivityPage") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/data-check", component: lazyRouteComponent(() => import("./pages/DataCheck.tsx"), "DataCheckPage") }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/whats-new", component: lazyRouteComponent(() => import("./pages/WhatsNew.tsx"), "WhatsNewPage") }),
 ]);
 
 export const router = createRouter({ routeTree, basepath: BASE || "/", defaultPreload: "intent", scrollRestoration: true, defaultViewTransition: true });

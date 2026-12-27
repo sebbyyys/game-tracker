@@ -65,6 +65,10 @@ export function AboutSection() {
       <dl className="st-dl">
         <dt>Version</dt>
         <dd>{auth.data?.version ?? "…"}</dd>
+        <dt>What's new</dt>
+        <dd>
+          <Link to="/whats-new" className="st-link">See what has changed</Link>
+        </dd>
         <dt>Sign-in</dt>
         <dd>{auth.data ? (auth.data.authMode === "password" ? "Username and password" : "None (open on your network)") : "…"}</dd>
         <dt>API docs</dt>
