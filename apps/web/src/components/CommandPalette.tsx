@@ -63,6 +63,13 @@ export function CommandPalette({ open, onClose, onShortcuts }: { open: boolean; 
   const ref = useRef<HTMLDialogElement>(null);
   const [mounted, setMounted] = useState(false);
   if (open && !mounted) setMounted(true);
+  // A new body each time it opens, so the box starts empty (Esc closes the dialog before the old one is dropped).
+  const [opening, setOpening] = useState(0);
+  const [wasOpen, setWasOpen] = useState(false);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setOpening((n) => n + 1);
+  }
 
   useEffect(() => {
     const d = ref.current;
@@ -95,7 +102,7 @@ export function CommandPalette({ open, onClose, onShortcuts }: { open: boolean; 
 
   return (
     <dialog ref={ref} className="pal pal-dock" aria-label="Search" onClose={onClose} onClick={(e) => e.target === ref.current && onClose()}>
-      {mounted ? <PaletteBody onClose={onClose} onShortcuts={onShortcuts} /> : null}
+      {mounted ? <PaletteBody key={opening} onClose={onClose} onShortcuts={onShortcuts} /> : null}
     </dialog>
   );
 }
@@ -159,7 +166,7 @@ function PaletteBody({ onClose, onShortcuts }: { onClose: () => void; onShortcut
     const commands: Item[] = [
       { key: "c-theme", group: "Commands", label: "Switch light / dark mode", run: toggleTheme },
       { key: "c-add", group: "Commands", label: "Add game", run: () => openAddGame() },
-      { key: "c-backup", group: "Commands", label: "Download a backup", run: () => void navigate({ to: "/settings", hash: "backup" }) },
+      { key: "c-backup", group: "Commands", label: "Backup and export", words: "back up download copy save csv zip", run: () => void navigate({ to: "/settings", hash: "backup" }) },
       { key: "c-pick", group: "Commands", label: "Pick a game for tonight", run: () => void navigate({ to: "/", search: { pick: 1 } as never }) },
       { key: "c-wrapped", group: "Commands", label: "See your year in games (Wrapped)", run: () => void navigate({ to: "/wrapped" }) },
       ...(steamReady ? [{ key: "c-sync", group: "Commands", label: "Sync Steam", hint: "Play time, wishlist, achievements", run: () => void syncAll() }] : []),
