@@ -548,7 +548,7 @@ describe("tokens and the rest of the data", () => {
     const backup = JSON.stringify(await exportBackup(t.db));
     for (const word of [token.slice(4), hashOf(token), "apiTokens", "api_tokens", "tokenHash"]) expect(backup).not.toContain(word);
     // The ZIP is stored, not compressed, so a search of its bytes finds anything in it.
-    const zip = Buffer.from(await exportZip(t.db, { today: "2026-12-12", timeZone: "UTC" }));
+    const zip = Buffer.from(await new Response(await exportZip(t.db, { today: "2026-12-12", timeZone: "UTC", dataDir: "/nonexistent" })).arrayBuffer());
     expect(zip.includes(Buffer.from("Zz Token Game"))).toBe(true);
     for (const word of [token.slice(4), hashOf(token), "tokenHash"]) expect(zip.includes(Buffer.from(word))).toBe(false);
   });

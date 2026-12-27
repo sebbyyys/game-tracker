@@ -258,7 +258,7 @@ describe("backups, exports and imports", () => {
   it("exports them as columns", async () => {
     const t = await app();
     await filled(t);
-    const files = unzipFiles(Buffer.from(await exportZip(t.db, { today, timeZone: "UTC" })));
+    const files = unzipFiles(Buffer.from(await new Response(await exportZip(t.db, { today, timeZone: "UTC", dataDir: "/nonexistent" })).arrayBuffer()));
     expect(files["games.csv"]).toMatch(/Added on,Paid,Currency,/);
     expect(files["games.csv"]).toContain(",19.99,GBP,");
     expect(files["runs.csv"]).toContain("Alex; Sam");

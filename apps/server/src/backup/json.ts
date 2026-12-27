@@ -59,7 +59,7 @@ export interface BackupFile {
   steamWishlistItems: JsonRow[];
   /** Accounts, for reference only (added in v1.4): username, display name and admin flag. Never password hashes, avatars or sessions. */
   users: JsonRow[];
-  /** Platforms with an uploaded icon, for reference (added in v1.5): name, key and whether a file existed. The icon files are not in the backup (like avatars), and a restore never touches them. */
+  /** Platforms with an uploaded icon, for reference (added in v1.5): name, key and whether a file existed. The icon files are not in the .json; an export ZIP carries them. */
   platforms: JsonRow[];
   /** Time sources and their keys (added in v1.6): names, links to games, kept and open time. No tokens or secrets are stored. Older backups don't have them, and restoring one leaves your sources alone. */
   timeSources: JsonRow[];
@@ -463,7 +463,7 @@ const timeChoiceRow = z.object({
 // Accounts are listed in a backup for reference. Restoring never creates, changes or removes an account or password.
 const userRow = z.object({ username: z.string(), displayName: z.string(), isAdmin: z.boolean() });
 
-// Platform icons are listed for reference. The picture files stay on the server's disk; a restore never changes them.
+// Platform icons are listed for reference: a .json restore leaves them alone. A ZIP restore gives them to platforms without one.
 const platformRow = z.object({ name: z.string(), key: z.string(), hasIcon: z.boolean() });
 
 export const backupSchema = z.object({

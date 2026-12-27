@@ -5,6 +5,11 @@
 
 .field .seg-ctl.act-seg { margin-left: 0; align-self: flex-start; flex-wrap: wrap; }
 .act-score button { min-width: 34px; }
+/* Phones: the ten scores stay on one row and share its width. */
+@media (max-width: 520px) {
+  .field .seg-ctl.act-score { align-self: stretch; flex-wrap: nowrap; }
+  .field .seg-ctl.act-score button { flex: 1; min-width: 0; padding: 0; }
+}
 .act-check { justify-content: flex-end; }
 .act-check .check { min-height: var(--s-7); }
 

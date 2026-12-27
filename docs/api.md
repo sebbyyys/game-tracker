@@ -31,7 +31,7 @@ Back to the [README](../README.md).
 | Wishlist | `GET /api/wishlist`, `GET /api/wishlist/search` (`q`, IGDB), `POST /api/wishlist` (`igdbId`, or `title` with `year`/`platform`), `GET /api/wishlist/status` (`{search, prices}`: which sources are set up, no outside calls), `PATCH /api/games/{id}/price` (`overrideMinor`, `overrideNote`), `POST /api/games/{id}/price/refresh`, `POST /api/wishlist/prices/refresh`, `GET /api/prices/stores`, `GET /api/igdb/cover/{imageId}`, `GET /api/pick/pool` |
 | Steam import | `GET /api/import/steam`, `POST /api/import/steam/preview`, `GET /api/import/steam/preview/{id}`, `POST /api/import/steam/apply` |
 | Steam sync | `POST /api/steam/sync` (play time and wishlist), `GET /api/steam/sync/status`, `POST /api/games/{id}/steam-sync` (one game, see [below](#sync-from-steam-now)), `POST /api/achievements/sync`, `POST /api/games/{id}/achievements/sync`, `GET /api/steam/untracked` and `POST /api/steam/untracked/{appId}/add`, `/dismiss` and `/ignore` (see [below](#games-played-that-arent-tracked)), `POST /api/steam/play-times` (see [below](#steam-play-times-from-a-gaming-pc)) |
-| Data | `GET /api/backup`, `GET /api/export.zip` (CSV files and a backup), `POST /api/restore`, `POST /api/import/seed`, `POST /api/import/sheet`, `GET /api/backups`, `POST /api/backups/run`, `GET /api/backups/{name}` |
+| Data | `GET /api/backup`, `GET /api/export.zip` (CSV files, a backup and your own pictures), `POST /api/restore`, `POST /api/import/seed`, `POST /api/import/sheet`, `GET /api/backups`, `POST /api/backups/run`, `GET /api/backups/{name}` |
 | Check my data | `GET /api/data/check` (read only), `POST /api/data/check/fine` (`key`, `fine`: hide a finding or show it again) |
 | Search | `GET /api/search/extras` (`q`, `limit`): achievements and named runs whose name contains `q`, names that start with it first. Up to 8 of each, or `limit` up to 200; `achievementsTotal` and `runsTotal` count every match |
 | Read-only tokens | `GET/POST /api/tokens`, `DELETE /api/tokens/{id}` (the browser's sign-in only; see [below](#read-only-tokens)) |
@@ -123,7 +123,7 @@ Each game has two slots for pictures of your own: a **cover** (tall) and a **ban
 - `coverFocus` and `bannerFocus` on `PATCH /api/games/{id}` say which part must stay in view when a picture is cropped: `{"x": 50, "y": 20, "zoom": 1, "fit": "fill"}` (x and y 0 to 100, zoom 1 to 2; `"fit": "whole"` shows all of it over a blurred copy; `null` goes back to the centre). They can be undone like any edit, and also frame fetched art of that shape.
 - A game's `artPrefs` says which slots are filled and holds both framings; it is `null` when there is nothing to say.
 
-A single custom cover from before the two slots is sorted into one of them by its shape when the server starts; the file is left as it is. Pictures live in `data/art/custom/<gameId>/`. Backups record the slots and the framing, not the image files.
+A single custom cover from before the two slots is sorted into one of them by its shape when the server starts; the file is left as it is. Pictures live in `data/art/custom/<gameId>/`. The `.json` backup records the slots and the framing, not the image files; the export ZIP carries the files too ([Export and restore](#export-and-restore)).
 
 A wrong or missing match is fixed in the game's **Details** tab: paste the Steam store link (or app number), mark it **Not on Steam**, or fetch again. **Settings → Lookups and prices → Art and links** shows the counts and can retry every game without art. If Steam or Backloggd is unreachable or asks the app to slow down, lookups pause for five minutes and resume by themselves.
 
@@ -221,7 +221,13 @@ A list's **cover** is the first four games unless you choose otherwise with **Ch
 
 Pictures live in `data/art/lists/<listId>/`. A replaced one stays there, so that Undo can bring it back. The demo can't take a picture of your own.
 
-Every change is one entry in the activity log and can be undone. A deleted game is hidden from its lists and comes back if you undo; merging two games keeps one entry per list. Lists are part of the JSON backup (`lists`, `listItems`), with each list's view and cover choice; the picture files are not in it, so copy `data/art/` to keep them. Older backups without lists, views or covers still restore. `lists.csv` in the ZIP export has a **View** and a **Cover** column.
+Every change is one entry in the activity log and can be undone. A deleted game is hidden from its lists and comes back if you undo; merging two games keeps one entry per list. Lists are part of the JSON backup (`lists`, `listItems`), with each list's view and cover choice; the picture files are in the export ZIP, not in the `.json`. Older backups without lists, views or covers still restore. `lists.csv` in the ZIP export has a **View** and a **Cover** column.
+
+### Export and restore
+- `GET /api/export.zip`: CSV files, a `README.txt`, `game-tracker-backup-YYYY-MM-DD.json` and your own pictures: covers and banners in `pictures/games/<gameId>/`, list covers in `pictures/lists/<listId>/`, platform icons in `pictures/platforms/<platformId>.png` with `index.json` naming each. A file that is missing on disk is left out. It answers 400 when the ZIP would be over 4 GB or 65,534 files.
+- `POST /api/restore`: the JSON body, or multipart `file` with a `.json`, `.json.gz` or export ZIP (told apart by the contents, not the name). This one request takes up to 300 MB (413 beyond that); every other stays at 25 MB.
+- Everything a restore needs from the ZIP is read and checked before anything changes: if the backup or one of its pictures is damaged, the answer is a 400 and nothing is changed. Pictures are written after the data, only those the backup's own games, lists and platforms name, and `result.pictures` counts them as `{restored, skipped}` (both 0 for a `.json`). A platform gets its icon only if it has none.
+- A ZIP may be stored or deflated, also inside one top folder. It can't have a password or be ZIP64, a picture is at most 8 MB (an icon 200 KB), the `.json` at most 256 MB and everything unpacked at most 512 MB.
 
 ### Sync from Steam now
 The automatic syncs need no help, but you don't have to wait for them. How often achievements are read is under [import.md](import.md#achievements-that-stay-current).

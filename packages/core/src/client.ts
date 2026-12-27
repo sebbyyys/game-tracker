@@ -11,6 +11,7 @@ export * from "./durations.ts";
 export * from "./dates.ts";
 export * from "./format.ts";
 export * from "./platforms.ts";
+export * from "./limits.ts";
 export * from "./art.ts";
 export * from "./calc/index.ts";
 export * from "./import/steam-licences.ts";

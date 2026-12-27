@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { CheckCircle2, Download, FileArchive, ListChecks, ShieldCheck, TriangleAlert, Upload } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
+import { MAX_RESTORE_BYTES, RESTORE_TOO_LARGE } from "@gt/core";
 import { Dialog } from "../Dialog.tsx";
 import { Icon } from "../ui.tsx";
 import { api, BASE, type Mutation } from "../../lib/api.ts";
@@ -63,17 +64,22 @@ export function BackupSection() {
 
   const restore = async () => {
     if (!file) return;
+    // Said here too: a server that refuses a large upload part way often only shows as a failed request.
+    if (file.size > MAX_RESTORE_BYTES) return setErr(RESTORE_TOO_LARGE);
     setBusy(true);
     setErr(null);
     try {
       const fd = new FormData();
       fd.append("file", file);
-      const m = await api<Mutation<Record<string, number>>>("/api/restore", { method: "POST", body: fd });
+      const m = await api<Mutation<Record<string, number> & { pictures: { restored: number; skipped: number } }>>("/api/restore", { method: "POST", body: fd });
       const c = m.result;
       setFile(null);
       if (fileRef.current) fileRef.current.value = "";
       await qc.invalidateQueries({ queryKey: ["data"] });
-      toast(`Restored ${c.games ?? 0} games, ${c.completions ?? 0} completions, ${c.achievements ?? 0} achievements and ${c.lookupItems ?? 0} lookup items.`);
+      const { restored, skipped } = c.pictures;
+      const pictures = restored > 0 ? ` ${restored} ${restored === 1 ? "picture" : "pictures"} came back.` : "";
+      toast(`Restored ${c.games ?? 0} games, ${c.completions ?? 0} completions, ${c.achievements ?? 0} achievements and ${c.lookupItems ?? 0} lookup items.${pictures}`);
+      if (skipped > 0) toast(`${skipped === 1 ? "1 picture was" : `${skipped} pictures were`} left out: missing from the ZIP, not readable or not saved.`, { tone: "error" });
     } catch (e) {
       setErr((e as Error).message);
     } finally {
@@ -96,23 +102,23 @@ export function BackupSection() {
 
   return (
     <Section id="backup" title="Backup and restore" help="Your whole tracker in one file. Keep a copy somewhere safe.">
-      <SRow title="Download backup" help="Everything: games, history, achievements, lookup list, settings.">
+      <SRow title="Download backup" help="Everything: games, history, achievements, lookup list, settings. Not your own pictures.">
         <a className="btn" href={dl("/api/backup")} download>
           <Icon icon={Download} />
           Download backup
         </a>
       </SRow>
-      <SRow title="Export everything" help="A ZIP with a spreadsheet file (CSV) for each part of your tracker, and a full backup. Accounts, passwords and keys are never in it.">
+      <SRow title="Export everything" help="A ZIP with spreadsheet files (CSV), a full backup and your own pictures. It can be restored as it is. Accounts, passwords and keys are never in it.">
         <a className="btn" href={dl("/api/export.zip")} download>
           <Icon icon={FileArchive} />
           Export everything
         </a>
       </SRow>
-      <SRow title="Restore from file" help="A .json file from Download backup, or a daily .json.gz. You confirm before anything is replaced.">
-        <input ref={fileRef} type="file" accept=".json,.gz,.json.gz,application/json,application/gzip" aria-label="Backup file" className="st-file" onChange={(e) => { setFile(e.target.files?.[0] ?? null); setErr(null); }} />
+      <SRow title="Restore from file" help="An Export everything .zip, a .json from Download backup, or a daily .json.gz. You confirm before anything is replaced.">
+        <input ref={fileRef} type="file" accept=".zip,.json,.gz,.json.gz,application/zip,application/json,application/gzip" aria-label="Backup file" className="st-file" onChange={(e) => { setFile(e.target.files?.[0] ?? null); setErr(null); }} />
       </SRow>
       <Fold title="Daily backups" status={dailyStatus(backups.data?.items.length, last)} tone={last?.status === "failed" ? "bad" : undefined} defaultOpen={last?.status === "failed"} openOnLink>
-        <SRow title="Automatic backups" help="A backup is written every day and the last 14 are kept.">
+        <SRow title="Automatic backups" help="A backup is written every day and the last 14 are kept. Your own pictures aren't in them.">
           <button type="button" className="btn" disabled={running} onClick={() => void runNow()}>
             Back up now
           </button>
@@ -173,7 +179,7 @@ export function BackupSection() {
         }
       >
         <p>This replaces everything in the tracker with the backup from <b>{file?.name}</b>.</p>
-        <p className="muted" style={{ marginTop: 8 }}>This can't be undone. Download a backup first if you want to keep the current data.</p>
+        <p className="muted" style={{ marginTop: 8 }}>This can't be undone. Use Export everything first if you want to keep the current data and pictures.</p>
         {err ? <p className="st-err" role="alert">{err}</p> : null}
       </Dialog>
     </Section>

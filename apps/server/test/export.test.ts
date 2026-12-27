@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { csvCell, toCsv } from "../src/activity.ts";
 import { exportZip } from "../src/backup/export.ts";
 import { exportBackup, restoreBackup, sectionCounts, type BackupFile } from "../src/backup/json.ts";
-import { crc32, zipStored } from "../src/backup/zip.ts";
+import { crc32, zipLength, zipStream } from "../src/backup/zip.ts";
 import * as schema from "../src/db/schema.ts";
 import { addRunNote, createGame, createList, createLookup, deleteGame } from "../src/services/index.ts";
 import { testApp, TEST_PASSWORD, TEST_TOKEN } from "./app-helpers.ts";
@@ -38,7 +38,9 @@ function onDisk(bytes: Uint8Array): string {
   return file;
 }
 
-/** Reads what zipStored writes, through the central directory as unzip programs do, and checks each CRC. */
+const bytesOf = async (stream: ReadableStream<Uint8Array>) => new Uint8Array(await new Response(stream).arrayBuffer());
+
+/** Reads what zipStream writes, through the central directory as unzip programs do, and checks each CRC. */
 function entries(bytes: Uint8Array): Map<string, string> {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const end = bytes.length - 22;
@@ -159,12 +161,15 @@ describe("the ZIP writer", () => {
     expect(crc32(new Uint8Array())).toBe(0);
   });
 
-  it("writes a file that unzip accepts, with UTF-8 names and text", () => {
-    const zip = zipStored([
-      { name: "a.txt", content: "plain" },
-      { name: "ünïcode 🎮.txt", content: "héllo 日本 🎮\r\n" },
-      { name: "empty.txt", content: "" },
-    ]);
+  it("writes a file that unzip accepts, with UTF-8 names and text", async () => {
+    const text = (s: string) => new TextEncoder().encode(s);
+    const parts = [
+      { name: "a.txt", bytes: text("plain") },
+      { name: "ünïcode 🎮.txt", size: text("héllo 日本 🎮\r\n").length, read: async () => text("héllo 日本 🎮\r\n") },
+      { name: "empty.txt", bytes: text("") },
+    ];
+    const zip = await bytesOf(zipStream(parts));
+    expect(zip.length).toBe(zipLength(parts));
     const file = onDisk(zip);
     expect(execFileSync("unzip", ["-t", file], { encoding: "utf8" })).toContain("No errors detected");
     expect(execFileSync("unzip", ["-p", file, "a.txt"], { encoding: "utf8" })).toBe("plain");
@@ -363,9 +368,9 @@ describe("export everything", () => {
     const t = await app();
     const g = (await createGame(t.db, { title: "Zz Late night" }, "ui")).result;
     await t.db.update(schema.games).set({ statusChangedAt: new Date("2026-06-30T23:30:00Z") }).where(eq(schema.games.id, g.id));
-    const london = entries(await exportZip(t.db, { today: "2026-12-12", timeZone: "Europe/London" }));
+    const london = entries(await bytesOf(await exportZip(t.db, { today: "2026-12-12", timeZone: "Europe/London", dataDir: "/nonexistent" })));
     expect(sheet(london, "games.csv")[0]!["Status changed on"]).toBe("2026-07-01");
-    const utc = entries(await exportZip(t.db, { today: "2026-12-12", timeZone: "UTC" }));
+    const utc = entries(await bytesOf(await exportZip(t.db, { today: "2026-12-12", timeZone: "UTC", dataDir: "/nonexistent" })));
     expect(sheet(utc, "games.csv")[0]!["Status changed on"]).toBe("2026-06-30");
   });
 });

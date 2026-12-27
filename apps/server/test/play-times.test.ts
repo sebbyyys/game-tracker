@@ -405,7 +405,7 @@ describe("POST /api/steam/play-times", () => {
     const file = JSON.parse(JSON.stringify(await exportBackup(t.db)));
     expect(JSON.stringify(file)).not.toContain(PLAY_TIMES_KEY);
     expect(JSON.stringify(file)).not.toContain("2026-12-09T10:00:00");
-    const zip = Buffer.from(await exportZip(t.db, { today: "2026-12-12", timeZone: TZ }));
+    const zip = Buffer.from(await new Response(await exportZip(t.db, { today: "2026-12-12", timeZone: TZ, dataDir: "/nonexistent" })).arrayBuffer());
     for (const word of [PLAY_TIMES_KEY, "2026-12-09T10:00:00"]) expect(zip.includes(Buffer.from(word))).toBe(false);
     await restoreBackup(t.db, file, "ui");
     expect(await t.stored()).toBeUndefined();

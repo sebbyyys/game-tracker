@@ -110,10 +110,10 @@ export const SETTINGS_INDEX: SettingEntry[] = [
 
   // Backup and import
   { title: "Backup and restore", section: "backup", help: "Your whole tracker in one file. Keep a copy somewhere safe.", words: "export save copy" },
-  { title: "Download backup", section: "backup", help: "Everything: games, history, achievements, lookup list, settings.", words: "export save copy" },
-  { title: "Export everything", section: "backup", help: "A ZIP with a spreadsheet file (CSV) for each part of your tracker, and a full backup. Accounts, passwords and keys are never in it.", words: "csv zip excel sheets download games runs sessions completions achievements wishlist notes lists" },
-  { title: "Restore from file", section: "backup", help: "A .json file from Download backup, or a daily .json.gz. You confirm before anything is replaced.", words: "import upload" },
-  { title: "Daily backups", section: "backup", also: ["Automatic backups"], help: "A backup is written every day and the last 14 are kept.", words: "automatic back up now" },
+  { title: "Download backup", section: "backup", help: "Everything: games, history, achievements, lookup list, settings. Not your own pictures.", words: "export save copy" },
+  { title: "Export everything", section: "backup", help: "A ZIP with spreadsheet files (CSV), a full backup and your own pictures. It can be restored as it is. Accounts, passwords and keys are never in it.", words: "csv zip excel sheets download games runs sessions completions achievements wishlist notes lists" },
+  { title: "Restore from file", section: "backup", help: "An Export everything .zip, a .json from Download backup, or a daily .json.gz. You confirm before anything is replaced.", words: "import upload" },
+  { title: "Daily backups", section: "backup", also: ["Automatic backups"], help: "A backup is written every day and the last 14 are kept. Your own pictures aren't in them.", words: "automatic back up now" },
   { title: "Restore test", section: "backup", help: "After each daily backup the file is unpacked and restored in a trial run that is always undone, to prove it works. Failures send a notification.", words: "test latest backup verify" },
   { title: "Import", section: "import", help: "Bring in data from the old spreadsheet or a list of your games. You see a plan first and nothing changes until you confirm." },
   { title: "seed-data.json", section: "import", help: "The JSON export of the spreadsheet.", words: "import old spreadsheet" },

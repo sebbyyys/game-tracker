@@ -4,11 +4,16 @@ What has changed in Game Tracker, newest first. The app shows this list on its W
 
 ## 2026-12-27
 
-### A page for what's new (round 62)
+### A page for what's new (round 63)
 - **What's new** lists every update, with a search box. Open it from Settings, under API and about, or by searching with Ctrl+K.
 - After an update, **What's new** shows in the sidebar until you've opened it. On a phone there is a dot on More.
 
 ## 2026-12-26
+
+### Backups that carry your own pictures (round 62)
+- **Export everything** now includes the covers, banners, list covers and platform icons you added yourself, and the ZIP can be restored as it is. The other backups still leave pictures out.
+- An achievement's unlock date can't be in the future.
+- On a phone, the ten score buttons stay on one row.
 
 ### Live mode for a Linux gaming PC (round 61)
 - Close a game and the tracker usually knows within a minute or two, with the hours you really played it.

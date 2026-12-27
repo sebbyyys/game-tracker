@@ -233,7 +233,7 @@ export function registerAchievementsRoutes(app: OpenAPIHono<AppEnv>) {
     }),
     async (c) => {
       const { gameId, ...input } = c.req.valid("json");
-      const r = await createAchievement(c.get("deps").db, gameId, input, sourceOf(c.get("auth")));
+      const r = await createAchievement(c.get("deps").db, gameId, input, sourceOf(c.get("auth")), c.get("deps").today());
       return c.json(r, 201);
     },
   );
@@ -250,7 +250,7 @@ export function registerAchievementsRoutes(app: OpenAPIHono<AppEnv>) {
     }),
     async (c) => {
       const { id } = c.req.valid("param");
-      const r = await updateAchievement(c.get("deps").db, id, c.req.valid("json"), sourceOf(c.get("auth")));
+      const r = await updateAchievement(c.get("deps").db, id, c.req.valid("json"), sourceOf(c.get("auth")), c.get("deps").today());
       return c.json(r, 200);
     },
   );
@@ -297,7 +297,7 @@ export function registerAchievementsRoutes(app: OpenAPIHono<AppEnv>) {
       request: { params: IdParam, body: { required: true, content: { "application/json": { schema: ImportBody } } } },
       responses: { 200: json(mutation(ImportResult)), ...errorResponses },
     }),
-    async (c) => c.json(await importAchievementList(c.get("deps").db, c.req.valid("param").id, c.req.valid("json").rows, sourceOf(c.get("auth"))), 200),
+    async (c) => c.json(await importAchievementList(c.get("deps").db, c.req.valid("param").id, c.req.valid("json").rows, sourceOf(c.get("auth")), c.get("deps").today()), 200),
   );
 
   app.openapi(

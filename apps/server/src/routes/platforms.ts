@@ -5,6 +5,7 @@ import { platformIconKey } from "@gt/core";
 import { eq, isNull, sql } from "drizzle-orm";
 import { record } from "../activity.ts";
 import { games, platforms } from "../db/schema.ts";
+import type { Db } from "../db/client.ts";
 import { sourceOf, type AppEnv } from "../http/context.ts";
 import { apiError } from "../http/errors.ts";
 import { errorResponses, json } from "../http/schemas.ts";
@@ -24,7 +25,23 @@ const PlatformItem = z
   })
   .openapi("PlatformItem");
 
-const iconDir = (dataDir: string) => path.join(dataDir, "platforms");
+export const platformIconDir = (dataDir: string) => path.join(dataDir, "platforms");
+
+/** Stores a checked PNG as a platform's icon: its row, then `<row id>.png`. The caller then puts `file` in iconPath. */
+export async function writePlatformIcon(db: Db, dataDir: string, name: string, key: string, bytes: Uint8Array): Promise<{ id: number; file: string }> {
+  const [row] = await db
+    .insert(platforms)
+    .values({ name, nameKey: key })
+    .onConflictDoUpdate({ target: platforms.nameKey, set: { name, updatedAt: new Date() } })
+    .returning();
+  const dir = platformIconDir(dataDir);
+  await mkdir(dir, { recursive: true });
+  const file = `${row!.id}.png`;
+  const tmp = path.join(dir, `${file}.${process.pid}.tmp`);
+  await writeFile(tmp, bytes);
+  await rename(tmp, path.join(dir, file));
+  return { id: row!.id, file };
+}
 
 /** Checks the bytes are a PNG of the size the app stores. Throws a message safe to show. */
 export function checkPlatformPng(bytes: Uint8Array): void {
@@ -108,25 +125,15 @@ export function registerPlatformRoutes(app: OpenAPIHono<AppEnv>) {
       checkPlatformPng(bytes);
 
       const key = platformIconKey(name);
-      const [row] = await db
-        .insert(platforms)
-        .values({ name, nameKey: key })
-        .onConflictDoUpdate({ target: platforms.nameKey, set: { name, updatedAt: new Date() } })
-        .returning();
-      const dir = iconDir(env.DATA_DIR);
-      await mkdir(dir, { recursive: true });
-      const file = `${row!.id}.png`;
-      const tmp = path.join(dir, `${file}.${process.pid}.tmp`);
-      await writeFile(tmp, bytes);
-      await rename(tmp, path.join(dir, file));
+      const { id, file } = await writePlatformIcon(db, env.DATA_DIR, name, key, bytes);
       const stamp = new Date();
       await db.transaction(async (tx) => {
-        await tx.update(platforms).set({ iconPath: file, updatedAt: stamp }).where(eq(platforms.id, row!.id));
+        await tx.update(platforms).set({ iconPath: file, updatedAt: stamp }).where(eq(platforms.id, id));
         await record(tx, { action: "platform.icon", summary: `Set the icon for ${name}`, undo: null, source: sourceOf(c.get("auth")) });
       });
       const used = await db.select({ name: games.platform, n: sql<number>`count(*)::int` }).from(games).where(isNull(games.deletedAt)).groupBy(games.platform);
       const count = used.reduce((t, r) => (r.name && platformIconKey(r.name) === key ? t + r.n : t), 0);
-      return c.json({ key, name, games: count, iconUrl: urlOf(env.BASE_PATH, row!.id, stamp) }, 200);
+      return c.json({ key, name, games: count, iconUrl: urlOf(env.BASE_PATH, id, stamp) }, 200);
     },
   );
 
@@ -145,7 +152,7 @@ export function registerPlatformRoutes(app: OpenAPIHono<AppEnv>) {
       const key = platformIconKey(name);
       const [row] = await db.select().from(platforms).where(eq(platforms.nameKey, key));
       if (!row) return c.json({ ok: true as const, removed: false }, 200);
-      await rm(path.join(iconDir(env.DATA_DIR), `${row.id}.png`), { force: true });
+      await rm(path.join(platformIconDir(env.DATA_DIR), `${row.id}.png`), { force: true });
       await db.transaction(async (tx) => {
         await tx.delete(platforms).where(eq(platforms.id, row.id));
         await record(tx, { action: "platform.icon", summary: `Removed the icon for ${row.name}`, undo: null, source: sourceOf(c.get("auth")) });
@@ -160,7 +167,7 @@ export function registerPlatformRoutes(app: OpenAPIHono<AppEnv>) {
     const [row] = Number.isInteger(id) ? await db.select().from(platforms).where(eq(platforms.id, id)) : [];
     if (!row?.iconPath) return c.json(apiError("not_found", "No icon for that platform."), 404);
     try {
-      const bytes = await readFile(path.join(iconDir(env.DATA_DIR), path.basename(row.iconPath)));
+      const bytes = await readFile(path.join(platformIconDir(env.DATA_DIR), path.basename(row.iconPath)));
       return new Response(new Uint8Array(bytes), {
         headers: { "content-type": "image/png", "cache-control": "private, max-age=31536000, immutable", "x-content-type-options": "nosniff" },
       });
