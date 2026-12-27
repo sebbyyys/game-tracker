@@ -281,7 +281,7 @@ export function DashboardPage() {
       case "achievements": return <AchievementsPanel today={today} />;
       case "deal": return <DealPanel />;
       case "sessions": return lamp ? lampPiece("sessions", { today }) : <SessionsPanel today={stats.data?.today} />;
-      case "comingsoon": return <ComingSoon today={today} />;
+      case "comingsoon": return <ComingSoon line={style === "classic"} today={today} />;
       case "stats": return (
         <StatsPanel
           bodies={{

@@ -102,6 +102,8 @@ test("months, countdowns and labels match the Coming soon card it links from", a
   await page.goto("./");
   const card = page.getByRole("region", { name: "Coming soon" });
   await expect(card).toBeVisible();
+  // Classic keeps the card to one line for the soonest game; the rest are one press away.
+  await card.getByRole("button", { name: /^Show all/ }).click();
   const seen: Record<string, { date: string; countdown: string }> = {};
   for (const key of ["soon", "later"] as const) {
     const when = card.locator(".cs-row", { hasText: titles[key] }).locator(".cs-when");
