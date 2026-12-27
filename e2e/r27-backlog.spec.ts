@@ -75,10 +75,12 @@ test("saved views: starter views, save, apply, delete", async ({ page }, testInf
     await expect(chips.getByRole("button", { name: "e2e wishlist view", exact: true })).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath("chips.png") });
 
-    await chips.getByRole("button", { name: "Remove saved view e2e wishlist view" }).click();
-    await expect(chips.getByRole("button", { name: "e2e wishlist view", exact: true })).toHaveCount(0);
-    await chips.getByRole("button", { name: "Remove saved view Switch only" }).click();
-    await expect(chips.getByRole("button", { name: "Switch only", exact: true })).toHaveCount(0);
+    for (const name of ["e2e wishlist view", "Switch only"]) {
+      await page.getByRole("button", { name: /^Views/ }).click();
+      await page.getByRole("menuitem", { name: "Rename or delete views…" }).click();
+      await page.getByRole("button", { name: `Delete view ${name}` }).click();
+      await expect(chips.getByRole("button", { name, exact: true })).toHaveCount(0);
+    }
     await expect.poll(async () => (await (await page.request.get("api/settings")).json()).backlog.views?.length).toBe(2);
   } finally {
     await page.request.put("api/settings", { headers: WRITE, data: { backlog: { views: null } } });

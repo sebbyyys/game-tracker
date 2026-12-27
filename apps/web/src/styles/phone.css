@@ -5,10 +5,8 @@
   html :is(input, select, textarea):not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"]) { font-size: 16px !important; }
 
   /* At least 44px to tap: fields, segmented controls, filter chips and toggles. */
-  html :is(input:not([type="checkbox"], [type="radio"], [type="hidden"]), select, .sel-btn, .check, .seg-ctl button, .wl-seg button, .row3 button, .wl-chip, .np-links .chip, .ach-sync-chip) { min-height: 44px; }
-  html .sv-chip { min-height: 46px; } /* 44px inside its border */
-  html :is(.seg-ctl button, .wl-seg button, .wl-chip, .sv-x) { min-width: 44px; }
-  html .sv-x { justify-content: center; }
+  html :is(input:not([type="checkbox"], [type="radio"], [type="hidden"]), select, .sel-btn, .check, .seg-ctl button, .wl-seg button, .row3 button, .wl-chip, .sv-chip, .np-links .chip, .ach-sync-chip) { min-height: 44px; }
+  html :is(.seg-ctl button, .wl-seg button, .wl-chip, .sv-chip) { min-width: 44px; }
   html .check { min-width: 44px; }
   html summary { min-height: 44px; align-content: center; }
 
