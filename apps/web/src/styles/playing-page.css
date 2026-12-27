@@ -90,11 +90,11 @@
 .pc-face .gart { width: 100%; }
 .pc-title { font: 620 17px/21px var(--display); font-stretch: 82%; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; min-height: 42px; word-spacing: var(--display-ws); }
 .pc-face .pbar { flex: none; margin: var(--s-1) 0; }
-.pc-line { color: var(--np-muted); font-size: var(--fs-sm); line-height: 22px; display: flex; align-items: baseline; gap: var(--s-1); }
+.pc-line { color: var(--np-muted); font-size: var(--fs-sm); line-height: 22px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s-1); }
 .pc-sub { color: var(--np-muted); font-size: var(--fs-sm); line-height: 18px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; margin-top: calc(var(--s-1) * -1); }
 .pc-facts { display: grid; gap: 2px; color: var(--np-muted); font-size: var(--fs-xs); line-height: 16px; }
 .pc-facts span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.pc-line b { font: 620 20px/22px var(--display); font-stretch: 80%; color: var(--text); font-variant-numeric: proportional-nums; word-spacing: var(--display-ws); }
+.pc-line b { white-space: nowrap; font: 620 20px/22px var(--display); font-stretch: 80%; color: var(--text); font-variant-numeric: proportional-nums; word-spacing: var(--display-ws); }
 .pc-line b small { font-size: .62em; font-weight: 560; color: var(--np-muted); margin: 0 1px; }
 .pc-back { padding: var(--pad-panel); }
 .pc-bhead { display: flex; align-items: center; gap: var(--s-4); margin-bottom: var(--s-5); min-width: 0; }
