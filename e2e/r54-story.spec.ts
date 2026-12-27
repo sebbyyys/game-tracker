@@ -129,7 +129,7 @@ test("continue for 100%, then finish: the game is counted once, and Undo brings 
   const dlg = page.getByRole("dialog", { name: "Mark complete" });
   await expect(dlg.getByRole("button", { name: "8", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(dlg.getByLabel("Mastered (100%)")).toBeChecked();
-  await expect(dlg.getByLabel("Notes")).toHaveValue("Liked it");
+  await expect(dlg.getByLabel("Review")).toHaveValue("Liked it");
   await expect(dlg.getByLabel("Story hours")).toHaveValue("20h 00m");
   await dlg.getByLabel("Hours played").fill("30h");
   await dlg.getByRole("button", { name: "Mark complete" }).click();
