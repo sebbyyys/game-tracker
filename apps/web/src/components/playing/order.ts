@@ -99,6 +99,19 @@ export function defaultPick<T extends { row: { lastPlayedOn: string | null; game
 }
 
 /**
+ * The game at the top of the List layout: the one brought up there, else the pinned one, else the most recently played
+ * that isn't on hold, else whatever is first. Undefined only when the list is empty.
+ */
+export function pickTop<T extends { row: { gameId: number; lastPlayedOn: string | null; onHold: boolean } }>(items: readonly T[], brought: number | null, pinned: number | null): T | undefined {
+  return (
+    items.find((i) => i.row.gameId === brought) ??
+    items.find((i) => i.row.gameId === pinned) ??
+    continuePick(items.filter((i) => !i.row.onHold)) ??
+    items[0]
+  );
+}
+
+/**
  * The item with "last played" taken from the most recent of its logged sessions and Steam's last-played date
  * (when the game is Steam-linked), so a game played on Steam never reads as "never played".
  */

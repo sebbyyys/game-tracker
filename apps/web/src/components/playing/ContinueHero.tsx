@@ -9,15 +9,14 @@ import { joinMeta, PlatformLabel } from "../platforms/PlatformIcon.tsx";
 import { GameArt, IconButton } from "../ui.tsx";
 import { FactList, HeroStats, useFacts } from "./facts.tsx";
 import { GameActions } from "./GameActions.tsx";
-import { defaultPick } from "./order.ts";
+import { pickTop } from "./order.ts";
 import { Note } from "./PlayLayouts.tsx";
 import type { PlayingItem } from "./parts.tsx";
 import { useArtTint } from "./useArtTint.ts";
 
 /**
- * Which game the top of the List layout shows: the one you brought up, else the pinned one, else the most recently
- * played. A game whose editor is open in the list below is never picked on its own, so it can't leave the list from
- * under you while you edit it.
+ * Which game the top of the List layout shows (pickTop), and moving it. While an editor is open the top card stays put,
+ * so editing a game in the list below can't pull it out from under you by making it the most recent one.
  */
 export function useHero(items: PlayingItem[], openId: number | null) {
   const pinned = usePinned();
@@ -29,15 +28,18 @@ export function useHero(items: PlayingItem[], openId: number | null) {
     if (pinned != null && pinned !== was.current) setSel(null); // a new pin takes the top
     was.current = pinned;
   }, [pinned]);
-  const pick = (list: PlayingItem[]) => list.find((i) => i.row.gameId === pinned) ?? defaultPick(list.filter((i) => !i.row.onHold), null) ?? list[0];
-  const hero = items.find((i) => i.row.gameId === sel) ?? pick(items.filter((i) => i.row.playthroughId !== openId)) ?? pick(items);
+  const hero = pickTop(items, sel, pinned);
+  const heroId = hero?.row.gameId ?? null;
+  useEffect(() => {
+    if (openId != null && heroId != null) setSel(heroId);
+  }, [openId, heroId]);
   return {
     hero,
     focusReq,
     set: setSel,
     /** Keep the game on top where it is, while something further down is being used. */
     keep: () => {
-      if (hero && sel !== hero.row.gameId) setSel(hero.row.gameId);
+      if (heroId != null) setSel(heroId);
     },
     /** Bring a game to the top and move focus to it. */
     show: (gameId: number) => {

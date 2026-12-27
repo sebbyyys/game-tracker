@@ -115,7 +115,7 @@ export function PlayingPage() {
   };
   // Moving a game to the top closes its editor in the list below.
   const toTop = (gameId: number, move: (id: number) => void) => {
-    if (all.some((i) => i.row.gameId === gameId && i.row.playthroughId === openId)) setOpen(null);
+    if (soloOpen || all.some((i) => i.row.gameId === gameId && i.row.playthroughId === openId)) setOpen(null);
     move(gameId);
   };
   const props = {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { quietNote } from "./parts.tsx";
-import { continuePick, defaultPick, sortOptions, sortPlaying, usableSort, withSteamPlayed } from "./order.ts";
+import { continuePick, defaultPick, pickTop, sortOptions, sortPlaying, usableSort, withSteamPlayed } from "./order.ts";
 
 describe("continuePick", () => {
   it("takes the most recently played, else the first", () => {
@@ -22,6 +22,25 @@ describe("defaultPick", () => {
     expect(defaultPick([a, b, c], null)).toBe(b);
     expect(defaultPick([a, b, c], 99)).toBe(b);
     expect(defaultPick([], 1)).toBeUndefined();
+  });
+});
+
+describe("pickTop", () => {
+  const mk = (gameId: number, lastPlayedOn: string | null, onHold = false) => ({ row: { gameId, lastPlayedOn, onHold } });
+  const a = mk(1, "2026-12-01"), b = mk(2, "2026-12-10"), held = mk(3, "2026-12-20", true);
+  it("takes the one brought up, then the pinned one, then the most recently played that isn't on hold", () => {
+    expect(pickTop([a, b, held], 1, 2)).toBe(a);
+    expect(pickTop([a, b, held], null, 1)).toBe(a);
+    expect(pickTop([a, b, held], null, null)).toBe(b);
+  });
+  it("shows a pinned or chosen game even when it is on hold", () => {
+    expect(pickTop([a, b, held], null, 3)).toBe(held);
+    expect(pickTop([a, b, held], 3, 1)).toBe(held);
+  });
+  it("falls back when the chosen or pinned game has left the list", () => {
+    expect(pickTop([a, b], 9, 3)).toBe(b);
+    expect(pickTop([held], null, null)).toBe(held);
+    expect(pickTop([], 1, 2)).toBeUndefined();
   });
 });
 
