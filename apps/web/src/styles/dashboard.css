@@ -6,7 +6,7 @@
 /* "This week" before anything is logged: a sentence in place of a large zero. */
 .dh-none { margin: 0; font-size: var(--fs-h2); font-weight: 600; line-height: 1.3; }
 
-/* Narrow phones: the quieter buttons (header, and Open game on the hero) show as icons so each row fits. Their text stays for screen readers. */
+/* Narrow phones: the hero's "Open game" shows as an icon so the row fits. Its text stays for screen readers. */
 .home .dash-phone-i { display: none; }
 @media (max-width: 520px) {
   .home .dash-quiet { width: var(--hit); padding: 0; }
@@ -209,6 +209,7 @@ a.kp-tile:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px;
 .ac-next td:first-child { color: var(--text); max-width: 0; width: 55%; }
 .ac-next .r { text-align: right; white-space: nowrap; }
 .ac-next .rowlink { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ac-next .ac-why { display: block; color: var(--text3); font-size: var(--fs-xs); overflow-wrap: anywhere; }
 .ac-dot { display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: var(--text3); vertical-align: 1px; }
 .ac-dot.q { background: var(--h-done); }
 

@@ -31,6 +31,9 @@ test("card size and order are kept after a reload, and reset restores them", asy
   await open(page);
   const before = await titles(page);
   await page.getByRole("button", { name: "Edit dashboard" }).click();
+  // Quick facts starts hidden.
+  await page.getByRole("button", { name: "Add chart" }).click();
+  await page.getByRole("menuitem", { name: "Quick facts" }).click();
   await page.getByRole("button", { name: "Make Quick facts wide" }).click();
   await expect(page.getByRole("button", { name: "Make Quick facts wide" })).toHaveAttribute("aria-pressed", "true");
   const box = await page.locator("#dp-facts").boundingBox();
@@ -61,6 +64,10 @@ test("card size and order are kept after a reload, and reset restores them", asy
 test("dragging a panel by its handle moves it", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page);
+  // Quick facts starts hidden: show it in the same grid as Up next, close enough to drag between them.
+  await page.evaluate((k) => localStorage.setItem(k, JSON.stringify({ v: 2, order: ["hero", "upnext", "recent", "facts", "stats"], vis: { facts: true }, size: {} })), KEY);
+  await page.reload();
+  await expect(page.locator(".lower-sk")).toHaveCount(0);
   await page.getByRole("button", { name: "Edit dashboard" }).click();
   const grip = page.locator("#dp-facts .dp-grip");
   await grip.scrollIntoViewIfNeeded();

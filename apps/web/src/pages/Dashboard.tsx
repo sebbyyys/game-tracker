@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { AlertCircle, ChevronDown, ChevronUp, EyeOff, GripVertical, Plus, RotateCcw, SlidersHorizontal, Sparkles } from "lucide-react";
+import { AlertCircle, ChevronDown, ChevronUp, EyeOff, GripVertical, Play, Plus, RotateCcw, SlidersHorizontal } from "lucide-react";
 import { Fragment, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { formatDuration, formatNumber, formatPercent, pluralize, yearOf } from "@gt/core";
 import type { Dashboard } from "../lib/types.ts";
@@ -8,6 +8,7 @@ import { PickButton, PickRoute } from "../components/pick/PickRoute.tsx";
 import { Count, useFirstVisit } from "../components/playing/motion.tsx";
 import { DashHero } from "../components/dashboard/DashHero.tsx";
 import { GameSwitch } from "../components/dashboard/GameSwitch.tsx";
+import { HeadMore } from "../components/dashboard/HeadMore.tsx";
 import { SyncAllButton } from "../components/steam/SyncSteam.tsx";
 import { LeftOff } from "../components/dashboard/LeftOff.tsx";
 import { GetStarted } from "../components/setup/GetStarted.tsx";
@@ -18,22 +19,26 @@ import { ComingSoon } from "../components/dashboard/ComingSoon.tsx";
 import { AchievementsPanel, ContinuePanel, DealPanel, KpiPanel, RhythmPanel } from "../components/dashboard/Hub.tsx";
 import { CHART_PANELS } from "../components/dashboard/ChartPanels.tsx";
 import { WeekLine } from "../components/dashboard/WeekLine.tsx";
+import { StatsPanel } from "../components/dashboard/StatsPanel.tsx";
 import { SIZES, SIZE_LABEL, isVisible, moveTarget, sizeOf, useDashboardLayout, type PanelSize } from "../components/dashboard/layout.ts";
 import { PANEL_BY_ID } from "../components/dashboard/panels.ts";
 import { Menu, MenuOpt } from "../components/Menu.tsx";
 import { SessionsPanel } from "../components/sessions/SessionsPanel.tsx";
-import { BigDuration, DotLabel, ErrorState, Icon, PageHead, Panel, Skel, Skeleton, Stars, Warn } from "../components/ui.tsx";
+import { BigDuration, DotLabel, ErrorState, GameArt, Icon, PageHead, Panel, Skel, Skeleton, Stars, Warn } from "../components/ui.tsx";
+import { StartPlayingDialog } from "../components/actions/StartPlayingDialog.tsx";
+import type { DialogGame } from "../components/actions/shared.tsx";
 import { idlePanels, noPaceYet } from "../lib/firstDay.ts";
-import { useCounts, useInsights, usePlaying, useSettings, useStats, useSetup } from "../lib/queries.ts";
+import { useCounts, useGameIndex, useInsights, usePlaying, useSettings, useStats, useSetup } from "../lib/queries.ts";
 import { usePhone } from "../lib/use-media.ts";
 import { dashboardClear, sentence } from "../lib/forecast.ts";
-import { ExtraGoalRows, GoalEditor } from "../components/dashboard/ExtraGoals.tsx";
+import { ExtraGoalRows, GoalEditor, goalSegments } from "../components/dashboard/ExtraGoals.tsx";
 import { useStyle } from "../lib/theme.ts";
 import { lookOf } from "../lib/looks.ts";
 import { useGameDrawer } from "../router.tsx";
 import { useShowProgress } from "../components/playing/parts.tsx";
 import "../styles/dashboard.css";
 import "../styles/dashboard-edit.css";
+import "../styles/dash-lists.css";
 
 /** Loaded only for the Midnight look. */
 const MidnightHero = lazy(() => import("../components/looks/midnight/MidnightHero.tsx"));
@@ -132,7 +137,7 @@ export function DashboardPage() {
   const stats = useStats();
   const today = stats.data?.today ?? localToday();
   const style = useStyle();
-  const { layout, show, hide, move, moveTo, resize, reset } = useDashboardLayout(style);
+  const { layout, custom, show, hide, move, moveTo, resize, reset } = useDashboardLayout(style);
   const [drag, setDrag] = useState<{ id: string; target: string | null; after: boolean } | null>(null);
   const [editing, setEditing] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -258,24 +263,38 @@ export function DashboardPage() {
   const lamp = style === "lamplight";
   const phone = usePhone();
   const merged = lamp && !editing && shown.includes("hero") && shown[shown.indexOf("hero") + 1] === "leftoff";
+  // The year goal sits in the week card beside the hero, unless the goal panel is on the page to show it.
+  const goalInWeek = !shown.includes("goal");
+  const chart = (id: string): ReactNode => {
+    const C = CHART_PANELS[id];
+    return C ? <C /> : null;
+  };
   const renderBlock = (id: string): ReactNode => {
     switch (id) {
-      case "hero": return lamp ? lampPiece("hero", { today, merged, staged: !editing && !firstSteps && shown[0] === "hero" }) : style === "midnight" ? <Suspense fallback={<Skel h={430} r={26} />}><MidnightHero today={today} /></Suspense> : <DashHero today={today} />;
+      case "hero": return lamp ? lampPiece("hero", { today, merged, staged: !editing && !firstSteps && shown[0] === "hero" }) : style === "midnight" ? <Suspense fallback={<Skel h={430} r={26} />}><MidnightHero today={today} goal={goalInWeek} /></Suspense> : <DashHero today={today} goal={goalInWeek} />;
       case "leftoff": return merged ? null : <LeftOff today={today} act={!(lamp && shown.includes("hero"))} />;
       case "picks": case "latest": return lampPiece(id, { today });
       case "suggestions": return <Suggestions today={today} />;
-      case "nowplaying": return <NowPlayingBand />;
+      case "nowplaying": return <NowPlayingBand others={shown.includes("hero")} editing={editing} />;
       case "continue": return <ContinuePanel today={today} />;
       case "rhythm": return <RhythmPanel today={today} />;
       case "kpis": return <KpiPanel />;
       case "achievements": return <AchievementsPanel today={today} />;
       case "deal": return <DealPanel />;
       case "sessions": return lamp ? lampPiece("sessions", { today }) : <SessionsPanel today={stats.data?.today} />;
-      case "comingsoon": return <ComingSoon today={today} />;
-      default: {
-        const C = CHART_PANELS[id];
-        return C ? <C /> : null;
-      }
+      case "comingsoon": return <ComingSoon line={style === "classic"} today={today} />;
+      case "stats": return (
+        <StatsPanel
+          bodies={{
+            time: () => <SessionsPanel today={stats.data?.today} keep />,
+            finished: () => (stats.isError ? <ErrorState error={stats.error} retry={() => void stats.refetch()} /> : <FinishedTab stats={stat} />),
+            backlog: () => (stats.isError ? <ErrorState error={stats.error} retry={() => void stats.refetch()} /> : <BacklogTab stats={stat} />),
+            genres: () => <div className="stx-grid">{chart("genres")}{chart("releaseage")}</div>,
+            timeline: () => chart("timeline"),
+          }}
+        />
+      );
+      default: return chart(id);
     }
   };
 
@@ -293,30 +312,35 @@ export function DashboardPage() {
         <MidRun key={key} ids={seg.ids} stats={stat} year={yearOf(today)} ctx={ctx} zones={lamp && stat ? lampPiece("zones", { today, stats: stat }) : undefined} />
       );
     if (lamp && key === "recent") return <Frame key={key} id={key} ctx={ctx}>{lampPiece("recent", { today })}</Frame>;
-    return <CardRun key={key} ids={seg.ids} stats={stat} ctx={ctx} renderExtra={renderBlock} />;
+    return <CardRun key={key} ids={seg.ids} stats={stat} ctx={ctx} fill={!custom} renderExtra={renderBlock} />;
   };
 
   /** Handheld: a panel with its edit strip, drawn that look's way when it has its own drawing, else the usual one. */
   const panel = (id: string, own?: ReactNode): ReactNode => {
     const kind = PANEL_BY_ID.get(id)?.kind;
     if (own === undefined && kind === "mid") return <MidRun ids={[id]} stats={stat} year={yearOf(today)} ctx={ctx} />;
-    if (own === undefined && kind === "card") return <CardRun ids={[id]} stats={stat} ctx={ctx} renderExtra={renderBlock} />;
+    if (own === undefined && kind === "card") return <CardRun ids={[id]} stats={stat} ctx={ctx} fill={!custom} renderExtra={renderBlock} />;
     return <Frame id={id} ctx={ctx}>{own ?? renderBlock(id)}</Frame>;
   };
 
   return (
     <div className={`home${drag ? " is-dragging" : ""}${lamp ? " ll" : ""}`}>
-      <PageHead title="Dashboard" sub={dayLong(today)} aside={<SyncAllButton />} below={<WeekLine today={today} />}>
-        {editing ? null : (
-          <button type="button" className="btn ghost dash-quiet" onClick={() => setEditing(true)}>
-            <Icon icon={SlidersHorizontal} />
-            <span>Edit dashboard</span>
-          </button>
+      <PageHead title="Dashboard" sub={dayLong(today)} aside={phone ? undefined : <SyncAllButton />} below={<WeekLine today={today} />}>
+        {phone ? (
+          <HeadMore year={yearOf(today)} onEdit={editing ? undefined : () => setEditing(true)} />
+        ) : (
+          <>
+            {editing ? null : (
+              <button type="button" className="btn ghost" onClick={() => setEditing(true)}>
+                <Icon icon={SlidersHorizontal} />
+                <span>Edit dashboard</span>
+              </button>
+            )}
+            <Link to="/wrapped" className="btn ghost">
+              <span>{yearOf(today)} in games</span>
+            </Link>
+          </>
         )}
-        <Link to="/wrapped" className="btn ghost dash-quiet">
-          <Icon icon={Sparkles} className="dash-phone-i" />
-          <span>{yearOf(today)} in games</span>
-        </Link>
         <PickButton primary />
       </PageHead>
       <PickRoute />
@@ -414,9 +438,6 @@ function LowerSkeleton() {
 
 function GoalPanel({ stats, year, zones }: { stats: Dashboard | undefined; year: number; /** Lamplight's goal bars, drawn instead of the yearly bar and the other goals' rows. */ zones?: ReactNode }) {
   const first = useFirstVisit("goal");
-  const setup = useSetup().data?.setup;
-  const [view, setView] = useState<"chart" | "table">("chart");
-  const [toggled, setToggled] = useState(false);
   const settings = useSettings().data;
   if (!stats)
     return (
@@ -426,24 +447,59 @@ function GoalPanel({ stats, year, zones }: { stats: Dashboard | undefined; year:
         </div>
       </Panel>
     );
-  const { goal, completionsByMonth: cbm, tiles, today, statsYear } = stats;
-  const currentYear = yearOf(today);
-  const curMonth = statsYear === currentYear ? Number(today.slice(5, 7)) - 1 : -1;
+  const { goal, statsYear } = stats;
   const expected = goal.expectedByToday;
-  const behind = goal.behind;
-  const animate = first && !toggled;
-  let cum = 0;
-  const segments = cbm.months.map((m, i) => {
-    cum += m.games;
-    const name = MONTH_LONG[i] ?? "";
-    return {
-      label: MONTH_SHORT[i] ?? "",
-      value: m.games,
-      current: i === curMonth,
-      ariaLabel: `${name}: ${m.games} finished, ${cum} by month end`,
-      tip: <><b>{name}: {m.games} finished</b><br />{cum} by month end</>,
-    };
-  });
+  const animate = first;
+  return (
+    <Panel
+      className="goal goal-panel"
+      hue="goal"
+      title={zones ? "Goals" : `${statsYear} goal`}
+      aside={zones ? undefined : goal.goal > goal.done ? `${goal.goal - goal.done} to go` : "Goal reached"}
+      actions={<GoalEditor stats={stats} settings={settings} />}
+    >
+      {zones ?? (
+      <>
+      <div className="goal-fig">
+        <span className="big"><Count id="goal-done" to={goal.done} /></span>
+        <span className="of">of {goal.goal} finished</span>
+        <span className="pc">{formatPercent(goal.pct)}</span>
+      </div>
+      <GoalBar
+        segments={goalSegments(stats)}
+        goal={goal.goal}
+        expected={expected}
+        animate={animate}
+        expectedTip={<><b>Expected by today</b><br />{expected} finished keeps pace for {goal.goal}</>}
+        ariaLabel={`${goal.done} of ${pluralize(goal.goal, "game")} finished in ${statsYear}, by month.${expected !== null ? ` ${expected} expected by today.` : ""}`}
+      />
+      </>
+      )}
+      <PaceLine stats={stats} />
+      {zones ? null : <ExtraGoalRows rows={stats.extraGoals ?? []} />}
+      <CompletionsByMonth stats={stats} animate={animate} />
+    </Panel>
+  );
+}
+
+/** "On pace for N" and, when behind, by how much. */
+function PaceLine({ stats }: { stats: Dashboard }) {
+  const setup = useSetup().data?.setup;
+  const { goal, tiles } = stats;
+  return (
+    <div className="pace">
+      <span>On pace for <b>{Math.round(tiles.onPaceFor.value)}</b>, about {tiles.onPaceFor.gamesPerMonth.toFixed(1)} a month</span>
+      {goal.behind > 0 && !noPaceYet(tiles, setup) ? <Warn>{goal.behind} behind the pace for {goal.goal}</Warn> : null}
+    </div>
+  );
+}
+
+/** Games finished in each month of the stats year, as a chart or a table: in the goal panel and on the Stats card. */
+function CompletionsByMonth({ stats, animate }: { stats: Dashboard; animate: boolean }) {
+  const [view, setView] = useState<"chart" | "table">("chart");
+  const [toggled, setToggled] = useState(false);
+  const { completionsByMonth: cbm, today, statsYear } = stats;
+  const curMonth = statsYear === yearOf(today) ? Number(today.slice(5, 7)) - 1 : -1;
   const maxGames = Math.max(...cbm.months.map((m) => m.games), 0);
   const maxMonth = cbm.months.find((m) => m.games === maxGames);
   const bars = cbm.months.map((m, i) => {
@@ -463,37 +519,9 @@ function GoalPanel({ stats, year, zones }: { stats: Dashboard | undefined; year:
     };
   });
   return (
-    <Panel
-      className="goal goal-panel"
-      hue="goal"
-      title={zones ? "Goals" : `${statsYear} goal`}
-      aside={zones ? undefined : goal.goal > goal.done ? `${goal.goal - goal.done} to go` : "Goal reached"}
-      actions={<GoalEditor stats={stats} settings={settings} />}
-    >
-      {zones ?? (
-      <>
-      <div className="goal-fig">
-        <span className="big"><Count id="goal-done" to={goal.done} /></span>
-        <span className="of">of {goal.goal} finished</span>
-        <span className="pc">{formatPercent(goal.pct)}</span>
-      </div>
-      <GoalBar
-        segments={segments}
-        goal={goal.goal}
-        expected={expected}
-        animate={animate}
-        expectedTip={<><b>Expected by today</b><br />{expected} finished keeps pace for {goal.goal}</>}
-        ariaLabel={`${goal.done} of ${pluralize(goal.goal, "game")} finished in ${statsYear}, by month.${expected !== null ? ` ${expected} expected by today.` : ""}`}
-      />
-      </>
-      )}
-      <div className="pace">
-        <span>On pace for <b>{Math.round(tiles.onPaceFor.value)}</b>, about {tiles.onPaceFor.gamesPerMonth.toFixed(1)} a month</span>
-        {behind > 0 && !noPaceYet(tiles, setup) ? <Warn>{behind} behind the pace for {goal.goal}</Warn> : null}
-      </div>
-      {zones ? null : <ExtraGoalRows rows={stats.extraGoals ?? []} />}
+    <>
       <div className="gsub">
-        <h3 id="h-mo">Completions by month</h3>
+        <h3>Completions by month</h3>
         <div className="seg-ctl" role="group" aria-label="Show completions by month as">
           <button type="button" aria-pressed={view === "chart"} onClick={() => { setToggled(true); setView("chart"); }}>Chart</button>
           <button type="button" aria-pressed={view === "table"} onClick={() => { setToggled(true); setView("table"); }}>Table</button>
@@ -502,12 +530,12 @@ function GoalPanel({ stats, year, zones }: { stats: Dashboard | undefined; year:
       {view === "chart" ? (
         <MonthBars
           bars={bars}
-          animate={animate}
+          animate={animate && !toggled}
           className="goal-chart"
           ariaLabel={`Games finished per month in ${cbm.year}.${maxMonth ? ` Highest: ${MONTH_LONG[maxMonth.month - 1]}, ${maxGames}.` : ""}`}
         />
       ) : (
-        <div id="months-t">
+        <div className="months-t">
           <table className="ct">
             <colgroup><col /><col style={{ width: 60 }} /><col style={{ width: 86 }} /><col style={{ width: 76 }} /></colgroup>
             <thead><tr><th>Month</th><th className="n">Games</th><th className="n">Hours</th><th className="n">Avg score</th></tr></thead>
@@ -520,18 +548,43 @@ function GoalPanel({ stats, year, zones }: { stats: Dashboard | undefined; year:
                   <td className="n">{m.avgScore != null ? tn(m.avgScore.toFixed(1)) : <span className="dash">—</span>}</td>
                 </tr>
               ))}
-              <tr className="total">
-                <td>Total</td>
-                <td className="n">{cbm.total.games}</td>
-                <td className="n">{dur(cbm.total.minutes)}</td>
-                <td className="n">{cbm.total.avgScore != null ? cbm.total.avgScore.toFixed(1) : "—"}</td>
-              </tr>
             </tbody>
           </table>
-          <p className="foot-note">Hours and scores only for games where they were logged.</p>
         </div>
       )}
-    </Panel>
+    </>
+  );
+}
+
+/* ── The Stats card's tabs that are made of more than one panel ── */
+
+function FinishedTab({ stats }: { stats: Dashboard | undefined }) {
+  const first = useFirstVisit("stats-months");
+  if (!stats) return <Skeleton heights={[14, 190, 120]} gap={12} />;
+  return (
+    <div className="stx-grid">
+      <section className="stx-wide" aria-label="Finished by month">
+        <PaceLine stats={stats} />
+        <CompletionsByMonth stats={stats} animate={first} />
+      </section>
+      <FinishedPanel stats={stats} />
+      <Scores stats={stats} />
+      <Platforms stats={stats} />
+    </div>
+  );
+}
+
+function BacklogTab({ stats }: { stats: Dashboard | undefined }) {
+  if (!stats) return <Skeleton heights={[14, 190, 120]} gap={12} />;
+  const Age = CHART_PANELS.backlogage!;
+  const OverTime = CHART_PANELS.backlogtime!;
+  return (
+    <div className="stx-grid">
+      <BacklogPanel stats={stats} />
+      <Breakdown stats={stats} />
+      <Age />
+      <OverTime />
+    </div>
   );
 }
 
@@ -641,7 +694,10 @@ const WITH_INSIGHTS: Record<1 | 2 | 3, PanelKey[]> = {
  * designed arrangement and any extra charts go under the shortest column; once you reorder them, cards simply deal out
  * across the columns in reading order.
  */
-function dealColumns(ids: string[], mode: 1 | 2 | 3): string[][] {
+function dealColumns(ids: string[], mode: 1 | 2 | 3, fill?: boolean): string[][] {
+  const dealt = () => Array.from({ length: mode }, (_, c) => ids.filter((_, i) => i % mode === c));
+  // The default layout reads row by row; the arrangement below is for dashboards with more of these cards.
+  if (fill) return dealt();
   const builtIn = ids.filter((id) => BUILT_IN.includes(id as PanelKey));
   const inOrder = builtIn.every((id, i) => i === 0 || BUILT_IN.indexOf(id as PanelKey) > BUILT_IN.indexOf(builtIn[i - 1] as PanelKey));
   const extrasLast = ids.slice(0, builtIn.length).every((id) => builtIn.includes(id));
@@ -654,7 +710,8 @@ function dealColumns(ids: string[], mode: 1 | 2 | 3): string[][] {
       const short = cols.reduce((a, c, i) => (c.length < cols[a]!.length ? i : a), 0);
       cols[short]!.push(id);
     }
-    return cols;
+    // With few cards showing, the arrangement can leave a column empty beside a stacked one; deal them out instead.
+    return cols.some((c) => c.length === 0) && cols.some((c) => c.length > 1) ? dealt() : cols;
   }
   const cols: string[][] = Array.from({ length: mode }, () => []);
   ids.forEach((id, i) => cols[i % mode]!.push(id));
@@ -670,9 +727,10 @@ function rowMajor(cols: string[][]): (string | null)[] {
 }
 
 /** A run of cards in a column grid that takes 3, 2 or 1 columns from its own width. */
-function CardRun({ ids, stats, ctx, renderExtra }: { ids: string[]; stats: Dashboard | undefined; ctx: EditCtx; renderExtra: (id: string) => ReactNode }) {
+function CardRun({ ids, stats, ctx, fill, renderExtra }: { ids: string[]; stats: Dashboard | undefined; ctx: EditCtx; /** On the default layout a short row of cards takes the whole width. */ fill?: boolean; renderExtra: (id: string) => ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [mode, setMode] = useState<1 | 2 | 3>(2);
+  const [fits, setMode] = useState<1 | 2 | 3>(2);
+  const mode = fill && ids.length < fits ? (Math.max(ids.length, 1) as 1 | 2 | 3) : fits;
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -714,7 +772,7 @@ function CardRun({ ids, stats, ctx, renderExtra }: { ids: string[]; stats: Dashb
     );
   return (
     <div ref={ref} className={`grid3 m${mode}`}>
-      {rowMajor(dealColumns(ids, mode)).map((k, i) =>
+      {rowMajor(dealColumns(ids, mode, fill)).map((k, i) =>
         k === null ? (
           <div key={`gap-${i}`} aria-hidden="true" />
         ) : (
@@ -735,54 +793,130 @@ function GameButton({ id, children, title }: { id: number; children: ReactNode; 
   );
 }
 
+type ListView = "list" | "table";
+/** How many rows the short list of each of the two panels shows. */
+const LIST_ROWS = 4;
+
+/** List or table, remembered per browser for each panel. */
+function useListView(key: string): [ListView, (v: ListView) => void] {
+  const [view, setView] = useState<ListView>(() => {
+    try {
+      return localStorage.getItem(key) === "table" ? "table" : "list";
+    } catch {
+      return "list";
+    }
+  });
+  const choose = (v: ListView) => {
+    setView(v);
+    try {
+      localStorage.setItem(key, v);
+    } catch {
+      /* private mode: the choice lasts as long as the page */
+    }
+  };
+  return [view, choose];
+}
+
+function ListSwitch({ label, view, onChange }: { label: string; view: ListView; onChange: (v: ListView) => void }) {
+  return (
+    <div className="seg-ctl dl-switch" role="group" aria-label={label}>
+      <button type="button" aria-pressed={view === "list"} onClick={() => onChange("list")}>List</button>
+      <button type="button" aria-pressed={view === "table"} onClick={() => onChange("table")}>Table</button>
+    </div>
+  );
+}
+
 function UpNext({ stats }: { stats: Dashboard }) {
   const drawer = useGameDrawer();
+  const index = useGameIndex().data;
+  const [view, setView] = useListView("gt.dashboard.upnext.view");
+  const [starting, setStarting] = useState<DialogGame | null>(null);
   const hpw = stats.tiles.timeToClearYears.hoursPerWeek;
-  // Pick and Score say nothing when every row ties, so they only show when they differ.
-  const showPick = new Set(stats.upNext.map((g) => g.rank)).size > 1;
-  const showScore = new Set(stats.upNext.map((g) => g.score)).size > 1;
+  const owned = stats.tiles.ownedBacklog.value;
   return (
-    <Panel title="Up next" aside="Owned, top 8 by pick score">
-      <table className="ct">
-        <colgroup>{showPick ? <col style={{ width: 34 }} className="hide-sm" /> : null}<col /><col style={{ width: 64 }} /><col style={{ width: 74 }} />{showScore ? <col style={{ width: 44 }} className="hide-sm" /> : null}<col style={{ width: 46 }} /></colgroup>
-        <thead><tr>{showPick ? <th className="n hide-sm">Pick</th> : null}<th>Game</th><th className="n">Main</th><th>Length</th>{showScore ? <th className="n hide-sm">Score</th> : null}<th className="n" title={`Weeks at ${hpw} ${hpw === 1 ? "hour" : "hours"} a week`}>Weeks</th></tr></thead>
-        <tbody>
-          {stats.upNext.map((g) => (
-            <tr key={g.gameId} className="clickable" onClick={() => drawer.open(g.gameId)}>
-              {showPick ? <td className="n hide-sm">{g.rank}</td> : null}
-              <td><GameButton id={g.gameId} title={g.title}>{g.title}</GameButton></td>
-              <td className="n">{durT(g.hltbMainMin)}</td>
-              <td>{g.bucket ? <DotLabel color={lenVar(bucketWord(g.bucket))}>{bucketWord(g.bucket)}</DotLabel> : <span className="dash">—</span>}</td>
-              {showScore ? <td className="n hide-sm">{g.score}</td> : null}
-              <td className="n sub2">{g.weeksToFinish != null ? tn(g.weeksToFinish.toFixed(1)) : "—"}</td>
-            </tr>
+    <Panel title="Up next" className="dl-pn" actions={<><ListSwitch label="Show up next as" view={view} onChange={setView} /><Link to="/backlog" className="all">All {owned}</Link></>}>
+      {stats.upNext.length === 0 ? (
+        <p className="dl-none">Nothing you own is waiting in the backlog. <Link to="/backlog">Add a game to it.</Link></p>
+      ) : view === "list" ? (
+        <ol className="dl-rows next">
+          {stats.upNext.slice(0, LIST_ROWS).map((g) => (
+            <li key={g.gameId} data-game-id={g.gameId}>
+              <span className="dl-n" aria-hidden="true">{g.place}</span>
+              <button type="button" className="dl-art" tabIndex={-1} aria-hidden="true" onClick={() => drawer.open(g.gameId)}>
+                <GameArt game={index?.find((x) => x.id === g.gameId) ?? { id: g.gameId, title: g.title }} />
+              </button>
+              <span className="dl-text">
+                <button type="button" className="dl-title" title={g.title} onClick={() => drawer.open(g.gameId)}>{g.title}</button>
+                <span className="dl-sub">{g.reason}</span>
+              </span>
+              <span className="dl-len">{g.hltbMainMin != null ? durT(g.hltbMainMin) : <span className="dash" title="No length yet">—</span>}</span>
+              <button type="button" className="btn sm dl-go" aria-label={`Start playing ${g.title}`} title="Start playing" onClick={() => setStarting({ id: g.gameId, title: g.title, platform: g.platform })}>
+                <Icon icon={Play} small />
+              </button>
+            </li>
           ))}
-        </tbody>
-      </table>
-      <p className="foot-note">Weeks at {hpw} {hpw === 1 ? "hour" : "hours"} a week.</p>
+        </ol>
+      ) : (
+        <>
+          <table className="ct">
+            <colgroup><col style={{ width: 40 }} className="hide-sm" /><col /><col style={{ width: 64 }} /><col style={{ width: 74 }} /><col style={{ width: 46 }} /></colgroup>
+            <thead><tr><th className="n hide-sm">Next</th><th>Game</th><th className="n">Main</th><th>Length</th><th className="n" title={`Weeks at ${hpw} ${hpw === 1 ? "hour" : "hours"} a week`}>Weeks</th></tr></thead>
+            <tbody>
+              {stats.upNext.map((g) => (
+                <tr key={g.gameId} className="clickable" onClick={() => drawer.open(g.gameId)}>
+                  <td className="n hide-sm">{g.place}</td>
+                  <td><GameButton id={g.gameId} title={g.title}>{g.title}</GameButton></td>
+                  <td className="n">{durT(g.hltbMainMin)}</td>
+                  <td>{g.bucket ? <DotLabel color={lenVar(bucketWord(g.bucket))}>{bucketWord(g.bucket)}</DotLabel> : <span className="dash">—</span>}</td>
+                  <td className="n sub2">{g.weeksToFinish != null ? tn(g.weeksToFinish.toFixed(1)) : "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="foot-note">In your Next order. Weeks at {hpw} {hpw === 1 ? "hour" : "hours"} a week.</p>
+        </>
+      )}
+      {starting ? <StartPlayingDialog game={starting} onClose={() => setStarting(null)} /> : null}
     </Panel>
   );
 }
 
 function Recent({ stats }: { stats: Dashboard }) {
   const drawer = useGameDrawer();
+  const [view, setView] = useListView("gt.dashboard.recent.view");
   return (
-    <Panel title="Recently finished" actions={<Link to="/completed" className="all">All {stats.tiles.completedAllTime.value}</Link>}>
-      <table className="ct">
-        <colgroup><col /><col style={{ width: 56 }} /><col style={{ width: 98 }} /><col style={{ width: 72 }} /><col style={{ width: 92 }} className="hide-sm" /></colgroup>
-        <thead><tr><th>Game</th><th className="n">Date</th><th>Score</th><th className="n">Hours</th><th className="hide-sm">Platform</th></tr></thead>
-        <tbody>
-          {stats.recentCompletions.map((c) => (
-            <tr key={c.completionId} className="clickable" onClick={() => drawer.open(c.gameId)}>
-              <td><GameButton id={c.gameId} title={c.title}>{c.title}</GameButton></td>
-              <td className="n sub2">{dayMonth(c.completedOn)}</td>
-              <td>{c.score != null ? <><span className="num">{c.score}</span><Stars value={c.stars} label={`${c.stars ?? 0} of 5 stars`} /></> : <span className="dash">—</span>}</td>
-              <td className="n">{c.playedMin != null ? durT(c.playedMin) : <span className="dash">—</span>}</td>
-              <td className="hide-sm sub2" title={c.platform ?? "No platform set"}>{c.platform ?? <span className="dash">—</span>}</td>
-            </tr>
+    <Panel title="Recently finished" className="dl-pn" actions={<><ListSwitch label="Show recently finished as" view={view} onChange={setView} /><Link to="/completed" className="all">All {stats.tiles.completedAllTime.value}</Link></>}>
+      {stats.recentCompletions.length === 0 ? (
+        <p className="dl-none">Nothing finished yet.</p>
+      ) : view === "list" ? (
+        <ul className="dl-rows done">
+          {stats.recentCompletions.slice(0, LIST_ROWS).map((c) => (
+            <li key={c.completionId} data-game-id={c.gameId}>
+              <span className="dl-text">
+                <button type="button" className="dl-title" title={c.title} onClick={() => drawer.open(c.gameId)}>{c.title}</button>
+              </span>
+              <span className="dl-date">{dayMonth(c.completedOn)}</span>
+              <span className="dl-score">{c.score != null ? <><span className="sr-only">Score </span>{c.score}</> : <span className="dash" title="No score">—</span>}</span>
+            </li>
           ))}
-        </tbody>
-      </table>
+        </ul>
+      ) : (
+        <table className="ct">
+          <colgroup><col /><col style={{ width: 56 }} /><col style={{ width: 98 }} /><col style={{ width: 72 }} /><col style={{ width: 92 }} className="hide-sm" /></colgroup>
+          <thead><tr><th>Game</th><th className="n">Date</th><th>Score</th><th className="n">Hours</th><th className="hide-sm">Platform</th></tr></thead>
+          <tbody>
+            {stats.recentCompletions.map((c) => (
+              <tr key={c.completionId} className="clickable" onClick={() => drawer.open(c.gameId)}>
+                <td><GameButton id={c.gameId} title={c.title}>{c.title}</GameButton></td>
+                <td className="n sub2">{dayMonth(c.completedOn)}</td>
+                <td>{c.score != null ? <><span className="num">{c.score}</span><Stars value={c.stars} label={`${c.stars ?? 0} of 5 stars`} /></> : <span className="dash">—</span>}</td>
+                <td className="n">{c.playedMin != null ? durT(c.playedMin) : <span className="dash">—</span>}</td>
+                <td className="hide-sm sub2" title={c.platform ?? "No platform set"}>{c.platform ?? <span className="dash">—</span>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
     </Panel>
   );
 }

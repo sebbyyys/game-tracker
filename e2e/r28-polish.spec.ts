@@ -221,7 +221,15 @@ for (const size of PHONES)
 
     test("the dashboard's header buttons share one row", async ({ page }) => {
       await open(page, "./");
-      const buttons = [page.getByRole("button", { name: "Edit dashboard" }), page.getByRole("link", { name: /in games$/ }), page.getByRole("button", { name: "Pick for tonight" })];
+      // On a phone the quieter actions are named inside one "More" menu.
+      const more = page.getByRole("button", { name: "More dashboard actions" });
+      await more.click();
+      const menu = page.getByRole("menu", { name: "Dashboard actions" });
+      await expect(menu.getByRole("menuitem", { name: "Edit dashboard" })).toBeVisible();
+      await expect(menu.getByRole("menuitem", { name: /in games$/ })).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(menu).toHaveCount(0);
+      const buttons = [more, page.getByRole("button", { name: "Pick for tonight" })];
       for (const b of buttons) await expect(b).toBeVisible();
       const boxes = await Promise.all(buttons.map(box));
       const middles = boxes.map((b) => Math.round(b.y + b.height / 2));
@@ -289,6 +297,7 @@ test.describe("desktop", () => {
       const g = await game(page, name);
       await post(page, `api/games/${g.id}/complete`, { startedOn: new Date(Date.now() - 20 * 86_400_000).toISOString().slice(0, 10), completedOn: today });
     }
+    await page.addInitScript(() => localStorage.setItem("gt.dashboard.layout", JSON.stringify({ v: 2, order: [], vis: { timeline: true }, size: {} })));
     await open(page, "./");
     const card = page.locator(".chart-card", { has: page.getByRole("heading", { name: "Play timeline" }) });
     await expect(card.locator(".tl-bar").nth(1)).toBeAttached();

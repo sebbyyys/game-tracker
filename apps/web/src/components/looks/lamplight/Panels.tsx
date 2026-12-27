@@ -278,7 +278,7 @@ export function Finished() {
 
 /* ── Something new tonight: the top three of the backlog as big sleeves, each in its own colour ── */
 
-function Pick({ game, title, sub, onOpen }: { game: ArtGame; title: string; sub: string; onOpen: () => void }) {
+function Pick({ game, title, sub, why, onOpen }: { game: ArtGame; title: string; sub: string; why?: string; onOpen: () => void }) {
   const vars = useSleeveTint(game);
   return (
     <button type="button" className="ll-pick" style={vars} data-game-id={game.id} onClick={onOpen}>
@@ -286,6 +286,7 @@ function Pick({ game, title, sub, onOpen }: { game: ArtGame; title: string; sub:
       <span className="ll-pick-body">
         <b>{title}</b>
         <small>{sub}</small>
+        {why ? <small>{why}</small> : null}
       </span>
     </button>
   );
@@ -311,7 +312,7 @@ export function Picks({ today }: { today: string }) {
       {!stats ? <Skeleton rows={4} height={40} /> : stats.upNext.length === 0 ? <p className="ll-none">Nothing you own is waiting in the backlog.</p> : (
         <div className="ll-picks">
           {stats.upNext.slice(0, 3).map((g) => (
-            <Pick key={g.gameId} game={art(g.gameId, g.title)} title={g.title} sub={sub(g.hltbMainMin, g.platform)} onOpen={() => drawer.open(g.gameId)} />
+            <Pick key={g.gameId} game={art(g.gameId, g.title)} title={g.title} sub={sub(g.hltbMainMin, g.platform)} why={g.reason} onOpen={() => drawer.open(g.gameId)} />
           ))}
         </div>
       )}

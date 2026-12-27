@@ -402,7 +402,7 @@ export function AchievementsPanel({ today }: { today: string }) {
                 const quick = g.hltbMainMin != null && quickMin > 0 && g.hltbMainMin <= quickMin;
                 return (
                   <tr key={g.gameId}>
-                    <td><button type="button" className="rowlink" title={g.title} onClick={() => drawer.open(g.gameId)}>{g.title}</button></td>
+                    <td><button type="button" className="rowlink" title={g.title} onClick={() => drawer.open(g.gameId)}>{g.title}</button>{g.reason ? <small className="ac-why">{g.reason}</small> : null}</td>
                     <td>{g.hltbMainMin != null ? dur(g.hltbMainMin) : "Unknown"}</td>
                     <td className="r"><span className={`ac-dot${quick ? " q" : ""}`} aria-hidden="true" />{quick ? "Quick win" : "Backlog"}</td>
                   </tr>

@@ -225,6 +225,8 @@ test("coming soon card and the drawer countdown", async ({ page }) => {
   await page.goto("./");
   const card = page.getByRole("region", { name: "Coming soon" });
   await expect(card).toBeVisible();
+  // Classic shows the soonest as one line; the others wait behind "Show all".
+  await card.getByRole("button", { name: /^Show all/ }).click();
   await expect(card.getByText("in 23 days")).toBeVisible();
   await expect(card.getByText("date not announced")).toBeVisible();
   await expect(card.getByText("On your wishlist")).toBeVisible();

@@ -334,7 +334,7 @@ h3 { font: 600 var(--fs-h3)/1.25 var(--ui); }
 .gsub h3 { font-size: 13.5px; font-weight: 600; }
 .goal .chart { position: relative; flex: 1; min-height: 180px; margin-top: 6px; }
 .goal .chart svg { position: absolute; inset: 0; }
-#months-t { margin-top: 8px; }
+.months-t { margin-top: 8px; }
 
 /* ── Lower grid ── */
 .grid3 { display: grid; gap: 16px; align-items: stretch; }

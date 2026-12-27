@@ -29,7 +29,7 @@ const localToday = () => new Intl.DateTimeFormat("en-CA", { year: "numeric", mon
  * It asks for sessions on its own (the same request the route starts early), and while it waits it keeps the height it had
  * last time: the full chart and table, or the one-line empty state when there were none.
  */
-export function SessionsPanel({ today = localToday() }: { today?: string }) {
+export function SessionsPanel({ today = localToday(), keep }: { today?: string; /** Say there are no sessions instead of drawing nothing (the Stats card's tab). */ keep?: boolean }) {
   const drawer = useGameDrawer();
   const first = useFirstVisit("sessions");
   const start = mondayOf(today) - (WEEKS - 1) * 7 * DAY;
@@ -67,7 +67,7 @@ export function SessionsPanel({ today = localToday() }: { today?: string }) {
   }, [data, start]);
 
   // No sessions yet (time is logged by Steam sync): the panel stays in the layout but draws nothing until there are some.
-  if (!q.isError && (q.isPending ? readHint().sessions === 0 : data.length === 0)) return null;
+  if (!keep && !q.isError && (q.isPending ? readHint().sessions === 0 : data.length === 0)) return null;
 
   return (
     <Panel
