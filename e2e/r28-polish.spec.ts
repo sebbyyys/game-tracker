@@ -189,9 +189,14 @@ for (const size of PHONES)
           await page.getByRole("menu").getByText(p, { exact: true }).click();
         };
         const copy = () => copyTitle(page, other.id);
+        // A pointer resting on a toast stops its time, so slow steps here can't use it up.
+        const high = page.locator(".toasts .toast").filter({ hasText: "Priority set to high" });
+        const rest = () => high.dispatchEvent("pointerover");
+        const leave = () => high.dispatchEvent("pointerout");
 
         await priority("High");
         await expect(shown).toHaveText(/Priority set to high/);
+        await rest();
         const barTop = (await box(bar)).y;
         await expect.poll(async () => (await box(shown)).y + (await box(shown)).height, { message: "the toast ends above the bar" }).toBeLessThanOrEqual(barTop);
 
@@ -205,8 +210,10 @@ for (const size of PHONES)
         // Left alone, the newer one runs out and the Undo still has its time.
         await copy();
         await expect(shown).toHaveText(/Copied the title|Couldn't copy/);
+        await leave(); // covered now, which alone has to keep its time
         await page.clock.runFor(11_000);
         await expect(shown).toHaveText(/Priority set to high/);
+        await rest();
 
         await priority("Low");
         await expect(shown).toHaveCount(1);
