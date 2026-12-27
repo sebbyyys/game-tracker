@@ -1,6 +1,6 @@
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { LayoutGrid, PanelLeft, Rows3, type LucideIcon } from "lucide-react";
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useState, type MouseEvent, type ReactNode } from "react";
 import { formatDuration } from "@gt/core";
 import { shortDate } from "../../lib/dates.ts";
 import type { RootSearch } from "../../router.tsx";
@@ -11,7 +11,7 @@ import { joinMeta, PlatformLabel } from "../platforms/PlatformIcon.tsx";
 
 export type PlayLayout = "list" | "panes" | "cards";
 const KEY = "gt.playing.view";
-const LAYOUTS: { value: PlayLayout; label: string; icon: typeof Rows3 }[] = [
+export const LAYOUTS: { value: PlayLayout; label: string; icon: typeof Rows3 }[] = [
   { value: "list", label: "List", icon: Rows3 },
   { value: "panes", label: "Two panes", icon: PanelLeft },
   { value: "cards", label: "Cards", icon: LayoutGrid },
@@ -40,8 +40,16 @@ export function usePlayLayout(): [PlayLayout, (v: PlayLayout) => void] {
   ];
 }
 
-/** List / Two panes / Cards switch, styled like the other view switches. `own` is a look's own layout, such as Handheld's screens. */
-export function LayoutSwitcher({ value, onChange, own }: { value: PlayLayout; onChange: (v: PlayLayout) => void; own?: { label: string; icon: LucideIcon; on: boolean; onPick: () => void } }) {
+/** A look's own layout, such as Handheld's screens. */
+export interface OwnLayout {
+  label: string;
+  icon: LucideIcon;
+  on: boolean;
+  onPick: () => void;
+}
+
+/** List / Two panes / Cards switch for the phone's View sheet, styled like the other view switches. */
+export function LayoutSwitcher({ value, onChange, own }: { value: PlayLayout; onChange: (v: PlayLayout) => void; own?: OwnLayout }) {
   return (
     <div className="seg-ctl vsw" role="group" aria-label="Layout">
       {own ? (
@@ -93,4 +101,10 @@ export function ofLine(r: PlayingItem["row"], showTarget = true): string {
 export function fromField(e: { target: EventTarget }): boolean {
   const el = e.target as HTMLElement;
   return !!el.closest?.('input, textarea, select, [contenteditable="true"], [role="combobox"], [role="menu"], [role="listbox"], dialog');
+}
+
+/** A button that opens the game's own menu (the one a right-click gives), under itself. */
+export function openGameMenu(e: MouseEvent<HTMLButtonElement>) {
+  const b = e.currentTarget.getBoundingClientRect();
+  e.currentTarget.dispatchEvent(new window.MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: b.left, clientY: b.bottom }));
 }

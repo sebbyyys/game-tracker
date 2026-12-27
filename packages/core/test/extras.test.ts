@@ -5,6 +5,7 @@ import {
   computeWrapped,
   DEFAULT_SETTINGS,
   editTags,
+  nextOrder,
   normalizeTags,
   pickForTonight,
   playingRow,
@@ -75,7 +76,7 @@ describe("pick for tonight", () => {
     expect(picks[0]).toMatchObject({ kind: "continue", fitsTonight: true, minutesLeft: 60 });
     expect(picks[0]!.reasons[0]).toBe("You could finish it tonight (1h 00m left)");
     expect(picks[0]!.reasons).toContain("Played yesterday");
-    expect(picks[1]!.reasons).toEqual(["Short enough to finish tonight (1h 30m)", "Top of your pick list", "High priority"]);
+    expect(picks[1]!.reasons).toEqual(["Short enough to finish tonight (1h 30m)", "Top of your Next list", "High priority"]);
     expect(picks[2]!.reasons).toContain("Not played for 41 days");
   });
 
@@ -85,6 +86,16 @@ describe("pick for tonight", () => {
     expect(pickForTonight(data, S, TODAY, { mode: "new", count: 10 }).every((p) => p.kind === "new")).toBe(true);
     expect(pickForTonight(data, S, TODAY, { mode: "continue", count: 10 }).map((p) => p.title)).toEqual(["Almost Done", "Long Haul"]);
     expect(pickForTonight(data, S, TODAY, { tag: "comfort", count: 10 }).map((p) => p.title)).toEqual(["Short Gem"]);
+  });
+
+  it("ranks new games by the one Next order, with their place in the whole list even when a tag narrows it", () => {
+    const places = new Map(nextOrder(data.games.filter((g) => g.status === "backlog" && g.owned), S, TODAY).map((e) => [e.gameId, e.place]));
+    const said = (o: Parameters<typeof pickForTonight>[3]) =>
+      pickForTonight(data, S, TODAY, { mode: "new", count: 10, ...o }).map((p) => [p.gameId, p.reasons.find((r) => r.includes("Next list"))]);
+    const words = (id: number) => (places.get(id) === 1 ? "Top of your Next list" : `Number ${places.get(id)} in your Next list`);
+    expect(said({})).toEqual([3, 4].map((id) => [id, words(id)]));
+    const tagged = { ...data, games: data.games.map((g) => (g.id === 4 ? { ...g, tags: ["Long"] } : g)) };
+    expect(pickForTonight(tagged, S, TODAY, { mode: "new", tag: "long" })[0]!.reasons).toContain("Number 2 in your Next list");
   });
 
   it("is stable for a seed and reshuffles with another", () => {

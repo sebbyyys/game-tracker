@@ -4,10 +4,20 @@ What has changed in Game Tracker, newest first. The app shows this list on its W
 
 ## 2026-12-27
 
+### Simpler main pages (round 65)
+- The **Dashboard** is much shorter in Classic and Midnight. The charts share one **Stats** card with tabs: Time played, Finished, Backlog, Genres and Timeline. Every old card is still under Edit dashboard, **Add chart**.
+- If you changed your dashboard before, it stays as you made it. **Reset to default** gives you the new one.
+- **Now playing** shows each game once: the big card on top, the others below it. Layout, sort and Select are in one **View** menu, and the rarer buttons are under **More**.
+- **Backlog** has one bar: search, **Filters** and **View**. Sort, columns, density, saved views, export and Select are in View. The forecast opens from the line beside the title.
+- One **Next** order everywhere. It weighs a game's priority, how short it is and how long it has waited, and each game says why it is where it is. Ongoing games come last. Up next and **Pick for tonight** follow the same order.
+- The **Pick rank** and **Pick score** columns are off to start with. Turn them on again under View, Columns.
+- The Backlog's "Wishlist only" filter is gone, as the **Wishlist** has its own page.
+- On a phone, more games fit on the screen, and Sync Steam and Edit dashboard are under **More** on the Dashboard.
+
 ### Fixes and tidy-up (round 64)
 - **Pace per week** counts only what you've played since you started the run, over at least a week. Old Steam hours no longer make it huge, and the estimated finish follows.
 - When a game you're waiting for is moved to another day, its **release date** now moves too, and Activity shows the old and new dates. A game that leaves early access is noticed as well.
-- A saved view on the Backlog turns on and off with a click. Deleting one is in the **Views** menu, and you can undo it.
+- A saved view on the Backlog turns on and off with a click. Deleting one is in the **View** menu, under Manage views, and you can undo it.
 - **Mark complete** ticks Mastered for you only when every achievement is unlocked.
 - A finished game shows your **review** on its Overview.
 - Search opens empty every time.

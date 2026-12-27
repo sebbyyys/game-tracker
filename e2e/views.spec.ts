@@ -3,6 +3,7 @@
  * Read-only: nothing is created or changed, only the view choice in localStorage.
  */
 import { expect, test, type Page } from "@playwright/test";
+import { openFilters, openView } from "./backlog-helpers.ts";
 import { pickOption } from "./select-helpers.ts";
 
 const collator = new Intl.Collator("en-GB", { numeric: true });
@@ -31,7 +32,9 @@ const sortedCopy = (xs: string[]) => [...xs].sort((a, b) => collator.compare(a.t
 
 test("backlog: gallery view, sort in both views, persists across reload", async ({ page }) => {
   await open(page, "backlog");
-  const group = page.getByRole("group", { name: "View" });
+  // The view switch and "Sort by" are in the View menu.
+  const menu = await openView(page);
+  const group = menu.getByRole("group", { name: "View" });
   await expect(group.getByRole("button", { name: "Table view" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("table")).toBeVisible();
 
@@ -54,19 +57,22 @@ test("backlog: gallery view, sort in both views, persists across reload", async 
 
   // The table headers show the same sort.
   await group.getByRole("button", { name: "Table view" }).click();
-  await expect(page.getByRole("columnheader", { name: /Title/ })).toHaveAttribute("aria-sort", "ascending");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("columnheader", { name: /^Game/ })).toHaveAttribute("aria-sort", "ascending");
   const rowTitles = await page.locator(".bl-table tbody tr .ttl .t").evaluateAll((els) => els.slice(0, 8).map((e) => e.textContent ?? ""));
   expect(rowTitles).toEqual(asc);
 
   // Sorting from a header flows back to the gallery's control.
-  await page.getByRole("columnheader", { name: /Title/ }).getByRole("button", { name: /^Title/ }).click();
+  await page.getByRole("columnheader", { name: /^Game/ }).getByRole("button", { name: /^Game/ }).click();
+  await openView(page);
   await group.getByRole("button", { name: "Gallery view" }).click();
   await expect(page.getByRole("button", { name: "Sorted descending, switch to ascending" })).toBeVisible();
   await expect.poll(async () => (await cardTitles(page))[0]).toBe(desc[0]);
 
   // The choice survives a reload.
   await page.reload();
-  await expect(page.getByRole("group", { name: "View" }).getByRole("button", { name: "Gallery view" })).toHaveAttribute("aria-pressed", "true");
+  await openView(page);
+  await expect(group.getByRole("button", { name: "Gallery view" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".gl-card").first()).toBeVisible();
 });
 
@@ -90,23 +96,34 @@ test("backlog: keyboard in the gallery and shared selection", async ({ page }) =
 });
 
 test("backlog: wishlist games carry their own marker in table and gallery", async ({ page }) => {
-  await open(page, "backlog");
-  await page.getByRole("group", { name: "Show owned or wishlist games" }).getByRole("button", { name: /^Wishlist/ }).click();
-  const rows = page.locator(".bl-table tbody tr");
-  await expect(rows.first()).toHaveClass(/wish/);
-  await expect(page.locator(".bl-table tbody tr .wishchip").first()).toBeVisible();
-  const n = await page.locator(".bl-table tbody tr.wish").count();
-  expect(n).toBeGreaterThan(0);
+  await signIn(page);
+  const headers = { "content-type": "application/json", "x-gt-client": "e2e" };
+  const stamp = `Zz e2e mark ${Date.now()}`;
+  const made: number[] = [];
+  try {
+    for (const owned of [true, false]) {
+      const res = await page.request.post("api/games", { headers, data: { title: `${stamp} ${owned ? "owned" : "wished"}`, owned } });
+      expect(res.ok()).toBeTruthy();
+      made.push(((await res.json()) as { result: { id: number } }).result.id);
+    }
+    await open(page, "backlog");
+    await page.getByRole("searchbox", { name: "Search backlog titles" }).fill(stamp);
+    const rows = page.locator(".bl-table tbody tr[data-id]");
+    // Owned by default; "All" (in Filters) brings in the wishlist one, with its marker.
+    await expect(rows).toHaveCount(1);
+    await expect(page.locator(".bl-table tbody .wishchip")).toHaveCount(0);
+    await (await openFilters(page)).getByRole("button", { name: /^All/ }).first().click();
+    await expect(rows).toHaveCount(2);
+    await expect(page.locator(".bl-table tbody tr.wish .wishchip")).toHaveCount(1);
+    await expect(page.locator(".bl-table tbody tr:not(.wish) .wishchip")).toHaveCount(0);
 
-  await page.getByRole("group", { name: "View" }).getByRole("button", { name: "Gallery view" }).click();
-  await expect(page.locator(".gl-card.wish .wishchip").first()).toBeVisible();
-  await expect(page.locator(".gl-card:not(.wish)")).toHaveCount(0);
-  expect(await page.locator(".gl-card.wish").count()).toBe(n);
-
-  // Owned games do not get it.
-  await page.getByRole("group", { name: "Show owned or wishlist games" }).getByRole("button", { name: /^Owned/ }).click();
-  await expect(page.locator(".gl-card").first()).toBeVisible();
-  await expect(page.locator(".gl-card .wishchip")).toHaveCount(0);
+    await (await openView(page)).getByRole("button", { name: "Gallery view" }).click();
+    await expect(page.locator(".gl-card")).toHaveCount(2);
+    await expect(page.locator(".gl-card.wish .wishchip")).toHaveCount(1);
+    await expect(page.locator(".gl-card:not(.wish) .wishchip")).toHaveCount(0);
+  } finally {
+    for (const id of made) await page.request.delete(`api/games/${id}`, { headers });
+  }
 });
 
 test("completed: gallery view shows art cards and shares the sort", async ({ page }) => {
@@ -137,7 +154,7 @@ test.describe("phone", () => {
     const c = await cards.nth(2).boundingBox();
     expect(Math.abs(a!.y - b!.y)).toBeLessThan(2);
     expect(c!.y).toBeGreaterThan(a!.y + 50);
-    await page.getByRole("group", { name: "View" }).getByRole("button", { name: "Table view" }).click();
+    await (await openView(page)).getByRole("group", { name: "View" }).getByRole("button", { name: "Table view" }).click();
     await expect(page.locator(".cr").first()).toBeVisible();
   });
 });

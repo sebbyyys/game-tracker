@@ -1,5 +1,6 @@
-/** Backlog: What next sort and Up next strip, saved views as chips (stored in settings), mood tags in Pick for tonight. Cleans up after itself. */
+/** Backlog: the Next order and its score column, saved views as chips (stored in settings), mood tags in Pick for tonight. Cleans up after itself. */
 import { expect, test, type Page } from "@playwright/test";
+import { openFilters, openView } from "./backlog-helpers.ts";
 
 const WRITE = { "content-type": "application/json", "x-gt-client": "e2e" };
 
@@ -15,11 +16,11 @@ async function signIn(page: Page) {
   }
 }
 
-test("sort by What next and the Up next strip", async ({ page }, testInfo) => {
+test("the Next order and the What next score column", async ({ page }, testInfo) => {
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1600, height: 1000 });
   await signIn(page);
-  // Five made-up games, so the strip can always be filled.
+  // Five made-up games, so there are always places to check.
   const made: number[] = [];
   try {
     for (let n = 1; n <= 5; n++) {
@@ -28,19 +29,23 @@ test("sort by What next and the Up next strip", async ({ page }, testInfo) => {
       made.push(((await res.json()) as { result: { id: number } }).result.id);
     }
     await page.goto("backlog");
-    const strip = page.getByRole("region", { name: "Up next" });
-    await expect(strip.getByRole("listitem")).toHaveCount(5);
-    await expect(strip.getByRole("button", { name: /^Start playing / })).toHaveCount(5);
-    await page.screenshot({ path: testInfo.outputPath("strip.png") });
+    const rows = page.locator("tbody tr[data-id]");
+    // "Next" is the first column: the places count from 1.
+    for (let i = 0; i < 5; i++) await expect(rows.nth(i).locator("td").first()).toHaveText(String(i + 1));
+    await expect(rows.first().locator(".bx-why")).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath("next.png") });
+    const first = (await rows.first().locator(".t").textContent())!;
 
-    const head = page.getByRole("columnheader", { name: /What next/ });
-    await head.getByRole("button", { name: /What next/ }).click();
+    // The score behind the order can still be shown, and sorting by it gives the same first game.
+    await (await openView(page)).getByRole("button", { name: "Choose columns…" }).click();
+    await page.getByRole("menu", { name: "Choose columns" }).getByRole("checkbox", { name: "What next score" }).check();
+    await page.keyboard.press("Escape");
+    const head = page.getByRole("columnheader", { name: /What next score/ });
+    await head.getByRole("button", { name: /What next score/ }).click();
     await expect(head).toHaveAttribute("aria-sort", "descending");
-    const first = (await strip.getByRole("listitem").first().locator(".upn-t").textContent())!;
-    // The rows are re-ordered a moment after the header changes, so wait for them.
-    await expect(page.locator("tbody tr[data-id]").first().locator(".t")).toHaveText(first);
+    await expect(rows.first().locator(".t")).toHaveText(first);
 
-    await strip.getByRole("button", { name: /^Start playing / }).first().click();
+    await rows.first().getByRole("button", { name: /^Start playing / }).click();
     await expect(page.getByRole("dialog", { name: "Start playing" })).toBeVisible();
     await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
   } finally {
@@ -59,25 +64,24 @@ test("saved views: starter views, save, apply, delete", async ({ page }, testInf
     await expect(chips.getByRole("button", { name: "Switch only", exact: true })).toBeVisible();
     await expect(chips.getByRole("button", { name: "Under 10h", exact: true })).toBeVisible();
 
-    await page.getByRole("button", { name: "Wishlist only" }).click();
-    await page.getByRole("button", { name: /^Views/ }).click();
-    await page.getByRole("menuitem", { name: "Save current view…" }).click();
-    await page.getByLabel("Name").fill("e2e wishlist view");
+    await (await openFilters(page)).getByRole("button", { name: /^All\s*\d/ }).first().click();
+    await (await openView(page)).getByRole("button", { name: "Save this view…" }).click();
+    await page.getByLabel("Name").fill("e2e all view");
     await page.getByRole("button", { name: "Save view" }).click();
-    await expect(chips.getByRole("button", { name: "e2e wishlist view", exact: true })).toBeVisible();
+    await expect(chips.getByRole("button", { name: "e2e all view", exact: true })).toBeVisible();
     await expect.poll(async () => (await (await page.request.get("api/settings")).json()).backlog.views?.length).toBe(4);
 
-    await page.getByRole("button", { name: /^Owned/ }).first().click();
-    await chips.getByRole("button", { name: "e2e wishlist view", exact: true }).click();
-    await expect(page.getByRole("button", { name: /^Wishlist only/ })).toHaveAttribute("aria-pressed", "true");
+    const scope = (await openFilters(page)).getByRole("group", { name: "Show owned or wishlist games" });
+    await scope.getByRole("button", { name: /^Owned/ }).click();
+    await chips.getByRole("button", { name: "e2e all view", exact: true }).click();
+    await expect(scope.getByRole("button", { name: /^All/ })).toHaveAttribute("aria-pressed", "true");
 
     await page.reload();
-    await expect(chips.getByRole("button", { name: "e2e wishlist view", exact: true })).toBeVisible();
+    await expect(chips.getByRole("button", { name: "e2e all view", exact: true })).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath("chips.png") });
 
-    for (const name of ["e2e wishlist view", "Switch only"]) {
-      await page.getByRole("button", { name: /^Views/ }).click();
-      await page.getByRole("menuitem", { name: "Rename or delete views…" }).click();
+    for (const name of ["e2e all view", "Switch only"]) {
+      await (await openView(page)).getByRole("button", { name: "Rename or delete views…" }).click();
       await page.getByRole("button", { name: `Delete view ${name}` }).click();
       await expect(chips.getByRole("button", { name, exact: true })).toHaveCount(0);
     }

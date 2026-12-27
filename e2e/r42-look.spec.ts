@@ -121,14 +121,17 @@ for (const style of ["classic", "midnight"])
     await put(page, { playing: { pinnedGameId: red.id } });
     await open(page, "playing", style);
 
-    await expect(row(page, red.id)).toHaveAttribute("data-tint", "");
+    // The pinned game is the card on top, the others are rows under it.
     await expect(hero(page)).toHaveAttribute("data-tint", "");
-    expect(await row(page, red.id).evaluate((e) => getComputedStyle(e).backgroundImage)).toContain("gradient");
     for (const g of [grey, bare]) {
       await expect(row(page, g.id)).toBeVisible();
       await expect(row(page, g.id)).not.toHaveAttribute("data-tint");
       expect(await row(page, g.id).evaluate((e) => getComputedStyle(e).backgroundImage)).toBe("none");
     }
+    // Moved down into the list, the coloured game's row is tinted.
+    await page.getByRole("button", { name: "Next game" }).click();
+    await expect(row(page, red.id)).toHaveAttribute("data-tint", "");
+    expect(await row(page, red.id).evaluate((e) => getComputedStyle(e).backgroundImage)).toContain("gradient");
   });
 
 for (const style of ["classic", "midnight"])
@@ -141,7 +144,10 @@ for (const style of ["classic", "midnight"])
       for (const g of games) {
         await put(page, { playing: { pinnedGameId: g.id } });
         await open(page, "playing", style, theme);
+        // First as the card on top, then, moved on from, as a row.
+        await expect(hero(page)).toContainText(g.title);
         for (const card of [hero(page), row(page, g.id)]) {
+          if ((await card.count()) === 0) await page.getByRole("button", { name: "Next game" }).click();
           await expect(card).toHaveAttribute("data-tint", "");
           const found = await worst(page, card);
           expect(found.length).toBeGreaterThan(2);
@@ -168,7 +174,7 @@ test("the switch in Appearance turns the tint off, and Lamplight and Handheld ha
   await toggle.click();
   await expect(toggle).not.toBeChecked();
   await page.goto("playing");
-  await expect(row(page, g.id)).toBeVisible();
+  await expect(hero(page)).toContainText(g.title);
   await expect(page.locator("[data-tint]")).toHaveCount(0);
 });
 
@@ -241,6 +247,8 @@ for (const width of [390, 320])
   });
 
 const card = (page: Page) => page.locator(".home .chart-card", { has: page.getByRole("heading", { name: "New or older games" }) });
+/** The card on a dashboard of its own; by default it is under Stats, Genres. */
+const ADDED = { "gt.dashboard.layout": JSON.stringify({ v: 2, order: [], vis: { releaseage: true }, size: {} }) };
 const time = (m: number) => `${Math.floor(m / 60).toLocaleString("en-GB")}h ${String(m % 60).padStart(2, "0")}m`;
 type Split = { year: number; total: number; groups: { id: string; label: string; minutes: number }[] };
 
@@ -255,7 +263,7 @@ test("New or older games counts this year's play time by how old each game was",
   for (const [id, minutes] of added) expect(of(after, id) - of(before, id), id).toBe(minutes);
   expect(after.total - before.total).toBe(165);
 
-  await open(page, "./", "classic");
+  await open(page, "./", "classic", "dark", ADDED);
   const rows = card(page).locator(".sm .row");
   await expect(rows).toHaveCount(after.groups.length);
   for (const [i, g] of after.groups.entries()) {
@@ -274,7 +282,7 @@ test("New or older games says it in one sentence, and says when there is nothing
     const res = await r.fetch();
     await r.fulfill({ response: res, json: { ...((await res.json()) as object), releaseAge } });
   });
-  await open(page, "./", "classic");
+  await open(page, "./", "classic", "dark", ADDED);
   await expect(card(page)).toContainText("Most of your 2026 play time went to games 3 to 9 years old.");
   await expect(card(page).locator(".sm .row")).toHaveCount(4);
   await expect(card(page)).not.toContainText("No release year");

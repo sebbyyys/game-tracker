@@ -1,21 +1,28 @@
-/** Dashboard goal panel: edit the yearly goal in place, add and remove a week-hours goal. Restores the settings afterwards. */
+/**
+ * The dashboard's goals, in the week card and in the goal panel: edit the yearly goal in place, add and remove a
+ * week-hours goal. Restores the settings afterwards.
+ */
 import { expect, test } from "@playwright/test";
 
 test.use({ viewport: { width: 1440, height: 900 } });
 const H = { "x-gt-client": "e2e" };
 
-test("edit the yearly goal and add and remove a week-hours goal", async ({ page }) => {
+for (const where of ["week card", "goal panel"] as const)
+test(`edit the yearly goal and add and remove a week-hours goal (${where})`, async ({ page }) => {
   const before = await (await page.request.get("api/settings")).json();
   try {
+    // The goal sits in the week card unless the Yearly goal panel is added.
+    if (where === "goal panel") await page.addInitScript(() => localStorage.setItem("gt.dashboard.layout", JSON.stringify({ v: 2, order: [], vis: { goal: true }, size: {} })));
     await page.goto("./");
-    const panel = page.locator(".goal-panel");
-    await expect(panel.locator(".goal-fig .of")).toContainText(`of ${before.yearlyGoal} finished`);
+    const panel = page.locator(where === "goal panel" ? ".goal-panel" : ".dh-week");
+    const count = panel.locator(where === "goal panel" ? ".goal-fig .of" : ".dh-goal-head");
+    await expect(count).toContainText(`of ${before.yearlyGoal} finished`);
     await panel.getByRole("button", { name: "Edit goals" }).click();
     const menu = page.getByRole("menu", { name: "Edit goals" });
     const year = menu.getByLabel(/goal \(games finished\)/);
     await year.fill("47");
     await year.press("Enter");
-    await expect(panel.locator(".goal-fig .of")).toContainText("of 47 finished");
+    await expect(count).toContainText("of 47 finished");
     await expect.poll(async () => (await (await page.request.get("api/settings")).json()).yearlyGoal).toBe(47);
 
     await menu.getByRole("button", { name: "Hours this week" }).click();

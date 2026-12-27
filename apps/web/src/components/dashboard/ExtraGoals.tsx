@@ -10,6 +10,25 @@ import { Menu } from "../Menu.tsx";
 import { Icon, IconButton } from "../ui.tsx";
 import "../../styles/goals.css";
 
+const MONTHS = Array.from({ length: 12 }, (_, i) => new Date(Date.UTC(2000, i, 1)).toLocaleDateString("en-GB", { month: "long", timeZone: "UTC" }));
+
+/** The yearly goal's bar, one segment a month: the goal panel's and the week card's. */
+export function goalSegments({ completionsByMonth: cbm, today, statsYear }: Pick<Dashboard, "completionsByMonth" | "today" | "statsYear">) {
+  const curMonth = statsYear === Number(today.slice(0, 4)) ? Number(today.slice(5, 7)) - 1 : -1;
+  let cum = 0;
+  return cbm.months.map((m, i) => {
+    cum += m.games;
+    const name = MONTHS[i] ?? "";
+    return {
+      label: name.slice(0, 3),
+      value: m.games,
+      current: i === curMonth,
+      ariaLabel: `${name}: ${m.games} finished, ${cum} by month end`,
+      tip: <><b>{name}: {m.games} finished</b><br />{cum} by month end</>,
+    };
+  });
+}
+
 const KINDS: { kind: GoalKind; label: string; unit: string; start: number; step: number }[] = [
   { kind: "weekHours", label: "Hours this week", unit: "hours", start: 5, step: 0.5 },
   { kind: "monthHours", label: "Hours this month", unit: "hours", start: 20, step: 0.5 },

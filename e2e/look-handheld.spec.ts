@@ -1,5 +1,6 @@
 /** The Handheld look: its own views (screens, shelf, cartridge wall), keyboard, no sideways scroll and words over art. */
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { openView } from "./backlog-helpers.ts";
 import { SETTINGS_PATHS } from "./settings-helpers.ts";
 import { setProgress } from "./progress-helpers.ts";
 
@@ -79,13 +80,16 @@ test("now playing: screens by default, a long title whole, its menu and Log time
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.keyboard.press("Escape");
 
-  const layouts = page.getByRole("group", { name: "Layout" });
-  await layouts.getByRole("button", { name: "List layout" }).click();
-  await expect(page.locator(".pl-item").first()).toBeVisible();
+  const layout = async (name: string) => {
+    await page.getByRole("button", { name: "View", exact: true }).click();
+    await page.getByRole("menuitemradio", { name, exact: true }).click();
+  };
+  await layout("List");
+  await expect(page.locator("section.hero")).toBeVisible();
   await expect(page.locator(".hh-play")).toHaveCount(0);
   await page.reload();
-  await expect(page.locator(".pl-item").first()).toBeVisible();
-  await layouts.getByRole("button", { name: "Screens layout" }).click();
+  await expect(page.locator("section.hero")).toBeVisible();
+  await layout("Screens");
   await expect(card).toBeVisible();
 });
 
@@ -106,12 +110,15 @@ test("backlog: a shelf you can walk with the arrows, and the table is one click 
   await page.keyboard.press("Home");
   await expect(spines.first()).toBeFocused();
 
-  const views = page.getByRole("group", { name: "View" });
+  // On the Backlog the view switch is in the View menu.
+  const views = page.getByRole("dialog", { name: "View options" }).getByRole("group", { name: "View" });
+  await openView(page);
   await views.getByRole("button", { name: "Table view" }).click();
   await expect(page.locator("table tbody tr").first()).toBeVisible();
   await page.reload();
   await expect(page.locator("table tbody tr").first()).toBeVisible();
   await expect(spines).toHaveCount(0);
+  await openView(page);
   await views.getByRole("button", { name: "Shelf view" }).click();
   await expect(spines.first()).toBeVisible();
 });

@@ -1,5 +1,6 @@
 /** Ticking rows must not change a row's size (the row class once collided with the global .sel select style). Read-only. */
 import { expect, test, type Page } from "@playwright/test";
+import { startSelecting } from "./backlog-helpers.ts";
 
 async function open(page: Page, path: string) {
   await page.goto("./");
@@ -24,6 +25,7 @@ for (const path of ["backlog", "wishlist", "completed"]) {
     const rows = page.locator("table.sheet tbody tr[data-id]");
     await expect(rows.nth(2)).toBeVisible();
     const box = async (i: number) => (await rows.nth(i).boundingBox())!;
+    if (path === "backlog") await startSelecting(page);
     const before = await box(1);
     await rows.nth(0).locator("input[type=checkbox]").check();
     await expect(rows.nth(0)).toHaveAttribute("aria-selected", "true");

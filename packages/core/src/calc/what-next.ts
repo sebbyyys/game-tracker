@@ -92,6 +92,11 @@ export function whatNextScore(
   return { score, reasons };
 }
 
+/** The order of the list: best score first, ties by title, then id. */
+function byNext(a: { score: number; title: string; id: number }, b: { score: number; title: string; id: number }): number {
+  return b.score - a.score || a.title.localeCompare(b.title) || a.id - b.id;
+}
+
 /** Rank backlog games best first. `prices` is keyed by game id. Ties share a rank and break by title, then id. */
 export function rankWhatNext(
   games: readonly WhatNextGame[],
@@ -104,7 +109,7 @@ export function rankWhatNext(
     const r = whatNextScore(game, settings, today, prices?.get(game.id));
     if (r) scored.push({ game, ...r });
   }
-  scored.sort((a, b) => b.score - a.score || a.game.title.localeCompare(b.game.title) || a.game.id - b.game.id);
+  scored.sort((a, b) => byNext({ score: a.score, title: a.game.title, id: a.game.id }, { score: b.score, title: b.game.title, id: b.game.id }));
   const out: WhatNextEntry[] = [];
   scored.forEach(({ game, score, reasons }, i) => {
     const prev = out[i - 1];
@@ -116,4 +121,39 @@ export function rankWhatNext(
 /** The Backlog page's Up next order: best "What next" score first, ties kept in the order given (pick rank); unscored games left out. */
 export function upNextOrder<T>(rows: readonly T[], score: (row: T) => number | null): T[] {
   return rows.filter((r) => score(r) != null).sort((a, b) => score(b)! - score(a)!);
+}
+
+export interface NextEntry extends WhatNextEntry {
+  /** Place in the list: 1, 2, 3, with no ties. */
+  place: number;
+}
+
+/**
+ * The one "Next" order the whole app uses (Backlog, Up next on the dashboard, the looks' own lists): best "What next" score
+ * first, every game with its own place. Ongoing games never finish, so they are not in it; lists show them last.
+ */
+export function nextOrder(...args: Parameters<typeof rankWhatNext>): NextEntry[] {
+  return rankWhatNext(...args).map((e, i) => ({ ...e, place: i + 1 }));
+}
+
+/**
+ * `nextOrder` for rows that already carry their score (the server's, which knows store prices): each scored game's place,
+ * 1 first. Games without a score (ongoing) are left out.
+ */
+export function nextPlaces(rows: readonly { id: number; title: string; score: number | null }[]): Map<number, number> {
+  const scored = rows.filter((r): r is { id: number; title: string; score: number } => r.score !== null);
+  return new Map(scored.sort(byNext).map((r, i) => [r.id, i + 1]));
+}
+
+/**
+ * Why a game is where it is, for one line under its title: "High priority, short, waiting a year". The length and "Owned" are
+ * left to their own columns. `priority: false` leaves the priority out, where it is shown as a button of its own.
+ */
+export function nextReason(e: Pick<WhatNextEntry, "reasons">, opts: { priority?: boolean } = {}): string {
+  const words = e.reasons
+    .filter((r) => r !== "Owned" && (opts.priority !== false || !/ priority$/.test(r)))
+    .map((r) => (r.startsWith("Short: ") ? "Short" : r))
+    // Priority leads, whatever weighed most.
+    .sort((a, b) => Number(/ priority$/.test(b)) - Number(/ priority$/.test(a)));
+  return words.map((w, i) => (i === 0 ? w : w.charAt(0).toLowerCase() + w.slice(1))).join(", ");
 }

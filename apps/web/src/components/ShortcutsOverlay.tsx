@@ -61,7 +61,8 @@ const GROUPS: { title: string; items: Shortcut[]; /** Only in looks with the gam
     title: "Now playing",
     items: [
       { keys: [["↑"], ["↓"]], what: "Move between games" },
-      { keys: [["Enter"]], what: "Open a game to edit it" },
+      { keys: [["Enter"]], what: "Show a game at the top of the list; in two panes and cards, open it to edit" },
+      { keys: [["←"], ["→"]], what: "Previous or next game, with the top card in focus" },
       { keys: [["Esc"]], what: "Close the editor" },
     ],
   },

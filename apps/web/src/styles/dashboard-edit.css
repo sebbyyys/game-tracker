@@ -29,6 +29,9 @@
 .chart-card .ph { flex-wrap: wrap; }
 .chart-body, .chart-table { min-height: 170px; }
 .chart-card .cc-chart { height: 150px; }
+/* The legend sits above a grouped chart's plot, so the fixed height belongs to the plot: labels stay clear of the note below. */
+.chart-card .gbars.cc-chart { height: auto; }
+.chart-card .gbars.cc-chart .gb-plot { height: 160px; }
 .chart-empty { margin: 0; min-height: 170px; display: flex; align-items: center; justify-content: center; text-align: center; padding: 0 var(--s-4); color: var(--text2); font-size: var(--fs-ui); }
 .ct-scroll { max-height: 262px; overflow: auto; }
 .ct-scroll thead th { position: sticky; top: 0; background: var(--panel); }
@@ -79,3 +82,5 @@
 .grid3 .dp-edit[data-drop="before"]::after, .home-mid > .dp-edit[data-drop="before"]::after { left: calc(-1 * var(--gap) / 2 - 2px); right: auto; }
 .grid3 .dp-edit[data-drop="after"]::after, .home-mid > .dp-edit[data-drop="after"]::after { right: calc(-1 * var(--gap) / 2 - 2px); left: auto; }
 @media (prefers-reduced-motion: no-preference) { .dp-edit { transition: opacity var(--dur-fast) linear; } }
+/* More panels start hidden now than fit on a screen: the list scrolls inside itself (a page scroll would close it). */
+.menu[aria-label="Add chart"] { max-height: calc(100dvh - 16px); overflow-y: auto; overscroll-behavior: contain; }

@@ -3,6 +3,7 @@
  * Needs AUTH_MODE=none, or E2E_PASSWORD.
  */
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { startSelecting } from "./backlog-helpers.ts";
 
 const HEADERS = { "x-gt-client": "1" };
 const STAMP = Date.now() % 100_000; // short, so these titles are of ordinary length
@@ -179,7 +180,7 @@ for (const size of PHONES)
         const other = await game(page, "E2E r28 Bystander");
         await page.clock.install();
         await open(page, "./backlog", style);
-        await page.getByRole("button", { name: "Select", exact: true }).tap(); // phones show the checkboxes on request
+        await startSelecting(page); // the checkboxes come on request
         for (const g of [a, b]) await page.locator(`[data-game-id="${g.id}"]`).first().getByRole("checkbox").check();
         const bar = page.getByRole("region", { name: "Edit selected rows" });
         const shown = page.locator(".toasts .toast:visible");
@@ -188,9 +189,14 @@ for (const size of PHONES)
           await page.getByRole("menu").getByText(p, { exact: true }).click();
         };
         const copy = () => copyTitle(page, other.id);
+        // A pointer resting on a toast stops its time, so slow steps here can't use it up.
+        const high = page.locator(".toasts .toast").filter({ hasText: "Priority set to high" });
+        const rest = () => high.dispatchEvent("pointerover");
+        const leave = () => high.dispatchEvent("pointerout");
 
         await priority("High");
         await expect(shown).toHaveText(/Priority set to high/);
+        await rest();
         const barTop = (await box(bar)).y;
         await expect.poll(async () => (await box(shown)).y + (await box(shown)).height, { message: "the toast ends above the bar" }).toBeLessThanOrEqual(barTop);
 
@@ -204,8 +210,10 @@ for (const size of PHONES)
         // Left alone, the newer one runs out and the Undo still has its time.
         await copy();
         await expect(shown).toHaveText(/Copied the title|Couldn't copy/);
+        await leave(); // covered now, which alone has to keep its time
         await page.clock.runFor(11_000);
         await expect(shown).toHaveText(/Priority set to high/);
+        await rest();
 
         await priority("Low");
         await expect(shown).toHaveCount(1);
@@ -220,7 +228,15 @@ for (const size of PHONES)
 
     test("the dashboard's header buttons share one row", async ({ page }) => {
       await open(page, "./");
-      const buttons = [page.getByRole("button", { name: "Edit dashboard" }), page.getByRole("link", { name: /in games$/ }), page.getByRole("button", { name: "Pick for tonight" })];
+      // On a phone the quieter actions are named inside one "More" menu.
+      const more = page.getByRole("button", { name: "More dashboard actions" });
+      await more.click();
+      const menu = page.getByRole("menu", { name: "Dashboard actions" });
+      await expect(menu.getByRole("menuitem", { name: "Edit dashboard" })).toBeVisible();
+      await expect(menu.getByRole("menuitem", { name: /in games$/ })).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(menu).toHaveCount(0);
+      const buttons = [more, page.getByRole("button", { name: "Pick for tonight" })];
       for (const b of buttons) await expect(b).toBeVisible();
       const boxes = await Promise.all(buttons.map(box));
       const middles = boxes.map((b) => Math.round(b.y + b.height / 2));
@@ -288,6 +304,7 @@ test.describe("desktop", () => {
       const g = await game(page, name);
       await post(page, `api/games/${g.id}/complete`, { startedOn: new Date(Date.now() - 20 * 86_400_000).toISOString().slice(0, 10), completedOn: today });
     }
+    await page.addInitScript(() => localStorage.setItem("gt.dashboard.layout", JSON.stringify({ v: 2, order: [], vis: { timeline: true }, size: {} })));
     await open(page, "./");
     const card = page.locator(".chart-card", { has: page.getByRole("heading", { name: "Play timeline" }) });
     await expect(card.locator(".tl-bar").nth(1)).toBeAttached();

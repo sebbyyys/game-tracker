@@ -3,9 +3,13 @@ import { pluralize, runLengthText } from "@gt/core";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { ago, lastPlayedText } from "../../lib/dates.ts";
 import { storyText } from "../../lib/story.ts";
+import { useGameDrawer } from "../../router.tsx";
 import { GameArt, Icon } from "../ui.tsx";
 import { PlaythroughEditor } from "./PlaythroughEditor.tsx";
-import { fromField, metaLine, ofLine } from "./layoutBits.tsx";
+import { fromField, metaLine, ofLine, openGameMenu } from "./layoutBits.tsx";
+import { GameActions } from "./GameActions.tsx";
+import { TargetsPreview } from "../achievements/TargetsPreview.tsx";
+import { openAchievementsView } from "../achievements/targetActions.ts";
 import { Bar, quietNote, TimeLeft, type PlayingItem } from "./parts.tsx";
 import { FactList, genreYear, RowFacts, useFacts, type Facts } from "./facts.tsx";
 import { joinMeta, PlatformLabel } from "../platforms/PlatformIcon.tsx";
@@ -24,17 +28,24 @@ export interface LayoutProps {
   enter: boolean;
   /** Select mode (for the bulk bar); absent or off means a click opens the editor. */
   select?: PlaySelect;
+  /** The pinned game's id. It sorts first and says so. */
+  pinned?: number | null;
+  /** List only: bring a game to the top of the page (a click on its row). */
+  onShow?: (gameId: number) => void;
+  /** List only: keep the game on top where it is while something in the list is being used. */
+  onKeep?: () => void;
 }
 
 const HoldTag = () => <span className="pl-tag">On hold</span>;
 const OngoingTag = () => <span className="pl-tag ongoing">Ongoing</span>;
+const PinTag = () => <span className="pl-tag">Pinned</span>;
 const pct = (i: PlayingItem) => Math.round((i.row.progress ?? 0) * 100);
 
 /** "About 14h 25m to beat" for the run on show, or null (no length known, or an ongoing game). */
 const lengthOf = (i: PlayingItem, f: Facts) => runLengthText(i.playthrough, { ...i.game, hltbExtraMin: f.extra });
 
-/** The line of text under a title: where it is, how far, and (unless hidden) how long is left. */
-function Note({ item }: { item: PlayingItem }) {
+/** "Not played in 40 days", when a game has gone quiet. */
+export function Note({ item }: { item: PlayingItem }) {
   const n = quietNote(item.row, item.game.ongoing);
   return n ? (
     <span className="pl-warn">
@@ -43,7 +54,53 @@ function Note({ item }: { item: PlayingItem }) {
   ) : null;
 }
 
-/* ── A: List. Slim rows; the editor unfolds under the open one. ── */
+/** The pane's and the card back's title: it opens the game's details, as the big title on the List layout does. */
+function TitleButton({ item }: { item: PlayingItem }) {
+  const drawer = useGameDrawer();
+  return (
+    <button type="button" className="pl-tbtn" onClick={() => drawer.open(item.row.gameId)}>
+      {item.row.title}
+    </button>
+  );
+}
+
+/** Where a game stands, under its title in two panes and on the back of a card: the top card of the list shows the same. */
+function Standing({ item, props }: { item: PlayingItem; props: LayoutProps }) {
+  const r = item.row;
+  const left = props.showProgress && !item.game.ongoing;
+  const story = storyText(item.playthrough.storyMin);
+  return (
+    <>
+      <p>{metaLine(r, props.today, left)}</p>
+      <p className="pp-prog">
+        {ofLine(r, left)}
+        {!props.showProgress && r.lastPlayedOn ? `, last played ${ago(r.daysSincePlayed)}` : null}
+        {left && r.targetMin != null && r.progress != null ? <> · {pct(item)}%</> : null}
+        {left && r.hoursLeftMin != null ? <> · <b>{<TimeLeft minutes={r.hoursLeftMin} />}</b> left</> : null}
+        {story ? <> · {story}</> : null}
+      </p>
+    </>
+  );
+}
+
+/** Log time, the timer, Play on Steam and More, above the editor in the two-pane and card layouts. */
+function QuickRow({ item, today }: { item: PlayingItem; today: string }) {
+  const f = useFacts(item);
+  return (
+    <div className="pl-quick">
+      <GameActions item={item} today={today} f={f} />
+    </div>
+  );
+}
+
+/** The achievements being gone for, with "Unlocked it" for those added by hand. */
+const Goals = ({ gameId }: { gameId: number }) => (
+  <div className="pl-goals">
+    <TargetsPreview gameId={gameId} onOpenAll={() => openAchievementsView(gameId)} />
+  </div>
+);
+
+/* ── A: List. Slim rows; a click shows the game on top, and the chevron unfolds its editor. ── */
 
 function ListRow({ item, props, focusMe, clearFocus }: { item: PlayingItem; props: LayoutProps; focusMe: boolean; clearFocus: () => void }) {
   const r = item.row;
@@ -51,7 +108,7 @@ function ListRow({ item, props, focusMe, clearFocus }: { item: PlayingItem; prop
   const sel = props.select?.on ? props.select : null;
   const picked = !!sel?.has(r.gameId);
   const open = props.openId === id && !sel;
-  const head = useRef<HTMLButtonElement>(null);
+  const chev = useRef<HTMLButtonElement>(null);
   const f = useFacts(item);
   const showProgress = props.showProgress && !item.game.ongoing;
   const length = props.showProgress ? null : lengthOf(item, f);
@@ -59,7 +116,7 @@ function ListRow({ item, props, focusMe, clearFocus }: { item: PlayingItem; prop
   const story = storyText(item.playthrough.storyMin);
   useEffect(() => {
     if (focusMe) {
-      head.current?.focus();
+      chev.current?.focus();
       clearFocus();
     }
   }, [focusMe, clearFocus]);
@@ -67,11 +124,12 @@ function ListRow({ item, props, focusMe, clearFocus }: { item: PlayingItem; prop
     <article className={`pl-item${open ? " open" : ""}${r.onHold ? " held" : ""}${picked ? " picked" : ""}`} aria-label={r.title} data-pt={id} data-game-id={r.gameId} {...tint}>
       {sel ? <SelMark picked={picked} /> : null}
       <div className="pl-row">
-        <button ref={head} type="button" className={`pl-head${showProgress ? "" : " nl"}`} aria-expanded={sel ? undefined : open} aria-pressed={sel ? picked : undefined} aria-controls={sel ? undefined : `pl-ed-${id}`} onClick={() => (sel ? sel.toggle(r.gameId) : props.setOpen(open ? null : id))}>
+        <button type="button" className={`pl-head${showProgress ? "" : " nl"}`} aria-pressed={sel ? picked : undefined} onClick={() => (sel ? sel.toggle(r.gameId) : props.onShow?.(r.gameId))}>
           <GameArt game={item.game} w={96} />
           <span className="pl-main">
             <span className="pl-title">
               {r.title}
+              {props.pinned === r.gameId ? <PinTag /> : null}
               {item.game.ongoing ? <OngoingTag /> : null}
               {r.onHold ? <HoldTag /> : null}
             </span>
@@ -90,8 +148,17 @@ function ListRow({ item, props, focusMe, clearFocus }: { item: PlayingItem; prop
               <span>{r.hoursLeftMin == null ? "no target time" : "left"}</span>
             </span>
           ) : null}
-          <Icon icon={ChevronDown} className="pl-chev" />
         </button>
+        {sel ? null : (
+          <div className="pl-acts">
+            <button ref={chev} type="button" className="ibtn2 pl-exp" aria-expanded={open} aria-controls={`pl-ed-${id}`} aria-label={`Quick edit ${r.title}`} title="Quick edit" onClick={() => props.setOpen(open ? null : id)}>
+              <Icon icon={ChevronDown} className="pl-chev" />
+            </button>
+            <button type="button" className="ibtn2 kebab pl-more" aria-haspopup="menu" aria-label={`More actions for ${r.title}`} onClick={openGameMenu}>
+              <span className="kdots" aria-hidden="true" />
+            </button>
+          </div>
+        )}
       </div>
       {open ? (
         <div id={`pl-ed-${id}`} className="pl-edit" role="region" aria-label={`Edit ${r.title}`}>
@@ -102,7 +169,39 @@ function ListRow({ item, props, focusMe, clearFocus }: { item: PlayingItem; prop
   );
 }
 
-/** Up and Down move between games, Enter opens the editor (the row is a button), Escape closes it. */
+/**
+ * The quick editor for the game at the top of the List layout, which has no row of its own to unfold.
+ * It takes focus when it opens; Escape or Done closes it.
+ */
+export function SoloEditor({ item, today, onClose }: { item: PlayingItem; today: string; onClose: () => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    box.current?.focus({ preventScroll: true });
+    box.current?.scrollIntoView({ block: "nearest" });
+  }, []);
+  return (
+    <div
+      ref={box}
+      className="pn pl-solo"
+      tabIndex={-1}
+      onKeyDown={(e) => {
+        if (e.key !== "Escape" || e.defaultPrevented || fromField(e) || !e.currentTarget.contains(e.target as HTMLElement)) return;
+        e.preventDefault();
+        onClose();
+      }}
+    >
+      <div className="pl-solo-head">
+        <h2>Quick edit</h2>
+        <button type="button" className="btn ghost" onClick={onClose}>
+          Done
+        </button>
+      </div>
+      <PlaythroughEditor item={item} today={today} onBackToBacklog={onClose} />
+    </div>
+  );
+}
+
+/** Up and Down move between games. Enter presses the row (in the list it brings the game to the top), Escape closes an open editor. */
 function useListKeys(props: LayoutProps, scope: string, headSelector: string) {
   const root = useRef<HTMLDivElement>(null);
   const [focusId, setFocusId] = useState<number | null>(null);
@@ -130,10 +229,16 @@ function useListKeys(props: LayoutProps, scope: string, headSelector: string) {
 export function ListLayout(props: LayoutProps) {
   const { root, onKeyDown, focusId, clearFocus } = useListKeys(props, ".pl-item.open", ".pl-head");
   const row = (i: PlayingItem) => <ListRow key={i.row.playthroughId} item={i} props={props} focusMe={focusId === i.row.playthroughId} clearFocus={clearFocus} />;
+  if (!props.active.length && !props.held.length) return null;
   return (
-    <div ref={root} className="pl-list" onKeyDown={onKeyDown} role="group" aria-label="Games on the go">
+    <div ref={root} className="pl-list" onKeyDown={onKeyDown} onFocusCapture={props.onKeep} onContextMenuCapture={props.onKeep} role="group" aria-label="Games on the go">
       {/* One flat list of keyed children, so a game moving to On hold keeps its editor state. */}
-      {[...props.active.map(row), ...(props.held.length ? [<h2 key="hold" className="pl-group">On hold</h2>] : []), ...props.held.map(row)]}
+      {[
+        ...(props.onShow && props.active.length ? [<h2 key="also" className="pl-group pl-also">Also playing</h2>] : []),
+        ...props.active.map(row),
+        ...(props.held.length ? [<h2 key="hold" className="pl-group">On hold</h2>] : []),
+        ...props.held.map(row),
+      ]}
     </div>
   );
 }
@@ -152,6 +257,7 @@ function PaneItem({ item: i, props, on: current }: { item: PlayingItem; props: L
       {choosing ? <SelMark picked={picked} /> : null}
       <span className="pp-title">
         {r.title}
+        {props.pinned === r.gameId ? <PinTag /> : null}
         {i.game.ongoing ? <OngoingTag /> : null}
         {r.onHold ? <HoldTag /> : null}
       </span>
@@ -190,8 +296,6 @@ export function PanesLayout(props: LayoutProps) {
   const r = sel.row;
   const sf = useFacts(sel);
   const selTint = useArtTint(sel.game);
-  const selLeft = props.showProgress && !sel.game.ongoing;
-  const selStory = storyText(sel.playthrough.storyMin);
   return (
     <div ref={root} className="pp" data-open={picked && !props.select?.on ? "yes" : "no"} data-selecting={props.select?.on ? "" : undefined} onKeyDown={key}>
       <nav className="pp-list" aria-label="Games on the go">
@@ -205,20 +309,17 @@ export function PanesLayout(props: LayoutProps) {
           <GameArt game={sel.game} w={132} />
           <div>
             <h2>
-              {r.title}
+              <TitleButton item={sel} />
+              {props.pinned === r.gameId ? <PinTag /> : null}
               {sel.game.ongoing ? <OngoingTag /> : null}
               {r.onHold ? <HoldTag /> : null}
             </h2>
-            <p>{metaLine(r, props.today, selLeft)}</p>
-            <p className="pp-prog">
-              {ofLine(r, selLeft)}
-              {!props.showProgress && r.lastPlayedOn ? `, last played ${ago(r.daysSincePlayed)}` : null}
-              {selLeft && r.hoursLeftMin != null ? <> · <b>{<TimeLeft minutes={r.hoursLeftMin} />}</b> left</> : null}
-              {selStory ? <> · {selStory}</> : null}
-            </p>
+            <Standing item={sel} props={props} />
           </div>
         </header>
+        <QuickRow key={`q${r.playthroughId}`} item={sel} today={props.today} />
         <FactList item={sel} f={sf} today={props.today} wide />
+        <Goals key={`g${r.playthroughId}`} gameId={r.gameId} />
         <PlaythroughEditor key={r.playthroughId} item={sel} today={props.today} />
       </section>
     </div>
@@ -287,6 +388,7 @@ function Card({ item, props, open }: { item: PlayingItem; props: LayoutProps; op
             <GameArt game={item.game} w={460} style={{ width: "100%" }} />
             <span className="pc-title">
               {r.title}
+              {props.pinned === r.gameId ? <PinTag /> : null}
               {item.game.ongoing ? <OngoingTag /> : null}
               {r.onHold ? <HoldTag /> : null}
             </span>
@@ -298,7 +400,7 @@ function Card({ item, props, open }: { item: PlayingItem; props: LayoutProps; op
                   "No target time"
                 ) : (
                   <>
-                    <TimeLeft minutes={r.hoursLeftMin} /> <span>left</span>
+                    <TimeLeft minutes={r.hoursLeftMin} /> <span>left{r.progress != null ? `, ${pct(item)}% done` : ""}</span>
                   </>
                 )
               ) : (
@@ -318,7 +420,9 @@ function Card({ item, props, open }: { item: PlayingItem; props: LayoutProps; op
           <header className="pc-bhead">
             <GameArt game={item.game} w={96} />
             <h2>
-              {r.title}
+              <TitleButton item={item} />
+              {props.pinned === r.gameId ? <PinTag /> : null}
+              {item.game.ongoing ? <OngoingTag /> : null}
               {r.onHold ? <HoldTag /> : null}
             </h2>
             <button
@@ -333,6 +437,12 @@ function Card({ item, props, open }: { item: PlayingItem; props: LayoutProps; op
               Done
             </button>
           </header>
+          <div className="pc-standing">
+            <Standing item={item} props={props} />
+          </div>
+          <QuickRow item={item} today={props.today} />
+          <FactList item={item} f={f} today={props.today} wide />
+          <Goals gameId={r.gameId} />
           <PlaythroughEditor item={item} today={props.today} />
         </div>
       )}

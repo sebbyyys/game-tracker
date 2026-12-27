@@ -1,5 +1,5 @@
 import { Pencil } from "lucide-react";
-import { useMemo, useState, type MouseEvent } from "react";
+import { useMemo, useState } from "react";
 import { formatDuration, pluralize, runLengthText, withText } from "@gt/core";
 import { initials, pickArt } from "../../../lib/art.ts";
 import { shortDate } from "../../../lib/dates.ts";
@@ -15,6 +15,7 @@ import { agoWords } from "../../dashboard/rhythm.ts";
 import { useEditGame } from "../../editor/store.ts";
 import { useFacts } from "../../playing/facts.tsx";
 import { quietNote, type PlayingItem } from "../../playing/parts.tsx";
+import { openGameMenu } from "../../playing/layoutBits.tsx";
 import type { LayoutProps } from "../../playing/PlayLayouts.tsx";
 import { SelMark } from "../../playing/select.tsx";
 import { Icon } from "../../ui.tsx";
@@ -48,12 +49,6 @@ export default function PlayScreens({ active, held, today, showProgress, select 
       {held.map((item, i) => screen(item, i === held.length - 1 && i % 2 === 0))}
     </div>
   );
-}
-
-/** The game's own menu (the same one a right-click gives), under the button. */
-function openMenu(e: MouseEvent<HTMLButtonElement>) {
-  const b = e.currentTarget.getBoundingClientRect();
-  e.currentTarget.dispatchEvent(new window.MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: b.left, clientY: b.bottom }));
 }
 
 function PlayScreen({ item, wide, pinned, sessions, today, showProgress, select }: { item: PlayingItem; wide: boolean; pinned: boolean; sessions: Sessions | undefined; today: string; showProgress: boolean; select: Props["select"] }) {
@@ -123,7 +118,7 @@ function PlayScreen({ item, wide, pinned, sessions, today, showProgress, select 
         {g.steamAppId ? <a className="btn" href={`steam://run/${g.steamAppId}`}><Icon icon={StartIcon} small /> Play on Steam</a> : null}
         <button type="button" className="btn" onClick={() => edit(r.gameId, "play")}><Icon icon={Pencil} /> Edit</button>
         <button type="button" className="btn" onClick={() => drawer.open(r.gameId)}>Details</button>
-        <button type="button" className="btn hh-play-more" aria-label={`More actions for ${r.title}`} aria-haspopup="menu" onClick={openMenu}><span className="kdots" aria-hidden="true" /></button>
+        <button type="button" className="btn hh-play-more" aria-label={`More actions for ${r.title}`} aria-haspopup="menu" onClick={openGameMenu}><span className="kdots" aria-hidden="true" /></button>
       </div>
       {choosing ? (
         <button type="button" className="hh-play-pick" aria-pressed={picked} aria-label={`Select ${r.title}`} onClick={() => choosing.toggle(r.gameId)}>

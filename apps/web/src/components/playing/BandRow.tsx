@@ -1,7 +1,7 @@
 import { AlertCircle, BookOpen, Check, MoreHorizontal, Pencil, StickyNote } from "lucide-react";
 import { useState } from "react";
 import { formatDuration, runLengthText } from "@gt/core";
-import { ago } from "../../lib/dates.ts";
+import { lastPlayedText } from "../../lib/dates.ts";
 import { actions, useRunAction } from "../../lib/actions.ts";
 import { useGameDrawer } from "../../router.tsx";
 import { useEditGame } from "../editor/store.ts";
@@ -17,9 +17,9 @@ import { joinMeta, PlatformLabel } from "../platforms/PlatformIcon.tsx";
 import { DropIcon, PauseIcon } from "../icons/OwnIcon.tsx";
 
 /**
- * One game on the go in the dashboard's Now playing band: a single slim row with small art, title and target,
- * the time played and, with progress towards game length on, a thin progress bar and time left. Time comes from Steam.
- * The Now playing page has its own layouts (PlayList, PlayPanes, PlayCards).
+ * One game on the go in the dashboard's "Also playing" panel: a tile with its art, the time played, when it was last
+ * played and, with progress towards game length on, a thin bar and the time left. A click opens the game; the rest of
+ * what you can do with it is behind the tile's menu. The Now playing page has its own layouts.
  */
 export function BandRow({ item: raw, today, enter = false }: { item: PlayingItem; today: string; enter?: boolean }) {
   const item = withSteamPlayed(raw, today);
@@ -41,36 +41,36 @@ export function BandRow({ item: raw, today, enter = false }: { item: PlayingItem
   const note = quietNote(r, ongoing);
   const open = () => drawer.open(r.gameId);
   const storyTime = storyText(item.playthrough.storyMin);
+  const last = lastPlayedText(r, today);
   return (
-    <article className={`pr br${showProgress ? "" : " noleft"}${r.onHold ? " held" : ""}`} aria-label={r.title} data-game-id={r.gameId}>
+    <article className={`pr br${r.onHold ? " held" : ""}`} aria-label={r.title} data-game-id={r.gameId}>
       <button type="button" className="pr-art" tabIndex={-1} aria-hidden="true" onClick={open}>
-        <GameArt game={item.game} w={96} />
+        <GameArt game={item.game} />
       </button>
       <div className="pr-main">
         <h3 className="pr-title" title={r.title}>
           <button type="button" onClick={open}>{r.title}</button>
         </h3>
-        <span className={`br-sub${note ? " quiet" : ""}`} title={note ?? undefined}>
-          {note ? <Icon icon={AlertCircle} /> : null}
+        <span className={`br-line${showProgress ? "" : " pct played"}`}>
+          <b>{formatDuration(r.playedMin)}</b> played{storyTime ? `, ${storyTime.toLowerCase()}` : ""}
+        </span>
+        {note ? (
+          <span className="br-line quiet"><Icon icon={AlertCircle} />{note}</span>
+        ) : (
+          <span className="br-line">{r.onHold ? "On hold" : last.charAt(0).toUpperCase() + last.slice(1)}</span>
+        )}
+        <span className="br-sub">
           {showProgress ? r.target : <span className="br-len">{joinMeta([r.platform ? <PlatformLabel name={r.platform} /> : null, ongoing ? "Ongoing" : r.platform ? length?.replace(/^A/, "a") : length])}</span>}
         </span>
       </div>
-      <div className="pr-prog">
-        {showProgress ? (
-          <>
-            <Bar title={r.title} frac={frac} pct={pct} enter={enter} head={false} />
-            <span className="pct"><Pct pct={pct} /></span>
-          </>
-        ) : (
-          <span className="pct played">
-            <b>{formatDuration(r.playedMin)}</b> played{storyTime ? `, ${storyTime.toLowerCase()}` : ""}{!progress && r.lastPlayedOn ? `, last played ${ago(r.daysSincePlayed)}` : ""}
-          </span>
-        )}
-      </div>
       {showProgress ? (
-        <div className="pr-left">
-          <TimeLeft minutes={r.hoursLeftMin} />
-          <span>{r.hoursLeftMin == null ? "no target" : "left"}</span>
+        <div className="pr-prog">
+          <Bar title={r.title} frac={frac} pct={pct} enter={enter} head={false} />
+          <span className="pct"><Pct pct={pct} /></span>
+          <span className="pr-left">
+            <TimeLeft minutes={r.hoursLeftMin} />
+            <span>{r.hoursLeftMin == null ? "no target" : "left"}</span>
+          </span>
         </div>
       ) : null}
       <div className="pr-act">
@@ -107,15 +107,12 @@ export function BandRow({ item: raw, today, enter = false }: { item: PlayingItem
   );
 }
 
-/** Blanks at the final row height, for loading. */
+/** Blanks at the final tile size, for loading. */
 export function BandRowSkeleton() {
   return (
     <div className="pr br sk" aria-hidden="true">
-      <span className="pr-art"><Skel w={96} h={45} r={4} /></span>
-      <div className="pr-main"><Skel w="50%" h={18} /></div>
-      <div className="pr-prog"><Skel h={5} r={3} /></div>
-      <div className="pr-left"><Skel w={70} h={22} style={{ marginLeft: "auto" }} /></div>
-      <div className="pr-act"><Skel w={72} h={32} r={8} /></div>
+      <span className="pr-art"><Skel w="100%" h={120} r={8} /></span>
+      <div className="pr-main"><Skel w="70%" h={18} /><Skel w="50%" h={14} /></div>
     </div>
   );
 }

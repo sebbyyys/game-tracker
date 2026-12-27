@@ -435,6 +435,10 @@ export const DashboardModel = z
         score: z.number(),
         rank: z.number().int(),
         weeksToFinish: nNum,
+        place: z.number().int().openapi({ description: "Place in the Next order (1, 2, 3); the list is in this order. score and rank are the older pick score and pick rank." }),
+        priority: priorityKey,
+        reasons: z.array(z.string()),
+        reason: z.string(),
       }),
     ),
     recentCompletions: z.array(

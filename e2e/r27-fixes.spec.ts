@@ -46,6 +46,12 @@ async function post<T = any>(page: Page, path: string, json?: unknown): Promise<
 const newGame = async (page: Page, name: string, status = "playing") => (await post<{ result: { id: number; title: string } }>(page, "api/games", { title: `${TAG} ${name}`, status })).result;
 const detail = async (page: Page, id: number) => (await (await page.request.get(`api/games/${id}`)).json()) as { game: { status: string }; playthroughs: { id: number; active: boolean; result: string | null }[]; completions: { id: number; completedOn: string; score: number | null }[] };
 
+/** Desktop: picking several games is in the header's View menu. */
+async function selectGames(page: Page) {
+  await page.getByRole("button", { name: "View", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Select several games" }).click();
+}
+
 // ── Keyboard shortcuts ──
 
 test("g then a letter goes to a page, and ? lists the shortcuts", async ({ page }) => {
@@ -117,7 +123,7 @@ test("Now playing: select games, shelve them, undo, then mark them complete with
   const [a, b, c] = [await newGame(page, "Bulk A"), await newGame(page, "Bulk B"), await newGame(page, "Bulk C")];
   await page.goto("playing");
   await expect(page.getByRole("heading", { name: "Now playing", level: 1 })).toBeVisible();
-  await page.getByRole("button", { name: "Select", exact: true }).click();
+  await selectGames(page);
   const pick = (g: { id: number }) => page.locator(`.pl-item[data-game-id="${g.id}"] .pl-head`);
   await pick(a).click();
   await pick(b).click();
@@ -134,7 +140,7 @@ test("Now playing: select games, shelve them, undo, then mark them complete with
   await expect.poll(async () => (await detail(page, b.id)).game.status).toBe("playing");
 
   // Mark all three complete on one date.
-  await page.getByRole("button", { name: "Select", exact: true }).click();
+  await selectGames(page);
   for (const g of [a, b, c]) await pick(g).click();
   await expect(bar).toContainText("3 selected");
   await bar.getByRole("button", { name: "Mark complete" }).click();
@@ -153,7 +159,7 @@ test("Now playing: select mode works in the cards and two-pane layouts too, and 
   const [a, b] = [await newGame(page, "Drop A"), await newGame(page, "Drop B")];
   await page.evaluate(() => localStorage.setItem("gt.playing.view", "panes"));
   await page.goto("playing");
-  await page.getByRole("button", { name: "Select", exact: true }).click();
+  await selectGames(page);
   const item = page.locator(`.pp-item[data-game-id="${b.id}"]`);
   await item.click();
   await expect(item).toHaveAttribute("aria-pressed", "true");
@@ -162,7 +168,7 @@ test("Now playing: select mode works in the cards and two-pane layouts too, and 
   await page.getByRole("button", { name: "Done selecting" }).click();
   await page.evaluate(() => localStorage.setItem("gt.playing.view", "cards"));
   await page.reload();
-  await page.getByRole("button", { name: "Select", exact: true }).click();
+  await selectGames(page);
   const face = page.locator(`.pc[data-game-id="${a.id}"] .pc-face`);
   await face.click();
   await expect(face).toHaveAttribute("aria-pressed", "true");

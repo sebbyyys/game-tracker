@@ -201,10 +201,15 @@ test("the setting is in Settings under Goals and pace, and switches it all on an
 
   await nowPlaying(page);
   await expect(page.locator(".page-head p")).toContainText("left between them");
-  await page.getByRole("switch", { name: "Show time left" }).click();
+  const view = page.getByRole("button", { name: "View", exact: true });
+  const timeLeft = page.getByRole("menuitemcheckbox", { name: "Show time left" });
+  await view.click();
+  await timeLeft.click();
   await expect.poll(async () => (await settings(page)).playing.showProgress).toBe(false);
   await expect(page.locator(".page-head p")).not.toContainText("left between them");
-  await expect(page.getByRole("switch", { name: "Show time left" })).toHaveCount(0);
+  await view.click();
+  await expect(page.getByRole("menuitemradio", { name: "List", exact: true })).toBeVisible();
+  await expect(timeLeft).toHaveCount(0);
 });
 
 test("sorting, search, Pick for tonight and the Completed table follow the setting", async ({ page }) => {
@@ -212,10 +217,10 @@ test("sorting, search, Pick for tonight and the Completed table follow the setti
   // A saved "least time left" order reads as recently played while progress is off, and is not overwritten.
   await page.evaluate(() => sessionStorage.setItem("gt-play-sort", "left"));
   await nowPlaying(page);
-  const sort = page.getByRole("combobox", { name: "Sort" });
-  await expect(sort).toContainText("Recently played");
-  await sort.click();
-  await expect(page.getByRole("option")).toHaveText(["Recently played", "Title"]);
+  await page.getByRole("button", { name: "View", exact: true }).click();
+  const menu = page.getByRole("menu", { name: "View" });
+  await expect(menu.getByRole("menuitemradio", { name: "Recently played", exact: true })).toHaveAttribute("aria-checked", "true");
+  await expect(menu.getByRole("menuitemradio")).toHaveText(["List", "Two panes", "Cards", "Recently played", "Title"]);
   await page.keyboard.press("Escape");
   expect(await page.evaluate(() => sessionStorage.getItem("gt-play-sort"))).toBe("left");
 
@@ -239,7 +244,9 @@ test("sorting, search, Pick for tonight and the Completed table follow the setti
   await page.goto("completed");
   await expect(page.getByRole("columnheader", { name: /Pace vs HLTB/ })).toBeVisible();
   await nowPlaying(page);
-  await expect(sort).toContainText("Least time left");
+  await page.getByRole("button", { name: "View", exact: true }).click();
+  await expect(menu.getByRole("menuitemradio", { name: "Least time left", exact: true })).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("Escape");
   await page.keyboard.press("Control+k");
   await page.keyboard.type(`log 1h ${TITLE}`);
   await expect(page.getByRole("option", { name: new RegExp(TITLE) }).first()).toContainText("7h 00m left now");

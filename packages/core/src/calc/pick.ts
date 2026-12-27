@@ -7,10 +7,11 @@ import { formatDuration } from "../durations.ts";
 import { tagKey } from "../tags.ts";
 import type { Game, Settings, TrackerData } from "../types.ts";
 
-import { isBacklog, lengthBucket, rankPicks } from "./backlog.ts";
+import { isBacklog, isPickEligible, lengthBucket } from "./backlog.ts";
 import { playingRow } from "./playing.ts";
 import { runLengthText, showsProgress } from "./progress.ts";
 import { isFirstRun } from "./runs.ts";
+import { nextOrder } from "./what-next.ts";
 
 export type PickMode = "any" | "continue" | "new";
 
@@ -106,7 +107,8 @@ export function pickForTonight(data: TrackerData, settings: Settings, today: str
   }
 
   if (mode !== "continue") {
-    const ranks = rankPicks(data.games.filter(tagged), settings);
+    // Places are the whole list's, so "Number 3" is the same game here and on the Backlog page, filtered or not.
+    const ranks = nextOrder(data.games.filter(isPickEligible), settings, today).filter((r) => tagged(games.get(r.gameId)!));
     const scores = ranks.map((r) => r.score);
     const lo = Math.min(...scores);
     const hi = Math.max(...scores);
@@ -122,7 +124,7 @@ export function pickForTonight(data: TrackerData, settings: Settings, today: str
       } else if (minutes !== null && main !== null && main > minutes * 15) {
         score -= 10; // a 60-hour epic isn't tonight's best start when you have an hour
       }
-      reasons.push(r.rank === 1 ? "Top of your pick list" : `Pick rank ${r.rank}`);
+      reasons.push(r.place === 1 ? "Top of your Next list" : `Number ${r.place} in your Next list`);
       if (game.priority === "High") reasons.push("High priority");
       const bucket = lengthBucket(main, settings);
       if (!fits && bucket) reasons.push(bucket.label);

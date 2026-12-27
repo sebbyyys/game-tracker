@@ -4,6 +4,7 @@
  * Everything changed is undone, so dev counts end where they began. No dev game ids are assumed.
  */
 import { expect, test, type Page } from "@playwright/test";
+import { startSelecting } from "./backlog-helpers.ts";
 
 test.use({ viewport: { width: 1440, height: 900 } });
 test.describe.configure({ mode: "serial" });
@@ -48,7 +49,8 @@ test("Move to submenu opens with the arrow keys and Esc closes level by level", 
 });
 
 test("Shift+F10 opens the menu for the focused row and Esc returns focus", async ({ page }) => {
-  const btn = page.locator("tbody tr[data-game-id]").first().getByRole("checkbox");
+  // The row's first control: checkboxes only show after View, then Select.
+  const btn = page.locator("tbody tr[data-game-id]").first().getByRole("button").first();
   await btn.focus();
   await page.keyboard.press("Shift+F10");
   await expect(menu(page)).toBeVisible();
@@ -74,6 +76,7 @@ test("right-click on the page background offers Add game", async ({ page }) => {
 test("multi-select: Delete from the menu acts on the selection, then Undo restores it", async ({ page }) => {
   const before = await counts(page);
   const rows = page.locator("tbody tr[data-game-id]");
+  await startSelecting(page);
   await rows.nth(0).getByRole("checkbox").check();
   await rows.nth(1).getByRole("checkbox").check();
   await rows.nth(0).click({ button: "right", position: { x: 40, y: 12 } });

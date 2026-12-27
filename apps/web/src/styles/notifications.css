@@ -36,6 +36,21 @@ html.rail .nt-btn .nt-dot { display: block; position: absolute; top: 9px; left: 
 .cs-when { text-align: right; flex: none; }
 .cs-when b { display: block; font-weight: 600; }
 .cs-when span { color: var(--text2); font-size: var(--fs-ui); }
+.cs-more { margin-left: auto; }
+.cs-more + .cs-all { margin-left: 0; }
+/* One line (Classic): heading, the soonest game, its date and countdown, then the links. It wraps on narrow screens. */
+.cs.one { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: var(--s-4); row-gap: var(--s-1); padding-block: var(--s-3); }
+.cs.one .cs-head { display: contents; }
+.cs.one .cs-head .mark { display: none; }
+.cs.one .cs-list { flex: 1 1 320px; min-width: 0; order: 1; }
+.cs.one .cs-row { flex-wrap: wrap; column-gap: var(--s-3); row-gap: 0; padding: 0; }
+.cs.one .cs-text { display: contents; }
+.cs.one .cs-title { order: 0; }
+.cs.one .cs-when { order: 1; display: inline-flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--s-3); text-align: left; }
+.cs.one .cs-when b { display: inline; font-weight: 500; }
+.cs.one .cs-text p { order: 2; margin: 0; }
+.cs.one .cs-more { order: 2; margin-left: 0; }
+.cs.one .cs-all { order: 3; margin-left: auto; }
 @media (max-width: 640px) {
   .cs { padding-inline: var(--s-4); }
   .cs-row { gap: var(--s-3); }

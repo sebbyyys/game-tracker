@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_SETTINGS, rankWhatNext, whatNextScore, type WhatNextGame } from "../src/index.ts";
+import { DEFAULT_SETTINGS, nextOrder, nextPlaces, nextReason, rankWhatNext, whatNextScore, type WhatNextGame } from "../src/index.ts";
 
 const today = "2026-12-21";
 const g = (id: number, over: Partial<WhatNextGame> = {}): WhatNextGame => ({
@@ -66,5 +66,23 @@ describe("what next", () => {
     const r = rankWhatNext([g(1, { priority: "Low" }), g(2, { priority: "High" })], off, today);
     expect(r[0]!.score).toBe(r[1]!.score);
     expect(r[1]!.rank).toBe(1);
+  });
+});
+
+describe("next order", () => {
+  it("gives every game its own place, and leaves ongoing games out", () => {
+    const r = nextOrder([g(2), g(1), g(3, { ongoing: true })], s, today);
+    expect(r.map((e) => [e.gameId, e.place, e.rank])).toEqual([[1, 1, 1], [2, 2, 1]]);
+  });
+
+  it("places already scored rows the same way, unscored ones left out", () => {
+    const rows = [{ id: 2, title: "B", score: 50 }, { id: 3, title: "A", score: 50 }, { id: 1, title: "C", score: 90 }, { id: 4, title: "D", score: null }];
+    expect([...nextPlaces(rows)]).toEqual([[1, 1], [3, 2], [2, 3]]);
+  });
+
+  it("puts the reasons in one line, priority first", () => {
+    expect(nextReason({ reasons: ["Short: 8h", "High priority", "Waiting a year"] })).toBe("High priority, short, waiting a year");
+    expect(nextReason({ reasons: ["Short: 8h", "High priority", "Owned"] }, { priority: false })).toBe("Short");
+    expect(nextReason({ reasons: ["Owned"] })).toBe("");
   });
 });

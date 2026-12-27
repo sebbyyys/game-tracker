@@ -70,7 +70,18 @@ export function storePrefs({ hidden, order, auto, ...sizes }: ColumnPrefs): stri
   return JSON.stringify(auto ? sizes : { hidden, order, ...sizes });
 }
 
-export const isDefaultPrefs = (p: ColumnPrefs) => p.hidden.length === 0 && p.order.length === 0 && !p.widths;
+export const isDefaultPrefs = (p: ColumnPrefs, defaultHidden: readonly string[] = []) =>
+  p.order.length === 0 && !p.widths && p.hidden.length === defaultHidden.length && defaultHidden.every((id) => p.hidden.includes(id));
+
+/** What "Reset to default" goes back to: the table's own set of hidden columns. */
+export const defaultPrefs = (defaultHidden: readonly string[] = []): ColumnPrefs => ({ hidden: [...defaultHidden], order: [], ...(defaultHidden.length ? { auto: true } : null) });
+
+/** Hides `ids` as well, for someone who had chosen columns (once, after an update). Null when they never did: the defaults cover them. */
+export function hideAlso(raw: string | null | undefined, ids: readonly string[]): string | null {
+  if (!choseColumns(raw)) return null;
+  const p = parsePrefs(raw);
+  return storePrefs({ ...p, hidden: [...new Set([...p.hidden, ...ids])] });
+}
 
 /**
  * The movable columns in the user's order. Ids the user never ordered (new columns) go right after the column
