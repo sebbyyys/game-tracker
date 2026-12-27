@@ -160,6 +160,6 @@ export function paceLine(r: PlayingRow, ongoing: boolean, today: string): string
   if (r.targetMin == null) return "No target time for this game yet.";
   if (r.playedMin >= r.targetMin) return `Past its ${targetWords(r.target)}.`;
   if (r.paceMinPerWeek && r.estFinish) return `At ${formatDuration(Math.round(r.paceMinPerWeek))} a week, done around ${shortDate(r.estFinish, today)}.`;
-  const why = r.daysActive == null ? "no start date" : r.daysActive <= 0 ? "started today" : "nothing logged yet";
+  const why = r.daysActive == null ? "no start date" : r.daysActive <= 0 ? "started today" : r.playedMin > 0 ? "nothing logged since the start" : "nothing logged yet";
   return `No finish date yet: ${why}.`;
 }

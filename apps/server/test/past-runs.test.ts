@@ -42,6 +42,20 @@ async function setup(steamMin: number | null = null) {
   return { ...t, g, json, add, detail, runs, rows, comps, game, summary, start };
 }
 
+describe("pace of the run being played", () => {
+  it("counts the dated time since its start only, on Now playing and the dashboard", async () => {
+    const t = await setup(1320); // 22h on Steam from before
+    await t.db.update(games).set({ hltbMainMin: 3000 }).where(eq(games.id, t.g.id));
+    await t.start({ startedOn: "2026-12-11" });
+    const rows = async () => [(await t.json("/api/views/playing")).rows[0].row, (await t.json("/api/stats")).nowPlaying[0]];
+    for (const row of await rows()) expect(row).toMatchObject({ playedMin: 1320, paceMinPerWeek: null, estFinish: null });
+
+    const [pt] = await t.rows();
+    await addSession(t.db, pt!.id, { minutes: 190, playedOn: today, today }, "ui");
+    for (const row of await rows()) expect(row).toMatchObject({ playedMin: 1320, paceMinPerWeek: 190, estFinish: "2027-02-12" });
+  });
+});
+
 describe("adding a past run", () => {
   it("adds a finished run with its completion, leaves the game where it is, and Undo takes it all back", async () => {
     const t = await setup();

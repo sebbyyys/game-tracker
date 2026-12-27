@@ -11,7 +11,7 @@ export function playingRows(data: TrackerData, settings: Settings, today: string
     .flatMap((playthrough) => {
       const game = gameById.get(playthrough.gameId);
       return playthrough.active && game?.status === "playing"
-        ? [{ game, playthrough, row: playingRow(playthrough, game, settings, today, isFirstRun(playthrough, data.playthroughs, data.completions)) }]
+        ? [{ game, playthrough, row: playingRow(playthrough, game, settings, today, isFirstRun(playthrough, data.playthroughs, data.completions), data.sessions?.filter((s) => s.playthroughId === playthrough.id)) }]
         : [];
     })
     .sort(

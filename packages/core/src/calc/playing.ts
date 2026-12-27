@@ -1,6 +1,7 @@
 import { addDays, daysBetween } from "../dates.ts";
 import { formatDuration } from "../durations.ts";
 import { runTime } from "./runs.ts";
+import type { StatSession } from "./run-stats.ts";
 import type { Game, Playthrough, Settings, Target } from "../types.ts";
 
 /** Now Playing table row for one active playthrough. All durations in minutes. */
@@ -31,7 +32,7 @@ export interface PlayingRow {
   daysActive: number | null;
   daysSincePlayed: number | null;
   stale: boolean;
-  /** Minutes played per week since tracking started. */
+  /** Minutes a week since the run started. */
   paceMinPerWeek: number | null;
   estFinish: string | null;
 }
@@ -53,6 +54,21 @@ export function targetMinutes(pt: Playthrough, game: Game): number | null {
   }
 }
 
+/** Pace is taken over at least this many days, so a first long evening doesn't read as a week's habit. */
+const PACE_MIN_DAYS = 7;
+
+/**
+ * Minutes this run has had since its start day, which is what its pace is worked out from. Dated time counts from that
+ * day on (never more than the run holds). A run with no dated time goes by its own logged time less the clock at the
+ * start, unless it was last played before it started. Steam's total has no date, so it never counts by itself.
+ */
+function minutesSinceStart(pt: Playthrough, sessions: readonly StatSession[], runMin: number, today: string): number {
+  const startedOn = pt.startedOn!;
+  if (sessions.length) return Math.min(runMin, sessions.reduce((n, s) => (s.playedOn >= startedOn && s.playedOn <= today ? n + s.minutes : n), 0));
+  if (pt.lastPlayedOn !== null && pt.lastPlayedOn < startedOn) return 0;
+  return Math.max(0, pt.playedMin - pt.clockStartMin);
+}
+
 /**
  * Computes one Now Playing row:
  * - played (this run's time) = the larger of the logged time and Steam's total, minus the clock at the start; progress and time left use it
@@ -62,10 +78,11 @@ export function targetMinutes(pt: Playthrough, game: Game): number | null {
  * - daysActive = today − startedOn; daysSincePlayed = today − lastPlayedOn
  * - on-hold rows are never stale (and callers leave them out of time-left totals)
  * - stale when daysSincePlayed ≥ staleAfterDays, or, never played yet, when daysActive ≥ staleAfterDays
- * - paceMinPerWeek = (played − clockStart) / daysActive × 7; null when daysActive ≤ 0 or nothing played since start
+ * - paceMinPerWeek = time since the start day / max(daysActive, 7) × 7; null without a start date (or one still to come)
+ *   and when nothing was played since then (see `minutesSinceStart`)
  * - estFinish = today + ceil(hoursLeft / pace × 7) days; today when nothing is left; null when pace or target unknown
  */
-export function playingRow(pt: Playthrough, game: Game, settings: Settings, today: string, firstRun = true): PlayingRow {
+export function playingRow(pt: Playthrough, game: Game, settings: Settings, today: string, firstRun = true, sessions: readonly StatSession[] = []): PlayingRow {
   const time = runTime(pt, game.steamPlaytimeMin, firstRun);
   const useSteam = time.source === "steam";
   const playedMin = time.runMin;
@@ -77,7 +94,8 @@ export function playingRow(pt: Playthrough, game: Game, settings: Settings, toda
   const idleDays = daysSincePlayed ?? daysActive;
   const stale = !pt.onHold && idleDays !== null && idleDays >= settings.staleAfterDays;
 
-  const paceMinPerWeek = daysActive === null || daysActive <= 0 || playedMin <= 0 ? null : (playedMin / daysActive) * 7;
+  const sinceStart = daysActive === null || daysActive < 0 ? 0 : minutesSinceStart(pt, sessions, playedMin, today);
+  const paceMinPerWeek = sinceStart <= 0 ? null : (sinceStart / Math.max(daysActive!, PACE_MIN_DAYS)) * 7;
 
   let estFinish: string | null = null;
   if (hoursLeftMin === 0) estFinish = today;

@@ -196,9 +196,9 @@ export function registerStatsRoutes(app: OpenAPIHono<AppEnv>) {
     }),
     async (c) => {
       const { db, today } = c.get("deps");
-      const [data, settings] = await Promise.all([loadTrackerData(db), getSettings(db)]);
+      const [data, settings, sessions] = await Promise.all([loadTrackerData(db), getSettings(db), listSessions(db)]);
       const day = today();
-      const rows = playingRows(data, settings, day).map((r) => ({ ...r, game: viewGame(r.game) }));
+      const rows = playingRows({ ...data, sessions }, settings, day).map((r) => ({ ...r, game: viewGame(r.game) }));
       return c.json({ today: day, rows }, 200);
     },
   );
@@ -251,12 +251,11 @@ export function registerStatsRoutes(app: OpenAPIHono<AppEnv>) {
     async (c) => {
       const { db, today } = c.get("deps");
       const q = c.req.valid("query");
-      const [data, settings] = await Promise.all([loadTrackerData(db), getSettings(db)]);
+      const [data, settings, sessions] = await Promise.all([loadTrackerData(db), getSettings(db), listSessions(db)]);
       const effective = q.year === undefined ? settings : { ...settings, statsYear: q.year };
       const day = q.today ?? today();
-      const dash = computeDashboard(data, effective, day);
+      const dash = computeDashboard({ ...data, sessions }, effective, day);
       const g = settings.goals;
-      const sessions = await listSessions(db);
       const extraGoals = computeExtraGoals(data, sessions, g, day);
       const pace = recentPace(sessions, day, settings.hoursPerWeek);
       return c.json(extraGoals.length ? { ...dash, pace, extraGoals } : { ...dash, pace }, 200);
