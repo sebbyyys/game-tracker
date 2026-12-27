@@ -1,7 +1,7 @@
 import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { afterEach, describe, expect, it } from "vitest";
 import { sql } from "drizzle-orm";
@@ -12,6 +12,8 @@ import type { FetchLike } from "../src/enrich/sources.ts";
 import { games, activity } from "../src/db/schema.ts";
 import { SteamImporter } from "../src/import/steam.ts";
 import { saveSettings } from "../src/services/index.ts";
+import { listCalendarReleases, notifyReleases } from "../src/notify/releases.ts";
+import type { Notifier } from "../src/notify/notifier.ts";
 import { IgdbClient, toRichGame } from "../src/wishlist/igdb.ts";
 import { testApp } from "./app-helpers.ts";
 import { testDb } from "./helpers.ts";
@@ -30,6 +32,8 @@ interface RawIgdb {
   collections?: string[];
   franchises?: string[];
   critics?: [rating: number, count: number];
+  /** How IGDB writes the release date ("2027", "Q3 2027", "Jun 04, 2027"). */
+  human?: string;
 }
 interface Web {
   igdb: RawIgdb[];
@@ -55,6 +59,7 @@ const rawOf = (g: RawIgdb) => ({
   franchises: g.franchises?.map((name) => ({ name })),
   aggregated_rating: g.critics?.[0],
   aggregated_rating_count: g.critics?.[1],
+  release_dates: g.date && g.human ? [{ date: Date.parse(`${g.date}T00:00:00Z`) / 1000, human: g.human }] : undefined,
 });
 
 function fetcher(w: Web): FetchLike {
@@ -1027,5 +1032,118 @@ describe("developers, series and critic score", () => {
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe("a release date that moves", () => {
+  const NOW = new Date("2026-12-15T12:00:00Z");
+  const day = (date: string) => steamEntry({ date, soon: true, genres: ["Action"] });
+  const lines = async (db: Db) => (await db.select().from(activity).orderBy(asc(activity.id))).map((a) => a.summary);
+  /** An upcoming game as its first lookup left it. */
+  const coming = (db: Db, over: Partial<typeof games.$inferInsert> = {}) =>
+    add(db, { title: "Zz coming", steamAppId: 5, releaseYear: 2027, releaseDate: "2027-03-12", genre: "Action", hltbMainMin: 60, steamExtrasCheckedAt: NOW, detailsCheckedAt: NOW, ...over });
+
+  it("follows the store to a new day, year and all, with one line that can be undone", async () => {
+    const w = web({ store: { 5: day("4 Jun, 2027") } });
+    const { db, filler } = await setup(w, { now: NOW });
+    const g = await coming(db, { releaseNotifiedAt: NOW });
+    const r = await filler.fillOne(g.id);
+    expect(r.filled).toEqual(["releaseDate"]);
+    expect(await get(db, g.id)).toMatchObject({ releaseDate: "2027-06-04", releaseYear: 2027, releaseNotifiedAt: null });
+    expect(await lines(db)).toEqual(["Release date of Zz coming moved from 12 Mar 2027 to 4 Jun 2027"]);
+    // Nothing more while the date stays
+    expect((await filler.fillOne(g.id)).activityId).toBeNull();
+
+    w.store[5] = day("3 Feb, 2028");
+    const again = await filler.fillOne(g.id);
+    expect(await get(db, g.id)).toMatchObject({ releaseDate: "2028-02-03", releaseYear: 2028 });
+    // Undo means "not this": the date goes back and stays.
+    await undo(db, again.activityId!, "ui");
+    expect(await get(db, g.id)).toMatchObject({ releaseDate: "2027-06-04", releaseYear: 2027 });
+    expect((await get(db, g.id)).detailsSkip.sort()).toEqual(["releaseDate", "releaseYear"]);
+    await filler.fillOne(g.id, "ui", { manual: true });
+    expect((await get(db, g.id)).releaseDate).toBe("2027-06-04");
+  });
+
+  it("is due again a day later, and tells the calendar and the launch day about the new date only", async () => {
+    let now = NOW;
+    const h = await testDb();
+    handles.push(h);
+    const filler = new DetailsFiller(h.db, { fetch: fetcher(web({ store: { 5: day("4 Jun, 2027") } })), gaps: { "*": 0 }, now: () => now, timeZone: "UTC" });
+    const g = await coming(h.db, { genres: [], developers: [] });
+    now = new Date("2026-12-17T12:00:00Z");
+    expect(await filler.due()).toEqual([g.id]);
+    expect(await filler.run()).toMatchObject({ checked: 1, filled: 1 });
+    expect((await listCalendarReleases(h.db, "2026-12-17")).map((r) => r.releaseDate)).toEqual(["2027-06-04"]);
+    const sent: unknown[] = [];
+    const notifier = { notify: async (n: unknown) => void sent.push(n) } as unknown as Notifier;
+    expect(await notifyReleases(h.db, notifier, "2027-03-12")).toBe(0);
+    expect(await notifyReleases(h.db, notifier, "2027-06-04")).toBe(1);
+    expect(sent).toMatchObject([{ title: "Zz coming is out today" }]);
+  });
+
+  it("keeps the date it has for anything vaguer, out already, or marked to be left alone", async () => {
+    const cases: [string, Partial<typeof games.$inferInsert>, string][] = [
+      ["a quarter", {}, "Q3 2027"],
+      ["a month", {}, "Jun 2027"],
+      ["a year", {}, "2028"],
+      ["no date yet", {}, "Coming soon"],
+      ["out already", { releaseDate: "2025-03-12", releaseYear: 2025, steamExtrasCheckedAt: null }, "4 Jun, 2027"],
+      ["out today", { releaseDate: "2026-12-15", releaseYear: 2026 }, "4 Jun, 2027"],
+      ["left alone", { detailsSkip: ["releaseDate"] }, "4 Jun, 2027"],
+    ];
+    for (const [name, over, said] of cases) {
+      const { db, filler } = await setup(web({ store: { 5: day(said) } }), { now: NOW });
+      const g = await coming(db, over);
+      await filler.fillOne(g.id, "ui", { manual: true });
+      expect([name, (await get(db, g.id)).releaseDate]).toEqual([name, g.releaseDate]);
+      expect([name, await lines(db)]).toEqual([name, []]);
+    }
+  });
+
+  it("moves only the date when the year was cleared, and names what else it filled", async () => {
+    const { db, filler } = await setup(web({ store: { 5: day("3 Feb, 2028") } }), { now: NOW });
+    const g = await coming(db, { releaseYear: null, detailsSkip: ["releaseYear"], genre: null });
+    await filler.fillOne(g.id);
+    expect(await get(db, g.id)).toMatchObject({ releaseDate: "2028-02-03", releaseYear: null, genre: "Action" });
+    expect(await lines(db)).toEqual(["Release date of Zz coming moved from 12 Mar 2027 to 3 Feb 2028; filled in genre"]);
+  });
+
+  it("takes IGDB's day before Steam's, but not a date of IGDB's that only stands for a year or a quarter", async () => {
+    const after = async (igdb: Partial<RawIgdb>, said: string) => {
+      const w = web({ igdb: [{ id: 9, name: "Zz coming", ...igdb }], store: { 5: day(said) } });
+      const { db, filler } = await setup(w, { igdb: true, now: NOW });
+      // Every field filled: IGDB is asked all the same, as the date can still move.
+      const g = await coming(db, { igdbId: 9, series: [], hltbExtraMin: 60, hltb100Min: 60 });
+      await filler.fillOne(g.id);
+      return (await get(db, g.id)).releaseDate;
+    };
+    expect(await after({ date: "2027-07-01" }, "4 Jun, 2027")).toBe("2027-07-01");
+    expect(await after({ date: "2027-07-01", human: "Jul 01, 2027" }, "Coming soon")).toBe("2027-07-01");
+    expect(await after({ date: "2027-12-31", human: "2027" }, "4 Jun, 2027")).toBe("2027-06-04");
+    expect(await after({ date: "2027-12-31", human: "2027" }, "2027")).toBe("2027-03-12");
+    expect(await after({ date: "2027-09-30", human: "Q3 2027" }, "Coming soon")).toBe("2027-03-12");
+    expect(await after({}, "4 Jun, 2027")).toBe("2027-06-04");
+  });
+
+  it("does not let Steam's date take over while IGDB, which knows the game, cannot be asked", async () => {
+    const w = web({ store: { 5: day("4 Jun, 2027") }, fail: { host: "api.igdb.com", status: 400 } });
+    const { db, filler } = await setup(w, { igdb: true, now: NOW });
+    const g = await coming(db, { igdbId: 9 });
+    await filler.fillOne(g.id);
+    expect((await get(db, g.id)).releaseDate).toBe("2027-03-12");
+  });
+
+  it("leaves the date alone after you type another year", async () => {
+    const t = await testApp();
+    handles.push({ db: t.db, close: t.close } as DbHandle);
+    const patch = async (releaseYear: number) => {
+      const g = (await json(await t.api("/api/games", { method: "POST", json: { title: `Zz typed ${releaseYear}` } }))).result;
+      await t.db.update(games).set({ releaseYear: 2027, releaseDate: "2027-03-12" }).where(eq(games.id, g.id));
+      await t.api(`/api/games/${g.id}`, { method: "PATCH", json: { releaseYear } });
+      return (await get(t.db, g.id)).detailsSkip;
+    };
+    expect(await patch(2028)).toEqual(["releaseDate"]);
+    expect(await patch(2027)).toEqual([]);
   });
 });

@@ -220,6 +220,8 @@ export async function updateGame(db: Db, id: number, patch: GamePatch, source: A
     let updated = row;
     const undo: UndoOp[] = [];
     const cleared = clearedFields(row, changes);
+    // A year typed against the exact date: your word on when it comes out, so a lookup must not move the date any more.
+    if (changes.releaseYear != null && row.releaseDate && Number(row.releaseDate.slice(0, 4)) !== changes.releaseYear) cleared.push("releaseDate");
     if (cleared.length) changes.detailsSkip = mergeSkip(row.detailsSkip, cleared);
     // A new target starts over: the next price at or below it alerts again.
     if (changes.priceTargetMinor !== undefined) changes.priceAlertedMinor = null;

@@ -3,7 +3,8 @@
  * (for a Steam game with none: your default platform, else the one most of your Steam games are on).
  *
  * Rules:
- *  - only empty fields are filled; a value you (or the sheet) set is never overwritten;
+ *  - only empty fields are filled; a value you (or the sheet) set is never overwritten. One exception: the date of a game
+ *    that is not out yet follows the sources when they move it;
  *  - server-kept copies of what a store says (the Steam extras, every genre it lists, developers, series and the
  *    critics' score) are written quietly and refreshed: they are not edits, so no activity and no undo;
  *  - sources in order: IGDB (only with IGDB keys; by id, by Steam app, else a careful title match), then the Steam store
@@ -18,6 +19,7 @@ import { record, restoreOp, type ActivitySource, type UndoOp } from "../activity
 import type { Db, Tx } from "../db/client.ts";
 import { toGame } from "../db/mappers.ts";
 import { games } from "../db/schema.ts";
+import { day } from "../services/edit-words.ts";
 import { NotFoundError } from "../services/errors.ts";
 import { getSettings } from "../services/settings.ts";
 import { AuthError, TransientError } from "../wishlist/http.ts";
@@ -39,6 +41,10 @@ const RECHECK_UNRELEASED_MS = DAY_MS;
 export interface Found {
   releaseYear?: number;
   releaseDate?: string;
+  /** IGDB's date stands for a month, quarter or year, not a day. */
+  vagueDate?: boolean;
+  /** IGDB knows the game from before but could not be asked this time. */
+  igdbUnanswered?: boolean;
   genre?: string;
   /** Every genre listed: Steam's, else IGDB's (empty: IGDB answered and lists none). */
   genres?: string[];
@@ -280,6 +286,19 @@ export function planFill(row: typeof games.$inferSelect, f: Found, platform: str
   return c;
 }
 
+/**
+ * A release date that moved: while a game is not out (its stored date is still to come), a different exact day from the
+ * lookup replaces it, and the year with it. Never from a vague date, and never once the date is marked to be left alone.
+ */
+export function planMove(row: typeof games.$inferSelect, f: Found, today: string): { releaseDate?: string; releaseYear?: number } {
+  if (row.releaseDate == null || row.releaseDate <= today || row.detailsSkip.includes("releaseDate")) return {};
+  // IGDB's date comes first; if it could not answer, Steam's alone does not take over from it.
+  const date = f.igdbUnanswered ? undefined : f.vagueDate ? f.steam?.exactDate : f.releaseDate;
+  if (!date || date === row.releaseDate) return {};
+  const year = Number(date.slice(0, 4));
+  return { releaseDate: date, ...(year !== row.releaseYear && !row.detailsSkip.includes("releaseYear") ? { releaseYear: year } : {}) };
+}
+
 function planFillAll(row: typeof games.$inferSelect, f: Found, platform: string | null): Partial<typeof games.$inferInsert> {
   const c: Partial<typeof games.$inferInsert> = {};
   if (row.releaseYear == null && f.releaseYear != null) c.releaseYear = f.releaseYear;
@@ -370,14 +389,24 @@ export class DetailsFiller {
     return best.item.igdbId;
   }
 
+  private today(): string {
+    return todayIn(this.opts.timeZone ?? "UTC", this.now());
+  }
+
   private needsIgdb(g: typeof games.$inferSelect): boolean {
+    // A date still to come can move.
+    if (g.releaseDate != null && g.releaseDate > this.today() && !g.detailsSkip.includes("releaseDate")) return true;
     return g.series == null || g.releaseYear == null || g.releaseDate == null || blank(g.genre) || g.igdbId == null || (g.steamAppId == null && !g.notOnSteam) || g.hltbMainMin == null || g.hltbExtraMin == null || g.hltb100Min == null;
   }
 
   /** `protected`: the public demo answers from its bundled list here instead (apps/demo/src/lookup.ts). */
   protected async fromIgdb(game: typeof games.$inferSelect, f: Found): Promise<void> {
     const igdb = this.igdb;
-    if (!igdb || this.igdbBroken || !this.needsIgdb(game)) return;
+    if (!igdb || !this.needsIgdb(game)) return;
+    if (this.igdbBroken) {
+      f.igdbUnanswered = game.igdbId != null;
+      return;
+    }
     try {
       let id = game.igdbId;
       if (id == null && game.steamAppId != null) id = await igdb.idForSteamApp(game.steamAppId);
@@ -389,7 +418,10 @@ export class DetailsFiller {
       }
       f.igdbId = g.igdbId;
       if (g.year != null) f.releaseYear = g.year;
-      if (g.releaseDate) f.releaseDate = g.releaseDate;
+      if (g.releaseDate) {
+        f.releaseDate = g.releaseDate;
+        f.vagueDate = g.vagueDate;
+      }
       const genre = primaryGenre(g.genres);
       if (genre) f.genre = genre;
       f.genres = genreList(g.genres);
@@ -405,6 +437,7 @@ export class DetailsFiller {
         if (t?.fullMin != null) f.hltb100Min = t.fullMin;
       }
     } catch (e) {
+      f.igdbUnanswered = game.igdbId != null;
       if (e instanceof AuthError) {
         this.igdbBroken = true;
         this.opts.log?.(`Game details: ${e.message} IGDB is skipped until the server restarts.`);
@@ -420,8 +453,7 @@ export class DetailsFiller {
   private unreleased(g: typeof games.$inferSelect, f: Found): boolean {
     const releaseDate = f.releaseDate ?? g.releaseDate;
     const releaseYear = f.releaseYear ?? g.releaseYear;
-    const now = this.now();
-    const today = todayIn(this.opts.timeZone ?? "UTC", now);
+    const today = this.today();
     const year = Number(today.slice(0, 4));
     return (releaseYear == null && releaseDate == null) || (releaseDate != null && releaseDate > today) || (releaseYear != null && releaseYear > year);
   }
@@ -510,7 +542,8 @@ export class DetailsFiller {
       if (!row || row.deletedAt) throw new NotFoundError("That game doesn't exist.");
       const wantsPlatform = blank(row.platform) && (row.steamAppId != null || f.steamAppId != null);
       const platform = wantsPlatform ? ((await getSettings(tx)).defaultPlatform ?? (await this.commonPlatform(tx))) : null;
-      const changes = planFill(row, f, platform, opts.manual);
+      const move = planMove(row, f, this.today());
+      const changes = { ...planFill(row, f, platform, opts.manual), ...move };
       const filled = Object.keys(changes);
       // Steam store extras are server-kept facts: refreshed every time, not undoable, never an activity.
       const quiet: Partial<typeof games.$inferInsert> = {};
@@ -539,8 +572,10 @@ export class DetailsFiller {
         const all = { ...changes, ...extra, ...unskip, ...reDate };
         undo.push(restoreOp("games", row, all));
         await tx.update(games).set({ ...all, ...quiet, detailsCheckedAt: checkedAt }).where(eq(games.id, gameId));
-        const what = filled.map((k) => LABELS[k] ?? k).join(", ");
-        activityId = await record(tx, { action: "details.fill", summary: `Filled in details for ${row.title}: ${what}`, undo, source, parents: [] });
+        const what = filled.filter((k) => !(k in move)).map((k) => LABELS[k] ?? k).join(", ");
+        const moved = move.releaseDate ? `Release date of ${row.title} moved from ${day(row.releaseDate)} to ${day(move.releaseDate)}` : "";
+        const summary = !moved ? `Filled in details for ${row.title}: ${what}` : what ? `${moved}; filled in ${what}` : moved;
+        activityId = await record(tx, { action: "details.fill", summary, undo, source, parents: [] });
       } else {
         await tx.update(games).set({ ...quiet, detailsCheckedAt: checkedAt }).where(eq(games.id, gameId));
       }

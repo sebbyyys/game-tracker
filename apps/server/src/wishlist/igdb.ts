@@ -157,7 +157,7 @@ export class IgdbClient {
 
   /** One game with its Steam app id (from IGDB's external sources), or null. */
   async richById(id: number): Promise<IgdbRichGame | null> {
-    const rows = await this.query(`fields ${RICH_FIELDS}; where id = ${Math.trunc(id)}; limit 1;`);
+    const rows = await this.query(`fields ${RICH_FIELDS},release_dates.date,release_dates.human; where id = ${Math.trunc(id)}; limit 1;`);
     return rows[0] ? toRichGame(rows[0]) : null;
   }
 
@@ -200,6 +200,8 @@ export interface IgdbRichGame extends IgdbGame {
   series: string[];
   /** IGDB's average of critic reviews (0 to 100), from at least three. */
   criticScore: number | null;
+  /** `releaseDate` only stands for a month, quarter or year. */
+  vagueDate?: boolean;
 }
 
 export interface IgdbTimes {
@@ -218,10 +220,20 @@ interface RawRichGame extends RawGame {
   franchises?: { name?: string }[];
   aggregated_rating?: number;
   aggregated_rating_count?: number;
+  release_dates?: { date?: number; human?: string }[];
 }
 
 /** Fewer critic reviews than this say too little to show a score. */
 const MIN_CRITICS = 3;
+
+/** How IGDB writes a date that is not a day: "TBD", "2027", "Q3 2027", "Mar 2027". */
+const VAGUE_DATE = /^(TBD|\d{4}|(Q[1-4]|[A-Za-z]{3,9}\.?),? +\d{4})$/i;
+
+/** IGDB gives `first_release_date` for a vaguely announced game too; its release dates for that day say which it is. */
+function isVagueDate(r: RawRichGame): boolean {
+  const same = (r.release_dates ?? []).filter((d) => d.date === r.first_release_date);
+  return same.length > 0 && same.every((d) => VAGUE_DATE.test((d.human ?? "").trim()));
+}
 
 /** IGDB's external source id for Steam. */
 const STEAM_SOURCE = 1;
@@ -239,6 +251,7 @@ export function toRichGame(r: RawGame): IgdbRichGame {
     developers: (raw.involved_companies ?? []).filter((c) => c.developer).map((c) => c.company?.name).filter((n): n is string => !!n),
     series: [...(raw.collections ?? []), ...(raw.franchises ?? [])].map((s) => s.name).filter((n): n is string => !!n),
     criticScore: typeof raw.aggregated_rating === "number" && (raw.aggregated_rating_count ?? 0) >= MIN_CRITICS ? Math.min(100, Math.max(0, Math.round(raw.aggregated_rating))) : null,
+    ...(isVagueDate(raw) ? { vagueDate: true } : {}),
   };
 }
 
