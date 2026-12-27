@@ -115,13 +115,13 @@ export function LinkIcons({ f, title }: { f: Facts; title: string }) {
   );
 }
 
-/** The detail list beside the hero and under the two-pane title: only facts that exist, no empty rows. `wide` (two panes) leaves out what the editor right below already shows: dates, area, notes. */
-export function FactList({ item, f, today, wide = false }: { item: PlayingItem; f: Facts; today: string; wide?: boolean }) {
+/** The detail list beside the hero and under the two-pane title: only facts that exist, no empty rows. `wide` (two panes) leaves out what the editor right below already shows: dates, area, notes. `head` off drops genre, year and platform (the hero writes them under its title). */
+export function FactList({ item, f, today, wide = false, head = true }: { item: PlayingItem; f: Facts; today: string; wide?: boolean; head?: boolean }) {
   const r = item.row;
   const rows: [string, React.ReactNode][] = [];
   const gy = genreYear(f);
-  if (gy) rows.push(["Genre and year", gy]);
-  if (r.platform) rows.push(["Platform", <PlatformLabel name={r.platform} size={20} />]);
+  if (gy && head) rows.push(["Genre and year", gy]);
+  if (r.platform && head) rows.push(["Platform", <PlatformLabel name={r.platform} size={20} />]);
   if (f.ach && wide) rows.push(["Achievements", <>{f.ach.done} of {f.ach.total} unlocked <span className="sub">{Math.round((f.ach.done / f.ach.total) * 100)}%</span></>]);
   if (r.startedOn && !wide) rows.push(["Started", <>{shortDate(r.startedOn, today)}{r.daysActive != null ? <span className="sub"> {r.daysActive === 0 ? "today" : pluralize(r.daysActive, "day ago", "days ago")}</span> : null}</>]);
   if (f.area && !wide) rows.push(["Where you are", f.area]);
