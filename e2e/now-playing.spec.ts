@@ -63,13 +63,42 @@ test.afterEach(async ({ page }) => {
   expect((await (await page.request.get("api/settings")).json()).playing).toEqual(before.settings);
 });
 
-const layout = (page: Page, name: "List" | "Two panes" | "Cards") => page.getByRole("button", { name: `${name} layout` });
 const editor = (page: Page, title: string) => page.getByRole("group", { name: `Edit ${title}`, exact: true });
+// The layout, the order, time left and picking several are in the header's View menu.
+const viewButton = (page: Page) => page.getByRole("button", { name: "View", exact: true });
+const viewMenu = (page: Page) => page.getByRole("menu", { name: "View" });
+const layoutItem = (page: Page, name: "List" | "Two panes" | "Cards") => viewMenu(page).getByRole("menuitemradio", { name, exact: true });
+const timeLeftItem = (page: Page) => viewMenu(page).getByRole("menuitemcheckbox", { name: "Show time left" });
+async function expectLayout(page: Page, name: "List" | "Two panes" | "Cards") {
+  await viewButton(page).click();
+  await expect(layoutItem(page, name)).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("Escape");
+  await expect(viewMenu(page)).toHaveCount(0);
+}
+async function hideTimeLeft(page: Page) {
+  await viewButton(page).click();
+  await timeLeftItem(page).click();
+  await viewButton(page).click();
+  await expect(layoutItem(page, "List")).toBeVisible();
+  await expect(timeLeftItem(page)).toHaveCount(0);
+  await page.keyboard.press("Escape");
+}
+/** List layout: a game's quick editor is behind its row's chevron, or behind More when it is the game on top. */
+async function quickEdit(page: Page, title: string) {
+  const chevron = page.getByRole("button", { name: `Quick edit ${title}`, exact: true });
+  const top = page.locator(".hero-slide", { has: page.getByRole("heading", { name: title, exact: true }) });
+  await expect(chevron.or(top)).toBeVisible();
+  if (await chevron.isVisible()) await chevron.click();
+  else {
+    await top.getByRole("button", { name: "More", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Quick edit" }).click();
+  }
+}
 /** Opens the first game's editor in whichever layout is showing. */
 async function openFirst(page: Page, which: "List" | "Two panes" | "Cards", title: string) {
   await page.evaluate((l) => localStorage.setItem("gt.playing.view", l === "List" ? "list" : l === "Cards" ? "cards" : "panes"), which);
   await page.goto("playing");
-  if (which === "List") await page.locator("article", { hasText: title }).first().locator(".pl-head").click();
+  if (which === "List") await quickEdit(page, title);
   else if (which === "Two panes") await page.locator(".pp-item", { hasText: title }).click();
   else await page.getByRole("button", { name: `Edit ${title}`, exact: true }).click();
   await expect(editor(page, title)).toBeVisible();
@@ -80,13 +109,15 @@ test("switch between the three layouts, open the editor in each, and it survives
   const first = rows[0]!;
   const title = first.game.title;
   await page.goto("playing");
-  await expect(layout(page, "List")).toHaveAttribute("aria-pressed", "true");
+  await expectLayout(page, "List");
   for (const which of ["Two panes", "Cards", "List"] as const) {
-    await layout(page, which).click();
-    await expect(layout(page, which)).toHaveAttribute("aria-pressed", "true");
+    await viewButton(page).click();
+    await layoutItem(page, which).click();
+    await expect(viewButton(page)).toBeFocused();
+    await expectLayout(page, which);
     await page.reload();
-    await expect(layout(page, which)).toHaveAttribute("aria-pressed", "true");
     await page.getByRole("heading", { name: "Now playing", level: 1 }).waitFor();
+    await expectLayout(page, which);
   }
   for (const which of ["List", "Two panes", "Cards"] as const) {
     await openFirst(page, which, title);
@@ -103,7 +134,7 @@ test("switch between the three layouts, open the editor in each, and it survives
   await expect(editor(page, title)).toBeHidden();
 });
 
-test("keyboard: arrows move between rows, Enter opens, Escape closes", async ({ page }) => {
+test("keyboard: arrows move between rows, Enter shows the game on top, the chevron edits and Escape closes", async ({ page }) => {
   const { rows } = await view(page);
   await page.evaluate(() => localStorage.setItem("gt.playing.view", "list"));
   await page.goto("playing");
@@ -114,10 +145,25 @@ test("keyboard: arrows move between rows, Enter opens, Escape closes", async ({ 
     await page.keyboard.press("ArrowDown");
     await expect(heads.nth(1)).toBeFocused({ timeout: 1000 });
   }).toPass({ timeout: 10_000 });
+  const next = (await page.locator(".pl-item").nth(1).getAttribute("aria-label"))!;
   await page.keyboard.press("Enter");
+  await expect(page.locator(".hero-slide .hero-title")).toHaveText(next);
+  await expect(page.locator(".hero-title button")).toBeFocused();
+  const chevron = page.locator(".pl-exp").first();
+  await chevron.press("Enter");
   await expect(page.getByRole("group", { name: /^Edit / })).toBeVisible();
+  await expect(chevron).toHaveAttribute("aria-expanded", "true");
   await page.keyboard.press("Escape");
   await expect(page.getByRole("group", { name: /^Edit / })).toBeHidden();
+  await expect(chevron).toBeFocused();
+  // The game on top has no row: More opens its editor under the card, and Escape hands focus back.
+  const more = page.locator(".hero").getByRole("button", { name: "More", exact: true });
+  await more.press("Enter");
+  await page.getByRole("menuitem", { name: "Quick edit" }).press("Enter");
+  await expect(editor(page, next)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(editor(page, next)).toBeHidden();
+  await expect(more).toBeFocused();
   expect(rows.length).toBeGreaterThan(1);
 });
 
@@ -158,7 +204,10 @@ test("Started on can be changed", async ({ page }) => {
 
 test("On hold moves a game to the On hold group and out of the header total", async ({ page }) => {
   const { rows } = await view(page);
-  const r = rows.find((x) => x.row.hoursLeftMin != null)!;
+  await page.evaluate(() => localStorage.setItem("gt.playing.view", "list"));
+  await page.goto("playing");
+  const onTop = await page.locator(".hero-slide .hero-title").innerText();
+  const r = rows.find((x) => x.row.hoursLeftMin != null && x.game.title !== onTop)!;
   await openFirst(page, "List", r.game.title);
   const sub = page.locator(".page-head p");
   await expect(sub).toContainText(`${rows.length} games`);
@@ -197,8 +246,7 @@ test("hiding time left removes it from the page, the editor and the dashboard", 
   await openFirst(page, "List", r.game.title);
   const sub = page.locator(".page-head p");
   await expect(sub).toContainText("left between them");
-  await page.getByRole("switch", { name: "Show time left" }).click();
-  await expect(page.getByRole("switch", { name: "Show time left" })).toHaveCount(0);
+  await hideTimeLeft(page);
   await expect(sub).not.toContainText("left between them");
   await expect(sub).toContainText(`${rows.length} games`);
   await expect(editor(page, r.game.title).getByLabel("Time left")).toHaveCount(0);
@@ -216,8 +264,7 @@ test("with progress off, no target figures show in any layout, the editor or the
   const { rows } = await view(page);
   const r = rows.find((x) => x.row.targetMin != null)!;
   await page.goto("playing");
-  await page.getByRole("switch", { name: "Show time left" }).click();
-  await expect(page.getByRole("switch", { name: "Show time left" })).toHaveCount(0);
+  await hideTimeLeft(page);
   const noTarget = async () => {
     await expect(page.getByRole("progressbar")).toHaveCount(0);
     await expect(page.locator(".pbar")).toHaveCount(0);
@@ -244,7 +291,8 @@ test("with progress off, no target figures show in any layout, the editor or the
   await expect(page.locator(".pband .pct.played").first()).toContainText("played");
   await progressOn(page);
   await page.goto("playing");
-  await expect(page.getByRole("switch", { name: "Show time left" })).toBeChecked();
+  await viewButton(page).click();
+  await expect(timeLeftItem(page)).toHaveAttribute("aria-checked", "true");
 });
 
 test("with progress on, the target figures and the editor's target fields are back", async ({ page }) => {

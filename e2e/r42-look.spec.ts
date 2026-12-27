@@ -121,14 +121,17 @@ for (const style of ["classic", "midnight"])
     await put(page, { playing: { pinnedGameId: red.id } });
     await open(page, "playing", style);
 
-    await expect(row(page, red.id)).toHaveAttribute("data-tint", "");
+    // The pinned game is the card on top, the others are rows under it.
     await expect(hero(page)).toHaveAttribute("data-tint", "");
-    expect(await row(page, red.id).evaluate((e) => getComputedStyle(e).backgroundImage)).toContain("gradient");
     for (const g of [grey, bare]) {
       await expect(row(page, g.id)).toBeVisible();
       await expect(row(page, g.id)).not.toHaveAttribute("data-tint");
       expect(await row(page, g.id).evaluate((e) => getComputedStyle(e).backgroundImage)).toBe("none");
     }
+    // Moved down into the list, the coloured game's row is tinted.
+    await page.getByRole("button", { name: "Next game" }).click();
+    await expect(row(page, red.id)).toHaveAttribute("data-tint", "");
+    expect(await row(page, red.id).evaluate((e) => getComputedStyle(e).backgroundImage)).toContain("gradient");
   });
 
 for (const style of ["classic", "midnight"])
@@ -141,7 +144,10 @@ for (const style of ["classic", "midnight"])
       for (const g of games) {
         await put(page, { playing: { pinnedGameId: g.id } });
         await open(page, "playing", style, theme);
+        // First as the card on top, then, moved on from, as a row.
+        await expect(hero(page)).toContainText(g.title);
         for (const card of [hero(page), row(page, g.id)]) {
+          if ((await card.count()) === 0) await page.getByRole("button", { name: "Next game" }).click();
           await expect(card).toHaveAttribute("data-tint", "");
           const found = await worst(page, card);
           expect(found.length).toBeGreaterThan(2);
@@ -168,7 +174,7 @@ test("the switch in Appearance turns the tint off, and Lamplight and Handheld ha
   await toggle.click();
   await expect(toggle).not.toBeChecked();
   await page.goto("playing");
-  await expect(row(page, g.id)).toBeVisible();
+  await expect(hero(page)).toContainText(g.title);
   await expect(page.locator("[data-tint]")).toHaveCount(0);
 });
 

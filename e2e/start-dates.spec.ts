@@ -45,7 +45,14 @@ test("start with a past date, mark complete, see Started and Days to finish, und
     await expect.poll(async () => (await counts(page)).playing).toBe(before.playing + 1);
 
     await page.goto("playing");
-    await page.locator("article", { hasText: title }).first().locator(".pl-head").click(); // opens the editor
+    const chevron = page.getByRole("button", { name: `Quick edit ${title}`, exact: true });
+    const top = page.locator(".hero-slide", { has: page.getByRole("heading", { name: title, exact: true }) });
+    await expect(chevron.or(top)).toBeVisible();
+    if (await chevron.isVisible()) await chevron.click(); // opens the editor
+    else {
+      await top.getByRole("button", { name: "More", exact: true }).click();
+      await page.getByRole("menuitem", { name: "Quick edit" }).click();
+    }
     await page.getByRole("group", { name: `Edit ${title}` }).getByRole("button", { name: "Mark complete" }).click();
     const dlg = page.getByRole("dialog", { name: "Mark complete" });
     await expect(dlg.getByLabel("Started on")).toHaveValue(iso(9));

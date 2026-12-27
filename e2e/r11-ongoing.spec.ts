@@ -161,6 +161,14 @@ test("Now playing shows hours played, not time left, for an ongoing game", async
     return route.fulfill({ response: res, json: j });
   });
   await page.goto("playing");
+  // The game on top has no row under it: check it there, then move on so it is listed too.
+  const top = page.locator(".hero-slide");
+  await expect(top).toBeVisible();
+  if ((await top.locator(".hero-title").innerText()) === title) {
+    await expect(top.locator(".pl-tag.ongoing")).toHaveText("Ongoing");
+    await expect(top.locator(".hs-prog")).toHaveCount(0);
+    await page.getByRole("button", { name: "Next game" }).click();
+  }
   const first = page.getByRole("article", { name: title, exact: true });
   await expect(first.locator(".pl-tag.ongoing")).toHaveText("Ongoing");
   await expect(first.locator(".pl-left")).toHaveCount(0);
@@ -169,12 +177,19 @@ test("Now playing shows hours played, not time left, for an ongoing game", async
   await expect(first).not.toContainText("Not played in");
   const kind = page.getByRole("group", { name: "Show finishable or ongoing games" });
   await kind.getByRole("button", { name: "Ongoing" }).click();
-  await expect(page.locator(".pl-item")).toHaveCount(1);
+  await expect(top.locator(".hero-title")).toHaveText(title);
+  await expect(page.locator(".pl-item")).toHaveCount(0);
   await expect(page.locator(".page-head p")).not.toContainText("left between them");
   await kind.getByRole("button", { name: "Finishable" }).click();
   await expect(page.getByRole("article", { name: title, exact: true })).toHaveCount(0);
   await expect(page.locator(".page-head p")).toContainText("left between them");
   await kind.getByRole("button", { name: "All" }).click();
-  await page.getByRole("article", { name: title, exact: true }).locator(".pl-head").click();
+  const chevron = page.getByRole("button", { name: `Quick edit ${title}`, exact: true });
+  await expect(chevron.or(top.getByRole("heading", { name: title, exact: true }))).toBeVisible();
+  if (await chevron.isVisible()) await chevron.click();
+  else {
+    await top.getByRole("button", { name: "More", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Quick edit" }).click();
+  }
   await expect(page.getByRole("group", { name: /^Edit / }).getByText("Target", { exact: true })).toHaveCount(0);
 });
