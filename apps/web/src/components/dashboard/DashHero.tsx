@@ -61,7 +61,7 @@ function Hero({ item, today }: { item: PlayingItem; today: string }) {
   const toBeat = showProgress && !g.ongoing && g.hltbMainMin ? `About ${formatDuration(g.hltbMainMin).replace(/ 00m$/, "")} to beat.` : "";
   const where = [r.currentArea ? `You're in ${r.currentArea.replace(/\.$/, "")}.` : "", toBeat].filter(Boolean).join(" ");
   return (
-    <div className="dh-card dh-hero" style={style} data-mood={mood ? "" : undefined}>
+    <div className="dh-card dh-hero" data-game-id={r.gameId} style={style} data-mood={mood ? "" : undefined}>
       <GameArt game={g} variant="hero" className="dh-bg" />
       <div className="dh-body">
         <p className="dh-kicker">{run?.label ?? pt.name ?? "Current run"}</p>
