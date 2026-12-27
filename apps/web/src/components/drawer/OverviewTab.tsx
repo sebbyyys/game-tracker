@@ -1,5 +1,5 @@
 import { ExternalLink, StickyNote } from "lucide-react";
-import { useMemo } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { buildRuns, costPerHourMinor, earlierScoredRuns, formatDuration, formatMinor, formatPaid, formatPercent, formatRatio, lifetimeMin, pluralize, runLength, SOURCE_LABEL, type Game } from "@gt/core";
 import { STATUS_HUE } from "../../lib/nav.ts";
 import { useSettings } from "../../lib/queries.ts";
@@ -29,7 +29,10 @@ export function OverviewTab({ d, mid, onTab, onAddNote }: { d: DrawerData; mid: 
   const progress = useShowProgress();
   const { game, backlog, playing, completed } = d;
   const status = game.status;
-  const earlier = useMemo(() => earlierScoredRuns(buildRuns(d.game, d.detail.playthroughs, d.detail.completions)), [d.game, d.detail.playthroughs, d.detail.completions]);
+  const runs = useMemo(() => buildRuns(d.game, d.detail.playthroughs, d.detail.completions), [d.game, d.detail.playthroughs, d.detail.completions]);
+  const earlier = useMemo(() => earlierScoredRuns(runs), [runs]);
+  // The review of the finish whose score is shown: typed on the finish, else on its run.
+  const review = d.latest ? (runs.find((r) => r.completionId === d.latest!.id)?.review ?? d.latest.notes) : null;
   const totalNote = playing && playing.row.totalMin > playing.row.playedMin ? `${formatDuration(playing.row.totalMin)} total` : undefined;
   const played = status === "playing" ? (playing?.row.playedMin ?? null) : status === "completed" ? (completed?.row?.playedMin ?? d.latest?.playedMin ?? null) : null;
   // The story time of the run on show: the current run's, or the latest completion's.
@@ -233,6 +236,7 @@ export function OverviewTab({ d, mid, onTab, onAddNote }: { d: DrawerData; mid: 
                 {niceDate(d.latest?.completedOn)}
               </Key>
             </dl>
+            {review?.trim() ? <Review key={d.latest!.id} text={review} /> : null}
             {mid ? null : facts}
           </>
         )}
@@ -290,6 +294,38 @@ function genreLine({ genre, genres }: Pick<Game, "genre" | "genres">): string | 
   if (!genres || genres.length < 2) return genre ? `Genre: ${genre}` : null;
   const own = genre && !genres.some((g) => g.toLowerCase() === genre.trim().toLowerCase()) ? [genre] : [];
   return `Genres: ${[...own, ...genres].join(", ")}`;
+}
+
+/** Your review, under the score: a long one shows its first lines until you ask for the rest. */
+function Review({ text }: { text: string }) {
+  const ref = useRef<HTMLParagraphElement>(null);
+  const [open, setOpen] = useState(false);
+  const [long, setLong] = useState(false);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || open) return;
+    const measure = () => setLong(el.scrollHeight > el.clientHeight + 1);
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const seen = new ResizeObserver(measure);
+    seen.observe(el);
+    return () => seen.disconnect();
+  }, [text, open]);
+  return (
+    <section aria-labelledby="dw-review" className="dw-review">
+      <h3 id="dw-review" className="dw-h3">
+        Review
+      </h3>
+      <p ref={ref} className={open ? "dw-prose" : "dw-prose clamp"}>
+        {text}
+      </p>
+      {long ? (
+        <button type="button" className="btn sm dw-more" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+          {open ? "Show less" : "Show more"}
+        </button>
+      ) : null}
+    </section>
+  );
 }
 
 const RECENT = 6;

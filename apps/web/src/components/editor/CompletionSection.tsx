@@ -163,12 +163,12 @@ export function CompletionFields({
       <NamesField names={v.playedWith} onChange={(next) => save({ playedWith: next }, `Names on ${title} updated.`)} />
       <div className="span2">
         <TextCommit
-          label="Review notes"
+          label="Review"
           value={v.notes ?? ""}
           multiline
           placeholder="What stood out?"
           onSave={async (n) => {
-            await save({ notes: n }, `Notes for ${title} saved.`);
+            await save({ notes: n }, `Review of ${title} saved.`);
             return null;
           }}
         />

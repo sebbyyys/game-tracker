@@ -50,6 +50,8 @@
 .dw-col { display: contents; }
 .dw-h3 { font: 600 var(--fs-ui)/1.2 var(--ui); color: var(--text2); margin-bottom: var(--s-2); }
 .dw-prose { white-space: pre-wrap; color: var(--text); font-size: var(--fs-body); line-height: 1.5; }
+.dw-review .dw-prose { overflow-wrap: anywhere; }
+.dw-review .dw-prose.clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
 
 /* Overview: three headline figures, then a quiet two-column fact list. */
 .dw-keys { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-4); margin: 0; }
