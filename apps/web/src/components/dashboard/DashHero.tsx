@@ -1,7 +1,10 @@
 import { ArrowDown, ArrowUp, ExternalLink } from "lucide-react";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { addDays, buildRuns, formatDuration, pluralize, runLengthText, targetMinutes, weekSummary } from "@gt/core";
-import { useAchievements, useGame, useGameIndex, usePlaying, useSessions, useStats } from "../../lib/queries.ts";
+import { useAchievements, useGame, useGameIndex, usePlaying, useSessions, useSettings, useSetup, useStats } from "../../lib/queries.ts";
+import { noPaceYet } from "../../lib/firstDay.ts";
+import type { Dashboard } from "../../lib/types.ts";
+import { GoalBar } from "../charts/index.ts";
 import { usePinned } from "../../lib/pin.ts";
 import { useGameDrawer } from "../../router.tsx";
 import { LogTimeDialog } from "../actions/LogTimeDialog.tsx";
@@ -10,16 +13,16 @@ import { pickHero } from "../playing/order.ts";
 import { useShowProgress, type PlayingItem } from "../playing/parts.tsx";
 import { TimerButton } from "../time/TimerButton.tsx";
 import { sampleMood, type Mood } from "../wrapped/mood.ts";
-import { EmptyState, GameArt, Icon, Skel } from "../ui.tsx";
-import { ExtraGoalRows } from "./ExtraGoals.tsx";
+import { EmptyState, GameArt, Icon, Skel, Warn } from "../ui.tsx";
+import { ExtraGoalRows, GoalEditor, goalSegments } from "./ExtraGoals.tsx";
 import { agoWords } from "./rhythm.ts";
 import { NextGameLink } from "../playing/NothingOn.tsx";
 import { AchievementsIcon, TimeIcon } from "../icons/OwnIcon.tsx";
 import "../../styles/runs.css";
 import "../../styles/dash-hero.css";
 
-/** A calm hero for the pinned game and a "This week" strip beside it. */
-export function DashHero({ today }: { today: string }) {
+/** A calm hero for the pinned game and a "This week" strip beside it. `goal` puts the year goal in that strip. */
+export function DashHero({ today, goal }: { today: string; goal?: boolean }) {
   const q = usePlaying();
   const pinned = usePinned();
   const day = q.data?.today || today;
@@ -30,7 +33,7 @@ export function DashHero({ today }: { today: string }) {
       {!q.data ? <Skel className="dh-sk" h={250} r={14} /> : item ? <Hero item={item} today={day} /> : (
         <div className="dh-card dh-empty"><EmptyState row title="Nothing on the go."><NextGameLink /></EmptyState></div>
       )}
-      <WeekStrip today={day} />
+      <WeekStrip today={day} goal={goal} />
     </section>
   );
 }
@@ -56,6 +59,8 @@ function Hero({ item, today }: { item: PlayingItem; today: string }) {
   const lastDayMin = r.lastPlayedOn ? (mine.data ?? []).filter((s) => s.playedOn === r.lastPlayedOn).reduce((a, s) => a + s.minutes, 0) : 0;
   const last = r.lastPlayedOn ? `Last played ${agoWords(r.lastPlayedOn, today).toLowerCase()}${lastDayMin > 0 ? ` · ${formatDuration(lastDayMin)}` : ""}` : "Not played yet";
   const style = mood ? ({ "--mood": mood.mood, "--deep": mood.deep } as CSSProperties) : undefined;
+  const toBeat = showProgress && !g.ongoing && g.hltbMainMin ? `About ${formatDuration(g.hltbMainMin).replace(/ 00m$/, "")} to beat.` : "";
+  const where = [r.currentArea ? `You're in ${r.currentArea.replace(/\.$/, "")}.` : "", toBeat].filter(Boolean).join(" ");
   return (
     <div className="dh-card dh-hero" style={style} data-mood={mood ? "" : undefined}>
       <GameArt game={g} variant="hero" className="dh-bg" />
@@ -64,6 +69,7 @@ function Hero({ item, today }: { item: PlayingItem; today: string }) {
         <h2 className="dh-title"><button type="button" onClick={() => drawer.open(r.gameId)}>{r.title}</button></h2>
         <p className="dh-last">{last}</p>
         {totals ? <p className="dh-last">{totals}</p> : null}
+        {where ? <p className="dh-last">{where}</p> : null}
         <div className="dh-acts">
           <button type="button" className="btn primary" onClick={() => setLogging(true)}><Icon icon={TimeIcon} small /> Log time</button>
           <TimerButton gameId={r.gameId} title={r.title} />
@@ -79,14 +85,43 @@ function Hero({ item, today }: { item: PlayingItem; today: string }) {
   );
 }
 
-export function WeekStrip({ today }: { today: string }) {
+/** The year's goal, inside the week card: how far, one segment a month, and what it takes from here. */
+function YearGoal({ stats }: { stats: Dashboard }) {
+  const settings = useSettings().data;
+  const setup = useSetup().data?.setup;
+  const { goal, statsYear, today, tiles } = stats;
+  const left = goal.goal - goal.done;
+  const year = Number(today.slice(0, 4));
+  const say = left <= 0 ? "Goal reached." : statsYear === year ? `${left} more by 31 December reaches it.` : statsYear < year ? `${left} short of the goal.` : "";
+  return (
+    <div className="dh-goal">
+      <div className="dh-goal-head">
+        <h4>{statsYear} goal</h4>
+        <span><b>{goal.done}</b> of {goal.goal} finished</span>
+        <GoalEditor stats={stats} settings={settings} />
+      </div>
+      <GoalBar
+        segments={goalSegments(stats)}
+        goal={goal.goal}
+        expected={goal.expectedByToday}
+        expectedTip={<><b>Expected by today</b><br />{goal.expectedByToday} finished keeps pace for {goal.goal}</>}
+        ariaLabel={`${goal.done} of ${pluralize(goal.goal, "game")} finished in ${statsYear}, by month.${goal.expectedByToday !== null ? ` ${goal.expectedByToday} expected by today.` : ""}`}
+      />
+      {say ? <p className="dh-goal-say">{say}</p> : null}
+      {goal.behind > 0 && !noPaceYet(tiles, setup) ? <Warn>{goal.behind} behind the pace for {goal.goal}</Warn> : null}
+    </div>
+  );
+}
+
+export function WeekStrip({ today, goal }: { today: string; goal?: boolean }) {
   const sessions = useSessions({ from: addDays(today, -13), to: today });
   const ach = useAchievements();
   const stats = useStats();
   const drawer = useGameDrawer();
   const index = useGameIndex();
   const w = useMemo(() => (sessions.data ? weekSummary(sessions.data, ach.data ?? [], today) : null), [sessions.data, ach.data, today]);
-  const goals = (stats.data?.extraGoals ?? []).filter((g) => g.kind === "weekHours" || g.kind === "monthHours" || g.kind === "monthAchievements");
+  // With the goal panel on the page, the games-this-month goal stays there.
+  const goals = (stats.data?.extraGoals ?? []).filter((g) => goal || g.kind !== "monthGames");
   if (!w) return <div className="dh-card dh-week" aria-busy="true"><Skel h={190} r={12} /></div>;
   const up = w.deltaMin > 0;
   const title = (gameId: number) => index.data?.find((x) => x.id === gameId)?.title ?? "A game";
@@ -109,6 +144,8 @@ export function WeekStrip({ today }: { today: string }) {
         <div><dt>Sessions</dt><dd className="num">{w.sessions}</dd></div>
         <div><dt>Days played</dt><dd className="num">{w.days}</dd></div>
       </dl>
+      {goal && stats.data ? <YearGoal stats={stats.data} /> : null}
+      <ExtraGoalRows rows={goals} />
       <div className="dh-ach">
         <h4><Icon icon={AchievementsIcon} size={14} /> {w.unlockCount ? `${pluralize(w.unlockCount, "achievement")} unlocked` : "No achievements yet this week"}</h4>
         {w.unlocks.length ? (
@@ -121,7 +158,6 @@ export function WeekStrip({ today }: { today: string }) {
           </ul>
         ) : null}
       </div>
-      <ExtraGoalRows rows={goals} />
     </div>
   );
 }

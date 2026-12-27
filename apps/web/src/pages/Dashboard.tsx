@@ -28,7 +28,7 @@ import { idlePanels, noPaceYet } from "../lib/firstDay.ts";
 import { useCounts, useInsights, usePlaying, useSettings, useStats, useSetup } from "../lib/queries.ts";
 import { usePhone } from "../lib/use-media.ts";
 import { dashboardClear, sentence } from "../lib/forecast.ts";
-import { ExtraGoalRows, GoalEditor } from "../components/dashboard/ExtraGoals.tsx";
+import { ExtraGoalRows, GoalEditor, goalSegments } from "../components/dashboard/ExtraGoals.tsx";
 import { useStyle } from "../lib/theme.ts";
 import { lookOf } from "../lib/looks.ts";
 import { useGameDrawer } from "../router.tsx";
@@ -259,13 +259,15 @@ export function DashboardPage() {
   const lamp = style === "lamplight";
   const phone = usePhone();
   const merged = lamp && !editing && shown.includes("hero") && shown[shown.indexOf("hero") + 1] === "leftoff";
+  // The year goal sits in the week card beside the hero, unless the goal panel is on the page to show it.
+  const goalInWeek = !shown.includes("goal");
   const chart = (id: string): ReactNode => {
     const C = CHART_PANELS[id];
     return C ? <C /> : null;
   };
   const renderBlock = (id: string): ReactNode => {
     switch (id) {
-      case "hero": return lamp ? lampPiece("hero", { today, merged, staged: !editing && !firstSteps && shown[0] === "hero" }) : style === "midnight" ? <Suspense fallback={<Skel h={430} r={26} />}><MidnightHero today={today} /></Suspense> : <DashHero today={today} />;
+      case "hero": return lamp ? lampPiece("hero", { today, merged, staged: !editing && !firstSteps && shown[0] === "hero" }) : style === "midnight" ? <Suspense fallback={<Skel h={430} r={26} />}><MidnightHero today={today} goal={goalInWeek} /></Suspense> : <DashHero today={today} goal={goalInWeek} />;
       case "leftoff": return merged ? null : <LeftOff today={today} act={!(lamp && shown.includes("hero"))} />;
       case "picks": case "latest": return lampPiece(id, { today });
       case "suggestions": return <Suggestions today={today} />;
@@ -436,25 +438,9 @@ function GoalPanel({ stats, year, zones }: { stats: Dashboard | undefined; year:
         </div>
       </Panel>
     );
-  const { goal, completionsByMonth: cbm, today, statsYear } = stats;
-  const currentYear = yearOf(today);
-  const curMonth = statsYear === currentYear ? Number(today.slice(5, 7)) - 1 : -1;
+  const { goal, statsYear } = stats;
   const expected = goal.expectedByToday;
   const animate = first;
-  let cum = 0;
-  const segments = cbm.months.map((m, i) => {
-    cum += m.games;
-    const name = MONTH_LONG[i] ?? "";
-    return {
-      label: MONTH_SHORT[i] ?? "",
-      value: m.games,
-      current: i === curMonth,
-      ariaLabel: `${name}: ${m.games} finished, ${cum} by month end`,
-      tip: <><b>{name}: {m.games} finished</b><br />{cum} by month end</>,
-    };
-  });
-  const maxGames = Math.max(...cbm.months.map((m) => m.games), 0);
-  const maxMonth = cbm.months.find((m) => m.games === maxGames);
   return (
     <Panel
       className="goal goal-panel"
@@ -471,7 +457,7 @@ function GoalPanel({ stats, year, zones }: { stats: Dashboard | undefined; year:
         <span className="pc">{formatPercent(goal.pct)}</span>
       </div>
       <GoalBar
-        segments={segments}
+        segments={goalSegments(stats)}
         goal={goal.goal}
         expected={expected}
         animate={animate}

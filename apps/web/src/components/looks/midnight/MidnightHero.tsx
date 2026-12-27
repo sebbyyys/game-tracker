@@ -31,7 +31,7 @@ const TARGET_WORD: Record<string, string> = { Main: "main story", "Main+Extra": 
  * Midnight's "hero" panel: the game's art with its colour as a glow, the game switcher (keys 1 to 5), "This week"
  * beside it and one plain sentence under it. Only the art and the glow follow the game.
  */
-export default function MidnightHero({ today }: { today: string }) {
+export default function MidnightHero({ today, goal }: { today: string; goal?: boolean }) {
   const { loading, day, hero } = useGameSwitch(today);
   return (
     <section className="pn mh" aria-label="This week and the game on the go" aria-busy={loading}>
@@ -41,7 +41,7 @@ export default function MidnightHero({ today }: { today: string }) {
         )}
         <GameSwitch today={today} draw={(v) => <Switcher {...v} />} />
       </div>
-      <WeekStrip today={day} />
+      <WeekStrip today={day} goal={goal} />
       <SummaryLine today={day} />
     </section>
   );

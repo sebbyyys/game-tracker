@@ -32,6 +32,11 @@
 .dh-facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s-2); margin: 0; }
 .dh-facts dt { color: var(--text3); font-size: var(--fs-xs); }
 .dh-facts dd { margin: 0; font-weight: 600; font-size: var(--fs-body); }
+.dh-goal { border-top: 1px solid var(--line); padding-top: var(--s-3); display: flex; flex-direction: column; gap: var(--s-2); }
+.dh-goal-head { display: flex; align-items: center; gap: var(--s-2); font-size: var(--fs-ui); }
+.dh-goal-head h4 { margin: 0 auto 0 0; font-size: var(--fs-ui); font-weight: 600; }
+.dh-goal-head b { font-weight: 700; color: var(--score); }
+.dh-goal-say { margin: 0; color: var(--text2); font-size: var(--fs-ui); }
 .dh-ach h4 { margin: 0 0 var(--s-1); display: flex; align-items: center; gap: 6px; font-size: var(--fs-ui); font-weight: 600; }
 .dh-ach ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .dh-ach li button { all: unset; box-sizing: border-box; width: 100%; display: flex; justify-content: space-between; gap: var(--s-2); padding: 3px 4px; border-radius: var(--r-sm); cursor: pointer; font-size: var(--fs-ui); }
