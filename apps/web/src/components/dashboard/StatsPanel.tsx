@@ -59,7 +59,7 @@ export function StatsPanel({ bodies }: { bodies: Record<StatsTab, () => ReactNod
         </div>
       }
     >
-      <div className="stx-body" role="tabpanel" id="stx-panel" aria-labelledby={`stx-t-${tab}`}>
+      <div className="stx-body" role="tabpanel" id="stx-panel" data-tab={tab} aria-labelledby={`stx-t-${tab}`}>
         {bodies[tab]()}
       </div>
     </Panel>

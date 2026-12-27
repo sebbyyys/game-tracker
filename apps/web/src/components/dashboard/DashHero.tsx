@@ -1,10 +1,9 @@
-import { ArrowDown, ArrowUp, ExternalLink } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, ExternalLink } from "lucide-react";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { addDays, buildRuns, formatDuration, pluralize, runLengthText, targetMinutes, weekSummary } from "@gt/core";
 import { useAchievements, useGame, useGameIndex, usePlaying, useSessions, useSettings, useSetup, useStats } from "../../lib/queries.ts";
 import { noPaceYet } from "../../lib/firstDay.ts";
 import type { Dashboard } from "../../lib/types.ts";
-import { GoalBar } from "../charts/index.ts";
 import { usePinned } from "../../lib/pin.ts";
 import { useGameDrawer } from "../../router.tsx";
 import { LogTimeDialog } from "../actions/LogTimeDialog.tsx";
@@ -92,7 +91,7 @@ function YearGoal({ stats }: { stats: Dashboard }) {
   const { goal, statsYear, today, tiles } = stats;
   const left = goal.goal - goal.done;
   const year = Number(today.slice(0, 4));
-  const say = left <= 0 ? "Goal reached." : statsYear === year ? `${left} more by 31 December reaches it.` : statsYear < year ? `${left} short of the goal.` : "";
+  const say = left <= 0 ? "Goal reached." : statsYear === year ? `${left === 1 ? "One" : left} more by 31 December reaches it.` : statsYear < year ? `${left} short of the goal.` : "";
   return (
     <div className="dh-goal">
       <div className="dh-goal-head">
@@ -100,13 +99,10 @@ function YearGoal({ stats }: { stats: Dashboard }) {
         <span><b>{goal.done}</b> of {goal.goal} finished</span>
         <GoalEditor stats={stats} settings={settings} />
       </div>
-      <GoalBar
-        segments={goalSegments(stats)}
-        goal={goal.goal}
-        expected={goal.expectedByToday}
-        expectedTip={<><b>Expected by today</b><br />{goal.expectedByToday} finished keeps pace for {goal.goal}</>}
-        ariaLabel={`${goal.done} of ${pluralize(goal.goal, "game")} finished in ${statsYear}, by month.${goal.expectedByToday !== null ? ` ${goal.expectedByToday} expected by today.` : ""}`}
-      />
+      <div className="dh-bar" role="img" aria-label={`${goal.done} of ${pluralize(goal.goal, "game")} finished in ${statsYear}, by month.${goal.expectedByToday !== null ? ` ${goal.expectedByToday} expected by today.` : ""}`}>
+        {goalSegments(stats).map((m) => (m.value ? <i key={m.label} className={m.current ? "now" : undefined} style={{ flexGrow: m.value }} title={`${m.label}: ${m.value} finished`} /> : null))}
+        {left > 0 ? <i className="left" style={{ flexGrow: left }} title={`${left} to go`} /> : null}
+      </div>
       {say ? <p className="dh-goal-say">{say}</p> : null}
       {goal.behind > 0 && !noPaceYet(tiles, setup) ? <Warn>{goal.behind} behind the pace for {goal.goal}</Warn> : null}
     </div>
@@ -119,6 +115,7 @@ export function WeekStrip({ today, goal }: { today: string; goal?: boolean }) {
   const stats = useStats();
   const drawer = useGameDrawer();
   const index = useGameIndex();
+  const [showAch, setShowAch] = useState(false);
   const w = useMemo(() => (sessions.data ? weekSummary(sessions.data, ach.data ?? [], today) : null), [sessions.data, ach.data, today]);
   // With the goal panel on the page, the games-this-month goal stays there.
   const goals = (stats.data?.extraGoals ?? []).filter((g) => goal || g.kind !== "monthGames");
@@ -143,12 +140,21 @@ export function WeekStrip({ today, goal }: { today: string; goal?: boolean }) {
         <div><dt>Last week</dt><dd className="num">{formatDuration(w.lastMin)}</dd></div>
         <div><dt>Sessions</dt><dd className="num">{w.sessions}</dd></div>
         <div><dt>Days played</dt><dd className="num">{w.days}</dd></div>
+        <div>
+          <dt>Achievements</dt>
+          <dd className="num">
+            {w.unlockCount ? (
+              <button type="button" className="dh-ach-btn" aria-expanded={showAch} aria-controls="dh-ach" aria-label={`${pluralize(w.unlockCount, "achievement")} unlocked this week, show the latest`} onClick={() => setShowAch(!showAch)}>
+                {w.unlockCount}
+                <Icon icon={showAch ? ChevronUp : ChevronDown} size={14} />
+              </button>
+            ) : 0}
+          </dd>
+        </div>
       </dl>
-      {goal && stats.data ? <YearGoal stats={stats.data} /> : null}
-      <ExtraGoalRows rows={goals} />
-      <div className="dh-ach">
-        <h4><Icon icon={AchievementsIcon} size={14} /> {w.unlockCount ? `${pluralize(w.unlockCount, "achievement")} unlocked` : "No achievements yet this week"}</h4>
-        {w.unlocks.length ? (
+      {showAch && w.unlocks.length ? (
+        <div className="dh-ach" id="dh-ach">
+          <h4><Icon icon={AchievementsIcon} size={14} /> {pluralize(w.unlockCount, "achievement")} unlocked</h4>
           <ul>
             {w.unlocks.map((u) => (
               <li key={u.id ?? u.name}>
@@ -156,8 +162,10 @@ export function WeekStrip({ today, goal }: { today: string; goal?: boolean }) {
               </li>
             ))}
           </ul>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
+      {goal && stats.data ? <YearGoal stats={stats.data} /> : null}
+      <ExtraGoalRows rows={goals} />
     </div>
   );
 }

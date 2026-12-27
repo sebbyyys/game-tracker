@@ -19,7 +19,7 @@
 .dl-none { margin: 0; color: var(--text2); font-size: var(--fs-ui); }
 .dl-none a { color: var(--text); }
 @media (max-width: 760px) {
-  .dl-switch button { height: 44px; }
+  .dl-switch button { min-height: 44px; }
   .dl-art { width: 56px; }
   .dl-rows li { gap: var(--s-2); }
   .dl-go { min-width: 44px; height: 44px; }

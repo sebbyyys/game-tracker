@@ -694,7 +694,10 @@ const WITH_INSIGHTS: Record<1 | 2 | 3, PanelKey[]> = {
  * designed arrangement and any extra charts go under the shortest column; once you reorder them, cards simply deal out
  * across the columns in reading order.
  */
-function dealColumns(ids: string[], mode: 1 | 2 | 3): string[][] {
+function dealColumns(ids: string[], mode: 1 | 2 | 3, fill?: boolean): string[][] {
+  const dealt = () => Array.from({ length: mode }, (_, c) => ids.filter((_, i) => i % mode === c));
+  // The default layout reads row by row; the arrangement below is for dashboards with more of these cards.
+  if (fill) return dealt();
   const builtIn = ids.filter((id) => BUILT_IN.includes(id as PanelKey));
   const inOrder = builtIn.every((id, i) => i === 0 || BUILT_IN.indexOf(id as PanelKey) > BUILT_IN.indexOf(builtIn[i - 1] as PanelKey));
   const extrasLast = ids.slice(0, builtIn.length).every((id) => builtIn.includes(id));
@@ -707,7 +710,8 @@ function dealColumns(ids: string[], mode: 1 | 2 | 3): string[][] {
       const short = cols.reduce((a, c, i) => (c.length < cols[a]!.length ? i : a), 0);
       cols[short]!.push(id);
     }
-    return cols;
+    // With few cards showing, the arrangement can leave a column empty beside a stacked one; deal them out instead.
+    return cols.some((c) => c.length === 0) && cols.some((c) => c.length > 1) ? dealt() : cols;
   }
   const cols: string[][] = Array.from({ length: mode }, () => []);
   ids.forEach((id, i) => cols[i % mode]!.push(id));
@@ -768,7 +772,7 @@ function CardRun({ ids, stats, ctx, fill, renderExtra }: { ids: string[]; stats:
     );
   return (
     <div ref={ref} className={`grid3 m${mode}`}>
-      {rowMajor(dealColumns(ids, mode)).map((k, i) =>
+      {rowMajor(dealColumns(ids, mode, fill)).map((k, i) =>
         k === null ? (
           <div key={`gap-${i}`} aria-hidden="true" />
         ) : (

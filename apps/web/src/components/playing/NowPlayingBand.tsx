@@ -38,7 +38,7 @@ export function NowPlayingBand({ others, editing }: { others?: boolean; editing?
       <div className="pband-head">
         <span className="mark" aria-hidden="true" />
         <h2 id="h-np">{title}</h2>
-        {rows && rows.length > 0 ? <span className="sum">{playingSummary(rows.map((r) => r.row), showProgress && rows.some((i) => !i.game.ongoing && !i.row.onHold))}</span> : null}
+        {list.length > 0 ? <span className="sum">{playingSummary(list.map((r) => r.row), showProgress && list.some((i) => !i.game.ongoing && !i.row.onHold))}</span> : null}
         <Link to="/playing">Open now playing</Link>
       </div>
       {q.isError ? (

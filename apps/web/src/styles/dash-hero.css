@@ -22,20 +22,29 @@
 .dh-hero .rn-ring-fg { stroke: var(--mood); }
 .dh-empty { display: grid; place-items: center; min-height: 250px; }
 @media (max-width: 760px) { .dh-empty { min-height: 0; } }
-.dh-week { padding: var(--s-4) var(--s-5); display: flex; flex-direction: column; gap: var(--s-3); }
+.dh-week { padding: var(--s-4) var(--s-5); display: flex; flex-direction: column; gap: var(--s-3); container-type: inline-size; }
 .dh-wh { margin: 0; font-size: var(--fs-body); font-weight: 600; color: var(--text2); }
 .dh-big { display: flex; flex-direction: column; gap: 2px; }
 .dh-big b { font: 640 36px/1.05 var(--display, var(--ui)); letter-spacing: -.02em; }
 .dh-delta { display: inline-flex; align-items: center; gap: 4px; color: var(--text2); font-size: var(--fs-ui); }
 .dh-delta.up { color: var(--h-done); }
 .dh-delta.down { color: var(--text2); }
-.dh-facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s-2); margin: 0; }
+.dh-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-2); margin: 0; }
 .dh-facts dt { color: var(--text3); font-size: var(--fs-xs); }
 .dh-facts dd { margin: 0; font-weight: 600; font-size: var(--fs-body); }
 .dh-goal { border-top: 1px solid var(--line); padding-top: var(--s-3); display: flex; flex-direction: column; gap: var(--s-2); }
 .dh-goal-head { display: flex; align-items: center; gap: var(--s-2); font-size: var(--fs-ui); }
 .dh-goal-head h4 { margin: 0 auto 0 0; font-size: var(--fs-ui); font-weight: 600; }
 .dh-goal-head b { font-weight: 700; color: var(--score); }
+.dh-bar { display: flex; gap: 3px; height: 14px; }
+.dh-bar i { flex-basis: 0; min-width: 4px; border-radius: 3px; background: var(--h-done); }
+.dh-bar i.now { background: color-mix(in srgb, var(--h-done) 55%, var(--text)); }
+.dh-bar i.left { background: none; border: 1px dashed var(--line3); }
+.dh-ach-btn { display: inline-flex; align-items: center; gap: 2px; border: 0; background: none; padding: 2px 6px; margin: -2px -6px; min-width: 32px; color: inherit; font: inherit; cursor: pointer; border-radius: var(--r-sm); }
+.dh-ach-btn:hover { background: var(--hover, color-mix(in srgb, var(--text) 8%, transparent)); }
+.dh-ach-btn:focus-visible { outline: 2px solid var(--focus); }
+@media (max-width: 760px) { .dh-ach-btn { min-height: 44px; min-width: 44px; margin-block: -10px; } }
+@container (max-width: 340px) { .dh-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .dh-goal-say { margin: 0; color: var(--text2); font-size: var(--fs-ui); }
 .dh-ach h4 { margin: 0 0 var(--s-1); display: flex; align-items: center; gap: 6px; font-size: var(--fs-ui); font-weight: 600; }
 .dh-ach ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }

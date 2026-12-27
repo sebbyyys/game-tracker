@@ -29,6 +29,9 @@
 .chart-card .ph { flex-wrap: wrap; }
 .chart-body, .chart-table { min-height: 170px; }
 .chart-card .cc-chart { height: 150px; }
+/* The legend sits above a grouped chart's plot, so the fixed height belongs to the plot: labels stay clear of the note below. */
+.chart-card .gbars.cc-chart { height: auto; }
+.chart-card .gbars.cc-chart .gb-plot { height: 160px; }
 .chart-empty { margin: 0; min-height: 170px; display: flex; align-items: center; justify-content: center; text-align: center; padding: 0 var(--s-4); color: var(--text2); font-size: var(--fs-ui); }
 .ct-scroll { max-height: 262px; overflow: auto; }
 .ct-scroll thead th { position: sticky; top: 0; background: var(--panel); }
