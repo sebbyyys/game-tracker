@@ -4,7 +4,7 @@
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useSyncExternalStore } from "react";
-import { formatDuration } from "@gt/core";
+import { formatDuration, pluralize } from "@gt/core";
 import { api } from "./api.ts";
 import { invalidateData } from "./optimistic.ts";
 import { queryOptions } from "./queries.ts";
@@ -141,7 +141,7 @@ export function describeFinishSync(r: GameSteamSync, hours: number | null): { me
   const playFailed = r.playtime.state === "failed";
   const played = hours ?? r.playtime.steamMin;
   const a = r.achievements;
-  const facts = [!playFailed && played ? `${formatDuration(played)} played` : null, a && a.total > 0 ? `${a.unlockedTotal} of ${a.total} achievements` : null].filter(Boolean).join(", ");
+  const facts = [!playFailed && played ? `${formatDuration(played)} played` : null, a && a.total > 0 ? `${a.unlockedTotal} of ${pluralize(a.total, "achievement")}` : null].filter(Boolean).join(", ");
   const note = r.playtime.state === "off" ? "Play time from Steam is off in Settings." : r.playtime.state === "other-source" ? "Its play time comes from another launcher." : null;
   const failed = failures(
     [

@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type CSSProperties } from "react";
+import { pluralize } from "@gt/core";
 import { SteamReview, achCounts, extras, initialReview, toApplyBody, type ReviewState } from "../steam/SteamReview.tsx";
 import { api, ApiError, type Mutation } from "../../lib/api.ts";
 import { undoActivity, useSettings, useSteamConfigured } from "../../lib/queries.ts";
@@ -69,7 +70,7 @@ export function SteamSection() {
       setDone({ ...r, activityId: m.activityId, undone: false });
       setJobId(null);
       setReview(null);
-      toast(`Imported from Steam: ${r.added} added, ${r.linked} linked, ${r.achievementsAdded + r.achievementsUpdated} achievements.`, { activityId: m.activityId });
+      toast(`Imported from Steam: ${r.added} added, ${r.linked} linked, ${pluralize(r.achievementsAdded + r.achievementsUpdated, "achievement")}.`, { activityId: m.activityId });
     } catch (e) {
       setApplyErr(e instanceof ApiError && e.status === 404 ? EXPIRED : (e as Error).message);
     } finally {
@@ -129,7 +130,7 @@ export function SteamSection() {
           <h3 className="st-sub">{done.undone ? "Import undone" : "Imported from Steam"}</h3>
           {done.undone ? <p>Nothing from that import is left in your tracker. Check your library again to start over.</p> : (
             <>
-              <p>Added {done.added} {done.added === 1 ? "game" : "games"} to your backlog, linked {done.linked}, marked {done.achievementsUpdated} achievements as unlocked and added {done.achievementsAdded}.</p>
+              <p>Added {done.added} {done.added === 1 ? "game" : "games"} to your backlog, linked {done.linked}, marked {pluralize(done.achievementsUpdated, "achievement")} as unlocked and added {done.achievementsAdded}.</p>
               <button type="button" className="btn" onClick={() => void undoImport()}>Undo import</button>
             </>
           )}

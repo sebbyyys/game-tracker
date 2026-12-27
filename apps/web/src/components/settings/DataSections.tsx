@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { CheckCircle2, Download, FileArchive, ListChecks, ShieldCheck, TriangleAlert, Upload } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
-import { MAX_RESTORE_BYTES, RESTORE_TOO_LARGE } from "@gt/core";
+import { MAX_RESTORE_BYTES, pluralize, RESTORE_TOO_LARGE } from "@gt/core";
 import { Dialog } from "../Dialog.tsx";
 import { Icon } from "../ui.tsx";
 import { api, BASE, type Mutation } from "../../lib/api.ts";
@@ -78,7 +78,7 @@ export function BackupSection() {
       await qc.invalidateQueries({ queryKey: ["data"] });
       const { restored, skipped } = c.pictures;
       const pictures = restored > 0 ? ` ${restored} ${restored === 1 ? "picture" : "pictures"} came back.` : "";
-      toast(`Restored ${c.games ?? 0} games, ${c.completions ?? 0} completions, ${c.achievements ?? 0} achievements and ${c.lookupItems ?? 0} lookup items.${pictures}`);
+      toast(`Restored ${pluralize(c.games ?? 0, "game")}, ${pluralize(c.completions ?? 0, "completion")}, ${pluralize(c.achievements ?? 0, "achievement")} and ${pluralize(c.lookupItems ?? 0, "lookup item")}.${pictures}`);
       if (skipped > 0) toast(`${skipped === 1 ? "1 picture was" : `${skipped} pictures were`} left out: missing from the ZIP, not readable or not saved.`, { tone: "error" });
     } catch (e) {
       setErr((e as Error).message);
@@ -102,19 +102,19 @@ export function BackupSection() {
 
   return (
     <Section id="backup" title="Backup and restore" help="Your whole tracker in one file. Keep a copy somewhere safe.">
-      <SRow title="Download backup" help="Everything: games, history, achievements, lookup list, settings. Not your own pictures.">
+      <SRow title="Back up data" help="Games, history, achievements, lookup list and settings in one file. Not your own pictures.">
         <a className="btn" href={dl("/api/backup")} download>
           <Icon icon={Download} />
-          Download backup
+          Back up data
         </a>
       </SRow>
-      <SRow title="Export everything" help="A ZIP with spreadsheet files (CSV), a full backup and your own pictures. It can be restored as it is. Accounts, passwords and keys are never in it.">
+      <SRow title="Back up everything" help="A ZIP with spreadsheet files (CSV), a full backup and your own pictures. It can be restored as it is. Accounts, passwords and keys are never in it.">
         <a className="btn" href={dl("/api/export.zip")} download>
           <Icon icon={FileArchive} />
-          Export everything
+          Back up everything
         </a>
       </SRow>
-      <SRow title="Restore from file" help="An Export everything .zip, a .json from Download backup, or a daily .json.gz. You confirm before anything is replaced.">
+      <SRow title="Restore from file" help="A .zip from Back up everything, a .json from Back up data, or a daily .json.gz. You confirm before anything is replaced.">
         <input ref={fileRef} type="file" accept=".zip,.json,.gz,.json.gz,application/zip,application/json,application/gzip" aria-label="Backup file" className="st-file" onChange={(e) => { setFile(e.target.files?.[0] ?? null); setErr(null); }} />
       </SRow>
       <Fold title="Daily backups" status={dailyStatus(backups.data?.items.length, last)} tone={last?.status === "failed" ? "bad" : undefined} defaultOpen={last?.status === "failed"} openOnLink>
@@ -179,7 +179,7 @@ export function BackupSection() {
         }
       >
         <p>This replaces everything in the tracker with the backup from <b>{file?.name}</b>.</p>
-        <p className="muted" style={{ marginTop: 8 }}>This can't be undone. Use Export everything first if you want to keep the current data and pictures.</p>
+        <p className="muted" style={{ marginTop: 8 }}>This can't be undone. Use Back up everything first if you want to keep the current data and pictures.</p>
         {err ? <p className="st-err" role="alert">{err}</p> : null}
       </Dialog>
     </Section>
@@ -243,7 +243,7 @@ function ImportCard({ title, status, help, endpoint, field, multiple, accept, wi
       const r = await send(false);
       await qc.invalidateQueries({ queryKey: ["data"] });
       const c = r.created ?? {};
-      toast(`Imported: ${c.games ?? 0} new games, ${r.updated?.games ?? 0} updated, ${c.achievements ?? 0} achievements, ${c.lookup ?? 0} lookup items.`);
+      toast(`Imported: ${pluralize(c.games ?? 0, "new game")}, ${r.updated?.games ?? 0} updated, ${pluralize(c.achievements ?? 0, "achievement")}, ${pluralize(c.lookup ?? 0, "lookup item")}.`);
       setPlan(null);
       setFiles([]);
       if (ref.current) ref.current.value = "";

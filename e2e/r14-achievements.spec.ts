@@ -59,7 +59,7 @@ test("mark a target in the drawer: Going for, Hunting, then undo", async ({ page
   await expect(panel.locator(".tg-sec-going .tg-row")).toHaveCount(1);
   await expect(panel.locator(".tg-sec-going")).toContainText("Alpha Climb");
   await expect(panel.locator(".tg-sec-locked .tg-row")).toHaveCount(1);
-  await expect(panel).toContainText("0 of 1 targets done");
+  await expect(panel).toContainText("0 of 1 target done");
 
   // Chips show counts and filter.
   await expect(panel.getByRole("button", { name: /^Going for 1$/ })).toBeVisible();
@@ -77,7 +77,7 @@ test("mark a target in the drawer: Going for, Hunting, then undo", async ({ page
   await page.getByRole("button", { name: "Hunting view" }).click();
   const group = page.locator(".tg-hgroup", { hasText: TITLE });
   await expect(group).toBeVisible();
-  await expect(group).toContainText("0 / 1 targets done");
+  await expect(group).toContainText("0 / 1 target done");
   await expect(group.getByRole("button", { name: "Go for Alpha Climb" })).toHaveAttribute("aria-pressed", "true");
 
   // Open the game on its Achievements tab from there.

@@ -109,7 +109,7 @@ function PlayScreen({ item, wide, pinned, sessions, today, showProgress, select 
             {tape.days.map((d) => <i key={d.date} title={`${shortDate(d.date, today)}: ${d.minutes ? formatDuration(d.minutes) : "nothing"}`}>{d.minutes ? <b style={{ height: `${Math.max(14, (d.minutes / most) * 100)}%` }} /> : null}</i>)}
           </div>
           <p className="hh-play-line">{sessions ? (tape.played ? `${pluralize(tape.played, "day")} played in the last four weeks` : "Not played in the last four weeks") : "\u00a0"}</p>
-          {f.ach ? <p className="hh-play-line">{f.ach.done} of {f.ach.total} achievements</p> : null}
+          {f.ach ? <p className="hh-play-line">{f.ach.done} of {pluralize(f.ach.total, "achievement")}</p> : null}
           {quiet ? <p className="hh-play-line quiet">{quiet}</p> : null}
           {f.notes ? <p className="hh-play-note" title={f.notes}>{f.notes}</p> : null}
         </div>

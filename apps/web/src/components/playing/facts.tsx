@@ -1,5 +1,5 @@
 import { ExternalLink } from "lucide-react";
-import { formatDuration } from "@gt/core";
+import { formatDuration, pluralize } from "@gt/core";
 import { relativeTime } from "../../lib/suggestions.ts";
 import { ago, lastPlayedText, shortDate } from "../../lib/dates.ts";
 import { useGame } from "../../lib/queries.ts";
@@ -57,7 +57,7 @@ export const steamHours = (min: number) => (min < 60 ? `${min}m` : `${Math.round
 /** The small right-hand facts of a list row: achievements and last played. */
 export function RowFacts({ f, row, lastPlayed }: { f: Facts; row: PlayingItem["row"]; lastPlayed: boolean }) {
   const lines: [string, string, string?][] = [];
-  if (f.ach) lines.push(["Achievements", `${f.ach.done} of ${f.ach.total} achievements`]);
+  if (f.ach) lines.push(["Achievements", `${f.ach.done} of ${pluralize(f.ach.total, "achievement")}`]);
   if (lastPlayed) lines.push(["Last played", row.lastPlayedOn ? `Last played ${ago(row.daysSincePlayed)}` : "Not played yet"]);
   return (
     <span className="pl-facts">
@@ -123,7 +123,7 @@ export function FactList({ item, f, today, wide = false }: { item: PlayingItem; 
   if (gy) rows.push(["Genre and year", gy]);
   if (r.platform) rows.push(["Platform", <PlatformLabel name={r.platform} size={20} />]);
   if (f.ach && wide) rows.push(["Achievements", <>{f.ach.done} of {f.ach.total} unlocked <span className="sub">{Math.round((f.ach.done / f.ach.total) * 100)}%</span></>]);
-  if (r.startedOn && !wide) rows.push(["Started", <>{shortDate(r.startedOn, today)}{r.daysActive != null ? <span className="sub"> {r.daysActive === 0 ? "today" : `${r.daysActive} days ago`}</span> : null}</>]);
+  if (r.startedOn && !wide) rows.push(["Started", <>{shortDate(r.startedOn, today)}{r.daysActive != null ? <span className="sub"> {r.daysActive === 0 ? "today" : pluralize(r.daysActive, "day ago", "days ago")}</span> : null}</>]);
   if (f.area && !wide) rows.push(["Where you are", f.area]);
   return (
     <div className={`np-facts${wide ? " wide" : ""}`}>

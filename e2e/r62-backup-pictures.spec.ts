@@ -47,7 +47,7 @@ test("a cover removed after an export comes back when the ZIP is restored", asyn
 
   await page.goto("settings#backup");
   const section = page.locator("#backup");
-  const [download] = await Promise.all([page.waitForEvent("download"), section.getByRole("link", { name: "Export everything" }).click()]);
+  const [download] = await Promise.all([page.waitForEvent("download"), section.getByRole("link", { name: "Back up everything" }).click()]);
   const zip = readFileSync(await download.path());
   expect(zip.includes(`pictures/games/${id}/`)).toBe(true);
 

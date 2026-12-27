@@ -94,7 +94,7 @@ test("activity log: search filters the list and the CSV link carries the filter"
     await expect(page.getByRole("heading", { name: "Activity log", level: 1 })).toBeVisible();
     await page.getByRole("searchbox", { name: "Search" }).fill(title);
     await expect(page.getByText(`Added ${title}`).first()).toBeVisible();
-    const link = page.getByRole("link", { name: "Download CSV" });
+    const link = page.getByRole("link", { name: "Export CSV" });
     // The search is debounced; the link follows once it applies.
     await expect.poll(async () => decodeURIComponent(((await link.getAttribute("href")) ?? "").replace(/\+/g, " "))).toContain(title);
     const href = await link.getAttribute("href");
