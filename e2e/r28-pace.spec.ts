@@ -59,7 +59,7 @@ test("a run being played: same pace and finish as the overview, readout, table, 
     await expect(pace).toContainText("14h isn't dated, so the line starts there.");
     await expect(pace.getByText("Main, 26h", { exact: true })).toBeVisible();
     await expect(pace.getByRole("list", { name: "Lines in the graph" })).toContainText("Estimate");
-    // The run's own weekly figure is the same pace, undated time included.
+    // The run's own weekly figure is the same pace.
     const stat = page.getByRole("region", { name: "Run 1" }).locator(".rn-stat", { hasText: "Hours per week" }).locator("dd");
     await expect(stat).toHaveText(weekly);
 
