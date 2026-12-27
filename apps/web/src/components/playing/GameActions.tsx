@@ -76,49 +76,52 @@ export function GameActions({
         More <Icon icon={ChevronDown} />
       </button>
       <Menu anchor={more.current} open={menu} onClose={() => setMenu(false)} label={`More for ${r.title}`}>
-        {quick ? (
-          <MenuOpt onSelect={() => pick(quick.toggle)}>
-            <Icon icon={SlidersHorizontal} /> {quick.open ? "Close quick edit" : "Quick edit"}
-          </MenuOpt>
-        ) : null}
-        {full ? (
-          <MenuOpt onSelect={() => pick(() => edit(r.gameId, "play"))}>
-            <Icon icon={Pencil} /> Edit
-          </MenuOpt>
-        ) : null}
-        <MenuOpt onSelect={() => pick(() => drawer.open(r.gameId))}>
-          <Icon icon={Info} /> Details
-        </MenuOpt>
-        {full ? (
-          <MenuOpt onSelect={() => pick(() => setDialog("story"))}>
-            <Icon icon={BookOpen} /> {storyAction(playthrough)}
-          </MenuOpt>
-        ) : null}
-        <button type="button" className="opt" role="menuitemcheckbox" aria-checked={pinned} onClick={() => pick(() => (onPin?.(), setPinned(pinned ? null : r.gameId)))}>
-          <Icon icon={PinIcon} small /> Pin to top
-          {pinned ? <Icon icon={Check} className="k" /> : null}
-        </button>
-        {full ? (
-          <>
-            <div className="mh">This run</div>
-            <MenuOpt onSelect={() => pick(() => void run(() => actions.endRun(r.gameId, "shelved"), `${r.title} shelved. Start it again to continue the run.`))}>
-              <Icon icon={PauseIcon} small /> Shelve
+        {/* Twelve items at the most: on a short screen (a phone on its side) they scroll. */}
+        <div className="pl-moremenu">
+          {quick ? (
+            <MenuOpt onSelect={() => pick(quick.toggle)}>
+              <Icon icon={SlidersHorizontal} /> {quick.open ? "Close quick edit" : "Quick edit"}
             </MenuOpt>
-            <MenuOpt onSelect={() => pick(() => void run(() => actions.endRun(r.gameId, "dropped"), `${r.title} dropped. Start it again to continue the run.`))}>
-              <Icon icon={DropIcon} small /> Drop
+          ) : null}
+          {full ? (
+            <MenuOpt onSelect={() => pick(() => edit(r.gameId, "play"))}>
+              <Icon icon={Pencil} /> Edit
             </MenuOpt>
-            <MenuOpt onSelect={() => pick(() => void run(() => actions.toBacklog(r.gameId), `${r.title} moved back to the backlog.`))}>Back to backlog</MenuOpt>
-          </>
-        ) : null}
-        <div className="mh">Open on</div>
-        {links.map(([name, href]) =>
-          href ? (
-            <a key={name} className="opt" role="menuitem" href={href} target="_blank" rel="noreferrer noopener" aria-label={`${name} page for ${r.title}`} onClick={() => setMenu(false)}>
-              {name}
-              <Icon icon={ExternalLink} className="k" />
-            </a>
-          ) : null,
-        )}
+          ) : null}
+          <MenuOpt onSelect={() => pick(() => drawer.open(r.gameId))}>
+            <Icon icon={Info} /> Details
+          </MenuOpt>
+          {full ? (
+            <MenuOpt onSelect={() => pick(() => setDialog("story"))}>
+              <Icon icon={BookOpen} /> {storyAction(playthrough)}
+            </MenuOpt>
+          ) : null}
+          <button type="button" className="opt" role="menuitemcheckbox" aria-checked={pinned} onClick={() => pick(() => (onPin?.(), setPinned(pinned ? null : r.gameId)))}>
+            <Icon icon={PinIcon} small /> Pin to top
+            {pinned ? <Icon icon={Check} className="k" /> : null}
+          </button>
+          {full ? (
+            <>
+              <div className="mh">This run</div>
+              <MenuOpt onSelect={() => pick(() => void run(() => actions.endRun(r.gameId, "shelved"), `${r.title} shelved. Start it again to continue the run.`))}>
+                <Icon icon={PauseIcon} small /> Shelve
+              </MenuOpt>
+              <MenuOpt onSelect={() => pick(() => void run(() => actions.endRun(r.gameId, "dropped"), `${r.title} dropped. Start it again to continue the run.`))}>
+                <Icon icon={DropIcon} small /> Drop
+              </MenuOpt>
+              <MenuOpt onSelect={() => pick(() => void run(() => actions.toBacklog(r.gameId), `${r.title} moved back to the backlog.`))}>Back to backlog</MenuOpt>
+            </>
+          ) : null}
+          <div className="mh">Open on</div>
+          {links.map(([name, href]) =>
+            href ? (
+              <a key={name} className="opt" role="menuitem" href={href} target="_blank" rel="noreferrer noopener" aria-label={`${name} page for ${r.title}`} onClick={() => setMenu(false)}>
+                {name}
+                <Icon icon={ExternalLink} className="k" />
+              </a>
+            ) : null,
+          )}
+        </div>
       </Menu>
       {dialog === "log" ? <LogTimeDialog playthroughId={playthrough.id} title={r.title} onClose={() => setDialog(null)} /> : null}
       {dialog === "done" ? <MarkCompleteDialog game={game} playthrough={playthrough} playedMin={r.playedMin} today={today} onClose={() => setDialog(null)} /> : null}

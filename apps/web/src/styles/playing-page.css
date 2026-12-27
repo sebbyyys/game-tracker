@@ -39,6 +39,7 @@
 /* The editor for the one game on top, which has no row of its own to unfold. */
 .pl-solo { margin-bottom: var(--s-5); padding: var(--pad-panel); scroll-margin-block: calc(var(--mtop-h) + var(--s-2)) var(--s-4); }
 .pl-solo:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.pl-moremenu { max-height: calc(100dvh - 32px); overflow-y: auto; overscroll-behavior: contain; }
 .pl-solo-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); margin-bottom: var(--s-3); }
 .pl-solo-head h2 { margin: 0; font: 620 17px/22px var(--display); font-stretch: 86%; word-spacing: var(--display-ws); }
 /* Two panes and cards: the game's buttons and what you are going for, above the editor. */
