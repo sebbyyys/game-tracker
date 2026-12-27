@@ -34,6 +34,8 @@ interface Item {
   group: string;
   label: string;
   hint?: string;
+  /** Other words that find a command, besides its label. */
+  words?: string;
   hue?: Parameters<typeof hueVars>[0];
   icon?: (typeof SECTIONS)[number]["icon"];
   game?: GameIndexItem;
@@ -164,6 +166,7 @@ function PaletteBody({ onClose, onShortcuts }: { onClose: () => void; onShortcut
       ...(onShortcuts ? [{ key: "c-keys", group: "Commands", label: "Keyboard shortcuts", hint: "?", run: onShortcuts }] : []),
       { key: "c-activity", group: "Commands", label: "Open the activity log", run: () => void navigate({ to: "/activity" }) },
       { key: "c-check", group: "Commands", label: "Check my data", run: () => void navigate({ to: "/data-check" }) },
+      { key: "c-new", group: "Commands", label: "What's new", words: "what’s new whats new changelog release notes updates", run: () => void navigate({ to: "/whats-new" }) },
     ];
     if (!needle) return { items: [...sections, ...commands], nothing: false, cut: null };
     const log = logOffers(q, onTheGo, (games.data ?? []).map((g) => g.title));
@@ -197,7 +200,7 @@ function PaletteBody({ onClose, onShortcuts }: { onClose: () => void; onShortcut
     const achItems: Item[] = (found?.achievements ?? []).map((a) => ({ key: `a${a.id}`, group: "Achievements", label: a.name, hint: a.gameTitle, hue: "goal", icon: AchievementsIcon, run: () => editGame(a.gameId, "achievements") }));
     const runItems: Item[] = (found?.runs ?? []).map((r) => ({ key: `r${r.playthroughId}`, group: "Runs", label: r.name, hint: r.gameTitle, hue: "play", icon: RunIcon, run: () => editGame(r.gameId, "runs") }));
     const goTo = startsFirst(sections, (i) => i.label, needle);
-    const cmds = startsFirst([...commands, ...syncItems], (i) => i.label, needle);
+    const cmds = startsFirst([...commands, ...syncItems], (i) => (i.words ? `${i.label} ${i.words}` : i.label), needle);
     const totals: Record<string, number> = { "Go to": goTo.length, Commands: cmds.length, Games: gameItems.length, Runs: found?.runsTotal ?? 0, Achievements: found?.achievementsTotal ?? 0 };
     const rows: Record<string, Item[]> = { "Go to": goTo, Commands: cmds, Games: gameItems, Runs: runItems, Achievements: achItems };
     if (only) {

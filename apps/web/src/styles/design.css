@@ -221,7 +221,9 @@ body.fixed .app { height: 100dvh; overflow: hidden; }
 /* ── Sidebar ──
    The column animates its width; .side keeps its open width and is clipped, so icons never move and labels never wrap. */
 .side-col { width: var(--sw); flex: none; background: var(--side); border-right: 1px solid var(--line); transition: width var(--dur-base) var(--ease-out-soft); z-index: 20; overflow-x: clip; }
-.side { position: sticky; top: 0; height: 100dvh; width: 220px; display: flex; flex-direction: column; gap: var(--s-1); padding: 14px var(--s-3) var(--s-3); overflow: hidden; }
+.side { position: sticky; top: 0; height: 100dvh; width: 220px; display: flex; flex-direction: column; gap: var(--s-1); padding: 14px var(--s-3) var(--s-3); overflow: hidden auto; scrollbar-width: none; }
+/* A short window scrolls the sidebar rather than squashing its rows. */
+.side > :not(.side-gap) { flex-shrink: 0; }
 .brand { display: flex; align-items: center; gap: var(--s-3); height: 40px; padding: 0 6px; margin-bottom: 6px; text-decoration: none; white-space: nowrap; font: 650 19px/1 var(--display); font-stretch: 78%; letter-spacing: .005em; word-spacing: var(--display-ws); }
 .brand .bt { transition: opacity var(--dur-fast) linear; }
 .brand-mark { flex: none; }

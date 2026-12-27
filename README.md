@@ -27,6 +27,7 @@ A self-hosted, single-user tracker for your backlog, the games you're playing, w
 - Sounds, off until you turn them on in Settings → Appearance: for finishing and starting a game, logging time, achievements (rare ones too) and reaching a goal. Each of the four styles has its own set, made in the browser with no audio files. Volume and which moments are chosen per device.
 - Optional: a Discord post, or a signed [webhook](docs/configuration.md#webhook) to a service of your own, when you start or finish a game.
 - Username login with several devices, undo for every change (activity log), a yearly Wrapped page and an installable phone app (PWA).
+- A **What's new** page listing every update, with a search box. A mark shows after an update until you have opened it.
 - Share cards: a picture of a finished game (card, ticket or poster) or of your year (cover wall or summary), made in your browser. You choose what it shows; nothing is uploaded. Open it from a finished run, from "Mark complete" or from the Wrapped page. Sharing and copying need https; downloading always works.
 
 <table>
@@ -70,6 +71,7 @@ Daily automatic backups go to `data/backups/` (newest 14 kept). Settings → Bac
 
 ## More docs
 
+- [What's new](apps/web/src/whats-new.md): what each update added, also shown in the app
 - [docs/deploy.md](docs/deploy.md): Proxmox LXC, Postgres, sign-in, reverse proxy, update, backup and restore
 - [docs/import.md](docs/import.md): Sheet, seed-data, Steam, game libraries, links, Backloggd, prices, launch days, the calendar link, Linux
 - [docs/time-sources.md](docs/time-sources.md): play time from Prism, Heroic, Lutris, a Minecraft server, the session timer and any script
