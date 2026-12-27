@@ -50,6 +50,8 @@
 .bx-view .vsw .vsw-l { display: inline; }
 .bx-view .sortc { display: flex; align-items: flex-end; gap: var(--s-2); }
 .bx-view .sortc-f { flex: 1; min-width: 0; }
+.mdlg .bx-view .sortc-f > span { display: inline; }
+.mdlg .bx-view .sortc-f .sel { flex: 1; }
 .mdlg .bx-view { max-height: none; overflow: visible; gap: var(--s-2); }
 .mdlg .bx-view .opt { display: flex; align-items: center; width: 100%; min-height: var(--hit); padding: 0 var(--s-2); border: 0; border-radius: var(--r-sm); background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 .mdlg .bx-view .mh { color: var(--text3); font-size: var(--fs-xs); }
@@ -66,8 +68,8 @@
 .mdlg .bx-f { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
 .bx-fg > .seg-ctl { margin: 0; }
 .mdlg .bx-fg { align-items: stretch; }
-.mdlg .bx-fg .seg-ctl { display: flex; }
-.mdlg .bx-fg .seg-ctl button { flex: 1; justify-content: center; }
+.mdlg .bx-fg .seg-ctl { display: flex; align-self: stretch; }
+.mdlg .bx-fg .seg-ctl button { flex: 1 1 auto; justify-content: center; padding: 0 var(--s-2); white-space: nowrap; }
 
 /* ── Table ── */
 .bl-table .sheet.roomy td { height: 48px; }

@@ -89,17 +89,22 @@ export function Menu({
         }
       }
     };
-    // Opening can scroll the page itself (focus, popover, a tap near the bottom on a phone);
-    // only a scroll that comes after that settles closes the menu.
-    const openedAt = performance.now();
+    // Opening can scroll the page itself (focus, popover, a tap near the bottom on a phone), and so can a choice made
+    // in the menu (a shorter list moves the page up); only a scroll that comes after that settles closes the menu.
+    let quietUntil = performance.now() + 400;
+    const onChoice = (e: Event) => {
+      if (ref.current?.contains(e.target as Node)) quietUntil = performance.now() + 800;
+    };
     const onScroll = (e: Event) => {
-      if (performance.now() - openedAt < 400) return;
+      if (performance.now() < quietUntil) return;
       if (!ref.current?.contains(e.target as Node) && !(e.target as Element).closest?.(".cbx-list")) onClose();
     };
     document.addEventListener("mousedown", onDown);
     document.addEventListener("keydown", onKey, true);
     window.addEventListener("scroll", onScroll, true);
+    document.addEventListener("click", onChoice, true);
     return () => {
+      document.removeEventListener("click", onChoice, true);
       document.removeEventListener("mousedown", onDown);
       document.removeEventListener("keydown", onKey, true);
       window.removeEventListener("scroll", onScroll, true);

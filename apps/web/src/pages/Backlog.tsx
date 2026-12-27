@@ -370,7 +370,7 @@ export function BacklogPage() {
       {
         id: "platform",
         header: "Platform",
-        width: 112,
+        width: 128,
         hideOnPhone: true,
         sort: (r) => r.game.platform ?? "",
         filter: { value: (r) => r.game.platform ?? "—", label: platformFacet },

@@ -134,6 +134,11 @@ async function countGames(page: Page) {
 }
 
 test("backlog choices count with the other filters, and Clear filters drops them all", async ({ page }) => {
+  // The Priority column (and so its header filter) is off until you turn it on.
+  await page.addInitScript(() => {
+    localStorage.setItem("gt.backlog.columns", JSON.stringify({ hidden: [], order: [] }));
+    localStorage.setItem("gt.backlog.columns.next", "1");
+  });
   await countGames(page);
   await page.goto("backlog");
   const search = page.getByRole("searchbox", { name: "Search backlog titles" });
