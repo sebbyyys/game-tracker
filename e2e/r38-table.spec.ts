@@ -223,6 +223,8 @@ test("limits: the header stays whole, and broken stored widths are ignored", asy
   const before = await sizes(page);
   for (const header of ["Released", "Priority", "What next score", "Length", "Pick"]) {
     const h = handle(page, header);
+    // Pick is no longer a frozen column: start from the left, or it can sit under the title.
+    await page.locator(".tw").evaluate((el) => (el.scrollLeft = 0));
     await drag(page, h, -900);
     const th = page.locator("table.sheet thead th", { has: h });
     const min = Number(await h.getAttribute("aria-valuemin"));

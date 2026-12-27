@@ -90,7 +90,9 @@ test("columns: Pick and Pick score go off once for a chosen set, and can be put 
   const menu = page.getByRole("menu", { name: "Choose columns" });
   await expect(menu.getByRole("checkbox", { name: "Next (always shown)" })).toBeDisabled();
   await expect(menu.getByRole("checkbox", { name: "Game (always shown)" })).toBeDisabled();
-  for (const name of ["Released", "Priority", "What next score", "Length", "Paid", "Tags", "Pick score"]) await expect(menu.getByRole("checkbox", { name, exact: true })).toHaveCount(1);
+  for (const name of ["Released", "Priority", "What next score", "Length", "Paid", "Tags"]) await expect(menu.getByRole("checkbox", { name, exact: true })).toHaveCount(1);
+  // Pick score is only listed while it says something the rank doesn't; when it is, it starts off.
+  for (const box of await menu.getByRole("checkbox", { name: "Pick score", exact: true }).all()) await expect(box).not.toBeChecked();
   await menu.getByRole("checkbox", { name: "Pick", exact: true }).check();
   await menu.getByRole("checkbox", { name: "Priority", exact: true }).check();
   await page.keyboard.press("Escape");
@@ -118,7 +120,9 @@ test("filters: one panel in a fixed order, a count on the button, chips to remov
 
   await panel.getByRole("button", { name: /^All/ }).first().click();
   await expect(rows(page)).toHaveCount(3);
-  await panel.getByRole("group", { name: "Platform", exact: true }).getByRole("checkbox", { name: /PC/ }).check();
+  // The box itself is under the platform's mark: click the choice, as a person does.
+  await panel.getByRole("group", { name: "Platform", exact: true }).locator("label", { hasText: "PC" }).click();
+  await expect(panel.getByRole("group", { name: "Platform", exact: true }).getByRole("checkbox", { name: /PC/ })).toBeChecked();
   await expect(rows(page)).toHaveCount(1);
   await expect(button).toHaveText(/Filters \(2\)/);
   await panel.getByRole("group", { name: "Platform", exact: true }).getByRole("checkbox", { name: /PC/ }).focus();
@@ -184,9 +188,9 @@ for (const look of ["classic", "midnight", "lamplight", "handheld"]) {
     for (const [width, height, row] of [[1280, 800, "table.sheet tbody tr[data-id]"], [390, 844, "li.cr[data-game-id]"]] as const) {
       await page.setViewportSize({ width, height });
       await open(page, look);
+      // The whole list, as it opens: no search.
+      await page.goto("backlog");
       const first = page.locator(row).first();
-      await expect(first).toBeVisible();
-      await page.getByRole("searchbox", { name: "Search backlog titles" }).fill("");
       await expect(first).toBeVisible();
       await page.evaluate(() => window.scrollTo(0, 0));
       expect((await first.boundingBox())!.y, `${look} ${width}px`).toBeLessThan(height / 2);

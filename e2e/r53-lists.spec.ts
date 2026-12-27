@@ -79,6 +79,7 @@ test("a wishlist game says Wishlist on a list", async ({ page }) => {
 
 test("add several games from the selection bar: half ticks, one change each way, a new list", async ({ page, request }) => {
   await findPicks(page);
+  await startSelecting(page);
   for (const n of PICKS) await row(page, n).getByRole("checkbox").check();
   const bar = page.getByRole("region", { name: "Edit selected rows" });
   await bar.getByRole("button", { name: "Add to list" }).click();
@@ -116,6 +117,7 @@ test("add several games from the selection bar: half ticks, one change each way,
 
 test("right-click: the selection from a selected row, one game from any other", async ({ page }) => {
   await findPicks(page);
+  await startSelecting(page);
   await row(page, "elm").getByRole("checkbox").check();
   await row(page, "fern").getByRole("checkbox").check();
   const menu = page.getByRole("menu", { name: /^Actions for / });

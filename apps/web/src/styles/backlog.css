@@ -178,11 +178,12 @@ html[data-theme="light"] .bx-why .prio, html[data-theme="light"] .bx-why .prio:h
   .bx-bar { flex-wrap: nowrap; }
   .bx-bar .bl-search { flex: 1 1 0; min-width: 0; }
   .bx-bar .bl-search .inp { height: var(--hit); font-size: 16px; }
-  .bx-bar .btn { --btn-h: 44px; flex: none; }
+  /* The second selector outranks a look's own button height on phones (Midnight's is 40px). */
+  .bx-bar .btn, html[data-style] .bx-bar .btn { --btn-h: 44px; flex: none; }
   .bx-bar ~ .sv-chips { padding-inline: 0; }
   .bx-chips .fchip { height: var(--hit); }
   .bx-chips .fchip button { width: 36px; height: 36px; }
-  .bx-chips .btn { --btn-h: 44px; }
+  .bx-chips .btn, html[data-style] .bx-chips .btn { --btn-h: 44px; }
   .bl-end { margin-left: 0; }
   .bl-fbtn { --btn-h: 44px; }
   .bl-end .btn { --btn-h: 44px; }

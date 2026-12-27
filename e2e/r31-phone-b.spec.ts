@@ -147,7 +147,9 @@ test.describe("phone", () => {
     await expect(r.locator(".cr-act")).toHaveCount(0);
 
     await swipe(page, r, 140);
-    await expect(r.getByRole("button", { name: `Start playing ${g.title}` })).toBeVisible();
+    // The card has its own play button too: this is the one the swipe uncovered.
+    await expect(r.locator(".cr-act.start")).toBeVisible();
+    await expect(r.locator(".cr-act.start")).toHaveAccessibleName(`Start playing ${g.title}`);
     await expect(page).not.toHaveURL(/game=/);
     await page.locator("h1").first().evaluate((e) => e.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })));
     await expect(r.locator(".cr-act")).toBeHidden();
