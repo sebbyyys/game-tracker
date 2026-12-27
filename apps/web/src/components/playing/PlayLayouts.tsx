@@ -64,6 +64,25 @@ function TitleButton({ item }: { item: PlayingItem }) {
   );
 }
 
+/** Where a game stands, under its title in two panes and on the back of a card: the top card of the list shows the same. */
+function Standing({ item, props }: { item: PlayingItem; props: LayoutProps }) {
+  const r = item.row;
+  const left = props.showProgress && !item.game.ongoing;
+  const story = storyText(item.playthrough.storyMin);
+  return (
+    <>
+      <p>{metaLine(r, props.today, left)}</p>
+      <p className="pp-prog">
+        {ofLine(r, left)}
+        {!props.showProgress && r.lastPlayedOn ? `, last played ${ago(r.daysSincePlayed)}` : null}
+        {left && r.targetMin != null && r.progress != null ? <> · {pct(item)}%</> : null}
+        {left && r.hoursLeftMin != null ? <> · <b>{<TimeLeft minutes={r.hoursLeftMin} />}</b> left</> : null}
+        {story ? <> · {story}</> : null}
+      </p>
+    </>
+  );
+}
+
 /** Log time, the timer, Play on Steam and More, above the editor in the two-pane and card layouts. */
 function QuickRow({ item, today }: { item: PlayingItem; today: string }) {
   const f = useFacts(item);
@@ -277,8 +296,6 @@ export function PanesLayout(props: LayoutProps) {
   const r = sel.row;
   const sf = useFacts(sel);
   const selTint = useArtTint(sel.game);
-  const selLeft = props.showProgress && !sel.game.ongoing;
-  const selStory = storyText(sel.playthrough.storyMin);
   return (
     <div ref={root} className="pp" data-open={picked && !props.select?.on ? "yes" : "no"} data-selecting={props.select?.on ? "" : undefined} onKeyDown={key}>
       <nav className="pp-list" aria-label="Games on the go">
@@ -297,13 +314,7 @@ export function PanesLayout(props: LayoutProps) {
               {sel.game.ongoing ? <OngoingTag /> : null}
               {r.onHold ? <HoldTag /> : null}
             </h2>
-            <p>{metaLine(r, props.today, selLeft)}</p>
-            <p className="pp-prog">
-              {ofLine(r, selLeft)}
-              {!props.showProgress && r.lastPlayedOn ? `, last played ${ago(r.daysSincePlayed)}` : null}
-              {selLeft && r.hoursLeftMin != null ? <> · <b>{<TimeLeft minutes={r.hoursLeftMin} />}</b> left</> : null}
-              {selStory ? <> · {selStory}</> : null}
-            </p>
+            <Standing item={sel} props={props} />
           </div>
         </header>
         <QuickRow key={`q${r.playthroughId}`} item={sel} today={props.today} />
@@ -389,7 +400,7 @@ function Card({ item, props, open }: { item: PlayingItem; props: LayoutProps; op
                   "No target time"
                 ) : (
                   <>
-                    <TimeLeft minutes={r.hoursLeftMin} /> <span>left</span>
+                    <TimeLeft minutes={r.hoursLeftMin} /> <span>left{r.progress != null ? `, ${pct(item)}% done` : ""}</span>
                   </>
                 )
               ) : (
@@ -426,7 +437,11 @@ function Card({ item, props, open }: { item: PlayingItem; props: LayoutProps; op
               Done
             </button>
           </header>
+          <div className="pc-standing">
+            <Standing item={item} props={props} />
+          </div>
           <QuickRow item={item} today={props.today} />
+          <FactList item={item} f={f} today={props.today} wide />
           <Goals gameId={r.gameId} />
           <PlaythroughEditor item={item} today={props.today} />
         </div>

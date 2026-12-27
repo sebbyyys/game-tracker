@@ -67,9 +67,10 @@
 .pp-head { display: flex; align-items: flex-start; gap: var(--s-4); margin-bottom: var(--s-5); min-width: 0; }
 .pp-head > div { min-width: 0; }
 .pp-head h2 { font-size: 22px; line-height: 28px; }
-.pp-head p { color: var(--text2); font-size: var(--fs-ui); margin-top: 2px; }
-.pp-head .pp-prog b { color: var(--text); font-weight: 600; }
-.pp-head .pp-prog b b { font: inherit; }
+.pp-head p, .pc-standing p { color: var(--text2); font-size: var(--fs-ui); margin-top: 2px; }
+.pc-standing { margin-bottom: var(--s-4); }
+.pp-head .pp-prog b, .pc-standing .pp-prog b { color: var(--text); font-weight: 600; }
+.pp-head .pp-prog b b, .pc-standing .pp-prog b b { font: inherit; }
 @media (max-width: 899px) {
   .pp { grid-template-columns: minmax(0, 1fr); }
   .pp[data-open="yes"] .pp-list { display: none; }

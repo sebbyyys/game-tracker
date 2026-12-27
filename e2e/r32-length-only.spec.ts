@@ -244,7 +244,9 @@ test("sorting, search, Pick for tonight and the Completed table follow the setti
   await page.goto("completed");
   await expect(page.getByRole("columnheader", { name: /Pace vs HLTB/ })).toBeVisible();
   await nowPlaying(page);
-  await expect(sort).toContainText("Least time left");
+  await page.getByRole("button", { name: "View", exact: true }).click();
+  await expect(menu.getByRole("menuitemradio", { name: "Least time left", exact: true })).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("Escape");
   await page.keyboard.press("Control+k");
   await page.keyboard.type(`log 1h ${TITLE}`);
   await expect(page.getByRole("option", { name: new RegExp(TITLE) }).first()).toContainText("7h 00m left now");

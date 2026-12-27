@@ -104,7 +104,8 @@ test("the top game has its buttons, More, and the achievements preview; slides c
   await expect(slide.getByTestId("targets-preview")).toBeVisible();
   await more(page).click();
   const menu = page.getByRole("menu", { name: /^More for / });
-  for (const name of [/^Quick edit$/, /^Edit$/, /^Details$/, /^Pin to top$/, /^(Story finished…|Edit story time…)$/, /^Shelve$/, /^Drop$/, /^Back to backlog$/]) await expect(menu.locator(".opt", { hasText: name })).toBeVisible();
+  for (const name of ["Quick edit", "Edit", "Details", /^(Story finished…|Edit story time…)$/, "Shelve", "Drop", "Back to backlog"]) await expect(menu.getByRole("menuitem", { name, exact: true })).toBeVisible();
+  await expect(menu.getByRole("menuitemcheckbox", { name: "Pin to top" })).toBeVisible();
   await menu.getByRole("menuitem", { name: "Edit", exact: true }).click();
   await expect(page.getByRole("dialog").or(page.locator("[id^=dwt-]").first()).first()).toBeVisible();
 });

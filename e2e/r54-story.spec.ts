@@ -169,7 +169,8 @@ test("continue for 100%, then finish: the game is counted once, and Undo brings 
 test("the right-click menu has both", async ({ page }) => {
   const on = await playing(page);
   await page.goto("playing");
-  await page.getByRole("article", { name: on.title }).click({ button: "right", position: { x: 40, y: 12 } });
+  // On top of the list or in a row under it: both have the game's menu.
+  await page.locator(`.hero-slide[data-game-id="${on.id}"], .pl-item[data-game-id="${on.id}"]`).click({ button: "right", position: { x: 40, y: 12 } });
   await page.getByRole("menuitem", { name: "Story finished…" }).click();
   await expect(page.getByRole("dialog", { name: "Story finished" })).toBeVisible();
   await page.keyboard.press("Escape");
