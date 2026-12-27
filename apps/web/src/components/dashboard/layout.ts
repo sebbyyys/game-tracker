@@ -1,8 +1,10 @@
 import { useCallback, useMemo, useState } from "react";
 import type { Style } from "../../lib/looks.ts";
-import { LOOK_ORDER, LOOK_VISIBLE, PANELS, PANEL_BY_ID, type PanelDef } from "./panels.ts";
+import { LOOK_ORDER, LOOK_VISIBLE, PANELS, PANEL_BY_ID, SHOWN_BEFORE_65, type PanelDef } from "./panels.ts";
 
 export const LAYOUT_KEY = "gt.dashboard.layout";
+/** Saved with every layout. Bumped when what starts shown changes, so a layout saved before keeps what it showed. */
+export const LAYOUT_VERSION = 2;
 /** Each look keeps its own arrangement, so switching never scrambles another one. Classic keeps the original key. */
 export const layoutKey = (style: Style = "classic") => (style === "classic" ? LAYOUT_KEY : `${LAYOUT_KEY}.${style}`);
 
@@ -38,7 +40,8 @@ export const sizeOf = (l: Layout, id: string): PanelSize => l.size[id] ?? "s";
 export const isVisible = (l: Layout, id: string, defs: ReadonlyMap<string, PanelDef> = PANEL_BY_ID) => l.vis[id] ?? defs.get(id)?.defaultVisible ?? false;
 
 /**
- * Read a saved layout. Anything odd (bad JSON, wrong shapes, ids that no longer exist, repeats) is dropped, and panels the
+ * Read a saved layout. A customised layout stays as it was; only someone with nothing saved gets a new default.
+ * Anything odd (bad JSON, wrong shapes, ids that no longer exist, repeats) is dropped, and panels the
  * save has never seen go back in at their default spot (after the panel that precedes them in the default order),
  * shown or hidden as the look starts them.
  */
@@ -53,15 +56,20 @@ export function parseLayout(raw: string | null, all: readonly PanelDef[] = PANEL
     return fresh;
   }
   if (!parsed || typeof parsed !== "object") return fresh;
-  const { order: rawOrder, vis: rawVis, size: rawSize } = parsed as { order?: unknown; vis?: unknown; size?: unknown };
+  const { order: rawOrder, vis: rawVis, size: rawSize, v } = parsed as { order?: unknown; vis?: unknown; size?: unknown; v?: unknown };
+  if (!Array.isArray(rawOrder)) return fresh;
   const order: string[] = [];
-  if (Array.isArray(rawOrder)) for (const id of rawOrder) if (typeof id === "string" && known.has(id) && !order.includes(id)) order.push(id);
+  for (const id of rawOrder) if (typeof id === "string" && known.has(id) && !order.includes(id)) order.push(id);
   const vis: Record<string, boolean> = {};
   if (rawVis && typeof rawVis === "object" && !Array.isArray(rawVis))
     for (const [id, v] of Object.entries(rawVis)) if (known.has(id) && typeof v === "boolean") vis[id] = v;
   const size: Record<string, PanelSize> = {};
   if (rawSize && typeof rawSize === "object" && !Array.isArray(rawSize))
     for (const [id, v] of Object.entries(rawSize)) if (known.has(id) && (v === "m" || v === "w")) size[id] = v;
+  if (v !== LAYOUT_VERSION) {
+    for (const id of SHOWN_BEFORE_65[style]) if (known.has(id)) vis[id] ??= true;
+    if (known.has("stats")) vis.stats ??= false;
+  }
   defs.forEach((p, i) => {
     if (order.includes(p.id)) return;
     let at = 0;
@@ -131,7 +139,7 @@ function read(style: Style): Layout {
 
 function write(style: Style, l: Layout) {
   try {
-    localStorage.setItem(layoutKey(style), JSON.stringify(l));
+    localStorage.setItem(layoutKey(style), JSON.stringify({ ...l, v: LAYOUT_VERSION }));
   } catch {
     /* storage full or blocked: the layout still works for this visit */
   }
@@ -142,6 +150,8 @@ export function useDashboardLayout(style: Style = "classic") {
   const [saved, setSaved] = useState<Partial<Record<Style, Layout>>>({});
   const stored = useMemo(() => read(style), [style]);
   const layout = saved[style] ?? stored;
+  // Anything moved, resized, shown or hidden: the page then keeps its own arrangement instead of the default's.
+  const custom = useMemo(() => JSON.stringify(layout) !== JSON.stringify(defaultLayout(PANELS, style)), [layout, style]);
   const change = useCallback(
     (fn: (l: Layout) => Layout) => {
       setSaved((prev) => {
@@ -164,6 +174,7 @@ export function useDashboardLayout(style: Style = "classic") {
   }, [style]);
   return {
     layout,
+    custom,
     show: useCallback((id: string) => change((l) => setShown(l, id, true)), [change]),
     hide: useCallback((id: string) => change((l) => setShown(l, id, false)), [change]),
     move: useCallback((id: string, dir: -1 | 1, group?: (id: string) => string) => change((l) => moveShown(l, id, dir, group)), [change]),
