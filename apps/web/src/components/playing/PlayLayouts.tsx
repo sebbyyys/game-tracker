@@ -150,7 +150,39 @@ function ListRow({ item, props, focusMe, clearFocus }: { item: PlayingItem; prop
   );
 }
 
-/** Up and Down move between games, Enter opens the editor (the row is a button), Escape closes it. */
+/**
+ * The quick editor for the game at the top of the List layout, which has no row of its own to unfold.
+ * It takes focus when it opens; Escape or Done closes it.
+ */
+export function SoloEditor({ item, today, onClose }: { item: PlayingItem; today: string; onClose: () => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    box.current?.focus({ preventScroll: true });
+    box.current?.scrollIntoView({ block: "nearest" });
+  }, []);
+  return (
+    <div
+      ref={box}
+      className="pn pl-solo"
+      tabIndex={-1}
+      onKeyDown={(e) => {
+        if (e.key !== "Escape" || e.defaultPrevented || fromField(e) || !e.currentTarget.contains(e.target as HTMLElement)) return;
+        e.preventDefault();
+        onClose();
+      }}
+    >
+      <div className="pl-solo-head">
+        <h2>Quick edit</h2>
+        <button type="button" className="btn ghost" onClick={onClose}>
+          Done
+        </button>
+      </div>
+      <PlaythroughEditor item={item} today={today} onBackToBacklog={onClose} />
+    </div>
+  );
+}
+
+/** Up and Down move between games. Enter presses the row (in the list it brings the game to the top), Escape closes an open editor. */
 function useListKeys(props: LayoutProps, scope: string, headSelector: string) {
   const root = useRef<HTMLDivElement>(null);
   const [focusId, setFocusId] = useState<number | null>(null);

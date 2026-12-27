@@ -51,7 +51,23 @@ export function useHero(items: PlayingItem[], openId: number | null) {
  * The top of the List layout: one game on the go, with everything about it. The others are listed under it.
  * Arrows, the keyboard (Left/Right while it has focus) or a swipe move between games; none of that changes the pin.
  */
-export function ContinueHero({ items, item, today, showProgress, focusReq, onGo }: { items: PlayingItem[]; item: PlayingItem; today: string; showProgress: boolean; focusReq: number; onGo: (gameId: number) => void }) {
+export function ContinueHero({
+  items,
+  item,
+  today,
+  showProgress,
+  focusReq,
+  onGo,
+  quick,
+}: {
+  items: PlayingItem[];
+  item: PlayingItem;
+  today: string;
+  showProgress: boolean;
+  focusReq: number;
+  onGo: (gameId: number) => void;
+  quick: { open: boolean; toggle: () => void };
+}) {
   const pinned = usePinned();
   const [dir, setDir] = useState<"next" | "prev" | null>(null);
   const idx = Math.max(0, items.findIndex((i) => i.row.gameId === item.row.gameId));
@@ -117,12 +133,12 @@ export function ContinueHero({ items, item, today, showProgress, focusReq, onGo 
           </div>
         ) : null}
       </div>
-      <Slide key={item.row.gameId} item={item} today={today} showProgress={showProgress} dir={dir} label={`${idx + 1} of ${n}`} onPin={() => onGo(item.row.gameId)} />
+      <Slide key={item.row.gameId} item={item} today={today} showProgress={showProgress} dir={dir} label={`${idx + 1} of ${n}`} onPin={() => onGo(item.row.gameId)} quick={quick} />
     </section>
   );
 }
 
-function Slide({ item, today, showProgress, dir, label, onPin }: { item: PlayingItem; today: string; showProgress: boolean; dir: "next" | "prev" | null; label: string; onPin: () => void }) {
+function Slide({ item, today, showProgress, dir, label, onPin, quick }: { item: PlayingItem; today: string; showProgress: boolean; dir: "next" | "prev" | null; label: string; onPin: () => void; quick: { open: boolean; toggle: () => void } }) {
   const r = item.row;
   const drawer = useGameDrawer();
   const f = useFacts(item);
@@ -156,7 +172,7 @@ function Slide({ item, today, showProgress, dir, label, onPin }: { item: Playing
         <TargetsPreview gameId={r.gameId} onOpenAll={() => openAchievementsView(r.gameId)} />
       </aside>
       <div className="hero-act">
-        <GameActions item={item} today={today} f={f} full onPin={onPin} />
+        <GameActions item={item} today={today} f={f} full onPin={onPin} quick={quick} />
       </div>
     </div>
   );

@@ -7,8 +7,7 @@ import { LayoutSwitcher, useOpenParam, usePlayLayout, type PlayLayout } from "..
 import { useFirstVisit } from "../components/playing/motion.tsx";
 import { readHint, withSteamPlayed, sortOptions, sortPlaying, usePlaySort, writeHint, type PlaySort } from "../components/playing/order.ts";
 import { ContinueHero, useHero } from "../components/playing/ContinueHero.tsx";
-import { CardsLayout, ListLayout, PanesLayout } from "../components/playing/PlayLayouts.tsx";
-import { PlaythroughEditor } from "../components/playing/PlaythroughEditor.tsx";
+import { CardsLayout, ListLayout, PanesLayout, SoloEditor } from "../components/playing/PlayLayouts.tsx";
 import { ViewMenu } from "../components/playing/ViewMenu.tsx";
 import { PlayingBar } from "../components/playing/PlayingBar.tsx";
 import { usePlaySelect } from "../components/playing/select.tsx";
@@ -103,6 +102,17 @@ export function PlayingPage() {
   const hero = list && !sel.select.on ? top.hero : undefined;
   const pinFirst = (items: PlayingItem[]) => [...items.filter((i) => i.row.gameId === pinned), ...items.filter((i) => i.row.gameId !== pinned)];
   const below = (items: PlayingItem[]) => items.filter((i) => i.row.gameId !== hero?.row.gameId);
+  const soloOpen = !!hero && openId === hero.row.playthroughId;
+  // The top card stays put while its editor is open. Closing hands focus back to its More button.
+  const closeSolo = () => {
+    setOpen(null);
+    document.querySelector<HTMLElement>(".hero .pl-actmore")?.focus();
+  };
+  const toggleSolo = () => {
+    if (!hero) return;
+    top.keep();
+    setOpen(soloOpen ? null : hero.row.playthroughId);
+  };
   // Moving a game to the top closes its editor in the list below.
   const toTop = (gameId: number, move: (id: number) => void) => {
     if (all.some((i) => i.row.gameId === gameId && i.row.playthroughId === openId)) setOpen(null);
@@ -246,13 +256,9 @@ export function PlayingPage() {
         </div>
       ) : (
         <>
-          {hero ? <ContinueHero items={all} item={hero} today={today} showProgress={showProgress} focusReq={top.focusReq} onGo={(id) => toTop(id, top.set)} /> : null}
-          {/* The one game on top has no row, so an editor asked for in the address (?open=) goes under it. */}
-          {hero && openId === hero.row.playthroughId ? (
-            <div className="pn pl-solo">
-              <PlaythroughEditor key={openId} item={hero} today={today} />
-            </div>
-          ) : null}
+          {hero ? <ContinueHero items={all} item={hero} today={today} showProgress={showProgress} focusReq={top.focusReq} onGo={(id) => toTop(id, top.set)} quick={{ open: soloOpen, toggle: toggleSolo }} /> : null}
+          {/* The game on top has no row, so its quick editor (More, or ?open= in the address) goes under the card. */}
+          {soloOpen ? <SoloEditor key={openId} item={hero} today={today} onClose={closeSolo} /> : null}
           {screens ? (
             <Suspense fallback={<Skel h={360} r={18} />}>
               <PlayScreens {...props} />

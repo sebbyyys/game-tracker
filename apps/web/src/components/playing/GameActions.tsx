@@ -1,4 +1,4 @@
-import { BookOpen, Check, ChevronDown, ExternalLink, Info, Pencil } from "lucide-react";
+import { BookOpen, Check, ChevronDown, ExternalLink, Info, Pencil, SlidersHorizontal } from "lucide-react";
 import { useRef, useState } from "react";
 import { useGameDrawer } from "../../router.tsx";
 import { actions, useRunAction } from "../../lib/actions.ts";
@@ -20,7 +20,23 @@ import type { PlayingItem } from "./parts.tsx";
  * `full` is the top of the List layout, where this is all there is. Without it (two panes, cards) the editor sits right
  * below and already has Mark complete, the story, editing and the ends of a run, so they are not repeated here.
  */
-export function GameActions({ item, today, f, full = false, onPin }: { item: PlayingItem; today: string; f: Facts; full?: boolean; /** Called before the pin changes, so the caller can keep this game in place. */ onPin?: () => void }) {
+export function GameActions({
+  item,
+  today,
+  f,
+  full = false,
+  onPin,
+  quick,
+}: {
+  item: PlayingItem;
+  today: string;
+  f: Facts;
+  full?: boolean;
+  /** Called before the pin changes, so the caller can keep this game in place. */
+  onPin?: () => void;
+  /** The quick editor under the top card. */
+  quick?: { open: boolean; toggle: () => void };
+}) {
   const { row: r, game, playthrough } = item;
   const drawer = useGameDrawer();
   const edit = useEditGame();
@@ -56,10 +72,15 @@ export function GameActions({ item, today, f, full = false, onPin }: { item: Pla
           <Icon icon={Check} /> Mark complete
         </button>
       ) : null}
-      <button ref={more} type="button" className="btn" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((o) => !o)}>
+      <button ref={more} type="button" className="btn pl-actmore" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((o) => !o)}>
         More <Icon icon={ChevronDown} />
       </button>
       <Menu anchor={more.current} open={menu} onClose={() => setMenu(false)} label={`More for ${r.title}`}>
+        {quick ? (
+          <MenuOpt onSelect={() => pick(quick.toggle)}>
+            <Icon icon={SlidersHorizontal} /> {quick.open ? "Close quick edit" : "Quick edit"}
+          </MenuOpt>
+        ) : null}
         {full ? (
           <MenuOpt onSelect={() => pick(() => edit(r.gameId, "play"))}>
             <Icon icon={Pencil} /> Edit
