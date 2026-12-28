@@ -157,8 +157,9 @@ export function PlayingPage() {
         {!some ? null : small ? (
           // On a phone the view controls fold into one button, so the first game is at the top.
           <>
-            <button type="button" className="btn" aria-haspopup="dialog" onClick={() => setViewOpen(true)}>
-              <Icon icon={Eye} /> View <Icon icon={ChevronDown} />
+            <button type="button" className="btn pl-viewbtn" aria-haspopup="dialog" title="View" onClick={() => setViewOpen(true)}>
+              <Icon icon={Eye} />
+              <span className="pl-viewword">View <Icon icon={ChevronDown} /></span>
             </button>
             {sel.select.on ? selectButton : null}
           </>
