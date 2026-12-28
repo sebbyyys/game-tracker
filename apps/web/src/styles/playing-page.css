@@ -218,5 +218,12 @@
   main .page-head > div:has(> .pl-viewbtn) { width: 100%; margin-left: 0; flex-wrap: nowrap; gap: 6px; }
   main .page-head > div:has(> .pl-viewbtn) > .btn { flex: 1 1 auto; justify-content: center; min-width: 0; min-height: 44px; padding-inline: 8px; white-space: nowrap; }
   main .page-head > div:has(> .pl-viewbtn) > .btn.pl-viewbtn { flex: 0 0 44px; width: 44px; padding-inline: 0; }
+  main .page-head > div:has(> .pl-viewbtn):has(> [aria-pressed="true"]) { flex-wrap: wrap; }
+  main .page-head > div:has(> .pl-viewbtn) > .btn[aria-pressed="true"] { flex-basis: 100%; }
   main .page-head .pl-viewword { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+
+/* A tablet with the menu open: the hero's columns get too narrow to read, so it stacks. Classic is left as it was. */
+@container main (max-width: 600px) {
+  html:is([data-style="midnight"], [data-style="handheld"]) :is(.hero-slide, .hero-side) { grid-template-columns: minmax(0, 1fr); }
 }

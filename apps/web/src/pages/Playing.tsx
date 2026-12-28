@@ -156,13 +156,10 @@ export function PlayingPage() {
       <PageHead title="Now playing" sub={sub} aside={small ? <SyncAllButton /> : undefined}>
         {!some ? null : small ? (
           // On a phone the view controls fold into one button, so the first game is at the top.
-          <>
-            <button type="button" className="btn pl-viewbtn" aria-haspopup="dialog" title="View" onClick={() => setViewOpen(true)}>
-              <Icon icon={Eye} />
-              <span className="pl-viewword">View <Icon icon={ChevronDown} /></span>
-            </button>
-            {sel.select.on ? selectButton : null}
-          </>
+          <button type="button" className="btn pl-viewbtn" aria-haspopup="dialog" title="View" onClick={() => setViewOpen(true)}>
+            <Icon icon={Eye} />
+            <span className="pl-viewword">View <Icon icon={ChevronDown} /></span>
+          </button>
         ) : (
           <>
             {kindSeg}
@@ -173,6 +170,8 @@ export function PlayingPage() {
         {small ? null : <SyncAllButton />}
         <AddGameButton status="playing" />
         <PickButton primary />
+        {/* On a phone "Done selecting" takes a row of its own, under the three. */}
+        {small && some && sel.select.on ? selectButton : null}
       </PageHead>
       {small && some ? (
         <Dialog
