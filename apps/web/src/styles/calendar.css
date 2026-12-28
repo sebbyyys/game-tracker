@@ -84,7 +84,7 @@ html[data-style="midnight"] .cal-title { font-stretch: normal; letter-spacing: -
 .cal-cell.today.l4 .cal-num { background: var(--on-btn); color: var(--cal-hue); }
 /* Another month's days still open, so their words stay readable: they are quieter because they have an outline and no full fill, not faded. */
 html[data-style] .cal-page .cal-cell.out { background: transparent; color: var(--text3); box-shadow: inset 0 0 0 1px var(--line); }
-html[data-style] .cal-page .cal-cell.out:is(.l1, .l2, .l3, .l4) { background: color-mix(in srgb, var(--cal-hue) 9%, transparent); }
+html[data-style] .cal-page .cal-cell.out:is(.l1, .l2, .l3, .l4) { background: color-mix(in srgb, var(--cal-hue) 7%, transparent); }
 html[data-style] .cal-page .cal-cell.out.today { box-shadow: inset 0 0 0 2px var(--cal-hue); }
 html[data-style] .cal-page .cal-cell.out.is-sel { box-shadow: inset 0 0 0 2px var(--text); }
 html[data-style] .cal-page .cal-cell.out:not(.today) .cal-num, html[data-style] .cal-page .cal-cell.out :is(.cal-hrs, .cal-more) { color: var(--text3); font-weight: 500; }
