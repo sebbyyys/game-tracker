@@ -281,6 +281,8 @@ test("Lamplight's rows keep their words off the pictures", async ({ page }) => {
   for (const width of [1440, 1024, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("./playing");
+    // The big card takes one game out of the rows, so it has to be there before they are counted.
+    await expect(page.locator(".hero-title").first()).toBeVisible();
     const rows = page.locator(".pl-list .pl-head");
     await expect(rows.first()).toBeVisible();
     for (const row of await rows.all()) {
