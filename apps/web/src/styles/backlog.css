@@ -164,11 +164,12 @@ html[data-theme="light"] .bx-why .prio, html[data-theme="light"] .bx-why .prio:h
 .bx-card .bx-why { display: block; white-space: normal; }
 .bx-card .bx-why .prio::after { inset: -4px -6px -12px; }
 .bx-card .bx-why .mk { margin-left: var(--s-2); }
-.bl-table .cr { grid-template-columns: 26px minmax(0, 1fr) auto auto; grid-template-areas: "place title main acts"; column-gap: var(--s-2); padding: var(--s-2) var(--s-3); min-height: 60px; }
-.bl-table .cr.selectable { grid-template-columns: var(--hit) 26px minmax(0, 1fr) auto auto; grid-template-areas: "chk place title main acts"; padding-left: 0; }
-.bl-table .cr.selectable .cr-chk { align-self: center; }
-.bl-table .cr.skr { grid-template-columns: minmax(0, 1fr); grid-template-areas: "title"; }
-.bl-table .cr.skr .sk-art { display: none; }
+/* Not the wishlist, which shares .bl-table but keeps the picture and price rows of table.css. */
+.bl-table:where(:not(.wl-page)) .cr { grid-template-columns: 26px minmax(0, 1fr) auto auto; grid-template-areas: "place title main acts"; column-gap: var(--s-2); padding: var(--s-2) var(--s-3); min-height: 60px; }
+.bl-table:where(:not(.wl-page)) .cr.selectable { grid-template-columns: var(--hit) 26px minmax(0, 1fr) auto auto; grid-template-areas: "chk place title main acts"; padding-left: 0; }
+.bl-table:where(:not(.wl-page)) .cr.selectable .cr-chk { align-self: center; }
+.bl-table:where(:not(.wl-page)) .cr.skr { grid-template-columns: minmax(0, 1fr); grid-template-areas: "title"; }
+.bl-table:where(:not(.wl-page)) .cr.skr .sk-art { display: none; }
 
 @media (max-width: 760px) {
   .bl-bar { margin-bottom: var(--s-3); }
