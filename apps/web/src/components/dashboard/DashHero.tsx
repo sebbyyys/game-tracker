@@ -1,8 +1,7 @@
 import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, ExternalLink } from "lucide-react";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
-import { addDays, buildRuns, formatDuration, pluralize, runLengthText, targetMinutes, weekSummary } from "@gt/core";
-import { useAchievements, useGame, useGameIndex, usePlaying, useSessions, useSettings, useSetup, useStats } from "../../lib/queries.ts";
-import { noPaceYet } from "../../lib/firstDay.ts";
+import { addDays, buildRuns, formatDuration, formatPercent, pluralize, runLengthText, targetMinutes, weekSummary } from "@gt/core";
+import { useAchievements, useGame, useGameIndex, usePlaying, useSessions, useSettings, useStats } from "../../lib/queries.ts";
 import type { Dashboard } from "../../lib/types.ts";
 import { usePinned } from "../../lib/pin.ts";
 import { useGameDrawer } from "../../router.tsx";
@@ -12,8 +11,8 @@ import { pickHero } from "../playing/order.ts";
 import { useShowProgress, type PlayingItem } from "../playing/parts.tsx";
 import { TimerButton } from "../time/TimerButton.tsx";
 import { sampleMood, type Mood } from "../wrapped/mood.ts";
-import { EmptyState, GameArt, Icon, Skel, Warn } from "../ui.tsx";
-import { ExtraGoalRows, GoalEditor, goalSegments } from "./ExtraGoals.tsx";
+import { EmptyState, GameArt, Icon, Skel } from "../ui.tsx";
+import { BehindPace, ExtraGoalRows, GoalEditor, goalSegments } from "./ExtraGoals.tsx";
 import { agoWords } from "./rhythm.ts";
 import { NextGameLink } from "../playing/NothingOn.tsx";
 import { AchievementsIcon, TimeIcon } from "../icons/OwnIcon.tsx";
@@ -87,8 +86,7 @@ function Hero({ item, today }: { item: PlayingItem; today: string }) {
 /** The year's goal, inside the week card: how far, one segment a month, and what it takes from here. */
 function YearGoal({ stats }: { stats: Dashboard }) {
   const settings = useSettings().data;
-  const setup = useSetup().data?.setup;
-  const { goal, statsYear, today, tiles } = stats;
+  const { goal, statsYear, today } = stats;
   const left = goal.goal - goal.done;
   const year = Number(today.slice(0, 4));
   const say = left <= 0 ? "Goal reached." : statsYear === year ? `${left === 1 ? "One" : left} more by 31 December reaches it.` : statsYear < year ? `${left} short of the goal.` : "";
@@ -104,12 +102,32 @@ function YearGoal({ stats }: { stats: Dashboard }) {
         {left > 0 ? <i className="left" style={{ flexGrow: left }} title={`${left} to go`} /> : null}
       </div>
       {say ? <p className="dh-goal-say">{say}</p> : null}
-      {goal.behind > 0 && !noPaceYet(tiles, setup) ? <Warn>{goal.behind} behind the pace for {goal.goal}</Warn> : null}
+      <BehindPace stats={stats} />
     </div>
   );
 }
 
-export function WeekStrip({ today, goal, listAch }: { today: string; goal?: boolean; listAch?: boolean }) {
+/** Midnight's year goal in the "This week" column: one line and one thin bar. */
+function SlimYearGoal({ stats }: { stats: Dashboard }) {
+  const settings = useSettings().data;
+  const { goal, statsYear } = stats;
+  const text = `${goal.done} of ${pluralize(goal.goal, "game")} in ${statsYear}`;
+  return (
+    <div className="dh-goal slim">
+      <div className="dh-goal-head">
+        <h4><b className="num">{goal.done}</b> of {pluralize(goal.goal, "game")} in {statsYear}</h4>
+        <GoalEditor stats={stats} settings={settings} />
+      </div>
+      <div className="dh-thin" role="progressbar" aria-label={`${statsYear} goal`} aria-valuemin={0} aria-valuemax={goal.goal} aria-valuenow={Math.min(goal.done, goal.goal)} aria-valuetext={text}>
+        <i style={{ width: `${Math.min(100, (goal.done / Math.max(1, goal.goal)) * 100)}%` }} />
+      </div>
+      <BehindPace stats={stats} />
+    </div>
+  );
+}
+
+/** `slim`: Midnight's drawing, with the week's hours goal under the week's figure and the year goal as one thin bar. */
+export function WeekStrip({ today, goal, listAch, slim }: { today: string; goal?: boolean; listAch?: boolean; slim?: boolean }) {
   const sessions = useSessions({ from: addDays(today, -13), to: today });
   const ach = useAchievements();
   const stats = useStats();
@@ -119,7 +137,10 @@ export function WeekStrip({ today, goal, listAch }: { today: string; goal?: bool
   const [showAch, setShowAch] = useState(listAch === true);
   const w = useMemo(() => (sessions.data ? weekSummary(sessions.data, ach.data ?? [], today) : null), [sessions.data, ach.data, today]);
   // With the goal panel on the page, the games-this-month goal stays there.
-  const goals = (stats.data?.extraGoals ?? []).filter((g) => goal || g.kind !== "monthGames");
+  const allGoals = (stats.data?.extraGoals ?? []).filter((g) => goal || g.kind !== "monthGames");
+  // Said once: the hours goal for the week is the bar under the week's hours, not another row.
+  const weekGoal = slim ? allGoals.find((g) => g.kind === "weekHours") : undefined;
+  const goals = weekGoal ? allGoals.filter((g) => g !== weekGoal) : allGoals;
   if (!w) return <div className="dh-card dh-week" aria-busy="true"><Skel h={190} r={12} /></div>;
   const up = w.deltaMin > 0;
   const title = (gameId: number) => index.data?.find((x) => x.id === gameId)?.title ?? "A game";
@@ -137,6 +158,14 @@ export function WeekStrip({ today, goal, listAch }: { today: string; goal?: bool
           </span>
         </div>
       )}
+      {weekGoal ? (
+        <div className="dh-wgoal">
+          <div className="dh-thin" role="progressbar" aria-label={weekGoal.label} aria-valuemin={0} aria-valuemax={weekGoal.goal} aria-valuenow={Math.min(weekGoal.done, weekGoal.goal)}>
+            <i style={{ width: `${Math.min(100, weekGoal.pct * 100)}%` }} />
+          </div>
+          <small>{weekGoal.done >= weekGoal.goal ? "Goal reached: " : ""}{formatPercent(weekGoal.pct)} of your {formatDuration(Math.round(weekGoal.goal * 60))} this week</small>
+        </div>
+      ) : null}
       <dl className="dh-facts">
         <div><dt>Last week</dt><dd className="num">{formatDuration(w.lastMin)}</dd></div>
         <div><dt>Sessions</dt><dd className="num">{w.sessions}</dd></div>
@@ -165,7 +194,7 @@ export function WeekStrip({ today, goal, listAch }: { today: string; goal?: bool
           </ul>
         </div>
       ) : null}
-      {goal && stats.data ? <YearGoal stats={stats.data} /> : null}
+      {goal && stats.data ? (slim ? <SlimYearGoal stats={stats.data} /> : <YearGoal stats={stats.data} />) : null}
       <ExtraGoalRows rows={goals} />
     </div>
   );

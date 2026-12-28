@@ -253,8 +253,9 @@ export function RhythmPanel({ today }: { today: string }) {
         <div className="rh-chart">
           <div className="rh-wd" aria-hidden="true"><span>Mon</span><span /><span>Wed</span><span /><span>Fri</span><span /><span>Sun</span></div>
           <div className="rh-cells" role="img" aria-label={summary}>
-            {rhythm.days.map((d) => (
-              <span key={d.date} className={`rh-cell${d.future ? " fut" : ""}`} data-day={d.date} data-level={d.future ? undefined : d.level} title={d.future ? undefined : dayTitle(d)}>
+            {rhythm.days.map((d, i) => (
+              // data-link: played the day before too, so Midnight can draw the line between the two stars.
+              <span key={d.date} className={`rh-cell${d.future ? " fut" : ""}`} data-day={d.date} data-level={d.future ? undefined : d.level} data-link={!d.future && d.level > 0 && i % 7 !== 0 && rhythm.days[i - 1]!.level > 0 ? "" : undefined} title={d.future ? undefined : dayTitle(d)}>
                 {d.future ? null : <i className={`rh-dot l${d.level as RhythmLevel}`} />}
               </span>
             ))}
@@ -347,7 +348,8 @@ export function KpiPanel() {
 
 const CELLS = 64;
 
-export function AchievementsPanel({ today }: { today: string }) {
+/** `upNext`: also list what to play next, unless that has a panel of its own on the page. */
+export function AchievementsPanel({ today, upNext }: { today: string; upNext: boolean }) {
   const { items, q } = useContinue();
   const stats = useStats();
   const drawer = useGameDrawer();
@@ -394,7 +396,7 @@ export function AchievementsPanel({ today }: { today: string }) {
           </div>
         </div>
       )}
-      <table className="ac-next">
+      {upNext ? <table className="ac-next">
                 <thead><tr><th>Up next</th><th>Length</th><th className="r">Status</th></tr></thead>
         <tbody>
           {stats.data
@@ -410,7 +412,7 @@ export function AchievementsPanel({ today }: { today: string }) {
               })
             : [0, 1, 2, 3].map((i) => <tr key={i} aria-hidden="true"><td colSpan={3}><Skel h={20} /></td></tr>)}
         </tbody>
-      </table>
+      </table> : null}
     </section>
   );
 }

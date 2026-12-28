@@ -325,3 +325,26 @@ html[data-style="lamplight"] .st-nav a[aria-current="true"] { background: var(--
 html[data-style="lamplight"] .st-stats { border-radius: 16px; }
 /* Third heat level stays readable under light text */
 html[data-style="lamplight"][data-theme="dark"] :is(.cal-page, .gc) { --cal-l3: color-mix(in srgb, var(--cal-hue) 48%, var(--panel)); }
+
+/* ── Round 66: Now playing's rows are pages, each with its game's wide artwork fading into the paper ── */
+html[data-style="lamplight"] .pl-list { gap: 16px; }
+html[data-style="lamplight"] .pl-item { border: 0; border-radius: 6px 18px 18px 6px; box-shadow: var(--hl), 0 1px 2px rgb(60 24 10 / .1), 0 10px 26px -18px rgb(60 24 10 / .5); overflow: hidden; }
+html[data-style="lamplight"] .pl-row { position: relative; isolation: isolate; }
+html[data-style="lamplight"] .pl-head, html[data-style="lamplight"] .pl-head.nl { grid-template-columns: minmax(0, 1fr) auto auto; min-height: 148px; padding: 18px 16px 18px 356px; border-radius: 0; }
+html[data-style="lamplight"] .pl-head.nl { grid-template-columns: minmax(0, 1fr) auto; }
+html[data-style="lamplight"] .pl-head:hover { background: color-mix(in srgb, var(--np-chip-hover) 55%, transparent); }
+html[data-style="lamplight"] .pl-page-art.gart { display: block; position: absolute; z-index: -1; inset: 0 auto 0 0; width: 344px; height: auto; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; background: none; -webkit-mask-image: linear-gradient(to right, #000 60%, transparent); mask-image: linear-gradient(to right, #000 60%, transparent); }
+html[data-style="lamplight"] .pl-page-art::before { display: none; }
+html[data-style="lamplight"] .pl-page-art img { object-position: center 30%; }
+html[data-style="lamplight"] .pl-title { font: 750 1.75rem/2.125rem var(--display); font-stretch: 100%; letter-spacing: -.01em; }
+html[data-style="lamplight"] .pl-main { gap: 4px; }
+html[data-contrast="more"][data-style="lamplight"] .pl-item { border: 1px solid var(--line2); }
+@media (max-width: 1099px) {
+  html[data-style="lamplight"] .pl-row { align-items: flex-end; }
+  html[data-style="lamplight"] .pl-head, html[data-style="lamplight"] .pl-head.nl { grid-template-columns: minmax(0, 1fr); min-height: 0; padding: 122px 4px 14px 14px; }
+  html[data-style="lamplight"] .pl-head .pl-page-art.gart { inset: 0 0 auto 0; width: auto !important; height: 116px; -webkit-mask-image: linear-gradient(to bottom, #000 65%, transparent); mask-image: linear-gradient(to bottom, #000 65%, transparent); }
+  html[data-style="lamplight"] .pl-left { grid-column: 1; margin-top: 0; text-align: left; }
+  html[data-style="lamplight"] .pl-facts { justify-items: start; max-width: none; text-align: left; }
+  html[data-style="lamplight"] .pl-title { font-size: 1.375rem; line-height: 1.75rem; }
+  html[data-style="lamplight"] .pl-acts { padding-bottom: 6px; }
+}

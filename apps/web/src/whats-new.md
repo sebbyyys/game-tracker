@@ -2,6 +2,19 @@
 
 What has changed in Game Tracker, newest first. The app shows this list on its What's new page.
 
+## 2026-12-28
+
+### Simpler Midnight, Lamplight and Handheld (round 66)
+- The **Dashboard** in these three looks is much shorter. Hours this week, your goal for the year and what's up next are each said once.
+- **Midnight**: this week and your goal sit together beside the big card, Play rhythm is beside Up next, and the charts are in one **Stats** card at the bottom.
+- **Lamplight**: your goals are two slim lines and Recently finished sits beside Stats. On **Now playing**, each game has a wide picture that fades into the page.
+- **Handheld**: one screen holds the numbers. Pick a tab, or press **L** and **R**. On **Now playing** your games look like cartridges, and on the **Backlog** the shelf starts higher up.
+- Nothing is gone. Every panel that left is under **Edit dashboard**, **Add chart**.
+- If you changed your dashboard before, it stays as you made it. To get the new one, press **Edit dashboard**, then **Reset to default**.
+- Text is easier to read, with stronger contrast for the faint parts.
+- On a phone, **View**, **Add game** and **Pick for tonight** fit on one row on Now playing.
+- A goal for hours a week or a month now shows the same time as your total, not a rounded one.
+
 ## 2026-12-27
 
 ### Simpler main pages (round 65)

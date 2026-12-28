@@ -26,6 +26,8 @@ interface GoalRowData {
   expected: number | null;
   slack: number;
   show: (n: number) => string;
+  /** The value in words when `value` is rounded: an hour goal's exact time. */
+  shown?: string;
   say: string;
   /** Null: say where it stands without a verdict. */
   word: ReturnType<typeof goalWord> | null;
@@ -37,9 +39,9 @@ function GoalRow({ g }: { g: GoalRowData }) {
     <div className="hh-goal" data-goal={g.id}>
       <div className="hh-goal-head">
         <h3>{g.name}</h3>
-        <p className="hh-goal-num"><b>{g.show(g.value)}</b> of {g.show(g.goal)}</p>
+        <p className="hh-goal-num"><b>{g.shown ?? g.show(g.value)}</b> of {g.show(g.goal)}</p>
       </div>
-      <div className="hh-gbar" role="progressbar" aria-label={g.name} aria-valuemin={0} aria-valuemax={g.goal} aria-valuenow={Math.min(g.value, g.goal)} aria-valuetext={`${g.show(g.value)} of ${g.show(g.goal)}${g.word ? `, ${GOAL_WORDS[g.word].toLowerCase()}` : ""}`}>
+      <div className="hh-gbar" role="progressbar" aria-label={g.name} aria-valuemin={0} aria-valuemax={g.goal} aria-valuenow={Math.min(g.value, g.goal)} aria-valuetext={`${g.shown ?? g.show(g.value)} of ${g.show(g.goal)}${g.word ? `, ${GOAL_WORDS[g.word].toLowerCase()}` : ""}`}>
         {g.expected !== null ? (
           <>
             <span className="hh-zone lo" style={{ left: 0, width: `${z.lo}%` }} />
@@ -100,6 +102,7 @@ export function Goals() {
       id: x.kind,
       name: x.label,
       value: x.done,
+      shown: x.minutes === undefined ? undefined : formatDuration(x.minutes),
       goal: x.goal,
       expected: exp,
       slack,
@@ -137,7 +140,8 @@ export function Goals() {
   );
 }
 
-export function Week({ today }: { today: string }) {
+/** `onScreen`: on the dashboard's screen, where the headline above already gives this week's hours. */
+export function Week({ today, onScreen }: { today: string; onScreen?: boolean }) {
   const sessions = useSessions({ from: sessionsFrom(today) });
   const ach = useAchievements();
   const index = useGameIndex();
@@ -167,8 +171,14 @@ export function Week({ today }: { today: string }) {
             ))}
           </ol>
           <p className="hh-line">
-            This week {formatDuration(w.thisMin)} over {pluralize(w.days, "day")}
-            {w.deltaMin === 0 ? ", the same as by this point last week" : `, ${formatDuration(Math.abs(w.deltaMin))} ${w.deltaMin > 0 ? "more" : "less"} than by this point last week`}. Last week {formatDuration(w.lastMin)}.
+            {onScreen ? (
+              `${pluralize(w.days, "day")} played this week, ${w.deltaMin === 0 ? "the same time as" : `${formatDuration(Math.abs(w.deltaMin))} ${w.deltaMin > 0 ? "more" : "less"} than`} by this point last week. Last week ${formatDuration(w.lastMin)}.`
+            ) : (
+              <>
+                This week {formatDuration(w.thisMin)} over {pluralize(w.days, "day")}
+                {w.deltaMin === 0 ? ", the same as by this point last week" : `, ${formatDuration(Math.abs(w.deltaMin))} ${w.deltaMin > 0 ? "more" : "less"} than by this point last week`}. Last week {formatDuration(w.lastMin)}.
+              </>
+            )}
           </p>
           {w.unlockCount ? (
             <div className="hh-unlocks">

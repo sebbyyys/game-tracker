@@ -44,7 +44,8 @@
 .rn-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: var(--s-2) var(--s-3); margin-block: 0; }
 .rn-stat dt { color: var(--text3); font-size: var(--fs-xs); }
 .rn-stat dd { margin: 0; font-weight: 600; font-size: var(--fs-ui); }
-.rn-head .rn-time { margin-left: auto; }
+/* The time sits where the picture shows through most, so it has its own backing. */
+.rn-head .rn-time { margin-left: auto; margin-right: calc(-1 * var(--s-2)); padding: 1px var(--s-2); border-radius: var(--r-pill); background: color-mix(in srgb, var(--panel) 85%, transparent); }
 @media (max-width: 520px) { .rn-head::before { background: linear-gradient(90deg, var(--panel) 0%, color-mix(in srgb, var(--panel) 85%, transparent) 100%); } }
 /* Run timeline: a bar per day, mood colour, achievement dots above, shelve/resume flags. */
 .rt { --mood: var(--h-play); display: flex; flex-direction: column; gap: var(--s-1); }

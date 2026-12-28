@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 
 /**
- * Every piece of visible text under `within` that falls short against what is painted behind it, as readable lines.
+ * Every piece of visible text in the matches of `within` (themselves and what they hold) that falls short against what is painted behind it, as readable lines.
  * Colours only: it composites the background colours of the element and its parents, not pictures or gradients.
  * Disabled things need 3:1, the rest `min`.
  */
@@ -24,7 +24,8 @@ export function lowContrast(page: Page, min: number, within = "body"): Promise<s
         return 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]);
       };
       const out = new Set<string>();
-      for (const el of document.querySelector(within)!.querySelectorAll<HTMLElement>("*")) {
+      const all = [...document.querySelectorAll<HTMLElement>(within)].flatMap((root) => [root, ...root.querySelectorAll<HTMLElement>("*")]);
+      for (const el of new Set(all)) {
         const text = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent!.trim()).join("");
         // Drawn pictures, and decoration hidden from screen readers, are not text to read.
         if (!text || el.closest('[aria-hidden="true"], svg, option')) continue;

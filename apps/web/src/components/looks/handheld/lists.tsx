@@ -128,12 +128,27 @@ export function Totals() {
   );
 }
 
-export function Soon({ today }: { today: string }) {
+/** `line`: just the soonest one, on a single line. */
+export function Soon({ today, line }: { today: string; line?: boolean }) {
   const q = useUpcoming();
   const index = useGameIndex();
   const drawer = useGameDrawer();
   const items = (q.data ?? []).slice(0, 4);
   if (!items.length) return null;
+  const first = items[0]!;
+  if (line) {
+    const days = first.releaseDate ? daysBetween(today, first.releaseDate) : null;
+    return (
+      <section className="hh-soonline" aria-labelledby="hh-soon-h">
+        <h2 id="hh-soon-h">Coming soon</h2>
+        <p>
+          <button type="button" data-game-id={first.gameId} onClick={() => drawer.open(first.gameId)}>{first.title}</button>
+          <span>{first.releaseDate ? niceDate(first.releaseDate) : first.releaseYear ?? "Date not announced"}{days !== null && days >= 0 ? (days === 0 ? ", today" : `, in ${pluralize(days, "day")}`) : ""}</span>
+        </p>
+        <Link to="/calendar" search={{ show: "releases" }} className="btn sm">All releases</Link>
+      </section>
+    );
+  }
   return (
     <section className="hh-sec" aria-labelledby="hh-soon-h">
       <div className="hh-head">

@@ -28,8 +28,8 @@ const dayMonth = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateStrin
 const TARGET_WORD: Record<string, string> = { Main: "main story", "Main+Extra": "main and extras", "100%": "to 100%" };
 
 /**
- * Midnight's "hero" panel: the game's art with its colour as a glow, the game switcher (keys 1 to 5), "This week"
- * beside it and one plain sentence under it. Only the art and the glow follow the game.
+ * Midnight's "hero" panel: the game's art with its colour as a glow, the game switcher (keys 1 to 5) and "This week"
+ * beside it. Only the art and the glow follow the game.
  */
 export default function MidnightHero({ today, goal }: { today: string; goal?: boolean }) {
   const { loading, day, hero } = useGameSwitch(today);
@@ -41,8 +41,7 @@ export default function MidnightHero({ today, goal }: { today: string; goal?: bo
         )}
         <GameSwitch today={today} draw={(v) => <Switcher {...v} />} />
       </div>
-      <WeekStrip today={day} goal={goal} listAch />
-      <SummaryLine today={day} />
+      <WeekStrip today={day} goal={goal} listAch slim />
     </section>
   );
 }
@@ -172,7 +171,8 @@ function Switcher({ hero, choices, choose }: SwitchView) {
   );
 }
 
-function SummaryLine({ today }: { today: string }) {
+/** The "headline" panel: one plain sentence about the year. Off unless added, or a dashboard saved before had it. */
+export function Headline({ today }: { today: string }) {
   const stats = useStats().data;
   const playing = usePlaying().data;
   const showProgress = useShowProgress();

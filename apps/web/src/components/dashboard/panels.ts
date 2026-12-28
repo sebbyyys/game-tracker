@@ -31,6 +31,8 @@ export interface PanelDef {
 
 export const PANELS: readonly PanelDef[] = [
   { id: "hero", title: "Now and this week", kind: "block", defaultVisible: true },
+  // Midnight's one plain sentence about the year. It was part of the hero before the simpler dashboard.
+  { id: "headline", title: "In one sentence", kind: "block", defaultVisible: false, only: ["midnight"] },
   { id: "leftoff", title: "Where you left off", kind: "block", defaultVisible: false },
   { id: "suggestions", title: "Suggestions", kind: "block", defaultVisible: true },
   { id: "onthisday", title: "Looking back", kind: "block", defaultVisible: false },
@@ -74,35 +76,30 @@ export const PANELS: readonly PanelDef[] = [
 export const PANEL_BY_ID: ReadonlyMap<string, PanelDef> = new Map(PANELS.map((p) => [p.id, p]));
 
 /**
- * Midnight's own starting layout: the hub panels and the yearly goal on, and the panels the hub replaces (the Now playing
- * band, the Up next table) off. Continue playing is off too: the hero shows the same game and numbers.
- * Classic keeps `defaultVisible` as it is.
+ * Midnight's own starting layout: Play rhythm beside Up next, then Recently finished beside Coming soon. The Now playing
+ * band is off: the hero and its strip show the same games. Classic keeps `defaultVisible` as it is.
  */
 export const MIDNIGHT_VISIBLE: Readonly<Record<string, boolean>> = {
   leftoff: true,
   rhythm: true,
-  kpis: true,
-  achievements: true,
-  deal: true,
-  goal: true,
   nowplaying: false,
-  upnext: false,
 };
 
 /** What each look starts with, over the panels' own `defaultVisible`. A look not listed starts like Classic. */
 export const LOOK_VISIBLE: Readonly<Partial<Record<Style, Readonly<Record<string, boolean>>>>> = {
   midnight: MIDNIGHT_VISIBLE,
-  // Lamplight's home is short: the hero, goals, time played, picks and two lists. The rest is under Edit dashboard.
-  lamplight: { leftoff: true, goal: true, sessions: true, nowplaying: false, upnext: false, stats: false, comingsoon: false },
-  handheld: { leftoff: true, rhythm: true, kpis: true, goal: true, sessions: true, nowplaying: false, stats: false },
+  // Lamplight: the hero, two goal lines, three picks, Recently finished beside Stats.
+  lamplight: { leftoff: true, goal: true, latest: false, nowplaying: false, upnext: false, comingsoon: false },
+  // Handheld: the hero, one screen with tabs (the Stats panel, drawn its way), Up next beside Just finished.
+  handheld: { leftoff: true, nowplaying: false },
 };
 
 /** The panels a look starts with first, in its own order; the rest follow in the order above. */
 export const LOOK_ORDER: Readonly<Partial<Record<Style, readonly string[]>>> = {
   classic: ["hero", "leftoff", "nowplaying", "suggestions", "onthisday"],
-  midnight: ["hero", "leftoff", "suggestions", "onthisday", "nowplaying", "continue", "kpis", "goal", "finished", "backlog", "rhythm", "achievements", "deal"],
-  lamplight: ["hero", "leftoff", "suggestions", "onthisday", "goal", "sessions", "picks", "latest", "recent"],
-  handheld: ["hero", "leftoff", "suggestions", "onthisday", "goal", "sessions", "rhythm", "upnext", "recent", "kpis", "comingsoon"],
+  midnight: ["hero", "headline", "leftoff", "suggestions", "onthisday", "nowplaying", "continue", "kpis", "goal", "finished", "backlog", "rhythm", "upnext", "recent", "comingsoon", "achievements", "deal", "stats"],
+  lamplight: ["hero", "leftoff", "suggestions", "onthisday", "goal", "sessions", "picks", "latest", "recent", "stats"],
+  handheld: ["hero", "leftoff", "suggestions", "onthisday", "stats", "goal", "sessions", "rhythm", "upnext", "recent", "kpis", "comingsoon"],
 };
 
 /**
@@ -114,4 +111,21 @@ export const SHOWN_BEFORE_65: Readonly<Record<Style, readonly string[]>> = {
   midnight: ["onthisday", "sessions", "breakdown", "scores", "platform", "facts", "timeline"],
   lamplight: ["onthisday"],
   handheld: ["onthisday"],
+};
+
+/**
+ * The same for round 66, when Midnight, Lamplight and Handheld got simpler: what started shown before it and no longer
+ * does, and what starts shown now that a layout saved before must not gain. (Midnight's sentence follows its hero.)
+ */
+export const SHOWN_BEFORE_66: Readonly<Record<Style, readonly string[]>> = {
+  classic: [],
+  midnight: ["kpis", "goal", "achievements", "deal"],
+  lamplight: ["sessions", "latest"],
+  handheld: ["goal", "sessions", "rhythm", "kpis"],
+};
+export const HIDDEN_BEFORE_66: Readonly<Record<Style, readonly string[]>> = {
+  classic: [],
+  midnight: ["upnext"],
+  lamplight: ["stats"],
+  handheld: ["stats"],
 };

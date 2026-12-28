@@ -92,17 +92,19 @@ export function GoalZones({ stats }: { stats: Dashboard }) {
         const due = g.goal * elapsed(kind.period, today);
         const text = (n: number) => (kind.hours ? formatDuration(Math.round(n * 60)) : String(Math.round(n * 10) / 10));
         const end = kind.period === "week" ? "Sunday" : "the end of the month";
+        // An hour goal reads in the exact time, so it matches the week's total.
+        const at = g.minutes === undefined ? g.done : g.minutes / 60;
         return (
           <ZoneRow
             key={g.kind}
             name={g.label}
             value={g.done}
             goal={g.goal}
-            valueText={text(g.done)}
+            valueText={text(at)}
             goalText={text(g.goal)}
             expected={due}
             slack={g.goal * 0.05}
-            say={(s) => (s === "behind" ? `Pace says ${text(due)} by ${kind.period === "week" ? weekday : "today"}.` : s === "ahead" ? `${text(due)} would be on pace for ${kind.period === "week" ? weekday : "today"}.` : `${text(g.goal - g.done)} to go by ${end}.`)}
+            say={(s) => (s === "behind" ? `Pace says ${text(due)} by ${kind.period === "week" ? weekday : "today"}.` : s === "ahead" ? `${text(due)} would be on pace for ${kind.period === "week" ? weekday : "today"}.` : `${text(g.goal - at)} to go by ${end}.`)}
           />
         );
       })}
@@ -119,7 +121,8 @@ export function GoalZones({ stats }: { stats: Dashboard }) {
 
 const WEEKS = 12;
 
-export function TimePlayed({ today }: { today: string }) {
+/** `inStats`: on the Stats card, where the week in hand is already a goal line above, so the line reads the whole span. */
+export function TimePlayed({ today, inStats }: { today: string; inStats?: boolean }) {
   const q = useSessions({ from: sessionsFrom(today) });
   const achievements = useAchievements();
   const index = useArt();
@@ -156,8 +159,8 @@ export function TimePlayed({ today }: { today: string }) {
   const week = weeks[shown]!;
   const sum = weekSummary(sessions, achievements.data ?? [], today);
   const compare = sum.deltaMin === 0 ? "" : `, ${formatDuration(Math.abs(sum.deltaMin))} ${sum.deltaMin > 0 ? "more" : "less"} than by this point last week`;
-  const say = `${shown === last ? "This week so far" : `Week of ${day(week.start)}`}: ${formatDuration(week.min)}${week.days ? ` over ${pluralize(week.days, "day")}` : ""}${shown === last ? compare : ""}.`;
   const total = weeks.reduce((a, w) => a + w.min, 0);
+  const say = inStats && at == null ? `Last ${pluralize(weeks.length, "week")}: ${formatDuration(total)}.` : `${shown === last ? "This week so far" : `Week of ${day(week.start)}`}: ${formatDuration(week.min)}${week.days ? ` over ${pluralize(week.days, "day")}` : ""}${shown === last ? compare : ""}.`;
   const onKey = (e: KeyboardEvent) => {
     const to = e.key === "ArrowLeft" ? shown - 1 : e.key === "ArrowRight" ? shown + 1 : e.key === "Home" ? 0 : e.key === "End" ? last : null;
     if (to == null) return;

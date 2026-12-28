@@ -214,16 +214,19 @@ export default function Shelf({ rows, places, loading, games, sort, setSort, sor
 
   if (loading) return <div className="hh-shelf-view" aria-busy="true"><Skel h={280} r={18} /><Skel h={262} r={12} /></div>;
 
+  // Wide: Pick for me sits beside Add game, and the sentence shares the line with the order keys, so the shelf starts higher.
+  const summary = <p>{shelfSummary({ games: games(rows.length), mainMin, perWeek: stats.data?.pace?.minPerWeek })}</p>;
   const head = (
     <div className="hh-shelf-head">
-      <p>{shelfSummary({ games: games(rows.length), mainMin, perWeek: stats.data?.pace?.minPerWeek })}</p>
-      {rows.length > 1 ? <button type="button" className="btn primary" disabled={busy} onClick={pick}><Icon icon={PickIcon} small /> Pick for me</button> : null}
+      {phone ? summary : null}
+      {rows.length > 1 ? <button type="button" className={`btn hh-pick${phone ? " primary" : ""}`} disabled={busy} onClick={pick}><Icon icon={PickIcon} small /> Pick for me</button> : null}
     </div>
   );
   // On a phone the order is chosen in the View sheet.
   const order = phone ? null : (
     <div className="hh-shelf-bar">
       <SortSeg presets={SORTS} sort={sort} setSort={setSort} options={sortOptions} label="Order of the shelf" />
+      {summary}
     </div>
   );
   return (

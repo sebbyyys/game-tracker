@@ -422,7 +422,7 @@ export const DashboardModel = z
       onPaceFor: z.object({ value: z.number(), gamesPerMonth: z.number() }),
     }),
     goal: z.object({ done: z.number().int(), goal: z.number().int(), pct: nNum }),
-    extraGoals: z.array(z.object({ kind: z.enum(["weekHours", "monthHours", "monthAchievements", "monthGames"]), label: z.string(), done: z.number(), goal: z.number(), pct: z.number(), from: z.string() })).optional(),
+    extraGoals: z.array(z.object({ kind: z.enum(["weekHours", "monthHours", "monthAchievements", "monthGames"]), label: z.string(), done: z.number(), goal: z.number(), pct: z.number(), from: z.string(), minutes: z.number().optional() })).optional(),
     pace: z.object({ minPerWeek: z.number().int(), source: z.enum(["recent", "setting"]), weeks: z.number().int() }).optional().openapi({ description: "Play a week, for the backlog forecast: the last full weeks (up to 8), or the hours-per-week setting when under 2 weeks are logged" }),
     nowPlaying: z.array(PlayingRowModel),
     upNext: z.array(
