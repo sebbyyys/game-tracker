@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { useSize } from "./useSize.ts";
 import { useTooltip } from "./Tooltip.tsx";
-import { figureAt } from "./figure.ts";
+import { figureAt, offLine } from "./figure.ts";
 
 export interface BarSeries {
   name: string;
@@ -70,6 +70,10 @@ export function GroupedBars({
   const maxAt = series.map((_, s) => groups.findIndex((g) => (g.values[s] ?? 0) === seriesMax[s] && seriesMax[s]! > 0));
   // Every bar, left to right, so a figure can keep clear of its neighbours.
   const boxes = groups.flatMap((g, i) => series.map((_, k) => ({ x: padL + bw * i + bw / 2 - groupW / 2 + k * (barW + gap), w: barW, top: y(g.values[k] ?? 0) })));
+  const place = (i: number, text: string) => {
+    const at = figureAt(boxes, i, text, W + 15);
+    return { x: at.x, y: offLine(at.y, [y(top / 2), y(top)]) };
+  };
   return (
     <div className={`gbars ${className}`}>
       {n > 1 ? (
@@ -111,7 +115,7 @@ export function GroupedBars({
                     return (
                       <g key={k} pointerEvents="none">
                         <path className={`bar gb${animate ? " in" : ""}`} style={{ fill: s.color, ["--i" as string]: i }} d={`M${bx},${H - padB} v${-(h - r)} q0,${-r} ${r},${-r} h${barW - 2 * r} q${r},0 ${r},${r} v${h - r} z`} />
-                        {label ? <text className="vl" {...figureAt(boxes, i * n + k, fmt(v), W + 15)} textAnchor="middle">{fmt(v)}</text> : null}
+                        {label ? <text className="vl" {...place(i * n + k, fmt(v))} textAnchor="middle">{fmt(v)}</text> : null}
                       </g>
                     );
                   })}

@@ -5,6 +5,9 @@ export interface BarBox {
   top: number;
 }
 
+/** A figure's baseline, lifted above a gridline that would strike through it. `lines` run from the lowest up. */
+export const offLine = (y: number, lines: number[]) => lines.reduce((at, line) => (line > at - 11 && line < at + 1 ? line - 3 : at), y);
+
 /**
  * Where the figure over bar `i` goes (`bars` run left to right). A figure can be wider than its bar, and on a taller
  * neighbour it cannot be read: it moves aside, up to `edge`, and only when that is not enough goes above the neighbour.

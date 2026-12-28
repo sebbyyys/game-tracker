@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { useSize } from "./useSize.ts";
 import { useTooltip } from "./Tooltip.tsx";
+import { offLine } from "./figure.ts";
 
 export interface MonthBar {
   /** Short axis label, e.g. "Aug" (first letter only on narrow charts). */
@@ -52,7 +53,7 @@ export function MonthBars({ bars, ariaLabel, className = "", animate }: { bars: 
                   <path className={`bar${b.current ? " cur" : ""}${animate ? " in" : ""}`} style={{ ["--i" as string]: i }} pointerEvents="none" d={`M${bx},${H - padB} v${-(h - r)} q0,${-r} ${r},${-r} h${barW - 2 * r} q${r},0 ${r},${r} v${h - r} z`} />
                 ) : null}
                 {b.value === max || b.current ? (
-                  <text className="vl" x={cx} y={y(b.value) - 6} textAnchor="middle">{b.value}</text>
+                  <text className="vl" x={cx} y={offLine(y(b.value) - 6, [y(top / 2), y(top)])} textAnchor="middle">{b.value}</text>
                 ) : null}
                 <text className={`ax${b.current ? " cur" : ""}`} x={cx} y={H - 5} textAnchor="middle">{W < 400 ? b.label[0] : b.label}</text>
               </g>
