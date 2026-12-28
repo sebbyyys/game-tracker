@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 /** The Midnight home: Continue playing, Play rhythm, key numbers. Classic keeps its own layout. */
 
@@ -36,7 +36,11 @@ test.describe("Midnight dashboard", () => {
     }
   });
 
+  // The deal card and the key numbers are off to start with since round 66; both are added under Edit dashboard.
+  const withDeal = (page: Page) => page.addInitScript(() => localStorage.setItem("gt.dashboard.layout.midnight", JSON.stringify({ v: 3, order: [], vis: { deal: true, kpis: true }, size: {} })));
+
   test("the wishlist deal is hidden when nothing is on sale", async ({ page }) => {
+    await withDeal(page);
     await page.route("**/api/wishlist", async (route) => {
       if (route.request().method() !== "GET") return route.continue();
       const res = await route.fetch();
@@ -50,6 +54,7 @@ test.describe("Midnight dashboard", () => {
   });
 
   test("the wishlist deal shows the best discount", async ({ page }) => {
+    await withDeal(page);
     await page.route("**/api/wishlist", async (route) => {
       if (route.request().method() !== "GET") return route.continue();
       const res = await route.fetch();
