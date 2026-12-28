@@ -26,6 +26,11 @@ describe("extra goals", () => {
     const [g] = computeExtraGoals(data, sessions, { weekHours: 4 }, "2026-12-09");
     expect(g).toMatchObject({ kind: "weekHours", done: 2, goal: 4, pct: 0.5, from: "2026-12-07" });
   });
+  it("gives an hour goal its exact minutes beside the rounded hours", () => {
+    const [g] = computeExtraGoals(data, [{ playedOn: "2026-12-07", minutes: 130 }], { weekHours: 8 }, "2026-12-09");
+    expect(g).toMatchObject({ done: 2.2, minutes: 130 });
+    expect(computeExtraGoals(data, sessions, { monthGames: 1 }, "2026-12-09")[0]).not.toHaveProperty("minutes");
+  });
   it("counts the month", () => {
     const rows = computeExtraGoals(data, sessions, { monthHours: 10, monthAchievements: 4, monthGames: 1 }, "2026-12-09");
     expect(rows.map((r) => [r.kind, r.done])).toEqual([["monthHours", 5], ["monthAchievements", 2], ["monthGames", 1]]);

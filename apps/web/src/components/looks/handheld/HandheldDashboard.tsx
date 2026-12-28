@@ -20,6 +20,10 @@ interface Props {
   editing: boolean;
   /** A card set to Wide in Edit dashboard. */
   wide: (id: string) => boolean;
+  /** Coming soon may shrink to one line under Up next: not on a dashboard saved before that. */
+  foldSoon: boolean;
+  /** A panel on the page has this week's hours already. */
+  weekBelow: boolean;
   /** A panel with its edit strip: `own` is this look's drawing of it, without it the usual one is used. */
   panel: (id: string, own?: ReactNode) => ReactNode;
   /** What the Stats card's tabs hold. */
@@ -29,10 +33,10 @@ interface Props {
 /** Panels that sit two to a row on a wide screen; the rest take the whole width. */
 const HALF = new Set(["goal", "finished", "backlog", "sessions", "upnext", "recent", "kpis", "achievements", "deal", "comingsoon"]);
 
-export default function HandheldDashboard({ shown, today, editing, wide, panel, stats }: Props) {
+export default function HandheldDashboard({ shown, today, editing, wide, foldSoon, weekBelow, panel, stats }: Props) {
   // The screen takes in the readouts that aren't panels of their own here, so nothing shows twice.
   const tabs: ConsoleTab[] = [
-    ...(shown.includes("sessions") ? [] : [{ id: "week", label: "Last 7 days", body: () => <Week today={today} console /> }]),
+    ...(shown.includes("sessions") ? [] : [{ id: "week", label: "Last 7 days", body: () => <Week today={today} onScreen /> }]),
     ...(shown.includes("goal") ? [] : [{ id: "goals", label: "Goals", body: () => <Goals /> }]),
     ...(shown.includes("rhythm") ? [] : [{ id: "tape", label: "12 weeks", body: () => <Tape today={today} /> }]),
     ...(shown.includes("kpis") ? [] : [{ id: "told", label: "All told", body: () => <Totals /> }]),
@@ -62,7 +66,7 @@ export default function HandheldDashboard({ shown, today, editing, wide, panel, 
       const side = !editing && next === "leftoff";
       rows.push(<div key={id} className="hh-cell" data-panel={id}>{panel(id, <Deck today={today} keys={!editing} hasLeftOff={shown.includes("leftoff")} side={side ? panel("leftoff") : null} />)}</div>);
       if (side) i += 1;
-    } else if (id === "upnext" && next === "recent" && shown[i + 2] === "comingsoon" && !editing && isHalf(id) && isHalf(next)) {
+    } else if (foldSoon && !editing && id === "upnext" && next === "recent" && shown[i + 2] === "comingsoon" && isHalf(id) && isHalf(next)) {
       // Coming soon is one line under Up next.
       rows.push(<div key={id} className="hh-pair"><div className="hh-cell hh-stack" data-panel={id}>{panel(id, own(id))}<Soon today={today} line /></div>{cell(next)}</div>);
       i += 2;
@@ -75,14 +79,14 @@ export default function HandheldDashboard({ shown, today, editing, wide, panel, 
   }
   return (
     <div className="hh-dash">
-      <Sentence today={today} shown={shown} />
+      <Sentence today={today} weekBelow={weekBelow} />
       {rows}
     </div>
   );
 }
 
 /** The page's headline. It takes in the week's hours unless a panel on the page already has them. */
-function Sentence({ today, shown }: { today: string; shown: string[] }) {
+function Sentence({ today, weekBelow }: { today: string; weekBelow: boolean }) {
   const sessions = useSessions({ from: sessionsFrom(today) }).data;
   const stats = useStats();
   const playing = usePlaying();
@@ -93,8 +97,7 @@ function Sentence({ today, shown }: { today: string; shown: string[] }) {
     const { row, game } = withSteamPlayed(item, day);
     return { title: row.title, target: row.target, targetMin: row.targetMin, playedMin: row.playedMin, ongoing: game.ongoing, onHold: row.onHold };
   });
-  const { goal, statsYear, extraGoals } = stats.data;
-  const weekShown = shown.includes("sessions") || (shown.includes("goal") && !!extraGoals?.some((g) => g.kind === "weekHours"));
-  const weekMin = weekShown || !sessions ? 0 : weekSummary(sessions, [], today).thisMin;
+  const { goal, statsYear } = stats.data;
+  const weekMin = weekBelow || !sessions ? 0 : weekSummary(sessions, [], today).thisMin;
   return <p className="hh-sentence">{dashSentence({ weekMin, done: goal.done, goal: goal.goal, year: statsYear, thisYear: yearOf(today), games, progress, recent: lastPlayedGame(playing.data.rows as PlayingItem[], day)?.title })}</p>;
 }

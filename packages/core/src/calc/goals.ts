@@ -12,6 +12,8 @@ export interface ExtraGoal {
   label: string;
   /** Hours for the hour goals (one decimal), otherwise a count. */
   done: number;
+  /** Hour goals only: the time itself, for showing as a time (`done` is rounded, so 2h 10m would read 2h 12m). */
+  minutes?: number;
   goal: number;
   /** done / goal, uncapped. */
   pct: number;
@@ -54,7 +56,9 @@ export function computeExtraGoals(data: TrackerData, sessions: SessionPoint[], g
     const goal = goals?.[kind];
     if (goal == null || !(goal > 0)) continue;
     const d = done[kind]();
-    out.push({ kind, label: LABELS[kind], done: d, goal, pct: d / goal, from: kind === "weekHours" ? monday : first });
+    const from = kind === "weekHours" ? monday : first;
+    const hourGoal = kind === "weekHours" || kind === "monthHours";
+    out.push({ kind, label: LABELS[kind], done: d, goal, pct: d / goal, from, ...(hourGoal ? { minutes: minutesFrom(from) } : null) });
   }
   return out;
 }

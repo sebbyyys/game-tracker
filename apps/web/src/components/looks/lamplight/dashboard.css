@@ -9,6 +9,10 @@ html[data-style="lamplight"] .home.ll > * { grid-column: 1 / -1; min-width: 0; }
 html[data-style="lamplight"] .home.ll > .ll-cell:empty { display: none; }
 html[data-style="lamplight"] .home.ll > :is(.ll-c-goal, .ll-c-sessions, .ll-c-latest, .ll-c-recent, .ll-c-finished, .ll-c-backlog, [data-kind="card"][data-size="s"]) { grid-column: span 6; }
 html[data-style="lamplight"] .home.ll > [data-kind="card"][data-size="m"] { grid-column: span 8; }
+/* The widths the page works out itself (lampSpans): Recently finished beside Stats, and a half with nothing beside it. */
+html[data-style="lamplight"] .home.ll > .ll-cell[data-span="5"] { grid-column: span 5; }
+html[data-style="lamplight"] .home.ll > .ll-cell[data-span="7"] { grid-column: span 7; }
+html[data-style="lamplight"] .home.ll > .ll-cell[data-span="12"] { grid-column: 1 / -1; }
 html[data-style="lamplight"] .home.ll .home-mid { grid-template-columns: minmax(0, 1fr); }
 html[data-style="lamplight"] .home.ll .home-side { flex-direction: column; }
 html[data-style="lamplight"] .home.ll .home-hub { grid-template-columns: minmax(0, 1fr); }
@@ -163,11 +167,7 @@ html[data-style="lamplight"] .ll-c-goal[data-slim] .ll-goals { display: grid; gr
 html[data-style="lamplight"] .ll-c-goal[data-slim] .ll-zones { height: 12px; border-radius: 4px; }
 html[data-style="lamplight"] .ll-c-goal[data-slim] .ll-zones i { top: 3px; height: 6px; }
 html[data-style="lamplight"] .ll-c-goal[data-slim] .ll-zone-key { display: none; }
-/* ── Recently finished beside the Stats card ── */
-@container main (min-width: 941px) {
-  html[data-style="lamplight"] .home.ll > .ll-c-recent:has(+ .ll-c-stats) { grid-column: span 5; }
-  html[data-style="lamplight"] .home.ll > .ll-c-recent + .ll-c-stats { grid-column: span 7; }
-}
+/* ── The Stats card, and its Time played tab ── */
 html[data-style="lamplight"] .home.ll .pn.stx .ph { margin-bottom: 12px; }
 html[data-style="lamplight"] .stx-body { container-type: inline-size; }
 html[data-style="lamplight"] .ll-stats-time { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; align-items: start; }
@@ -175,8 +175,9 @@ html[data-style="lamplight"] .ll-stats-time h2#ll-time { position: absolute; wid
 html[data-style="lamplight"] .ll-stats-time .ll-time .ll-head { justify-content: flex-end; }
 html[data-style="lamplight"] .home.ll .ll-stats-time h2 { font-size: var(--fs-body); }
 @container (min-width: 580px) {
-  html[data-style="lamplight"] .ll-stats-time { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  html[data-style="lamplight"] .ll-stats-time:has(> * + *) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 }
+
 /* ── Time played ── */
 html[data-style="lamplight"] .ll-read { min-height: 3em; margin: 0 0 8px; font-size: var(--fs-sm); color: var(--text2); text-wrap: pretty; }
 html[data-style="lamplight"] .ll-chart { position: relative; height: 196px; border-bottom: 1px solid var(--line3); border-radius: 4px; }

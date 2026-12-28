@@ -92,17 +92,19 @@ export function GoalZones({ stats }: { stats: Dashboard }) {
         const due = g.goal * elapsed(kind.period, today);
         const text = (n: number) => (kind.hours ? formatDuration(Math.round(n * 60)) : String(Math.round(n * 10) / 10));
         const end = kind.period === "week" ? "Sunday" : "the end of the month";
+        // An hour goal reads in the exact time, so it matches the week's total.
+        const at = g.minutes === undefined ? g.done : g.minutes / 60;
         return (
           <ZoneRow
             key={g.kind}
             name={g.label}
             value={g.done}
             goal={g.goal}
-            valueText={text(g.done)}
+            valueText={text(at)}
             goalText={text(g.goal)}
             expected={due}
             slack={g.goal * 0.05}
-            say={(s) => (s === "behind" ? `Pace says ${text(due)} by ${kind.period === "week" ? weekday : "today"}.` : s === "ahead" ? `${text(due)} would be on pace for ${kind.period === "week" ? weekday : "today"}.` : `${text(g.goal - g.done)} to go by ${end}.`)}
+            say={(s) => (s === "behind" ? `Pace says ${text(due)} by ${kind.period === "week" ? weekday : "today"}.` : s === "ahead" ? `${text(due)} would be on pace for ${kind.period === "week" ? weekday : "today"}.` : `${text(g.goal - at)} to go by ${end}.`)}
           />
         );
       })}

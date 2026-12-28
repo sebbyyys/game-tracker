@@ -111,10 +111,10 @@ function Feature({ item, today, merged, children }: { item: PlayingItem; today: 
 }
 
 /**
- * Where the year's goal stands, in one big sentence under the hero. It takes in the week's hours too, unless the goals
- * below have a line for them (`goals`), so the week is said once.
+ * Where the year's goal stands, in one big sentence under the hero. It takes in the week's hours too, unless a panel
+ * below has them (`weekBelow`), so the week is said once.
  */
-function VerdictLine({ today, goals }: { today: string; goals: boolean }) {
+function VerdictLine({ today, weekBelow }: { today: string; weekBelow: boolean }) {
   const stats = useStats().data;
   const playing = usePlaying().data;
   const sessions = useSessions({ from: sessionsFrom(today) }).data;
@@ -128,8 +128,7 @@ function VerdictLine({ today, goals }: { today: string; goals: boolean }) {
         .sort((a, b) => a.hoursLeftMin! - b.hoursLeftMin!)[0]
     : undefined;
   const recent = showProgress ? null : lastPlayedGame(playing.rows as PlayingItem[], stats.today);
-  const weekLine = goals && stats.extraGoals?.some((g) => g.kind === "weekHours");
-  const weekMin = weekLine || !sessions ? 0 : weekSummary(sessions, [], stats.today).thisMin;
+  const weekMin = weekBelow || !sessions ? 0 : weekSummary(sessions, [], stats.today).thisMin;
   const v = verdict({ weekMin, done: stats.goal.done, goal: stats.goal.goal, year: stats.statsYear, near: near ? { id: near.gameId, title: near.title, left: near.hoursLeftMin! } : null, recent });
   return (
     <p className="ll-verdict">
@@ -145,7 +144,7 @@ function VerdictLine({ today, goals }: { today: string; goals: boolean }) {
  * of the page behind the heading (the hero is first and the dashboard isn't being edited); `merged` puts "Where you left
  * off" inside it.
  */
-export function Stage({ today, merged, staged, goals }: { today: string; merged: boolean; staged: boolean; goals: boolean }) {
+export function Stage({ today, merged, staged, weekBelow }: { today: string; merged: boolean; staged: boolean; weekBelow: boolean }) {
   const { loading, day, hero } = useGameSwitch(today);
   const phone = usePhone();
   return (
@@ -163,7 +162,7 @@ export function Stage({ today, merged, staged, goals }: { today: string; merged:
           </div>
         )}
       </section>
-      <VerdictLine today={today} goals={goals} />
+      <VerdictLine today={today} weekBelow={weekBelow} />
     </>
   );
 }

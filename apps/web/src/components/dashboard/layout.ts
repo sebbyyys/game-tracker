@@ -14,6 +14,8 @@ export interface Layout {
   vis: Record<string, boolean>;
   /** Card width choices. Only non-default sizes are stored; a card with no entry is small. */
   size: Record<string, PanelSize>;
+  /** Saved before the looks got simpler (round 66): its panels keep the rows and widths they had, until Reset. */
+  keepRows?: true;
 }
 
 /** Small is one grid column, medium two, wide the whole row. */
@@ -56,7 +58,7 @@ export function parseLayout(raw: string | null, all: readonly PanelDef[] = PANEL
     return fresh;
   }
   if (!parsed || typeof parsed !== "object") return fresh;
-  const { order: rawOrder, vis: rawVis, size: rawSize, v } = parsed as { order?: unknown; vis?: unknown; size?: unknown; v?: unknown };
+  const { order: rawOrder, vis: rawVis, size: rawSize, v, keepRows } = parsed as { order?: unknown; vis?: unknown; size?: unknown; v?: unknown; keepRows?: unknown };
   // Nothing chosen at all is nothing saved.
   if (rawOrder === undefined && rawVis === undefined && rawSize === undefined) return fresh;
   const order: string[] = [];
@@ -92,7 +94,28 @@ export function parseLayout(raw: string | null, all: readonly PanelDef[] = PANEL
     const start = fresh.vis[p.id];
     if (!(p.id in vis) && start !== undefined) vis[p.id] = start;
   });
+  // Classic's rows didn't change.
+  if (style !== "classic" && (from < 3 || keepRows === true)) return { order, vis, size, keepRows: true };
   return { order, vis, size };
+}
+
+/**
+ * Lamplight's twelve columns, where a panel differs from its usual width: Recently finished takes 5 beside Stats' 7, and
+ * a half-width panel with nothing beside it takes the whole row, so there are no holes. `half` says which are half.
+ */
+export function lampSpans(ids: readonly string[], half: (id: string) => boolean): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (let i = 0; i < ids.length; i++) {
+    const id = ids[i]!;
+    const next = ids[i + 1];
+    if (next !== undefined && half(id) && half(next)) i++;
+    else if (id === "recent" && next === "stats") {
+      out.recent = 5;
+      out.stats = 7;
+      i++;
+    } else if (half(id)) out[id] = 12;
+  }
+  return out;
 }
 
 export const setShown = (l: Layout, id: string, shown: boolean): Layout => ({ ...l, vis: { ...l.vis, [id]: shown } });
