@@ -53,16 +53,18 @@ export interface Verdict {
 }
 
 /** Where the year's goal stands, and the game on the go that is closest to done, or (progress off) the one last played. */
-export function verdict(v: { done: number; goal: number; year: number; near: { id: number; title: string; left: number } | null; recent?: { id: number; title: string } | null }): Verdict {
+export function verdict(v: { done: number; goal: number; year: number; near: { id: number; title: string; left: number } | null; recent?: { id: number; title: string } | null; /** Said first, when nothing else on the page says it. */ weekMin?: number }): Verdict {
   const game = v.near ? { id: v.near.id, title: v.near.title } : undefined;
   const left = v.near ? formatDuration(v.near.left) : "";
+  const week = v.weekMin ? `You've played ${formatDuration(v.weekMin)} this week` : "";
   if (v.done >= v.goal) {
-    const head = `You've finished ${v.done} ${v.done === 1 ? "game" : "games"} in ${v.year}, so your goal of ${v.goal} is done.`;
+    const head = week ? `${week}, and your ${v.year} goal of ${v.goal} ${v.goal === 1 ? "game" : "games"} is done.` : `You've finished ${v.done} ${v.done === 1 ? "game" : "games"} in ${v.year}, so your goal of ${v.goal} is done.`;
     if (v.recent) return { before: `${head} You last played `, game: v.recent, after: "." };
     return game ? { before: `${head} `, game, after: ` is ${left} from the end.` } : { before: head, after: "" };
   }
   const need = v.goal - v.done;
-  const head = need === 1 ? `One more finished game makes your ${v.goal} for ${v.year}` : `${need} more finished games make your ${v.goal} for ${v.year}`;
+  const goalSays = need === 1 ? `One more finished game makes your ${v.goal} for ${v.year}` : `${need} more finished games make your ${v.goal} for ${v.year}`;
+  const head = week ? `${week}; ${goalSays.replace(/^One/, "one")}` : goalSays;
   if (v.recent) return { before: `${head}, and you last played `, game: v.recent, after: "." };
   if (!game) return { before: `${head}.`, after: "" };
   return { before: `${head}, and `, game, after: v.near!.left <= NEARLY ? ` is only ${left} from the end.` : ` is the closest, with ${left} to go.` };

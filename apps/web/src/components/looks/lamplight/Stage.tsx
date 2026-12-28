@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { formatDuration, runLengthText } from "@gt/core";
+import { formatDuration, runLengthText, weekSummary } from "@gt/core";
+import { sessionsFrom } from "../../../lib/prefetch.ts";
 import { useAchievements, usePlaying, useSessions, useStats } from "../../../lib/queries.ts";
 import { usePhone } from "../../../lib/use-media.ts";
 import { useGameDrawer } from "../../../router.tsx";
@@ -109,10 +110,14 @@ function Feature({ item, today, merged, children }: { item: PlayingItem; today: 
   );
 }
 
-/** Where the year's goal stands, in one big sentence under the hero. */
-function VerdictLine() {
+/**
+ * Where the year's goal stands, in one big sentence under the hero. It takes in the week's hours too, unless the goals
+ * below have a line for them (`goals`), so the week is said once.
+ */
+function VerdictLine({ today, goals }: { today: string; goals: boolean }) {
   const stats = useStats().data;
   const playing = usePlaying().data;
+  const sessions = useSessions({ from: sessionsFrom(today) }).data;
   const showProgress = useShowProgress();
   const drawer = useGameDrawer();
   if (!stats || !playing || String(stats.statsYear) !== stats.today.slice(0, 4)) return null;
@@ -123,7 +128,9 @@ function VerdictLine() {
         .sort((a, b) => a.hoursLeftMin! - b.hoursLeftMin!)[0]
     : undefined;
   const recent = showProgress ? null : lastPlayedGame(playing.rows as PlayingItem[], stats.today);
-  const v = verdict({ done: stats.goal.done, goal: stats.goal.goal, year: stats.statsYear, near: near ? { id: near.gameId, title: near.title, left: near.hoursLeftMin! } : null, recent });
+  const weekLine = goals && stats.extraGoals?.some((g) => g.kind === "weekHours");
+  const weekMin = weekLine || !sessions ? 0 : weekSummary(sessions, [], stats.today).thisMin;
+  const v = verdict({ weekMin, done: stats.goal.done, goal: stats.goal.goal, year: stats.statsYear, near: near ? { id: near.gameId, title: near.title, left: near.hoursLeftMin! } : null, recent });
   return (
     <p className="ll-verdict">
       {v.before}
@@ -138,7 +145,7 @@ function VerdictLine() {
  * of the page behind the heading (the hero is first and the dashboard isn't being edited); `merged` puts "Where you left
  * off" inside it.
  */
-export function Stage({ today, merged, staged }: { today: string; merged: boolean; staged: boolean }) {
+export function Stage({ today, merged, staged, goals }: { today: string; merged: boolean; staged: boolean; goals: boolean }) {
   const { loading, day, hero } = useGameSwitch(today);
   const phone = usePhone();
   return (
@@ -156,7 +163,7 @@ export function Stage({ today, merged, staged }: { today: string; merged: boolea
           </div>
         )}
       </section>
-      <VerdictLine />
+      <VerdictLine today={today} goals={goals} />
     </>
   );
 }

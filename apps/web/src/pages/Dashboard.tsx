@@ -282,7 +282,7 @@ export function DashboardPage() {
   };
   const renderBlock = (id: string): ReactNode => {
     switch (id) {
-      case "hero": return lamp ? lampPiece("hero", { today, merged, staged: !editing && !firstSteps && shown[0] === "hero" }) : style === "midnight" ? <Suspense fallback={<Skel h={430} r={26} />}><MidnightHero today={today} goal={goalInWeek} /></Suspense> : <DashHero today={today} goal={goalInWeek} />;
+      case "hero": return lamp ? lampPiece("hero", { today, merged, staged: !editing && !firstSteps && shown[0] === "hero", goals: shown.includes("goal") }) : style === "midnight" ? <Suspense fallback={<Skel h={430} r={26} />}><MidnightHero today={today} goal={goalInWeek} /></Suspense> : <DashHero today={today} goal={goalInWeek} />;
       case "headline": return <Suspense fallback={null}><MidnightHeadline today={today} /></Suspense>;
       case "leftoff": return merged ? null : <LeftOff today={today} act={!(lamp && shown.includes("hero"))} />;
       case "picks": case "latest": return lampPiece(id, { today });
@@ -298,7 +298,7 @@ export function DashboardPage() {
       case "stats": return (
         <StatsPanel
           bodies={{
-            time: () => <SessionsPanel today={stats.data?.today} keep />,
+            time: () => (lamp ? <div className="ll-stats-time">{lampPiece("sessions", { today, inStats: true })}{lampPiece("latest", { today })}</div> : <SessionsPanel today={stats.data?.today} keep />),
             finished: () => (stats.isError ? <ErrorState error={stats.error} retry={() => void stats.refetch()} /> : <FinishedTab stats={stat} />),
             backlog: () => (stats.isError ? <ErrorState error={stats.error} retry={() => void stats.refetch()} /> : <BacklogTab stats={stat} />),
             genres: () => <div className="stx-grid">{chart("genres")}{chart("releaseage")}</div>,
@@ -322,7 +322,7 @@ export function DashboardPage() {
       return stats.isError ? (
         <ErrorState key={key} error={stats.error} retry={() => void stats.refetch()} />
       ) : (
-        <MidRun key={key} ids={seg.ids} stats={stat} year={yearOf(today)} ctx={ctx} zones={lamp && stat ? lampPiece("zones", { today, stats: stat }) : undefined} />
+        <MidRun key={key} ids={seg.ids} stats={stat} year={yearOf(today)} ctx={ctx} zones={lamp && stat ? lampPiece("zones", { today, stats: stat }) : undefined} slim={lamp && shown.includes("stats")} />
       );
     if (lamp && key === "recent") return <Frame key={key} id={key} ctx={ctx}>{lampPiece("recent", { today })}</Frame>;
     return <CardRun key={key} ids={seg.ids} stats={stat} ctx={ctx} fill={!custom} renderExtra={renderBlock} />;
@@ -392,7 +392,7 @@ export function DashboardPage() {
       ) : lamp ? (
         shown.map((id) => (
           // One cell per panel: Lamplight lays them out in its own grid (components/looks/lamplight/dashboard.css).
-          <div key={id} className={`ll-cell ll-c-${id}`} data-kind={PANEL_BY_ID.get(id)?.kind} data-size={sizeOf(layout, id)}>{segments([id]).map(renderRun)}</div>
+          <div key={id} className={`ll-cell ll-c-${id}`} data-kind={PANEL_BY_ID.get(id)?.kind} data-size={sizeOf(layout, id)} data-slim={id === "goal" && shown.includes("stats") ? "" : undefined}>{segments([id]).map(renderRun)}</div>
         ))
       ) : (
         segments(shown, style === "midnight" ? MIDNIGHT_PAIRS : undefined).map(renderRun)
@@ -403,12 +403,12 @@ export function DashboardPage() {
 }
 
 /** The goal beside the Finished and Backlog stacks. Without the goal the others sit in a row; without them the goal fills the width. */
-function MidRun({ ids, stats, year, ctx, zones }: { ids: string[]; stats: Dashboard | undefined; year: number; ctx: EditCtx; zones?: ReactNode }) {
+function MidRun({ ids, stats, year, ctx, zones, slim }: { ids: string[]; stats: Dashboard | undefined; year: number; ctx: EditCtx; zones?: ReactNode; slim?: boolean }) {
   const goal = ids.includes("goal");
   const side = ids.filter((id) => id !== "goal");
   return (
     <div className={`home-mid${goal ? "" : " no-goal"}${side.length ? "" : " no-side"}`}>
-      {goal ? <Frame id="goal" ctx={ctx}><GoalPanel stats={stats} year={year} zones={zones} /></Frame> : null}
+      {goal ? <Frame id="goal" ctx={ctx}><GoalPanel stats={stats} year={year} zones={zones} slim={slim} /></Frame> : null}
       {side.length ? (
         <div className="home-side">
           {side.map((id) => (
@@ -449,7 +449,7 @@ function LowerSkeleton() {
 
 /* ── Goal panel ── */
 
-function GoalPanel({ stats, year, zones }: { stats: Dashboard | undefined; year: number; /** Lamplight's goal bars, drawn instead of the yearly bar and the other goals' rows. */ zones?: ReactNode }) {
+function GoalPanel({ stats, year, zones, slim }: { stats: Dashboard | undefined; year: number; /** Lamplight's goal bars, drawn instead of the yearly bar and the other goals' rows. */ zones?: ReactNode; /** The Stats card has the pace line and the months, so only the bars are here. */ slim?: boolean }) {
   const first = useFirstVisit("goal");
   const settings = useSettings().data;
   if (!stats)
@@ -488,9 +488,9 @@ function GoalPanel({ stats, year, zones }: { stats: Dashboard | undefined; year:
       />
       </>
       )}
-      <PaceLine stats={stats} />
+      {zones && slim ? null : <PaceLine stats={stats} />}
       {zones ? null : <ExtraGoalRows rows={stats.extraGoals ?? []} />}
-      <CompletionsByMonth stats={stats} animate={animate} />
+      {zones && slim ? null : <CompletionsByMonth stats={stats} animate={animate} />}
     </Panel>
   );
 }
