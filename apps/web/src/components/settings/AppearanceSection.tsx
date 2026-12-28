@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { DEFAULT_ACCENT, PRESETS, parseHex, type AccentPrefs } from "../../lib/accent.ts";
-import { PALETTES, SHELLS, type LookPrefs, type Preset } from "../../lib/lookColours.ts";
+import { CLASSIC_PRESETS, PALETTES, SHELLS, type LookPrefs, type Preset } from "../../lib/lookColours.ts";
 import { setOpenIn, useOpenIn, type OpenIn } from "../../lib/openGames.ts";
 import { setContrast, setLookPrefs, setTheme, useContrast, useLookPrefs, useStyle, useTheme, type Contrast, type Theme } from "../../lib/theme.ts";
 import "../../styles/accent.css";
@@ -59,12 +59,12 @@ function ColourField({ label, value, fallback, onChange }: { label: string; valu
   );
 }
 
-/** A row of round colour buttons. */
-function Swatches({ label, presets, current, onPick }: { label: string; presets: readonly Preset[]; current: string; onPick: (p: Preset) => void }) {
+/** A row of round colour buttons. `paint` draws a button that is not one colour. */
+function Swatches({ label, presets, current, onPick }: { label: string; presets: readonly (Preset & { paint?: string })[]; current: string; onPick: (p: Preset) => void }) {
   return (
     <div className="ac-swatches" role="group" aria-label={label}>
       {presets.map((p) => (
-        <button key={p.id} type="button" className="ac-sw" style={{ background: p.hex }} aria-label={p.label} aria-pressed={current.toUpperCase() === p.hex.toUpperCase()} title={p.label} onClick={() => onPick(p)} />
+        <button key={p.id} type="button" className="ac-sw" style={{ background: p.paint ?? p.hex }} aria-label={p.label} aria-pressed={current.toUpperCase() === p.hex.toUpperCase()} title={p.label} onClick={() => onPick(p)} />
       ))}
     </div>
   );
@@ -77,6 +77,23 @@ function Reset({ disabled, onClick }: { disabled: boolean; onClick: () => void }
         Reset colours for this look
       </button>
     </div>
+  );
+}
+
+/** No accent at all: the look as it has always been. */
+const ORIGINAL = { id: "original", label: "Original", hex: "", paint: "linear-gradient(135deg, #fff 50%, #000 50%)" };
+
+function ClassicColours() {
+  const accent = useLookPrefs("classic").accent;
+  const neutral = useTheme() === "light" ? "#1D1A17" : "#FFFFFF"; // Original's main button
+  return (
+    <SRow title="Accent colour" help="A highlight on the main button, the current page, selected rows, Now playing and the calendar. Status colours stay as they are.">
+      <div className="ac">
+        <Swatches label="Accent colour" presets={[ORIGINAL, ...CLASSIC_PRESETS]} current={accent ?? ""} onPick={(p) => setLookPrefs("classic", { accent: p.hex || undefined })} />
+        <ColourField label="Custom accent" value={accent} fallback={neutral} onChange={(hex) => setLookPrefs("classic", { accent: hex })} />
+        <Reset disabled={!accent} onClick={() => setLookPrefs("classic", {})} />
+      </div>
+    </SRow>
   );
 }
 
@@ -242,7 +259,7 @@ export function AppearanceSection() {
       ) : style === "handheld" ? (
         <HandheldColours />
       ) : (
-        <SRow title="Colours" help="Classic has one set of colours. The other styles let you change them." children={null} />
+        <ClassicColours />
       )}
       <SoundSettings />
     </Section>

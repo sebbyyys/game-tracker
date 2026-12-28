@@ -1,9 +1,9 @@
 /**
  * Each look's own colour picks: where they are stored, the defaults and presets, and the CSS variables they become.
- * Midnight is lib/accent.ts unchanged (same `gt-accent` key and data); Classic has no picks. Pure functions only:
+ * Midnight is lib/accent.ts unchanged (same `gt-accent` key and data); Classic has an accent only. Pure functions only:
  * lib/theme.ts stores the picks and applies the variables, public/boot.js paints the stored ones before the app loads.
  */
-import { ALL_VAR_NAMES, DEFAULT_ACCENT, PRESETS, accentFill, allVars, buildStored, clampContrast, hexToOklch, normalizePrefs, oklchToHex, parseHex, type AccentPrefs, type ThemeName } from "./accent.ts";
+import { ALL_VAR_NAMES, DEFAULT_ACCENT, PRESETS, accentFill, allVars, buildStored, clampContrast, hexToOklch, normalizePrefs, oklchToHex, parseHex, rgba, type AccentPrefs, type ThemeName } from "./accent.ts";
 import type { Style } from "./looks.ts";
 import { CALM_HUE, ROOM_VAR_NAMES, hueFrom, roomVars } from "./room.ts";
 
@@ -67,6 +67,43 @@ export const PALETTES: Record<Exclude<Style, "classic">, Palette> = {
     worstBg: { dark: "#21464C", light: "#C5CFC7" },
   },
 };
+
+/** Classic's accent presets. "Original" is no pick at all: the stylesheet's own black, white and blue. */
+export const CLASSIC_PRESETS: readonly Preset[] = ["blue", "teal", "green", "amber", "orange", "rose", "violet"].map((id) => PRESETS.find((p) => p.id === id)!);
+/** Classic's hardest surfaces for coloured text (--inset2). */
+const CLASSIC_BG: Record<ThemeName, string> = { dark: "#363636", light: "#E6E2DD" };
+
+/**
+ * Classic's accent: a highlight on the main button, focus, the current page, selected rows, Now playing and the
+ * calendar; status colours are left alone. styles/classic-accent.css hands `--cl-fill` to the filled buttons only,
+ * so tooltips and ticks stay neutral.
+ */
+export function classicVars(hex: string, theme: ThemeName): Record<string, string> {
+  const base = hexToOklch(hex);
+  const { h } = base;
+  const c = Math.min(base.c, 0.2);
+  const dark = theme === "dark";
+  const { fill, on } = accentFill(base);
+  const ink = dark ? clampContrast({ l: 0.75, c, h }, [CLASSIC_BG.dark], 4.5, 1) : clampContrast({ l: 0.52, c, h }, [CLASSIC_BG.light], 4.5, -1);
+  // The tints keep the lightness and strength of the ones they replace, so the accent never washes the page.
+  const tint = (l: number, max: number) => oklchToHex({ l, c: Math.min(c, max), h });
+  return {
+    "--cl-acc": ink,
+    "--cl-fill": fill,
+    "--cl-on": on,
+    "--focus": ink,
+    "--cal-hue": ink,
+    "--sel": dark ? tint(0.27, 0.045) : tint(0.955, 0.022),
+    "--np": dark ? tint(0.23, 0.045) : tint(0.965, 0.016),
+    "--np-border": rgba(ink, dark ? 0.3 : 0.28),
+    "--np-line": rgba(ink, 0.16),
+    "--np-muted": dark ? tint(0.78, 0.035) : tint(0.42, 0.045),
+    "--np-track": dark ? tint(0.32, 0.035) : tint(0.91, 0.04),
+    "--np-fill": ink,
+    "--np-chip": rgba(ink, dark ? 0.38 : 0.42),
+    "--np-chip-hover": rgba(ink, dark ? 0.16 : 0.1),
+  };
+}
 
 /** Handheld's ready-made shells. The first is the stylesheet's own (light sage putty, dark petrol). */
 export const SHELLS: readonly Preset[] = [
@@ -142,10 +179,11 @@ export function buttonVars(hex: string, theme: ThemeName): Record<string, string
 
 /** Clean picks for a look: valid hex only, and a default counts as "not set". */
 export function normalizeLook(look: Style, p: LookPrefs): LookPrefs {
-  if (look === "classic") return {};
   if (look === "midnight") return normalizePrefs(p);
-  const out: LookPrefs = {};
   const accent = p.accent ? parseHex(p.accent) : null;
+  // Any accent is a pick in Classic, violet too: its own look has none.
+  if (look === "classic") return accent ? { accent } : {};
+  const out: LookPrefs = {};
   if (accent && accent !== PALETTES[look].accent) out.accent = accent;
   if (look === "lamplight") {
     if (p.mode === "own") out.mode = "own";
@@ -162,7 +200,7 @@ export function lookVars(look: Style, p: LookPrefs, theme: ThemeName): Record<st
   if (look === "midnight") return allVars(p, theme);
   if (look === "lamplight") return p.mode === "own" ? roomVars(hueFrom(p.accent), theme) : {};
   if (look === "handheld") return { ...(p.shell ? shellVars(p.shell, theme) : {}), ...(p.accent ? buttonVars(p.accent, theme) : {}) };
-  return {};
+  return p.accent ? classicVars(p.accent, theme) : {};
 }
 
 export function buildLook(look: Style, p: LookPrefs): LookStored | null {
@@ -173,4 +211,4 @@ export function buildLook(look: Style, p: LookPrefs): LookStored | null {
 }
 
 /** Every variable name any look can set, so switching look or theme clears them first. */
-export const LOOK_VAR_NAMES: string[] = [...new Set([...ALL_VAR_NAMES, ...ROOM_VAR_NAMES, ...Object.keys(shellVars("#8FB2DC", "dark")), ...Object.keys(buttonVars("#FF7D5C", "dark"))])];
+export const LOOK_VAR_NAMES: string[] = [...new Set([...ALL_VAR_NAMES, ...ROOM_VAR_NAMES, ...Object.keys(shellVars("#8FB2DC", "dark")), ...Object.keys(buttonVars("#FF7D5C", "dark")), ...Object.keys(classicVars("#4C8DF6", "dark"))])];

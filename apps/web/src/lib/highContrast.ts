@@ -17,11 +17,11 @@ const WORST: Record<Style, Record<ThemeName, string>> = {
 const SURFACES = ["--page", "--side", "--nav-bg", "--panel", "--pop", "--hover", "--inset", "--inset2", "--room", "--sleeve", "--raise", "--shell", "--shell-2", "--plate", "--key", "--key-hi", "--well"];
 const INKS = [
   "--room-ink", "--room-ink2", "--room-ink3", "--ink", "--ink-2", "--ink-3", "--np-muted", "--acc", "--acc2", "--acc3", "--focus", "--lamp", "--coral-text",
-  "--h-backlog", "--h-play", "--h-done", "--h-goal", "--h-warn", "--goal-ink", "--warn", "--err", "--star", "--mo", "--mo-cur", "--np-fill",
+  "--h-backlog", "--h-play", "--h-done", "--h-goal", "--h-warn", "--goal-ink", "--warn", "--err", "--star", "--mo", "--mo-cur", "--np-fill", "--cl-acc", "--cal-hue",
 ];
 const LINES = ["--line", "--line2", "--line3", "--np-line", "--np-border", "--np-chip", "--room-line", "--groove", "--ledge"];
 /** A fill, the text on it, and the fill's hover. */
-const FILLS = [["--acc-fill", "--on-acc", ""], ["--solid", "--onsolid", ""], ["--coral", "--coral-ink", "--coral-hi"]] as const;
+const FILLS = [["--acc-fill", "--on-acc", ""], ["--solid", "--onsolid", ""], ["--coral", "--coral-ink", "--coral-hi"], ["--cl-fill", "--cl-on", ""]] as const;
 const REPLACED: Record<string, string> = { "--np": "var(--panel)", "--sel": "var(--inset)", "--np-chip-hover": "transparent" };
 
 /** `#RRGGBB` from a hex or `rgb(r g b / a)` value, dropping the alpha. */

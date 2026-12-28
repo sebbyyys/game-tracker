@@ -153,7 +153,7 @@ export function accentFill(base: Oklch): { fill: string; on: string } {
   return { fill: f, on: onAccent(f) };
 }
 
-const rgba = (hex: string, a: number) => {
+export const rgba = (hex: string, a: number) => {
   const [r, g, b] = toRgb(hex);
   return `rgb(${r} ${g} ${b} / ${a})`;
 };

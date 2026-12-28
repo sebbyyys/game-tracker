@@ -22,19 +22,18 @@
     var chrome = LOOKS[s][t === "light" ? 1 : 0];
     if (m) m.setAttribute("content", chrome);
     // The look's own colours: src/lib/theme.ts stores the finished variables (and handles ?accent=hex).
-    if (s !== "classic") {
-      var a = JSON.parse(localStorage.getItem(s === "midnight" ? "gt-accent" : "gt-accent." + s) || "null");
-      if (s === "lamplight") {
-        d.dataset.glow = (a && a.glow) || "full";
-        // Following the game: paint the last game's room.
-        if (!a || a.mode !== "own") a = JSON.parse(localStorage.getItem("gt-room") || "null");
-      }
-      var vs = a && (high ? a.vh : a.v);
-      vs = vs && vs[t];
-      if (vs) {
-        for (var k in vs) d.style.setProperty(k, vs[k]);
-        if (m) m.setAttribute("content", vs["--room"] || vs["--shell"] || chrome);
-      }
+    var a = JSON.parse(localStorage.getItem(s === "midnight" ? "gt-accent" : "gt-accent." + s) || "null");
+    if (s === "classic" && a && a.accent) d.dataset.accent = "on";
+    if (s === "lamplight") {
+      d.dataset.glow = (a && a.glow) || "full";
+      // Following the game: paint the last game's room.
+      if (!a || a.mode !== "own") a = JSON.parse(localStorage.getItem("gt-room") || "null");
+    }
+    var vs = a && (high ? a.vh : a.v);
+    vs = vs && vs[t];
+    if (vs) {
+      for (var k in vs) d.style.setProperty(k, vs[k]);
+      if (m) m.setAttribute("content", vs["--room"] || vs["--shell"] || chrome);
     }
     if (localStorage.getItem("gt-rail") === "1") d.classList.add("rail");
   } catch (e) {}

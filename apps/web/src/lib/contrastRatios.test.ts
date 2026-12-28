@@ -4,7 +4,7 @@ import { tintFrom, titleTint } from "../components/looks/handheld/lib.ts";
 import { oklchToHex, PRESETS } from "./accent.ts";
 import { over, parseSheets, ratio, tokens } from "./cssTokens.ts";
 import { highVars } from "./highContrast.ts";
-import { PALETTES, SHELLS, lookVars, type LookPrefs } from "./lookColours.ts";
+import { CLASSIC_PRESETS, PALETTES, SHELLS, lookVars, type LookPrefs } from "./lookColours.ts";
 import { LOOKS, type Style } from "./looks.ts";
 import { roomVars } from "./room.ts";
 
@@ -124,6 +124,40 @@ describe.each(PICKS)("%s with your own colours, high contrast", (style, picks) =
     for (const p of picks) {
       const inline = highVars(style, lookVars(style, p, theme), theme);
       expect([p, failures(attrs, highChecks(style), inline), washes(attrs, inline)]).toEqual([p, [], []]);
+    }
+  });
+});
+
+describe("classic with an accent", () => {
+  const picks = hexes(CLASSIC_PRESETS);
+  const surfaces = ["--page", "--panel", "--inset", "--inset2", "--hover", "--side"];
+  /** The accent as text and marks, the label on the button, the calendar's steps and what sits on the tinted panels. */
+  const checks = (min: number): Check[] => [
+    ...across([["--cl-acc", min], ["--focus", 3]], surfaces),
+    { ink: "--cl-on", on: "--cl-fill", min },
+    // The calendar: today and its strongest step take the button's label colour, the paler steps normal text.
+    { ink: "--on-btn", on: "--cal-hue", min },
+    ...across([["--text", min], ["--text2", min], ["--text3", min]], ["--sel", "--np"]),
+    { ink: "--np-muted", on: "--np", min },
+    { ink: "--np-fill", on: "--np-track", min: 3 },
+  ];
+
+  it.each(["dark", "light"] as const)("reads at 4.5:1 for every accent in the %s theme", (theme) => {
+    for (const accent of picks) {
+      const inline = lookVars("classic", { accent }, theme);
+      const step = theme === "dark" ? "56%" : "52%";
+      const all = { ...inline, "--step3": `color-mix(in srgb, var(--cal-hue) ${step}, var(--panel))` };
+      // A colour nobody would pick can't keep white text readable on the middle step; the presets must.
+      const mid: Check[] = CLASSIC_PRESETS.some((p) => p.hex === accent) ? [{ ink: "--text", on: "--step3", min: 4.5 }] : [];
+      expect([accent, failures(attrsOf("classic", theme), [...checks(4.5), ...mid], all)]).toEqual([accent, []]);
+    }
+  });
+
+  it.each(["dark", "light"] as const)("reads at 7:1 with high contrast in the %s theme", (theme) => {
+    for (const accent of picks) {
+      const inline = highVars("classic", lookVars("classic", { accent }, theme), theme);
+      const attrs = attrsOf("classic", theme, "more");
+      expect([accent, failures(attrs, [...highChecks("classic"), ...checks(7)], inline), washes(attrs, inline)]).toEqual([accent, [], []]);
     }
   });
 });

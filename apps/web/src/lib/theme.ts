@@ -120,7 +120,7 @@ export function useRail(): boolean {
 
 /**
  * Each look's own colours (see lib/lookColours.ts), stored per browser as JSON: the picks plus the finished CSS
- * variables for both themes, so public/boot.js can paint them before the app loads. Classic never gets any.
+ * variables for both themes, so public/boot.js can paint them before the app loads.
  */
 const colourListeners = new Set<() => void>();
 const subscribeColours = (l: () => void) => {
@@ -155,20 +155,21 @@ export function readLookPrefs(look: Style): LookPrefs {
   return prefs;
 }
 
-/** Puts the current look's variables on <html> (and Lamplight's `data-glow`), then matches the browser chrome. */
+/** Puts the current look's variables on <html> (with Lamplight's `data-glow` and Classic's `data-accent`), then matches the browser chrome. */
 export function paint() {
   const root = document.documentElement;
   const look = readStyle();
   for (const n of LOOK_VAR_NAMES) root.style.removeProperty(n);
   delete root.dataset.glow;
-  if (look !== "classic") {
-    const prefs = readLookPrefs(look);
-    if (look === "lamplight") root.dataset.glow = prefs.glow ?? "full";
-    const follows = look === "lamplight" && prefs.mode !== "own";
-    const own = (follows ? readRoom()?.v[read()] : buildLook(look, prefs)?.v?.[read()]) ?? {};
-    const vars = root.dataset.contrast === "more" ? highVars(look, own, read()) : own;
-    for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v);
-  }
+  delete root.dataset.accent;
+  const prefs = readLookPrefs(look);
+  if (look === "lamplight") root.dataset.glow = prefs.glow ?? "full";
+  // Classic's stylesheet stays exactly as it is until an accent is picked.
+  if (look === "classic" && prefs.accent) root.dataset.accent = "on";
+  const follows = look === "lamplight" && prefs.mode !== "own";
+  const own = (follows ? readRoom()?.v[read()] : buildLook(look, prefs)?.v?.[read()]) ?? {};
+  const vars = root.dataset.contrast === "more" ? highVars(look, own, read()) : own;
+  for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v);
   paintMeta();
 }
 
@@ -199,7 +200,7 @@ export function setRoom(hue: RoomHue) {
 /** Colours stored before there was high contrast get their high variables, so boot.js has them next time. */
 function backfillHigh() {
   for (const { id } of LOOKS) {
-    const s = id === "classic" ? null : parseStored(readRaw(id));
+    const s = parseStored(readRaw(id));
     if (s?.v && !s.vh) localStorage.setItem(colourKey(id), JSON.stringify(withHigh(id, s)));
   }
   const room = readRoom();
