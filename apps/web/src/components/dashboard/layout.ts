@@ -1,10 +1,10 @@
 import { useCallback, useMemo, useState } from "react";
 import type { Style } from "../../lib/looks.ts";
-import { LOOK_ORDER, LOOK_VISIBLE, PANELS, PANEL_BY_ID, SHOWN_BEFORE_65, type PanelDef } from "./panels.ts";
+import { HIDDEN_BEFORE_66, LOOK_ORDER, LOOK_VISIBLE, PANELS, PANEL_BY_ID, SHOWN_BEFORE_65, SHOWN_BEFORE_66, type PanelDef } from "./panels.ts";
 
 export const LAYOUT_KEY = "gt.dashboard.layout";
 /** Saved with every layout. Bumped when what starts shown changes, so a layout saved before keeps what it showed. */
-export const LAYOUT_VERSION = 2;
+export const LAYOUT_VERSION = 3;
 /** Each look keeps its own arrangement, so switching never scrambles another one. Classic keeps the original key. */
 export const layoutKey = (style: Style = "classic") => (style === "classic" ? LAYOUT_KEY : `${LAYOUT_KEY}.${style}`);
 
@@ -67,10 +67,16 @@ export function parseLayout(raw: string | null, all: readonly PanelDef[] = PANEL
   const size: Record<string, PanelSize> = {};
   if (rawSize && typeof rawSize === "object" && !Array.isArray(rawSize))
     for (const [id, v] of Object.entries(rawSize)) if (known.has(id) && (v === "m" || v === "w")) size[id] = v;
-  if (v !== LAYOUT_VERSION) {
+  const from = typeof v === "number" ? v : 1;
+  if (from < 2) {
     // A panel the save knows showed by its own default then; one it never saw, as the look started it.
     for (const id of SHOWN_BEFORE_65.classic) if (known.has(id) && (order.includes(id) || SHOWN_BEFORE_65[style].includes(id))) vis[id] ??= true;
     vis.stats ??= false;
+  }
+  if (from < 3) {
+    for (const id of SHOWN_BEFORE_66[style]) if (known.has(id)) vis[id] ??= true;
+    for (const id of HIDDEN_BEFORE_66[style]) if (known.has(id)) vis[id] ??= false;
+    if (known.has("headline")) vis.headline ??= vis.hero ?? true;
   }
   defs.forEach((p, i) => {
     if (order.includes(p.id)) return;

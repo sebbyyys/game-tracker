@@ -42,6 +42,7 @@ import "../styles/dash-lists.css";
 
 /** Loaded only for the Midnight look. */
 const MidnightHero = lazy(() => import("../components/looks/midnight/MidnightHero.tsx"));
+const MidnightHeadline = lazy(() => import("../components/looks/midnight/MidnightHero.tsx").then((m) => ({ default: m.Headline })));
 /** The Handheld look draws the dashboard its own way; other looks never load it. */
 const HandheldDashboard = lazy(() => import("../components/looks/handheld/HandheldDashboard.tsx"));
 
@@ -116,10 +117,17 @@ function Frame({ id, ctx, children }: { id: string; ctx: EditCtx; children: Reac
 }
 
 /** Visible panels in order, folded into runs: single full-width blocks, the goal row, and the column grid of cards. */
-type Segment = { kind: "block"; ids: string[] } | { kind: "mid"; ids: string[] } | { kind: "card"; ids: string[] } | { kind: "hub"; ids: string[] };
-function segments(ids: string[]): Segment[] {
+type Segment = { kind: "block"; ids: string[] } | { kind: "mid"; ids: string[] } | { kind: "card"; ids: string[] } | { kind: "hub"; ids: string[] } | { kind: "pair"; ids: string[] };
+/** Midnight's rows of two: these sit side by side when one follows the other. */
+const MIDNIGHT_PAIRS: readonly (readonly [string, string])[] = [["rhythm", "upnext"], ["recent", "comingsoon"]];
+function segments(ids: string[], pairs: readonly (readonly [string, string])[] = []): Segment[] {
   const out: Segment[] = [];
-  for (const id of ids) {
+  for (let i = 0; i < ids.length; i++) {
+    const id = ids[i]!;
+    if (pairs.some(([a, b]) => a === id && b === ids[i + 1])) {
+      out.push({ kind: "pair", ids: [id, ids[++i]!] });
+      continue;
+    }
     const kind = PANEL_BY_ID.get(id)?.kind ?? "block";
     const last = out.at(-1);
     if (kind !== "block" && last?.kind === kind) last.ids.push(id);
@@ -263,6 +271,9 @@ export function DashboardPage() {
   const lamp = style === "lamplight";
   const phone = usePhone();
   const merged = lamp && !editing && shown.includes("hero") && shown[shown.indexOf("hero") + 1] === "leftoff";
+  // One fact once: where the look already says the week (Midnight's "This week", the Lamplight and Handheld sentence)
+  // the line under the title goes.
+  const weekSaid = handheld || ((lamp || style === "midnight") && shown.includes("hero"));
   // The year goal sits in the week card beside the hero, unless the goal panel is on the page to show it.
   const goalInWeek = !shown.includes("goal");
   const chart = (id: string): ReactNode => {
@@ -272,6 +283,7 @@ export function DashboardPage() {
   const renderBlock = (id: string): ReactNode => {
     switch (id) {
       case "hero": return lamp ? lampPiece("hero", { today, merged, staged: !editing && !firstSteps && shown[0] === "hero" }) : style === "midnight" ? <Suspense fallback={<Skel h={430} r={26} />}><MidnightHero today={today} goal={goalInWeek} /></Suspense> : <DashHero today={today} goal={goalInWeek} />;
+      case "headline": return <Suspense fallback={null}><MidnightHeadline today={today} /></Suspense>;
       case "leftoff": return merged ? null : <LeftOff today={today} act={!(lamp && shown.includes("hero"))} />;
       case "picks": case "latest": return lampPiece(id, { today });
       case "suggestions": return <Suggestions today={today} />;
@@ -300,6 +312,7 @@ export function DashboardPage() {
 
   const renderRun = (seg: Segment) => {
     const key = seg.ids[0]!;
+    if (seg.kind === "pair") return <div key={key} className="home-pair" data-pair={key}>{seg.ids.map((id) => <div key={id}>{panel(id, undefined, true)}</div>)}</div>;
     if (seg.kind === "block") return <Fragment key={key}><Frame id={key} ctx={ctx}>{renderBlock(key)}</Frame></Fragment>;
     if (seg.kind === "hub")
       return (
@@ -316,16 +329,16 @@ export function DashboardPage() {
   };
 
   /** Handheld: a panel with its edit strip, drawn that look's way when it has its own drawing, else the usual one. */
-  const panel = (id: string, own?: ReactNode): ReactNode => {
+  const panel = (id: string, own?: ReactNode, fill = !custom): ReactNode => {
     const kind = PANEL_BY_ID.get(id)?.kind;
     if (own === undefined && kind === "mid") return <MidRun ids={[id]} stats={stat} year={yearOf(today)} ctx={ctx} />;
-    if (own === undefined && kind === "card") return <CardRun ids={[id]} stats={stat} ctx={ctx} fill={!custom} renderExtra={renderBlock} />;
+    if (own === undefined && kind === "card") return <CardRun ids={[id]} stats={stat} ctx={ctx} fill={fill} renderExtra={renderBlock} />;
     return <Frame id={id} ctx={ctx}>{own ?? renderBlock(id)}</Frame>;
   };
 
   return (
     <div className={`home${drag ? " is-dragging" : ""}${lamp ? " ll" : ""}`}>
-      <PageHead title="Dashboard" sub={dayLong(today)} aside={phone ? undefined : <SyncAllButton />} below={<WeekLine today={today} />}>
+      <PageHead title="Dashboard" sub={dayLong(today)} aside={phone ? undefined : <SyncAllButton />} below={weekSaid ? undefined : <WeekLine today={today} />}>
         {phone ? (
           <HeadMore year={yearOf(today)} onEdit={editing ? undefined : () => setEditing(true)} />
         ) : (
@@ -382,7 +395,7 @@ export function DashboardPage() {
           <div key={id} className={`ll-cell ll-c-${id}`} data-kind={PANEL_BY_ID.get(id)?.kind} data-size={sizeOf(layout, id)}>{segments([id]).map(renderRun)}</div>
         ))
       ) : (
-        segments(shown).map(renderRun)
+        segments(shown, style === "midnight" ? MIDNIGHT_PAIRS : undefined).map(renderRun)
       )}
       {editing && shown.length === 0 ? <p className="de-empty">Nothing is on the dashboard. Add a chart to start.</p> : null}
     </div>

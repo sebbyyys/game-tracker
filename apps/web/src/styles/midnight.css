@@ -408,3 +408,105 @@ html[data-style="midnight"][data-theme="light"] .cal-cell.today:not(.l4) .cal-nu
 @media (max-width: 760px) {
   html[data-style="midnight"] :is(.wl-page, .cal-page, main:has(> :is(.ao-tabs, .ach-fbar, .st-layout))) :is(.btn, .seg-ctl button) { min-height: 44px; }
 }
+
+/* ── Round 66: "night sky". No edges: surfaces are lifted by depth and by a glow in the game's own colour; section
+   titles are light and large, and so are the big numbers. High contrast keeps its edges. ── */
+html[data-style="midnight"] h1 { font-weight: 300; font-size: calc(var(--fs-h1) * 1.15); }
+html[data-style="midnight"] .cs-head .mark { display: none; }
+html[data-style="midnight"] .ph h2, html[data-style="midnight"] .dh-wh, html[data-style="midnight"] .cs-head h2 { font-size: 20px; font-weight: 350; letter-spacing: -.005em; color: var(--text); }
+html[data-style="midnight"] :is(.pn, .cs, .mh-card) { background-clip: padding-box; }
+html[data-style="midnight"]:not([data-contrast="more"]) :is(.pn, .cs) { border-color: transparent; box-shadow: inset 0 1px 0 rgb(255 255 255 / .045), 0 26px 50px -30px rgb(0 0 0 / .9); }
+html[data-style="midnight"][data-theme="light"]:not([data-contrast="more"]) :is(.pn, .cs) { box-shadow: 0 1px 2px rgb(20 20 60 / .05), 0 22px 44px -28px rgb(20 20 60 / .34); }
+/* A panel inside a panel (the Stats tabs) is flat. */
+html[data-style="midnight"]:not([data-contrast="more"]) .pn .pn { box-shadow: none; }
+html[data-style="midnight"]:not([data-contrast="more"]) .pn.ao-head { box-shadow: 0 26px 50px -30px color-mix(in srgb, var(--acc) 45%, transparent); }
+
+/* Dashboard: the rows of two. */
+html[data-style="midnight"] .home-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); align-items: stretch; }
+html[data-style="midnight"] .home-pair[data-pair="rhythm"] { grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); }
+html[data-style="midnight"] .home-pair > div { display: flex; flex-direction: column; min-width: 0; }
+html[data-style="midnight"] .home-pair > div > * { flex: 1; }
+html[data-style="midnight"] .home-pair > div:empty { display: none; }
+html[data-style="midnight"] .home-pair:has(> div:empty) { grid-template-columns: minmax(0, 1fr); }
+@container main (max-width: 900px) {
+  html[data-style="midnight"] .home-pair, html[data-style="midnight"] .home-pair[data-pair="rhythm"] { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* "This week": the figure, then one thin bar for the week's hours and one for the year. */
+html[data-style="midnight"] .mh .dh-big b { font-weight: 250; font-size: 52px; }
+html[data-style="midnight"] .mh .dh-facts dd { font-weight: 350; font-size: 22px; }
+html[data-style="midnight"] .pn.mh .dh-week { align-self: stretch; }
+html[data-style="midnight"] .mh .dh-goal.slim { margin-top: auto; }
+html[data-style="midnight"] .dh-thin { height: 4px; border-radius: 2px; background: var(--track); overflow: hidden; }
+html[data-style="midnight"] .dh-thin i { display: block; height: 100%; border-radius: inherit; background: var(--acc2); box-shadow: 0 0 10px var(--acc); }
+html[data-style="midnight"] .dh-wgoal { display: grid; gap: 6px; }
+html[data-style="midnight"] .dh-wgoal small { color: var(--text3); font-size: var(--fs-xs); }
+html[data-style="midnight"] .dh-goal.slim h4 { font-size: var(--fs-body); font-weight: 400; }
+html[data-style="midnight"] .dh-goal.slim h4 b { font-size: 24px; font-weight: 300; color: var(--text); }
+
+/* "Where you left off": one slim row, with a glow and no wash. */
+html[data-style="midnight"]:not([data-contrast="more"]) .home .pn.lo[data-tint] { border-color: transparent; }
+html[data-style="midnight"] .home .lo { display: grid; grid-template-columns: 172px minmax(0, 1fr); gap: var(--s-5); align-items: start; padding-block: var(--s-4); background-image: none; }
+html[data-style="midnight"] .home .lo .ph { flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 0; margin: 0; }
+html[data-style="midnight"] .home .lo .lo-game { text-align: left; }
+html[data-style="midnight"] .home .lo-grid { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: var(--s-6); }
+html[data-style="midnight"] .home .lo-notes { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: var(--s-3); align-items: start; align-content: start; }
+html[data-style="midnight"] .home .lo-notes textarea { height: 40px; min-height: 40px; max-height: 120px; resize: vertical; }
+@supports (field-sizing: content) { html[data-style="midnight"] .home .lo-notes textarea { field-sizing: content; height: auto; } }
+html[data-style="midnight"] .home .lo-side { display: grid; grid-template-columns: minmax(0, .7fr) minmax(0, 1.3fr); gap: var(--s-4); align-items: start; align-content: start; }
+html[data-style="midnight"] .home .lo-ach p:not(:first-child):not(.lo-why) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+html[data-style="midnight"] .home .lo .lo-ach :is(.ach-ico, .lo-ico) { width: 36px; height: 36px; }
+@container main (max-width: 980px) {
+  html[data-style="midnight"] .home .lo { grid-template-columns: minmax(0, 1fr); gap: var(--s-3); }
+  html[data-style="midnight"] .home .lo .ph { flex-direction: row; align-items: center; justify-content: space-between; }
+}
+@container main (max-width: 760px) {
+  html[data-style="midnight"] .home .lo-grid { grid-template-columns: minmax(0, 1fr); gap: var(--s-4); }
+}
+@container main (max-width: 520px) {
+  html[data-style="midnight"] .home .lo-notes, html[data-style="midnight"] .home .lo-side { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Play rhythm as a constellation: a lit star for every day played, joined where the days follow each other. */
+html[data-style="midnight"] .home .rh { display: flex; flex-direction: column; }
+html[data-style="midnight"] .home .rh .rh-body { flex: 1; align-items: stretch; margin-top: var(--s-2); }
+html[data-style="midnight"] .home .rh .rh-chart { grid-template-rows: minmax(196px, 1fr) auto; }
+html[data-style="midnight"] .home .rh :is(.rh-wd, .rh-cells) { grid-template-rows: repeat(7, minmax(0, 1fr)); gap: 0; }
+html[data-style="midnight"] .home .rh .rh-wd { align-items: center; }
+html[data-style="midnight"] .home .rh .rh-cell { position: relative; }
+html[data-style="midnight"] .home .rh .rh-cell[data-link]::before { content: ""; position: absolute; left: calc(50% - .5px); bottom: 50%; height: 100%; width: 1px; background: color-mix(in srgb, var(--acc2) 45%, transparent); }
+html[data-style="midnight"] .home .rh .rh-dot { position: relative; z-index: 1; }
+html[data-style="midnight"] .rh .rh-dot.l0 { width: 3px; height: 3px; }
+html[data-style="midnight"] .rh .rh-dot.l1 { width: 8px; height: 8px; background: color-mix(in srgb, var(--acc2) 80%, var(--panel)); box-shadow: 0 0 8px 1px color-mix(in srgb, var(--acc) 55%, transparent); }
+html[data-style="midnight"] .rh .rh-dot.l2 { width: 12px; height: 12px; background: var(--acc2); box-shadow: 0 0 12px 3px color-mix(in srgb, var(--acc) 65%, transparent); }
+html[data-style="midnight"] .rh .rh-dot.l3 { width: 16px; height: 16px; background: var(--acc3); box-shadow: 0 0 18px 5px color-mix(in srgb, var(--acc) 75%, transparent); }
+html[data-style="midnight"] .rh .rh-legend .rh-dot { box-shadow: none; }
+html[data-style="midnight"] .home .rh .rh-facts { flex-basis: 170px; min-width: 150px; justify-content: space-around; }
+html[data-style="midnight"] .home .rh-facts dd { font-size: 28px; font-weight: 250; letter-spacing: -.025em; }
+html[data-style="midnight"] .home .rh-facts dd small { display: block; letter-spacing: 0; }
+@media (max-width: 760px) {
+  html[data-style="midnight"] .ph h2, html[data-style="midnight"] .cs-head h2 { font-size: 18px; }
+  html[data-style="midnight"] .home .rh .rh-chart { grid-template-rows: minmax(150px, 1fr) auto; }
+  html[data-style="midnight"] .rh .rh-dot.l1 { width: 6px; height: 6px; }
+  html[data-style="midnight"] .rh .rh-dot.l2 { width: 9px; height: 9px; box-shadow: 0 0 8px 1px color-mix(in srgb, var(--acc) 60%, transparent); }
+  html[data-style="midnight"] .rh .rh-dot.l3 { width: 12px; height: 12px; box-shadow: 0 0 10px 2px color-mix(in srgb, var(--acc) 65%, transparent); }
+  html[data-style="midnight"] .home .rh .rh-facts { flex: 1 1 100%; min-width: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-2); }
+  html[data-style="midnight"] .home .rh-facts dd { font-size: 19px; overflow-wrap: anywhere; }
+}
+
+/* Now playing and Backlog: rows with no edge, lit from their art. */
+html[data-style="midnight"] .pl-left b, html[data-style="midnight"] .hero-title { font-weight: 300; }
+html[data-style="midnight"] .pl-left b { font-size: 40px; line-height: 42px; }
+html[data-style="midnight"] .pl-title { font-weight: 450; font-size: 19px; }
+html[data-style="midnight"]:not([data-contrast="more"]) .pl-item:not(.open, .picked) { border-color: transparent; }
+html[data-style="midnight"]:not([data-contrast="more"]) .pl-item[data-tint]:not(.picked) { background-image: radial-gradient(55% 170% at 0% 50%, var(--tint-a), transparent 100%); box-shadow: inset 0 1px 0 rgb(255 255 255 / .045), 0 22px 48px -34px var(--tint-glow); transition: box-shadow var(--dur-fast) linear; }
+html[data-style="midnight"]:not([data-contrast="more"]) .pl-item[data-tint]:not(.picked):is(:hover, :focus-within, .open) { box-shadow: 0 0 0 1px var(--tint-glow), 0 14px 46px -16px var(--tint-glow); }
+html[data-style="midnight"] .sheet tbody tr:not(.is-sel):not(.grp):hover td { background: color-mix(in srgb, var(--acc) 11%, var(--panel)); }
+html[data-style="midnight"]:not([data-contrast="more"]) :is(.tpanel, .upn-item) { border-color: transparent; box-shadow: 0 26px 50px -32px rgb(0 0 0 / .85); }
+html[data-style="midnight"][data-theme="light"]:not([data-contrast="more"]) :is(.tpanel, .upn-item) { box-shadow: 0 22px 44px -28px rgb(20 20 60 / .34); }
+html[data-style="midnight"]:not([data-contrast="more"]) .upn-item:is(:hover, :focus-within) { box-shadow: 0 0 0 1px color-mix(in srgb, var(--acc) 55%, transparent), 0 14px 36px -18px var(--acc); }
+@media (max-width: 760px) {
+  html[data-style="midnight"] .pl-left b { font-size: 24px; line-height: 28px; }
+  html[data-style="midnight"] .pl-title { font-size: var(--fs-body); }
+  html[data-style="midnight"] .mh .dh-big b { font-size: 44px; }
+}

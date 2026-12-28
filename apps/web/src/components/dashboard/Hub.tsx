@@ -253,8 +253,9 @@ export function RhythmPanel({ today }: { today: string }) {
         <div className="rh-chart">
           <div className="rh-wd" aria-hidden="true"><span>Mon</span><span /><span>Wed</span><span /><span>Fri</span><span /><span>Sun</span></div>
           <div className="rh-cells" role="img" aria-label={summary}>
-            {rhythm.days.map((d) => (
-              <span key={d.date} className={`rh-cell${d.future ? " fut" : ""}`} data-day={d.date} data-level={d.future ? undefined : d.level} title={d.future ? undefined : dayTitle(d)}>
+            {rhythm.days.map((d, i) => (
+              // data-link: played the day before too, so Midnight can draw the line between the two stars.
+              <span key={d.date} className={`rh-cell${d.future ? " fut" : ""}`} data-day={d.date} data-level={d.future ? undefined : d.level} data-link={!d.future && d.level > 0 && i % 7 !== 0 && rhythm.days[i - 1]!.level > 0 ? "" : undefined} title={d.future ? undefined : dayTitle(d)}>
                 {d.future ? null : <i className={`rh-dot l${d.level as RhythmLevel}`} />}
               </span>
             ))}

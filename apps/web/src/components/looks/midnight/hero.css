@@ -11,7 +11,7 @@ html[data-style="midnight"] .mh-card {
   --mh-text: #f6f6f9;
   --mh-text2: #d6d6e0;
   --mh-acc: color-mix(in srgb, var(--acc-fill) 55%, #fff);
-  position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: flex-end; min-height: 430px; padding: var(--s-7); border-radius: 26px; background: var(--mh-base); color: var(--mh-text);
+  position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: flex-end; min-height: 396px; padding: var(--s-7); border-radius: 26px; background: var(--mh-base); color: var(--mh-text);
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--glow) 48%, transparent), 0 26px 90px -24px var(--glow), 0 0 60px -20px color-mix(in srgb, var(--glow) 85%, transparent);
 }
 html[data-style="midnight"][data-theme="dark"] .mh-card { --mh-base: color-mix(in srgb, var(--panel) 60%, #07070a); }
