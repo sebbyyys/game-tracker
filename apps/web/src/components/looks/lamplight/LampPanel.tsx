@@ -10,10 +10,10 @@ import "./dashboard.css";
 
 export type LampId = "switch" | "hero" | "zones" | "sessions" | "latest" | "picks" | "recent";
 
-export default function LampPanel({ id, today, merged = false, staged = false, goals = false, inStats = false, stats }: { id: LampId; today: string; merged?: boolean; staged?: boolean; goals?: boolean; inStats?: boolean; stats?: Dashboard }) {
+export default function LampPanel({ id, today, merged = false, staged = false, weekBelow = false, inStats = false, stats }: { id: LampId; today: string; merged?: boolean; staged?: boolean; weekBelow?: boolean; inStats?: boolean; stats?: Dashboard }) {
   switch (id) {
     case "switch": return <Tonight today={today} />;
-    case "hero": return <Stage today={today} merged={merged} staged={staged} goals={goals} />;
+    case "hero": return <Stage today={today} merged={merged} staged={staged} weekBelow={weekBelow} />;
     case "zones": return stats ? <GoalZones stats={stats} /> : null;
     case "sessions": return <TimePlayed today={today} inStats={inStats} />;
     case "latest": return <LatestSessions today={today} />;
