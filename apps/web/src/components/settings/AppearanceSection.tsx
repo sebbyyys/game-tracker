@@ -1,10 +1,13 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { DEFAULT_ACCENT, PRESETS, parseHex, type AccentPrefs } from "../../lib/accent.ts";
 import { CLASSIC_PRESETS, PALETTES, SHELLS, type LookPrefs, type Preset } from "../../lib/lookColours.ts";
+import { autoSentence, firstAuto, isTime, type AutoSlot, type Slot } from "../../lib/autoLook.ts";
+import { LOOKS, type Style } from "../../lib/looks.ts";
 import { setOpenIn, useOpenIn, type OpenIn } from "../../lib/openGames.ts";
-import { setContrast, setLookPrefs, setTheme, useContrast, useLookPrefs, useStyle, useTheme, type Contrast, type Theme } from "../../lib/theme.ts";
+import { setAutoLook, setContrast, setLookPrefs, setTheme, useAutoLook, useContrast, useLookPrefs, useStyle, useTheme, type Contrast, type Theme } from "../../lib/theme.ts";
 import "../../styles/accent.css";
 import { setArtTintOn, useArtTintOn } from "../playing/useArtTint.ts";
+import { Select } from "../Select.tsx";
 import { Section, SRow } from "./common.tsx";
 import { LookPicker } from "./LookPicker.tsx";
 import { SoundSettings } from "./SoundSettings.tsx";
@@ -198,6 +201,62 @@ function HandheldColours() {
   );
 }
 
+const SLOTS: [Slot, string][] = [
+  ["day", "Day"],
+  ["evening", "Evening"],
+];
+
+/** Change with the time of day (lib/autoLook.ts): the switch, the two times and what happens now. */
+function AutoLookRows() {
+  const cfg = useAutoLook();
+  const style = useStyle();
+  const theme = useTheme();
+  // The sentence follows the clock.
+  const [, setBeat] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => setBeat((n) => n + 1), 10_000);
+    return () => clearInterval(t);
+  }, []);
+  return (
+    <>
+      <SRow title="Change with the time of day" help="Switches style and theme at the two times you set. This is for this device only.">
+        <label className="check">
+          <input type="checkbox" role="switch" checked={!!cfg?.on} onChange={(e) => setAutoLook(cfg ? { ...cfg, on: e.target.checked } : firstAuto(style))} />
+          Change it for me
+        </label>
+      </SRow>
+      {cfg?.on ? (
+        <div className="al">
+          {SLOTS.map(([slot, label]) => {
+            const set = (patch: Partial<AutoSlot>) => setAutoLook({ ...cfg, [slot]: { ...cfg[slot], ...patch } });
+            return (
+              <div key={slot} className="al-line" role="group" aria-label={label}>
+                <span className="al-when">
+                  <b>{label}</b> from
+                  <input type="time" className="inp al-time" aria-label={`${label} starts at`} defaultValue={cfg[slot].at} onChange={(e) => isTime(e.target.value) && set({ at: e.target.value })} />
+                </span>
+                <span className="al-what">
+                  <Select aria-label={`${label} style`} className="al-style" value={cfg[slot].style} options={LOOKS.map((l) => ({ value: l.id, label: l.label }))} onChange={(v) => set({ style: v as Style })} />
+                  <span className="seg-ctl" role="group" aria-label={`${label} theme`}>
+                    {THEMES.map(([v, name]) => (
+                      <button key={v} type="button" aria-pressed={cfg[slot].theme === v} onClick={() => set({ theme: v })}>
+                        {name}
+                      </button>
+                    ))}
+                  </span>
+                </span>
+              </div>
+            );
+          })}
+          <p className="al-now" role="status">
+            {autoSentence(cfg, { style, theme }, new Date())}
+          </p>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
 /** Classic and Midnight only: Lamplight and Handheld take their colours from the game their own way. */
 function ArtTintRow() {
   const on = useArtTintOn();
@@ -233,6 +292,7 @@ export function AppearanceSection() {
           ))}
         </div>
       </SRow>
+      <AutoLookRows />
       <SRow title="Contrast" help="High gives stronger text, borders round things and no washes of colour. Automatic follows your device's contrast setting.">
         <div className="seg-ctl" role="group" aria-label="Contrast">
           {CONTRASTS.map(([id, label]) => (

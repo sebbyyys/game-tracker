@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { parseHex } from "./accent.ts";
+import { AUTO_KEY, parseAuto, pickByHand, scheduled, type AutoLook } from "./autoLook.ts";
 import { highBoth, highVars } from "./highContrast.ts";
 import { LOOK_VAR_NAMES, buildLook, colourKey, normalizeLook, type LookPrefs, type LookStored } from "./lookColours.ts";
 import { DEFAULT_STYLE, LOOKS, isStyle, lookOf, type Style } from "./looks.ts";
@@ -26,6 +27,7 @@ export function setTheme(t: Theme) {
   try {
     localStorage.setItem("gt-theme", t);
   } catch {}
+  handPicked();
   listeners.forEach((l) => l());
 }
 
@@ -35,6 +37,7 @@ export function setStyle(s: Style) {
   try {
     localStorage.setItem("gt-style", s);
   } catch {}
+  handPicked();
   listeners.forEach((l) => l());
 }
 
@@ -218,3 +221,92 @@ function initColours() {
   } catch {}
 }
 initColours();
+
+/** "Change with the time of day" (lib/autoLook.ts), kept in this browser. public/boot.js does the first switch. */
+let autoSnap: { raw: string | null; cfg: AutoLook | null } = { raw: null, cfg: null };
+function readAuto(): AutoLook | null {
+  let raw: string | null = null;
+  try {
+    raw = localStorage.getItem(AUTO_KEY);
+  } catch {}
+  if (raw !== autoSnap.raw) autoSnap = { raw, cfg: parseAuto(raw) };
+  return autoSnap.cfg;
+}
+function writeAuto(cfg: AutoLook) {
+  try {
+    localStorage.setItem(AUTO_KEY, JSON.stringify(cfg));
+  } catch {}
+}
+
+export function useAutoLook(): AutoLook | null {
+  return useSyncExternalStore((l) => {
+    listeners.add(l);
+    return () => listeners.delete(l);
+  }, readAuto);
+}
+
+/** A changed schedule starts afresh, without an earlier pick by hand. */
+export function setAutoLook(cfg: AutoLook) {
+  const { until: _, ...next } = cfg;
+  writeAuto(next);
+  // Switched off, what is showing stays.
+  if (!next.on) keep(readStyle(), read());
+  listeners.forEach((l) => l());
+  checkAuto();
+}
+
+function handPicked() {
+  const cfg = readAuto();
+  if (cfg?.on) writeAuto(pickByHand(cfg, { style: readStyle(), theme: read() }, new Date()));
+}
+
+function keep(style: Style | null, theme: Theme | null) {
+  try {
+    if (style) localStorage.setItem("gt-style", style);
+    if (theme) localStorage.setItem("gt-theme", theme);
+  } catch {}
+}
+
+/** `?style=` and `?theme=` win for the load that had them. */
+const asked = (() => {
+  const q = new URLSearchParams(typeof location === "undefined" ? "" : location.search);
+  return { style: isStyle(q.get("style")), theme: q.get("theme") === "dark" || q.get("theme") === "light" };
+})();
+
+/** Never switch under an open dialog, drawer or menu, or while a field is being typed in. */
+function busy(): boolean {
+  if (document.activeElement?.matches('textarea, [contenteditable="true"], input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="button"], [type="submit"])')) return true;
+  return !!document.querySelector('dialog[open], [role="dialog"], [popover]:not(.toasts):popover-open');
+}
+
+let waiting: ReturnType<typeof setTimeout> | undefined;
+/** Switches to what the clock says, now or once whatever is open has been closed. */
+function checkAuto() {
+  clearTimeout(waiting);
+  const cfg = readAuto();
+  const due = cfg && scheduled(cfg, new Date());
+  if (!due) return;
+  const style = !asked.style && due.style !== readStyle() ? due.style : null;
+  const theme = !asked.theme && due.theme !== read() ? due.theme : null;
+  if (!style && !theme) return;
+  if (busy()) {
+    waiting = setTimeout(checkAuto, 1000);
+    return;
+  }
+  const root = document.documentElement;
+  if (style) root.dataset.style = style;
+  if (theme) root.dataset.theme = theme;
+  paint();
+  keep(style, theme);
+  listeners.forEach((l) => l());
+}
+
+/** On load, as each minute starts, and when the page comes back into view. */
+function watchClock() {
+  checkAuto();
+  setTimeout(watchClock, 60_000 - (Date.now() % 60_000) + 50);
+}
+if (typeof document !== "undefined") {
+  watchClock();
+  document.addEventListener("visibilitychange", () => document.hidden || checkAuto());
+}

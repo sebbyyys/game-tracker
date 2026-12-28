@@ -14,6 +14,16 @@
 .ac-adv-t span { color: var(--text3); font-size: 12.5px; }
 @media (max-width: 760px) { .ac-adv-row { grid-template-columns: 1fr auto; } .ac-adv-row .ac-field { grid-column: 1; } }
 
+/* Change with the time of day: the two lines under the switch, and what happens now. */
+.al { display: grid; gap: var(--s-3); padding-bottom: var(--s-2); font-size: var(--fs-ui); }
+.al-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-4); }
+.al-when { display: flex; align-items: center; gap: var(--s-2); color: var(--text2); }
+.al-when b { min-width: 4.5em; color: var(--text); font-weight: 600; }
+.al-time { width: 7.5em; }
+.al-what { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); }
+.al-style { width: 10.5em; }
+.al-now { margin: 0; color: var(--text2); font-size: var(--fs-sm); text-wrap: pretty; }
+
 /* Settings > Appearance: the four style preview cards. Colours come in as --pv-* from LookPicker. */
 .lp-row { padding-bottom: var(--s-4); }
 .lp-row h3 { font-size: var(--fs-ui); font-weight: 600; }
