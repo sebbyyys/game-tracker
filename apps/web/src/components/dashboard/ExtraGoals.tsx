@@ -2,15 +2,23 @@ import { Pencil, Plus, X } from "lucide-react";
 import { useRef, useState, type CSSProperties } from "react";
 import { daysBetween, formatPercent, type ExtraGoal, type GoalKind } from "@gt/core";
 import { api, type Mutation } from "../../lib/api.ts";
-import { keys, queryClient } from "../../lib/queries.ts";
+import { keys, queryClient, useSetup } from "../../lib/queries.ts";
+import { noPaceYet } from "../../lib/firstDay.ts";
 import { useStyle } from "../../lib/theme.ts";
 import { toast } from "../../lib/undo.ts";
 import type { Dashboard, Settings } from "../../lib/types.ts";
 import { Menu } from "../Menu.tsx";
-import { Icon, IconButton } from "../ui.tsx";
+import { Icon, IconButton, Warn } from "../ui.tsx";
 import "../../styles/goals.css";
 
 const MONTHS = Array.from({ length: 12 }, (_, i) => new Date(Date.UTC(2000, i, 1)).toLocaleDateString("en-GB", { month: "long", timeZone: "UTC" }));
+
+/** "N behind the pace for G", once there is a pace to be behind. */
+export function BehindPace({ stats }: { stats: Dashboard }) {
+  const setup = useSetup().data?.setup;
+  const { goal, tiles } = stats;
+  return goal.behind > 0 && !noPaceYet(tiles, setup) ? <Warn>{goal.behind} behind the pace for {goal.goal}</Warn> : null;
+}
 
 /** The yearly goal's bar, one segment a month: the goal panel's and the week card's. */
 export function goalSegments({ completionsByMonth: cbm, today, statsYear }: Pick<Dashboard, "completionsByMonth" | "today" | "statsYear">) {

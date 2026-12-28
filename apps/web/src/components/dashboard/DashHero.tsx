@@ -1,8 +1,7 @@
 import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, ExternalLink } from "lucide-react";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { addDays, buildRuns, formatDuration, formatPercent, pluralize, runLengthText, targetMinutes, weekSummary } from "@gt/core";
-import { useAchievements, useGame, useGameIndex, usePlaying, useSessions, useSettings, useSetup, useStats } from "../../lib/queries.ts";
-import { noPaceYet } from "../../lib/firstDay.ts";
+import { useAchievements, useGame, useGameIndex, usePlaying, useSessions, useSettings, useStats } from "../../lib/queries.ts";
 import type { Dashboard } from "../../lib/types.ts";
 import { usePinned } from "../../lib/pin.ts";
 import { useGameDrawer } from "../../router.tsx";
@@ -12,8 +11,8 @@ import { pickHero } from "../playing/order.ts";
 import { useShowProgress, type PlayingItem } from "../playing/parts.tsx";
 import { TimerButton } from "../time/TimerButton.tsx";
 import { sampleMood, type Mood } from "../wrapped/mood.ts";
-import { EmptyState, GameArt, Icon, Skel, Warn } from "../ui.tsx";
-import { ExtraGoalRows, GoalEditor, goalSegments } from "./ExtraGoals.tsx";
+import { EmptyState, GameArt, Icon, Skel } from "../ui.tsx";
+import { BehindPace, ExtraGoalRows, GoalEditor, goalSegments } from "./ExtraGoals.tsx";
 import { agoWords } from "./rhythm.ts";
 import { NextGameLink } from "../playing/NothingOn.tsx";
 import { AchievementsIcon, TimeIcon } from "../icons/OwnIcon.tsx";
@@ -87,8 +86,7 @@ function Hero({ item, today }: { item: PlayingItem; today: string }) {
 /** The year's goal, inside the week card: how far, one segment a month, and what it takes from here. */
 function YearGoal({ stats }: { stats: Dashboard }) {
   const settings = useSettings().data;
-  const setup = useSetup().data?.setup;
-  const { goal, statsYear, today, tiles } = stats;
+  const { goal, statsYear, today } = stats;
   const left = goal.goal - goal.done;
   const year = Number(today.slice(0, 4));
   const say = left <= 0 ? "Goal reached." : statsYear === year ? `${left === 1 ? "One" : left} more by 31 December reaches it.` : statsYear < year ? `${left} short of the goal.` : "";
@@ -104,7 +102,7 @@ function YearGoal({ stats }: { stats: Dashboard }) {
         {left > 0 ? <i className="left" style={{ flexGrow: left }} title={`${left} to go`} /> : null}
       </div>
       {say ? <p className="dh-goal-say">{say}</p> : null}
-      {goal.behind > 0 && !noPaceYet(tiles, setup) ? <Warn>{goal.behind} behind the pace for {goal.goal}</Warn> : null}
+      <BehindPace stats={stats} />
     </div>
   );
 }
@@ -112,9 +110,7 @@ function YearGoal({ stats }: { stats: Dashboard }) {
 /** Midnight's year goal in the "This week" column: one line and one thin bar. */
 function SlimYearGoal({ stats }: { stats: Dashboard }) {
   const settings = useSettings().data;
-  const setup = useSetup().data?.setup;
-  const { goal, statsYear, tiles } = stats;
-  const behind = goal.behind > 0 && !noPaceYet(tiles, setup);
+  const { goal, statsYear } = stats;
   const text = `${goal.done} of ${pluralize(goal.goal, "game")} in ${statsYear}`;
   return (
     <div className="dh-goal slim">
@@ -125,7 +121,7 @@ function SlimYearGoal({ stats }: { stats: Dashboard }) {
       <div className="dh-thin" role="progressbar" aria-label={`${statsYear} goal`} aria-valuemin={0} aria-valuemax={goal.goal} aria-valuenow={Math.min(goal.done, goal.goal)} aria-valuetext={text}>
         <i style={{ width: `${Math.min(100, (goal.done / Math.max(1, goal.goal)) * 100)}%` }} />
       </div>
-      {behind ? <Warn>{goal.behind} behind the pace for {goal.goal}</Warn> : null}
+      <BehindPace stats={stats} />
     </div>
   );
 }

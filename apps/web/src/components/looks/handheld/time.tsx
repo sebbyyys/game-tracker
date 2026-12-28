@@ -140,8 +140,8 @@ export function Goals() {
   );
 }
 
-/** `console`: on the dashboard's screen, where the headline above already gives this week's hours. */
-export function Week({ today, console: onScreen }: { today: string; console?: boolean }) {
+/** `onScreen`: on the dashboard's screen, where the headline above already gives this week's hours. */
+export function Week({ today, onScreen }: { today: string; onScreen?: boolean }) {
   const sessions = useSessions({ from: sessionsFrom(today) });
   const ach = useAchievements();
   const index = useGameIndex();

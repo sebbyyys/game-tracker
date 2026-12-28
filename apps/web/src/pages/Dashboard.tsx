@@ -24,14 +24,14 @@ import { SIZES, SIZE_LABEL, isVisible, lampSpans, moveTarget, sizeOf, useDashboa
 import { PANEL_BY_ID } from "../components/dashboard/panels.ts";
 import { Menu, MenuOpt } from "../components/Menu.tsx";
 import { SessionsPanel } from "../components/sessions/SessionsPanel.tsx";
-import { BigDuration, DotLabel, ErrorState, GameArt, Icon, PageHead, Panel, Skel, Skeleton, Stars, Warn } from "../components/ui.tsx";
+import { BigDuration, DotLabel, ErrorState, GameArt, Icon, PageHead, Panel, Skel, Skeleton, Stars } from "../components/ui.tsx";
 import { StartPlayingDialog } from "../components/actions/StartPlayingDialog.tsx";
 import type { DialogGame } from "../components/actions/shared.tsx";
-import { idlePanels, noPaceYet } from "../lib/firstDay.ts";
+import { idlePanels } from "../lib/firstDay.ts";
 import { useCounts, useGameIndex, useInsights, usePlaying, useSettings, useStats, useSetup } from "../lib/queries.ts";
 import { usePhone } from "../lib/use-media.ts";
 import { dashboardClear, sentence } from "../lib/forecast.ts";
-import { ExtraGoalRows, GoalEditor, goalSegments } from "../components/dashboard/ExtraGoals.tsx";
+import { BehindPace, ExtraGoalRows, GoalEditor, goalSegments } from "../components/dashboard/ExtraGoals.tsx";
 import { useStyle } from "../lib/theme.ts";
 import { lookOf } from "../lib/looks.ts";
 import { useGameDrawer } from "../router.tsx";
@@ -507,12 +507,11 @@ function GoalPanel({ stats, year, zones, slim }: { stats: Dashboard | undefined;
 
 /** "On pace for N" and, when behind, by how much. */
 function PaceLine({ stats }: { stats: Dashboard }) {
-  const setup = useSetup().data?.setup;
-  const { goal, tiles } = stats;
+  const { tiles } = stats;
   return (
     <div className="pace">
       <span>On pace for <b>{Math.round(tiles.onPaceFor.value)}</b>, about {tiles.onPaceFor.gamesPerMonth.toFixed(1)} a month</span>
-      {goal.behind > 0 && !noPaceYet(tiles, setup) ? <Warn>{goal.behind} behind the pace for {goal.goal}</Warn> : null}
+      <BehindPace stats={stats} />
     </div>
   );
 }

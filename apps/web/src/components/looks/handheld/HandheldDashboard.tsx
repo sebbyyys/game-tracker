@@ -36,7 +36,7 @@ const HALF = new Set(["goal", "finished", "backlog", "sessions", "upnext", "rece
 export default function HandheldDashboard({ shown, today, editing, wide, foldSoon, weekBelow, panel, stats }: Props) {
   // The screen takes in the readouts that aren't panels of their own here, so nothing shows twice.
   const tabs: ConsoleTab[] = [
-    ...(shown.includes("sessions") ? [] : [{ id: "week", label: "Last 7 days", body: () => <Week today={today} console /> }]),
+    ...(shown.includes("sessions") ? [] : [{ id: "week", label: "Last 7 days", body: () => <Week today={today} onScreen /> }]),
     ...(shown.includes("goal") ? [] : [{ id: "goals", label: "Goals", body: () => <Goals /> }]),
     ...(shown.includes("rhythm") ? [] : [{ id: "tape", label: "12 weeks", body: () => <Tape today={today} /> }]),
     ...(shown.includes("kpis") ? [] : [{ id: "told", label: "All told", body: () => <Totals /> }]),
