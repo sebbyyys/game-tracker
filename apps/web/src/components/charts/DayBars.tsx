@@ -37,10 +37,9 @@ export function DayBars({ bars, ariaLabel, className = "", hue = "done", animate
   const barW = Math.min(16, bw * 0.5);
   const y = (v: number) => H - padB - (v / top) * (H - padB - padT);
   const every = bw < 44 ? 2 : 1;
-  // The chart may spill a little into its card, so the last bar's figure has somewhere to go.
   const boxes = bars.map((b, i) => ({ x: padL + bw * i + bw / 2 - barW / 2, w: barW, top: y(b.minutes) }));
   const label = (i: number, text: string) => {
-    const at = figureAt(boxes, i, text, W + 15);
+    const at = figureAt(boxes, i, text, W);
     return { x: at.x, y: offLine(at.y, [y(top / 2), y(top)]) };
   };
   return (

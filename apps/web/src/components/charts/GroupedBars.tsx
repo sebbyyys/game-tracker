@@ -71,7 +71,7 @@ export function GroupedBars({
   // Every bar, left to right, so a figure can keep clear of its neighbours.
   const boxes = groups.flatMap((g, i) => series.map((_, k) => ({ x: padL + bw * i + bw / 2 - groupW / 2 + k * (barW + gap), w: barW, top: y(g.values[k] ?? 0) })));
   const place = (i: number, text: string) => {
-    const at = figureAt(boxes, i, text, W + 15);
+    const at = figureAt(boxes, i, text, W);
     return { x: at.x, y: offLine(at.y, [y(top / 2), y(top)]) };
   };
   return (

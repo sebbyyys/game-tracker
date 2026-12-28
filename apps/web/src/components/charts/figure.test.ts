@@ -12,6 +12,10 @@ describe("figureAt", () => {
     expect(x - 21).toBeGreaterThan(76);
     expect(y).toBe(74);
   });
+  it("stays inside the chart unless a taller bar on its left pushes it out", () => {
+    expect(figureAt([bar(150, 90), bar(184, 40)], 1, "2h 10m", 200).x).toBe(179);
+    expect(figureAt([bar(150, 10), bar(184, 40)], 1, "2h 10m", 200).x).toBe(192);
+  });
   it("goes above the neighbours when there is no room beside them", () => {
     expect(figureAt([bar(10, 20), bar(30, 80), bar(50, 30)], 1, "2h 10m", 200).y).toBe(14);
   });
