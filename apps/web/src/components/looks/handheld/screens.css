@@ -12,7 +12,8 @@ html[data-style="handheld"] .hh-play-art .hh-noart { font-size: 4rem; }
 html[data-style="handheld"] .hh-play-body { min-width: 0; padding: 4px 18px 16px; }
 html[data-style="handheld"] .hh-play-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 6px; }
 html[data-style="handheld"] .hh-play-tags span { padding: 1px 8px; border-radius: 4px; background: rgb(0 0 0 / .35); color: var(--screen-ink); font-size: .75rem; font-weight: 500; }
-html[data-style="handheld"] .hh-play h2 { margin: 0; font: 800 1.5rem/1.15 var(--display); font-stretch: 106%; color: var(--screen-ink); text-wrap: balance; }
+/* The screen's own title only: a dialog opened from here has its own heading on the shell. */
+html[data-style="handheld"] .hh-play h2:not(dialog *) { margin: 0; font: 800 1.5rem/1.15 var(--display); font-stretch: 106%; color: var(--screen-ink); text-wrap: balance; }
 html[data-style="handheld"] .hh-play h2 button { padding: 0; border: 0; background: none; font: inherit; font-stretch: inherit; color: inherit; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
 html[data-style="handheld"] .hh-play h2 button:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
 html[data-style="handheld"] .hh-play-big { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: 12px 0 8px; color: var(--screen-ink-2); }

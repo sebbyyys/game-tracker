@@ -12,6 +12,8 @@
 .st-nav-n { color: var(--text); }
 .st-nav a[aria-current="true"] .st-nav-n { font-weight: 650; }
 .st-nav small { color: var(--text3); font-size: var(--fs-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The chosen topic sits on a darker fill: its second line takes the stronger ink. */
+.st-nav a[aria-current="true"] small { color: var(--text2); }
 .st-nohit { color: var(--text2); font-size: var(--fs-ui); padding: var(--s-2) var(--s-3); margin: 0; }
 .st-main { min-width: 0; }
 .st-topic-head { margin-bottom: var(--s-4); }

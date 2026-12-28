@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { useSize } from "./useSize.ts";
 import { useTooltip } from "./Tooltip.tsx";
+import { figureAt, offLine } from "./figure.ts";
 
 export interface TimeBar {
   /** Short axis label, e.g. "5 Oct". */
@@ -36,6 +37,11 @@ export function DayBars({ bars, ariaLabel, className = "", hue = "done", animate
   const barW = Math.min(16, bw * 0.5);
   const y = (v: number) => H - padB - (v / top) * (H - padB - padT);
   const every = bw < 44 ? 2 : 1;
+  const boxes = bars.map((b, i) => ({ x: padL + bw * i + bw / 2 - barW / 2, w: barW, top: y(b.minutes) }));
+  const label = (i: number, text: string) => {
+    const at = figureAt(boxes, i, text, W);
+    return { x: at.x, y: offLine(at.y, [y(top / 2), y(top)]) };
+  };
   return (
     <div className={`chart ${hue === "play" ? "play " : ""}${className}`} ref={ref}>
       {width > 0 ? (
@@ -60,7 +66,7 @@ export function DayBars({ bars, ariaLabel, className = "", hue = "done", animate
                   <path className={`bar${b.current ? " cur" : ""}${animate ? " in" : ""}`} style={{ ["--i" as string]: i }} pointerEvents="none" d={`M${bx},${H - padB} v${-(h - r)} q0,${-r} ${r},${-r} h${barW - 2 * r} q${r},0 ${r},${r} v${h - r} z`} />
                 ) : null}
                 {b.minutes > 0 && (b.minutes === max ? peak < 0 || i === peak : b.current) ? (
-                  <text className="vl" x={Math.min(cx, W - fmt(b.minutes).length * 3.8)} y={y(b.minutes) - 6} textAnchor="middle">{fmt(b.minutes)}</text>
+                  <text className="vl" {...label(i, fmt(b.minutes))} textAnchor="middle">{fmt(b.minutes)}</text>
                 ) : null}
                 {showLabel ? (
                   // Evenly spaced labels start at the axis, clear of its "0".

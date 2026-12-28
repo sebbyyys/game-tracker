@@ -58,7 +58,8 @@ html[data-style="lamplight"] .ll-tonight button { position: relative; display: b
 html[data-style="lamplight"] .ll-tonight button .gart { position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto; border-radius: inherit; }
 html[data-style="lamplight"] .ll-tonight button .gart img { width: 100%; height: 100%; object-fit: cover; }
 html[data-style="lamplight"] .ll-tonight button kbd { position: absolute; left: 3px; bottom: 3px; min-width: 17px; padding: 2px 3px; border: 0; border-radius: 6px; background: var(--room); color: var(--room-ink); font-size: 11px; font-weight: 700; }
-html[data-style="lamplight"] .ll-tonight button:hover { filter: brightness(1.14); }
+/* Only the picture brightens: brightening the key hint too would fade its figure. */
+html[data-style="lamplight"] .ll-tonight button:hover .gart { filter: brightness(1.14); }
 html[data-style="lamplight"] .ll-tonight button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--room), 0 0 0 4px var(--lamp); }
 html[data-style="lamplight"] .ll-tonight button[aria-pressed="true"] kbd { background: var(--solid); color: var(--onsolid); }
 html[data-style="lamplight"] .ll-tonight button:focus-visible { outline: 3px solid var(--room-ink); outline-offset: 2px; }

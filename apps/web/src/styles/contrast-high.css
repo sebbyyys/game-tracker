@@ -77,7 +77,7 @@ html[data-contrast="more"][data-style="handheld"][data-theme="light"] {
 html[data-contrast="more"][data-style="handheld"][data-theme="dark"], html[data-contrast="more"][data-style="handheld"] .hh-con {
   --ink: #FFFFFF; --ink-2: #EAF2EE; --ink-3: #D3E4E0; --groove: #89ACA9; --ledge: #9DBCB9;
   --coral-text: #FFC2B2; --sky-text: #B9E4FB; --leaf-text: #B3F0C8; --mari-text: #FFDE96; --mo: #8AE3A8;
-  --focus: #FFE3A8; --err: #FFC8BD; --pri-high: #FF9A92; --pri-med: #FFC14D; --pri-low: #B9C4C2;
+  --focus: #FFE3A8; --err: #FFCFC5; --pri-high: #FF9A92; --pri-med: #FFC14D; --pri-low: #B9C4C2;
 }
 html[data-contrast="more"][data-style="handheld"], html[data-contrast="more"][data-style="handheld"] .hh-con {
   --line: var(--groove); --line2: var(--groove); --line3: var(--ledge);
@@ -112,7 +112,10 @@ html[data-contrast="more"][data-style] [aria-invalid="true"] { outline: 2px dash
 /* Off things stay readable; a dashed edge says they are off. (:root outweighs the longer disabled rules.) */
 html:root[data-contrast="more"][data-style] :is(:disabled, [aria-disabled="true"]) { opacity: 1; color: var(--text3); border-style: dashed; }
 html:root[data-contrast="more"][data-style] .btn:is(:disabled, [aria-disabled="true"]) { background: var(--inset); border-color: var(--line2); box-shadow: none; }
-html[data-contrast="more"][data-style] :is(.cbx-opt.dis, .cal-cell.out, .ach-row.locked .ach-name, .ach-row.locked .ach-rar, .ach-tile.locked .ach-tile-name, .menu .tt-fixed, .score-btn.unset .stars) { opacity: 1; }
+html[data-contrast="more"][data-style] :is(.cbx-opt.dis, .ach-row.locked .ach-name, .ach-row.locked .ach-rar, .ach-tile.locked .ach-tile-name, .menu .tt-fixed, .score-btn.unset .stars) { opacity: 1; }
+/* Lamplight's priority colours are not strengthened above, so its priority words are mixed further towards the ink. */
+html[data-contrast="more"][data-style="lamplight"] .bx-why :is(.prio, .prio:hover) { color: color-mix(in srgb, var(--c, var(--text3)) 70%, #fff); }
+html[data-contrast="more"][data-style="lamplight"][data-theme="light"] .bx-why :is(.prio, .prio:hover) { color: color-mix(in srgb, var(--c, var(--text3)) 62%, #000); }
 html[data-contrast="more"][data-style] .stars svg.off { fill: none; stroke: var(--text3); stroke-width: 1.6; }
 
 /* No washes or glows behind text. */
@@ -126,6 +129,14 @@ html[data-contrast="more"][data-style] .hero:not(.gart) { background: var(--np);
 /* Calendar days: paler steps, so the hours written on them stay at 7:1. Full days keep their own light or dark ink. */
 html[data-contrast="more"][data-style][data-theme="light"] :is(.cal-page, .gc) { --cal-l1: color-mix(in srgb, var(--cal-hue) 12%, var(--panel)); --cal-l2: color-mix(in srgb, var(--cal-hue) 24%, var(--panel)); --cal-l3: color-mix(in srgb, var(--cal-hue) 38%, var(--panel)); }
 html[data-contrast="more"][data-style][data-theme="dark"] :is(.cal-page, .gc) { --cal-l1: color-mix(in srgb, var(--cal-hue) 8%, var(--panel)); --cal-l2: color-mix(in srgb, var(--cal-hue) 16%, var(--panel)); --cal-l3: color-mix(in srgb, var(--cal-hue) 24%, var(--panel)); }
+
+/* Two amber chips with white words on them: a touch less amber, so the words reach 7:1. */
+html[data-contrast="more"][data-style="handheld"][data-theme="dark"] .wl-cut.hot { background: color-mix(in srgb, var(--h-wish) 22%, transparent); }
+html[data-contrast="more"][data-style="handheld"][data-theme="dark"] .ao-row.on .ao-state { background: color-mix(in srgb, var(--h-goal) 18%, transparent); }
+
+/* A count in a filter chip is faded, and the muted word in a Handheld link sits on the key's lighter face. */
+html[data-contrast="more"] .gtl-chips .chip .num { opacity: 1; }
+html[data-contrast="more"][data-style="handheld"] .dw-links .btn .muted { color: inherit; }
 
 /* Words over pictures get a solid backing. */
 html[data-contrast="more"][data-style] :is(.dh-bg, .dw-bg, .rn-bg) { display: none; }
@@ -152,7 +163,8 @@ html[data-contrast="more"][data-style="handheld"] .hh-now:not(.hh-empty)::after 
   html[data-contrast="more"][data-style] .ach-ghead::before { background: var(--panel); }
 }
 @media (max-width: 760px) {
-  html:root[data-contrast="more"][data-style="lamplight"] .ll-hero .ll-scrim { background: linear-gradient(180deg, transparent 0 24px, var(--room) 84px); }
+  /* The page title sits on the top of the picture: enough of the room over it that it reads on any artwork. */
+  html:root[data-contrast="more"][data-style="lamplight"] .ll-hero .ll-scrim { background: linear-gradient(180deg, color-mix(in srgb, var(--room) 76%, transparent) 0 24px, var(--room) 84px); }
   html[data-contrast="more"][data-style="lamplight"] .home.ll > .page-head .btn { background: var(--room); }
 }
 @container main (max-width: 640px) {
