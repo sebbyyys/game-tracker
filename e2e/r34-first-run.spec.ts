@@ -252,6 +252,8 @@ test("no goal is called behind before the first game is ever finished", async ({
     finished = 0;
     await look(page, style);
     await page.goto("./");
+    // Handheld keeps the goal on its screen's Goals tab (round 66); the tab is remembered over the reload.
+    if (style === "handheld") await main.getByRole("tab", { name: "Goals" }).click();
     // Wait for the goal itself, so the check below isn't made before it is drawn.
     const goal = { classic: "of 40 finished", lamplight: "40 to go by 31 December.", handheld: "40 to go." }[style];
     await expect(main.getByText(goal).first()).toBeVisible();

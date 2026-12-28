@@ -296,8 +296,14 @@ for (const style of LOOKS)
       await mockWeek(page, () => ({ sessions: [session(aged, LONG, 0, 90), session(finished, FINISHED, 0, 30)], finishes: [{ gameId: finished, title: FINISHED, completedOn: fromToday(0) }] }));
       await page.goto("./");
 
+      // Classic says the week in a line of its own; the other looks say it themselves (round 66).
       const line = page.locator(".week-line");
-      await expect(line).toContainText("mostly");
+      const said = style === "classic" ? line : page.locator({ midnight: ".mh .dh-week", lamplight: ".ll-verdict", handheld: ".hh-sentence:not(.hh-sentence-wait)" }[style]);
+      if (style === "classic") await expect(line).toContainText("mostly");
+      else {
+        await expect(said).toBeVisible();
+        await expect(line).toHaveCount(0);
+      }
       await expect(backCard(page).locator(".lb-row").first()).toBeVisible();
       await expect(heading(page, "Backlog age")).toHaveCount(style === "classic" ? 1 : 0);
       if (style === "classic") await expect(ageCard(page)).toContainText("Waiting");
@@ -318,12 +324,13 @@ for (const style of LOOKS)
       }
       expect(await sideways(page)).toBeLessThanOrEqual(0);
       // The names stay inside the sentence's own width.
-      const box = (await line.boundingBox())!;
-      for (const name of await line.getByRole("button").all()) {
+      const box = (await said.boundingBox())!;
+      for (const name of await said.getByRole("button").all()) {
         const b = (await name.boundingBox())!;
         expect(b.x + b.width).toBeLessThanOrEqual(box.x + box.width + 1);
-        if (width < 700) expect(b.height).toBeGreaterThanOrEqual(44);
+        if (width < 700 && style === "classic") expect(b.height).toBeGreaterThanOrEqual(44);
       }
+      if (style !== "classic") return;
       // A row of its own: above the buttons on a phone, under them on a wider screen.
       // Both are measured at the same moment: the page may still be scrolling.
       const edit = await page.getByRole("button", { name: width < 700 ? "More dashboard actions" : "Edit dashboard" }).elementHandle();
