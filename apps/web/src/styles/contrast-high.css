@@ -134,6 +134,10 @@ html[data-contrast="more"][data-style][data-theme="dark"] :is(.cal-page, .gc) { 
 html[data-contrast="more"][data-style="handheld"][data-theme="dark"] .wl-cut.hot { background: color-mix(in srgb, var(--h-wish) 22%, transparent); }
 html[data-contrast="more"][data-style="handheld"][data-theme="dark"] .ao-row.on .ao-state { background: color-mix(in srgb, var(--h-goal) 18%, transparent); }
 
+/* A count in a filter chip is faded, and the muted word in a Handheld link sits on the key's lighter face. */
+html[data-contrast="more"] .gtl-chips .chip .num { opacity: 1; }
+html[data-contrast="more"][data-style="handheld"] .dw-links .btn .muted { color: inherit; }
+
 /* Words over pictures get a solid backing. */
 html[data-contrast="more"][data-style] :is(.dh-bg, .dw-bg, .rn-bg) { display: none; }
 html[data-contrast="more"][data-style] .ach-gpct { background: var(--panel); }
