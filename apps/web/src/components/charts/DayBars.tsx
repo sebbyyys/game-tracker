@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { useSize } from "./useSize.ts";
 import { useTooltip } from "./Tooltip.tsx";
+import { figureAt } from "./figure.ts";
 
 export interface TimeBar {
   /** Short axis label, e.g. "5 Oct". */
@@ -36,24 +37,8 @@ export function DayBars({ bars, ariaLabel, className = "", hue = "done", animate
   const barW = Math.min(16, bw * 0.5);
   const y = (v: number) => H - padB - (v / top) * (H - padB - padT);
   const every = bw < 44 ? 2 : 1;
-  // The figures over the tallest bar and this one are wider than a bar on a phone. A figure never lies on a taller neighbour:
-  // it moves aside (the chart may spill a little into its card), and only when that is not enough does it go above the neighbour.
-  const figures = new Map<number, { x: number; y: number; text: string }>();
-  bars.forEach((b, i) => {
-    if (!b.minutes || !(b.minutes === max ? peak < 0 || i === peak : b.current)) return;
-    const text = fmt(b.minutes);
-    const half = text.length * 3.5;
-    const cx = padL + bw * i + bw / 2;
-    let at = y(b.minutes) - 6;
-    const reaches = (j: number) => (bars[j]?.minutes ?? 0) > 0 && y(bars[j]!.minutes) < at + 2;
-    const most = Math.min(W + 15 - half, reaches(i + 1) ? cx + bw - barW / 2 - half - 1 : Infinity);
-    let x = Math.max(Math.min(cx, most), reaches(i - 1) ? cx - bw + barW / 2 + half + 1 : 0);
-    if (x > most + 0.5) {
-      x = Math.min(cx, W + 15 - half);
-      at = y(Math.max(b.minutes, bars[i - 1]?.minutes ?? 0, bars[i + 1]?.minutes ?? 0)) - 6;
-    }
-    figures.set(i, { x, y: at, text });
-  });
+  // The chart may spill a little into its card, so the last bar's figure has somewhere to go.
+  const boxes = bars.map((b, i) => ({ x: padL + bw * i + bw / 2 - barW / 2, w: barW, top: y(b.minutes) }));
   return (
     <div className={`chart ${hue === "play" ? "play " : ""}${className}`} ref={ref}>
       {width > 0 ? (
@@ -77,7 +62,9 @@ export function DayBars({ bars, ariaLabel, className = "", hue = "done", animate
                 {b.minutes > 0 ? (
                   <path className={`bar${b.current ? " cur" : ""}${animate ? " in" : ""}`} style={{ ["--i" as string]: i }} pointerEvents="none" d={`M${bx},${H - padB} v${-(h - r)} q0,${-r} ${r},${-r} h${barW - 2 * r} q${r},0 ${r},${r} v${h - r} z`} />
                 ) : null}
-                {figures.has(i) ? <text className="vl" x={figures.get(i)!.x} y={figures.get(i)!.y} textAnchor="middle">{figures.get(i)!.text}</text> : null}
+                {b.minutes > 0 && (b.minutes === max ? peak < 0 || i === peak : b.current) ? (
+                  <text className="vl" {...figureAt(boxes, i, fmt(b.minutes), W + 15)} textAnchor="middle">{fmt(b.minutes)}</text>
+                ) : null}
                 {showLabel ? (
                   // Evenly spaced labels start at the axis, clear of its "0".
                   <text className={`ax${b.current ? " cur" : ""}`} x={labelEvery && i === 0 ? padL : cx} y={H - 5} textAnchor={labelEvery && i === 0 ? "start" : "middle"}>{b.label}</text>
