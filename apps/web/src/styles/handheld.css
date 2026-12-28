@@ -302,3 +302,23 @@ html[data-style="handheld"] .st-srow-t h3 { font-size: var(--fs-h3); font-weight
 }
 /* Third heat level stays readable under light text */
 html[data-style="handheld"][data-theme="dark"] :is(.cal-page, .gc) { --cal-l3: color-mix(in srgb, var(--cal-hue) 40%, var(--panel)); }
+
+/* ── Round 66: Now playing's rows are cartridges: a spine in the game's colour, pressed in while open ── */
+html[data-style="handheld"] .pl-list { gap: 14px; }
+html[data-style="handheld"] .pl-item { position: relative; overflow: hidden; padding-left: 20px; border: 0; border-radius: 7px 16px 16px 7px; box-shadow: 0 4px 0 var(--key-side), inset 0 1px 0 rgb(255 255 255 / .18); transition: translate var(--dur-fast, 120ms), box-shadow var(--dur-fast, 120ms); }
+/* The spine, with the grip ridges of a cartridge. */
+html[data-style="handheld"] .pl-item::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 20px; background: repeating-linear-gradient(to bottom, transparent 0 4px, rgb(0 0 0 / .28) 4px 6px, rgb(255 255 255 / .22) 6px 7px) 5px 50% / 10px 42px no-repeat, var(--tint); box-shadow: inset -2px 0 0 rgb(0 0 0 / .18), inset 2px 0 0 rgb(255 255 255 / .2); }
+html[data-style="handheld"] .pl-item.open { translate: 0 3px; box-shadow: 0 1px 0 var(--key-side), inset 0 3px 8px rgb(0 0 0 / .2); }
+html[data-style="handheld"] .pl-item.open .pl-head { background: color-mix(in srgb, var(--tint) 16%, transparent); }
+html[data-style="handheld"] .pl-head, html[data-style="handheld"] .pl-head.nl { grid-template-columns: 148px minmax(0, 1fr) auto auto; border-radius: 0 10px 10px 0; }
+html[data-style="handheld"] .pl-head.nl { grid-template-columns: 148px minmax(0, 1fr) auto; }
+html[data-style="handheld"] .pl-head .gart { width: 148px !important; border: 4px solid var(--bezel); border-radius: 8px; box-sizing: border-box; }
+html[data-style="handheld"] .pl-title { font: 800 1.25rem/1.75rem var(--display); font-stretch: 112%; }
+@media (max-width: 760px) {
+  html[data-style="handheld"] .pl-item { padding-left: 14px; }
+  html[data-style="handheld"] .pl-item::before { width: 14px; background-position: 3px 50%, 0 0; background-size: 8px 42px, auto; }
+  html[data-style="handheld"] .pl-head, html[data-style="handheld"] .pl-head.nl { grid-template-columns: 72px minmax(0, 1fr); }
+  html[data-style="handheld"] .pl-head .gart { width: 72px !important; border-width: 3px; }
+  html[data-style="handheld"] .pl-title { font-size: 1.0625rem; line-height: 1.375rem; font-stretch: 100%; }
+}
+@media (prefers-reduced-motion: reduce) { html[data-style="handheld"] .pl-item { transition: none; } }

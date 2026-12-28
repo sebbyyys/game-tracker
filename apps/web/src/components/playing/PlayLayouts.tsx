@@ -15,6 +15,8 @@ import { FactList, genreYear, RowFacts, useFacts, type Facts } from "./facts.tsx
 import { joinMeta, PlatformLabel } from "../platforms/PlatformIcon.tsx";
 import { SelMark, type PlaySelect } from "./select.tsx";
 import { useArtTint } from "./useArtTint.ts";
+import { useStyle } from "../../lib/theme.ts";
+import { tintVar, useTint } from "../looks/handheld/useTint.ts";
 
 export interface LayoutProps {
   /** Games being played, then games on hold, each already sorted. */
@@ -113,6 +115,10 @@ function ListRow({ item, props, focusMe, clearFocus }: { item: PlayingItem; prop
   const showProgress = props.showProgress && !item.game.ongoing;
   const length = props.showProgress ? null : lengthOf(item, f);
   const tint = useArtTint(item.game);
+  // Each look shows the game's art its own way: Lamplight a wide picture on the page, Handheld a coloured cartridge spine.
+  const style = useStyle();
+  const spine = useTint(style === "handheld" ? item.game : null);
+  const look = style === "handheld" ? { style: tintVar(spine) } : tint;
   const story = storyText(item.playthrough.storyMin);
   useEffect(() => {
     if (focusMe) {
@@ -121,11 +127,11 @@ function ListRow({ item, props, focusMe, clearFocus }: { item: PlayingItem; prop
     }
   }, [focusMe, clearFocus]);
   return (
-    <article className={`pl-item${open ? " open" : ""}${r.onHold ? " held" : ""}${picked ? " picked" : ""}`} aria-label={r.title} data-pt={id} data-game-id={r.gameId} {...tint}>
+    <article className={`pl-item${open ? " open" : ""}${r.onHold ? " held" : ""}${picked ? " picked" : ""}`} aria-label={r.title} data-pt={id} data-game-id={r.gameId} {...look}>
       {sel ? <SelMark picked={picked} /> : null}
       <div className="pl-row">
         <button type="button" className={`pl-head${showProgress ? "" : " nl"}`} aria-pressed={sel ? picked : undefined} onClick={() => (sel ? sel.toggle(r.gameId) : props.onShow?.(r.gameId))}>
-          <GameArt game={item.game} w={96} />
+          {style === "lamplight" ? <GameArt game={item.game} variant="hero" className="pl-page-art" /> : <GameArt game={item.game} w={96} />}
           <span className="pl-main">
             <span className="pl-title">
               {r.title}
