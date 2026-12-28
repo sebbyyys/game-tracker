@@ -257,7 +257,10 @@ export function setAutoLook(cfg: AutoLook) {
 
 function handPicked() {
   const cfg = readAuto();
-  if (cfg?.on) writeAuto(pickByHand(cfg, { style: readStyle(), theme: read() }, new Date()));
+  if (!cfg?.on) return;
+  // The half you did not pick may have come from the clock through boot.js: keep it too, for the next load.
+  keep(asked.style ? null : readStyle(), asked.theme ? null : read());
+  writeAuto(pickByHand(cfg, { style: readStyle(), theme: read() }, new Date()));
 }
 
 function keep(style: Style | null, theme: Theme | null) {
