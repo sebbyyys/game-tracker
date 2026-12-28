@@ -168,9 +168,11 @@ export function DashboardPage() {
   const firstSteps = !editing && setup && !setup.hidden ? setup : null;
   const hidden = layout.order.filter((id) => !isVisible(layout, id) && PANEL_BY_ID.has(id));
 
-  // Hub panels move within their own column; everything else moves among the other panels (Handheld has one column).
+  // Hub panels move within their own column; everything else moves among the other panels (Handheld has one column, and
+  // the simpler Midnight gives Play rhythm a row of its own).
   const handheld = style === "handheld";
-  const group = useCallback((id: string) => { const d = PANEL_BY_ID.get(id); return d?.kind === "hub" && !handheld ? `hub-${d.col}` : "flow"; }, [handheld]);
+  const rhythmInFlow = style === "midnight" && !layout.keepRows;
+  const group = useCallback((id: string) => { const d = PANEL_BY_ID.get(id); return d?.kind === "hub" && !handheld && !(rhythmInFlow && id === "rhythm") ? `hub-${d.col}` : "flow"; }, [handheld, rhythmInFlow]);
   const canMove = useCallback((id: string, dir: -1 | 1) => moveTarget(layout, id, dir, group) !== undefined, [layout, group]);
   const doMove = useCallback((id: string, dir: -1 | 1) => {
     focusAfter.current = { id, act: dir < 0 ? "up" : "down" };
@@ -311,7 +313,8 @@ export function DashboardPage() {
       case "continue": return <ContinuePanel today={today} />;
       case "rhythm": return <RhythmPanel today={today} />;
       case "kpis": return <KpiPanel />;
-      case "achievements": return <AchievementsPanel today={today} />;
+      // One fact once: in a new arrangement, the Up next panel says what is next when it is on the page.
+      case "achievements": return <AchievementsPanel today={today} upNext={style === "classic" || !newRows || !shown.includes("upnext")} />;
       case "deal": return <DealPanel />;
       case "sessions": return lamp ? lampPiece("sessions", { today }) : <SessionsPanel today={stats.data?.today} />;
       case "comingsoon": return <ComingSoon line={style === "classic"} today={today} />;

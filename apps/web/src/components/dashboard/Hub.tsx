@@ -348,7 +348,8 @@ export function KpiPanel() {
 
 const CELLS = 64;
 
-export function AchievementsPanel({ today }: { today: string }) {
+/** `upNext`: also list what to play next, unless that has a panel of its own on the page. */
+export function AchievementsPanel({ today, upNext }: { today: string; upNext: boolean }) {
   const { items, q } = useContinue();
   const stats = useStats();
   const drawer = useGameDrawer();
@@ -395,7 +396,7 @@ export function AchievementsPanel({ today }: { today: string }) {
           </div>
         </div>
       )}
-      <table className="ac-next">
+      {upNext ? <table className="ac-next">
                 <thead><tr><th>Up next</th><th>Length</th><th className="r">Status</th></tr></thead>
         <tbody>
           {stats.data
@@ -411,7 +412,7 @@ export function AchievementsPanel({ today }: { today: string }) {
               })
             : [0, 1, 2, 3].map((i) => <tr key={i} aria-hidden="true"><td colSpan={3}><Skel h={20} /></td></tr>)}
         </tbody>
-      </table>
+      </table> : null}
     </section>
   );
 }
