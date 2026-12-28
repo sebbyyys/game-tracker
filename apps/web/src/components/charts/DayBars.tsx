@@ -36,20 +36,24 @@ export function DayBars({ bars, ariaLabel, className = "", hue = "done", animate
   const barW = Math.min(16, bw * 0.5);
   const y = (v: number) => H - padB - (v / top) * (H - padB - padT);
   const every = bw < 44 ? 2 : 1;
-  // The figures over the tallest bar and this one are wider than a bar on a phone: each sits above every bar it reaches over, and clear of the other.
-  const figures = new Map<number, { x: number; y: number; text: string; half: number }>();
-  const labelled = bars.map((b, i) => ({ ...b, i })).filter((b) => b.minutes > 0 && (b.minutes === max ? peak < 0 || b.i === peak : b.current));
-  for (const b of labelled.sort((m, n) => n.minutes - m.minutes)) {
+  // The figures over the tallest bar and this one are wider than a bar on a phone. A figure never lies on a taller neighbour:
+  // it moves aside (the chart may spill a little into its card), and only when that is not enough does it go above the neighbour.
+  const figures = new Map<number, { x: number; y: number; text: string }>();
+  bars.forEach((b, i) => {
+    if (!b.minutes || !(b.minutes === max ? peak < 0 || i === peak : b.current)) return;
     const text = fmt(b.minutes);
-    const half = text.length * 3.8;
-    const x = Math.min(padL + bw * b.i + bw / 2, W - half);
-    const under = Math.max(...bars.filter((_, j) => Math.abs(padL + bw * j + bw / 2 - x) < half + barW / 2).map((o) => o.minutes));
-    let at = y(under) - 6;
-    const near = [...figures.values()].find((f) => Math.abs(f.x - x) < f.half + half && Math.abs(f.y - at) < 13);
-    if (near && near.text === text) continue;
-    if (near) at = near.y - 13;
-    figures.set(b.i, { x, y: at, text, half });
-  }
+    const half = text.length * 3.5;
+    const cx = padL + bw * i + bw / 2;
+    let at = y(b.minutes) - 6;
+    const reaches = (j: number) => (bars[j]?.minutes ?? 0) > 0 && y(bars[j]!.minutes) < at + 2;
+    const most = Math.min(W + 15 - half, reaches(i + 1) ? cx + bw - barW / 2 - half - 1 : Infinity);
+    let x = Math.max(Math.min(cx, most), reaches(i - 1) ? cx - bw + barW / 2 + half + 1 : 0);
+    if (x > most + 0.5) {
+      x = Math.min(cx, W + 15 - half);
+      at = y(Math.max(b.minutes, bars[i - 1]?.minutes ?? 0, bars[i + 1]?.minutes ?? 0)) - 6;
+    }
+    figures.set(i, { x, y: at, text });
+  });
   return (
     <div className={`chart ${hue === "play" ? "play " : ""}${className}`} ref={ref}>
       {width > 0 ? (
