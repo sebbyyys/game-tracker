@@ -72,3 +72,21 @@ html[data-style="handheld"][data-theme="light"] .hh-legend .hh-pips[data-n="3"] 
 @media (prefers-reduced-motion: reduce) {
   html[data-style="handheld"] .hh-spine { transition: none; }
 }
+
+/* ── Round 66: one row of actions, and a shelf that starts higher ── */
+@media (min-width: 761px) {
+  html[data-style="handheld"] .hh-bl-intro:not(:empty), html[data-style="handheld"] .hh-bl-intro .hh-shelf-head { display: contents; }
+  html[data-style="handheld"] .bx-head .hh-pick { order: 1; align-self: center; margin-left: auto; }
+  html[data-style="handheld"] .bx-head:has(.hh-pick) .bx-add { order: 2; margin-left: 0; }
+  html[data-style="handheld"] .hh-shelf-bar p { margin: 0; min-width: 0; font-size: .875rem; color: var(--ink-2); }
+  html[data-style="handheld"] .hh-shelf { margin-top: 4px; }
+}
+/* A short window: the preview screen is drawn tighter, so whole spines show under it. */
+@media (min-width: 761px) and (max-height: 900px) {
+  html[data-style="handheld"] .hh-preview { min-height: 0; }
+  html[data-style="handheld"] .hh-preview .hh-now-body { padding: 12px 24px 14px; }
+  html[data-style="handheld"] .hh-preview .hh-readouts { margin: 10px 0 6px; }
+  html[data-style="handheld"] .hh-preview .hh-readouts dd { font-size: 1.5rem; }
+  html[data-style="handheld"] .hh-preview p.hh-note { margin-block: 2px; }
+  html[data-style="handheld"] .hh-preview .hh-pv-keys { margin-top: 8px; }
+}
