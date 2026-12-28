@@ -274,3 +274,25 @@ test("a table row expands to list every store", async ({ page }) => {
   await btn.click();
   await expect(sub).toHaveCount(0);
 });
+
+for (const look of ["classic", "midnight", "lamplight", "handheld"]) {
+  test(`${look}: a phone row shows its picture, title and price without covering each other`, async ({ page }) => {
+    await mock(page);
+    await page.addInitScript((l) => localStorage.setItem("gt-style", l), look);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("wishlist");
+    const row = page.locator(".wl-page .cr", { has: page.locator(".wl-price") }).first();
+    await expect(row).toBeVisible({ timeout: 30_000 });
+    const box = async (sel: string) => (await row.locator(sel).first().boundingBox())!;
+    const check = async () => {
+      const [art, title, price] = [await box(":scope > .gart"), await box(".bc-t"), await box(".wl-price")];
+      expect(title.width).toBeGreaterThan(90);
+      expect(title.x).toBeGreaterThanOrEqual(art.x + art.width);
+      expect(price.y).toBeGreaterThanOrEqual(art.y + art.height - 1);
+    };
+    await check();
+    await page.getByRole("button", { name: "Select", exact: true }).click();
+    await expect(row).toHaveClass(/selectable/);
+    await check();
+  });
+}
