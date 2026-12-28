@@ -314,6 +314,15 @@ html[data-style="handheld"] .pl-head, html[data-style="handheld"] .pl-head.nl { 
 html[data-style="handheld"] .pl-head.nl { grid-template-columns: 148px minmax(0, 1fr) auto; }
 html[data-style="handheld"] .pl-head .gart { width: 148px !important; border: 4px solid var(--bezel); border-radius: 8px; box-sizing: border-box; }
 html[data-style="handheld"] .pl-title { font: 800 1.25rem/1.75rem var(--display); font-stretch: 112%; }
+/* Beside the sidebar on a tablet the row is short of room: a smaller picture, and the title wraps. */
+@media (min-width: 761px) and (max-width: 1099px) {
+  html[data-style="handheld"] .pl-head, html[data-style="handheld"] .pl-head.nl { grid-template-columns: 104px minmax(0, 1fr) auto; }
+  html[data-style="handheld"] .pl-head.nl { grid-template-columns: 104px minmax(0, 1fr); }
+  html[data-style="handheld"] .pl-head .gart { width: 104px !important; }
+  html[data-style="handheld"] .pl-facts { display: none; }
+  html[data-style="handheld"] :is(.pl-title, .pl-meta, .pl-line) { white-space: normal; }
+  html[data-style="handheld"] .pl-line { flex-wrap: wrap; }
+}
 @media (max-width: 760px) {
   html[data-style="handheld"] .pl-item { padding-left: 14px; }
   html[data-style="handheld"] .pl-item::before { width: 14px; background-position: 3px 50%, 0 0; background-size: 8px 42px, auto; }

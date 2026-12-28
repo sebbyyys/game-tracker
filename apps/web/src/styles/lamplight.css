@@ -339,11 +339,12 @@ html[data-style="lamplight"] .pl-page-art img { object-position: center 30%; }
 html[data-style="lamplight"] .pl-title { font: 750 1.75rem/2.125rem var(--display); font-stretch: 100%; letter-spacing: -.01em; }
 html[data-style="lamplight"] .pl-main { gap: 4px; }
 html[data-contrast="more"][data-style="lamplight"] .pl-item { border: 1px solid var(--line2); }
-@media (max-width: 760px) {
+@media (max-width: 1099px) {
   html[data-style="lamplight"] .pl-row { align-items: flex-end; }
   html[data-style="lamplight"] .pl-head, html[data-style="lamplight"] .pl-head.nl { grid-template-columns: minmax(0, 1fr); min-height: 0; padding: 96px 4px 14px 14px; }
   html[data-style="lamplight"] .pl-head .pl-page-art.gart { inset: 0 0 auto 0; width: auto !important; height: 116px; -webkit-mask-image: linear-gradient(to bottom, #000 50%, transparent); mask-image: linear-gradient(to bottom, #000 50%, transparent); }
-  html[data-style="lamplight"] .pl-left { grid-column: 1; margin-top: 0; }
+  html[data-style="lamplight"] .pl-left { grid-column: 1; margin-top: 0; text-align: left; }
+  html[data-style="lamplight"] .pl-facts { justify-items: start; max-width: none; text-align: left; }
   html[data-style="lamplight"] .pl-title { font-size: 1.375rem; line-height: 1.75rem; }
   html[data-style="lamplight"] .pl-acts { padding-bottom: 6px; }
 }
