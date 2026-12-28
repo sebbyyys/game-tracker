@@ -77,7 +77,7 @@ html[data-contrast="more"][data-style="handheld"][data-theme="light"] {
 html[data-contrast="more"][data-style="handheld"][data-theme="dark"], html[data-contrast="more"][data-style="handheld"] .hh-con {
   --ink: #FFFFFF; --ink-2: #EAF2EE; --ink-3: #D3E4E0; --groove: #89ACA9; --ledge: #9DBCB9;
   --coral-text: #FFC2B2; --sky-text: #B9E4FB; --leaf-text: #B3F0C8; --mari-text: #FFDE96; --mo: #8AE3A8;
-  --focus: #FFE3A8; --err: #FFC8BD; --pri-high: #FF9A92; --pri-med: #FFC14D; --pri-low: #B9C4C2;
+  --focus: #FFE3A8; --err: #FFCFC5; --pri-high: #FF9A92; --pri-med: #FFC14D; --pri-low: #B9C4C2;
 }
 html[data-contrast="more"][data-style="handheld"], html[data-contrast="more"][data-style="handheld"] .hh-con {
   --line: var(--groove); --line2: var(--groove); --line3: var(--ledge);
@@ -112,7 +112,10 @@ html[data-contrast="more"][data-style] [aria-invalid="true"] { outline: 2px dash
 /* Off things stay readable; a dashed edge says they are off. (:root outweighs the longer disabled rules.) */
 html:root[data-contrast="more"][data-style] :is(:disabled, [aria-disabled="true"]) { opacity: 1; color: var(--text3); border-style: dashed; }
 html:root[data-contrast="more"][data-style] .btn:is(:disabled, [aria-disabled="true"]) { background: var(--inset); border-color: var(--line2); box-shadow: none; }
-html[data-contrast="more"][data-style] :is(.cbx-opt.dis, .cal-cell.out, .ach-row.locked .ach-name, .ach-row.locked .ach-rar, .ach-tile.locked .ach-tile-name, .menu .tt-fixed, .score-btn.unset .stars) { opacity: 1; }
+html[data-contrast="more"][data-style] :is(.cbx-opt.dis, .ach-row.locked .ach-name, .ach-row.locked .ach-rar, .ach-tile.locked .ach-tile-name, .menu .tt-fixed, .score-btn.unset .stars) { opacity: 1; }
+/* Lamplight's priority colours are not strengthened above, so its priority words are mixed further towards the ink. */
+html[data-contrast="more"][data-style="lamplight"] .bx-why :is(.prio, .prio:hover) { color: color-mix(in srgb, var(--c, var(--text3)) 70%, #fff); }
+html[data-contrast="more"][data-style="lamplight"][data-theme="light"] .bx-why :is(.prio, .prio:hover) { color: color-mix(in srgb, var(--c, var(--text3)) 62%, #000); }
 html[data-contrast="more"][data-style] .stars svg.off { fill: none; stroke: var(--text3); stroke-width: 1.6; }
 
 /* No washes or glows behind text. */

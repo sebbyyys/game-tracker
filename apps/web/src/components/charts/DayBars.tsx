@@ -36,6 +36,20 @@ export function DayBars({ bars, ariaLabel, className = "", hue = "done", animate
   const barW = Math.min(16, bw * 0.5);
   const y = (v: number) => H - padB - (v / top) * (H - padB - padT);
   const every = bw < 44 ? 2 : 1;
+  // The figures over the tallest bar and this one are wider than a bar on a phone: each sits above every bar it reaches over, and clear of the other.
+  const figures = new Map<number, { x: number; y: number; text: string; half: number }>();
+  const labelled = bars.map((b, i) => ({ ...b, i })).filter((b) => b.minutes > 0 && (b.minutes === max ? peak < 0 || b.i === peak : b.current));
+  for (const b of labelled.sort((m, n) => n.minutes - m.minutes)) {
+    const text = fmt(b.minutes);
+    const half = text.length * 3.8;
+    const x = Math.min(padL + bw * b.i + bw / 2, W - half);
+    const under = Math.max(...bars.filter((_, j) => Math.abs(padL + bw * j + bw / 2 - x) < half + barW / 2).map((o) => o.minutes));
+    let at = y(under) - 6;
+    const near = [...figures.values()].find((f) => Math.abs(f.x - x) < f.half + half && Math.abs(f.y - at) < 13);
+    if (near && near.text === text) continue;
+    if (near) at = near.y - 13;
+    figures.set(b.i, { x, y: at, text, half });
+  }
   return (
     <div className={`chart ${hue === "play" ? "play " : ""}${className}`} ref={ref}>
       {width > 0 ? (
@@ -59,9 +73,7 @@ export function DayBars({ bars, ariaLabel, className = "", hue = "done", animate
                 {b.minutes > 0 ? (
                   <path className={`bar${b.current ? " cur" : ""}${animate ? " in" : ""}`} style={{ ["--i" as string]: i }} pointerEvents="none" d={`M${bx},${H - padB} v${-(h - r)} q0,${-r} ${r},${-r} h${barW - 2 * r} q${r},0 ${r},${r} v${h - r} z`} />
                 ) : null}
-                {b.minutes > 0 && (b.minutes === max ? peak < 0 || i === peak : b.current) ? (
-                  <text className="vl" x={Math.min(cx, W - fmt(b.minutes).length * 3.8)} y={y(b.minutes) - 6} textAnchor="middle">{fmt(b.minutes)}</text>
-                ) : null}
+                {figures.has(i) ? <text className="vl" x={figures.get(i)!.x} y={figures.get(i)!.y} textAnchor="middle">{figures.get(i)!.text}</text> : null}
                 {showLabel ? (
                   // Evenly spaced labels start at the axis, clear of its "0".
                   <text className={`ax${b.current ? " cur" : ""}`} x={labelEvery && i === 0 ? padL : cx} y={H - 5} textAnchor={labelEvery && i === 0 ? "start" : "middle"}>{b.label}</text>

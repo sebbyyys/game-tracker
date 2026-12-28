@@ -404,6 +404,8 @@ html[data-style="midnight"] .st-stats { border-radius: 14px; }
 html[data-style="midnight"] .seg-ctl button:is([aria-pressed="true"], [aria-selected="true"]) .num.muted { color: var(--text2); }
 html[data-style="midnight"][data-theme="light"] :is(.cal-page, .gc) { --cal-l4: color-mix(in srgb, var(--cal-hue) 88%, #000); }
 html[data-style="midnight"][data-theme="light"] .cal-cell.today:not(.l4) .cal-num { background: var(--cal-l4); }
+/* Today on the busiest step is accent on white: the deeper accent reads. */
+html[data-style="midnight"][data-theme="light"] .cal-cell.today.l4 .cal-num { color: var(--acc3); }
 /* Finger-sized buttons on phones */
 @media (max-width: 760px) {
   html[data-style="midnight"] :is(.wl-page, .cal-page, main:has(> :is(.ao-tabs, .ach-fbar, .st-layout))) :is(.btn, .seg-ctl button) { min-height: 44px; }

@@ -36,6 +36,7 @@
 .dh-goal-head { display: flex; align-items: center; gap: var(--s-2); font-size: var(--fs-ui); }
 .dh-goal-head h4 { margin: 0 auto 0 0; font-size: var(--fs-ui); font-weight: 600; }
 .dh-goal-head b { font-weight: 700; color: var(--score); }
+html[data-theme="light"]:is([data-style="classic"], [data-style="midnight"]) .dh-goal-head b { color: var(--goal-ink); }
 .dh-bar { display: flex; gap: 3px; height: 14px; }
 .dh-bar i { flex-basis: 0; min-width: 4px; border-radius: 3px; background: var(--h-done); }
 .dh-bar i.now { background: color-mix(in srgb, var(--h-done) 55%, var(--text)); }

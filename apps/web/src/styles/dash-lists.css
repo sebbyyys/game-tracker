@@ -15,6 +15,8 @@
 .dl-len, .dl-date, .dl-score { flex: none; font-variant-numeric: tabular-nums; }
 .dl-date { color: var(--text2); font-size: var(--fs-sm); }
 .dl-score { min-width: 2.2em; text-align: right; font-weight: 700; color: var(--score); }
+/* The plain amber is too faint for words on the light cards of these two looks: their amber ink reads. */
+html[data-theme="light"]:is([data-style="classic"], [data-style="midnight"]) .dl-score { color: var(--goal-ink); }
 .dl-go { flex: none; min-width: 32px; justify-content: center; }
 .dl-none { margin: 0; color: var(--text2); font-size: var(--fs-ui); }
 .dl-none a { color: var(--text); }
