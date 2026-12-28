@@ -26,6 +26,8 @@ interface GoalRowData {
   expected: number | null;
   slack: number;
   show: (n: number) => string;
+  /** The value in words when `value` is rounded: an hour goal's exact time. */
+  shown?: string;
   say: string;
   /** Null: say where it stands without a verdict. */
   word: ReturnType<typeof goalWord> | null;
@@ -37,9 +39,9 @@ function GoalRow({ g }: { g: GoalRowData }) {
     <div className="hh-goal" data-goal={g.id}>
       <div className="hh-goal-head">
         <h3>{g.name}</h3>
-        <p className="hh-goal-num"><b>{g.show(g.value)}</b> of {g.show(g.goal)}</p>
+        <p className="hh-goal-num"><b>{g.shown ?? g.show(g.value)}</b> of {g.show(g.goal)}</p>
       </div>
-      <div className="hh-gbar" role="progressbar" aria-label={g.name} aria-valuemin={0} aria-valuemax={g.goal} aria-valuenow={Math.min(g.value, g.goal)} aria-valuetext={`${g.show(g.value)} of ${g.show(g.goal)}${g.word ? `, ${GOAL_WORDS[g.word].toLowerCase()}` : ""}`}>
+      <div className="hh-gbar" role="progressbar" aria-label={g.name} aria-valuemin={0} aria-valuemax={g.goal} aria-valuenow={Math.min(g.value, g.goal)} aria-valuetext={`${g.shown ?? g.show(g.value)} of ${g.show(g.goal)}${g.word ? `, ${GOAL_WORDS[g.word].toLowerCase()}` : ""}`}>
         {g.expected !== null ? (
           <>
             <span className="hh-zone lo" style={{ left: 0, width: `${z.lo}%` }} />
@@ -100,6 +102,7 @@ export function Goals() {
       id: x.kind,
       name: x.label,
       value: x.done,
+      shown: x.minutes === undefined ? undefined : formatDuration(x.minutes),
       goal: x.goal,
       expected: exp,
       slack,
