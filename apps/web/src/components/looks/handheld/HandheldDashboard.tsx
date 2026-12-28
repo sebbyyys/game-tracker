@@ -1,9 +1,12 @@
 import type { ReactNode } from "react";
-import { yearOf } from "@gt/core";
-import { usePlaying, useStats } from "../../../lib/queries.ts";
+import { weekSummary, yearOf } from "@gt/core";
+import { sessionsFrom } from "../../../lib/prefetch.ts";
+import { usePlaying, useSessions, useStats } from "../../../lib/queries.ts";
 import { PANEL_BY_ID } from "../../dashboard/panels.ts";
+import { STATS_TABS, type StatsTab } from "../../dashboard/StatsPanel.tsx";
 import { lastPlayedGame, withSteamPlayed } from "../../playing/order.ts";
 import { useShowProgress, type PlayingItem } from "../../playing/parts.tsx";
+import { Console, type ConsoleTab } from "./Console.tsx";
 import { Deck } from "./Deck.tsx";
 import { dashSentence } from "./lib.ts";
 import { Recent, Soon, Totals, UpNext } from "./lists.tsx";
@@ -19,14 +22,25 @@ interface Props {
   wide: (id: string) => boolean;
   /** A panel with its edit strip: `own` is this look's drawing of it, without it the usual one is used. */
   panel: (id: string, own?: ReactNode) => ReactNode;
+  /** What the Stats card's tabs hold. */
+  stats: Record<StatsTab, () => ReactNode>;
 }
 
 /** Panels that sit two to a row on a wide screen; the rest take the whole width. */
 const HALF = new Set(["goal", "finished", "backlog", "sessions", "upnext", "recent", "kpis", "achievements", "deal", "comingsoon"]);
 
-export default function HandheldDashboard({ shown, today, editing, wide, panel }: Props) {
+export default function HandheldDashboard({ shown, today, editing, wide, panel, stats }: Props) {
+  // The screen takes in the readouts that aren't panels of their own here, so nothing shows twice.
+  const tabs: ConsoleTab[] = [
+    ...(shown.includes("sessions") ? [] : [{ id: "week", label: "Last 7 days", body: () => <Week today={today} console /> }]),
+    ...(shown.includes("goal") ? [] : [{ id: "goals", label: "Goals", body: () => <Goals /> }]),
+    ...(shown.includes("rhythm") ? [] : [{ id: "tape", label: "12 weeks", body: () => <Tape today={today} /> }]),
+    ...(shown.includes("kpis") ? [] : [{ id: "told", label: "All told", body: () => <Totals /> }]),
+    ...STATS_TABS.map(([id, label]) => ({ id, label, body: stats[id] })),
+  ];
   const own = (id: string): ReactNode => {
     switch (id) {
+      case "stats": return <Console tabs={tabs} />;
       case "goal": return <Goals />;
       case "sessions": return <Week today={today} />;
       case "rhythm": return <Tape today={today} />;
@@ -48,6 +62,10 @@ export default function HandheldDashboard({ shown, today, editing, wide, panel }
       const side = !editing && next === "leftoff";
       rows.push(<div key={id} className="hh-cell" data-panel={id}>{panel(id, <Deck today={today} keys={!editing} hasLeftOff={shown.includes("leftoff")} side={side ? panel("leftoff") : null} />)}</div>);
       if (side) i += 1;
+    } else if (id === "upnext" && next === "recent" && shown[i + 2] === "comingsoon" && !editing && isHalf(id) && isHalf(next)) {
+      // Coming soon is one line under Up next.
+      rows.push(<div key={id} className="hh-pair"><div className="hh-cell hh-stack" data-panel={id}>{panel(id, own(id))}<Soon today={today} line /></div>{cell(next)}</div>);
+      i += 2;
     } else if (isHalf(id) && next !== undefined && next !== "hero" && isHalf(next)) {
       rows.push(<div key={id} className={`hh-pair${id === "goal" ? " goals-first" : ""}`}>{cell(id)}{cell(next)}</div>);
       i += 1;
@@ -57,13 +75,15 @@ export default function HandheldDashboard({ shown, today, editing, wide, panel }
   }
   return (
     <div className="hh-dash">
-      <Sentence today={today} />
+      <Sentence today={today} shown={shown} />
       {rows}
     </div>
   );
 }
 
-function Sentence({ today }: { today: string }) {
+/** The page's headline. It takes in the week's hours unless a panel on the page already has them. */
+function Sentence({ today, shown }: { today: string; shown: string[] }) {
+  const sessions = useSessions({ from: sessionsFrom(today) }).data;
   const stats = useStats();
   const playing = usePlaying();
   const progress = useShowProgress();
@@ -73,6 +93,8 @@ function Sentence({ today }: { today: string }) {
     const { row, game } = withSteamPlayed(item, day);
     return { title: row.title, target: row.target, targetMin: row.targetMin, playedMin: row.playedMin, ongoing: game.ongoing, onHold: row.onHold };
   });
-  const { goal, statsYear } = stats.data;
-  return <p className="hh-sentence">{dashSentence({ done: goal.done, goal: goal.goal, year: statsYear, thisYear: yearOf(today), games, progress, recent: lastPlayedGame(playing.data.rows as PlayingItem[], day)?.title })}</p>;
+  const { goal, statsYear, extraGoals } = stats.data;
+  const weekShown = shown.includes("sessions") || (shown.includes("goal") && !!extraGoals?.some((g) => g.kind === "weekHours"));
+  const weekMin = weekShown || !sessions ? 0 : weekSummary(sessions, [], today).thisMin;
+  return <p className="hh-sentence">{dashSentence({ weekMin, done: goal.done, goal: goal.goal, year: statsYear, thisYear: yearOf(today), games, progress, recent: lastPlayedGame(playing.data.rows as PlayingItem[], day)?.title })}</p>;
 }

@@ -9,7 +9,8 @@
 @font-face { font-family: "Anybody"; src: url("../assets/fonts/anybody-latin-standard-normal.woff2") format("woff2-variations"); font-weight: 100 900; font-stretch: 50% 150%; font-style: normal; font-display: swap; }
 @font-face { font-family: "Rubik"; src: url("../assets/fonts/rubik-latin-wght-normal.woff2") format("woff2-variations"); font-weight: 300 900; font-style: normal; font-display: swap; }
 
-html[data-style="handheld"] {
+/* The dashboard's console screen is dark in both themes: it re-reads the tokens with the dark shell's values. */
+html[data-style="handheld"], html[data-style="handheld"] .hh-con {
   --ui: "Rubik", "Segoe UI", system-ui, sans-serif;
   --display: "Anybody", "Arial Narrow", system-ui, sans-serif;
   --display-ws: 0;
@@ -54,7 +55,7 @@ html[data-style="handheld"][data-theme="light"] {
   --shadow-pop: 0 0 0 2px var(--groove), 0 24px 56px rgb(20 40 36 / .28);
   --shadow-drawer: -12px 0 40px rgb(20 40 36 / .25);
 }
-html[data-style="handheld"][data-theme="dark"] {
+html[data-style="handheld"][data-theme="dark"], html[data-style="handheld"] .hh-con {
   --shell: #11292d; --shell-2: #0d2125; --plate: #163338; --key: #21464c; --key-hi: #2a555c; --key-side: #061518; --well: #0a1d20; --groove: #081a1d; --lip: #1e3e43; --ledge: #2b555c; --ledge-side: #07181b;
   --ink: #f0f5ea; --ink-2: #cadbd6; --ink-3: #9dbab5; --bezel: #050f11;
   --coral: #ff7d5c; --coral-hi: #ff9174; --coral-ink: #2b0b03; --coral-side: #a53f27; --coral-text: #ff9d84;

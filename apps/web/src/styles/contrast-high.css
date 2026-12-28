@@ -74,12 +74,12 @@ html[data-contrast="more"][data-style="handheld"][data-theme="light"] {
   --coral-text: #6B1A07; --sky-text: #073A54; --leaf-text: #0C3D20; --mari-text: #442B00; --mo: #12522E;
   --focus: #000000; --err: #6E0F06; --pri-high: #7A0808; --pri-med: #7A3C00; --pri-low: #3F4A47;
 }
-html[data-contrast="more"][data-style="handheld"][data-theme="dark"] {
+html[data-contrast="more"][data-style="handheld"][data-theme="dark"], html[data-contrast="more"][data-style="handheld"] .hh-con {
   --ink: #FFFFFF; --ink-2: #EAF2EE; --ink-3: #D3E4E0; --groove: #89ACA9; --ledge: #9DBCB9;
   --coral-text: #FFC2B2; --sky-text: #B9E4FB; --leaf-text: #B3F0C8; --mari-text: #FFDE96; --mo: #8AE3A8;
   --focus: #FFE3A8; --err: #FFC8BD; --pri-high: #FF9A92; --pri-med: #FFC14D; --pri-low: #B9C4C2;
 }
-html[data-contrast="more"][data-style="handheld"] {
+html[data-contrast="more"][data-style="handheld"], html[data-contrast="more"][data-style="handheld"] .hh-con {
   --line: var(--groove); --line2: var(--groove); --line3: var(--ledge);
   --np-border: var(--groove); --np-line: var(--groove); --np-chip: var(--ledge); --np-chip-hover: transparent; --np-fill: var(--sky-text);
   --t-neutral: transparent; --t-backlog: transparent; --t-play: transparent; --t-done: transparent; --t-goal: transparent;

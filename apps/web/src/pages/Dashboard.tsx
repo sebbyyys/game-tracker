@@ -19,7 +19,7 @@ import { ComingSoon } from "../components/dashboard/ComingSoon.tsx";
 import { AchievementsPanel, ContinuePanel, DealPanel, KpiPanel, RhythmPanel } from "../components/dashboard/Hub.tsx";
 import { CHART_PANELS } from "../components/dashboard/ChartPanels.tsx";
 import { WeekLine } from "../components/dashboard/WeekLine.tsx";
-import { StatsPanel } from "../components/dashboard/StatsPanel.tsx";
+import { StatsPanel, type StatsTab } from "../components/dashboard/StatsPanel.tsx";
 import { SIZES, SIZE_LABEL, isVisible, moveTarget, sizeOf, useDashboardLayout, type PanelSize } from "../components/dashboard/layout.ts";
 import { PANEL_BY_ID } from "../components/dashboard/panels.ts";
 import { Menu, MenuOpt } from "../components/Menu.tsx";
@@ -280,6 +280,13 @@ export function DashboardPage() {
     const C = CHART_PANELS[id];
     return C ? <C /> : null;
   };
+  const statsBodies: Record<StatsTab, () => ReactNode> = {
+    time: () => (lamp ? <div className="ll-stats-time">{lampPiece("sessions", { today, inStats: true })}{lampPiece("latest", { today })}</div> : <SessionsPanel today={stats.data?.today} keep />),
+    finished: () => (stats.isError ? <ErrorState error={stats.error} retry={() => void stats.refetch()} /> : <FinishedTab stats={stat} />),
+    backlog: () => (stats.isError ? <ErrorState error={stats.error} retry={() => void stats.refetch()} /> : <BacklogTab stats={stat} />),
+    genres: () => <div className="stx-grid">{chart("genres")}{chart("releaseage")}</div>,
+    timeline: () => chart("timeline"),
+  };
   const renderBlock = (id: string): ReactNode => {
     switch (id) {
       case "hero": return lamp ? lampPiece("hero", { today, merged, staged: !editing && !firstSteps && shown[0] === "hero", goals: shown.includes("goal") }) : style === "midnight" ? <Suspense fallback={<Skel h={430} r={26} />}><MidnightHero today={today} goal={goalInWeek} /></Suspense> : <DashHero today={today} goal={goalInWeek} />;
@@ -295,17 +302,7 @@ export function DashboardPage() {
       case "deal": return <DealPanel />;
       case "sessions": return lamp ? lampPiece("sessions", { today }) : <SessionsPanel today={stats.data?.today} />;
       case "comingsoon": return <ComingSoon line={style === "classic"} today={today} />;
-      case "stats": return (
-        <StatsPanel
-          bodies={{
-            time: () => (lamp ? <div className="ll-stats-time">{lampPiece("sessions", { today, inStats: true })}{lampPiece("latest", { today })}</div> : <SessionsPanel today={stats.data?.today} keep />),
-            finished: () => (stats.isError ? <ErrorState error={stats.error} retry={() => void stats.refetch()} /> : <FinishedTab stats={stat} />),
-            backlog: () => (stats.isError ? <ErrorState error={stats.error} retry={() => void stats.refetch()} /> : <BacklogTab stats={stat} />),
-            genres: () => <div className="stx-grid">{chart("genres")}{chart("releaseage")}</div>,
-            timeline: () => chart("timeline"),
-          }}
-        />
-      );
+      case "stats": return <StatsPanel bodies={statsBodies} />;
       default: return chart(id);
     }
   };
@@ -387,7 +384,7 @@ export function DashboardPage() {
       <div className="vh" role="status" aria-live="polite">{said}</div>
       {handheld ? (
         <Suspense fallback={null}>
-          <HandheldDashboard shown={shown} today={today} editing={editing} wide={(id) => sizeOf(layout, id) === "w"} panel={panel} />
+          <HandheldDashboard shown={shown} today={today} editing={editing} wide={(id) => sizeOf(layout, id) === "w"} panel={panel} stats={statsBodies} />
         </Suspense>
       ) : lamp ? (
         shown.map((id) => (

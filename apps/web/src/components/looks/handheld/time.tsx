@@ -137,7 +137,8 @@ export function Goals() {
   );
 }
 
-export function Week({ today }: { today: string }) {
+/** `console`: on the dashboard's screen, where the headline above already gives this week's hours. */
+export function Week({ today, console: onScreen }: { today: string; console?: boolean }) {
   const sessions = useSessions({ from: sessionsFrom(today) });
   const ach = useAchievements();
   const index = useGameIndex();
@@ -167,8 +168,14 @@ export function Week({ today }: { today: string }) {
             ))}
           </ol>
           <p className="hh-line">
-            This week {formatDuration(w.thisMin)} over {pluralize(w.days, "day")}
-            {w.deltaMin === 0 ? ", the same as by this point last week" : `, ${formatDuration(Math.abs(w.deltaMin))} ${w.deltaMin > 0 ? "more" : "less"} than by this point last week`}. Last week {formatDuration(w.lastMin)}.
+            {onScreen ? (
+              `${pluralize(w.days, "day")} played this week, ${w.deltaMin === 0 ? "the same time as" : `${formatDuration(Math.abs(w.deltaMin))} ${w.deltaMin > 0 ? "more" : "less"} than`} by this point last week. Last week ${formatDuration(w.lastMin)}.`
+            ) : (
+              <>
+                This week {formatDuration(w.thisMin)} over {pluralize(w.days, "day")}
+                {w.deltaMin === 0 ? ", the same as by this point last week" : `, ${formatDuration(Math.abs(w.deltaMin))} ${w.deltaMin > 0 ? "more" : "less"} than by this point last week`}. Last week {formatDuration(w.lastMin)}.
+              </>
+            )}
           </p>
           {w.unlockCount ? (
             <div className="hh-unlocks">

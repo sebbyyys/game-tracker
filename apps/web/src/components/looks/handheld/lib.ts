@@ -17,7 +17,11 @@ export interface SentenceGame {
 }
 
 /** The dashboard's one line: where the year's goal stands, and the game closest to done, or (progress off) the one last played. */
-export function dashSentence({ done, goal, year, thisYear, games, progress, recent }: { done: number; goal: number; year: number; thisYear: number; games: readonly SentenceGame[]; progress: boolean; recent?: string | null }): string {
+export function dashSentence({ weekMin, ...args }: Parameters<typeof goalSentence>[0] & { /** The week's hours, said first. */ weekMin?: number }): string {
+  return `${weekMin ? `You've played ${formatDuration(weekMin)} this week. ` : ""}${goalSentence(args)}`;
+}
+
+function goalSentence({ done, goal, year, thisYear, games, progress, recent }: { done: number; goal: number; year: number; thisYear: number; games: readonly SentenceGame[]; progress: boolean; recent?: string | null }): string {
   if (year < thisYear) return `You finished ${done} of ${goal} ${goal === 1 ? "game" : "games"} in ${year}.`;
   if (done >= goal) return `That is ${done} of ${goal}: your ${year} goal is done.`;
   const open = games.filter((g): g is SentenceGame & { targetMin: number } => progress && !g.ongoing && !g.onHold && (g.targetMin ?? 0) > 0);
