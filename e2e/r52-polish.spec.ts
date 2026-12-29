@@ -219,3 +219,29 @@ for (const key of ["Tab", "Shift+Tab"])
     for (let i = 0; i < 3; i++) await page.keyboard.press(key);
     expect(await inside()).toBe(true);
   });
+
+// The bad timing, forced: a control of the loading window has focus when that window is replaced.
+for (const [what, held] of [
+  ["the window's code", /\/DrawerPanel(\.tsx|-[\w-]+\.js)/],
+  ["the game", /\/api\/games\/\d+$/],
+] as const)
+  test(`Shift+Tab reaches the last control after ${what} arrives and replaces the focused one`, async ({ page }) => {
+    const game = await playing(page);
+    let arrive!: () => void;
+    const gate = new Promise<void>((done) => (arrive = done));
+    await page.route(held, async (route) => {
+      await gate;
+      await route.continue();
+    });
+    const asked = page.waitForRequest(held);
+    await page.goto(`playing?game=${game.id}`);
+    await asked;
+    const drawer = page.locator(".drawer.dw");
+    const close = drawer.getByRole("button", { name: "Close game details" });
+    await close.focus();
+    arrive();
+    await expect(drawer.getByRole("tablist")).toBeVisible();
+    await expect.soft(drawer).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(close).toBeFocused(); // the last control
+  });
