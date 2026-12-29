@@ -85,11 +85,11 @@ test("advanced overrides apply and reset one by one", async ({ page }) => {
   expect(await inlineVar(page, "--panel")).not.toBe("");
 });
 
-test("Classic hides the accent controls and keeps its own colours", async ({ page }) => {
+test("Classic has its own accent row and takes none of Midnight's colours", async ({ page }) => {
   await page.goto("/settings");
   await swatch(page, "Blue").click();
   await page.getByRole("radiogroup", { name: "Style" }).getByRole("radio", { name: "Classic" }).check();
-  await expect(page.getByText("Classic has one set of colours", { exact: false })).toBeVisible();
+  await expect(swatch(page, "Original")).toHaveAttribute("aria-pressed", "true");
   expect(await inlineVar(page, "--acc-fill")).toBe("");
   await page.getByRole("radiogroup", { name: "Style" }).getByRole("radio", { name: "Midnight" }).check();
   expect(await inlineVar(page, "--acc-fill")).not.toBe("");

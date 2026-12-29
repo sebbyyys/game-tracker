@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import boot from "../../public/boot.js?raw";
-import { colourKey } from "./lookColours.ts";
+import { AUTO_KEY, firstAuto, scheduled, type AutoLook } from "./autoLook.ts";
+import { buildLook, colourKey } from "./lookColours.ts";
 import { DEFAULT_STYLE, LOOKS, isStyle } from "./looks.ts";
 import { ROOM_KEY, buildRoom, CALM_HUE, roomVars } from "./room.ts";
 
 
 /** Runs public/boot.js against a fake page. */
-function run(stored: Record<string, string> = {}, search = "", deviceMore = false) {
+function run(stored: Record<string, string> = {}, search = "", deviceMore = false, now?: Date) {
   const vars: Record<string, string> = {};
   const data: Record<string, string> = {};
   const root = { dataset: data, style: { setProperty: (k: string, v: string) => (vars[k] = v) }, classList: { add: () => {} } };
@@ -16,9 +17,15 @@ function run(stored: Record<string, string> = {}, search = "", deviceMore = fals
     localStorage: { getItem: (k: string) => stored[k] ?? null },
     location: { search },
     matchMedia: (q: string) => ({ matches: deviceMore && q === "(prefers-contrast: more)" }),
+    // `new Date()` gives the time asked for.
+    Date: now
+      ? function () {
+          return now;
+        }
+      : Date,
   };
   new Function(...Object.keys(page), boot)(...Object.values(page));
-  return { style: data.style, glow: data.glow, contrast: data.contrast, chrome, vars };
+  return { style: data.style, theme: data.theme, glow: data.glow, accent: data.accent, contrast: data.contrast, chrome, vars };
 }
 
 describe("boot.js agrees with looks.ts", () => {
@@ -44,13 +51,22 @@ describe("boot.js agrees with looks.ts", () => {
       expect(isStyle(bad)).toBe(false);
     }
   });
-  it("reads each look's colours from the same key, and none for Classic", () => {
+  it("reads each look's colours from the same key", () => {
     const set = (c: string) => JSON.stringify({ mode: "own", v: { dark: { "--x": c }, light: {} } });
     const all = Object.fromEntries(LOOKS.map((l) => [colourKey(l.id), set(l.id)]));
     for (const look of LOOKS) {
       const a = run({ ...all, "gt-style": look.id });
-      expect(a.vars).toEqual(look.colours === "none" ? {} : { "--x": look.id });
+      expect(a.vars).toEqual({ "--x": look.id });
     }
+  });
+  it("marks Classic as accented only when an accent is stored", () => {
+    expect(run().accent).toBeUndefined();
+    expect(run().vars).toEqual({});
+    const stored = { [colourKey("classic")]: JSON.stringify({ accent: "#14B8A6", ...buildLook("classic", { accent: "#14B8A6" }) }) };
+    const a = run(stored);
+    expect(a.accent).toBe("on");
+    expect(a.vars).toEqual(buildLook("classic", { accent: "#14B8A6" })!.v!.dark);
+    expect(run({ ...stored, "gt-style": "midnight" }).accent).toBeUndefined();
   });
   it("paints Lamplight's cached room unless an own colour is chosen, and sets the glow", () => {
     const room = { [ROOM_KEY]: JSON.stringify(buildRoom({ h: 200, c: 0.12 })), "gt-style": "lamplight" };
@@ -75,6 +91,32 @@ describe("boot.js agrees with looks.ts", () => {
     expect(run(stored).vars["--x"]).toBe("usual");
     expect(run({ ...stored, "gt-contrast": "high" }).vars["--x"]).toBe("high");
     expect(run({ ...stored, "gt-accent": JSON.stringify({ v: { dark: { "--x": "usual" }, light: {} } }), "gt-contrast": "high" }).vars).toEqual({});
+  });
+  it("shows what the time of day asks for, as lib/autoLook.ts would", () => {
+    const clock = (h: number, m: number) => new Date(2026, 5, 10, h, m);
+    const slot = (at: string, style: "classic" | "lamplight", theme: "dark" | "light") => ({ at, style, theme });
+    const schedules: AutoLook[] = [
+      { on: true, day: slot("08:00", "classic", "light"), evening: slot("18:00", "lamplight", "dark") },
+      // Over midnight, and both at once.
+      { on: true, day: slot("22:00", "classic", "light"), evening: slot("06:30", "lamplight", "dark") },
+      { on: true, day: slot("09:00", "classic", "light"), evening: slot("09:00", "lamplight", "dark") },
+      { on: false, day: slot("08:00", "classic", "light"), evening: slot("18:00", "lamplight", "dark") },
+      { on: true, day: slot("08:00", "classic", "light"), evening: slot("18:00", "lamplight", "dark"), until: clock(12, 0).getTime() },
+    ];
+    for (const cfg of schedules) {
+      for (const [h, m] of [[0, 0], [6, 29], [6, 30], [7, 59], [8, 0], [9, 0], [11, 59], [12, 0], [17, 59], [18, 0], [23, 0]] as const) {
+        const due = scheduled(cfg, clock(h, m));
+        const a = run({ [AUTO_KEY]: JSON.stringify(cfg), "gt-style": "midnight", "gt-theme": "dark" }, "", false, clock(h, m));
+        expect([cfg, h, m, a.style, a.theme]).toEqual([cfg, h, m, due?.style ?? "midnight", due?.theme ?? "dark"]);
+      }
+    }
+  });
+  it("lets ?style= and ?theme= win over the time of day, and survives junk", () => {
+    const on = JSON.stringify(firstAuto("handheld"));
+    const noon = new Date(2026, 5, 10, 12, 0);
+    const a = run({ [AUTO_KEY]: on }, "?style=midnight&theme=dark", false, noon);
+    expect([a.style, a.theme]).toEqual(["midnight", "dark"]);
+    for (const bad of ["{", "null", "{\"on\":true}", "7"]) expect(run({ [AUTO_KEY]: bad, "gt-style": "midnight" }, "", false, noon).style).toBe("midnight");
   });
   it("lists the calm room as Lamplight's browser colour", () => {
     const l = LOOKS.find((x) => x.id === "lamplight")!;

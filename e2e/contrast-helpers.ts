@@ -3,11 +3,11 @@ import type { Page } from "@playwright/test";
 /**
  * Every piece of visible text in the matches of `within` (themselves and what they hold) that falls short against what is painted behind it, as readable lines.
  * Colours only: it composites the background colours of the element and its parents, not pictures or gradients.
- * Disabled things need 3:1, the rest `min`.
+ * Disabled things need 3:1, the rest `min`; large text (24px, or 18.66px bold) needs `large`.
  */
-export function lowContrast(page: Page, min: number, within = "body"): Promise<string[]> {
+export function lowContrast(page: Page, min: number, within = "body", large = min): Promise<string[]> {
   return page.evaluate(
-    ([min, within]) => {
+    ([min, within, large]) => {
       type C = [number, number, number, number];
       const parse = (s: string): C => {
         const rgb = /^rgba?\(([^)]+)\)/.exec(s);
@@ -48,12 +48,14 @@ export function lowContrast(page: Page, min: number, within = "body"): Promise<s
         const a = lum(over(fg, bg));
         const b = lum(bg);
         const got = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
-        const need = el.closest(':disabled, [aria-disabled="true"]') ? 3 : min;
+        const own = getComputedStyle(el);
+        const big = parseFloat(own.fontSize) >= 24 || (parseFloat(own.fontSize) >= 18.66 && Number(own.fontWeight) >= 700);
+        const need = el.closest(':disabled, [aria-disabled="true"]') ? 3 : big ? large : min;
         const hex = (c: C) => `#${c.slice(0, 3).map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")}`;
         if (got < need) out.add(`${el.tagName.toLowerCase()}.${String(el.className).split(" ").join(".")} "${text.slice(0, 24)}" ${got.toFixed(2)} (${hex(over(fg, bg))} on ${hex(bg)})`);
       }
       return [...out];
     },
-    [min, within] as const,
+    [min, within, large] as const,
   );
 }

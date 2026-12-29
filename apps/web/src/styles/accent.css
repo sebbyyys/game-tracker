@@ -14,20 +14,31 @@
 .ac-adv-t span { color: var(--text3); font-size: 12.5px; }
 @media (max-width: 760px) { .ac-adv-row { grid-template-columns: 1fr auto; } .ac-adv-row .ac-field { grid-column: 1; } }
 
+/* Change with the time of day: the two lines under the switch, and what happens now. */
+.al { display: grid; gap: var(--s-3); padding-bottom: var(--s-2); font-size: var(--fs-ui); }
+.al-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-4); }
+.al-when { display: flex; align-items: center; gap: var(--s-2); color: var(--text2); }
+.al-when b { min-width: 4.5em; color: var(--text); font-weight: 600; }
+.al-time { width: 7.5em; }
+.al-what { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); }
+.al-style { width: 10.5em; }
+.al-now { margin: 0; color: var(--text2); font-size: var(--fs-sm); text-wrap: pretty; }
+
 /* Settings > Appearance: the four style preview cards. Colours come in as --pv-* from LookPicker. */
 .lp-row { padding-bottom: var(--s-4); }
 .lp-row h3 { font-size: var(--fs-ui); font-weight: 600; }
 .lp-row > p { color: var(--text2); font-size: var(--fs-sm); margin-top: 2px; max-width: 64ch; text-wrap: pretty; }
-.lp { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+.lp { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
 .lp-card { position: relative; display: grid; grid-template-rows: auto 1fr; gap: 8px; padding: 8px; border: 1px solid var(--line3); border-radius: var(--r-panel); cursor: pointer; min-width: 0; }
 .lp-card:hover { background: var(--hover); }
 .lp-card:has(input:checked) { border-color: var(--text); box-shadow: 0 0 0 1px var(--text); }
 .lp-card:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 3px; }
 .lp-card > input[type=radio] { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-.lp-t { display: grid; align-content: start; gap: 2px; min-width: 0; }
+.lp-t { grid-area: 2 / 1; display: grid; align-content: start; gap: 2px; min-width: 0; padding-right: 28px; }
 .lp-t b { font-size: var(--fs-ui); font-weight: 600; }
 .lp-t > span { color: var(--text2); font-size: var(--fs-sm); line-height: 1.4; }
-.lp-on { position: absolute; top: 14px; right: 14px; display: none; place-items: center; width: 22px; height: 22px; border-radius: 999px; background: var(--btn); color: var(--on-btn); }
+/* Beside the name, so the tick never covers the picture. */
+.lp-on { grid-area: 2 / 1; justify-self: end; align-self: start; display: none; place-items: center; width: 22px; height: 22px; border-radius: 999px; background: var(--btn); color: var(--on-btn); }
 .lp-on svg.i { width: 14px; height: 14px; }
 .lp-card:has(input:checked) .lp-on { display: grid; }
 
@@ -60,4 +71,8 @@
 .lp-handheld .lp-line { width: 100%; height: 12px; border-radius: 3px; background: #0D2327; box-shadow: inset 8px 0 0 #0D2327, inset 40px 0 0 #79C9F5; }
 .lp-handheld .lp-key { border-radius: 4px; box-shadow: 0 2px 0 var(--pv-edge); }
 
-@media (max-width: 1100px) { .lp { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* A phone swipes one row of cards, the next one peeking. The padding keeps the chosen card's ring from being cut. */
+@media (max-width: 760px) {
+  .lp { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; margin: 8px -4px 0; padding: 4px; }
+  .lp-card { flex: 0 0 86%; scroll-snap-align: center; }
+}

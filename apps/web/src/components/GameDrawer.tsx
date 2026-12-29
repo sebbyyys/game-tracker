@@ -60,8 +60,19 @@ export function DrawerShell({ onClose, mid = false, game, detents = false, child
   // Focus: move in on open, return to the opener on close. Esc closes; Tab stays inside.
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
-    ref.current?.focus({ preventScroll: true });
+    const panel = ref.current!;
+    panel.focus({ preventScroll: true });
+    // Loading replaces the window's content. A focused control that goes with it leaves focus on the page, so take it back.
+    let held: Node = panel;
+    const note = (e: FocusEvent) => (held = e.target as Node);
+    const kept = new MutationObserver(() => {
+      if (!held.isConnected && document.activeElement === document.body && !document.querySelector("dialog[open]")) panel.focus({ preventScroll: true });
+    });
+    panel.addEventListener("focusin", note);
+    kept.observe(panel, { childList: true, subtree: true });
     return () => {
+      kept.disconnect();
+      panel.removeEventListener("focusin", note);
       if (opener && document.contains(opener)) opener.focus({ preventScroll: true });
       else document.getElementById("main")?.focus({ preventScroll: true });
     };
@@ -74,7 +85,7 @@ export function DrawerShell({ onClose, mid = false, game, detents = false, child
         e.preventDefault();
         onClose();
       }
-      // The focused control can go while the window is still loading. Focus is then on the page, where the trap below can't see it.
+      // Focus can still end up on the page (a blur, a press on a toast), where the trap below can't see it.
       if (e.key === "Tab" && document.activeElement === document.body && !document.querySelector("dialog[open]")) {
         e.preventDefault();
         ref.current?.focus({ preventScroll: true });

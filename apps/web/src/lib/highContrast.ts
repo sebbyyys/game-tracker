@@ -17,12 +17,13 @@ const WORST: Record<Style, Record<ThemeName, string>> = {
 const SURFACES = ["--page", "--side", "--nav-bg", "--panel", "--pop", "--hover", "--inset", "--inset2", "--room", "--sleeve", "--raise", "--shell", "--shell-2", "--plate", "--key", "--key-hi", "--well"];
 const INKS = [
   "--room-ink", "--room-ink2", "--room-ink3", "--ink", "--ink-2", "--ink-3", "--np-muted", "--acc", "--acc2", "--acc3", "--focus", "--lamp", "--coral-text",
-  "--h-backlog", "--h-play", "--h-done", "--h-goal", "--h-warn", "--goal-ink", "--warn", "--err", "--star", "--mo", "--mo-cur", "--np-fill",
+  "--h-backlog", "--h-play", "--h-done", "--h-goal", "--h-warn", "--goal-ink", "--warn", "--err", "--star", "--mo", "--mo-cur", "--np-fill", "--cl-acc", "--cal-hue",
 ];
 const LINES = ["--line", "--line2", "--line3", "--np-line", "--np-border", "--np-chip", "--room-line", "--groove", "--ledge"];
 /** A fill, the text on it, and the fill's hover. */
-const FILLS = [["--acc-fill", "--on-acc", ""], ["--solid", "--onsolid", ""], ["--coral", "--coral-ink", "--coral-hi"]] as const;
-const REPLACED: Record<string, string> = { "--np": "var(--panel)", "--sel": "var(--inset)", "--np-chip-hover": "transparent" };
+const FILLS = [["--acc-fill", "--on-acc", ""], ["--solid", "--onsolid", ""], ["--coral", "--coral-ink", "--coral-hi"], ["--cl-fill", "--cl-on", ""]] as const;
+// A fill at 7:1 needs no edge of its own.
+const REPLACED: Record<string, string> = { "--np": "var(--panel)", "--sel": "var(--inset)", "--np-chip-hover": "transparent", "--cl-edge": "transparent" };
 
 /** `#RRGGBB` from a hex or `rgb(r g b / a)` value, dropping the alpha. */
 function solid(value: string): string | null {
@@ -49,6 +50,8 @@ export function highVars(look: Style, vars: Record<string, string>, theme: Theme
     out[text] = on;
     if (hover) out[hover] = clampContrast(hexToOklch(out[fill]!), [on], 8.5, dir);
   }
+  // Classic's button moves away from its label under the pointer, so it stays at 7:1 there.
+  if (vars["--cl-shade"]) out["--cl-shade"] = theme === "light" ? "#000000" : "#FFFFFF";
   for (const n of Object.keys(vars)) {
     if (n.startsWith("--t-")) out[n] = "transparent";
     else if (REPLACED[n]) out[n] = REPLACED[n]!;

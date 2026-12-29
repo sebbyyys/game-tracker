@@ -1,10 +1,11 @@
 import { Check } from "lucide-react";
-import type { CSSProperties } from "react";
+import { useEffect, useRef, type CSSProperties } from "react";
 import { LOOKS, type Style } from "../../lib/looks.ts";
 import { lookVars, type LookPrefs } from "../../lib/lookColours.ts";
 import { CALM_HUE, readRoom, roomVars } from "../../lib/room.ts";
-import { setStyle, useLookPrefs, type Theme } from "../../lib/theme.ts";
+import { setStyle, useContrast, useLookPrefs, type Theme } from "../../lib/theme.ts";
 import { Icon } from "../ui.tsx";
+import { LookPreview, useMine } from "./LookPreview.tsx";
 
 type Preview = Record<"page" | "side" | "panel" | "text" | "muted" | "key" | "bar" | "edge", string>;
 
@@ -46,29 +47,64 @@ function preview(look: Style, theme: Theme, prefs: LookPrefs): Preview {
   };
 }
 
-/** Four preview cards drawn with each look's own colours. Native radios, so the arrow keys move between them. */
+/**
+ * On a phone the cards are one row you swipe: keep the chosen one in the middle of it. Only the row is scrolled, never
+ * the page.
+ */
+function useChosenInView(style: Style) {
+  const row = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const box = row.current;
+    if (!box) return;
+    const show = () => {
+      const card = box.querySelector<HTMLElement>("input:checked")?.parentElement;
+      if (card) box.scrollLeft = card.offsetLeft - (box.clientWidth - card.offsetWidth) / 2;
+    };
+    show();
+    // The row has no width while its Settings topic is hidden, and changes it when the phone turns.
+    const watch = typeof ResizeObserver === "function" ? new ResizeObserver(show) : null;
+    watch?.observe(box);
+    return () => watch?.disconnect();
+  }, [style]);
+  return row;
+}
+
+/**
+ * Four cards, each with a small picture of your own dashboard in that look (plain shapes until the games have loaded).
+ * Native radios, so the arrow keys move between them.
+ */
 export function LookPicker({ style, theme }: { style: Style; theme: Theme }) {
-  const prefs: Record<Style, LookPrefs> = { classic: {}, midnight: useLookPrefs("midnight"), lamplight: useLookPrefs("lamplight"), handheld: useLookPrefs("handheld") };
+  const prefs: Record<Style, LookPrefs> = { classic: useLookPrefs("classic"), midnight: useLookPrefs("midnight"), lamplight: useLookPrefs("lamplight"), handheld: useLookPrefs("handheld") };
+  const mine = useMine();
+  useContrast(); // drawn again when the contrast changes
+  const high = document.documentElement.dataset.contrast === "more";
+  const row = useChosenInView(style);
   return (
-    <div className="lp" role="radiogroup" aria-label="Style">
+    <div ref={row} className="lp" role="radiogroup" aria-label="Style">
       {LOOKS.map((l) => (
         <label key={l.id} className="lp-card">
           <input type="radio" name="gt-look" value={l.id} checked={style === l.id} onChange={() => setStyle(l.id)} aria-labelledby={`lp-${l.id}-n`} aria-describedby={`lp-${l.id}-d`} />
-          <span className={`lp-pv lp-${l.id}`} style={Object.fromEntries(Object.entries(preview(l.id, theme, prefs[l.id])).map(([k, v]) => [`--pv-${k}`, v])) as CSSProperties} aria-hidden="true">
-            <span className="lp-side">
-              <i />
-              <i />
-              <i />
+          {mine ? (
+            <span className="lv-shot" aria-hidden="true">
+              <LookPreview look={l.id} theme={theme} high={high} prefs={prefs[l.id]} mine={mine} />
             </span>
-            <span className="lp-main">
-              <i className="lp-h" />
-              <span className="lp-panel">
-                <i className="lp-line" />
-                <i className="lp-bar" />
-                <i className="lp-key" />
+          ) : (
+            <span className={`lp-pv lp-${l.id}`} style={Object.fromEntries(Object.entries(preview(l.id, theme, prefs[l.id])).map(([k, v]) => [`--pv-${k}`, v])) as CSSProperties} aria-hidden="true">
+              <span className="lp-side">
+                <i />
+                <i />
+                <i />
+              </span>
+              <span className="lp-main">
+                <i className="lp-h" />
+                <span className="lp-panel">
+                  <i className="lp-line" />
+                  <i className="lp-bar" />
+                  <i className="lp-key" />
+                </span>
               </span>
             </span>
-          </span>
+          )}
           <span className="lp-t">
             <b id={`lp-${l.id}-n`}>{l.label}</b>
             <span id={`lp-${l.id}-d`}>{l.description}</span>
