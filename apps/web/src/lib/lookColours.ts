@@ -3,7 +3,7 @@
  * Midnight is lib/accent.ts unchanged (same `gt-accent` key and data); Classic has an accent only. Pure functions only:
  * lib/theme.ts stores the picks and applies the variables, public/boot.js paints the stored ones before the app loads.
  */
-import { ALL_VAR_NAMES, DEFAULT_ACCENT, PRESETS, accentFill, allVars, buildStored, clampContrast, hexToOklch, normalizePrefs, oklchToHex, parseHex, rgba, type AccentPrefs, type ThemeName } from "./accent.ts";
+import { ALL_VAR_NAMES, DEFAULT_ACCENT, PRESETS, accentFill, allVars, buildStored, clampContrast, contrast, hexToOklch, normalizePrefs, oklchToHex, parseHex, rgba, type AccentPrefs, type ThemeName } from "./accent.ts";
 import type { Style } from "./looks.ts";
 import { CALM_HUE, ROOM_VAR_NAMES, hueFrom, roomVars } from "./room.ts";
 
@@ -72,6 +72,8 @@ export const PALETTES: Record<Exclude<Style, "classic">, Palette> = {
 export const CLASSIC_PRESETS: readonly Preset[] = ["blue", "teal", "green", "amber", "orange", "rose", "violet"].map((id) => PRESETS.find((p) => p.id === id)!);
 /** Classic's hardest surfaces for coloured text (--inset2). */
 const CLASSIC_BG: Record<ThemeName, string> = { dark: "#363636", light: "#E6E2DD" };
+/** The hardest surface a filled button sits on (--inset; in light it is also the phone bar). */
+const CLASSIC_UNDER: Record<ThemeName, string> = { dark: "#242424", light: "#EFECE7" };
 
 /**
  * Classic's accent: a highlight on the main button, focus, the current page, selected rows, Now playing and the
@@ -85,12 +87,18 @@ export function classicVars(hex: string, theme: ThemeName): Record<string, strin
   const dark = theme === "dark";
   const { fill, on } = accentFill(base);
   const ink = dark ? clampContrast({ l: 0.75, c, h }, [CLASSIC_BG.dark], 4.5, 1) : clampContrast({ l: 0.52, c, h }, [CLASSIC_BG.light], 4.5, -1);
+  // A pale fill is lost on a light page, so it gets an edge in a deeper shade of the same hue.
+  const under = CLASSIC_UNDER[theme];
+  const edge = contrast(fill, under) < 3 ? clampContrast(hexToOklch(fill), [under], 3, dark ? 1 : -1) : "transparent";
   // The tints keep the lightness and strength of the ones they replace, so the accent never washes the page.
   const tint = (l: number, max: number) => oklchToHex({ l, c: Math.min(c, max), h });
   return {
     "--cl-acc": ink,
     "--cl-fill": fill,
     "--cl-on": on,
+    // Mixed into the fill under the pointer: the label's own colour, except that white on a paler fill would fade, so black.
+    "--cl-shade": on === "#FFFFFF" ? "#000000" : on,
+    "--cl-edge": edge,
     "--focus": ink,
     "--cal-hue": ink,
     "--sel": dark ? tint(0.27, 0.045) : tint(0.955, 0.022),

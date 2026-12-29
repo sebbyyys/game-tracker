@@ -1,7 +1,8 @@
 /* Classic with an accent picked (lib/lookColours.ts classicVars). Without one, `data-accent` is unset and none of this applies. */
 
 /* The main button and the other filled, chosen things. Tooltips, ticks, switches and goal marks keep the neutral --btn. */
-html[data-style="classic"][data-accent] :is(.btn.primary, .chip.primary, .chip[aria-pressed="true"], .gsw-b[aria-pressed="true"], .funnel.on, .lp-on, .tb-add svg.i) { --btn: var(--cl-fill); --on-btn: var(--cl-on); }
+html[data-style="classic"][data-accent] :is(.btn.primary, .chip.primary, .chip[aria-pressed="true"], .gsw-b[aria-pressed="true"], .funnel.on, .lp-on, .tb-add svg.i) { --btn: var(--cl-fill); --on-btn: var(--cl-on); box-shadow: 0 0 0 1px var(--cl-edge); }
+html[data-style="classic"][data-accent] .btn.primary:hover { background: color-mix(in srgb, var(--cl-fill) 88%, var(--cl-shade)); }
 
 /* The page you are on, in the side bar and the phone bar. --ih is set on the element itself, hence !important. */
 html[data-style="classic"][data-accent] .nv-ind { --ih: var(--cl-acc) !important; }

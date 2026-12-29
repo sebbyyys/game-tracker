@@ -131,10 +131,12 @@ describe.each(PICKS)("%s with your own colours, high contrast", (style, picks) =
 describe("classic with an accent", () => {
   const picks = hexes(CLASSIC_PRESETS);
   const surfaces = ["--page", "--panel", "--inset", "--inset2", "--hover", "--side"];
+  /** The main button under the pointer, as classic-accent.css mixes it. */
+  const hovered = { "--hovered": "color-mix(in srgb, var(--cl-fill) 88%, var(--cl-shade))" };
   /** The accent as text and marks, the label on the button, the calendar's steps and what sits on the tinted panels. */
   const checks = (min: number): Check[] => [
     ...across([["--cl-acc", min], ["--focus", 3]], surfaces),
-    { ink: "--cl-on", on: "--cl-fill", min },
+    ...across([["--cl-on", min]], ["--cl-fill", "--hovered"]),
     // The calendar: today and its strongest step take the button's label colour, the paler steps normal text.
     { ink: "--on-btn", on: "--cal-hue", min },
     ...across([["--text", min], ["--text2", min], ["--text3", min]], ["--sel", "--np"]),
@@ -146,16 +148,24 @@ describe("classic with an accent", () => {
     for (const accent of picks) {
       const inline = lookVars("classic", { accent }, theme);
       const step = theme === "dark" ? "56%" : "52%";
-      const all = { ...inline, "--step3": `color-mix(in srgb, var(--cal-hue) ${step}, var(--panel))` };
+      const all = { ...inline, ...hovered, "--step3": `color-mix(in srgb, var(--cal-hue) ${step}, var(--panel))` };
       // A colour nobody would pick can't keep white text readable on the middle step; the presets must.
       const mid: Check[] = CLASSIC_PRESETS.some((p) => p.hex === accent) ? [{ ink: "--text", on: "--step3", min: 4.5 }] : [];
       expect([accent, failures(attrsOf("classic", theme), [...checks(4.5), ...mid], all)]).toEqual([accent, []]);
     }
   });
 
+  it.each(["dark", "light"] as const)("sets the filled button apart at 3:1 by its fill or its edge in the %s theme", (theme) => {
+    for (const accent of picks) {
+      const vars = lookVars("classic", { accent }, theme);
+      const by = vars["--cl-edge"] === "transparent" ? "--cl-fill" : "--cl-edge";
+      expect([accent, failures(attrsOf("classic", theme), across([[by, 3]], ["--page", "--panel", "--inset", "--pop", "--nav-bg"]), vars)]).toEqual([accent, []]);
+    }
+  });
+
   it.each(["dark", "light"] as const)("reads at 7:1 with high contrast in the %s theme", (theme) => {
     for (const accent of picks) {
-      const inline = highVars("classic", lookVars("classic", { accent }, theme), theme);
+      const inline = { ...highVars("classic", lookVars("classic", { accent }, theme), theme), ...hovered };
       const attrs = attrsOf("classic", theme, "more");
       expect([accent, failures(attrs, [...highChecks("classic"), ...checks(7)], inline), washes(attrs, inline)]).toEqual([accent, [], []]);
     }
