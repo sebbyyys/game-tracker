@@ -84,7 +84,11 @@ export function autoSentence(cfg: AutoLook, showing: Showing, now: Date): string
   if (!picked && cfg.day.at === cfg.evening.at) return `Both times are the same, so it stays on the first: ${words(cfg.day)}.`;
   const at = picked ? new Date(cfg.until!) : nextChange(cfg, now);
   const next = cfg[slotAt(cfg, at)];
-  const due = cfg[slotAt(cfg, now)];
-  const lead = !picked ? `Now: ${words(showing)}.` : `You picked ${showing.style !== due.style ? lookOf(showing.style).label : `the ${showing.theme} theme`}.`;
-  return `${lead} Changes to ${words(next)} at ${next.at}.`;
+  const changes = `Changes to ${words(next)} at ${next.at}.`;
+  if (!picked) return `Now: ${words(showing)}. ${changes}`;
+  const sameStyle = showing.style === next.style;
+  if (sameStyle && showing.theme === next.theme) return `You picked ${words(showing)}. It is due at ${next.at} anyway.`;
+  // Before the same style again, name the whole pick, or the two read as the same.
+  const what = sameStyle ? words(showing) : showing.style !== cfg[slotAt(cfg, now)].style ? lookOf(showing.style).label : `the ${showing.theme} theme`;
+  return `You picked ${what}. ${changes}`;
 }

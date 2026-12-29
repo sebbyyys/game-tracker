@@ -62,6 +62,18 @@ describe("the sentence", () => {
     const theme = pickByHand(cfg(), { style: "classic", theme: "dark" }, at(12));
     expect(autoSentence(theme, { style: "classic", theme: "dark" }, at(12))).toBe("You picked the dark theme. Changes to Lamplight, dark at 18:00.");
   });
+  it("names the whole pick when the next one is the same style", () => {
+    const after = pickByHand(cfg(), { style: "classic", theme: "dark" }, at(20));
+    expect(autoSentence(after, { style: "classic", theme: "dark" }, at(21))).toBe("You picked Classic, dark. Changes to Classic, light at 08:00.");
+  });
+  it("says so when the pick is just what comes next", () => {
+    const after = pickByHand(cfg(), { style: "classic", theme: "light" }, at(20));
+    expect(autoSentence(after, { style: "classic", theme: "light" }, at(21))).toBe("You picked Classic, light. It is due at 08:00 anyway.");
+    // The usual first setup, one style by day and by evening: the other theme is always the next one.
+    const one = firstAuto("midnight");
+    const early = pickByHand(one, { style: "midnight", theme: "dark" }, at(12));
+    expect(autoSentence(early, { style: "midnight", theme: "dark" }, at(12))).toBe("You picked Midnight, dark. It is due at 18:00 anyway.");
+  });
   it("says when both times are the same", () => {
     expect(autoSentence(cfg("09:00", "09:00"), day, at(12))).toBe("Both times are the same, so it stays on the first: Classic, light.");
   });
