@@ -2,6 +2,14 @@
 
 What has changed in Game Tracker, newest first. The app shows this list on its What's new page.
 
+## 2026-12-29
+
+### Looks that fit you (round 67)
+- In **Settings**, **Appearance**, each style is now shown with a small picture of your own dashboard: the game you last played and your week, in your theme and colours.
+- **Change with the time of day** switches style and theme at two times you set, for example light by day and dark in the evening. It is off until you turn it on and is kept on that device. A pick by hand holds until the next change, and it waits while a window or a text field is open.
+- **Classic** can have an accent colour, for the main button, the current page, Now playing and the calendar. **Original** is Classic as it was.
+- In a game's window, the **Tab** key no longer slips out of it while the game is loading.
+
 ## 2026-12-28
 
 ### Simpler Midnight, Lamplight and Handheld (round 66)
