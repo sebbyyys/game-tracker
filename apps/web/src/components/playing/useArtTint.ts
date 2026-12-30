@@ -1,4 +1,5 @@
 import { useEffect, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { useArtRetry } from "../../lib/artRetry.ts";
 import { artTint, tintVars } from "../../lib/artTint.ts";
 import { useStyle, useTheme } from "../../lib/theme.ts";
 import type { ArtGame } from "../GameArt.tsx";
@@ -36,17 +37,20 @@ function useArtColour(game: ArtGame | null): string | null {
   const art = game ? headerOnly(game) : null;
   const src = art ? coverSrc(art) : null;
   const [read, setRead] = useState<{ src: string; base: string | null } | null>(null);
+  const retry = useArtRetry(src ? [src] : []);
+  const failed = src != null && retry.failed(src);
   useEffect(() => {
-    if (!art || !src || seen.has(src)) return;
+    if (!art || !src || seen.has(src) || failed) return;
     let live = true;
     void sampleMood(art).then((m) => {
-      seen.set(src, m?.base ?? null);
+      // A picture that didn't load is read again once it is back.
+      if (m) seen.set(src, m.base);
       if (live) setRead({ src, base: m?.base ?? null });
     });
     return () => {
       live = false;
     };
-  }, [src]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [src, failed]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!src) return null;
   return seen.get(src) ?? (read?.src === src ? read.base : null);
 }

@@ -1,4 +1,5 @@
 import { useEffect, useState, type CSSProperties } from "react";
+import { useArtRetry } from "../../../lib/artRetry.ts";
 import type { ArtGame } from "../../GameArt.tsx";
 import { coverSrc, headerOnly, sampleMood } from "../../wrapped/mood.ts";
 import { tintFrom, titleTint } from "./lib.ts";
@@ -10,6 +11,8 @@ const NEUTRAL = "#6a7b7d";
 export function useTint(game: ArtGame | null | undefined): string {
   const src = game ? coverSrc(game) : null;
   const [read, setRead] = useState<{ src: string; tint: string } | null>(null);
+  const retry = useArtRetry(src ? [src] : []);
+  const failed = src != null && retry.failed(src);
   useEffect(() => {
     if (!game || !src) return;
     let live = true;
@@ -17,7 +20,7 @@ export function useTint(game: ArtGame | null | undefined): string {
     return () => {
       live = false;
     };
-  }, [src]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [src, failed]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!game) return NEUTRAL;
   if (!src) return titleTint(game.title);
   return read?.src === src ? read.tint : NEUTRAL;

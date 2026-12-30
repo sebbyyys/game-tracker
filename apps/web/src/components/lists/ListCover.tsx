@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Check, X } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import type { GameList, GameListDetail } from "@gt/core";
+import { useArtRetry } from "../../lib/artRetry.ts";
 import { listApi, listCoverUrl } from "../../lib/lists.ts";
 import { invalidateData } from "../../lib/optimistic.ts";
 import { toast } from "../../lib/undo.ts";
@@ -14,12 +15,13 @@ import { GameArt, Icon } from "../ui.tsx";
  * A picture this server doesn't have (restored from a .json backup, say) gives way to the next of these.
  */
 export function ListCover({ list }: { list: GameList }) {
-  const [broken, setBroken] = useState<string | null>(null);
-  const picture = list.coverPicture !== broken ? list.coverPicture : null;
+  const own = list.coverPicture ? listCoverUrl(list.id, list.coverPicture) : null;
+  const retry = useArtRetry(own ? [own] : []);
+  const picture = own && !retry.failed(own) ? own : null;
   return (
     <span className="lst-mosaic" aria-hidden="true">
       {picture ? (
-        <img className="lst-whole" src={listCoverUrl(list.id, picture)} alt="" onError={() => setBroken(picture)} />
+        <img className="lst-whole" src={picture} alt="" onLoad={() => retry.loaded(picture)} onError={() => retry.fail(picture)} />
       ) : list.coverGame ? (
         <span className="lst-whole">
           <GameArt game={list.coverGame} variant="card" />

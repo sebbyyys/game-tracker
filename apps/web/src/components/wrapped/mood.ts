@@ -68,7 +68,10 @@ export function sampleMood(g: ArtGame): Promise<Mood | null> {
         resolve(null);
       }
     };
-    img.onerror = () => resolve(null);
+    img.onerror = () => {
+      cache.delete(src); // it may well load next time
+      resolve(null);
+    };
     img.src = src;
   });
   cache.set(src, p);
