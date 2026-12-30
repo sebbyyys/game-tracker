@@ -25,7 +25,7 @@
  * Sessions read from Steam's log on a gaming PC (play-times.ts), when there are any, say when a gain was played.
  */
 import { and, desc, eq, gt, isNull, ne, sql } from "drizzle-orm";
-import { addDays, daysBetween, formatDuration, isFirstRun, lifetimeMin, mergeDays, runTime, splitPlayByDay, todayIn, type DayMinutes, type Settings, type Suggestion } from "@gt/core";
+import { addDays, daysBetween, formatDuration, lifetimeMin, mergeDays, runTime, splitPlayByDay, todayIn, type DayMinutes, type Settings, type Suggestion } from "@gt/core";
 import { record, restoreOp, type UndoOp } from "../activity.ts";
 import { inBrackets, wishlistedSince } from "../services/edit-words.ts";
 import { firstPlayed } from "../import/steam-licences.ts";
@@ -235,8 +235,8 @@ const REPAIR_DAYS = 14;
  * A playing game whose Steam time is still waiting was started without it. It belongs on the active run when that run was
  * made after the time was first seen and started within two weeks of the last day of it. A day you or another tracker
  * logged on the run is left out, so nothing is counted twice; a Steam row there is time seen after the waiting time, so
- * the two add up. A replay whose clock was set to the total including this time has it taken out of the clock; otherwise
- * it is added to the run. The suggestion is resolved; null when no time was added.
+ * the two add up. A run whose clock was set to the total including this time (a replay, or the first run of a game
+ * played before) has it taken out of the clock; otherwise it is added to the run. The suggestion is resolved; null when no time was added.
  */
 async function repairStart(tx: Tx, game: typeof games.$inferSelect, today: string, source: string): Promise<{ minutes: number; activityId: number } | null> {
   const waiting = await openWaiting(tx, game.id, today);
@@ -262,7 +262,7 @@ async function repairStart(tx: Tx, game: typeof games.$inferSelect, today: strin
     runs.filter((x) => x.id !== pt.id),
     done,
   );
-  const inClock = !isFirstRun(pt, runs, done) && pt.clockStartMin === withIt;
+  const inClock = pt.clockStartMin === withIt;
   const latest = days[days.length - 1]!.date;
   const changes = {
     ...(inClock ? { clockStartMin: Math.max(0, pt.clockStartMin - minutes) } : { playedMin: pt.playedMin + minutes }),

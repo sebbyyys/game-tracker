@@ -12,6 +12,7 @@
  * completion is dated by Playnite's last activity (or today) with the play time as the time played.
  * Steam's own play time columns are not touched; they belong to the Steam sync.
  */
+import { PLAYED_BEFORE_MIN } from "@gt/core";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { normalizeTitle, rankTitle } from "../enrich/match.ts";
 import { record, restoreOp, type ActivitySource, type UndoOp } from "../activity.ts";
@@ -24,7 +25,6 @@ import { isFinished, isPlayingNow, parsePlaynite, PlayniteParseError, type Playn
 
 export const MAX_PLAYNITE_BYTES = 5 * 1024 * 1024;
 export const MAX_PLAYNITE_ROWS = 20_000;
-const PLAYED_BEFORE_MIN = 30;
 
 export type PlayniteAction = "backlog" | "playing" | "completed";
 export type MatchHow = "steam" | "exact" | "edition";

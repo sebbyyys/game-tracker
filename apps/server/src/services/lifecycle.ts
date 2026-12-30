@@ -7,6 +7,8 @@ import {
   continuableRun,
   continuedFrom,
   defaultStartMode,
+  earlierMin,
+  firstRunClockMin,
   formatDuration,
   isFirstRun,
   lifetimeMin,
@@ -15,6 +17,7 @@ import {
   RUN_RESULTS,
   runDays,
   runTime,
+  storyMinAt,
   TARGETS,
   type Completion,
   type DayMinutes,
@@ -190,8 +193,9 @@ interface Time {
 
 /**
  * Start a game with play time already seen: the waiting time, and what a sync or the timer has just seen. The one place
- * that decides the clock then: a "new" run with no clock given starts at the lifetime before all of it (0 for the game's
- * first run), so the run holds exactly those minutes on top. A clock given is kept as it is.
+ * that decides the clock then: with no clock given, a "new" run starts at the lifetime before all of it, and the game's
+ * first run by `firstRunClockMin` of that lifetime, so the run holds exactly those minutes on top. A clock given is kept
+ * as it is.
  */
 async function startWithTime(
   tx: Tx,
@@ -202,7 +206,13 @@ async function startWithTime(
 ) {
   const ctx = await startContext(tx, gameId, input.today);
   const beforeMin = Math.min(...times.map((t) => t.beforeMin));
-  const clockStartMin = input.clockStartMin ?? (input.mode === "new" ? (ctx.hasRuns ? clockBefore(beforeMin, ctx.pts, ctx.comps) : 0) : undefined);
+  const clockStartMin =
+    input.clockStartMin ??
+    (!ctx.hasRuns
+      ? firstRunClockMin(ctx.game.playedBefore || ctx.game.status === "completed", beforeMin)
+      : input.mode === "new"
+        ? clockBefore(beforeMin, ctx.pts, ctx.comps)
+        : undefined);
   const startedOn = input.startedOn ?? waiting?.days[0]?.date;
   const started = await startPlayingIn(tx, gameId, { ...input, clockStartMin, startedOn }, undo);
   let pt = started.result.playthrough!;
@@ -261,7 +271,12 @@ export async function startPlayingIn(
       return { result: { game: toGame(game), playthrough: toPlaythrough(reopened) }, summary: `Continued ${last.label} of ${game.title}` };
     }
     const clock =
-      clockStartMin ?? (input.mode === "new" ? lifetimeMin(toGame(game), runRows.map(toPlaythrough), compRows.map(toCompletion)) : 0);
+      clockStartMin ??
+      (!runRows.length && !compRows.length
+        ? firstRunClockMin(game.playedBefore, game.steamPlaytimeMin)
+        : input.mode === "new"
+          ? lifetimeMin(toGame(game), runRows.map(toPlaythrough), compRows.map(toCompletion))
+          : 0);
     const [pt] = await tx
       .insert(playthroughs)
       .values({ gameId, active: true, target, startedOn, clockStartMin: clock, playedMin: clock, name: name ?? null })
@@ -360,6 +375,60 @@ export async function followRunHours(
   if (hours === null || hours === o.done.playedMin || hours < (o.done.storyMin ?? 0)) return;
   undo.push(restoreOp("completions", o.done, { playedMin: hours, updatedAt: null }));
   await tx.update(completions).set({ playedMin: hours }).where(eq(completions.id, o.done.id));
+}
+
+/**
+ * Story hours of a run whose time went from `was` to `now`: kept when they were typed and still fit, else (too many, or
+ * the app's own figure for their day) worked out again for that day.
+ */
+function storyAfter(
+  o: { storyOn: string | null; storyMin: number | null },
+  was: number,
+  now: number,
+  sessions: readonly { playedOn: string; minutes: number }[],
+  lastPlayedOn: string | null,
+): number | null {
+  if (o.storyMin === null) return null;
+  const at = (run: number) => (o.storyOn === null ? run : storyMinAt(o.storyOn, run, sessions, lastPlayedOn));
+  const filled = o.storyOn !== null && o.storyMin === at(was);
+  return o.storyMin <= now && !filled ? o.storyMin : at(now) || null;
+}
+
+/**
+ * Take off a run the Steam time that was played before it (`earlierMin`): the clock it started at goes up by that much,
+ * so the game's total stays and the run shows what was played on it. Its completion's filled-in hours follow.
+ */
+export async function leaveOutEarlier(db: Db, id: number, source: ActivitySource): Promise<Mutation<Playthrough>> {
+  return db.transaction(async (tx) => {
+    const undo: UndoOp[] = [];
+    const { pt, game } = await requirePlaythrough(tx, id);
+    const pts = (await tx.select().from(playthroughs).where(eq(playthroughs.gameId, game.id))).map(toPlaythrough);
+    const comps = (await tx.select().from(completions).where(eq(completions.gameId, game.id))).map(toCompletion);
+    const run = toPlaythrough(pt);
+    const amount = earlierMin(run, game, pts, comps);
+    if (amount === null) throw new ConflictError("There is no time from before this run to leave out.");
+    const sessions = await tx.select().from(playSessions).where(eq(playSessions.playthroughId, id));
+    const was = runTime(run, game.steamPlaytimeMin, isFirstRun(run, pts, comps)).runMin;
+    const story = (o: { storyOn: string | null; storyMin: number | null }) => storyAfter(o, was, was - amount, sessions, pt.lastPlayedOn);
+    const changes = { playedMin: pt.playedMin + amount, clockStartMin: pt.clockStartMin + amount, storyMin: story(pt) };
+
+    let done = pt.active ? undefined : await completionOfRun(tx, id);
+    const carried = pt.active ? continuedFrom(run, comps) : undefined;
+    if (carried) [done] = await tx.select().from(completions).where(eq(completions.id, carried.id)).for("update");
+    if (done) {
+      // Story first: the completion's hours never drop below it.
+      const storyMin = story(done);
+      if (storyMin !== done.storyMin) {
+        undo.push(restoreOp("completions", done, { storyMin, updatedAt: null }));
+        await tx.update(completions).set({ storyMin }).where(eq(completions.id, done.id));
+      }
+      await followRunHours(tx, { game, pt, done: { ...done, storyMin }, playedMin: changes.playedMin, clockStartMin: changes.clockStartMin }, undo);
+    }
+    undo.push(restoreOp("playthroughs", pt, { ...changes, updatedAt: null }));
+    const [updated] = await tx.update(playthroughs).set(changes).where(eq(playthroughs.id, id)).returning();
+    const activityId = await record(tx, { action: "playthrough.leaveOutEarlier", summary: `Left the ${formatDuration(amount)} from before the run out of ${game.title}`, undo, source });
+    return { result: toPlaythrough(updated!), activityId };
+  });
 }
 
 export async function addSession(

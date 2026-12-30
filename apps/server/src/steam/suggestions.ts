@@ -6,10 +6,10 @@
  * a dismissed mark_complete is never suggested again for the same achievement (every-achievement: 30 days).
  */
 import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
-import { formatDuration, mergeDays, todayIn, type DayMinutes, type Game, type Suggestion } from "@gt/core";
+import { formatDuration, isFirstRun, mergeDays, runTime, todayIn, type DayMinutes, type Game, type Suggestion } from "@gt/core";
 import type { Db, Tx } from "../db/client.ts";
-import { toGame, type GameRow } from "../db/mappers.ts";
-import { games, playthroughs, suggestions } from "../db/schema.ts";
+import { toCompletion, toGame, toPlaythrough, type GameRow } from "../db/mappers.ts";
+import { completions, games, playthroughs, suggestions } from "../db/schema.ts";
 import type { FullAchievement } from "../import/steam.ts";
 import { startFromSteam } from "../services/lifecycle.ts";
 import { ConflictError, NotFoundError } from "../services/errors.ts";
@@ -52,7 +52,16 @@ export async function listSuggestions(db: Db): Promise<Suggestion[]> {
       ),
     )
     .orderBy(desc(suggestions.createdAt), desc(suggestions.id));
-  return rows.map(toSuggestion);
+  return Promise.all(rows.map((r) => (r.s.kind === "mark_complete" ? withRunHours(db, toSuggestion(r), r.g) : toSuggestion(r))));
+}
+
+/** A "mark complete" suggestion pre-fills the finish window: with the run's time as it is now, not as it was made. */
+async function withRunHours(db: Db, s: Suggestion, game: GameRow): Promise<Suggestion> {
+  const pts = (await db.select().from(playthroughs).where(eq(playthroughs.gameId, game.id))).map(toPlaythrough);
+  const active = pts.find((p) => p.active);
+  if (!active) return s;
+  const comps = (await db.select().from(completions).where(eq(completions.gameId, game.id))).map(toCompletion);
+  return { ...s, payload: { ...s.payload, playedMin: runTime(active, game.steamPlaytimeMin, isFirstRun(active, pts, comps)).runMin } };
 }
 
 export async function dismissSuggestion(db: Db, id: number): Promise<{ id: number }> {

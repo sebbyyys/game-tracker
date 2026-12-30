@@ -2,13 +2,14 @@ import { ArrowLeftRight, ChartLine, Merge, MoreHorizontal, Pencil, Plus, Scissor
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { achievementsByRun, buildRuns, daysBetween, formatDuration, isFirstRun, mergeTarget, playingRow, pluralize, runFrom, runStats, storyMinAt, targetMinutes, withText, type Game, type Playthrough, type Run, type RunAchievements, type RunNote, type RunStatus } from "@gt/core";
+import { achievementsByRun, buildRuns, daysBetween, earlierMin, formatDuration, isFirstRun, mergeTarget, playingRow, pluralize, runFrom, runStats, storyMinAt, targetMinutes, withText, type Game, type Playthrough, type Run, type RunAchievements, type RunNote, type RunStatus } from "@gt/core";
 import { actions, useRunAction } from "../../lib/actions.ts";
 import { api, type Mutation } from "../../lib/api.ts";
 import { futureDay } from "../../lib/dates.ts";
 import { useDurationField } from "../../lib/duration-field.ts";
 import { keys, useSettings } from "../../lib/queries.ts";
 import type { Achievement, PlaySession } from "../../lib/types.ts";
+import { EarlierTime, leftOutText } from "../actions/EarlierTime.tsx";
 import { DayField } from "../DayField.tsx";
 import { DurationField } from "../DurationField.tsx";
 import { GameArt } from "../GameArt.tsx";
@@ -105,6 +106,7 @@ export function RunsTab({ d, addNote = false, onNoteOpened }: { d: DrawerData; a
             earned={earned.byRun.get(r.key)!}
             events={events?.filter((e) => e.playthroughId === r.playthroughId)}
             firstRun={pt !== null && isFirstRun(pt, d.detail.playthroughs, d.detail.completions)}
+            earlier={pt ? earlierMin(pt, d.game, d.detail.playthroughs, d.detail.completions) : null}
             pace={shownPace === r.key}
             onPace={pt && tracked.length > 1 ? () => setPaceKey(shownPace === r.key ? null : r.key) : undefined}
             openNote={addNote && r.key === current}
@@ -143,7 +145,7 @@ export function RunRing({ frac, label }: { frac: number; label: string }) {
   );
 }
 
-function RunCard({ run, game, pt, today, achievements, earned, events, firstRun, pace, onPace, openNote, onNoteOpened, canMerge, onChange }: { run: Run; game: Game; pt: (Playthrough & { sessions: PlaySession[]; journal: RunNote[] }) | null; today: string; achievements: Achievement[]; earned: RunAchievements<Achievement>; events?: RunEvent[]; firstRun: boolean; pace: boolean; onPace?: () => void; openNote: boolean; onNoteOpened?: () => void; canMerge: boolean; onChange: (kind: "split" | "merge", opener: HTMLElement | null) => void }) {
+function RunCard({ run, game, pt, today, achievements, earned, events, firstRun, earlier, pace, onPace, openNote, onNoteOpened, canMerge, onChange }: { run: Run; game: Game; pt: (Playthrough & { sessions: PlaySession[]; journal: RunNote[] }) | null; today: string; achievements: Achievement[]; earned: RunAchievements<Achievement>; events?: RunEvent[]; firstRun: boolean; earlier: number | null; pace: boolean; onPace?: () => void; openNote: boolean; onNoteOpened?: () => void; canMerge: boolean; onChange: (kind: "split" | "merge", opener: HTMLElement | null) => void }) {
   const title = game.title;
   const open = run.status === "playing";
   const stats = useMemo(() => (pt ? runStats(pt.sessions, { today, open }) : null), [pt, today, open]);
@@ -283,12 +285,15 @@ function RunCard({ run, game, pt, today, achievements, earned, events, firstRun,
       <p className="rn-meta">
         {run.startedOn ? `Started ${niceDate(run.startedOn)}` : "Start date unknown"}
         {run.endedOn ? `, ${run.status === "playing" ? "last played" : "ended"} ${niceDate(run.endedOn)}` : ""}
-        {run.clockStartMin > 0 ? <span className="sub">. Replay: {formatDuration(run.clockStartMin)} was already on the clock.</span> : null}
+        {run.clockStartMin > 0 ? <span className="sub">. {run.number > 1 ? "Replay: " : ""}{formatDuration(run.clockStartMin)} was already on the clock.</span> : null}
       </p>
       {run.runMin && days ? (
         <p className="rn-meta num">
           {formatDuration(run.runMin)} over {days} {days === 1 ? "day" : "days"}
         </p>
+      ) : null}
+      {earlier !== null && !editing ? (
+        <EarlierTime minutes={earlier} disabled={busy} onLeaveOut={() => void act(() => actions.leaveOutEarlier(run.playthroughId!), leftOutText(earlier, title))} />
       ) : null}
         </div>
         {frac !== null ? <RunRing frac={frac} label={`${Math.round(frac * 100)}% of the ${formatDuration(target!)} target`} /> : null}

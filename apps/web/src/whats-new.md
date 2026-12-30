@@ -2,6 +2,13 @@
 
 What has changed in Game Tracker, newest first. The app shows this list on its What's new page.
 
+## 2026-12-30
+
+### Hours from before a run (round 68)
+- Starting a game you have **Played before** now gives the run only what you play from then on. The hours Steam had already counted stay in the game's total. The start window asks, so you can still make them part of the run.
+- To put right a run that shows your whole Steam total, open the game's **Runs** tab and press **Leave it out**. The same button is in **Story finished** and **Mark complete**, and there is Undo.
+- No run changes by itself. A game you were halfway through when you set the tracker up keeps its hours.
+
 ## 2026-12-29
 
 ### Looks that fit you (round 67)

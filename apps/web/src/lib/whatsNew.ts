@@ -5,7 +5,7 @@
 import { useSyncExternalStore } from "react";
 
 /** The round of the newest entry in whats-new.md. A round that adds an entry bumps this; whatsNew.test.ts checks they agree. */
-export const LATEST_ROUND = 67;
+export const LATEST_ROUND = 68;
 
 /** The round, or rounds, an update came from. One round has `from` equal to `to`. */
 export interface Rounds {

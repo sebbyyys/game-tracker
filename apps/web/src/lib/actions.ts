@@ -126,6 +126,9 @@ export const actions = {
   splitRun: (playthroughId: number, choice: SplitChoice) =>
     api<Mutation<{ earlier: Playthrough; later: Playthrough }>>(`/api/playthroughs/${playthroughId}/split`, { method: "POST", json: choice }),
   mergeRun: (playthroughId: number) => api<Mutation<Playthrough>>(`/api/playthroughs/${playthroughId}/merge-previous`, { method: "POST" }),
+  /** Steam time from before a run goes off it and stays in the game's total. A finished run's hours follow. */
+  leaveOutEarlier: (playthroughId: number) =>
+    tag(api<Mutation<Playthrough>>(`/api/playthroughs/${playthroughId}/leave-out-earlier`, { method: "POST" }), { skip: SKIP.lifecycle }),
   updateCompletion: (id: number, patch: Record<string, unknown>) =>
     tag(api<Mutation<Completion>>(`/api/completions/${id}`, { method: "PATCH", json: patch }), {
       // A story or finish day is also written to a run carried on from it, which Now playing shows.

@@ -10,7 +10,7 @@
  */
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
-import { formatDuration, mergeDays, titleKey, type DayMinutes, type Game } from "@gt/core";
+import { formatDuration, mergeDays, PLAYED_BEFORE_MIN, titleKey, type DayMinutes, type Game } from "@gt/core";
 import { record, toJsonRow, type ActivitySource, type UndoOp } from "../activity.ts";
 import type { Db, Tx } from "../db/client.ts";
 import { games, meta, steamWishlistItems as wishlist } from "../db/schema.ts";
@@ -199,7 +199,7 @@ export async function addUntracked(db: Db, appId: number, ctx: { today: string; 
     if (tracked.app(appId) || tracked.title(offer.name)) throw new ConflictError("That game is already in your tracker.");
     const beforeMin = Math.max(0, offer.total - offer.minutes);
     const first = offer.days[0]!.date;
-    const { row, undo } = await insertGame(tx, { title: offer.name, owned: true, playedBefore: beforeMin >= 30, addedOn: first, status: "backlog", origin: "backlog" });
+    const { row, undo } = await insertGame(tx, { title: offer.name, owned: true, playedBefore: beforeMin >= PLAYED_BEFORE_MIN, addedOn: first, status: "backlog", origin: "backlog" });
     await tx
       .update(games)
       .set({

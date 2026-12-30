@@ -224,7 +224,8 @@ describe("Add it", () => {
     expect(res.status).toBe(200);
     const { result, activityId } = await body(res);
     expect(result).toMatchObject({ title: "Quiet Orchard", status: "playing", owned: true, playedBefore: true, steamAppId: APP, steamPlaytimeMin: 620, addedOn: "2026-12-10" });
-    expect(await t.db.select().from(playthroughs)).toMatchObject([{ active: true, startedOn: "2026-12-10", clockStartMin: 0, playedMin: 120, lastPlayedOn: "2026-12-11" }]);
+    // It was played before, so the 500 minutes from then are on the clock and the run is the 2 hours added since.
+    expect(await t.db.select().from(playthroughs)).toMatchObject([{ active: true, startedOn: "2026-12-10", clockStartMin: 500, playedMin: 620, lastPlayedOn: "2026-12-11" }]);
     expect(await t.sessions()).toEqual([["2026-12-10", 60], ["2026-12-11", 60]]);
     expect((await t.db.select().from(activity).where(eq(activity.id, activityId)))[0]!.summary).toBe("Added Quiet Orchard and started playing it, with 2h 00m from Steam");
     expect(await t.offers()).toEqual([]);
@@ -244,7 +245,7 @@ describe("Add it", () => {
     await t.press("add");
     await t.seen("2026-12-11T22:00:00Z", orchard(650, "2026-12-11T21:50:00Z"));
     expect(await t.sessions()).toEqual([["2026-12-10", 60], ["2026-12-11", 90]]);
-    expect((await t.db.select().from(playthroughs))[0]!.playedMin).toBe(150);
+    expect((await t.db.select().from(playthroughs))[0]).toMatchObject({ clockStartMin: 500, playedMin: 650 });
     expect(await t.offers()).toEqual([]);
   });
 
