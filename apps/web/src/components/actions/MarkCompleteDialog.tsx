@@ -1,9 +1,10 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { RefreshCw, TriangleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { continuedFrom, formatDuration, pluralize, type Recommend } from "@gt/core";
+import { continuedFrom, earlierMin, formatDuration, pluralize, type Recommend } from "@gt/core";
 import { actions, useRunAction } from "../../lib/actions.ts";
 import { useDurationField } from "../../lib/duration-field.ts";
-import { useGame } from "../../lib/queries.ts";
+import { keys, useGame } from "../../lib/queries.ts";
 import { describeFinishSync, finishHours, finishMinutes } from "../../lib/steam-sync.ts";
 import { storyProblem } from "../../lib/story.ts";
 import type { Playthrough } from "../../lib/types.ts";
@@ -15,6 +16,7 @@ import { useEditGame } from "../editor/store.ts";
 import { NamesField } from "../people/NamesField.tsx";
 import { openShare } from "../share/store.ts";
 import { Icon } from "../ui.tsx";
+import { EarlierTime, leftOutText } from "./EarlierTime.tsx";
 import { useFinishSync } from "./finishSync.ts";
 import "../../styles/steam-sync.css";
 import { GameSub, type DialogGame } from "./shared.tsx";
@@ -79,7 +81,9 @@ export function MarkCompleteDialog({
 
   // What a fresh sync means here: hours and the start date go in only where you haven't typed.
   const result = steam.result && steam.result.playtime.state !== "failed" ? steam.result : null;
-  const fresh = result ? finishMinutes(result, playedMin !== undefined) : null;
+  // The run's time after "Leave it out" takes the place of the sync's own figure, which is from before that.
+  const [leftOut, setLeftOut] = useState<{ result: typeof result; min: number } | null>(null);
+  const fresh = result ? (leftOut?.result === result ? leftOut.min : finishMinutes(result, playedMin !== undefined)) : null;
   const changedStart = result?.startedOn && (playthrough ? result.startedOn !== playthrough.startedOn : result.playtime.state === "started") ? result.startedOn : null;
   // Never after the finish date you picked: that would only leave "Mark complete" greyed out.
   const newStart = changedStart && !(date && changedStart > date) ? changedStart : null;
@@ -94,6 +98,11 @@ export function MarkCompleteDialog({
 
   // The game's runs, for a window opened without one and for a run carried on from a finished game.
   const detail = useGame(game?.id ?? null);
+  // The sync can add time, which the line about earlier time goes by.
+  const qc = useQueryClient();
+  useEffect(() => {
+    if (steam.result && game) void qc.invalidateQueries({ queryKey: keys.game(game.id) });
+  }, [steam.result, qc, game?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const [filled, setFilled] = useState(false);
   useEffect(() => {
     if (filled || !detail.data) return;
@@ -119,6 +128,20 @@ export function MarkCompleteDialog({
   const hundred = hundredTyped ?? (allDone || (carried !== null && (carried.hundred || ach.all === 0)));
   const target = (playthrough ?? detail.data?.playthroughs.find((p) => p.active))?.target;
   const stillLocked = target === "100%" && ach.all > 0 && !allDone;
+
+  // Steam time from before the run, when the hours here hold it (the window filled them in with the run's time).
+  const runPt = detail.data?.playthroughs.find((p) => (playthrough ? p.id === playthrough.id : p.active));
+  const earlier = detail.data && runPt ? earlierMin(runPt, detail.data.game, detail.data.playthroughs, detail.data.completions) : null;
+  const holdsEarlier = !!runPt && (playedMin !== undefined || (minutes ?? 0) > runPt.playedMin - runPt.clockStartMin);
+  const leaveOut = async (amount: number) => {
+    if (!game || !runPt) return;
+    const r = await run(() => actions.leaveOutEarlier(runPt.id), leftOutText(amount, game.title));
+    if (!r) return;
+    const min = r.playedMin - r.clockStartMin;
+    setLeftOut({ result, min });
+    if (!hoursTyped) played.reset(min);
+    if (!storyTyped) story.reset(r.storyMin);
+  };
 
   const storyBad = storyProblem({ storyOn: null, storyMin: story.minutes ?? null, startedOn: null, completedOn: date, playedMin: minutes ?? null });
   // Not before the game is read: finishing a carried-on run sooner would clear its earlier score and review.
@@ -268,6 +291,7 @@ export function MarkCompleteDialog({
             },
           }}
         />
+        {earlier !== null && holdsEarlier ? <EarlierTime className="span2" minutes={earlier} disabled={busy || done || steam.busy} onLeaveOut={() => void leaveOut(earlier)} /> : null}
         <div className="field span2">
           <ScorePicker labelId="score-l" value={score} onChange={setScore} />
         </div>

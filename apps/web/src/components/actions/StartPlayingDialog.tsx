@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { buildRuns, continuableRun, defaultStartMode, formatDuration, lifetimeMin, type StartMode, type Target } from "@gt/core";
+import { buildRuns, continuableRun, defaultStartMode, formatDuration, lifetimeMin, PLAYED_BEFORE_MIN, type StartMode, type Target } from "@gt/core";
 import { actions, useRunAction } from "../../lib/actions.ts";
 import { futureDay } from "../../lib/dates.ts";
 import { useDurationField } from "../../lib/duration-field.ts";
@@ -41,6 +41,11 @@ export function StartPlayingDialog({ game, onClose, onDone }: { game: DialogGame
   const [take, setTake] = useState(true);
   const adding = take ? waiting : null;
   const before = adding ? adding.clockMin : lifetime;
+  // A first run of a game Steam already has time for: was that before this run, or part of it?
+  const choosing = !!detail && runs.length === 0 && before >= PLAYED_BEFORE_MIN;
+  const [counts, setCounts] = useState<"before" | "run" | null>(null);
+  const earlier = counts ?? (detail?.game.playedBefore ? "before" : "run");
+  const badClock = !choosing && clock.minutes === undefined;
   useEffect(() => {
     if (replay && !clockEdited) clock.reset(before > 0 ? before : null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -59,7 +64,7 @@ export function StartPlayingDialog({ game, onClose, onDone }: { game: DialogGame
       title="Start playing"
       sub={<GameSub game={game} />}
       onSubmit={async () => {
-        if (clock.minutes === undefined || late) return;
+        if (badClock || late) return;
         // Before the game is read, the server picks the day.
         const startedOn = (detail ? started : startedPicked) || undefined;
         const taken = waiting && !take ? { waitingTime: false } : {};
@@ -69,7 +74,7 @@ export function StartPlayingDialog({ game, onClose, onDone }: { game: DialogGame
             actions.start(game.id, {
               ...taken,
               ...(runs.length === 0
-                ? { target, platform: platform || null, clockStart: clock.minutes ?? undefined, startedOn }
+                ? { target, platform: platform || null, clockStart: choosing ? (earlier === "before" ? before : 0) : (clock.minutes ?? undefined), startedOn }
                 : mode === "continue"
                   ? { target, platform: platform || null, mode }
                   : { target, platform: platform || null, mode, clockStart: clock.minutes ?? undefined, startedOn, name: name.trim() || null }),
@@ -96,7 +101,7 @@ export function StartPlayingDialog({ game, onClose, onDone }: { game: DialogGame
           <button type="button" className="btn" onClick={onClose}>
             Cancel
           </button>
-          <button className="btn primary" disabled={busy || clock.minutes === undefined || late}>
+          <button className="btn primary" disabled={busy || badClock || late}>
             Start playing
           </button>
         </>
@@ -125,6 +130,26 @@ export function StartPlayingDialog({ game, onClose, onDone }: { game: DialogGame
             </span>
           </div>
         ) : null}
+        {choosing ? (
+          <div className="field span2">
+            <span className="lbl" id="earlier">
+              Steam already has {formatDuration(before)}
+            </span>
+            <div className="seg-ctl lg act-seg" role="group" aria-labelledby="earlier">
+              <button type="button" aria-pressed={earlier === "before"} onClick={() => setCounts("before")}>
+                From before
+              </button>
+              <button type="button" aria-pressed={earlier === "run"} onClick={() => setCounts("run")}>
+                Part of this run
+              </button>
+            </div>
+            <span className="hint">
+              {earlier === "run"
+                ? "This run counts all of Steam's time."
+                : `This run starts ${adding ? `with the ${formatDuration(adding.minutes)} below` : "from 0"}. The ${formatDuration(before)} stays in the game's total.`}
+            </span>
+          </div>
+        ) : null}
         {mode === "new" && runs.length > 0 ? (
           <div className="field span2">
             <label htmlFor="runname">Run name (optional)</label>
@@ -142,11 +167,13 @@ export function StartPlayingDialog({ game, onClose, onDone }: { game: DialogGame
         {mode === "new" ? (
           <>
             <DayField id="sdate" label="Started on" value={started} today={today} onChange={setStarted} />
-            <DurationField
-              label={replay ? "On the clock at start" : "Already played (optional)"}
-              field={{ ...clock, setText: (t) => (setClockEdited(true), clock.setText(t)) }}
-              placeholder="0h 00m"
-            />
+            {choosing ? null : (
+              <DurationField
+                label={replay ? "On the clock at start" : "Already played (optional)"}
+                field={{ ...clock, setText: (t) => (setClockEdited(true), clock.setText(t)) }}
+                placeholder="0h 00m"
+              />
+            )}
           </>
         ) : null}
       </div>

@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { continuedFrom, formatDuration, isFirstRun, runTime, storyMinAt } from "@gt/core";
+import { continuedFrom, earlierMin, formatDuration, isFirstRun, runTime, storyMinAt } from "@gt/core";
 import { actions, useRunAction } from "../../lib/actions.ts";
 import { useDurationField } from "../../lib/duration-field.ts";
 import { keys, useGame } from "../../lib/queries.ts";
@@ -10,6 +10,7 @@ import type { Playthrough } from "../../lib/types.ts";
 import { DayField } from "../DayField.tsx";
 import { Dialog } from "../Dialog.tsx";
 import { DurationField } from "../DurationField.tsx";
+import { EarlierTime, leftOutText } from "./EarlierTime.tsx";
 import { useFinishSync } from "./finishSync.ts";
 import { FinishSyncLine } from "./MarkCompleteDialog.tsx";
 import { GameSub, type DialogGame } from "./shared.tsx";
@@ -26,6 +27,7 @@ export function StoryDialog({ game: gameNow, playthrough: runNow, today, onClose
   const hours = useDurationField(playthrough.storyMin ?? null);
   const [typed, setTyped] = useState(false);
   const [moved, setMoved] = useState(false);
+  const [leftOut, setLeftOut] = useState(false);
   const { run, busy } = useRunAction();
 
   const qc = useQueryClient();
@@ -43,15 +45,26 @@ export function StoryDialog({ game: gameNow, playthrough: runNow, today, onClose
 
   const detail = useGame(game.id).data;
   const pt = detail?.playthroughs.find((p) => p.id === playthrough.id);
+  const runMin = detail && pt ? runTime(pt, detail.game.steamPlaytimeMin, isFirstRun(pt, detail.playthroughs, detail.completions)).runMin : null;
   // The run's time as it stood on the chosen day. Null: it can't be told. Undefined: not read yet, or no day to go by.
-  const auto =
-    !detail || !pt || !date ? undefined : storyMinAt(date, runTime(pt, detail.game.steamPlaytimeMin, isFirstRun(pt, detail.playthroughs, detail.completions)).runMin, pt.sessions, pt.lastPlayedOn) || null;
+  const auto = runMin === null || !pt || !date ? undefined : storyMinAt(date, runMin, pt.sessions, pt.lastPlayedOn) || null;
+  // Steam time from before the run, which these hours may hold.
+  const earlier = detail && pt ? earlierMin(pt, detail.game, detail.playthroughs, detail.completions) : null;
   // A saved story is left alone until its day is changed; typed hours always are.
   const kept = typed || (had && !moved);
   useEffect(() => {
     if (!kept && auto !== undefined && auto !== hours.minutes) hours.reset(auto);
   }, [auto, kept]); // eslint-disable-line react-hooks/exhaustive-deps
   const offer = typed ? finishHours({ touched: true, current: hours.minutes, fresh: auto ?? null, steamMin: null }).offer : null;
+  // A saved story of your own, short of the earlier time, stays as it is: nothing to say about it.
+  const ownStory = had && !moved && !typed && hours.minutes !== auto && (hours.minutes ?? 0) <= (runMin ?? 0) - (earlier ?? 0);
+  const leaveOut = async (minutes: number) => {
+    const r = await run(() => actions.leaveOutEarlier(playthrough.id), leftOutText(minutes, game.title));
+    if (!r) return;
+    setLeftOut(true);
+    // A saved story shows what the run has now. Others are worked out again above; typed hours stay.
+    if (had && !moved && !typed) hours.reset(r.storyMin);
+  };
   // A run carried on from a finished game keeps its story day, so there is nothing to remove.
   const carried = !!(pt && detail && continuedFrom(pt, detail.completions));
 
@@ -89,7 +102,8 @@ export function StoryDialog({ game: gameNow, playthrough: runNow, today, onClose
       }
     >
       <div className="mc-body">
-        <FinishSyncLine steam={steam} hours={steam.result ? finishMinutes(steam.result, true) : null} />
+        {/* The sync's own figure is from before anything was left out. */}
+        <FinishSyncLine steam={steam} hours={steam.result ? (leftOut ? runMin : finishMinutes(steam.result, true)) : null} />
         <div className="form-grid">
           <DayField
             id="storydate"
@@ -127,6 +141,7 @@ export function StoryDialog({ game: gameNow, playthrough: runNow, today, onClose
               </button>
             </div>
           ) : null}
+          {earlier !== null && !ownStory ? <EarlierTime className="span2" minutes={earlier} disabled={busy || steam.busy} onLeaveOut={() => void leaveOut(earlier)} /> : null}
         </div>
         {early ? (
           <p className="hint bad" role="alert">
