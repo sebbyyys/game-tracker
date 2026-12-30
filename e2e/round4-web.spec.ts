@@ -40,8 +40,11 @@ test("add game: a Steam-only result tries the portrait capsule, then the header"
   const card = dlg.getByRole("option").first();
   await expect(card).toContainText("Hades");
   await expect(card.locator(".gp-cover img.on").last()).toHaveAttribute("src", /steam-header\/1145360/);
-  expect(hits).toEqual(["cover", "header"]);
   await expect(dlg.getByText(/Settings, Lookups and prices/)).toBeVisible();
+  // The cover that failed is asked for once more, to tell "there is none" from a hiccup; a 404 settles it.
+  await page.waitForTimeout(4000);
+  expect([...hits].sort()).toEqual(["cover", "cover", "header"]);
+  expect(hits[0]).toBe("cover");
 });
 
 test("drawer: Steam play time, release date, and the two lookups", async ({ page }) => {

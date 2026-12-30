@@ -5,6 +5,7 @@ import { ApiError, BASE } from "../../lib/api.ts";
 import { invalidateData } from "../../lib/optimistic.ts";
 import { toast } from "../../lib/undo.ts";
 import { initials } from "../../lib/art.ts";
+import { useArtRetry } from "../../lib/artRetry.ts";
 import { useOpenGame } from "../../router.tsx";
 import { pickerHint } from "../gamepicker/hint.ts";
 import { Icon } from "../ui.tsx";
@@ -218,7 +219,8 @@ export function AddSearch({ inputRef, autoFocus = false }: { inputRef: RefObject
 }
 
 function Cover({ id, title }: { id: string | null; title: string }) {
-  const [failed, setFailed] = useState(false);
-  if (!id || failed) return <span className="wl-cover ph" aria-hidden="true">{initials(title)}</span>;
-  return <img className="wl-cover" src={`${BASE}/api/igdb/cover/${encodeURIComponent(id)}`} alt="" width={36} height={48} loading="lazy" decoding="async" onError={() => setFailed(true)} />;
+  const src = id ? `${BASE}/api/igdb/cover/${encodeURIComponent(id)}` : null;
+  const retry = useArtRetry(src ? [src] : []);
+  if (!src || retry.failed(src)) return <span className="wl-cover ph" aria-hidden="true">{initials(title)}</span>;
+  return <img className="wl-cover" src={src} alt="" width={36} height={48} loading="lazy" decoding="async" onLoad={() => retry.loaded(src)} onError={() => retry.fail(src)} />;
 }

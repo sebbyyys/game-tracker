@@ -3,6 +3,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type
 import { ApiError } from "../../lib/api.ts";
 import { actions, continuedText, useRunAction } from "../../lib/actions.ts";
 import { artLookingUp, artUrl } from "../../lib/art.ts";
+import { useArtRetry } from "../../lib/artRetry.ts";
 import { lookOf } from "../../lib/looks.ts";
 import { STATUS_HUE, STATUS_LABEL } from "../../lib/nav.ts";
 import { storyAction } from "../../lib/story.ts";
@@ -283,7 +284,20 @@ function ArtScope({ game, children }: { game: DrawerData["game"]; children: Reac
 /** Atmosphere: one faint, blurred copy of the art that fades in under the tabs. It is painted once and does not animate. */
 function Backdrop({ game }: { game: DrawerData["game"] }) {
   const kind = game.artKinds.includes("hero") ? "hero" : game.artKinds.includes("header") ? "header" : null;
-  return kind ? <div className="dw-bg" aria-hidden="true" style={{ backgroundImage: `url(${artUrl(game, kind)})` }} /> : null;
+  const src = kind ? artUrl(game, kind) : null;
+  const retry = useArtRetry(src ? [src] : []);
+  const failed = src != null && retry.failed(src);
+  // A background has no error event of its own, so a picture of the same address says whether it arrived.
+  useEffect(() => {
+    if (!src || failed) return;
+    const img = new Image();
+    img.onerror = () => retry.fail(src);
+    img.src = src;
+    return () => {
+      img.onerror = null;
+    };
+  }, [src, failed, retry]);
+  return src && !failed ? <div className="dw-bg" aria-hidden="true" style={{ backgroundImage: `url(${src})` }} /> : null;
 }
 
 function Meta({ d }: { d: DrawerData }) {

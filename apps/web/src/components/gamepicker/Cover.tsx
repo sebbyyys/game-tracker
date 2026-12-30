@@ -1,6 +1,7 @@
 import { useCallback, useState, type CSSProperties } from "react";
 import { initials, steamPicUrl, titleHue } from "../../lib/art.ts";
 import { BASE } from "../../lib/api.ts";
+import { artRetry, useArtRetry } from "../../lib/artRetry.ts";
 import { hueVars } from "../../lib/nav.ts";
 
 type Pic = { src: string; kind: "cover" | "header" };
@@ -31,12 +32,13 @@ export function coverSrc(c: { coverImageId: string | null; steamAppId: number | 
  */
 export function Cover({ title, coverImageId, steamAppId, wikiPageId = null, size = "md", className = "" }: { title: string; coverImageId: string | null; steamAppId: number | null; wikiPageId?: number | null; size?: "sm" | "md" | "lg"; className?: string }) {
   const pics = coverSources({ coverImageId, steamAppId, wikiPageId });
-  const [failed, setFailed] = useState<ReadonlySet<string>>(new Set());
+  const retry = useArtRetry(pics.map((p) => p.src));
   const [loaded, setLoaded] = useState<string | null>(null);
   const [wide, setWide] = useState<string | null>(null);
-  const pic = pics.find((p) => !failed.has(p.src)) ?? null;
+  const pic = pics.find((p) => !retry.failed(p.src)) ?? null;
   const done = useCallback(
     (img: HTMLImageElement, src: string) => {
+      artRetry.loaded(src);
       if (img.naturalWidth > img.naturalHeight) setWide(src);
       setLoaded(src);
     },
@@ -63,7 +65,7 @@ export function Cover({ title, coverImageId, steamAppId, wikiPageId = null, size
             loading="lazy"
             decoding="async"
             onLoad={(e) => done(e.currentTarget, pic.src)}
-            onError={() => setFailed((f) => new Set(f).add(pic.src))}
+            onError={() => retry.fail(pic.src)}
           />
         </>
       ) : (

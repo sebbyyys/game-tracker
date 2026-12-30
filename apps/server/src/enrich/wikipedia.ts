@@ -14,7 +14,7 @@ import { access, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises
 import path from "node:path";
 import type { ArtKind } from "@gt/core";
 import { normalizeTitle } from "./match.ts";
-import { fetchImage, type ArtImage, type HttpClient } from "./sources.ts";
+import { firstImage, type ArtImage, type HttpClient } from "./sources.ts";
 
 const API = "https://en.wikipedia.org/w/api.php";
 const SUMMARY = "https://en.wikipedia.org/api/rest_v1/page/summary";
@@ -93,9 +93,7 @@ export async function findWikiCover(http: HttpClient, title: string, year: numbe
 
 /** Download the cover (original, else the thumbnail when the original is too large or unreadable). */
 export async function downloadWikiCover(http: HttpClient, m: WikiMatch): Promise<ArtImage | null> {
-  const img = await fetchImage(http, m.imageUrl);
-  if (img || !m.thumbnailUrl || m.thumbnailUrl === m.imageUrl) return img;
-  return fetchImage(http, m.thumbnailUrl);
+  return firstImage(http, m.thumbnailUrl && m.thumbnailUrl !== m.imageUrl ? [m.imageUrl, m.thumbnailUrl] : [m.imageUrl]);
 }
 
 export interface WikiGame {

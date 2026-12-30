@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 import type { ArtFocus } from "@gt/core";
 import { focusOf, focusStyle, type ArtCandidate, type PickableArt } from "../lib/art.ts";
+import { artRetry, useArtRetry } from "../lib/artRetry.ts";
 
 export interface ArtImagesOptions {
   alt?: string;
@@ -17,16 +18,20 @@ export interface ArtImagesOptions {
 }
 
 /**
- * The picture of one box, from the candidates of `pickArt`: one that fails gives way to the next, an uncertain one arrives
- * over the one below it, and your framing for it is applied. `images` is null when none of them works.
+ * The picture of one box, from the candidates of `pickArt`: one that fails gives way to the next (and is asked for again,
+ * lib/artRetry.ts), an uncertain one arrives over the one below it, and your framing for it is applied. `images` is null
+ * when none of them works.
  * `focusAs` shows one given framing instead of the saved one (the Adjust previews).
  */
 export function useArtImages(game: PickableArt, list: ArtCandidate[], { alt = "", lazy = true, className = "", softClass, backdrop, width, height, focusAs }: ArtImagesOptions = {}) {
-  const [failed, setFailed] = useState<readonly string[]>([]);
+  const retry = useArtRetry(list.map((c) => c.src));
   const [sizes, setSizes] = useState<Record<string, { w: number; h: number }>>({});
-  const note = useCallback((src: string, img: HTMLImageElement) => setSizes((s) => (s[src] ? s : { ...s, [src]: { w: img.naturalWidth, h: img.naturalHeight } })), []);
+  const note = useCallback((src: string, img: HTMLImageElement) => {
+    artRetry.loaded(src);
+    setSizes((s) => (s[src] ? s : { ...s, [src]: { w: img.naturalWidth, h: img.naturalHeight } }));
+  }, []);
 
-  const live = list.filter((c) => !failed.includes(c.src));
+  const live = list.filter((c) => !retry.failed(c.src));
   const pic = live[0] ?? null;
   const under = pic?.soft && !sizes[pic.src] ? (live.find((c) => !c.soft) ?? null) : null;
   const top = under ?? pic;
@@ -57,7 +62,7 @@ export function useArtImages(game: PickableArt, list: ArtCandidate[], { alt = ""
             loading={lazy ? "lazy" : undefined}
             decoding="async"
             onLoad={(e) => note(c.src, e.currentTarget)}
-            onError={() => setFailed((f) => [...f, c.src])}
+            onError={() => retry.fail(c.src)}
           />
         ) : null,
       )}

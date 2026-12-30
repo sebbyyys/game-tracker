@@ -127,6 +127,8 @@ A single custom cover from before the two slots is sorted into one of them by it
 
 A wrong or missing match is fixed in the game's **Details** tab: paste the Steam store link (or app number), mark it **Not on Steam**, or fetch again. **Settings → Lookups and prices → Art and links** shows the counts and can retry every game without art. If Steam or Backloggd is unreachable or asks the app to slow down, lookups pause for five minutes and resume by themselves.
 
+Only "not found" (404 or 410) means a picture doesn't exist. When a download fails otherwise, the game is finished with what did arrive, tried again a few times a little later without holding up other games, and then once a week. A picture file that has gone from `data/art/` is fetched again when it is next asked for. Fetching a game's art again keeps the old pictures until the new ones have arrived. The search pictures under `/api/gameinfo/` and `/api/igdb/cover/` answer `503` when the source fails and `404` when it has none.
+
 ### Related games and critic scores
 A game's details list others of yours from the same series and by the same developer, each with where it stands (six of each, and the rest on request), and show a critics' score where one is known. The score is information only: no pick score or statistic uses it.
 

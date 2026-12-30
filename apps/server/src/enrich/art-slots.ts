@@ -2,7 +2,7 @@
  * The two picture slots of a game on the server side: which file a picture address serves (your own cover or banner,
  * or the fetched art), and sorting single custom covers from before the slots into one of them.
  */
-import { readdir, readFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { eq, sql } from "drizzle-orm";
 import { artOrder, shapeOf, slotForShape, ART_KINDS, type ArtKind, type ArtShape } from "@gt/core";
@@ -23,13 +23,46 @@ export interface ArtGameRow {
 }
 type ArtFile = { file: string; type: string };
 
-/** Fetched art of one kind: the Steam app's, or else SteamGridDB's, IGDB's or Wikipedia's. Works with ENRICH=off too. */
+const previousFile = (dataDir: string) => path.join(dataDir, "art", "previous.json");
+
+/**
+ * The Steam app each game had before another was chosen, kept until the new one's art has arrived, so a download that
+ * fails leaves the old pictures in place. DATA_DIR/art/previous.json, game id to app id.
+ */
+export async function previousApps(dataDir: string): Promise<Record<string, number>> {
+  try {
+    const raw = JSON.parse(await readFile(previousFile(dataDir), "utf8")) as Record<string, unknown>;
+    return Object.fromEntries(Object.entries(raw).filter(([, v]) => typeof v === "number")) as Record<string, number>;
+  } catch {
+    return {};
+  }
+}
+
+export async function setPreviousApp(dataDir: string, gameId: number, appId: number | null): Promise<void> {
+  const all = await previousApps(dataDir);
+  if (appId == null) {
+    if (!(String(gameId) in all)) return;
+    delete all[String(gameId)];
+  } else all[String(gameId)] = appId;
+  await mkdir(path.dirname(previousFile(dataDir)), { recursive: true });
+  const tmp = `${previousFile(dataDir)}.${process.pid}.tmp`;
+  await writeFile(tmp, JSON.stringify(all));
+  await rename(tmp, previousFile(dataDir));
+}
+
+/**
+ * Fetched art of one kind: the Steam app's, or else SteamGridDB's, IGDB's or Wikipedia's, or else what the previously
+ * chosen app had (only while the new one's hasn't arrived). Works with ENRICH=off too.
+ */
 export async function fetchedArtFile(dataDir: string, g: Pick<ArtGameRow, "id" | "steamAppId">, kind: ArtKind): Promise<ArtFile | null> {
   if (g.steamAppId != null) {
     const f = await artFile(dataDir, g.steamAppId, kind);
     if (f) return f;
   }
-  return (await sgdbArtFile(dataDir, g.id, kind)) ?? (await igdbArtFile(dataDir, g.id, kind)) ?? wikiArtFile(dataDir, g.id, kind);
+  const other = (await sgdbArtFile(dataDir, g.id, kind)) ?? (await igdbArtFile(dataDir, g.id, kind)) ?? (await wikiArtFile(dataDir, g.id, kind));
+  if (other) return other;
+  const before = (await previousApps(dataDir))[String(g.id)];
+  return before == null ? null : artFile(dataDir, before, kind);
 }
 
 export async function fetchedKinds(dataDir: string, g: Pick<ArtGameRow, "id" | "steamAppId">): Promise<ArtKind[]> {

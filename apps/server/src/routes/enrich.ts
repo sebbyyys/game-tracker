@@ -14,6 +14,7 @@ import { GameModel } from "../http/models.ts";
 import { errorResponses, IdParam, json } from "../http/schemas.ts";
 import { ConflictError, NotFoundError, ValidationError } from "../services/errors.ts";
 import { readArtReport } from "../enrich/art-report.ts";
+import { forgetPictures } from "./gameinfo.ts";
 import { checkBytes, CustomArtError, downloadCustomImage, removeCustomArt, removeCustomFile, writeCustomArt, type CustomExt } from "../enrich/custom-art.ts";
 
 const { 400: e400, 401: e401, 404: e404, 409: e409 } = errorResponses;
@@ -282,14 +283,18 @@ export function registerEnrichRoutes(app: OpenAPIHono<AppEnv>) {
     async (c) => {
       const { id, kind } = c.req.valid("param");
       const { v, fetched } = c.req.valid("query");
-      const { db, env } = c.get("deps");
+      const { db, env, enricher } = c.get("deps");
       const [g] = await db
         .select({ id: games.id, steamAppId: games.steamAppId, artKinds: games.artKinds, artVersion: games.artVersion, customCover: games.customCover, customBanner: games.customBanner })
         .from(games)
         .where(and(eq(games.id, id), isNull(games.deletedAt)));
       if (!g || !g.artKinds.includes(kind)) throw new NotFoundError("This game has no art of that kind.");
       const f = await artFileForGame(env.DATA_DIR, g, kind, fetched);
-      if (!f) throw new NotFoundError("This game has no art of that kind.");
+      if (!f) {
+        // The game says it has this one but the file is gone: fetch it again. This request still finds nothing.
+        if (!fetched) await enricher?.heal(id);
+        throw new NotFoundError("This game has no art of that kind.");
+      }
       return image(c, f, v !== undefined && v === String(g.artVersion));
     },
   );
@@ -310,10 +315,11 @@ export function registerEnrichRoutes(app: OpenAPIHono<AppEnv>) {
       const body = (c.req.header("content-type")?.includes("json") ? c.req.valid("json") : {}) ?? {};
       const { db, enricher } = c.get("deps");
       if (!enricher) throw new ConflictError(OFF_MESSAGE);
-      const [g] = await db.select({ id: games.id }).from(games).where(and(eq(games.id, id), isNull(games.deletedAt)));
+      const [g] = await db.select({ id: games.id, steamAppId: games.steamAppId }).from(games).where(and(eq(games.id, id), isNull(games.deletedAt)));
       if (!g) throw new NotFoundError("That game doesn't exist.");
       await enricher.refetch(id, { steamAppId: body.steamAppId, notOnSteam: body.notOnSteam });
       const [row] = await db.select().from(games).where(eq(games.id, id));
+      for (const app of [g.steamAppId, row!.steamAppId]) if (app != null) forgetPictures(app);
       return c.json(toGame(row!), 202);
     },
   );

@@ -4,6 +4,11 @@ What has changed in Game Tracker, newest first. The app shows this list on its W
 
 ## 2026-12-30
 
+### Artwork comes back by itself (round 69)
+- A picture that fails to load is asked for again, so it comes back without **Refresh art** or reloading the page.
+- A download that fails is no longer taken to mean a game has no picture. It is tried again later, and a picture file that has gone missing is fetched again.
+- **Refresh art** now keeps the old pictures until the new ones have arrived.
+
 ### Hours from before a run (round 68)
 - Starting a game you have **Played before** now gives the run only what you play from then on. The hours Steam had already counted stay in the game's total. The start window asks, so you can still make them part of the run.
 - To put right a run that shows your whole Steam total, open the game's **Runs** tab and press **Leave it out**. The same button is in **Story finished** and **Mark complete**, and there is Undo.

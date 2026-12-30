@@ -1,5 +1,6 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { artUrl, type ArtKind } from "../../lib/art.ts";
+import { useArtRetry } from "../../lib/artRetry.ts";
 
 /** Hue and saturation sampled from a game's art. Lightness is set in CSS per theme, so contrast never depends on the picture. */
 interface Accent { h: number; s: number }
@@ -48,9 +49,12 @@ export function useArtAccent(game: { id: number; artVersion: number; artKinds: r
   const kind: ArtKind | null = game.artKinds.includes("header") ? "header" : game.artKinds.includes("hero") ? "hero" : null;
   const src = kind ? artUrl(game, kind) : null;
   const [acc, setAcc] = useState<Accent | null>(src ? (cache.get(src) ?? null) : null);
+  const retry = useArtRetry(src ? [src] : []);
+  const failed = src != null && retry.failed(src);
   useEffect(() => {
     if (!src) return setAcc(null);
     if (cache.has(src)) return setAcc(cache.get(src) ?? null);
+    if (failed) return;
     let live = true;
     const img = new Image();
     img.decoding = "async";
@@ -64,10 +68,12 @@ export function useArtAccent(game: { id: number; artVersion: number; artKinds: r
       cache.set(src, a);
       if (live) setAcc(a);
     };
+    img.onerror = () => retry.fail(src);
     img.src = src;
     return () => {
       live = false;
+      img.onerror = null;
     };
-  }, [src]);
+  }, [src, failed, retry]);
   return acc ? ({ "--acc-h": acc.h, "--acc-s": `${acc.s}%` } as CSSProperties) : undefined;
 }
