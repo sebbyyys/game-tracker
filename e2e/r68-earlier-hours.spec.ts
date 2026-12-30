@@ -156,6 +156,11 @@ test("Runs tab: Leave it out takes the time off the run, and Undo puts it back",
   await expect(panel.getByText("18h 47m was already on the clock.")).toBeVisible();
   await expect(panel.getByText(OFFER)).toHaveCount(0);
   expect(await run(page, g.id)).toMatchObject({ clockStartMin: BEFORE, playedMin: TOTAL });
+  // Play history's heading for the run says the same.
+  await win(page, g).getByRole("tab", { name: "Play history" }).click();
+  await panel.getByRole("button", { name: "Play time", exact: true }).click();
+  await expect(panel.getByRole("region", { name: "Playthrough 1" }).getByRole("heading").locator("..")).toContainText("16h 45m");
+  await win(page, g).getByRole("tab", { name: "Runs" }).click();
 
   await undoLeftOut(page, g);
   await expect(panel.getByText("35h 32m over 5 days")).toBeVisible();

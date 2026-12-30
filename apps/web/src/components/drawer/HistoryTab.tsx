@@ -80,6 +80,8 @@ function Playthrough({ p, run: asRun, title, number, within }: { p: Playthrough 
   const [dialog, setDialog] = useState<null | "add" | PlaySession>(null);
   const sessions = [...p.sessions].sort((a, b) => b.playedOn.localeCompare(a.playedOn) || b.id - a.id);
   const shown = all ? sessions : sessions.slice(0, 6);
+  // This run's time, as on the Runs tab: without what was on the clock at its start.
+  const runMin = asRun?.runMin ?? Math.max(0, p.playedMin - p.clockStartMin);
   return (
     <section className="dw-pt" aria-label={`Playthrough ${number}`}>
       <div className="dw-pt-h">
@@ -87,7 +89,7 @@ function Playthrough({ p, run: asRun, title, number, within }: { p: Playthrough 
         {p.active ? <span className="badge-active">Active</span> : null}
         <span className="dw-note">{p.target}</span>
         <span className="num ml-auto">
-          {p.active || asRun?.storyMin == null ? formatDuration(p.playedMin) : storyAndTotal(asRun.storyMin, asRun.runMin ?? p.playedMin, asRun.status === "mastered")}
+          {p.active || asRun?.storyMin == null ? formatDuration(runMin) : storyAndTotal(asRun.storyMin, runMin, asRun.status === "mastered")}
         </span>
         {p.active && asRun?.storyMin != null ? <span className="dw-note">{storyText(asRun.storyMin)}</span> : null}
       </div>
