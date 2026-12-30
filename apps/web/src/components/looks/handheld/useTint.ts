@@ -14,7 +14,8 @@ export function useTint(game: ArtGame | null | undefined): string {
   const retry = useArtRetry(src ? [src] : []);
   const failed = src != null && retry.failed(src);
   useEffect(() => {
-    if (!game || !src) return;
+    // Not asked for while it is failing; the store says when it is back.
+    if (!game || !src || failed) return;
     let live = true;
     void sampleMood(game).then((m) => live && setRead({ src, tint: m ? tintFrom(m.base) : titleTint(game.title) }));
     return () => {
@@ -23,7 +24,8 @@ export function useTint(game: ArtGame | null | undefined): string {
   }, [src, failed]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!game) return NEUTRAL;
   if (!src) return titleTint(game.title);
-  return read?.src === src ? read.tint : NEUTRAL;
+  if (read?.src === src) return read.tint;
+  return failed ? titleTint(game.title) : NEUTRAL;
 }
 
 export const tintVar = (tint: string) => ({ "--tint": tint }) as CSSProperties;

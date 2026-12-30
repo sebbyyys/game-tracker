@@ -19,7 +19,8 @@ export interface ArtImagesOptions {
 
 /**
  * The picture of one box, from the candidates of `pickArt`: one that fails gives way to the next (and is asked for again,
- * lib/artRetry.ts), an uncertain one arrives over the one below it, and your framing for it is applied. `images` is null when none of them works.
+ * lib/artRetry.ts), an uncertain one arrives over the one below it, and your framing for it is applied. `images` is null
+ * when none of them works.
  * `focusAs` shows one given framing instead of the saved one (the Adjust previews).
  */
 export function useArtImages(game: PickableArt, list: ArtCandidate[], { alt = "", lazy = true, className = "", softClass, backdrop, width, height, focusAs }: ArtImagesOptions = {}) {

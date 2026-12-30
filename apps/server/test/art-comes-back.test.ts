@@ -237,6 +237,20 @@ describe("art lookups and a picture host that fails", () => {
     expect((await row(id)).steamAppId).toBe(30);
   });
 
+  it("healing a game whose app has nothing left doesn't move it to the base game's app", async () => {
+    n.steam[31] = 200;
+    await add("Stellar Base", 31);
+    await e.drain();
+    n.steam[30] = 200;
+    const id = await add("Stellar Base: Extra Bits", 30);
+    await e.drain();
+    await rm(artDir(30), { recursive: true });
+    n.steam[30] = 404;
+    expect(await header(id)).toBe(404);
+    await e.drain();
+    expect((await row(id)).steamAppId).toBe(30);
+  });
+
   it("a 503 that stays for one picture stops the queue only a few times", async () => {
     n.steam[20] = 200;
     const next = await add("Works Fine", 20);

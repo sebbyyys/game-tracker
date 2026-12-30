@@ -1,4 +1,5 @@
 import { artUrl, type ArtKind } from "../../lib/art.ts";
+import { artRetry } from "../../lib/artRetry.ts";
 import type { ArtGame } from "../GameArt.tsx";
 
 /** A card's colour mood, taken from the featured game's cover. */
@@ -70,6 +71,7 @@ export function sampleMood(g: ArtGame): Promise<Mood | null> {
     };
     img.onerror = () => {
       cache.delete(src); // it may well load next time
+      artRetry.fail(src);
       resolve(null);
     };
     img.src = src;

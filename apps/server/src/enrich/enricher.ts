@@ -358,6 +358,8 @@ export class Enricher {
     const misses: Misses = { any: false, giveUp };
     /** A source didn't answer at all: it takes away nothing it found before. */
     let unsure = false;
+    /** A second look at a game that has art, not one "Refresh art" asked for. */
+    const relook = row.artKinds.length > 0 && !this.fresh.has(row.id);
     const isDlc = row.type === "DLC";
     const report: ArtReport = { steam: "not checked", steamgriddb: "not checked", igdb: "not checked", wikipedia: "not checked", checkedAt: new Date().toISOString() };
     // Your own pictures win over every source. With one of each shape, or art already on file for the other, the art
@@ -453,8 +455,9 @@ export class Enricher {
           this.log(`Wikipedia lookup for game ${row.id}: ${(e as Error).message}`);
         }
       }
-      // A subtitled title of a library game ("X: Y") borrows X's art as a last resort (not because a download failed).
-      if (kinds.length === 0 && !row.notOnSteam && !misses.any) {
+      // A subtitled title of a library game ("X: Y") borrows X's art as a last resort: not because a download failed, and
+      // not in place of an app the game already had art from.
+      if (kinds.length === 0 && !row.notOnSteam && !misses.any && !(relook && row.steamAppId != null)) {
         const base = await this.baseGameAppId(row);
         if (base != null) {
           const got = await this.ensureArt(base, misses, false);
@@ -475,9 +478,10 @@ export class Enricher {
       }
     }
 
-    // What a failed source had before stays: its link, and the files on disk. Skipped lookups keep theirs too; they
-    // serve the slot you have no picture for.
-    const keep = misses.any || unsure;
+    // After a failure, and on a second look, what the game had stays: each source's link and the files on disk. Skipped
+    // lookups keep theirs too; they serve the slot you have no picture for.
+    const failed = misses.any || unsure;
+    const keep = failed || relook;
     if (!custom) {
       if (!keep || sgdbId != null) await setSgdbLink(this.dataDir, row.id, sgdbId);
       if (!keep || igdbId != null) await setIgdbLink(this.dataDir, row.id, igdbId);
@@ -514,9 +518,9 @@ export class Enricher {
       .where(and(eq(games.id, row.id), eq(games.artStatus, "pending")))
       .returning({ id: games.id });
     if (done.length === 0) return null;
-    if (!keep) this.fresh.delete(row.id);
+    if (!failed) this.fresh.delete(row.id);
     // Everything the new app has is here, so the one chosen before is no longer needed.
-    if (!keep && !custom) await setPreviousApp(this.dataDir, row.id, null);
+    if (!failed && !custom) await setPreviousApp(this.dataDir, row.id, null);
     return !misses.any ? "ok" : kinds.length > 0 ? "partial" : "nothing";
   }
 
