@@ -302,6 +302,33 @@ describe("leaving out the time from before a run that already shows it", () => {
     expect(await t.rows()).toEqual([...DAYS, ["2026-12-10", 60]]);
   });
 
+  it("the Now playing, dashboard, Completed and Wrapped answers all follow", async () => {
+    const t = await setup();
+    const pt = await t.asReported();
+    const read = async (path: string) => body(await t.api(path));
+    expect((await read("/api/views/playing")).rows).toMatchObject([{ row: { playedMin: TOTAL, totalMin: TOTAL } }]);
+    await t.leaveOut(pt.id);
+    expect((await read("/api/views/playing")).rows).toMatchObject([{ row: { playedMin: PLAYED, totalMin: TOTAL } }]);
+    expect((await read("/api/stats")).nowPlaying).toMatchObject([{ playedMin: PLAYED }]);
+    await markComplete(t.db, t.g.id, { completedOn: "2026-12-09", playedMin: PLAYED, today: "2026-12-09" }, "ui");
+    expect((await read("/api/views/completed")).rows).toMatchObject([{ completion: { playedMin: PLAYED } }]);
+    expect((await read("/api/wrapped/2026")).completedPlayedMin).toBe(PLAYED);
+  });
+
+  it("after a later sync the undo asks for the sync to be undone first, then restores everything", async () => {
+    const t = await setup();
+    const pt = await t.asReported();
+    const before = await t.snapshot();
+    const r = await t.leaveOut(pt.id);
+    await t.seen("2026-12-10T20:00:00Z", TOTAL + 60);
+    const synced = (await t.db.select().from(activity).orderBy(asc(activity.id))).at(-1)!;
+    await expect(undo(t.db, r.activityId, "ui")).rejects.toThrow(/Undo that one first/);
+    expect(await t.run()).toMatchObject({ clockStartMin: BEFORE, playedMin: TOTAL + 60 });
+    await undo(t.db, synced.id, "ui");
+    await undo(t.db, r.activityId, "ui");
+    expect({ ...(await t.snapshot()), games: [] }).toEqual({ ...before, games: [] });
+  });
+
   it("refuses politely when there is nothing to leave out, and a second press does too", async () => {
     const t = await setup();
     const pt = await t.asReported();
