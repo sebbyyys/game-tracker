@@ -200,6 +200,7 @@ export function registerWishlistRoutes(app: OpenAPIHono<AppEnv>) {
         400: e400,
         401: e401,
         404: e404,
+        503: { description: "The picture couldn't be fetched just now; ask again later", content: { "application/json": { schema: ErrorSchema } } },
       },
     }),
     async (c) => {
@@ -210,7 +211,7 @@ export function registerWishlistRoutes(app: OpenAPIHono<AppEnv>) {
       try {
         bytes = (await wl?.covers.get(imageId)) ?? null;
       } catch {
-        bytes = null;
+        return c.json(apiError("unavailable", "No picture right now."), 503) as never;
       }
       if (!bytes) return c.json(apiError("not_found", "There's no cover with that id."), 404) as never;
       return c.body(new Uint8Array(bytes), 200, {

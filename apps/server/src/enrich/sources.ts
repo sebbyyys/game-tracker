@@ -17,6 +17,16 @@ export class RateLimitedError extends Error {
   }
 }
 
+/** A picture that may well be there but didn't come (403, 500, 502, an empty answer): not "there is none". */
+export class PictureFailedError extends Error {
+  constructor(host: string, answer: number | string) {
+    super(`${host} answered ${answer}.`);
+  }
+}
+
+/** The only answers that mean "there is no such thing". */
+export const isMissing = (status: number) => status === 404 || status === 410;
+
 /** Retry-After as milliseconds (seconds or an HTTP date), capped at an hour; null when absent or unreadable. */
 function retryAfter(res: Response): number | null {
   const v = res.headers.get("retry-after");
@@ -155,7 +165,14 @@ export async function steamReleaseYear(http: HttpClient, appId: number): Promise
 }
 
 async function steamHeaderUrl(http: HttpClient, appId: number): Promise<string | null> {
-  const d = await http.json<SteamDetails>(`${STORE}/api/appdetails?appids=${appId}&filters=basic`);
+  const res = await http.get(`${STORE}/api/appdetails?appids=${appId}&filters=basic`, "application/json");
+  if (!res.ok) {
+    await res.body?.cancel();
+    if (isMissing(res.status)) return null;
+    // Part of fetching one picture, so it fails like one: it must not hold up every other game.
+    throw new PictureFailedError(new URL(STORE).hostname, res.status);
+  }
+  const d = (await res.json()) as SteamDetails;
   const url = d[String(appId)]?.data?.header_image;
   return typeof url === "string" && url.startsWith("https://") ? url : null;
 }
@@ -175,35 +192,47 @@ export async function downloadSteamArt(http: HttpClient, appId: number, kind: St
     `https://cdn.akamai.steamstatic.com/steam/apps/${appId}/${file}`,
     `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${appId}/${file}`,
   ];
-  for (const url of urls) {
-    const img = await fetchImage(http, url);
-    if (img) return img;
-  }
-  if (kind === "header") {
-    const url = await steamHeaderUrl(http, appId);
-    if (url) return fetchImage(http, url);
-  }
-  return null;
+  // Newer apps have no plain header file: the store says where it is.
+  return firstImage(http, kind === "header" ? [...urls, () => steamHeaderUrl(http, appId)] : urls);
 }
 
 /** Steam's portrait capsule (600×900), or null when the app has none. The newer store_item_assets path comes first. */
 export async function downloadSteamCover(http: HttpClient, appId: number): Promise<ArtImage | null> {
   const bases = [`https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${appId}`, `https://cdn.akamai.steamstatic.com/steam/apps/${appId}`];
-  for (const b of bases) {
-    for (const file of ["library_600x900_2x.jpg", "library_600x900.jpg"]) {
-      const img = await fetchImage(http, `${b}/${file}`);
+  return firstImage(http, bases.flatMap((b) => ["library_600x900_2x.jpg", "library_600x900.jpg"].map((file) => `${b}/${file}`)));
+}
+
+/**
+ * The first of these addresses that has a picture. None (null) only when every one of them says so: one that failed
+ * might have had it, so then the failure is thrown.
+ */
+export async function firstImage(http: HttpClient, urls: readonly (string | (() => Promise<string | null>))[]): Promise<ArtImage | null> {
+  let failed: PictureFailedError | null = null;
+  for (const at of urls) {
+    try {
+      const url = typeof at === "string" ? at : await at();
+      const img = url ? await fetchImage(http, url) : null;
       if (img) return img;
+    } catch (e) {
+      if (!(e instanceof PictureFailedError)) throw e;
+      failed ??= e;
     }
   }
+  if (failed) throw failed;
   return null;
 }
 
-/** An image response, checked by content type, size and magic bytes; null for 404s and anything else. */
+/**
+ * An image response, checked by size and magic bytes. Null when there is none (404, 410) or what there is can't be used
+ * (too large, another format); throws when it just didn't come.
+ */
 export async function fetchImage(http: HttpClient, url: string): Promise<ArtImage | null> {
   const res = await http.get(url, "image/*");
+  const failed = (answer: number | string) => new PictureFailedError(new URL(url).hostname, answer);
   if (!res.ok) {
     await res.body?.cancel();
-    return null;
+    if (isMissing(res.status)) return null;
+    throw failed(res.status);
   }
   const declared = Number(res.headers.get("content-length") ?? "0");
   if (declared > MAX_IMAGE_BYTES) {
@@ -211,7 +240,9 @@ export async function fetchImage(http: HttpClient, url: string): Promise<ArtImag
     return null;
   }
   const bytes = new Uint8Array(await res.arrayBuffer());
-  if (bytes.byteLength === 0 || bytes.byteLength > MAX_IMAGE_BYTES) return null;
+  if (bytes.byteLength > MAX_IMAGE_BYTES) return null;
+  // An empty success is a hiccup, not an answer.
+  if (bytes.byteLength === 0) throw failed("without a picture");
   const ext = sniffImage(bytes);
   return ext ? { bytes, ext } : null;
 }

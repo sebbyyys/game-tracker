@@ -10,7 +10,7 @@ import path from "node:path";
 import type { ArtKind } from "@gt/core";
 import { isDlcType, type IgdbClient, type IgdbImage } from "../wishlist/igdb.ts";
 import { expandAbbreviations, pickBest, plainQuery, type Candidate } from "./match.ts";
-import { fetchImage, type ArtImage, type HttpClient } from "./sources.ts";
+import { fetchImage, firstImage, type ArtImage, type HttpClient } from "./sources.ts";
 
 const IMAGES = "https://images.igdb.com/igdb/image/upload";
 const EXTS = ["jpg", "png", "webp"] as const;
@@ -58,7 +58,7 @@ export async function downloadIgdbArt(http: HttpClient, igdb: IgdbClient, igdbId
   if (kind === "header") {
     const id = coverImageId !== undefined ? coverImageId : ((await igdb.byId(igdbId))?.coverImageId ?? null);
     if (!safeId(id)) return null;
-    return (await fetchImage(http, `${IMAGES}/t_720p/${id}.jpg`)) ?? fetchImage(http, `${IMAGES}/t_cover_big/${id}.jpg`);
+    return firstImage(http, [`${IMAGES}/t_720p/${id}.jpg`, `${IMAGES}/t_cover_big/${id}.jpg`]);
   }
   return null; // IGDB has no logos
 }

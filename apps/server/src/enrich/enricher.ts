@@ -8,10 +8,15 @@
  *
  * Art is a cache of Steam images under DATA_DIR/art/steam/<appId>/, keyed by Steam app (not game id),
  * so restores and re-imports that reuse ids can never show another game's picture.
+ *
+ * A picture that fails to download is not a picture that doesn't exist. Only 404 and 410 mean "none". Otherwise the
+ * game is finished with what did come (and what is already on disk), marked MISSED, and tried again a few times a little
+ * later without holding up the queue; after that the weekly retry takes it. Nothing is deleted before its replacement
+ * has arrived. When a few games in a row get nothing at all, the queue rests as it does when offline.
  */
 import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { and, asc, eq, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, like, lt, ne, or, sql } from "drizzle-orm";
 import { ART_KINDS, type ArtKind, type ArtShape } from "@gt/core";
 import type { Db } from "../db/client.ts";
 import { games } from "../db/schema.ts";
@@ -21,13 +26,14 @@ import { downloadIgdbArt, findIgdbGame, igdbArtFile, igdbRoot, setIgdbLink, writ
 import { findBaseGame } from "./match.ts";
 import { downloadWikiCover, findWikiCover, setWikiLink, type WikiInfo, wikiArtFile, writeWikiArt } from "./wikipedia.ts";
 import { type ArtReport, httpFailure, writeArtReport } from "./art-report.ts";
-import { fetchedKinds, fetchedShapes, kindsWithOwn, ownArt, sortOne } from "./art-slots.ts";
+import { fetchedArtFile, fetchedKinds, fetchedShapes, kindsWithOwn, ownArt, previousApps, setPreviousApp, sortOne } from "./art-slots.ts";
 import { downloadSgdbArt, findSgdbGame, sgdbArtFile, sgdbRoot, SgdbAuthError, setSgdbLink, writeSgdbArt } from "./steamgriddb.ts";
 import {
   downloadSteamArt,
   findBackloggdUrl,
   findSteamApp,
   HttpClient,
+  PictureFailedError,
   RateLimitedError,
   type ArtImage,
   type FetchLike,
@@ -67,11 +73,26 @@ export interface EnrichCounts {
 
 const EXT_TYPES: Record<string, string> = { jpg: "image/jpeg", png: "image/png", webp: "image/webp" };
 
-/** Games worth another look when sources change or a week passes: no art found, marked not on Steam, failed, or "found" with nothing on disk. */
+/** enrich_error of a game that was finished without some pictures: the weekly retry takes it again. */
+const MISSED = "Some pictures couldn't be downloaded.";
+/** How often a game is tried before the queue stops waiting for it. */
+const TRIES = 3;
+const DAY_MS = 86_400_000;
+
+/** Games worth another look when sources change or a week passes: no art found, marked not on Steam, failed, or "found" with nothing on disk or with pictures missed. */
 const NEEDS_ART = or(
   inArray(games.artStatus, ["not_found", "skipped", "error"]),
-  and(eq(games.artStatus, "found"), sql`cardinality(${games.artKinds}) = 0`),
+  and(eq(games.artStatus, "found"), or(sql`cardinality(${games.artKinds}) = 0`, like(games.enrichError, `${MISSED}%`))),
 );
+
+/** What one lookup couldn't fetch. */
+interface Misses {
+  /** A picture didn't come. */
+  any: boolean;
+  /** The queue has stopped for this game often enough: finish without whatever doesn't come. */
+  giveUp: boolean;
+}
+type Outcome = "ok" | "partial" | "nothing";
 
 /** A failure worth retrying later rather than recording against the game (offline, timeout, 5xx, 429). */
 function isTransient(e: unknown): boolean {
@@ -105,6 +126,16 @@ export class Enricher {
   private onDone: (() => void) | undefined;
   private loopDone: Promise<void> | null = null;
   private pausedUntil = 0;
+  /** Games whose pictures didn't all come: how often so far and when to try again. Forgotten on a restart. */
+  private again = new Map<number, { tries: number; at: number }>();
+  /** The game that last stopped the whole queue, and how often in a row. */
+  private stuck = { id: 0, n: 0 };
+  /** Games in a row that got no picture at all from a failing host. */
+  private dry = 0;
+  /** Games "Refresh art" was pressed for: their cached Steam files are downloaded anew. */
+  private fresh = new Set<number>();
+  /** When each game with a missing file was last queued again. */
+  private healed = new Map<number, number>();
   /** The game being looked up right now (for the UI's "looking up…" state). */
   current: number | null = null;
   lastError: string | null = null;
@@ -249,6 +280,7 @@ export class Enricher {
 
   /** Look up the next queued game. False when the queue is empty or lookups are paused. */
   async step(): Promise<boolean> {
+    await this.requeueDue();
     const [row] = await this.db
       .update(games)
       .set({ artStatus: "pending" })
@@ -261,12 +293,18 @@ export class Enricher {
       .returning();
     if (!row) return false;
     this.current = row.id;
+    const stops = this.stuck.id === row.id ? this.stuck.n : 0;
+    const giveUp = stops >= TRIES - 1;
     try {
-      await this.enrichOne(row);
+      const outcome = await this.enrichOne(row, giveUp);
       this.lastError = null;
+      this.stuck = { id: 0, n: 0 };
+      if (outcome) this.followUp(row.id, outcome);
     } catch (e) {
       const msg = (e as Error).message || String(e);
-      if (isTransient(e)) {
+      // A source that answers 5xx for this one game every time mustn't hold up the rest for ever.
+      if (isTransient(e) && !(giveUp && /answered 5\d\d/.test(msg))) {
+        this.stuck = { id: row.id, n: stops + 1 };
         // Leave it pending and pause the whole queue: retrying the next game would fail the same way.
         this.pausedUntil = Date.now() + Math.max(this.backoffMs, e instanceof RateLimitedError ? (e.retryAfterMs ?? 0) : 0);
         this.lastError = `Couldn't reach ${msg.includes("backloggd") ? "Backloggd" : /wiki/.test(msg) ? "Wikipedia" : msg.includes("steamgriddb") ? "SteamGridDB" : /igdb|twitch/.test(msg) ? "IGDB" : "Steam"}; trying again in ${Math.round(this.backoffMs / 60_000)} min.`;
@@ -275,9 +313,11 @@ export class Enricher {
         return false;
       }
       this.log(`art lookup failed for game ${row.id}: ${msg}`);
+      // A game that already has art keeps it, and is taken again like one with pictures missed.
+      const had = row.artKinds.length > 0;
       await this.db
         .update(games)
-        .set({ artStatus: "error", enrichError: msg.slice(0, 300), enrichedAt: new Date() })
+        .set({ artStatus: had ? "found" : "error", enrichError: (had ? `${MISSED} ${msg}` : msg).slice(0, 300), enrichedAt: new Date() })
         .where(and(eq(games.id, row.id), eq(games.artStatus, "pending")));
     } finally {
       this.current = null;
@@ -286,7 +326,38 @@ export class Enricher {
     return true;
   }
 
-  private async enrichOne(row: typeof games.$inferSelect): Promise<void> {
+  /** Pictures that didn't come are asked for again a little later, a few times; then the weekly retry has the game. */
+  private followUp(id: number, outcome: Outcome): void {
+    if (outcome === "ok") {
+      this.again.delete(id);
+      this.dry = 0;
+      return;
+    }
+    const tries = (this.again.get(id)?.tries ?? 0) + 1;
+    this.again.set(id, { tries, at: tries < TRIES ? Date.now() + this.backoffMs * tries : Infinity });
+    if (outcome === "partial") this.dry = 0;
+    else if (++this.dry >= TRIES) {
+      this.dry = 0;
+      this.pausedUntil = Date.now() + this.backoffMs;
+      this.lastError = `Pictures aren't coming through; trying again in ${Math.round(this.backoffMs / 60_000)} min.`;
+    }
+  }
+
+  private async requeueDue(): Promise<void> {
+    const due = [...this.again].filter(([, a]) => a.at <= Date.now());
+    if (due.length === 0) return;
+    for (const [, a] of due) a.at = Infinity;
+    await this.db
+      .update(games)
+      .set({ artStatus: null, enrichError: null })
+      .where(and(inArray(games.id, due.map(([id]) => id)), isNull(games.deletedAt), NEEDS_ART));
+  }
+
+  /** null: the game was changed while it was looked up, so the result was dropped. */
+  private async enrichOne(row: typeof games.$inferSelect, giveUp: boolean): Promise<Outcome | null> {
+    const misses: Misses = { any: false, giveUp };
+    /** A source didn't answer at all: it takes away nothing it found before. */
+    let unsure = false;
     const isDlc = row.type === "DLC";
     const report: ArtReport = { steam: "not checked", steamgriddb: "not checked", igdb: "not checked", wikipedia: "not checked", checkedAt: new Date().toISOString() };
     // Your own pictures win over every source. With one of each shape, or art already on file for the other, the art
@@ -306,8 +377,8 @@ export class Enricher {
       if (!row.notOnSteam && appId == null) appId = (await findSteamApp(this.http, row.title, row.releaseYear, { baseEdition: !isDlc }))?.appId ?? null;
       // Add-ons use their base game's art; for DLC that comes before SteamGridDB.
       if (appId == null && !row.notOnSteam && isDlc) appId = await this.baseGameAppId(row);
-      if (appId != null) kinds = await this.ensureArt(appId);
-      report.steam = row.notOnSteam ? "not on Steam" : appId == null ? "no match" : kinds.length > 0 ? "found" : "no art";
+      if (appId != null) kinds = await this.ensureArt(appId, misses, this.fresh.has(row.id));
+      report.steam = row.notOnSteam ? "not on Steam" : appId == null ? "no match" : kinds.length > 0 ? "found" : misses.any ? "couldn't be downloaded" : "no art";
 
       // SteamGridDB, when Steam gave no art (or the game is marked not on Steam) and a key is set
       if (kinds.length > 0) report.steamgriddb = "not needed";
@@ -316,7 +387,7 @@ export class Enricher {
       else {
         try {
           const id = (await findSgdbGame(this.http, this.sgdbKey, row.title, row.releaseYear, { baseEdition: !isDlc }))?.id ?? null;
-          const got = id != null ? await this.ensureSgdbArt(id) : [];
+          const got = id != null ? await this.ensureSgdbArt(id, misses) : [];
           if (got.length > 0) (sgdbId = id, (kinds = got));
           report.steamgriddb = sgdbId != null ? "found" : id != null ? "no art" : "no match";
         } catch (e) {
@@ -326,6 +397,7 @@ export class Enricher {
             report.steamgriddb = "error (key refused)";
             this.log("SteamGridDB refused the API key; skipping it until the server restarts.");
           } else {
+            unsure = true;
             report.steamgriddb = httpFailure(e);
             this.log(`SteamGridDB lookup for game ${row.id}: ${(e as Error).message}`);
           }
@@ -344,7 +416,7 @@ export class Enricher {
             id = m?.igdbId ?? null;
             cover = m?.coverImageId;
           }
-          const got = id != null ? await this.ensureIgdbArt(id, cover) : [];
+          const got = id != null ? await this.ensureIgdbArt(id, misses, cover) : [];
           if (got.length > 0) (igdbId = id, (kinds = got));
           report.igdb = igdbId != null ? "found" : id != null ? "no art" : "no match";
         } catch (e) {
@@ -354,6 +426,7 @@ export class Enricher {
             report.igdb = "error (keys refused)";
             this.log("IGDB refused the client id or secret; skipping it for art until the server restarts.");
           } else {
+            unsure = true;
             report.igdb = httpFailure(e);
             this.log(`IGDB lookup for game ${row.id}: ${(e as Error).message}`);
           }
@@ -366,24 +439,25 @@ export class Enricher {
         try {
           const seen: WikiInfo = {};
           const m = await findWikiCover(this.http, row.title, row.releaseYear, seen);
-          const img = m ? await downloadWikiCover(this.http, m) : null;
+          const img = m ? await this.attempt(() => downloadWikiCover(this.http, m), misses) : null;
           if (m && img) {
             await writeWikiArt(this.dataDir, m.pageId, "header", img);
             wikiId = m.pageId;
             kinds = ["header"];
           }
-          report.wikipedia = wikiId != null ? "found" : m || seen.noPicture ? "no picture" : "no article";
+          report.wikipedia = wikiId != null ? "found" : img === undefined ? "couldn't be downloaded" : m || seen.noPicture ? "no picture" : "no article";
         } catch (e) {
           if (isTransient(e)) throw e;
+          unsure = true;
           report.wikipedia = httpFailure(e);
           this.log(`Wikipedia lookup for game ${row.id}: ${(e as Error).message}`);
         }
       }
-      // A subtitled title of a library game ("X: Y") borrows X's art as a last resort.
-      if (kinds.length === 0 && !row.notOnSteam) {
+      // A subtitled title of a library game ("X: Y") borrows X's art as a last resort (not because a download failed).
+      if (kinds.length === 0 && !row.notOnSteam && !misses.any) {
         const base = await this.baseGameAppId(row);
         if (base != null) {
-          const got = await this.ensureArt(base);
+          const got = await this.ensureArt(base, misses, false);
           if (got.length > 0) (appId = base, (kinds = got), (report.steam = "found (base game)"));
         }
       }
@@ -401,11 +475,19 @@ export class Enricher {
       }
     }
 
-    // Skipped lookups keep the links to what was fetched before; it serves the slot you have no picture for.
+    // What a failed source had before stays: its link, and the files on disk. Skipped lookups keep theirs too; they
+    // serve the slot you have no picture for.
+    const keep = misses.any || unsure;
     if (!custom) {
-      await setSgdbLink(this.dataDir, row.id, sgdbId);
-      await setIgdbLink(this.dataDir, row.id, igdbId);
-      await setWikiLink(this.dataDir, row.id, wikiId);
+      if (!keep || sgdbId != null) await setSgdbLink(this.dataDir, row.id, sgdbId);
+      if (!keep || igdbId != null) await setIgdbLink(this.dataDir, row.id, igdbId);
+      if (!keep || wikiId != null) await setWikiLink(this.dataDir, row.id, wikiId);
+    }
+    if (!custom && keep) {
+      const art = { id: row.id, steamAppId: row.notOnSteam ? null : appId ?? row.steamAppId };
+      const kept: ArtKind[] = [];
+      for (const k of ART_KINDS) if (kinds.includes(k) || (row.artKinds.includes(k) && (await fetchedArtFile(this.dataDir, art, k)))) kept.push(k);
+      kinds = kept;
     }
     let fetched: ArtShape[] | null = null;
     if (own.any) {
@@ -414,10 +496,10 @@ export class Enricher {
       fetched = await fetchedShapes(this.dataDir, art);
     }
     // Art from any source makes the game "found" (a not-on-Steam game keeps notOnSteam; Steam is never re-linked).
-    const status = kinds.length > 0 ? "found" : row.notOnSteam ? "skipped" : "not_found";
+    const status = kinds.length > 0 ? "found" : misses.any ? "error" : row.notOnSteam ? "skipped" : "not_found";
     await writeArtReport(this.dataDir, row.id, report).catch((e: unknown) => this.log(`art report for game ${row.id}: ${(e as Error).message}`));
     // Guarded on 'pending': if you pressed "Fetch again" or "Not on Steam" meanwhile, that wins and this result is dropped.
-    await this.db
+    const done = await this.db
       .update(games)
       .set({
         artStatus: status,
@@ -426,10 +508,16 @@ export class Enricher {
         artFetched: fetched,
         artVersion: sql`${games.artVersion} + 1`,
         enrichedAt: new Date(),
-        enrichError: note,
+        enrichError: [misses.any ? MISSED : null, note].filter(Boolean).join(" ") || null,
         backloggdUrl: backloggd ? sql`coalesce(${games.backloggdUrl}, ${backloggd})` : undefined,
       })
-      .where(and(eq(games.id, row.id), eq(games.artStatus, "pending")));
+      .where(and(eq(games.id, row.id), eq(games.artStatus, "pending")))
+      .returning({ id: games.id });
+    if (done.length === 0) return null;
+    if (!keep) this.fresh.delete(row.id);
+    // Everything the new app has is here, so the one chosen before is no longer needed.
+    if (!keep && !custom) await setPreviousApp(this.dataDir, row.id, null);
+    return !misses.any ? "ok" : kinds.length > 0 ? "partial" : "nothing";
   }
 
   /** Steam app of the library game this one is an add-on of, or null. */
@@ -441,8 +529,21 @@ export class Enricher {
     return findBaseGame(row.title, bases)?.steamAppId ?? null;
   }
 
+  /** One picture: null when the source has none, undefined when it didn't come (noted in `misses`). */
+  private async attempt(load: () => Promise<ArtImage | null>, misses: Misses): Promise<ArtImage | null | undefined> {
+    try {
+      return await load();
+    } catch (e) {
+      // Offline (a TypeError from fetch) is never given up on: everything waits, as it always has.
+      if (!(e instanceof PictureFailedError) && !(misses.giveUp && !(e instanceof TypeError))) throw e;
+      misses.any = true;
+      this.log(`art download: ${(e as Error).message}`);
+      return undefined;
+    }
+  }
+
   /** The cached SteamGridDB art for a game, downloading whatever isn't on disk yet. */
-  private async ensureSgdbArt(sgdbId: number): Promise<ArtKind[]> {
+  private async ensureSgdbArt(sgdbId: number, misses: Misses): Promise<ArtKind[]> {
     const have = await cachedArt(sgdbRoot(this.dataDir), sgdbId);
     const kinds: ArtKind[] = [];
     for (const kind of ART_KINDS) {
@@ -450,7 +551,7 @@ export class Enricher {
         kinds.push(kind);
         continue;
       }
-      const img = await downloadSgdbArt(this.http, this.sgdbKey, sgdbId, kind);
+      const img = await this.attempt(() => downloadSgdbArt(this.http, this.sgdbKey, sgdbId, kind), misses);
       if (!img) continue;
       await writeSgdbArt(this.dataDir, sgdbId, kind, img);
       kinds.push(kind);
@@ -459,7 +560,7 @@ export class Enricher {
   }
 
   /** The cached IGDB art for a game, downloading whatever isn't on disk yet (cover id: undefined looks it up when needed). */
-  private async ensureIgdbArt(igdbId: number, cover?: string | null): Promise<ArtKind[]> {
+  private async ensureIgdbArt(igdbId: number, misses: Misses, cover?: string | null): Promise<ArtKind[]> {
     const have = await cachedArt(igdbRoot(this.dataDir), igdbId);
     const kinds: ArtKind[] = [];
     for (const kind of ART_KINDS) {
@@ -467,7 +568,7 @@ export class Enricher {
         kinds.push(kind);
         continue;
       }
-      const img = await downloadIgdbArt(this.http, this.igdb!, igdbId, kind, cover);
+      const img = await this.attempt(() => downloadIgdbArt(this.http, this.igdb!, igdbId, kind, cover), misses);
       if (!img) continue;
       await writeIgdbArt(this.dataDir, igdbId, kind, img);
       kinds.push(kind);
@@ -475,20 +576,24 @@ export class Enricher {
     return kinds;
   }
 
-  /** The cached art for an app, downloading whatever isn't on disk yet. */
-  private async ensureArt(appId: number): Promise<ArtKind[]> {
+  /**
+   * The cached art for an app, downloading whatever isn't on disk yet, or everything anew (`fresh`). An old file is
+   * replaced only once the new one is here, and removed only when the app no longer has that picture.
+   */
+  private async ensureArt(appId: number, misses: Misses, fresh: boolean): Promise<ArtKind[]> {
     const dir = path.join(this.artRoot, String(appId));
     const have = await this.cachedKinds(appId);
     const kinds: ArtKind[] = [];
     for (const kind of ART_KINDS) {
-      if (have.has(kind)) {
+      const old = have.get(kind);
+      if (old && !fresh) {
         kinds.push(kind);
         continue;
       }
-      const img = await downloadSteamArt(this.http, appId, kind);
-      if (!img) continue;
-      await writeAtomic(dir, kind, img);
-      kinds.push(kind);
+      const img = await this.attempt(() => downloadSteamArt(this.http, appId, kind), misses);
+      if (img) await writeAtomic(dir, kind, img);
+      else if (old && img === null) await rm(path.join(dir, old), { force: true });
+      if (img || (old && img === undefined)) kinds.push(kind);
     }
     return kinds;
   }
@@ -500,8 +605,22 @@ export class Enricher {
   // --- requests from the UI / API ----------------------------------------------------------------------------
 
   /**
+   * A picture the database says a game has is not on disk: look the game up again, at most once a day. Nothing is
+   * deleted or re-matched here; the lookup fetches what is missing.
+   */
+  async heal(gameId: number): Promise<void> {
+    if (Date.now() - (this.healed.get(gameId) ?? -Infinity) < DAY_MS) return;
+    this.healed.set(gameId, Date.now());
+    await this.db
+      .update(games)
+      .set({ artStatus: null, enrichError: null })
+      .where(and(eq(games.id, gameId), isNull(games.deletedAt), isNotNull(games.artStatus), ne(games.artStatus, "pending")));
+    this.kick();
+  }
+
+  /**
    * Queue one game again. steamAppId: undefined keeps the current match, a number pins that Steam app,
-   * null searches by title again. Cached files for the old app are dropped so they're downloaded fresh.
+   * null searches by title again. Its Steam files are downloaded anew; the old pictures stay until those arrive.
    */
   async refetch(gameId: number, opts: { steamAppId?: number | null; notOnSteam?: boolean } = {}): Promise<void> {
     const [row] = await this.db.select().from(games).where(and(eq(games.id, gameId), isNull(games.deletedAt)));
@@ -509,19 +628,14 @@ export class Enricher {
     // "Fetch again" with no Steam instruction keeps a not-on-Steam mark (art then comes from SteamGridDB, IGDB or Wikipedia);
     // pinning or searching Steam (steamAppId given) clears it.
     const notOnSteam = opts.notOnSteam ?? (opts.steamAppId === undefined ? row.notOnSteam : false);
-    if (row.steamAppId != null && !notOnSteam) {
-      // Keep the files when another game (a DLC using its base game's art) points at the same app.
-      const [shared] = await this.db
-        .select({ id: games.id })
-        .from(games)
-        .where(and(eq(games.steamAppId, row.steamAppId), ne(games.id, gameId), isNull(games.deletedAt)))
-        .limit(1);
-      if (!shared) await rm(path.join(this.artRoot, String(row.steamAppId)), { recursive: true, force: true });
-    }
-    await setSgdbLink(this.dataDir, gameId, null);
-    await setIgdbLink(this.dataDir, gameId, null);
-    await setWikiLink(this.dataDir, gameId, null);
     const steamAppId = notOnSteam ? null : opts.steamAppId === undefined ? row.steamAppId : opts.steamAppId;
+    // Another app (or a new search): the old one's pictures are served until the new ones are here.
+    if (notOnSteam) await setPreviousApp(this.dataDir, gameId, null);
+    else if (row.steamAppId != null && steamAppId !== row.steamAppId && (await this.cachedKinds(row.steamAppId)).size > 0) {
+      await setPreviousApp(this.dataDir, gameId, row.steamAppId);
+    }
+    this.fresh.add(gameId);
+    this.again.delete(gameId);
     await this.db
       .update(games)
       .set({
@@ -573,6 +687,7 @@ export class Enricher {
     const used = new Set(
       (await this.db.select({ id: games.steamAppId }).from(games).where(isNotNull(games.steamAppId))).map((r) => String(r.id)),
     );
+    for (const id of Object.values(await previousApps(this.dataDir))) used.add(String(id));
     let n = 0;
     for (const d of dirs) {
       if (!used.has(d)) {

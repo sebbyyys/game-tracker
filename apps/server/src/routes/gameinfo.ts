@@ -1,9 +1,10 @@
 import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
+import type { Context } from "hono";
 import { apiError } from "../http/errors.ts";
 import type { AppEnv } from "../http/context.ts";
 import { ErrorSchema, errorResponses, json } from "../http/schemas.ts";
 import { expandAbbreviations, normalizeTitle } from "../enrich/match.ts";
-import { downloadSteamArt, downloadSteamCover, fetchImage, HttpClient } from "../enrich/sources.ts";
+import { downloadSteamArt, downloadSteamCover, fetchImage, HttpClient, type ArtImage } from "../enrich/sources.ts";
 import { LinkError, parseLink, type ParsedLink } from "../enrich/links.ts";
 import { searchWikiGames, splitDisambiguator, wikiImageUrl } from "../enrich/wikipedia.ts";
 import { AuthError, TransientError } from "../wishlist/http.ts";
@@ -14,6 +15,7 @@ const TAG = "Game info";
 const { 400: e400, 401: e401 } = errorResponses;
 const e503 = { description: "Lookups are off or not set up", content: { "application/json": { schema: ErrorSchema } } };
 const e502 = { description: "The outside service couldn't be reached", content: { "application/json": { schema: ErrorSchema } } };
+const eLater = { description: "Lookups couldn't fetch the picture just now; ask again later", content: { "application/json": { schema: ErrorSchema } } };
 
 const TrackerMatchModel = z
   .object({ gameId: z.number().int(), status: z.enum(["backlog", "playing", "completed"]), owned: z.boolean() })
@@ -52,16 +54,71 @@ const steam = { http: new HttpClient() };
 export const setGameinfoHttp = (http: HttpClient) => {
   steam.http = http;
   searchCache.clear();
-  headerCache.clear();
-  coverCache.clear();
-  wikiCoverCache.clear();
+  headerPictures.clear();
+  coverPictures.clear();
+  wikiPictures.clear();
 };
 
 const searchCache = new Map<string, { at: number; value: { source: "igdb" | "steam"; results: Omit<Candidate, "alreadyInTracker">[] } }>();
-const headerCache = new Map<number, { bytes: Uint8Array; ext: "jpg" | "png" | "webp" } | null>();
-const coverCache = new Map<number, { bytes: Uint8Array; ext: "jpg" | "png" | "webp" } | null>();
-const wikiCoverCache = new Map<number, { bytes: Uint8Array; ext: "jpg" | "png" | "webp" } | null>();
 const HEADER_CACHE_MAX = 60;
+const NONE_MS = 24 * 3_600_000;
+const HOLD_MS = 30_000;
+
+/**
+ * Pictures held in memory by app or page id. "There is none" is remembered for a day; a failure isn't remembered as
+ * that, it only holds the next try off for a moment, so a wall of covers doesn't hammer a source that is down.
+ */
+class Pictures {
+  private got = new Map<number, { img: ArtImage | null; until: number }>();
+  private failed = new Map<number, number>();
+
+  /** undefined: it couldn't be fetched just now. */
+  async get(id: number, load: () => Promise<ArtImage | null>): Promise<ArtImage | null | undefined> {
+    const hit = this.got.get(id);
+    if (hit && hit.until > Date.now()) return hit.img;
+    if ((this.failed.get(id) ?? 0) > Date.now()) return undefined;
+    try {
+      const img = await load();
+      if (this.got.size >= HEADER_CACHE_MAX) this.got.delete(this.got.keys().next().value!);
+      this.got.set(id, { img, until: img ? Infinity : Date.now() + NONE_MS });
+      return img;
+    } catch {
+      if (this.failed.size >= 1000) this.failed.clear();
+      this.failed.set(id, Date.now() + HOLD_MS);
+      return undefined;
+    }
+  }
+
+  forget(id: number): void {
+    this.got.delete(id);
+    this.failed.delete(id);
+  }
+
+  clear(): void {
+    this.got.clear();
+    this.failed.clear();
+  }
+}
+
+const headerPictures = new Pictures();
+const coverPictures = new Pictures();
+const wikiPictures = new Pictures();
+
+/** "Refresh art" for a game: what is held for its Steam app is fetched again when next asked for. */
+export function forgetPictures(appId: number): void {
+  headerPictures.forget(appId);
+  coverPictures.forget(appId);
+}
+
+/** The answer for a held picture: the image, 404 when the source has none, 503 when it couldn't be fetched just now. */
+async function picture(c: Context<AppEnv>, held: Pictures, id: number, load: () => Promise<ArtImage | null>, none: string) {
+  if (!c.get("deps").env.ENRICH) return c.json(apiError("not_found", "Lookups are off."), 404) as never;
+  const img = await held.get(id, load);
+  if (img === undefined) return c.json(apiError("unavailable", "No picture right now."), 503) as never;
+  if (!img) return c.json(apiError("not_found", none), 404) as never;
+  const type = img.ext === "png" ? "image/png" : img.ext === "webp" ? "image/webp" : "image/jpeg";
+  return c.body(img.bytes as never, 200, { "content-type": type, "cache-control": "private, max-age=86400", "x-content-type-options": "nosniff" }) as never;
+}
 
 type Result = Omit<Candidate, "alreadyInTracker">;
 
@@ -345,21 +402,11 @@ export function registerGameInfoRoutes(app: OpenAPIHono<AppEnv>) {
       summary: "Steam header picture for a search result",
       description: "Fetched by the server and held in memory, so the browser never talks to Steam. Used when a search result has no IGDB cover.",
       request: { params: z.object({ appId: z.coerce.number().int().positive().openapi({ param: { name: "appId", in: "path" }, example: 367520 }) }) },
-      responses: { 200: { description: "Image", content: { "image/jpeg": { schema: { type: "string", format: "binary" } } } }, 401: e401, 404: errorResponses[404] },
+      responses: { 200: { description: "Image", content: { "image/jpeg": { schema: { type: "string", format: "binary" } } } }, 401: e401, 404: errorResponses[404], 503: eLater },
     }),
-    async (c) => {
+    (c) => {
       const { appId } = c.req.valid("param");
-      if (!c.get("deps").env.ENRICH) return c.json(apiError("not_found", "Lookups are off."), 404) as never;
-      let img = headerCache.get(appId);
-      if (img === undefined) {
-        img = await downloadSteamArt(steam.http, appId, "header").catch(() => undefined);
-        if (img === undefined) return c.json(apiError("not_found", "No picture right now."), 404) as never;
-        if (headerCache.size >= HEADER_CACHE_MAX) headerCache.delete(headerCache.keys().next().value!);
-        headerCache.set(appId, img);
-      }
-      if (!img) return c.json(apiError("not_found", "Steam has no picture for that app."), 404) as never;
-      const type = img.ext === "png" ? "image/png" : img.ext === "webp" ? "image/webp" : "image/jpeg";
-      return c.body(img.bytes as never, 200, { "content-type": type, "cache-control": "private, max-age=86400", "x-content-type-options": "nosniff" }) as never;
+      return picture(c, headerPictures, appId, () => downloadSteamArt(steam.http, appId, "header"), "Steam has no picture for that app.");
     },
   );
 
@@ -371,21 +418,11 @@ export function registerGameInfoRoutes(app: OpenAPIHono<AppEnv>) {
       summary: "Steam portrait cover for a search result",
       description: "Steam's tall 600×900 capsule, fetched by the server and held in memory. 404 when Steam has none; use steam-header then.",
       request: { params: z.object({ appId: z.coerce.number().int().positive().openapi({ param: { name: "appId", in: "path" }, example: 367520 }) }) },
-      responses: { 200: { description: "Image", content: { "image/jpeg": { schema: { type: "string", format: "binary" } } } }, 401: e401, 404: errorResponses[404] },
+      responses: { 200: { description: "Image", content: { "image/jpeg": { schema: { type: "string", format: "binary" } } } }, 401: e401, 404: errorResponses[404], 503: eLater },
     }),
-    async (c) => {
+    (c) => {
       const { appId } = c.req.valid("param");
-      if (!c.get("deps").env.ENRICH) return c.json(apiError("not_found", "Lookups are off."), 404) as never;
-      let img = coverCache.get(appId);
-      if (img === undefined) {
-        img = await downloadSteamCover(steam.http, appId).catch(() => undefined);
-        if (img === undefined) return c.json(apiError("not_found", "No picture right now."), 404) as never;
-        if (coverCache.size >= HEADER_CACHE_MAX) coverCache.delete(coverCache.keys().next().value!);
-        coverCache.set(appId, img);
-      }
-      if (!img) return c.json(apiError("not_found", "Steam has no cover for that app."), 404) as never;
-      const type = img.ext === "png" ? "image/png" : img.ext === "webp" ? "image/webp" : "image/jpeg";
-      return c.body(img.bytes as never, 200, { "content-type": type, "cache-control": "private, max-age=86400", "x-content-type-options": "nosniff" }) as never;
+      return picture(c, coverPictures, appId, () => downloadSteamCover(steam.http, appId), "Steam has no cover for that app.");
     },
   );
 
@@ -397,23 +434,12 @@ export function registerGameInfoRoutes(app: OpenAPIHono<AppEnv>) {
       summary: "Wikipedia picture for a search result",
       description: "The article's cover (box art), fetched by the server from upload.wikimedia.org and held in memory. Fair-use art shown only in this app. 404 when there is none.",
       request: { params: z.object({ pageId: z.coerce.number().int().positive().openapi({ param: { name: "pageId", in: "path" }, example: 70042775 }) }) },
-      responses: { 200: { description: "Image", content: { "image/jpeg": { schema: { type: "string", format: "binary" } } } }, 401: e401, 404: errorResponses[404] },
+      responses: { 200: { description: "Image", content: { "image/jpeg": { schema: { type: "string", format: "binary" } } } }, 401: e401, 404: errorResponses[404], 503: eLater },
     }),
-    async (c) => {
+    (c) => {
       const { pageId } = c.req.valid("param");
-      if (!c.get("deps").env.ENRICH) return c.json(apiError("not_found", "Lookups are off."), 404) as never;
-      let img = wikiCoverCache.get(pageId);
-      if (img === undefined) {
-        img = await wikiImageUrl(steam.http, pageId)
-          .then((u) => (u ? fetchImage(steam.http, u) : null))
-          .catch(() => undefined);
-        if (img === undefined) return c.json(apiError("not_found", "No picture right now."), 404) as never;
-        if (wikiCoverCache.size >= HEADER_CACHE_MAX) wikiCoverCache.delete(wikiCoverCache.keys().next().value!);
-        wikiCoverCache.set(pageId, img);
-      }
-      if (!img) return c.json(apiError("not_found", "Wikipedia has no picture for that page."), 404) as never;
-      const type = img.ext === "png" ? "image/png" : img.ext === "webp" ? "image/webp" : "image/jpeg";
-      return c.body(img.bytes as never, 200, { "content-type": type, "cache-control": "private, max-age=86400", "x-content-type-options": "nosniff" }) as never;
+      const load = () => wikiImageUrl(steam.http, pageId).then((u) => (u ? fetchImage(steam.http, u) : null));
+      return picture(c, wikiPictures, pageId, load, "Wikipedia has no picture for that page.");
     },
   );
 }
