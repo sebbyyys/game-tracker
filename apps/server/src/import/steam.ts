@@ -11,7 +11,7 @@
  * profile's "Game details" set to public. The key never leaves the server.
  */
 import { and, eq, inArray, isNull } from "drizzle-orm";
-import { todayIn, type Game } from "@gt/core";
+import { PLAYED_BEFORE_MIN, todayIn, type Game } from "@gt/core";
 import { record, restoreOp, type ActivitySource, type Mutation, type UndoOp } from "../activity.ts";
 import type { Db } from "../db/client.ts";
 import { toGame } from "../db/mappers.ts";
@@ -321,7 +321,7 @@ export class SteamImporter {
       for (const o of owned.sort((a, b) => a.name.localeCompare(b.name))) {
         const g = matchOf(o);
         if (!g) {
-          preview.add.push({ ...o, playedBefore: o.playtimeMin >= 30 });
+          preview.add.push({ ...o, playedBefore: o.playtimeMin >= PLAYED_BEFORE_MIN });
           continue;
         }
         preview.tracked.push({ ...o, gameId: g.id });

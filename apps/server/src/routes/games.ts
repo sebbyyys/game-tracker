@@ -36,6 +36,7 @@ import {
   getMergeInfo,
   mergeGames,
   mergeWithPreviousRun,
+  leaveOutEarlier,
   paidCurrencies,
   splitRun,
   updateSession,
@@ -157,12 +158,12 @@ const StartBody = z
     target: z.enum(TARGETS),
     platform: nText.optional(),
     startedOn: IsoDate.optional().openapi({ description: "Default: the first day of the waiting time that goes on the run, else today" }),
-    clockStart: DurationInput.optional().openapi({ description: "Time already on the game's clock. Default 0." }),
+    clockStart: DurationInput.optional().openapi({ description: "Time already on the game's clock. Default 0. On a game's first run, when the game is marked as played before, the default is what Steam counted before this start (from 30 minutes)." }),
     clockStartMin: DurationInput.optional().openapi({ description: "Alias of `clockStart`." }),
     mode: z
       .enum(["new", "continue"])
       .optional()
-      .openapi({ description: "new: a new run whose clock starts at the game's lifetime total (unless clockStart is given). continue: reopen the latest run that isn't playing, keeping its hours." }),
+      .openapi({ description: "new: a new run whose clock starts at the game's lifetime total (unless clockStart is given; a game's first run goes by the clockStart default). continue: reopen the latest run that isn't playing, keeping its hours." }),
     name: nText.optional().openapi({ description: "Optional run name, e.g. \"100%\"." }),
     waitingTime: z.boolean().optional().openapi({ description: "Put the play time a tracker saw before this start on the run (the game's waitingTime). false starts without it and dismisses the offer. Default true." }),
     skipWaitingDay: IsoDate.optional().openapi({ description: "A waiting day to leave out, because you are logging that day yourself." }),
@@ -819,6 +820,20 @@ export function registerGamesRoutes(app: OpenAPIHono<AppEnv>) {
       const { db, today } = c.get("deps");
       return c.json(await mergeWithPreviousRun(db, c.req.valid("param").id, today(), sourceOf(c.get("auth"))), 200);
     },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/api/playthroughs/{id}/leave-out-earlier",
+      tags: ["Now playing"],
+      summary: "Leave out the time from before a run",
+      description:
+        "For a run whose time includes Steam time from before it (30 minutes or more that none of its days explains): the clock at its start goes up by that much, so the game's total stays and the run shows what was played on it. Filled-in hours on its completion follow, and story hours that no longer fit. Refused (409) when there is nothing to leave out. One undoable change.",
+      request: { params: IdParam },
+      responses: { 200: json(mutation(PlaythroughModel)), ...errs },
+    }),
+    async (c) => c.json(await leaveOutEarlier(c.get("deps").db, c.req.valid("param").id, sourceOf(c.get("auth"))), 200),
   );
 
   app.openapi(

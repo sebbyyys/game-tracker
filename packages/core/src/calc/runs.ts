@@ -49,6 +49,39 @@ export function runTime(pt: Pick<Playthrough, "playedMin" | "clockStartMin">, st
   return { totalMin, runMin: Math.max(0, totalMin - pt.clockStartMin), source: useSteam ? "steam" : "logged" };
 }
 
+/** Time from before the tracker only counts as a game played before from here up: under it, it was a quick look. */
+export const PLAYED_BEFORE_MIN = 30;
+
+/**
+ * What a game's first run starts with on its clock when none is given. `earlierMin` is Steam's lifetime before the minutes
+ * going onto the run: on a game marked as played before it stays in the game's total and off the run. Otherwise the run
+ * takes all of Steam's time (someone halfway through when they set the tracker up).
+ */
+export function firstRunClockMin(playedBefore: boolean, earlierMin: number | null | undefined): number {
+  return playedBefore && (earlierMin ?? 0) >= PLAYED_BEFORE_MIN ? earlierMin! : 0;
+}
+
+/**
+ * How much of the time a run shows is Steam time from before it: what Steam's total lifts it by and none of its days
+ * explains. Null under half an hour, and when the run doesn't show the lifted time: closed without a result, or finished
+ * with hours other than the ones the app filled in (hours you typed stay).
+ */
+export function earlierMin(
+  pt: Pick<Playthrough, "id" | "gameId" | "active" | "playedMin" | "clockStartMin">,
+  game: Pick<Game, "steamPlaytimeMin">,
+  playthroughs: readonly Pick<Playthrough, "id" | "gameId">[],
+  completions: readonly Pick<Completion, "id" | "gameId" | "playthroughId" | "completedOn" | "playedMin">[],
+): number | null {
+  const time = runTime(pt, game.steamPlaytimeMin, isFirstRun(pt, playthroughs, completions));
+  if (time.source !== "steam") return null;
+  if (!pt.active) {
+    const done = completions.filter((c) => c.playthroughId === pt.id).sort((a, b) => b.completedOn.localeCompare(a.completedOn) || b.id - a.id)[0];
+    if (!done || (done.playedMin !== null && done.playedMin !== time.runMin)) return null;
+  }
+  const min = time.totalMin - pt.playedMin;
+  return min >= PLAYED_BEFORE_MIN ? min : null;
+}
+
 /**
  * The run whose time Steam's lifetime total lifts, if any: the one being played, else the latest. A run from the past that
  * is added by hand may be inside that total already.
