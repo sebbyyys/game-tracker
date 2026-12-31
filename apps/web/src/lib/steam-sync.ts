@@ -39,6 +39,19 @@ export interface AllAchievements {
   unlocked: number;
   unlockedRare?: number;
   stoppedBecause: string | null;
+  /** Games never read before, which the server now reads in the background. */
+  queued?: number;
+}
+
+export const readingText = (queued: number, where = "here") => `Reading ${pluralize(queued, "more game")}. ${queued === 1 ? "Its full list shows" : "Their full lists show"} up ${where} in a few minutes.`;
+
+/** The line "Sync all" on the Achievements page ends with. */
+export function describeAchievementRun(r: AllAchievements): SyncMessage {
+  const parts = [r.added && `${r.added} added`, r.unlocked && `${r.unlocked} unlocked`].filter(Boolean).join(", ");
+  const synced = r.games ? `Synced ${pluralize(r.games, "game")}${parts ? `: ${parts}` : ""}.` : null;
+  const reading = r.queued ? readingText(r.queued) : null;
+  const message = [synced, reading, r.stoppedBecause].filter(Boolean).join(" ") || "Everything is up to date.";
+  return r.stoppedBecause && !synced && !reading ? { message, tone: "error" } : { message };
 }
 
 /** Whether the server can sync from Steam: keys set and lookups on. The demo has neither, so it offers nothing. */
@@ -131,9 +144,10 @@ export function describeAllSync(play: SteamSyncStatus | string, ach: AllAchievem
     ],
     "",
   );
-  if (done.length) return { message: [`Synced with Steam: ${done.join(", ")}.`, ...failed].join(" ") };
-  if (failed.length) return { message: failed.join(" "), tone: "error" };
-  return { message: "Everything is up to date with Steam." };
+  const reading = typeof ach !== "string" && ach.queued ? readingText(ach.queued, "on Achievements") : null;
+  if (done.length) return { message: [`Synced with Steam: ${done.join(", ")}.`, ...failed, reading].filter(Boolean).join(" ") };
+  if (failed.length) return { message: [...failed, reading].filter(Boolean).join(" "), tone: "error" };
+  return { message: reading ?? "Everything is up to date with Steam." };
 }
 
 /** The finish window's line once the sync has answered. `hours`: the run's time the window would fill, when there is a run. */

@@ -15,6 +15,7 @@ import { BANDS, BAND_LABEL, FILTERS, SORTS, bandCounts, filterOne, oneCounts, on
 import { OneRow } from "./OneRow.tsx";
 import { SyncGameButton } from "./sync.tsx";
 import { useShowHidden } from "./hidden.ts";
+import { SECTIONS, gameProgress, listNotLoaded, rowsByGame, type SectionId } from "./achSections.ts";
 import { useTargetActions } from "./targetActions.ts";
 import { AchievementsIcon } from "../icons/OwnIcon.tsx";
 import "../../styles/ach-one.css";
@@ -25,6 +26,9 @@ export interface PickGame {
   title: string;
   unlocked: number;
   total: number;
+  section: SectionId;
+  /** Only the unlocked ones are known. */
+  notLoaded: boolean;
   /** Most recently played first: Steam's last-played date, else the latest unlock. */
   recent: string;
 }
@@ -35,17 +39,12 @@ export function usePickGames(): PickGame[] {
   const games = useGames();
   return useMemo(() => {
     const info = new Map((games.data ?? []).map((g) => [g.id, g]));
-    const by = new Map<number, PickGame>();
-    for (const a of list.data ?? []) {
-      const e = by.get(a.gameId) ?? { id: a.gameId, title: info.get(a.gameId)?.title ?? `Game ${a.gameId}`, unlocked: 0, total: 0, recent: info.get(a.gameId)?.steamLastPlayedOn ?? "" };
-      e.total++;
-      if (isUnlocked(a)) {
-        e.unlocked++;
-        if (a.unlockedOn && !info.get(a.gameId)?.steamLastPlayedOn && a.unlockedOn > e.recent) e.recent = a.unlockedOn;
-      }
-      by.set(a.gameId, e);
-    }
-    return [...by.values()].sort((a, b) => (a.recent === b.recent ? a.title.localeCompare(b.title) : a.recent < b.recent ? 1 : -1));
+    const picks = [...rowsByGame(list.data ?? [])].map(([id, rows]): PickGame => {
+      const g = info.get(id);
+      const p = gameProgress(id, rows, g);
+      return { id, title: g?.title ?? `Game ${id}`, unlocked: p.unlocked, total: p.total, section: p.section, notLoaded: p.notLoaded, recent: g?.steamLastPlayedOn ?? p.lastUnlocked ?? "" };
+    });
+    return picks.sort((a, b) => (a.recent === b.recent ? a.title.localeCompare(b.title) : a.recent < b.recent ? 1 : -1));
   }, [list.data, games.data]);
 }
 
@@ -53,7 +52,7 @@ function SwitchGame({ open, onClose, games, current, onPick }: { open: boolean; 
   const [q, setQ] = useState("");
   const list = useMemo(() => games.filter((g) => !q.trim() || g.title.toLowerCase().includes(q.trim().toLowerCase())), [games, q]);
   return (
-    <Dialog open={open} onClose={() => { setQ(""); onClose(); }} title="Switch game" sub="Games that have achievements, most recently played first." width={460}>
+    <Dialog open={open} onClose={() => { setQ(""); onClose(); }} title="Switch game" sub="Games that have achievements, most recently played first in each group." width={460}>
       <div className="ao-pick">
         <label className="ach-q ao-pick-q">
           <Search aria-hidden="true" className="i" />
@@ -61,25 +60,36 @@ function SwitchGame({ open, onClose, games, current, onPick }: { open: boolean; 
         </label>
         <ul className="ao-pick-list" role="listbox" aria-label="Games with achievements">
           {list.length === 0 ? <li className="muted ao-pick-none">No game matches "{q}".</li> : null}
-          {list.map((g) => (
-            <li key={g.id} role="option" aria-selected={g.id === current}>
-              <button type="button" onClick={() => { setQ(""); onPick(g.id); }}>
-                <b>{g.title}</b>
-                <span className="muted num">{g.unlocked} of {g.total}</span>
-              </button>
-            </li>
-          ))}
+          {SECTIONS.map((sec) => {
+            const inSec = list.filter((g) => g.section === sec.id);
+            if (!inSec.length) return null;
+            return (
+              <li key={sec.id} role="group" aria-labelledby={`ao-pick-${sec.id}`}>
+                <span className="ao-pick-h" id={`ao-pick-${sec.id}`}>{sec.label}</span>
+                <ul role="presentation">
+                  {inSec.map((g) => (
+                    <li key={g.id} role="option" aria-selected={g.id === current}>
+                      <button type="button" onClick={() => { setQ(""); onPick(g.id); }}>
+                        <b>{g.title}</b>
+                        <span className="muted num">{g.notLoaded ? `${g.unlocked} unlocked` : `${g.unlocked} of ${g.total}`}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </li>
+            );
+          })}
         </ul>
       </div>
     </Dialog>
   );
 }
 
-function Fact({ label, a }: { label: string; a: Achievement | null }) {
+function Fact({ label, a, none = "None yet" }: { label: string; a: Achievement | null; none?: string }) {
   return (
     <div className="ao-fact">
       <span className="ao-fact-l">{label}</span>
-      <b className="ao-fact-v">{a ? a.name : "None yet"}</b>
+      <b className="ao-fact-v">{a ? a.name : none}</b>
       <span className="ao-fact-s muted">{a?.rarityPct != null ? `${pctText(a.rarityPct)} of players` : " "}</span>
     </div>
   );
@@ -110,7 +120,8 @@ export function OneGame({ gameId, games, onSwitch, onOpenGame, onAdd }: { gameId
   const counts = useMemo(() => oneCounts(list, st.band, search), [list, st.band, search]);
   const bands = useMemo(() => bandCounts(list), [list]);
   const facts = useMemo(() => oneFacts(list), [list]);
-  const prog = useMemo(() => oneProgress(list), [list]);
+  const notLoaded = listNotLoaded(g, list);
+  const prog = useMemo(() => oneProgress(list, notLoaded), [list, notLoaded]);
   const shown = useMemo(() => sortOne(filterOne(list, st, search), st.sort), [list, st, search]);
   const going = useMemo(() => sortOne(list.filter((a) => a.target), "going").sort((a, b) => Number(isUnlocked(a)) - Number(isUnlocked(b))), [list]);
   const title = g?.title ?? games.find((x) => x.id === gameId)?.title ?? `Game ${gameId}`;
@@ -144,12 +155,12 @@ export function OneGame({ gameId, games, onSwitch, onOpenGame, onAdd }: { gameId
             {g?.platform && meta ? <span aria-hidden="true"> </span> : null}
             {meta}
           </p>
-          <div className="ach-bar ao-prog" role="img" aria-label={`${prog.pct}% unlocked`}><i style={{ width: `${prog.pct}%` }} /></div>
+          {notLoaded ? null : <div className="ach-bar ao-prog" role="img" aria-label={`${prog.pct}% unlocked`}><i style={{ width: `${prog.pct}%` }} /></div>}
           <p className="ao-prog-l" data-testid="one-progress">{prog.line}</p>
         </div>
         <div className="ao-facts">
           <Fact label="Rarest you have" a={facts.rarestHave} />
-          <Fact label="Easiest left" a={facts.easiestLeft} />
+          <Fact label="Easiest left" a={facts.easiestLeft} none={notLoaded ? "Not loaded yet" : undefined} />
           <div className="ao-fact">
             <span className="ao-fact-l">You have under 5%</span>
             <b className="ao-fact-v num">{facts.ultraHave}</b>
@@ -171,7 +182,7 @@ export function OneGame({ gameId, games, onSwitch, onOpenGame, onAdd }: { gameId
               <div className="seg-ctl lg" role="group" aria-label="Show">
                 {FILTERS.map((f) => (
                   <button key={f.id} type="button" className={counts[f.id] === 0 ? "is-zero" : undefined} aria-pressed={st.filter === f.id} onClick={() => set({ filter: f.id as OneFilter })}>
-                    {f.label} <span className="num muted">{counts[f.id]}</span>
+                    {f.label} <span className="num muted">{notLoaded && f.id === "locked" ? "?" : counts[f.id]}</span>
                   </button>
                 ))}
               </div>
@@ -220,9 +231,9 @@ export function OneGame({ gameId, games, onSwitch, onOpenGame, onAdd }: { gameId
                       <button type="button" className="ao-band" data-band={b.band} aria-pressed={st.band === b.band} disabled={b.total === 0} onClick={() => set({ band: st.band === b.band ? null : (b.band as Band) })}>
                         <span className="ao-band-top">
                           <span>{BAND_LABEL[b.band]} {meta2 ? <span className="muted">{meta2.range}</span> : null}</span>
-                          <b className="num">{b.got} / {b.total}</b>
+                          <b className="num">{notLoaded ? b.got : `${b.got} / ${b.total}`}</b>
                         </span>
-                        <span className="ao-rar-bar" aria-hidden="true"><i style={{ width: `${pct}%` }} /></span>
+                        {notLoaded ? null : <span className="ao-rar-bar" aria-hidden="true"><i style={{ width: `${pct}%` }} /></span>}
                       </button>
                     </li>
                   );

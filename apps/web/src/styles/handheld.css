@@ -151,7 +151,6 @@ html[data-style="handheld"][data-theme="light"] .home .gbar .seg { color: #fff; 
 /* Light: ticks and calendar days sit on dark fills here, so what is written on them is white, not the button's dark ink. */
 html[data-style="handheld"][data-theme="light"] :is(.ach-row, .ao-row, .tg-row, .cal-cell, .cal-chip, .cal-wk-chip, .cal-wd) { --on-btn: #fff; }
 /* Light: the badges that carry a dark icon get a light one on the darker goal colour. */
-html[data-style="handheld"][data-theme="light"] .ach-tile.on .ach-badge, html[data-style="handheld"][data-theme="light"] .ach-tile.on .ach-badge svg.i,
 html[data-style="handheld"][data-theme="light"] .ach-row.on .ach-badge svg.i { color: #fff; }
 
 @media (max-width: 760px) {
@@ -266,12 +265,31 @@ html[data-style="handheld"] .tg-hgroup .tg-hbar::after { background: repeating-l
 html[data-style="handheld"] .tg-hgroup .tg-hhead :focus-visible { outline-color: var(--screen-ink); }
 html[data-style="handheld"] .tg-hart { border: solid var(--key); border-width: 6px 3px 3px; border-radius: 4px 4px 8px 8px; width: 72px !important; height: 42px; aspect-ratio: auto; }
 
-html[data-style="handheld"] .ach-rcs-head h2, html[data-style="handheld"] .ach-tl-month h2 { font: 800 1.125rem/1.25 var(--display); font-stretch: 108%; }
+html[data-style="handheld"] .ach-rcs-head h2 { font: 800 1.125rem/1.25 var(--display); font-stretch: 108%; }
 html[data-style="handheld"] .ach-rc { border-color: transparent; box-shadow: inset 0 1px 0 var(--lip), inset 0 -2px 0 var(--groove); }
 html[data-style="handheld"] .ach-rc.rare { border-color: color-mix(in srgb, var(--mari) 55%, transparent); }
 html[data-style="handheld"] .ach-rc-media { border: 4px solid var(--screen); }
-html[data-style="handheld"] .ach-tile:not(.rare) { border-color: transparent; }
-html[data-style="handheld"] .ach-tile { box-shadow: inset 0 1px 0 var(--lip), 0 3px 0 var(--key-side); }
+html[data-style="handheld"] .ach-secs.list { max-width: 980px; }
+html[data-style="handheld"] .ach-sec-name { font: 800 1.125rem/1.25 var(--display); font-stretch: 108%; word-spacing: 0; }
+html[data-style="handheld"] .ach-sec-h button { border-bottom: 2px solid var(--groove); }
+html[data-style="handheld"] .ach-sec-h button:hover { border-bottom-color: var(--mari); }
+/* Cards are plates, each cover a cartridge. */
+html[data-style="handheld"] .ach-card:not(.done) { border-color: transparent; }
+html[data-style="handheld"] .ach-card { box-shadow: inset 0 1px 0 var(--lip), 0 3px 0 var(--key-side); }
+html[data-style="handheld"] .ach-card-art { box-sizing: border-box; border: solid var(--key); border-width: 8px 4px 4px; border-radius: 6px 6px 14px 14px; box-shadow: 0 2px 0 var(--key-side); }
+html[data-style="handheld"] .ach-card-open { font: 800 0.9375rem/1.25 var(--display); font-stretch: 108%; word-spacing: 0; }
+html[data-style="handheld"] .ach-tl-line > li::before { left: calc(var(--tl-x) - 2px); width: 4px; background: var(--groove); }
+html[data-style="handheld"] .ach-tl-line > .ach-tl-gap::before { width: 4px; background: repeating-linear-gradient(to bottom, var(--groove) 0 4px, transparent 4px 8px); }
+html[data-style="handheld"] .ach-tl-year h2 { font: 800 1.125rem/1.7 var(--display); border: 0; border-radius: 8px; background: var(--screen); color: var(--screen-ink); }
+html[data-style="handheld"] .ach-tl-month h3 { font: 800 1.125rem/1.35 var(--display); font-stretch: 108%; word-spacing: 0; }
+html[data-style="handheld"] .ach-tl-month::after { rotate: 0deg; border-radius: 3px; background: var(--key); box-shadow: 0 2px 0 var(--key-side); }
+html[data-style="handheld"] .ach-tl-dot { border-radius: 3px; }
+html[data-style="handheld"] .ach-tl-day.rare .ach-tl-dot { background: var(--mari); border-color: var(--mari); }
+html[data-style="handheld"] .ach-tl-block.pn:not(.all-done) { border-color: transparent; }
+html[data-style="handheld"] .ach-tl-block.pn { box-shadow: inset 0 1px 0 var(--lip), 0 3px 0 var(--key-side); }
+html[data-style="handheld"] .ach-tl-head .gart { border: solid var(--key); border-width: 6px 3px 3px; border-radius: 4px 4px 8px 8px; box-shadow: 0 2px 0 var(--key-side); }
+html[data-style="handheld"] .ach-tl-ht .rowlink { font: 800 1rem/1.25 var(--display); font-stretch: 108%; word-spacing: 0; }
+html[data-style="handheld"] .ach-tl-mile { border-radius: 4px; }
 html[data-style="handheld"] .ach-tl-item { border-radius: 0; border-top: 2px solid var(--groove); }
 
 /* One game: the cartridge up top, achievements as rows with grooves between. */

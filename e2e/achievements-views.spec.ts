@@ -67,9 +67,10 @@ test("views switch and are remembered", async ({ page }) => {
   await expect(sw.getByRole("button", { name: "By game view" })).toHaveAttribute("aria-pressed", "true");
 
   await sw.getByRole("button", { name: "Grid view" }).click();
-  await expect(page.locator(".ach-grid .ach-tile").first()).toBeVisible();
-  await expect(page.locator(".ach-tile", { hasText: `Views A ${ids[0]}` })).toHaveClass(/rare/);
-  await expect(page.locator(".ach-tile", { hasText: `Views B ${ids[0]}` })).toContainText("Locked");
+  const card = page.locator(".ach-card", { hasText: titles[0] });
+  await expect(card).toContainText("1 of 2");
+  await expect(card).toContainText("1 rare");
+  await expect(card.getByRole("listitem")).toContainText(`Views A ${ids[0]}`);
   expect(await page.evaluate(() => localStorage.getItem("gt.achievements.view"))).toBe('"grid"');
 
   await sw.getByRole("button", { name: "Timeline view" }).click();
@@ -84,9 +85,13 @@ test("views switch and are remembered", async ({ page }) => {
   await expect(page.locator(".ach-tl-month").first()).toBeVisible();
 });
 
-test("tile description shows on focus, and selecting works in the grid", async ({ page }) => {
+test("selecting works in the timeline, and the grid has nothing to select", async ({ page }) => {
   await page.goto("achievements?tab=all");
-  await page.getByRole("group", { name: "View" }).getByRole("button", { name: "Grid view" }).click();
+  const sw = page.getByRole("group", { name: "View" });
+  await sw.getByRole("button", { name: "Grid view" }).click();
+  await expect(page.locator(".ach-card").first()).toBeVisible();
+  await expect(page.locator(".ach-cards").getByRole("checkbox")).toHaveCount(0);
+  await sw.getByRole("button", { name: "Timeline view" }).click();
   const box = mine(page).first();
   await expect(box).toBeVisible();
   await box.check();
@@ -98,7 +103,6 @@ test("filters combine, show removable chips, and persist", async ({ page }) => {
   await page.goto("achievements?tab=all");
   await page.evaluate(() => localStorage.clear());
   await page.reload();
-  await page.getByRole("group", { name: "View" }).getByRole("button", { name: "Grid view" }).click();
   await page.getByRole("searchbox", { name: "Search achievements" }).fill("Views ");
   await expect(mine(page)).toHaveCount(6);
 
@@ -110,7 +114,7 @@ test("filters combine, show removable chips, and persist", async ({ page }) => {
   await expect(mine(page)).toHaveCount(3);
   await expect(page.getByRole("button", { name: "Remove filter DLC" })).toBeVisible();
 
-  await pickOption(page, page.getByRole("combobox", { name: "Filter by game" }), new RegExp(`^${titles[0]!.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\d+$`));
+  await pickOption(page, page.getByRole("combobox", { name: "Filter by game", exact: true }), new RegExp(`^${titles[0]!.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\d+$`));
   await expect(mine(page)).toHaveCount(1);
   await expect(page.getByRole("button", { name: `Remove filter ${titles[0]}` })).toBeVisible();
 

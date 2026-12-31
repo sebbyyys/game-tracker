@@ -112,7 +112,7 @@ html[data-contrast="more"][data-style] [aria-invalid="true"] { outline: 2px dash
 /* Off things stay readable; a dashed edge says they are off. (:root outweighs the longer disabled rules.) */
 html:root[data-contrast="more"][data-style] :is(:disabled, [aria-disabled="true"]) { opacity: 1; color: var(--text3); border-style: dashed; }
 html:root[data-contrast="more"][data-style] .btn:is(:disabled, [aria-disabled="true"]) { background: var(--inset); border-color: var(--line2); box-shadow: none; }
-html[data-contrast="more"][data-style] :is(.cbx-opt.dis, .ach-row.locked .ach-name, .ach-row.locked .ach-rar, .ach-tile.locked .ach-tile-name, .menu .tt-fixed, .score-btn.unset .stars) { opacity: 1; }
+html[data-contrast="more"][data-style] :is(.cbx-opt.dis, .ach-row.locked .ach-name, .ach-row.locked .ach-rar, .menu .tt-fixed, .score-btn.unset .stars) { opacity: 1; }
 /* Lamplight's priority colours are not strengthened above, so its priority words are mixed further towards the ink. */
 html[data-contrast="more"][data-style="lamplight"] .bx-why :is(.prio, .prio:hover) { color: color-mix(in srgb, var(--c, var(--text3)) 70%, #fff); }
 html[data-contrast="more"][data-style="lamplight"][data-theme="light"] .bx-why :is(.prio, .prio:hover) { color: color-mix(in srgb, var(--c, var(--text3)) 62%, #000); }
@@ -141,6 +141,8 @@ html[data-contrast="more"][data-style="handheld"] .dw-links .btn .muted { color:
 /* Words over pictures get a solid backing. */
 html[data-contrast="more"][data-style] :is(.dh-bg, .dw-bg, .rn-bg) { display: none; }
 html[data-contrast="more"][data-style] .ach-gpct { background: var(--panel); }
+html[data-contrast="more"][data-style] .ach-tl-line > li:not(.ach-tl-gap)::before { background: var(--line2); }
+html[data-contrast="more"][data-style] .ach-tl-line > .ach-tl-gap::before { background: repeating-linear-gradient(to bottom, var(--line2) 0 3px, transparent 3px 10px); }
 html[data-contrast="more"][data-style] .dh-hero::before, html[data-contrast="more"][data-style] .dh-hero::after { background: none; }
 html[data-contrast="more"][data-style] .dw-hero.has-art .dw-hd::before { display: block; inset: 0; background: var(--panel); }
 html[data-contrast="more"][data-style="handheld"] .dw-mid .dw-hero.has-art .dw-hd::before { background: var(--shell); }

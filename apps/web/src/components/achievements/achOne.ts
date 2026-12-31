@@ -116,13 +116,17 @@ export function oneFacts(list: readonly Achievement[]): OneFacts {
   return { rarestHave: have[0] ?? null, easiestLeft: left[0] ?? null, ultraHave: have.filter((a) => bandOf(a.rarityPct) === "ultra").length };
 }
 
-/** "18 of 42 unlocked · 43% · 4 you're going for" without the dots: one plain sentence. */
-export function oneProgress(list: readonly Achievement[]): { unlocked: number; total: number; pct: number; going: number; line: string } {
+/**
+ * "18 of 42 unlocked · 43% · 4 you're going for" without the dots: one plain sentence. With `notLoaded` (only the
+ * unlocked ones are known) there is no total to measure against.
+ */
+export function oneProgress(list: readonly Achievement[], notLoaded = false): { unlocked: number; total: number; pct: number; going: number; line: string } {
   const unlocked = list.filter(isUnlocked).length;
   const total = list.length;
   const pct = total ? Math.round((unlocked / total) * 100) : 0;
   const going = list.filter((a) => a.target).length;
-  return { unlocked, total, pct, going, line: `${unlocked} of ${total} unlocked, ${pct}%${going ? `, ${going} you're going for` : ""}` };
+  const line = notLoaded ? `${unlocked} unlocked. Locked ones not loaded yet` : `${unlocked} of ${total} unlocked, ${pct}%`;
+  return { unlocked, total, pct, going, line: `${line}${going ? `, ${going} you're going for` : ""}` };
 }
 
 // --- remembered choices -------------------------------------------------------------------------------------

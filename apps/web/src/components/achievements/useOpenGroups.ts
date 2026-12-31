@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
+import type { SectionId } from "./achSections.ts";
 
 const KEY = "gt.achievements.open";
 /** More games than this start collapsed, until the user makes a choice of their own. */
@@ -58,4 +59,32 @@ export function useOpenGroups(allIds: number[], visibleIds: number[], searchKey:
   const anyOpen = visibleIds.some(isOpen);
   const setAll = useCallback((open: boolean) => setMany(visibleIds, open), [setMany, visibleIds]);
   return { isOpen, toggle, anyOpen, setAll };
+}
+
+const SECTIONS_KEY = "gt.achievements.sections";
+
+function readSections(): Partial<Record<SectionId, boolean>> {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(SECTIONS_KEY) ?? "null");
+    if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).filter(([, open]) => typeof open === "boolean"));
+  } catch { /* bad JSON or no storage: use the defaults */ }
+  return {};
+}
+
+/**
+ * Which sections are open: all but "Not started" until chosen otherwise, remembered in localStorage. While `searching`
+ * (a search or a game filter), every section that still has matches is open, and folding one lasts only until that changes.
+ */
+export function useSectionFolds(searchKey: string, searching: boolean) {
+  const [stored, setStored] = useState(readSections);
+  const [override, setOverride] = useState<{ key: string; open: Partial<Record<SectionId, boolean>> }>({ key: "", open: {} });
+  const now = override.key === searchKey ? override.open : {};
+  const isOpen = (id: SectionId) => (searching ? (now[id] ?? true) : (stored[id] ?? id !== "none"));
+  const toggle = (id: SectionId) => {
+    if (searching) return setOverride({ key: searchKey, open: { ...now, [id]: !isOpen(id) } });
+    const next = { ...stored, [id]: !isOpen(id) };
+    try { localStorage.setItem(SECTIONS_KEY, JSON.stringify(next)); } catch { /* storage unavailable: choice lasts for this visit only */ }
+    setStored(next);
+  };
+  return { isOpen, toggle };
 }

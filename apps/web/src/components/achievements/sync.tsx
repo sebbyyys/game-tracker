@@ -1,14 +1,16 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { RefreshCw } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "../../lib/api.ts";
 import { invalidateData } from "../../lib/optimistic.ts";
-import { keys, queryOptions } from "../../lib/queries.ts";
+import { keys, queryOptions, useGames } from "../../lib/queries.ts";
 import { playCue, rememberSync } from "../../lib/sound/cue.ts";
+import { describeAchievementRun, type AllAchievements } from "../../lib/steam-sync.ts";
 import type { SyncStatus } from "../../lib/types.ts";
 import { toast } from "../../lib/undo.ts";
 import { Button, Icon } from "../ui.tsx";
+import { neverRead } from "./achSections.ts";
 import "../../styles/achievement-sync.css";
 
 export interface SyncResult {
@@ -70,23 +72,23 @@ export function useSyncGame() {
   return { sync, busy };
 }
 
-interface RunResult { at: string; games: number; added: number; unlocked: number; unlockedRare?: number; skipped: number; stoppedBecause: string | null }
-
 /** Sync every tracked game now, and others played since their last read (skipping ones synced in the last 6 hours, unless you are playing them). */
 export function useSyncAll() {
   const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
+  // Counts the runs that left games to be read in the background.
+  const [left, setLeft] = useState(0);
   const run = async () => {
     setBusy(true);
     try {
-      const r = await api<RunResult>("/api/achievements/sync", { method: "POST" });
+      const r = await api<AllAchievements>("/api/achievements/sync", { method: "POST" });
       // This run is the user's own: the automatic watcher mustn't make its sound a second time.
       if (r.games || !r.stoppedBecause) rememberSync(r.at);
       await invalidateData(qc);
       await qc.invalidateQueries({ queryKey: keys.syncStatus });
-      const parts = [r.added && `${r.added} added`, r.unlocked && `${r.unlocked} unlocked`].filter(Boolean).join(", ");
-      const head = r.games ? `Synced ${r.games} ${r.games === 1 ? "game" : "games"}${parts ? `: ${parts}` : ""}.` : "Everything is up to date.";
-      toast(r.stoppedBecause ? `${head} ${r.stoppedBecause}` : head, { tone: r.stoppedBecause && !r.games ? "error" : undefined });
+      if (r.queued) setLeft((n) => n + 1);
+      const { message, tone } = describeAchievementRun(r);
+      toast(message, { tone });
       playCue({ synced: r });
     } catch (e) {
       toast((e as Error).message, { tone: "error" });
@@ -94,7 +96,38 @@ export function useSyncAll() {
       setBusy(false);
     }
   };
-  return { run, busy };
+  return { run, busy, left };
+}
+
+const LOOK_EVERY_MS = 30_000;
+const LOOK_FOR_MS = 10 * 60_000;
+
+/**
+ * While Steam lists are still on their way, fetch the achievements and games again every half minute, so they appear
+ * without a reload: for ten minutes at most (a new `round` starts them over), and once more when nothing is left.
+ */
+function useLookAgain(waiting: boolean, round: number) {
+  const qc = useQueryClient();
+  const waited = useRef(false);
+  useEffect(() => {
+    const look = () => {
+      void qc.invalidateQueries({ queryKey: ["data", "achievements"] });
+      void qc.invalidateQueries({ queryKey: ["data", "games"] });
+    };
+    if (!waiting) {
+      // A list may have landed between the two answers of the last look.
+      if (waited.current) look();
+      waited.current = false;
+      return;
+    }
+    waited.current = true;
+    const until = Date.now() + LOOK_FOR_MS;
+    const timer = setInterval(() => {
+      look();
+      if (Date.now() >= until) clearInterval(timer);
+    }, LOOK_EVERY_MS);
+    return () => clearInterval(timer);
+  }, [qc, waiting, round]);
 }
 
 /** Why syncing can't happen right now, or null when it can. */
@@ -106,13 +139,13 @@ export function syncBlocker(s: SyncStatus | undefined): string | null {
 }
 
 /** One game's "Sync achievements" button with a "Synced 2 minutes ago" note. Disabled with a reason when it can't run. */
-export function SyncGameButton({ gameId, steamAppId, syncedAt }: { gameId: number; steamAppId: number | null | undefined; syncedAt: string | null | undefined }) {
+export function SyncGameButton({ gameId, steamAppId, syncedAt, size }: { gameId: number; steamAppId: number | null | undefined; syncedAt: string | null | undefined; size?: "sm" }) {
   const status = useSyncStatus();
   const { sync, busy } = useSyncGame();
   const why = syncBlocker(status.data) ?? (steamAppId == null ? "This game isn't linked to a Steam app." : null);
   return (
     <>
-      <Button icon={RefreshCw} className={busy ? "is-busy" : undefined} disabled={busy || why != null} title={why ?? "Read this game's achievements from Steam now"} onClick={() => void sync(gameId)}>
+      <Button size={size} icon={RefreshCw} className={busy ? "is-busy" : undefined} disabled={busy || why != null} title={why ?? "Read this game's achievements from Steam now"} onClick={() => void sync(gameId)}>
         {busy ? "Syncing" : "Sync achievements"}
       </Button>
       {steamAppId != null && syncedAt ? <span className="muted ao-synced">Synced {ago(syncedAt)}</span> : null}
@@ -124,7 +157,9 @@ export function SyncGameButton({ gameId, steamAppId, syncedAt }: { gameId: numbe
 export function SyncLine() {
   const q = useSyncStatus();
   const all = useSyncAll();
+  const games = useGames();
   const s = q.data;
+  useLookAgain(!!s?.configured && s.enabled && (s.running || (games.data ?? []).some(neverRead)), all.left);
   if (!s) return null;
   // The demo has no Steam to connect, so it says nothing.
   if (!s.configured && document.documentElement.hasAttribute("data-demo")) return null;

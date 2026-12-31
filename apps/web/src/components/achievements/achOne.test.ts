@@ -58,6 +58,9 @@ suite("facts and progress", () => {
     expect(oneProgress(list).line).toBe("3 of 6 unlocked, 50%, 2 you're going for");
     expect(oneProgress([]).line).toBe("0 of 0 unlocked, 0%");
   });
+  it("gives no total when only the unlocked ones are known", () => {
+    expect(oneProgress(list.filter((a) => a.status === "Unlocked"), true).line).toBe("3 unlocked. Locked ones not loaded yet");
+  });
 });
 
 suite("remembered state", () => {

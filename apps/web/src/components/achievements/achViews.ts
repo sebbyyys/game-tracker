@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { daysBetween, isRare } from "@gt/core";
+import { daysBetween, isRare, type GameStatus } from "@gt/core";
 import type { Achievement } from "../../lib/types.ts";
 
 /** Pure helpers and remembered choices for the Achievements page views (layout, filters, order, sort). */
@@ -8,6 +8,8 @@ export type AchView = "hunting" | "game" | "grid" | "timeline";
 export type AchSort = "order" | "recent" | "complete" | "title";
 export type StatusFilter = "all" | "unlocked" | "locked";
 export type TypeFilter = "all" | "Base" | "DLC";
+/** Where the game stands (not the achievement). */
+export type GameFilter = "any" | GameStatus;
 
 export interface AchFilters {
   status: StatusFilter;
@@ -16,23 +18,34 @@ export interface AchFilters {
   type: TypeFilter;
   /** Only rare ones (under 5%). */
   rare: boolean;
+  gameStatus: GameFilter;
 }
 
-export const DEFAULT_FILTERS: AchFilters = { status: "all", games: [], type: "all", rare: false };
+export const DEFAULT_FILTERS: AchFilters = { status: "all", games: [], type: "all", rare: false, gameStatus: "any" };
+
+/** What the filters need to know about an achievement's game. */
+export interface GameLookup {
+  title: (gameId: number) => string;
+  status: (gameId: number) => GameStatus;
+}
+
+/** What the Grid view filters on. A card is a whole game, so the filters about single achievements don't apply to it. */
+export const gridFilters = (f: AchFilters): AchFilters => ({ ...DEFAULT_FILTERS, games: f.games, gameStatus: f.gameStatus });
 
 /**
  * Does an achievement pass the filters and the search (`needle` lowercase, matched against name, description and game)?
- * `except` leaves one filter out, to count what each of its own choices would show.
+ * `except` leaves one filter out, to count what each of its own choices would show. `namesOnly`: the search skips descriptions.
  */
-export function matchesAch(a: Achievement, f: AchFilters, needle: string, titleOf: (gameId: number) => string, except?: keyof AchFilters): boolean {
+export function matchesAch(a: Achievement, f: AchFilters, needle: string, game: GameLookup, except?: keyof AchFilters, namesOnly = false): boolean {
   if (except !== "status" && f.status !== "all" && (f.status === "unlocked") !== (a.status === "Unlocked")) return false;
   if (except !== "type" && f.type !== "all" && a.type !== f.type) return false;
   if (except !== "rare" && f.rare && !isRare(a)) return false;
   if (except !== "games" && f.games.length && !f.games.includes(a.gameId)) return false;
-  return !needle || `${a.name} ${a.description ?? ""} ${titleOf(a.gameId)}`.toLowerCase().includes(needle);
+  if (except !== "gameStatus" && f.gameStatus !== "any" && game.status(a.gameId) !== f.gameStatus) return false;
+  return !needle || `${a.name} ${namesOnly ? "" : (a.description ?? "")} ${game.title(a.gameId)}`.toLowerCase().includes(needle);
 }
 
-/** How many achievements each choice of the filter bar would show. */
+/** How many achievements each choice of the filter bar would show (for `gameStatus`: how many games). */
 export interface AchChoiceCounts {
   status: Record<StatusFilter, number>;
   games: ReadonlyMap<number, number>;
@@ -40,10 +53,11 @@ export interface AchChoiceCounts {
   anyGame: number;
   type: Record<TypeFilter, number>;
   rare: { all: number; rare: number };
+  gameStatus: Record<GameFilter, number>;
 }
 
-export function achChoiceCounts(pool: readonly Achievement[], f: AchFilters, needle: string, titleOf: (gameId: number) => string): AchChoiceCounts {
-  const without = (key: keyof AchFilters) => pool.filter((a) => matchesAch(a, f, needle, titleOf, key));
+export function achChoiceCounts(pool: readonly Achievement[], f: AchFilters, needle: string, game: GameLookup, namesOnly = false): AchChoiceCounts {
+  const without = (key: keyof AchFilters) => pool.filter((a) => matchesAch(a, f, needle, game, key, namesOnly));
   const byStatus = without("status");
   const byGame = without("games");
   const byType = without("type");
@@ -51,12 +65,15 @@ export function achChoiceCounts(pool: readonly Achievement[], f: AchFilters, nee
   const games = new Map<number, number>();
   for (const a of byGame) games.set(a.gameId, (games.get(a.gameId) ?? 0) + 1);
   const unlocked = byStatus.filter((a) => a.status === "Unlocked").length;
+  const gameIds = [...new Set(without("gameStatus").map((a) => a.gameId))];
+  const standing = (s: GameStatus) => gameIds.filter((id) => game.status(id) === s).length;
   return {
     status: { all: byStatus.length, unlocked, locked: byStatus.length - unlocked },
     games,
     anyGame: byGame.length,
     type: { all: byType.length, Base: byType.filter((a) => a.type === "Base").length, DLC: byType.filter((a) => a.type === "DLC").length },
     rare: { all: byRarity.length, rare: byRarity.filter(isRare).length },
+    gameStatus: { any: gameIds.length, playing: standing("playing"), completed: standing("completed"), backlog: standing("backlog") },
   };
 }
 
@@ -100,6 +117,7 @@ export const readFilters = (): AchFilters => {
     games: ids(v.games),
     type: v.type === "Base" || v.type === "DLC" ? v.type : "all",
     rare: v.rare === true,
+    gameStatus: v.gameStatus === "playing" || v.gameStatus === "completed" || v.gameStatus === "backlog" ? v.gameStatus : "any",
   };
 };
 

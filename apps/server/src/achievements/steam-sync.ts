@@ -5,7 +5,8 @@
  * or when the per-game switch is on (true). Never for games switched off (false). For each tracked game the full
  * Steam list is added (locked ones included) and unlocks are kept up to date, every few hours.
  *
- * Any Steam-linked game never read before (backlog, newly added or imported) gets its full list within a minute or so.
+ * Any Steam-linked game never read before (backlog, newly added or imported) gets its full list within a minute or so,
+ * 20 a minute when many are waiting. The button and a Steam import start that read at once.
  * Other automatic games (backlog and the like) are read again when Steam says they were played after their last read,
  * or when that read is over 30 days old.
  *
@@ -14,8 +15,9 @@
  *
  * Rules: rows match first by Steam's api name, then by exact name (older hand-entered rows adopt the api name);
  * a manually unlocked row is never locked again; nothing is deleted; each game's change is one undoable activity.
- * Steam being busy (429/5xx) or rejecting the key ends the run; the next run retries. Steam refusing one game only skips
- * that game, unless it refuses several in a row.
+ * Steam being busy (429/5xx) or rejecting the key ends the run; the next run retries. Anything that goes wrong with one
+ * game (refused, garbled, not saved) only skips that game. After several in a row Steam is asked something that is about
+ * no game, and the run ends if that fails too.
  */
 import { and, eq, gt, inArray, isNotNull, isNull, lt, lte, notInArray, or, sql, type SQL } from "drizzle-orm";
 import { todayIn } from "@gt/core";
@@ -23,7 +25,7 @@ import { record, restoreOp, type ActivitySource, type Mutation, type UndoOp } fr
 import type { Db } from "../db/client.ts";
 import { achievements, games } from "../db/schema.ts";
 import type { FetchLike } from "../enrich/sources.ts";
-import { SteamApi, SteamError, SteamRequestError, SteamUnavailableError, type FullAchievement, type OwnedGame } from "../import/steam.ts";
+import { rowMatcher, SteamApi, SteamError, SteamRequestError, SteamUnavailableError, type FullAchievement, type OwnedGame } from "../import/steam.ts";
 import { ConflictError, NotFoundError } from "../services/errors.ts";
 import { suggestCompletion } from "../steam/suggestions.ts";
 
@@ -75,6 +77,8 @@ export interface RunResult {
   skipped: number;
   /** Why the run stopped early, if it did. */
   stoppedBecause: string | null;
+  /** On the button only: games never read, left to the first read that starts as the run ends. */
+  queued?: number;
 }
 
 export interface SyncStatus {
@@ -110,10 +114,9 @@ export const pendingWhere = () =>
 const PENDING_POLL_MS = 60_000;
 const PENDING_BACKOFF_MS = 15 * 60_000;
 const PENDING_BATCH = 20;
-/** This many games refused one after another is more than those games' own trouble. */
-const REFUSED_IN_A_ROW = 3;
+/** After this many games fail one after another, make sure Steam is still answering. */
+const FAILED_IN_A_ROW = 3;
 
-const norm = (s: string) => s.trim().toLowerCase();
 /** The app's "Rare" mark, as core's `isRare`: known rarity under 5%. */
 const isRarePct = (pct: number | null) => pct !== null && pct < 5;
 
@@ -134,8 +137,8 @@ export class AchievementSync {
   private readFor = new Map<number, number>();
   /** Games whose read failed, and until when the light check leaves them alone. */
   private heldUntil = new Map<number, number>();
-  /** Games Steam refused to answer about, and until when the first read leaves them alone. They go last in a run. */
-  private refused = new Map<number, number>();
+  /** Games that couldn't be read (refused or otherwise), and until when the first read leaves them alone. They go last in a run. */
+  private failed = new Map<number, number>();
 
   private db: Db;
   private cfg: SyncConfig;
@@ -199,9 +202,7 @@ export class AchievementSync {
         return { result: { ...base, total: n.length, unlockedTotal: n.filter((r) => r.status === "Unlocked").length, skipped: "Steam has no achievements for this game, or they're hidden." }, activityId: null };
       }
       const rows = await tx.select().from(achievements).where(eq(achievements.gameId, gameId));
-      const byApi = new Map(rows.filter((r) => r.steamApiName).map((r) => [r.steamApiName!, r]));
-      const byName = new Map<string, (typeof rows)[number]>();
-      for (const r of rows) if (!r.steamApiName && !byName.has(norm(r.name))) byName.set(norm(r.name), r);
+      const rowFor = rowMatcher(rows);
       const undo: UndoOp[] = [];
       const fresh: (typeof achievements.$inferInsert)[] = [];
       let added = 0;
@@ -212,21 +213,14 @@ export class AchievementSync {
       const newlyUnlocked: FullAchievement[] = [];
 
       for (const s of list) {
-        let row = byApi.get(s.apiName);
-        if (!row) {
-          const m = byName.get(norm(s.name));
-          if (m) {
-            byName.delete(norm(s.name));
-            row = m;
-          }
-        }
+        const row = rowFor(s);
         if (!row) {
           fresh.push({
             gameId,
             name: s.name,
             description: s.description,
             type: "Base",
-            status: s.unlockedOn ? "Unlocked" : "Locked",
+            status: s.unlocked ? "Unlocked" : "Locked",
             unlockedOn: s.unlockedOn,
             rarityPct: s.rarityPct,
             steamApiName: s.apiName,
@@ -235,7 +229,7 @@ export class AchievementSync {
             hidden: s.hidden,
           });
           added++;
-          if (s.unlockedOn) {
+          if (s.unlocked) {
             unlocked++;
             if (isRarePct(s.rarityPct)) unlockedRare++;
             newlyUnlocked.push(s);
@@ -244,10 +238,12 @@ export class AchievementSync {
         }
         const changes: Partial<typeof achievements.$inferInsert> = {};
         if (row.steamApiName !== s.apiName) changes.steamApiName = s.apiName;
-        if (s.unlockedOn && row.status !== "Unlocked") {
+        if (s.unlocked && row.status !== "Unlocked") {
           changes.status = "Unlocked";
-          changes.unlockedOn = s.unlockedOn;
+          if (s.unlockedOn) changes.unlockedOn = s.unlockedOn;
         } else if (s.unlockedOn && row.status === "Unlocked" && !row.unlockedOn) changes.unlockedOn = s.unlockedOn;
+        // An earlier import dated an unlock Steam has no time for as the start of 1970. No other date is ever changed.
+        if (s.unlocked && !s.unlockedOn && row.unlockedOn === "1970-01-01") changes.unlockedOn = null;
         if (s.rarityPct != null && row.rarityPct !== s.rarityPct) changes.rarityPct = s.rarityPct;
         // Never overwrite text the user typed: a description is only filled in when the row has none.
         if (!row.description && s.description) changes.description = s.description;
@@ -262,7 +258,7 @@ export class AchievementSync {
           unlocked++;
           unlockedTotal++;
           if (isRarePct(s.rarityPct ?? row.rarityPct)) unlockedRare++;
-        } else if (changes.steamApiName || changes.rarityPct !== undefined || changes.description || changes.hidden !== undefined || changes.iconUrl || changes.iconGrayUrl) updated++;
+        } else if (changes.steamApiName || changes.unlockedOn !== undefined || changes.rarityPct !== undefined || changes.description || changes.hidden !== undefined || changes.iconUrl || changes.iconGrayUrl) updated++;
       }
       if (fresh.length) {
         const ids = await tx.insert(achievements).values(fresh).returning({ id: achievements.id });
@@ -288,21 +284,33 @@ export class AchievementSync {
    */
   async runPending(): Promise<RunResult | null> {
     if (this.running || this.opts.enabled === false || Date.now() < this.pendingPausedUntil) return null;
-    const [r] = await this.db.select({ n: sql<number>`count(*)::int` }).from(games).where(this.firstReadWhere());
-    if (!r?.n) return null;
+    // Looked at again after the query: losing to a run that started meanwhile must not pause the first reads.
+    if (!(await this.countFirstReads()) || this.running) return null;
     const out = await this.run({ pendingOnly: true });
     if (out.stoppedBecause) this.pendingPausedUntil = Date.now() + PENDING_BACKOFF_MS;
     return out;
   }
 
-  /** `pendingWhere`, less the games Steam refused lately: they would be asked about again every minute. */
+  /** Read the games never read now rather than at the next poll (after an import, or on the button). */
+  readNow(): void {
+    this.pendingPausedUntil = 0;
+    void this.runPending().catch((e) => this.opts.log?.(`Achievement sync failed: ${this.safe(e)}`));
+  }
+
+  private async countFirstReads(): Promise<number> {
+    const [r] = await this.db.select({ n: sql<number>`count(*)::int` }).from(games).where(this.firstReadWhere());
+    return r?.n ?? 0;
+  }
+
+  /** `pendingWhere`, less the games that failed lately: they would be asked about again every minute, ahead of the rest. */
   private firstReadWhere() {
-    const held = [...this.refused].filter(([, until]) => until > this.now().getTime()).map(([id]) => id);
+    const held = [...this.failed].filter(([, until]) => until > this.now().getTime()).map(([id]) => id);
     return held.length ? and(pendingWhere(), notInArray(games.id, held)) : pendingWhere();
   }
 
   /**
-   * `asked`: someone pressed the button, so the games being played are read however recently they were synced.
+   * `asked`: someone pressed the button, so the games being played are read however recently they were synced, and the
+   * games never read (too many to make the request wait for) are read straight after, those that failed lately included.
    * `played`: just these games, however recently they were synced (the light check).
    */
   async run(only: { pendingOnly?: boolean; asked?: boolean; played?: number[]; onRead?: (gameId: number) => void } = {}): Promise<RunResult> {
@@ -311,6 +319,7 @@ export class AchievementSync {
     if (this.running) return { ...out, stoppedBecause: "A sync is already running." };
     if (this.opts.enabled === false) return { ...out, stoppedBecause: "Steam sync is off (ENRICH=off)." };
     this.running = true;
+    if (only.asked) this.failed.clear();
     try {
       const cutoff = new Date(this.now().getTime() - (this.opts.minAgeMs ?? SYNC_INTERVAL_MS));
       const others = only.played || only.pendingOnly ? [] : await this.othersDue(!!only.asked);
@@ -331,10 +340,10 @@ export class AchievementSync {
             .where(and(sql`${achievements.steamApiName} is not null`, isNull(achievements.iconUrl)))
         ).map((r) => r.gameId),
       );
-      // A game Steam refused goes to the back, so it can't keep the others from being read.
-      due.sort((a, b) => Number(this.refused.has(a.id)) - Number(this.refused.has(b.id)));
+      // A game that failed goes to the back, so it can't keep the others from being read.
+      due.sort((a, b) => Number(this.failed.has(a.id)) - Number(this.failed.has(b.id)));
       const steamId = await this.steamIdOf();
-      let refusedInARow = 0;
+      let failedInARow = 0;
       for (const g of due) {
         const now = !!only.played || askedFor.has(g.id) || (only.asked && g.status === "playing");
         if (!now && g.at && g.at > (lacking.has(g.id) ? iconCutoff : cutoff)) continue;
@@ -348,22 +357,29 @@ export class AchievementSync {
           if (g.at) sinceLastRead += result.unlocked;
           if (result.skipped) out.skipped++;
           this.heldUntil.delete(g.id);
-          this.refused.delete(g.id);
-          refusedInARow = 0;
+          this.failed.delete(g.id);
+          failedInARow = 0;
           only.onRead?.(g.id);
         } catch (e) {
           // Busy is Steam's trouble, not this game's: anything else holds the game back from the light check.
           if (!(e instanceof SteamUnavailableError)) this.heldUntil.set(g.id, this.now().getTime() + SYNC_INTERVAL_MS);
-          if (e instanceof SteamRequestError) {
-            this.refused.set(g.id, this.now().getTime() + SYNC_INTERVAL_MS);
-            refusedInARow++;
-          } else refusedInARow = 0;
-          if (e instanceof SteamError && !(e instanceof SteamRequestError && refusedInARow < REFUSED_IN_A_ROW)) {
-            out.stoppedBecause = e instanceof SteamUnavailableError ? "Steam is busy; the rest will sync on the next run." : e.message;
+          if (e instanceof SteamError && !(e instanceof SteamRequestError)) {
+            out.stoppedBecause = this.stopReason(e);
             break;
           }
+          this.failed.set(g.id, this.now().getTime() + (e instanceof SteamRequestError ? SYNC_INTERVAL_MS : PENDING_BACKOFF_MS));
           if (e instanceof SteamRequestError) out.skipped++;
           this.opts.log?.(`Achievement sync failed for ${g.title}: ${this.safe(e)}`);
+          if (++failedInARow < FAILED_IN_A_ROW) continue;
+          failedInARow = 0;
+          const down = await this.api.check().then(
+            () => null,
+            (x: unknown) => this.stopReason(x),
+          );
+          if (down) {
+            out.stoppedBecause = down;
+            break;
+          }
         }
       }
     } catch (e) {
@@ -374,10 +390,20 @@ export class AchievementSync {
       // A first-read pass or a light check that read nothing leaves "Last run" alone.
       if (only.played ? out.games : !only.pendingOnly || out.games || out.stoppedBecause) this.lastRun = out;
     }
+    if (only.asked && !out.stoppedBecause) {
+      out.queued = await this.countFirstReads();
+      if (out.queued) this.readNow();
+    }
     if (out.games || out.stoppedBecause) {
       this.opts.log?.(`Achievement sync: ${out.games} game${out.games === 1 ? "" : "s"}, ${out.added} added, ${out.unlocked} unlocked${out.stoppedBecause ? `. Stopped: ${out.stoppedBecause}` : ""}`);
     }
     return out;
+  }
+
+  /** What a run that had to end early says. */
+  private stopReason(e: unknown): string {
+    if (e instanceof SteamUnavailableError) return "Steam is busy; the rest will sync on the next run.";
+    return e instanceof SteamError ? e.message : "Steam isn't answering; the rest will sync on the next run.";
   }
 
   /** The games matching `where`, the longest unread first (never read before those). */

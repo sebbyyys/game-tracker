@@ -49,7 +49,8 @@ export interface SteamAchievement {
   apiName: string;
   name: string;
   description: string | null;
-  unlockedOn: string;
+  /** Null when Steam has no time for the unlock. */
+  unlockedOn: string | null;
   rarityPct: number | null;
 }
 
@@ -68,7 +69,7 @@ export interface SteamPreview {
     title: string;
     appId: number;
     /** Tracked achievements Steam has unlocked (status or date changes). */
-    updates: { achievementId: number; name: string; unlockedOn: string; rarityPct: number | null }[];
+    updates: { achievementId: number; name: string; unlockedOn: string | null; rarityPct: number | null }[];
     /** Unlocked on Steam, not tracked. */
     unlocked: SteamAchievement[];
     /** Tracked achievement count for this game (helps decide whether to add the rest). */
@@ -98,6 +99,8 @@ export interface FullAchievement {
   apiName: string;
   name: string;
   description: string | null;
+  unlocked: boolean;
+  /** Null when locked, and when Steam has no time for the unlock. */
   unlockedOn: string | null;
   rarityPct: number | null;
   /** Steam CDN icon URLs (unlocked, locked), when the schema has them and they're on a Steam host. */
@@ -120,6 +123,21 @@ export function isSteamCdnUrl(u: string | null | undefined): u is string {
   }
 }
 
+/** Finds a game's row for a Steam achievement: by Steam's api name, else by name among the rows without one (each once). */
+export function rowMatcher<R extends { name: string; steamApiName: string | null }>(rows: R[]) {
+  const norm = (s: string) => s.trim().toLowerCase();
+  const byApi = new Map(rows.filter((r) => r.steamApiName).map((r) => [r.steamApiName!, r]));
+  const byName = new Map<string, R>();
+  for (const r of rows) if (!r.steamApiName && !byName.has(norm(r.name))) byName.set(norm(r.name), r);
+  return (s: { apiName: string; name: string }): R | undefined => {
+    const known = byApi.get(s.apiName);
+    if (known) return known;
+    const named = byName.get(norm(s.name));
+    byName.delete(norm(s.name));
+    return named;
+  };
+}
+
 export class SteamApi {
   private http: HttpClient;
   private key: string;
@@ -138,10 +156,20 @@ export class SteamApi {
       throw e;
     }
     if (res.status === 429 || res.status >= 500) throw new SteamUnavailableError(`Steam answered ${res.status}. Try again later.`);
-    if (res.status === 401 || res.status === 403) throw new SteamError("Steam rejected the API key. Check STEAM_API_KEY in the server's .env.");
+    if (res.status === 401 || res.status === 403) {
+      // About one game, this may only mean Steam won't share that game. It is the key when check() is refused too.
+      if (!params.appid) throw new SteamError("Steam rejected the API key. Check STEAM_API_KEY in the server's .env.");
+      await this.check();
+      throw new SteamRequestError(`Steam wouldn't share this game's achievements (it answered ${res.status}). It may not be released or owned, or its stats are private.`);
+    }
     if (res.status === 400 && path.includes("GetPlayerAchievements")) return (await res.json().catch(() => ({}))) as T; // "no stats" comes back as 400
     if (!res.ok) throw new SteamRequestError(`Steam answered ${res.status}. Try again later.`);
     return (await res.json()) as T;
+  }
+
+  /** A call about no game in particular: it fails only when Steam or the key is the trouble. */
+  async check(): Promise<void> {
+    await this.get("/ISteamUser/ResolveVanityURL/v1/", { vanityurl: "steam" });
   }
 
   async resolveSteamId(input: string): Promise<string> {
@@ -211,6 +239,7 @@ export class SteamApi {
         // The schema leaves the description out for hidden achievements; the player's own list (also English) often has it.
         description: d.description?.trim() || st?.description?.trim() || null,
         hidden: d.hidden === 1 || d.hidden === true,
+        unlocked: st?.achieved === 1,
         unlockedOn: st?.achieved === 1 && st.unlocktime > 0 ? todayIn(tz, new Date(st.unlocktime * 1000)) : null,
         rarityPct: r !== undefined && Number.isFinite(r) ? Math.min(100, Math.max(0, r)) : null,
         iconUrl: isSteamCdnUrl(d.icon) ? d.icon : null,
@@ -237,7 +266,7 @@ export class SteamApi {
       apiName: a.apiname,
       name: (a.name ?? a.apiname).trim(),
       description: a.description?.trim() || null,
-      unlockedOn: todayIn(tz, new Date(a.unlocktime * 1000)),
+      unlockedOn: a.unlocktime > 0 ? todayIn(tz, new Date(a.unlocktime * 1000)) : null,
       rarityPct: Number.isFinite(rarity.get(a.apiname)) ? rarity.get(a.apiname)! : null,
     }));
   }
@@ -335,8 +364,16 @@ export class SteamImporter {
       job.progress = { done: 0, total: forAchievements.length, step: "Reading achievements" };
       const trackedAch = await this.db.select().from(achievements);
       for (const { game, appId } of forAchievements) {
-        const got = await api.unlocked(steamId, appId, tz);
+        const got = await api.unlocked(steamId, appId, tz).catch((e) => {
+          // One game Steam won't answer about doesn't fail the preview.
+          if (e instanceof SteamRequestError) return e;
+          throw e;
+        });
         job.progress.done++;
+        if (got instanceof SteamRequestError) {
+          preview.skipped.push({ title: game.title, reason: "Steam wouldn't share them for this game" });
+          continue;
+        }
         if (got === null) {
           preview.skipped.push({ title: game.title, reason: "No achievements on Steam, or they're hidden" });
           continue;
@@ -348,7 +385,7 @@ export class SteamImporter {
         for (const s of got) {
           const t = byName.get(s.name.toLowerCase());
           if (!t) unlocked.push(s);
-          else if (t.status !== "Unlocked" || t.unlockedOn !== s.unlockedOn || (t.rarityPct == null && s.rarityPct != null)) {
+          else if (t.status !== "Unlocked" || (s.unlockedOn && t.unlockedOn !== s.unlockedOn) || (t.rarityPct == null && s.rarityPct != null)) {
             updates.push({ achievementId: t.id, name: t.name, unlockedOn: s.unlockedOn, rarityPct: t.rarityPct ?? s.rarityPct });
           }
         }
@@ -433,7 +470,7 @@ export class SteamImporter {
           for (const u of a.updates) {
             const [row] = await tx.select().from(achievements).where(eq(achievements.id, u.achievementId));
             if (!row) continue;
-            const changes = { status: "Unlocked", unlockedOn: u.unlockedOn, rarityPct: u.rarityPct };
+            const changes = { status: "Unlocked", unlockedOn: u.unlockedOn ?? row.unlockedOn, rarityPct: u.rarityPct };
             undo.push(restoreOp("achievements", row, changes));
             await tx.update(achievements).set(changes).where(eq(achievements.id, row.id));
             achievementsUpdated++;
@@ -442,7 +479,19 @@ export class SteamImporter {
         // Steam's unlocked list alone is partial: have the full list (locked ones too) read next, adopting these rows by name.
         await tx.update(games).set({ achievementsSyncedAt: null }).where(eq(games.id, a.gameId));
         if (s.addUnlocked) {
+          // The automatic read may have added some of these since the preview: those are unlocked where they are.
+          const rowFor = rowMatcher(await tx.select().from(achievements).where(eq(achievements.gameId, a.gameId)));
           for (const n of a.unlocked) {
+            const had = rowFor(n);
+            if (had) {
+              if (had.status !== "Unlocked") {
+                const changes = { status: "Unlocked", unlockedOn: n.unlockedOn ?? had.unlockedOn };
+                undo.push(restoreOp("achievements", had, changes));
+                await tx.update(achievements).set(changes).where(eq(achievements.id, had.id));
+                achievementsUpdated++;
+              }
+              continue;
+            }
             const [row] = await tx
               .insert(achievements)
               .values({ gameId: a.gameId, name: n.name, description: n.description, type: "Base", status: "Unlocked", unlockedOn: n.unlockedOn, rarityPct: n.rarityPct })
@@ -457,7 +506,7 @@ export class SteamImporter {
         toLink.length && `linked ${toLink.length}`,
         achievementsAdded + achievementsUpdated && `${achievementsAdded + achievementsUpdated} achievements`,
       ].filter(Boolean);
-      const activityId = await record(tx, { action: "steam.import", summary: `Steam import: ${parts.join(", ")}`, undo, source });
+      const activityId = await record(tx, { action: "steam.import", summary: `Steam import: ${parts.join(", ") || "nothing new"}`, undo, source });
       return { result: { added, linked: toLink.length, achievementsAdded, achievementsUpdated }, activityId };
     });
     this.jobs.delete(sel.previewId); // a preview is applied once

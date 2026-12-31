@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeAllSync, describeFinishSync, describeGameSync, finishHours, finishMinutes, type GameSteamSync } from "./steam-sync.ts";
+import { describeAchievementRun, describeAllSync, describeFinishSync, describeGameSync, finishHours, finishMinutes, type GameSteamSync } from "./steam-sync.ts";
 
 function result(over: Partial<GameSteamSync> = {}, play: Partial<GameSteamSync["playtime"]> = {}): GameSteamSync {
   return {
@@ -47,6 +47,15 @@ describe("what syncing everything says", () => {
   const play = { configured: true, playtime: { lastRunAt: null, lastError: null, addedMin: 130 }, wishlist: { lastRunAt: null, lastError: null, added: 1 } };
   const ach = { at: "2026-12-12T12:00:00Z", games: 4, added: 0, unlocked: 3, stoppedBecause: null };
   const none = { ...play, playtime: { ...play.playtime, addedMin: 0 }, wishlist: { ...play.wishlist, added: 0 } };
+
+  it("doesn't say up to date while games are still being read", () => {
+    const run = { at: "", games: 0, added: 0, unlocked: 0, stoppedBecause: null };
+    expect(describeAchievementRun(run)).toEqual({ message: "Everything is up to date." });
+    expect(describeAchievementRun({ ...run, queued: 12 })).toEqual({ message: "Reading 12 more games. Their full lists show up here in a few minutes." });
+    expect(describeAchievementRun({ ...run, games: 2, unlocked: 3, queued: 1 }).message).toBe("Synced 2 games: 3 unlocked. Reading 1 more game. Its full list shows up here in a few minutes.");
+    expect(describeAchievementRun({ ...run, stoppedBecause: "A sync is already running." })).toEqual({ message: "A sync is already running.", tone: "error" });
+    expect(describeAllSync("Steam is busy.", { ...run, queued: 3 }).message).toContain("Reading 3 more games. Their full lists show up on Achievements in a few minutes.");
+  });
 
   it("sums up, or says all is up to date", () => {
     expect(describeAllSync(play, ach).message).toBe("Synced with Steam: 2h 10m of play time added, 3 achievements unlocked, 1 game added to your wishlist.");

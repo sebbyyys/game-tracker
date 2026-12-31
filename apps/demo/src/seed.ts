@@ -14,7 +14,7 @@ const SEEDED_KEY = "demo_seeded";
  * this value, the worker wipes that visitor's demo and seeds it again, so they get the new data without clicking
  * "Reset demo". Bump it whenever demo-seed.json, demoExtras handling or the covers change.
  */
-export const DEMO_SEED_VERSION = "2026-12-26.1";
+export const DEMO_SEED_VERSION = "2026-12-31.1";
 
 export interface DemoExtras {
   price?: {
@@ -145,6 +145,8 @@ async function seedAll(db: Db, tz: string): Promise<void> {
   const now = new Date();
   const rows = await db.select({ id: games.id, title: games.title }).from(games).where(isNull(games.deletedAt));
   const idOf = new Map(rows.map((r) => [r.title, r.id]));
+  // Lists in the demo are whole, so none reads as "not loaded yet".
+  const listed = new Set((await db.selectDistinct({ gameId: achievements.gameId }).from(achievements)).map((a) => a.gameId));
   for (const r of rows) {
     const x = extras[r.title];
     await db
@@ -154,6 +156,7 @@ async function seedAll(db: Db, tz: string): Promise<void> {
         ...coverFields(r.title),
         detailsCheckedAt: now,
         compatCheckedAt: now,
+        ...(listed.has(r.id) ? { achievementsSyncedAt: now } : {}),
         ...(x?.ongoing ? { ongoing: true } : {}),
         ...(x?.tags ? { tags: x.tags } : {}),
         ...(x?.genres ? { genres: x.genres } : {}),

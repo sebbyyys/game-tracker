@@ -92,6 +92,8 @@ html .pn.flush.ao-list { padding: 0; overflow: hidden; }
 .ao-pick-list button:hover { background: var(--hover); }
 .ao-pick-list [aria-selected="true"] button { background: var(--inset); }
 .ao-pick-none { padding: var(--s-3); }
+.ao-pick-list ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.ao-pick-h { display: block; padding: var(--s-3) var(--s-3) var(--s-1); font-size: var(--fs-xs); font-weight: 600; color: var(--text2); }
 
 /* Single view */
 .ad { display: flex; flex-direction: column; gap: var(--s-4); }
