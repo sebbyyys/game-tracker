@@ -138,10 +138,20 @@ export class SteamApi {
       throw e;
     }
     if (res.status === 429 || res.status >= 500) throw new SteamUnavailableError(`Steam answered ${res.status}. Try again later.`);
-    if (res.status === 401 || res.status === 403) throw new SteamError("Steam rejected the API key. Check STEAM_API_KEY in the server's .env.");
+    if (res.status === 401 || res.status === 403) {
+      // About one game, this may only mean Steam won't share that game. It is the key when check() is refused too.
+      if (!params.appid) throw new SteamError("Steam rejected the API key. Check STEAM_API_KEY in the server's .env.");
+      await this.check();
+      throw new SteamRequestError(`Steam wouldn't share this game's achievements (it answered ${res.status}). It may not be released or owned, or its stats are private.`);
+    }
     if (res.status === 400 && path.includes("GetPlayerAchievements")) return (await res.json().catch(() => ({}))) as T; // "no stats" comes back as 400
     if (!res.ok) throw new SteamRequestError(`Steam answered ${res.status}. Try again later.`);
     return (await res.json()) as T;
+  }
+
+  /** A call about no game in particular: it fails only when Steam or the key is the trouble. */
+  async check(): Promise<void> {
+    await this.get("/ISteamUser/ResolveVanityURL/v1/", { vanityurl: "steam" });
   }
 
   async resolveSteamId(input: string): Promise<string> {
@@ -335,8 +345,16 @@ export class SteamImporter {
       job.progress = { done: 0, total: forAchievements.length, step: "Reading achievements" };
       const trackedAch = await this.db.select().from(achievements);
       for (const { game, appId } of forAchievements) {
-        const got = await api.unlocked(steamId, appId, tz);
+        const got = await api.unlocked(steamId, appId, tz).catch((e) => {
+          // One game Steam won't answer about doesn't fail the preview.
+          if (e instanceof SteamRequestError) return e;
+          throw e;
+        });
         job.progress.done++;
+        if (got instanceof SteamRequestError) {
+          preview.skipped.push({ title: game.title, reason: "Steam wouldn't share them for this game" });
+          continue;
+        }
         if (got === null) {
           preview.skipped.push({ title: game.title, reason: "No achievements on Steam, or they're hidden" });
           continue;

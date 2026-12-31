@@ -274,7 +274,7 @@ describe("the light check for played games", () => {
     expect(await t.sync.checkPlayed()).toMatchObject({ games: 1 });
   });
 
-  it("skips a game Steam refuses and reads the rest, but stops after three in a row", async () => {
+  it("skips a game Steam refuses and reads the rest, also three or more in a row", async () => {
     const t = await setup();
     for (let i = 1; i <= 6; i++) await t.game(i, { json: { status: "playing" }, read: (10 - i) * DAY });
 
@@ -283,11 +283,11 @@ describe("the light check for played games", () => {
     expect(await t.sync.run()).toMatchObject({ games: 2, skipped: 4, stoppedBecause: null });
     expect(t.asked()).toEqual([1, 2, 3, 4, 5, 6]);
 
-    // Three in a row stop the run. The refused ones went to the back, so the two good ones were read first.
+    // Steam still answers about other things, so three in a row don't stop the run. The refused ones went to the back.
     t.forget();
     t.later(7 * HOUR);
-    expect(await t.sync.run()).toMatchObject({ games: 2, skipped: 2, stoppedBecause: "Steam answered 400. Try again later." });
-    expect(t.asked()).toEqual([3, 6, 1, 2, 4]);
+    expect(await t.sync.run()).toMatchObject({ games: 2, skipped: 4, stoppedBecause: null });
+    expect(t.asked()).toEqual([3, 6, 1, 2, 4, 5]);
   });
 
   it("a refused game that was never read is left alone for 6 hours, not asked about every minute", async () => {
