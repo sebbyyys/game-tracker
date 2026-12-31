@@ -3,7 +3,6 @@ import { useEffect, useRef } from "react";
 import type { BacklogAge, BestOf, GameList, GameListDetail, GenreSpread, Habits, LookBackRow, PersonStats, ReleaseAgeSplit, Spending, TimeOfDay } from "@gt/core";
 import { api, type Mutation } from "./api.ts";
 import type {
-  AchievementSummaryRow,
   ActivityItem,
   AuthStatus,
   Profile,
@@ -48,7 +47,6 @@ export const keys = {
   games: (q?: string) => ["data", "games", q ?? ""] as const,
   game: (id: number) => ["data", "game", id] as const,
   achievements: (gameId?: number) => ["data", "achievements", gameId ?? "all"] as const,
-  achievementSummary: ["data", "achievements", "summary"] as const,
   lookup: (status?: string) => ["data", "lookup", status ?? "all"] as const,
   settings: ["data", "settings"] as const,
   setup: ["data", "setup"] as const,
@@ -103,7 +101,6 @@ export const queryOptions = {
   setup: () => ({ queryKey: keys.setup, queryFn: () => api<SetupState>("/api/setup"), staleTime: 60_000 }),
   lookup: (status?: string) => ({ queryKey: keys.lookup(status), queryFn: () => api<LookupItem[]>("/api/lookup", { query: { status } }) }),
   achievements: (gameId?: number) => ({ queryKey: keys.achievements(gameId), queryFn: () => api<Achievement[]>("/api/achievements", { query: { gameId } }) }),
-  achievementSummary: () => ({ queryKey: keys.achievementSummary, queryFn: () => api<AchievementSummaryRow[]>("/api/achievements/summary") }),
   sessions: (f: { from?: string; to?: string; gameId?: number } = {}) => ({ queryKey: keys.sessions(f), queryFn: () => api<SessionItem[]>("/api/sessions", { query: f }) }),
   wrappedYears: () => ({ queryKey: keys.wrappedYears, queryFn: () => api<{ years: number[]; current: number }>("/api/wrapped") }),
   /** The automatic achievement sync: how it stands and what its last run brought. */
@@ -169,7 +166,6 @@ export const useEnrich = () =>
     refetchInterval: (q) => (q.state.data?.enabled && (q.state.data.queued > 0 || q.state.data.paused) ? 5000 : false),
   });
 export const useAchievements = (gameId?: number) => useQuery(queryOptions.achievements(gameId));
-export const useAchievementSummary = () => useQuery(queryOptions.achievementSummary());
 export const useLookup = (status?: string) => useQuery(queryOptions.lookup(status));
 export const useSettings = () => useQuery(queryOptions.settings());
 export const useSetup = () => useQuery(queryOptions.setup());

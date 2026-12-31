@@ -176,7 +176,14 @@
     {"game": "Psychonauts 2", "name": "Badge Collector", "description": "Earn every badge.", "type": "Base", "status": "Unlocked", "unlockedOn": "2026-11-25", "rarityPct": 37.0, "notes": null},
     {"game": "Psychonauts 2", "name": "Figment Hunter", "description": "Sweep a level clean.", "type": "Base", "status": "Unlocked", "unlockedOn": "2026-11-28", "rarityPct": 16.4, "notes": null},
     {"game": "Psychonauts 2", "name": "Lost Luggage", "description": "Reunite every bag with its tag.", "type": "Base", "status": "Locked", "unlockedOn": null, "rarityPct": 14.0, "notes": null},
-    {"game": "Psychonauts 2", "name": "Full Psi", "description": "Max out your rank.", "type": "Base", "status": "Locked", "unlockedOn": null, "rarityPct": 8.9, "notes": null}
+    {"game": "Psychonauts 2", "name": "Full Psi", "description": "Max out your rank.", "type": "Base", "status": "Locked", "unlockedOn": null, "rarityPct": 8.9, "notes": null},
+    {"game": "Hollow Knight", "name": "Old Nail", "description": "Sharpen your first blade.", "type": "Base", "status": "Unlocked", "unlockedOn": "2026-02-21", "rarityPct": 54.3, "notes": null},
+    {"game": "Hollow Knight", "name": "Charm Collector", "description": "Carry five charms at once.", "type": "Base", "status": "Unlocked", "unlockedOn": "2026-02-22", "rarityPct": 31.8, "notes": null},
+    {"game": "Hollow Knight", "name": "Lamp of the Deep", "description": "Light every lamp below the town.", "type": "Base", "status": "Locked", "unlockedOn": null, "rarityPct": 9.6, "notes": null},
+    {"game": "Hollow Knight", "name": "Pale Court", "description": "Finish the last trial.", "type": "Base", "status": "Locked", "unlockedOn": null, "rarityPct": 3.1, "notes": null},
+    {"game": "Outer Wilds", "name": "First Launch", "description": "Leave the village.", "type": "Base", "status": "Locked", "unlockedOn": null, "rarityPct": 91.0, "notes": null},
+    {"game": "Outer Wilds", "name": "Quiet Signal", "description": "Follow one signal to its source.", "type": "Base", "status": "Locked", "unlockedOn": null, "rarityPct": 28.4, "notes": null},
+    {"game": "Outer Wilds", "name": "Deep Sky", "description": "Visit every body in the system.", "type": "Base", "status": "Locked", "unlockedOn": null, "rarityPct": 7.2, "notes": null}
   ],
   "demoIcons": {
     "Needle and Thread": "bell",
@@ -260,7 +267,14 @@
     "Badge Collector": "star",
     "Figment Hunter": "feather",
     "Lost Luggage": "key",
-    "Full Psi": "sun"
+    "Full Psi": "sun",
+    "Old Nail": "sword",
+    "Charm Collector": "gem",
+    "Lamp of the Deep": "sun",
+    "Pale Court": "crown",
+    "First Launch": "rocket",
+    "Quiet Signal": "compass",
+    "Deep Sky": "moon"
   },
   "lookup": [
     {"name": "Lies of P", "status": "Pending", "notes": "Looks like a soulslike take on Pinocchio."},

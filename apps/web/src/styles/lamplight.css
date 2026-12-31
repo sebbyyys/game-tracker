@@ -163,7 +163,6 @@ html[data-style="lamplight"] .toast.error { border-radius: 26px; }
 html[data-style="lamplight"] #tip { border-radius: 10px; }
 
 /* Light: the badges that carry a dark icon get a light one on the darker goal colour. */
-html[data-style="lamplight"][data-theme="light"] .ach-tile.on .ach-badge, html[data-style="lamplight"][data-theme="light"] .ach-tile.on .ach-badge svg.i,
 html[data-style="lamplight"][data-theme="light"] .ach-row.on .ach-badge svg.i { color: #fff; }
 
 @media (max-width: 760px) {
@@ -290,10 +289,28 @@ html[data-style="lamplight"] .tg-hgroup .tg-hbar { background: var(--room-track)
 html[data-style="lamplight"] .ach-rcs-head h2 { font: 750 1.1875rem/1.25 var(--display); font-stretch: 115%; }
 html[data-style="lamplight"] .ach-rc { border-color: transparent; box-shadow: none; }
 html[data-style="lamplight"] .ach-rc.rare { border-color: color-mix(in srgb, var(--h-goal) 45%, transparent); }
-html[data-style="lamplight"] .ach-tile { border-radius: 20px; box-shadow: none; }
-html[data-style="lamplight"] .ach-tl { max-width: 920px; gap: 28px; }
-html[data-style="lamplight"] .ach-tl-month.pn { padding: 0; background: none; border: 0; border-radius: 0; }
-html[data-style="lamplight"] .ach-tl-month h2 { margin-inline: 4px; font: 750 1.1875rem/1.25 var(--display); font-stretch: 115%; }
+html[data-style="lamplight"] .ach-secs.list { max-width: 920px; }
+html[data-style="lamplight"] .ach-sec-name { font: 750 1.1875rem/1.25 var(--display); font-stretch: 115%; word-spacing: 0; }
+html[data-style="lamplight"] .ach-sec-h button { border-bottom-color: var(--line); }
+html[data-style="lamplight"] .ach-sec-h button:hover { border-bottom-color: var(--lamp); }
+/* Cards are covers standing in the lamp light, with no box round them. */
+html[data-style="lamplight"] .ach-card { padding: 0; background: none; border: 0; box-shadow: none; }
+html[data-style="lamplight"] .ach-card-art { border-radius: 14px; box-shadow: 0 0 0 1px var(--line), 0 22px 36px -26px color-mix(in srgb, var(--lamp) 75%, transparent); }
+html[data-style="lamplight"] .ach-card:hover .ach-card-art { box-shadow: 0 0 0 2px var(--lamp), 0 22px 40px -20px color-mix(in srgb, var(--lamp) 80%, transparent); }
+html[data-style="lamplight"] .ach-card.done .ach-card-art { box-shadow: 0 0 0 2px var(--h-done), 0 22px 36px -26px color-mix(in srgb, var(--lamp) 75%, transparent); }
+html[data-style="lamplight"] .ach-card-body { padding: 0 4px var(--s-2); }
+html[data-style="lamplight"] .ach-card-open { font: 700 1rem/1.25 var(--display); font-stretch: 112%; word-spacing: 0; }
+html[data-style="lamplight"] .ach-card-open::after { border-radius: 14px; }
+html[data-style="lamplight"] .ach-card .ach-bar { background: var(--room-track); }
+html[data-style="lamplight"] .ach-card-game { top: var(--s-2); right: var(--s-2); }
+html[data-style="lamplight"] .ach-tl-line > li::before { background: var(--room-track); }
+html[data-style="lamplight"] .ach-tl-line > .ach-tl-gap::before { background: repeating-linear-gradient(to bottom, var(--room-track) 0 3px, transparent 3px 10px); }
+html[data-style="lamplight"] .ach-tl-year h2 { font: 750 1.25rem/1.55 var(--display); font-stretch: 115%; border-color: color-mix(in srgb, var(--lamp) 60%, transparent); box-shadow: 0 0 24px -6px color-mix(in srgb, var(--lamp) 70%, transparent); }
+html[data-style="lamplight"] .ach-tl-month h3 { font: 750 1.1875rem/1.3 var(--display); font-stretch: 115%; word-spacing: 0; }
+html[data-style="lamplight"] .ach-tl-month::after { background: var(--lamp); }
+html[data-style="lamplight"] .ach-tl-block.pn { padding: 0 0 var(--s-2); background: none; border: 0; border-radius: 0; box-shadow: none; }
+html[data-style="lamplight"] .ach-tl-block .ach-tl-head .gart { border-radius: 10px; }
+html[data-style="lamplight"] .ach-tl-ht .rowlink { font: 700 1.0625rem/1.25 var(--display); font-stretch: 112%; word-spacing: 0; }
 html[data-style="lamplight"] .ach-tl-item { border-radius: 0; border-top: 1px solid var(--line); padding-inline: 4px; }
 
 /* One game: its picture lit at the top, then open rows. */

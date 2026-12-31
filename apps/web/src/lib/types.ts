@@ -164,16 +164,6 @@ export interface GameIndexItem {
   artPrefs?: Game["artPrefs"];
 }
 
-export interface AchievementSummaryRow {
-  gameId: number;
-  title: string;
-  total: number;
-  unlocked: number;
-  pct: number | null;
-  complete: boolean;
-  rareCount: number;
-}
-
 export interface ActivityItem {
   id: number;
   at: string;

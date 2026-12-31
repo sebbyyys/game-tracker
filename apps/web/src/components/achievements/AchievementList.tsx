@@ -9,18 +9,14 @@ import type { Achievement } from "../../lib/types.ts";
 import { today } from "./AchievementDialog.tsx";
 import { AchIcon } from "./AchIcon.tsx";
 import { HIDDEN_BY_STEAM, hiddenBySteam } from "./achOne.ts";
+import type { GameProgress } from "./achSections.ts";
+import { SyncGameButton } from "./sync.tsx";
 import { RareIcon } from "../icons/OwnIcon.tsx";
 
-export interface AchGroup {
-  gameId: number;
-  game: ArtGame;
+/** A game's block: its progress (from every achievement it has) and the ones the filters leave showing. */
+export interface AchGroup extends GameProgress {
+  game: ArtGame & { achievementsSyncedAt?: string | null };
   items: Achievement[];
-  unlocked: number;
-  rare: number;
-  /** Every achievement the game has, however the page is filtered. */
-  total: number;
-  /** Latest unlock date, for sorting. */
-  lastUnlocked: string | null;
 }
 
 /** Reordering the game groups: `onMove` puts the group at `from` at position `to` (both indexes into the shown groups). */
@@ -114,8 +110,7 @@ export function AchievementList({ isOpen, onToggleGroup, groups, title, selected
   return (
     <div className={`ach-groups${drag ? " is-dragging" : ""}`} ref={wrap}>
       {groups.map((g, gi) => {
-        const pct = g.items.length ? g.unlocked / g.items.length : 0;
-        const done = g.unlocked === g.items.length && g.items.length > 0;
+        const pct = g.total ? g.unlocked / g.total : 0;
         const open = isOpen(g.gameId);
         const bodyId = `ach-body-${g.gameId}`;
         return (
@@ -150,16 +145,23 @@ export function AchievementList({ isOpen, onToggleGroup, groups, title, selected
                   <IconButton icon={ExternalLink} label={`Open game: ${title(g.gameId)}`} className="ach-gopen" onClick={() => onOpenGame(g.gameId)} />
                 </span>
                 <span className="ach-gsub">
-                  {g.unlocked} of {g.items.length} unlocked
+                  {g.notLoaded ? `${g.unlocked} unlocked` : `${g.unlocked} of ${g.total} unlocked`}
+                  {g.notLoaded ? <span className="ach-noload">Locked ones not loaded yet</span> : null}
                   {g.rare > 0 ? <span className="ach-rare-n"><Icon icon={RareIcon} small />{g.rare} rare</span> : null}
                 </span>
               </div>
-              <div className="ach-gfoot">
-                <span className={`ach-bar${done ? " done" : ""}`} role="progressbar" aria-label={`${title(g.gameId)} progress`} aria-valuenow={Math.round(pct * 100)} aria-valuemin={0} aria-valuemax={100}>
-                  <i className="grow-x" style={{ "--p": pct } as CSSProperties} />
-                </span>
-                <span className="ach-gpct">{done ? <Icon icon={Check} label="Complete" /> : formatPercent(pct)}</span>
-              </div>
+              {g.notLoaded ? (
+                <div className="ach-gfoot ach-gload">
+                  <SyncGameButton size="sm" gameId={g.gameId} steamAppId={g.game.steamAppId} syncedAt={g.game.achievementsSyncedAt} />
+                </div>
+              ) : (
+                <div className="ach-gfoot">
+                  <span className={`ach-bar${g.done ? " done" : ""}`} role="progressbar" aria-label={`${title(g.gameId)} progress`} aria-valuenow={Math.round(pct * 100)} aria-valuemin={0} aria-valuemax={100}>
+                    <i className="grow-x" style={{ "--p": pct } as CSSProperties} />
+                  </span>
+                  <span className="ach-gpct">{g.done ? <Icon icon={Check} label="Complete" /> : formatPercent(pct)}</span>
+                </div>
+              )}
             </header>
             <Collapse id={bodyId} open={open}>
               <ul className="ach-list">

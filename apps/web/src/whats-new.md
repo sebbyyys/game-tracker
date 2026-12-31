@@ -2,6 +2,14 @@
 
 What has changed in Game Tracker, newest first. The app shows this list on its What's new page.
 
+## 2026-12-31
+
+### A tidier Achievements page (round 70)
+- A game whose locked achievements have not been loaded from Steam no longer looks complete. It says how many you have unlocked, and that the rest is not loaded yet.
+- **By game** is split into Playing, Completed, Backlog, started, and Not started, and every view can be filtered by where a game stands.
+- **Grid** now shows one card a game, with its cover, progress and latest unlocks.
+- **Timeline** is a real timeline: a line with a dot for each day, marks for months and years, and buttons to jump to a year.
+
 ## 2026-12-30
 
 ### Artwork comes back by itself (round 69)

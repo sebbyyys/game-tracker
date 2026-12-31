@@ -1,16 +1,20 @@
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { ChevronsDownUp, ChevronsUpDown, Plus } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { formatPercent, isRare, pluralize } from "@gt/core";
+import { pluralize } from "@gt/core";
 import { AchievementDialog, today } from "../components/achievements/AchievementDialog.tsx";
 import { ImportListDialog } from "../components/achievements/ImportListDialog.tsx";
 import { RecentlyUnlocked } from "../components/achievements/RecentlyUnlocked.tsx";
 import { SyncLine } from "../components/achievements/sync.tsx";
 import { AchievementList, type AchGroup } from "../components/achievements/AchievementList.tsx";
 import { AchFilterBar } from "../components/achievements/AchFilters.tsx";
-import { AchGrid, AchTimeline, type ItemHandlers } from "../components/achievements/AchViews.tsx";
-import { DEFAULT_FILTERS, FILTERS_KEY, ORDER_KEY, SORT_KEY, VIEW_KEY, achChoiceCounts, matchesAch, type AchView, moveInOrder, rankOrder, readFilters, readOrder, readSort, readView, useStored, type AchFilters } from "../components/achievements/achViews.ts";
-import { useOpenGroups } from "../components/achievements/useOpenGroups.ts";
+import { AchGameGrid, type AchCard } from "../components/achievements/AchGameGrid.tsx";
+import { AchSections } from "../components/achievements/AchSections.tsx";
+import { AchTimeline, type ItemHandlers } from "../components/achievements/AchTimeline.tsx";
+import { gameProgress, inSections, latestOf, needsHeadings, rowsByGame, sortGames, totalsLine } from "../components/achievements/achSections.ts";
+import { milestones } from "../components/achievements/achTimeline.ts";
+import { DEFAULT_FILTERS, FILTERS_KEY, ORDER_KEY, SORT_KEY, VIEW_KEY, achChoiceCounts, gridFilters, matchesAch, type AchView, moveInOrder, rankOrder, readFilters, readOrder, readSort, readView, useStored, type AchFilters, type GameLookup } from "../components/achievements/achViews.ts";
+import { useOpenGroups, useSectionFolds } from "../components/achievements/useOpenGroups.ts";
 import { OneGame, usePickGames } from "../components/achievements/OneGame.tsx";
 import { saveLastGame } from "../components/achievements/achOne.ts";
 import { usePinned } from "../lib/pin.ts";
@@ -22,7 +26,7 @@ import { Menu, MenuOpt } from "../components/Menu.tsx";
 import { Button, EmptyState, ErrorState, PageHead, Panel, Skeleton } from "../components/ui.tsx";
 import { api, type Mutation } from "../lib/api.ts";
 import { useRunAction } from "../lib/actions.ts";
-import { useAchievements, useAchievementSummary, useGameIndex } from "../lib/queries.ts";
+import { useAchievements, useEnrich, useGameIndex, useGames } from "../lib/queries.ts";
 import { playCue } from "../lib/sound/cue.ts";
 import type { Achievement } from "../lib/types.ts";
 import { useGameDrawer } from "../router.tsx";
@@ -42,7 +46,9 @@ export function AchievementsPage() {
   const navigate = useNavigate();
   const picks = usePickGames();
   const tab: Tab = search.tab ?? "one";
-  const go = useCallback((patch: AchSearch) => void navigate({ to: ".", search: (prev: Record<string, unknown>) => ({ ...prev, ...patch }) } as never), [navigate]);
+  const go = useCallback((patch: AchSearch) => navigate({ to: ".", search: (prev: Record<string, unknown>) => ({ ...prev, ...patch }) } as never), [navigate]);
+  // From a Grid card. The card is gone once the tab changes, so focus moves to the tab that is now shown.
+  const openOne = useCallback((id: number) => void go({ tab: "one", gameId: id }).then(() => requestAnimationFrame(() => document.getElementById("ach-tab-one")?.focus({ preventScroll: true }))), [go]);
   const pinned = usePinned();
   // The pinned Now playing game, else the most recently played one that has achievements (picks are sorted that way).
   const gameId = search.gameId ?? (pinned != null && picks.some((p) => p.id === pinned) ? pinned : picks[0]?.id) ?? null;
@@ -52,7 +58,7 @@ export function AchievementsPage() {
       <button type="button" role="tab" id="ach-tab-all" aria-selected={tab === "all"} aria-controls="ach-panel" onClick={() => go({ tab: "all" })}>All games</button>
     </div>
   );
-  return tab === "one" ? <OnePage tabs={tabs} gameId={gameId} picks={picks} onSwitch={(id) => go({ tab: "one", gameId: id })} /> : <AllGames tabs={tabs} />;
+  return tab === "one" ? <OnePage tabs={tabs} gameId={gameId} picks={picks} onSwitch={(id) => void go({ tab: "one", gameId: id })} /> : <AllGames tabs={tabs} onOpenOne={openOne} />;
 }
 
 function OnePage({ tabs, gameId, picks, onSwitch }: { tabs: React.ReactNode; gameId: number | null; picks: ReturnType<typeof usePickGames>; onSwitch: (id: number) => void }) {
@@ -101,10 +107,10 @@ function OnePage({ tabs, gameId, picks, onSwitch }: { tabs: React.ReactNode; gam
   );
 }
 
-function AllGames({ tabs }: { tabs: React.ReactNode }) {
+function AllGames({ tabs, onOpenOne }: { tabs: React.ReactNode; onOpenOne: (gameId: number) => void }) {
   const list = useAchievements();
-  const summary = useAchievementSummary();
-  const games = useGameIndex();
+  const games = useGames();
+  const portraits = useEnrich().data?.enabled === true;
   const drawer = useGameDrawer();
   const { run } = useRunAction();
   const [dlg, setDlg] = useState<{ item: Achievement | null } | null>(null);
@@ -120,7 +126,8 @@ function AllGames({ tabs }: { tabs: React.ReactNode }) {
   const clearSelection = useCallback(() => setSelected(new Set()), []);
 
   const byId = useMemo(() => new Map((games.data ?? []).map((g) => [g.id, g])), [games.data]);
-  const title = useCallback((id: number) => byId.get(id)?.title ?? summary.data?.find((s) => s.gameId === id)?.title ?? `Game ${id}`, [byId, summary.data]);
+  const title = useCallback((id: number) => byId.get(id)?.title ?? `Game ${id}`, [byId]);
+  const lookup = useMemo<GameLookup>(() => ({ title, status: (id) => byId.get(id)?.status ?? "backlog" }), [byId, title]);
 
   const toggle = useCallback(
     (a: Achievement) => {
@@ -138,83 +145,69 @@ function AllGames({ tabs }: { tabs: React.ReactNode }) {
   const openMenu = useCallback((item: Achievement, anchor: HTMLElement) => setMenu({ item, anchor }), []);
   const openGame = useCallback((id: number) => drawer.open(id), [drawer]);
 
-  const all = list.data ?? [];
+  const all = useMemo(() => list.data ?? [], [list.data]);
   // Never picked a view: open on Hunting when there are targets.
   const view: AchView = viewPick ?? (all.some((a) => a.target) ? "hunting" : "game");
+  const isGrid = view === "grid";
+  // Grid cards are whole games, so the filters about single achievements don't apply there.
+  const applied = useMemo(() => (isGrid ? gridFilters(filters) : filters), [isGrid, filters]);
+  const needle = q.trim().toLowerCase();
   // Only rows that still exist count (a delete or an undo elsewhere can change the list under the selection).
   const picked = useMemo(() => all.filter((a) => selected.has(a.id)).map((a) => ({ id: a.id, title: a.name })), [all, selected]);
-  const filtered = useMemo(() => {
-    const needle = q.trim().toLowerCase();
-    return all.filter((a) => matchesAch(a, filters, needle, title));
-  }, [all, filters, q, title]);
+  const filtered = useMemo(() => all.filter((a) => matchesAch(a, applied, needle, lookup, undefined, isGrid)), [all, applied, needle, lookup, isGrid]);
   // Each view lists different things (targets, unlocked ones or all of them), so the choices count what this one would show.
   const counts = useMemo(() => {
     const pool = view === "hunting" ? all.filter((a) => a.target) : view === "timeline" ? all.filter((a) => a.status === "Unlocked") : all;
-    return achChoiceCounts(pool, filters, q.trim().toLowerCase(), title);
-  }, [all, view, filters, q, title]);
+    return achChoiceCounts(pool, applied, needle, lookup, isGrid);
+  }, [all, view, applied, needle, lookup, isGrid]);
 
-  const allIds = useMemo(() => [...new Set(all.map((a) => a.gameId))], [all]);
+  const rows = useMemo(() => rowsByGame(all), [all]);
+  // Progress counts every achievement of a game, not only the ones the filters leave showing.
+  const progress = useMemo(() => new Map([...rows].map(([id, r]) => [id, gameProgress(id, r, byId.get(id))])), [rows, byId]);
+  const allIds = useMemo(() => [...rows.keys()], [rows]);
   const fullOrder = useMemo(() => rankOrder(allIds, order, title), [allIds, order, title]);
-
-  const groups = useMemo<AchGroup[]>(() => {
-    const m = new Map<number, Achievement[]>();
-    for (const a of filtered) (m.get(a.gameId) ?? m.set(a.gameId, []).get(a.gameId)!).push(a);
-    const rank = new Map(fullOrder.map((id, i) => [id, i]));
-    const built = [...m.entries()].map(([gameId, items]) => {
-      const full = all.filter((a) => a.gameId === gameId);
-      const unlockedFull = full.filter((a) => a.status === "Unlocked");
-      return {
-        gameId,
-        game: byId.get(gameId) ?? { id: gameId, title: title(gameId) },
-        items: items.sort((a, b) => Number(b.status === "Unlocked") - Number(a.status === "Unlocked") || a.name.localeCompare(b.name)),
-        unlocked: items.filter((a) => a.status === "Unlocked").length,
-        rare: full.filter(isRare).length,
-        total: full.length,
-        lastUnlocked: unlockedFull.reduce<string | null>((m2, a) => (a.unlockedOn && (!m2 || a.unlockedOn > m2) ? a.unlockedOn : m2), null),
-        done: unlockedFull.length / Math.max(1, full.length),
-      };
-    });
-    const byTitle = (a: AchGroup, b: AchGroup) => title(a.gameId).localeCompare(title(b.gameId));
-    built.sort(
-      sort === "order"
-        ? (a, b) => (rank.get(a.gameId) ?? 0) - (rank.get(b.gameId) ?? 0)
-        : sort === "recent"
-          ? (a, b) => (a.lastUnlocked === b.lastUnlocked ? byTitle(a, b) : !a.lastUnlocked ? 1 : !b.lastUnlocked ? -1 : a.lastUnlocked < b.lastUnlocked ? 1 : -1)
-          : sort === "complete"
-            ? (a, b) => b.done - a.done || byTitle(a, b)
-            : byTitle,
-    );
-    return built;
-  }, [all, filtered, byId, title, sort, fullOrder]);
-
-  const visibleIds = useMemo(() => groups.map((g) => g.gameId), [groups]);
-  const open = useOpenGroups(allIds, visibleIds, q.trim());
-  const gameList = useMemo(() => fullOrder.map((id) => ({ id, title: title(id) })).sort((a, b) => a.title.localeCompare(b.title)), [fullOrder, title]);
+  const rank = useMemo(() => new Map(fullOrder.map((id, i) => [id, i])), [fullOrder]);
   const artGame = useCallback((id: number) => byId.get(id) ?? { id, title: title(id) }, [byId, title]);
 
-  const canReorder = view === "game" && sort === "order" && groups.length > 1;
-  const reorder = useMemo(
-    () =>
-      canReorder
-        ? {
-            onMove: (id: number, to: number) => {
-              const from = visibleIds.indexOf(id);
-              if (from < 0 || from === to) return;
-              setOrder(moveInOrder(fullOrder, visibleIds, from, to));
-              setAnnounce(`Moved ${title(id)} to position ${to + 1} of ${visibleIds.length}.`);
-            },
-          }
-        : undefined,
-    [canReorder, visibleIds, fullOrder, setOrder, title],
-  );
+  const groups = useMemo(() => {
+    const built: AchGroup[] = [...rowsByGame(filtered)].map(([gameId, items]) => ({
+      ...progress.get(gameId)!,
+      game: artGame(gameId),
+      items: items.sort((a, b) => Number(b.status === "Unlocked") - Number(a.status === "Unlocked") || a.name.localeCompare(b.name)),
+    }));
+    return sortGames(built, sort, rank, title);
+  }, [filtered, progress, artGame, sort, rank, title]);
+  const cards = useMemo<AchCard[]>(() => (isGrid ? groups.map((g) => ({ ...g, title: title(g.gameId), latest: latestOf(rows.get(g.gameId)!, 5) })) : []), [isGrid, groups, rows, title]);
 
-  const handlers: ItemHandlers = { selected, title, onSelect: select, onOpenGame: openGame, onToggle: toggle, onEdit: edit, onMenu: openMenu };
+  const sections = useMemo(() => inSections(groups), [groups]);
+  const folds = useSectionFolds(`${needle}|${filters.games.join(",")}`, needle !== "" || filters.games.length > 0);
+  // The games whose section is open: Expand all and Collapse all act on these.
+  const visibleIds = (needsHeadings(sections) ? sections.filter((s) => folds.isOpen(s.id)) : sections).flatMap((s) => s.games.map((g) => g.gameId));
+  const open = useOpenGroups(allIds, visibleIds, q.trim());
+  const gameList = useMemo(() => fullOrder.map((id) => ({ id, title: title(id) })).sort((a, b) => a.title.localeCompare(b.title)), [fullOrder, title]);
+
+  // Drag and arrow keys move a game within its own section; games elsewhere keep their places in the saved order.
+  const reorderIn = (ids: number[]) =>
+    view === "game" && sort === "order" && ids.length > 1
+      ? {
+          onMove: (id: number, to: number) => {
+            const from = ids.indexOf(id);
+            if (from < 0 || from === to) return;
+            setOrder(moveInOrder(fullOrder, ids, from, to));
+            setAnnounce(`Moved ${title(id)} to position ${to + 1} of ${ids.length}.`);
+          },
+        }
+      : undefined;
+
+  const handlers = useMemo<ItemHandlers>(() => ({ title, game: artGame, onSelect: select, onOpenGame: openGame, onEdit: edit, onMenu: openMenu }), [title, artGame, select, openGame, edit, openMenu]);
+  const done = useMemo(() => milestones(all, (id) => progress.get(id)?.notLoaded ?? false), [all, progress]);
   const clearFilters = () => {
     setFilters(DEFAULT_FILTERS);
     setQ("");
   };
   const hunt = useMemo(() => huntGroups(filtered, title), [filtered, title]);
-  const flat = useMemo(() => groups.flatMap((g) => g.items), [groups]);
+  const unlockedShown = view === "timeline" ? filtered.filter((a) => a.status === "Unlocked").length : 0;
+  const nothingShown = view === "timeline" ? unlockedShown === 0 : groups.length === 0;
 
   const addBtn = (
     <Button variant="primary" icon={Plus} onClick={() => setDlg({ item: null })}>
@@ -222,11 +215,8 @@ function AllGames({ tabs }: { tabs: React.ReactNode }) {
     </Button>
   );
 
-  const totals = summary.data?.reduce((s, r) => ({ t: s.t + r.total, u: s.u + r.unlocked }), { t: 0, u: 0 });
-  const sub =
-    totals && totals.t > 0
-      ? `${totals.u} of ${totals.t} unlocked across ${summary.data!.length} ${summary.data!.length === 1 ? "game" : "games"} (${formatPercent(totals.u / totals.t)})`
-      : "Track what you've unlocked, game by game.";
+  const loading = list.isLoading || games.isLoading;
+  const sub = (loading ? null : totalsLine([...progress.values()])) ?? "Track what you've unlocked, game by game.";
 
   return (
     <>
@@ -235,9 +225,9 @@ function AllGames({ tabs }: { tabs: React.ReactNode }) {
       </PageHead>
       <SyncLine />
       {tabs}
-      {list.isError ? (
-        <ErrorState error={list.error} retry={() => void list.refetch()} />
-      ) : list.isLoading ? (
+      {list.isError || games.isError ? (
+        <ErrorState error={list.error ?? games.error} retry={() => void Promise.all([list.refetch(), games.refetch()])} />
+      ) : loading ? (
         <Panel><Skeleton heights={[46, 40, 40, 40]} gap={8} /></Panel>
       ) : all.length === 0 ? (
         <Panel>
@@ -248,12 +238,12 @@ function AllGames({ tabs }: { tabs: React.ReactNode }) {
       ) : (
         <>
           {view === "game" || view === "grid" ? <RecentlyUnlocked items={all} game={artGame} title={title} onOpenGame={openGame} onSeeAll={() => setView("timeline")} /> : null}
-          <AchFilterBar filters={filters} onChange={setFilters} counts={counts} q={q} onQ={setQ} games={gameList} sort={sort} onSort={setSort} showSort={view === "game"} onClear={clearFilters} view={view} onView={setView} />
+          <AchFilterBar filters={filters} onChange={setFilters} counts={counts} q={q} onQ={setQ} games={gameList} sort={sort} onSort={setSort} showSort={view === "game" || view === "grid"} onClear={clearFilters} view={view} onView={setView} />
           <div className="ach-tools">
             <span className="muted" aria-live="polite">
-              {view === "hunting" ? `${pluralize(hunt.reduce((n, g) => n + g.total, 0), "target")} in ${hunt.length} ${hunt.length === 1 ? "game" : "games"}` : view === "game" ? `${groups.length} ${groups.length === 1 ? "game" : "games"}` : `${view === "timeline" ? filtered.filter((a) => a.status === "Unlocked").length : filtered.length} ${(view === "timeline" ? filtered.filter((a) => a.status === "Unlocked").length : filtered.length) === 1 ? "achievement" : "achievements"}`}
+              {view === "hunting" ? `${pluralize(hunt.reduce((n, g) => n + g.total, 0), "target")} in ${pluralize(hunt.length, "game")}` : view === "timeline" ? pluralize(unlockedShown, "achievement") : pluralize(groups.length, "game")}
             </span>
-            {view === "game" && groups.length > 0 ? (
+            {view === "game" && visibleIds.length > 0 ? (
               <Button variant="ghost" size="sm" icon={open.anyOpen ? ChevronsDownUp : ChevronsUpDown} onClick={() => open.setAll(!open.anyOpen)}>
                 {open.anyOpen ? "Collapse all" : "Expand all"}
               </Button>
@@ -266,20 +256,24 @@ function AllGames({ tabs }: { tabs: React.ReactNode }) {
             <Panel>
               <EmptyState row title="Nothing unlocked yet">The timeline shows unlocked achievements.</EmptyState>
             </Panel>
-          ) : (view === "timeline" ? filtered.every((a) => a.status !== "Unlocked") : groups.length === 0) ? (
+          ) : nothingShown ? (
             <Panel>
               <NoMatches onClear={clearFilters}>{view === "timeline" && filtered.length > 0 ? "The timeline shows unlocked achievements." : null}</NoMatches>
             </Panel>
-          ) : view === "grid" ? (
-            <AchGrid items={flat} h={handlers} />
           ) : view === "timeline" ? (
-            <AchTimeline items={filtered} h={handlers} />
+            <AchTimeline items={filtered} done={done} selected={selected} h={handlers} />
+          ) : view === "grid" ? (
+            <AchSections kind="cards" sections={inSections(cards)} isOpen={folds.isOpen} onToggle={folds.toggle}>
+              {(s) => <AchGameGrid cards={s.games} portraits={portraits} onOpen={onOpenOne} onOpenGame={openGame} />}
+            </AchSections>
           ) : (
-            <AchievementList isOpen={open.isOpen} onToggleGroup={open.toggle} groups={groups} title={title} selected={selected} onSelect={select} onOpenGame={openGame} onToggle={toggle} onEdit={edit} onMenu={openMenu} reorder={reorder} />
+            <AchSections kind="list" sections={sections} isOpen={folds.isOpen} onToggle={folds.toggle}>
+              {(s) => <AchievementList isOpen={open.isOpen} onToggleGroup={open.toggle} groups={s.games} title={title} selected={selected} onSelect={select} onOpenGame={openGame} onToggle={toggle} onEdit={edit} onMenu={openMenu} reorder={reorderIn(s.games.map((g) => g.gameId))} />}
+            </AchSections>
           )}
         </>
       )}
-      {picked.length ? <DeleteBar kind="achievement" className="ach-bbar" games={picked} onClear={clearSelection} /> : null}
+      {picked.length && !isGrid ? <DeleteBar kind="achievement" className="ach-bbar" games={picked} onClear={clearSelection} /> : null}
       <AchievementDialog open={dlg !== null} item={dlg?.item} onClose={() => setDlg(null)} />
       <Menu anchor={menu?.anchor ?? null} open={menu !== null} onClose={() => setMenu(null)} label="Achievement actions" align="end">
         <MenuOpt

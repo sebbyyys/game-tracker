@@ -371,11 +371,24 @@ html[data-style="midnight"] .tg-hart { grid-column: 1 / -1; width: calc(100% + 2
 html[data-style="midnight"] .tg-hbar i { background: var(--acc2); }
 html[data-style="midnight"] .tg-htitle .rowlink { font-size: 17px; letter-spacing: -.01em; }
 
-html[data-style="midnight"] .ach-rc, html[data-style="midnight"] .ach-tl-month.pn { border-radius: 22px; }
+html[data-style="midnight"] .ach-rc, html[data-style="midnight"] .ach-tl-block.pn { border-radius: 22px; }
 html[data-style="midnight"] .ach-rc-media { width: 80px; height: 80px; border-radius: 16px; }
 html[data-style="midnight"] .ach-rc-media :is(.ach-ico, .ach-ph) { width: 80px; height: 80px; }
-html[data-style="midnight"] .ach-tile { border-radius: 20px; }
-html[data-style="midnight"] .ach-tile:not(.rare, .sel):hover { border-color: color-mix(in srgb, var(--acc) 50%, transparent); }
+html[data-style="midnight"] :is(.ach-sec-name, .ach-card-open, .ach-tl-ht .rowlink, .ach-tl-month h3, .ach-tl-year h2) { font-weight: 600; font-stretch: normal; letter-spacing: -.02em; word-spacing: 0; }
+html[data-style="midnight"] .ach-sec-name { font-size: 20px; }
+html[data-style="midnight"] .ach-sec-h button:hover { border-bottom-color: var(--acc); }
+html[data-style="midnight"] .ach-card { border-radius: 20px; }
+html[data-style="midnight"] .ach-card:not(.done):hover { border-color: color-mix(in srgb, var(--acc) 55%, transparent); background: color-mix(in srgb, var(--acc) 9%, var(--panel)); }
+html[data-style="midnight"] .ach-card-art { border-radius: 14px; }
+html[data-style="midnight"] .ach-card-open { font-size: 16px; }
+html[data-style="midnight"] .ach-card-open::after { border-radius: 20px; }
+html[data-style="midnight"] .ach-card .ach-bar i { background: var(--acc2); }
+html[data-style="midnight"] .ach-card .ach-bar.done i { background: var(--h-done); }
+html[data-style="midnight"] .ach-tl-line > li::before { background: color-mix(in srgb, var(--acc) 45%, var(--line2)); }
+html[data-style="midnight"] .ach-tl-line > .ach-tl-gap::before { background: repeating-linear-gradient(to bottom, color-mix(in srgb, var(--acc) 45%, var(--line2)) 0 3px, transparent 3px 10px); }
+html[data-style="midnight"] .ach-tl-year h2 { border-color: color-mix(in srgb, var(--acc) 55%, var(--line2)); background: color-mix(in srgb, var(--acc) 18%, var(--panel)); }
+html[data-style="midnight"] .ach-tl-month::after { background: var(--acc2); }
+html[data-style="midnight"] .ach-tl-day:not(.rare) .ach-tl-dot { border-color: var(--acc2); }
 html[data-style="midnight"] .ach-tl-item { border-radius: 14px; }
 html[data-style="midnight"] .ach-tl-item:not(.sel):hover { background: color-mix(in srgb, var(--acc) 9%, var(--panel)); }
 

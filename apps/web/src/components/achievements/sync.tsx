@@ -106,13 +106,13 @@ export function syncBlocker(s: SyncStatus | undefined): string | null {
 }
 
 /** One game's "Sync achievements" button with a "Synced 2 minutes ago" note. Disabled with a reason when it can't run. */
-export function SyncGameButton({ gameId, steamAppId, syncedAt }: { gameId: number; steamAppId: number | null | undefined; syncedAt: string | null | undefined }) {
+export function SyncGameButton({ gameId, steamAppId, syncedAt, size }: { gameId: number; steamAppId: number | null | undefined; syncedAt: string | null | undefined; size?: "sm" }) {
   const status = useSyncStatus();
   const { sync, busy } = useSyncGame();
   const why = syncBlocker(status.data) ?? (steamAppId == null ? "This game isn't linked to a Steam app." : null);
   return (
     <>
-      <Button icon={RefreshCw} className={busy ? "is-busy" : undefined} disabled={busy || why != null} title={why ?? "Read this game's achievements from Steam now"} onClick={() => void sync(gameId)}>
+      <Button size={size} icon={RefreshCw} className={busy ? "is-busy" : undefined} disabled={busy || why != null} title={why ?? "Read this game's achievements from Steam now"} onClick={() => void sync(gameId)}>
         {busy ? "Syncing" : "Sync achievements"}
       </Button>
       {steamAppId != null && syncedAt ? <span className="muted ao-synced">Synced {ago(syncedAt)}</span> : null}
