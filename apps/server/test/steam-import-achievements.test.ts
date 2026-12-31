@@ -132,3 +132,36 @@ describe("after a Steam import", () => {
     expect(t.f.requests.some((r) => r.includes("GetSchemaForGame"))).toBe(false);
   });
 });
+
+describe("an unlock Steam has no time for", () => {
+  it("is unlocked with no date, from the import and from the full read", async () => {
+    const t = await setup();
+    t.f.unlocked = { [HADES]: { A1: 0, A2: 0 }, [CELESTE]: { A3: 0 } };
+    // A date of your own stays.
+    const [owl] = await t.db.select().from(achievements);
+    await t.api(`/api/achievements/${owl!.id}`, { method: "PATCH", json: { status: "Unlocked", unlockedOn: "2026-10-10" } });
+    const preview = (await t.steam!.previewNow()).result!;
+    expect(preview.achievements[0]!.unlocked.map((a) => [a.name, a.unlockedOn])).toEqual([["Escaped Tartarus", null]]);
+    expect(preview.achievements[0]!.updates).toEqual([]);
+    await t.apply();
+    await t.bothRead();
+    expect(await t.rows()).toEqual([
+      "Celeste: Escaped Tartarus Locked - A1",
+      "Celeste: Locked One Unlocked - A3",
+      "Celeste: Night Owl Locked - A2",
+      "Hades II: Escaped Tartarus Unlocked - A1",
+      "Hades II: Locked One Locked - A3",
+      "Hades II: Night Owl Unlocked 2026-10-10 A2",
+    ]);
+  });
+
+  it("marks a locked row you had unlocked", async () => {
+    const t = await setup();
+    t.f.unlocked = { [HADES]: { A2: 0 } };
+    const preview = (await t.steam!.previewNow()).result!;
+    expect(preview.achievements[0]!.updates).toMatchObject([{ name: "Night Owl", unlockedOn: null }]);
+    await t.apply();
+    await t.bothRead();
+    expect(await t.rows()).toContain("Hades II: Night Owl Unlocked - A2");
+  });
+});

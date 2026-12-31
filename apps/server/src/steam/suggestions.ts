@@ -178,7 +178,7 @@ export async function suggestCompletion(
   if (game.status === "completed") return false;
   let reason: string | null = null;
   let achievement: string | undefined;
-  if (list.length >= 1 && list.every((a) => a.unlockedOn)) {
+  if (list.length >= 1 && list.every((a) => a.unlocked)) {
     reason = "You've unlocked every achievement.";
   } else {
     const hit = newlyUnlocked.find((a) => STORY_FINISH.test(a.name) || (a.description != null && STORY_FINISH.test(a.description)));

@@ -49,7 +49,8 @@ export interface SteamAchievement {
   apiName: string;
   name: string;
   description: string | null;
-  unlockedOn: string;
+  /** Null when Steam has no time for the unlock. */
+  unlockedOn: string | null;
   rarityPct: number | null;
 }
 
@@ -68,7 +69,7 @@ export interface SteamPreview {
     title: string;
     appId: number;
     /** Tracked achievements Steam has unlocked (status or date changes). */
-    updates: { achievementId: number; name: string; unlockedOn: string; rarityPct: number | null }[];
+    updates: { achievementId: number; name: string; unlockedOn: string | null; rarityPct: number | null }[];
     /** Unlocked on Steam, not tracked. */
     unlocked: SteamAchievement[];
     /** Tracked achievement count for this game (helps decide whether to add the rest). */
@@ -98,6 +99,8 @@ export interface FullAchievement {
   apiName: string;
   name: string;
   description: string | null;
+  unlocked: boolean;
+  /** Null when locked, and when Steam has no time for the unlock. */
   unlockedOn: string | null;
   rarityPct: number | null;
   /** Steam CDN icon URLs (unlocked, locked), when the schema has them and they're on a Steam host. */
@@ -221,6 +224,7 @@ export class SteamApi {
         // The schema leaves the description out for hidden achievements; the player's own list (also English) often has it.
         description: d.description?.trim() || st?.description?.trim() || null,
         hidden: d.hidden === 1 || d.hidden === true,
+        unlocked: st?.achieved === 1,
         unlockedOn: st?.achieved === 1 && st.unlocktime > 0 ? todayIn(tz, new Date(st.unlocktime * 1000)) : null,
         rarityPct: r !== undefined && Number.isFinite(r) ? Math.min(100, Math.max(0, r)) : null,
         iconUrl: isSteamCdnUrl(d.icon) ? d.icon : null,
@@ -247,7 +251,7 @@ export class SteamApi {
       apiName: a.apiname,
       name: (a.name ?? a.apiname).trim(),
       description: a.description?.trim() || null,
-      unlockedOn: todayIn(tz, new Date(a.unlocktime * 1000)),
+      unlockedOn: a.unlocktime > 0 ? todayIn(tz, new Date(a.unlocktime * 1000)) : null,
       rarityPct: Number.isFinite(rarity.get(a.apiname)) ? rarity.get(a.apiname)! : null,
     }));
   }
@@ -366,7 +370,7 @@ export class SteamImporter {
         for (const s of got) {
           const t = byName.get(s.name.toLowerCase());
           if (!t) unlocked.push(s);
-          else if (t.status !== "Unlocked" || t.unlockedOn !== s.unlockedOn || (t.rarityPct == null && s.rarityPct != null)) {
+          else if (t.status !== "Unlocked" || (s.unlockedOn && t.unlockedOn !== s.unlockedOn) || (t.rarityPct == null && s.rarityPct != null)) {
             updates.push({ achievementId: t.id, name: t.name, unlockedOn: s.unlockedOn, rarityPct: t.rarityPct ?? s.rarityPct });
           }
         }
@@ -451,7 +455,7 @@ export class SteamImporter {
           for (const u of a.updates) {
             const [row] = await tx.select().from(achievements).where(eq(achievements.id, u.achievementId));
             if (!row) continue;
-            const changes = { status: "Unlocked", unlockedOn: u.unlockedOn, rarityPct: u.rarityPct };
+            const changes = { status: "Unlocked", unlockedOn: u.unlockedOn ?? row.unlockedOn, rarityPct: u.rarityPct };
             undo.push(restoreOp("achievements", row, changes));
             await tx.update(achievements).set(changes).where(eq(achievements.id, row.id));
             achievementsUpdated++;

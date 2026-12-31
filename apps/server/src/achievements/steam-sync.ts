@@ -230,7 +230,7 @@ export class AchievementSync {
             name: s.name,
             description: s.description,
             type: "Base",
-            status: s.unlockedOn ? "Unlocked" : "Locked",
+            status: s.unlocked ? "Unlocked" : "Locked",
             unlockedOn: s.unlockedOn,
             rarityPct: s.rarityPct,
             steamApiName: s.apiName,
@@ -239,7 +239,7 @@ export class AchievementSync {
             hidden: s.hidden,
           });
           added++;
-          if (s.unlockedOn) {
+          if (s.unlocked) {
             unlocked++;
             if (isRarePct(s.rarityPct)) unlockedRare++;
             newlyUnlocked.push(s);
@@ -248,9 +248,9 @@ export class AchievementSync {
         }
         const changes: Partial<typeof achievements.$inferInsert> = {};
         if (row.steamApiName !== s.apiName) changes.steamApiName = s.apiName;
-        if (s.unlockedOn && row.status !== "Unlocked") {
+        if (s.unlocked && row.status !== "Unlocked") {
           changes.status = "Unlocked";
-          changes.unlockedOn = s.unlockedOn;
+          if (s.unlockedOn) changes.unlockedOn = s.unlockedOn;
         } else if (s.unlockedOn && row.status === "Unlocked" && !row.unlockedOn) changes.unlockedOn = s.unlockedOn;
         if (s.rarityPct != null && row.rarityPct !== s.rarityPct) changes.rarityPct = s.rarityPct;
         // Never overwrite text the user typed: a description is only filled in when the row has none.
