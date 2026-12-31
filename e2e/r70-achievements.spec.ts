@@ -237,7 +237,9 @@ test("the grid is one card a game; a card opens One game and the small button th
   await expect(page.locator(".ach-card")).toHaveCount(1);
   await search(page);
 
-  await a.getByRole("button", { name: `Open game: ${games.playA.title}` }).click();
+  const own = a.getByRole("button", { name: `Open game: ${games.playA.title}` });
+  expect((await own.boundingBox())!.y - (await a.boundingBox())!.y, "on the cover's top corner").toBeLessThan(40);
+  await own.click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
