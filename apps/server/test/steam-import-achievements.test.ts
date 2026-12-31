@@ -48,12 +48,13 @@ async function setup(env: Record<string, string> = {}) {
   const cfg = { apiKey: "KEY", steamId: "76561190000000001", timeZone: "Europe/London", fetch: fakeSteam(f), gaps: { "*": 0 } };
   const t = await testApp(env, { steam: (db) => new SteamImporter(db, cfg) });
   close = t.close;
-  registerSync(t.db, new AchievementSync(t.db, cfg, { enabled: t.env.ENRICH }));
+  const sync = new AchievementSync(t.db, cfg, { enabled: t.env.ENRICH });
+  registerSync(t.db, sync);
   const hades = (await body(await t.api("/api/games", { method: "POST", json: { title: "Hades II" } }))).result as { id: number };
   await t.api("/api/achievements", { method: "POST", json: { gameId: hades.id, name: "Night Owl", status: "Locked" } });
-  /** Preview, then add Celeste, link Hades II and take its achievements. */
-  const apply = async (link: number[] = [hades.id]) => {
-    const job = await t.steam!.previewNow();
+  /** Preview (or take one made earlier), then add Celeste, link Hades II and take its achievements. */
+  const apply = async (link: number[] = [hades.id], made?: { id: string }) => {
+    const job = made ?? (await t.steam!.previewNow());
     const res = await t.api("/api/import/steam/apply", { method: "POST", json: { previewId: job.id, add: [CELESTE], link, achievements: [{ gameId: hades.id, updates: true, addUnlocked: true }] } });
     expect(res.status).toBe(200);
     return (await body(res)).activityId as number;
@@ -66,7 +67,9 @@ async function setup(env: Record<string, string> = {}) {
   const bothRead = () =>
     vi.waitFor(async () => expect((await t.db.select().from(activity)).filter((a) => a.action === "steam.achievements")).toHaveLength(2));
   const undo = (id: number) => t.api(`/api/activity/${id}/undo`, { method: "POST" });
-  return { ...t, f, hades, apply, rows, bothRead, undo };
+  /** Every game has been read, so nothing is left running. */
+  const allRead = () => vi.waitFor(async () => expect((await t.db.select().from(games)).every((g) => g.achievementsSyncedAt)).toBe(true));
+  return { ...t, f, sync, hades, apply, rows, bothRead, allRead, undo };
 }
 
 const FULL = [
@@ -163,5 +166,37 @@ describe("an unlock Steam has no time for", () => {
     await t.apply();
     await t.bothRead();
     expect(await t.rows()).toContain("Hades II: Night Owl Unlocked - A2");
+  });
+});
+
+describe("rows the game got between the preview and the apply", () => {
+  it("are not added again: a locked one is unlocked, an unlocked one left as it is", async () => {
+    const t = await setup();
+    await t.db.update(games).set({ steamAppId: HADES }).where(eq(games.id, t.hades.id));
+    t.f.unlocked = { [HADES]: { A1: ts("2026-11-02"), A3: ts("2026-11-25") } };
+    const job = await t.steam!.previewNow();
+    // The full list is read meanwhile, before Steam reports A3.
+    t.f.unlocked = { [HADES]: { A1: ts("2026-11-02") } };
+    await t.sync.runPending();
+    t.f.unlocked = { [HADES]: { A1: ts("2026-11-02"), A3: ts("2026-11-25") } };
+    const id = await t.apply([], job);
+    await t.allRead();
+    const hades = async () => (await t.rows()).filter((r) => r.startsWith("Hades"));
+    expect(await hades()).toEqual(["Hades II: Escaped Tartarus Unlocked 2026-11-02 A1", "Hades II: Locked One Unlocked 2026-11-25 A3", "Hades II: Night Owl Locked - A2"]);
+    expect((await t.undo(id)).status).toBe(200);
+    expect(await hades()).toEqual(["Hades II: Escaped Tartarus Unlocked 2026-11-02 A1", "Hades II: Locked One Locked - A3", "Hades II: Night Owl Locked - A2"]);
+  });
+
+  it("are matched by name when they have no Steam name yet", async () => {
+    const t = await setup();
+    const job = await t.steam!.previewNow();
+    await t.api("/api/achievements", { method: "POST", json: { gameId: t.hades.id, name: "escaped tartarus" } });
+    await t.apply(undefined, job);
+    await t.allRead();
+    expect((await t.rows()).filter((r) => r.startsWith("Hades"))).toEqual([
+      "Hades II: Locked One Locked - A3",
+      "Hades II: Night Owl Unlocked 2026-11-20 A2",
+      "Hades II: escaped tartarus Unlocked 2026-11-02 A1",
+    ]);
   });
 });

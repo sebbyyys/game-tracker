@@ -25,7 +25,7 @@ import { record, restoreOp, type ActivitySource, type Mutation, type UndoOp } fr
 import type { Db } from "../db/client.ts";
 import { achievements, games } from "../db/schema.ts";
 import type { FetchLike } from "../enrich/sources.ts";
-import { SteamApi, SteamError, SteamRequestError, SteamUnavailableError, type FullAchievement, type OwnedGame } from "../import/steam.ts";
+import { rowMatcher, SteamApi, SteamError, SteamRequestError, SteamUnavailableError, type FullAchievement, type OwnedGame } from "../import/steam.ts";
 import { ConflictError, NotFoundError } from "../services/errors.ts";
 import { suggestCompletion } from "../steam/suggestions.ts";
 
@@ -117,7 +117,6 @@ const PENDING_BATCH = 20;
 /** After this many games fail one after another, make sure Steam is still answering. */
 const FAILED_IN_A_ROW = 3;
 
-const norm = (s: string) => s.trim().toLowerCase();
 /** The app's "Rare" mark, as core's `isRare`: known rarity under 5%. */
 const isRarePct = (pct: number | null) => pct !== null && pct < 5;
 
@@ -203,9 +202,7 @@ export class AchievementSync {
         return { result: { ...base, total: n.length, unlockedTotal: n.filter((r) => r.status === "Unlocked").length, skipped: "Steam has no achievements for this game, or they're hidden." }, activityId: null };
       }
       const rows = await tx.select().from(achievements).where(eq(achievements.gameId, gameId));
-      const byApi = new Map(rows.filter((r) => r.steamApiName).map((r) => [r.steamApiName!, r]));
-      const byName = new Map<string, (typeof rows)[number]>();
-      for (const r of rows) if (!r.steamApiName && !byName.has(norm(r.name))) byName.set(norm(r.name), r);
+      const rowFor = rowMatcher(rows);
       const undo: UndoOp[] = [];
       const fresh: (typeof achievements.$inferInsert)[] = [];
       let added = 0;
@@ -216,14 +213,7 @@ export class AchievementSync {
       const newlyUnlocked: FullAchievement[] = [];
 
       for (const s of list) {
-        let row = byApi.get(s.apiName);
-        if (!row) {
-          const m = byName.get(norm(s.name));
-          if (m) {
-            byName.delete(norm(s.name));
-            row = m;
-          }
-        }
+        const row = rowFor(s);
         if (!row) {
           fresh.push({
             gameId,
