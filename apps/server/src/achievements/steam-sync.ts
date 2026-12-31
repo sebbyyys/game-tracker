@@ -242,6 +242,8 @@ export class AchievementSync {
           changes.status = "Unlocked";
           if (s.unlockedOn) changes.unlockedOn = s.unlockedOn;
         } else if (s.unlockedOn && row.status === "Unlocked" && !row.unlockedOn) changes.unlockedOn = s.unlockedOn;
+        // An earlier import dated an unlock Steam has no time for as the start of 1970. No other date is ever changed.
+        if (s.unlocked && !s.unlockedOn && row.unlockedOn === "1970-01-01") changes.unlockedOn = null;
         if (s.rarityPct != null && row.rarityPct !== s.rarityPct) changes.rarityPct = s.rarityPct;
         // Never overwrite text the user typed: a description is only filled in when the row has none.
         if (!row.description && s.description) changes.description = s.description;
@@ -256,7 +258,7 @@ export class AchievementSync {
           unlocked++;
           unlockedTotal++;
           if (isRarePct(s.rarityPct ?? row.rarityPct)) unlockedRare++;
-        } else if (changes.steamApiName || changes.rarityPct !== undefined || changes.description || changes.hidden !== undefined || changes.iconUrl || changes.iconGrayUrl) updated++;
+        } else if (changes.steamApiName || changes.unlockedOn !== undefined || changes.rarityPct !== undefined || changes.description || changes.hidden !== undefined || changes.iconUrl || changes.iconGrayUrl) updated++;
       }
       if (fresh.length) {
         const ids = await tx.insert(achievements).values(fresh).returning({ id: achievements.id });

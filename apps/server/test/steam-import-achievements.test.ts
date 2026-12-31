@@ -200,3 +200,30 @@ describe("rows the game got between the preview and the apply", () => {
     ]);
   });
 });
+
+describe("a row dated 1970-01-01", () => {
+  it("loses the date when the full list says unlocked with no time, and only then", async () => {
+    const t = await setup();
+    await t.db.update(games).set({ steamAppId: HADES }).where(eq(games.id, t.hades.id));
+    t.f.unlocked = { [HADES]: { A1: 0, A2: ts("2026-11-20"), A3: 0 } };
+    const add = (name: string, unlockedOn: string) => t.api("/api/achievements", { method: "POST", json: { gameId: t.hades.id, name, status: "Unlocked", unlockedOn } });
+    const [owl] = await t.db.select().from(achievements);
+    await t.api(`/api/achievements/${owl!.id}`, { method: "PATCH", json: { status: "Unlocked", unlockedOn: "1970-01-01" } });
+    await add("Escaped Tartarus", "1970-01-01");
+    await add("Locked One", "2026-10-10");
+    await add("My own goal", "1970-01-01");
+    const run = await body(await t.api(`/api/games/${t.hades.id}/achievements/sync`, { method: "POST" }));
+    const others = ["Hades II: Locked One Unlocked 2026-10-10 A3", "Hades II: My own goal Unlocked 1970-01-01 -", "Hades II: Night Owl Unlocked 1970-01-01 A2"];
+    expect(await t.rows()).toEqual(["Hades II: Escaped Tartarus Unlocked - A1", ...others]);
+    expect((await t.undo(run.activityId)).status).toBe(200);
+    expect(await t.rows()).toContain("Hades II: Escaped Tartarus Unlocked 1970-01-01 -");
+
+    // Also for a row that already carries Steam's name, when that is the only thing to change.
+    await t.sync.syncGame(t.hades.id);
+    await t.db.update(achievements).set({ unlockedOn: "1970-01-01" }).where(eq(achievements.name, "Escaped Tartarus"));
+    const again = await t.sync.syncGame(t.hades.id);
+    expect(again.result.updated).toBe(1);
+    expect(again.activityId).toBeGreaterThan(0);
+    expect(await t.rows()).toEqual(["Hades II: Escaped Tartarus Unlocked - A1", ...others]);
+  });
+});
