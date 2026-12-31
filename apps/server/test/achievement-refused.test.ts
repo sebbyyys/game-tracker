@@ -211,3 +211,10 @@ describe("Sync all", () => {
     await vi.waitFor(async () => expect(await t.read()).toEqual([1, 2, 3]));
   });
 });
+
+it("two asks for the first read at once don't pause it", async () => {
+  const t = await setup(21);
+  await Promise.all([t.sync.runPending(), t.sync.runPending()]);
+  await t.sync.runPending();
+  expect(await t.read()).toEqual(t.range(1, 21));
+});

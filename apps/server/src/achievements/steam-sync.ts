@@ -292,7 +292,8 @@ export class AchievementSync {
    */
   async runPending(): Promise<RunResult | null> {
     if (this.running || this.opts.enabled === false || Date.now() < this.pendingPausedUntil) return null;
-    if (!(await this.countFirstReads())) return null;
+    // Looked at again after the query: losing to a run that started meanwhile must not pause the first reads.
+    if (!(await this.countFirstReads()) || this.running) return null;
     const out = await this.run({ pendingOnly: true });
     if (out.stoppedBecause) this.pendingPausedUntil = Date.now() + PENDING_BACKOFF_MS;
     return out;
