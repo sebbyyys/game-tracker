@@ -20,8 +20,10 @@ type SteamGame = Pick<Game, "steamAppId" | "achievementsSyncedAt" | "trackAchiev
  * A Steam game whose list was never read holds only what was unlocked (from an import): what is still locked isn't known,
  * so it mustn't count as complete.
  */
+export const neverRead = (game: SteamGame): boolean => game.steamAppId != null && game.achievementsSyncedAt == null && game.trackAchievements !== false;
+
 export function listNotLoaded(game: SteamGame | undefined, rows: readonly Pick<Achievement, "status">[]): boolean {
-  return !!game && game.steamAppId != null && game.achievementsSyncedAt == null && game.trackAchievements !== false && rows.length > 0 && rows.every((a) => a.status === "Unlocked");
+  return !!game && neverRead(game) && rows.length > 0 && rows.every((a) => a.status === "Unlocked");
 }
 
 /** A backlog game is started once something in it is unlocked. A game we know nothing about counts as backlog. */
