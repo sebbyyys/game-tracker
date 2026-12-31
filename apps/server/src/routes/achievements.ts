@@ -38,6 +38,7 @@ const syncRun = {
   firstRead: z.boolean().openapi({ description: "Everything unlocked came from games read for the first time (old history)." }),
   skipped: z.number().int(),
   stoppedBecause: z.string().nullable(),
+  queued: z.number().int().optional().openapi({ description: "Sync all only: games never read before, now being read in the background." }),
 };
 const SyncRunModel = z.object(syncRun).openapi("AchievementSyncRun");
 
@@ -355,6 +356,7 @@ export function registerAchievementsRoutes(app: OpenAPIHono<AppEnv>) {
       description:
         "Every tracked game you are playing, and other tracked games that were not synced in the last 6 hours, oldest first, at Steam's usual pace. " +
         "Then the other games on automatic that Steam says were played since their last read (also at most every 6 hours). " +
+        "Games never read (backlog ones too) are not waited for: `queued` counts them, and they are read in the background right after, 20 a minute. " +
         "`stoppedBecause` says why it ended early (Steam busy, a run already going). 503 when Steam isn't set up or is switched off.",
       responses: {
         200: json(SyncRunModel),

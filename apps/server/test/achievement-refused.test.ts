@@ -1,6 +1,6 @@
 /** One game's trouble (refused, garbled, unwritable) must never stop the others from being read; Steam's or the key's must. */
 import { eq } from "drizzle-orm";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { AchievementSync, registerSync } from "../src/achievements/steam-sync.ts";
 import { achievements, games } from "../src/db/schema.ts";
 import type { FetchLike } from "../src/enrich/sources.ts";
@@ -188,5 +188,26 @@ describe("any other failure of one game", () => {
     t.later(20 * MIN);
     await t.sync.runPending();
     expect(await t.read()).toEqual([...t.range(1, 20), 22]);
+  });
+});
+
+describe("Sync all", () => {
+  const press = async (t: Awaited<ReturnType<typeof setup>>) => (await t.api("/api/achievements/sync", { method: "POST" })).json();
+
+  it("includes backlog games never read, without making the request wait for them", async () => {
+    const t = await setup(4);
+    await t.db.update(games).set({ trackAchievements: false }).where(eq(games.id, t.ids[3]!));
+    expect(await press(t)).toMatchObject({ games: 0, queued: 3, stoppedBecause: null });
+    await vi.waitFor(async () => expect(await t.read()).toEqual([1, 2, 3]));
+    expect(t.asked()).toEqual([1, 2, 3]);
+  });
+
+  it("asks again about the ones that failed lately", async () => {
+    const t = await setup(3, { private: [1, 2] });
+    await t.sync.runPending();
+    t.f.private = [];
+    t.later(MIN);
+    expect(await press(t)).toMatchObject({ queued: 2 });
+    await vi.waitFor(async () => expect(await t.read()).toEqual([1, 2, 3]));
   });
 });

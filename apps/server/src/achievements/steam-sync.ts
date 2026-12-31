@@ -5,7 +5,8 @@
  * or when the per-game switch is on (true). Never for games switched off (false). For each tracked game the full
  * Steam list is added (locked ones included) and unlocks are kept up to date, every few hours.
  *
- * Any Steam-linked game never read before (backlog, newly added or imported) gets its full list within a minute or so.
+ * Any Steam-linked game never read before (backlog, newly added or imported) gets its full list within a minute or so,
+ * 20 a minute when many are waiting. The button and a Steam import start that read at once.
  * Other automatic games (backlog and the like) are read again when Steam says they were played after their last read,
  * or when that read is over 30 days old.
  *
@@ -76,6 +77,8 @@ export interface RunResult {
   skipped: number;
   /** Why the run stopped early, if it did. */
   stoppedBecause: string | null;
+  /** On the button only: games never read, left to the first read that starts as the run ends. */
+  queued?: number;
 }
 
 export interface SyncStatus {
@@ -289,11 +292,21 @@ export class AchievementSync {
    */
   async runPending(): Promise<RunResult | null> {
     if (this.running || this.opts.enabled === false || Date.now() < this.pendingPausedUntil) return null;
-    const [r] = await this.db.select({ n: sql<number>`count(*)::int` }).from(games).where(this.firstReadWhere());
-    if (!r?.n) return null;
+    if (!(await this.countFirstReads())) return null;
     const out = await this.run({ pendingOnly: true });
     if (out.stoppedBecause) this.pendingPausedUntil = Date.now() + PENDING_BACKOFF_MS;
     return out;
+  }
+
+  /** Read the games never read now rather than at the next poll (after an import, or on the button). */
+  readNow(): void {
+    this.pendingPausedUntil = 0;
+    void this.runPending().catch((e) => this.opts.log?.(`Achievement sync failed: ${this.safe(e)}`));
+  }
+
+  private async countFirstReads(): Promise<number> {
+    const [r] = await this.db.select({ n: sql<number>`count(*)::int` }).from(games).where(this.firstReadWhere());
+    return r?.n ?? 0;
   }
 
   /** `pendingWhere`, less the games that failed lately: they would be asked about again every minute, ahead of the rest. */
@@ -303,7 +316,8 @@ export class AchievementSync {
   }
 
   /**
-   * `asked`: someone pressed the button, so the games being played are read however recently they were synced.
+   * `asked`: someone pressed the button, so the games being played are read however recently they were synced, and the
+   * games never read (too many to make the request wait for) are read straight after, those that failed lately included.
    * `played`: just these games, however recently they were synced (the light check).
    */
   async run(only: { pendingOnly?: boolean; asked?: boolean; played?: number[]; onRead?: (gameId: number) => void } = {}): Promise<RunResult> {
@@ -312,6 +326,7 @@ export class AchievementSync {
     if (this.running) return { ...out, stoppedBecause: "A sync is already running." };
     if (this.opts.enabled === false) return { ...out, stoppedBecause: "Steam sync is off (ENRICH=off)." };
     this.running = true;
+    if (only.asked) this.failed.clear();
     try {
       const cutoff = new Date(this.now().getTime() - (this.opts.minAgeMs ?? SYNC_INTERVAL_MS));
       const others = only.played || only.pendingOnly ? [] : await this.othersDue(!!only.asked);
@@ -381,6 +396,10 @@ export class AchievementSync {
       out.firstRead = out.unlocked > 0 && sinceLastRead === 0;
       // A first-read pass or a light check that read nothing leaves "Last run" alone.
       if (only.played ? out.games : !only.pendingOnly || out.games || out.stoppedBecause) this.lastRun = out;
+    }
+    if (only.asked && !out.stoppedBecause) {
+      out.queued = await this.countFirstReads();
+      if (out.queued) this.readNow();
     }
     if (out.games || out.stoppedBecause) {
       this.opts.log?.(`Achievement sync: ${out.games} game${out.games === 1 ? "" : "s"}, ${out.added} added, ${out.unlocked} unlocked${out.stoppedBecause ? `. Stopped: ${out.stoppedBecause}` : ""}`);
