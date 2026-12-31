@@ -236,6 +236,9 @@ Every change is one entry in the activity log and can be undone. A deleted game 
 - Everything a restore needs from the ZIP is read and checked before anything changes: if the backup or one of its pictures is damaged, the answer is a 400 and nothing is changed. Pictures are written after the data, only those the backup's own games, lists and platforms name, and `result.pictures` counts them as `{restored, skipped}` (both 0 for a `.json`). A platform gets its icon only if it has none.
 - A ZIP may be stored or deflated, also inside one top folder. It can't have a password or be ZIP64, a picture is at most 8 MB (an icon 200 KB), the `.json` at most 256 MB and everything unpacked at most 512 MB.
 
+### After a Steam import
+`POST /api/import/steam/apply` starts reading the full achievement lists (locked ones too) of the games it added, linked or took achievements for as soon as it has answered, 20 games a minute. The import can still be undone: the automatic achievement reads made in the hour after it, on those games, are undone with it, and games that stay linked are read again. A change of your own to the same data still has to be undone first (409), as does a read made later than that hour.
+
 ### Sync from Steam now
 The automatic syncs need no help, but you don't have to wait for them. How often achievements are read is under [import.md](import.md#achievements-that-stay-current).
 

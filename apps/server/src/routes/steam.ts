@@ -259,7 +259,10 @@ export function registerSteamRoutes(app: OpenAPIHono<AppEnv>) {
     async (c) => {
       const { steam, today } = c.get("deps");
       if (!steam) throw new ConflictError(OFF);
-      return c.json(await steam.apply(c.req.valid("json"), today(), sourceOf(c.get("auth"))), 200);
+      const done = await steam.apply(c.req.valid("json"), today(), sourceOf(c.get("auth")));
+      // The games it added, linked or marked unread get their full lists now, not at the next poll.
+      syncOf(c.get("deps"))?.readNow();
+      return c.json(done, 200);
     },
   );
 

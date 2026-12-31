@@ -161,6 +161,9 @@ export function restoreOp(table: UndoTable, row: { id: number }, values: object)
 // ---------------------------------------------------------------------------------------------------------------
 // Applying undo
 
+/** Automatic achievement reads made this soon after a Steam import are its doing. */
+const IMPORT_READ_MS = 3600_000;
+
 type IdTable = PgTable & { id: PgColumn };
 const tableOf = (name: UndoTable): IdTable => {
   const t = UNDO_TABLES[name];
@@ -285,7 +288,8 @@ async function undoneText(tx: Tx, summary: string, ops: UndoOp[]): Promise<strin
  * - depends on a row this one created (e.g. an achievement added to a game this one created), or
  * - deleted a row this one depends on (e.g. the playthrough a deleted completion pointed to), or
  * - replaced data wholesale (backup restore, import).
- * The automatic details lookup is the exception: a fill on a game this one created goes with that game, and is marked undone too.
+ * Two automatic changes are the exception, and are marked undone too: a details fill on a game this one created goes with
+ * that game, and the achievement reads a Steam import set off are undone before the import is.
  */
 export async function undo(db: Db, activityId: number, source: ActivitySource): Promise<Mutation<UndoResult>> {
   return db.transaction(async (tx) => {
@@ -304,6 +308,7 @@ export async function undo(db: Db, activityId: number, source: ActivitySource): 
       .where(and(gt(schema.activity.id, a.id), isNull(schema.activity.undoneAt)))
       .orderBy(asc(schema.activity.id));
     const goneToo: number[] = [];
+    const reads: StoredUndo[] = [];
     for (const b of later) {
       if (isBarrier(b.action)) {
         throw new ConflictError(`Can't undo "${a.summary}" because the data was replaced afterwards ("${b.summary}").`);
@@ -312,6 +317,19 @@ export async function undo(db: Db, activityId: number, source: ActivitySource): 
       if (!s) continue;
       if (b.action === "details.fill" && s.touched.every((k) => created.has(k))) {
         goneToo.push(b.id);
+        continue;
+      }
+      if (
+        a.action === "steam.import" &&
+        b.action === "steam.achievements" &&
+        b.source === "system" &&
+        b.at.getTime() - a.at.getTime() < IMPORT_READ_MS &&
+        [...s.touched, ...s.parents].some((k) => mine.has(k) || created.has(k))
+      ) {
+        reads.push(s);
+        goneToo.push(b.id);
+        // A later change to a row the read wrote still blocks, as one to the import's own rows would.
+        for (const k of s.touched) mine.add(k);
         continue;
       }
       if (
@@ -325,6 +343,10 @@ export async function undo(db: Db, activityId: number, source: ActivitySource): 
       }
     }
 
+    for (const read of [...reads].reverse()) for (const op of [...read.ops].reverse()) await applyOp(tx, op);
+    // Without what was read, those games count as never read: they are read again, as they would have been.
+    const unread = reads.flatMap((r) => r.parents.map((k) => Number(k.split(":")[1])));
+    if (unread.length) await tx.update(schema.games).set({ achievementsSyncedAt: null }).where(inArray(schema.games.id, unread));
     for (const op of [...stored.ops].reverse()) await applyOp(tx, op);
     // Undoing an automatic fill means "not this": the lookup must not fill those fields again.
     if (a.action === "details.fill") {
