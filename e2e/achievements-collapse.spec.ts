@@ -18,6 +18,8 @@ async function signIn(page: Page) {
   }
 }
 
+/** "Not started" starts folded; these games are new to achievements, so open it. */
+const openSections = (page: Page) => page.addInitScript(() => localStorage.setItem("gt.achievements.sections", JSON.stringify({ none: true })));
 const total = async (page: Page) => ((await (await page.request.get("api/achievements")).json()) as unknown[]).length;
 const KEY = "gt.achievements.open";
 
@@ -25,6 +27,7 @@ let activities: number[] = [];
 let titles: string[] = [];
 
 test.beforeEach(async ({ page }) => {
+  await openSections(page);
   await signIn(page);
   activities = [];
   titles = [];
@@ -50,7 +53,7 @@ test("starts collapsed with many games, toggles, remembers, expands all", async 
   const before = (await total(page)) - 8;
   const nGames = new Set(((await (await page.request.get("api/achievements")).json()) as { gameId: number }[]).map((a) => a.gameId)).size;
   await page.goto("achievements?tab=all");
-  const toggles = page.getByRole("button", { expanded: false });
+  const toggles = page.locator(".ach-chev[aria-expanded=false]");
   const first = page.getByRole("button", { name: `Achievements for ${titles[0]}` });
   await expect(first).toHaveAttribute("aria-expanded", "false");
   await expect(page.locator(".ach-row")).toHaveCount(0);
@@ -89,7 +92,7 @@ test("starts collapsed with many games, toggles, remembers, expands all", async 
   await expect(page.locator(".ach-row")).toHaveCount(0);
   await page.reload();
   await expect(page.locator(".ach-row")).toHaveCount(0);
-  await expect(page.getByText(`${nGames} games`, { exact: true })).toBeVisible();
+  await expect(page.locator(".ach-tools").getByText(`${nGames} games`, { exact: true })).toBeVisible();
   expect(await total(page)).toBe(before + 8);
 });
 
@@ -101,7 +104,7 @@ test("search auto-expands matches without changing what is remembered", async ({
   const search = page.getByRole("searchbox", { name: "Search achievements" });
   await search.fill("Collapse A");
   await expect(page.locator(".ach-row")).toHaveCount(4);
-  await expect(page.getByRole("button", { expanded: true }).first()).toBeVisible();
+  await expect(page.locator(".ach-chev[aria-expanded=true]").first()).toBeVisible();
   expect(await page.evaluate((k) => localStorage.getItem(k), KEY)).toBeNull();
   await search.fill("");
   await expect(page.locator(".ach-row")).toHaveCount(0);
